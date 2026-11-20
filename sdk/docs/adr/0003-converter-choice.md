@@ -23,7 +23,7 @@ Switch to B if M0 finds any of these:
 
 - A construct in the current server spec that the tool converts wrongly or drops without trace.
 - Output that differs between two runs on the same input.
-- A conversion the residual check (SP-045) flags.
+- A conversion the residual check in `make spec` flags.
 
 If B is chosen, record it in a new ADR that supersedes this one.
 

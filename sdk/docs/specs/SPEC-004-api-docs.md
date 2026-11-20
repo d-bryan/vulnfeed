@@ -1,33 +1,21 @@
 # SPEC-004: API reference docs (HTML and AsciiDoc)
 
-Status: Draft for implementation
-Related: ADR-0009, ADR-0011, SPEC-002
+Status: Design reference
+Related: ADR-0009, ADR-0013, SPEC-002
 
 ## 1. Purpose
 
 Publish a full API reference in two formats, HTML and AsciiDoc, generated from the same derived spec as the SDKs, with handwritten sections for what the spec cannot say.
 
-## 2. System names
+## 2. Capabilities
 
-| Name | What it is |
-|---|---|
-| the docs step | `make docs` |
-| the HTML reference | `docs/api/html/`, written by the `html2` generator |
-| the AsciiDoc reference | `docs/api/asciidoc/`, written by the `asciidoc` generator |
+| Capability | Created by change | Requirements |
+|---|---|---|
+| `api-docs` | `add-api-docs` | `openspec/changes/add-api-docs/specs/api-docs/spec.md`, then `openspec/specs/api-docs/spec.md` once archived |
 
 ## 3. Requirements
 
-| ID | Requirement | Verified by |
-|---|---|---|
-| DOC-001 | When `make docs` is run, the docs step shall generate the HTML reference from `spec/derived/openapi-3.0.yaml` with the `html2` generator. | CI `generate` job |
-| DOC-002 | When `make docs` is run, the docs step shall generate the AsciiDoc reference from `spec/derived/openapi-3.0.yaml` with the `asciidoc` generator. | CI `generate` job |
-| DOC-003 | The HTML reference shall document every operation in `spec/upstream/openapi.yaml`, including operations tagged `service`. | sdktool test `TestDocsCoverage` |
-| DOC-004 | The AsciiDoc reference shall document every operation in `spec/upstream/openapi.yaml`, including operations tagged `service`. | sdktool test `TestDocsCoverage` |
-| DOC-005 | The AsciiDoc reference shall include the four handwritten sections listed in section 4.2. | CI `docs` job renders and searches for each section title |
-| DOC-006 | The AsciiDoc reference shall include the current `spec/derived/LOSS_REPORT.adoc`. | CI `docs` job |
-| DOC-007 | When the docs step renders the AsciiDoc reference, the docs step shall exit non-zero on any asciidoctor warning. | CI `docs` job |
-| DOC-008 | If the HTML reference contains an internal link to a missing anchor, then the docs step shall exit non-zero and print the link. | CI `docs` job |
-| DOC-009 | The docs step shall produce byte identical output for identical inputs. | CI `generate` drift check |
+Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
 
 ## 4. Design
 

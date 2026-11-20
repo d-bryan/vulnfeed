@@ -1,84 +1,90 @@
-# How specs are written
+# Specs, design and OpenSpec
 
-Every spec in this folder has the same layout, and every requirement is written in EARS (Easy Approach to Requirements Syntax), created by Alistair Mavin. The reference is the official guide at https://alistairmavin.com/ears/. ADR-0011 records the decision.
+Requirements in this repo are managed with OpenSpec (`openspec/`, schema `spec-driven`) and written the way OpenSpec's guide "Writing Good Specs" recommends. ADR-0013 records the decision.
 
-## Spec layout
+## Where things live
 
-1. **Purpose.** One paragraph.
-2. **System names.** The names this spec's requirements use as the EARS system, each with one line saying what it is.
-3. **Requirements.** EARS statements in a table with ID and verification (format below).
-4. **Design.** Formats, tables, file layouts, commands. Requirements point at design sections; design never adds a requirement of its own.
-5. **Open questions.** Items M0 or the owner must settle, if any.
-
-Rules on what goes where:
-
-- Observable behaviour of a tool, a generated artifact or a test suite is a requirement.
-- Data formats, folder layouts and settings values are design.
-- Process rules for people and agents (what not to edit, how to branch) live in `CLAUDE.md` and the ADRs, not in specs.
-
-## EARS syntax
-
-Generic form, with clauses always in this order:
-
-```
-While <precondition(s)>, when <trigger>, the <system name> shall <system response(s)>
-```
-
-A requirement has zero or more preconditions, zero or one trigger, exactly one system name, and one or more system responses.
-
-| Pattern | Keyword | Template | Example from this project |
-|---|---|---|---|
-| Ubiquitous | none | The `<system>` shall `<response>` | The spec pipeline shall produce identical output for identical inputs. |
-| State driven | While | While `<precondition>`, the `<system>` shall `<response>` | While `VULNFEED_URL` is unset, the example shall use `http://127.0.0.1:8080` as the base URL. |
-| Event driven | When | When `<trigger>`, the `<system>` shall `<response>` | When `make spec` is run, the spec pipeline shall verify the SHA-256 of `spec/upstream/openapi.yaml` against `spec/spec.lock`. |
-| Optional feature | Where | Where `<feature is included>`, the `<system>` shall `<response>` | Where a generator supports a user agent option, the generated SDK shall send `vulnfeed-sdk-<target>/<VERSION>` as its user agent. |
-| Unwanted behaviour | If, then | If `<trigger>`, then the `<system>` shall `<response>` | If the caller requests a CVE ID that no feed contains, then the SDK under test shall raise a typed Problem with type `not-found`. |
-| Complex | combination | While `<precondition>`, when `<trigger>`, the `<system>` shall `<response>` | While the OVAL feed is not loaded, when the caller requests an OVAL endpoint, the SDK under test shall raise a typed Problem with type `feed-not-loaded`. |
-
-Use **If, then** only for unwanted situations: errors, failures, bad input. Normal behaviour uses **When** or **While**. A complex requirement can also combine a precondition with an unwanted trigger: `While <precondition>, if <trigger>, then the <system> shall <response>` (REL-012 is an example).
-
-## House rules
-
-These are this project's additions to EARS, not part of the official guide.
-
-1. **One response per requirement** wherever it reads naturally. Split "shall do A and shall do B" into two IDs when A and B can fail separately.
-2. **Only "shall".** No "should", "may", "must", "will" or "can" in a requirement statement.
-3. **Testable responses.** Name the file, value, status code, exit code or output. No "fast", "robust", "user friendly", "as needed", "and/or", "etc.".
-4. **System names come from the spec's System names section.** One name per requirement, written the same way every time. `make reqs-check` rejects names that are not listed.
-5. **Keyword capitalization.** The first keyword starts with a capital letter (`While`, `When`, `Where`, `If`). A second keyword in a complex requirement is lower case (`while`, `when`).
-6. **Every requirement has at least one verification entry**: a test, a CI job, a `make` target, or `Inspection` with what to inspect. `Inspection` is a last resort.
-7. **No ellipses**, and backticks around file names, commands, values and identifiers.
-
-## Requirement IDs
-
-| Spec | Prefix | Range |
+| Path | Holds | Changed by |
 |---|---|---|
-| SPEC-001 Spec pipeline | `SP` | `SP-001` onwards |
-| SPEC-002 Generation and customization | `GEN` | `GEN-001` onwards |
-| SPEC-003 Testing | `TST` | `TST-001` onwards; scenario requirements use the scenario ID |
-| SPEC-004 API docs | `DOC` | `DOC-001` onwards |
-| SPEC-005 Release tooling and CI | `REL` | `REL-001` onwards |
+| `openspec/changes/<change>/` | A planned or active change: `proposal.md`, delta `specs/`, then `design.md` and `tasks.md` | The `/opsx` workflows |
+| `openspec/specs/<capability>/spec.md` | Requirements of record for behaviour that has shipped | Archiving a change. Only `## Purpose` may be edited directly. |
+| `openspec/changes/archive/` | Finished changes | `/opsx:archive` |
+| `openspec/config.yaml` | Project context, per artifact rules, apply and archive guidance | People, by review |
+| `docs/specs/SPEC-001` to `SPEC-005` | Durable design: formats, layouts, settings, tool choices. No requirements. | People, by review |
+| `docs/adr/` | Decisions | New ADRs only; old ones are superseded, never edited |
 
-IDs are never reused. A removed requirement keeps its row with the statement struck through and a note pointing to the ADR or change that removed it.
+## The planned changes
 
-Scenario requirements (SPEC-003 section 3.4) use the scenario ID from `test/scenarios.yaml` as their requirement ID, so one ID links the requirement, the scenario file and the tests that implement it.
+The milestone plan is already written as OpenSpec changes, each with a proposal and delta specs. Design and tasks are created when work on a change starts. Build them in this order; each change assumes the earlier ones are archived.
 
-## Requirement table format
+| Order | Change | Milestone | Creates capabilities |
+|---|---|---|---|
+| 1 | `add-ci-foundation` | M1 | `ci-pipeline`, `repo-tooling` |
+| 2 | `add-spec-pinning` | M1 | `spec-pinning`, `spec-subset-rules` |
+| 3 | `add-spec-conversion` | M1 | `spec-conversion` |
+| 4 | `add-sdk-generation` | M2 | `sdk-generation`, `sdk-build-gates` |
+| 5 | `add-contract-testing` | M3 | `contract-testing`, `scenario-coverage` |
+| 6 | `add-integration-testing` | M3b | `integration-testing`, `sdk-scenarios`, `sdk-examples` |
+| 7 | `add-sdk-customization` | M4 | `sdk-customization` |
+| 8 | `add-api-docs` | M5 | `api-docs` |
+| 9 | `add-release-tooling` | M6 | `release-versioning`, `changelog`, `compatibility-table` |
+
+Each capability is created by exactly one change. New behaviour for an existing capability goes in a later change as a MODIFIED or ADDED delta against the archived spec.
+
+## Capability map
+
+| Capability | What it covers | Design reference |
+|---|---|---|
+| `ci-pipeline` | When CI runs, what it always checks, what it never does | SPEC-005 section 4.5 |
+| `repo-tooling` | Output and error conventions of `sdktool` | SPEC-005 section 4.2 |
+| `spec-pinning` | Pinning a server release and its fixture data | SPEC-001 section 4.1 |
+| `spec-subset-rules` | Rules a server spec must meet before it is accepted | SPEC-001 section 4.2 |
+| `spec-conversion` | The OpenAPI 3.0 document and its loss report | SPEC-001 sections 4.3 to 4.7 |
+| `sdk-generation` | Generating the five SDKs and what they contain | SPEC-002 sections 4.1 to 4.5, 4.7 |
+| `sdk-build-gates` | Proving each SDK compiles and packages | SPEC-003 section 4.1 |
+| `contract-testing` | SDKs against a mock of the 3.1 contract | SPEC-003 sections 4.2, 4.3 |
+| `scenario-coverage` | Every client scenario tested in every SDK | SPEC-003 sections 4.2, 4.5 |
+| `integration-testing` | The fixture stack and how the suite runs | SPEC-003 section 4.4 |
+| `sdk-scenarios` | Client behaviour every SDK must show | SPEC-003 sections 4.5, 4.6 |
+| `sdk-examples` | The `kb-superseded` example programs | SPEC-003 section 4.7 |
+| `sdk-customization` | Shaping SDKs beyond generator defaults | SPEC-002 sections 4.4 to 4.6, 4.8 |
+| `api-docs` | HTML and AsciiDoc API reference | SPEC-004 |
+| `release-versioning` | Version bump rules | SPEC-005 section 4.1 |
+| `changelog` | Generated changelog and release preparation | SPEC-005 section 4.3 |
+| `compatibility-table` | The README compatibility table | SPEC-005 section 4.4 |
+
+A new capability gets a row here in the change that creates it.
+
+## How requirements are written
+
+OpenSpec's format, as its `spec-driven` schema and "Writing Good Specs" guide describe it, plus this repo's rules from `openspec/config.yaml`:
 
 ```markdown
-| ID | Requirement | Verified by |
-|---|---|---|
-| SP-020 | When `make spec` is run, the spec pipeline shall verify the SHA-256 of `spec/upstream/openapi.yaml` against `spec/spec.lock`. | `make spec`; sdktool test `TestLockVerify` |
+### Requirement: Upstream spec integrity
+`make spec` SHALL convert `spec/upstream/openapi.yaml` only when its SHA-256 matches `spec/spec.lock`.
+
+#### Scenario: Edited upstream file stops the pipeline
+- **GIVEN** `spec/upstream/openapi.yaml` was edited after `make pin`
+- **WHEN** `make spec` is run
+- **THEN** it exits non-zero before conversion
+- **AND** prints the expected and the actual hash
 ```
 
-## Checking
+- **One behaviour per requirement**, one sentence with `SHALL` (or `SHALL NOT`). Edge and error cases go into scenarios, not into more clauses.
+- **Keywords mean what RFC 2119 says.** `SHALL` and `MUST` are hard requirements and the default. Under `openspec validate --strict`, every requirement needs one of them, so a genuinely optional behaviour is written as a conditional `SHALL` ("Each SDK whose generator supports a user agent option SHALL send it").
+- **Observable.** Name the make target, file, printed output, exit code or HTTP status. A tester who has never seen the code can tell whether it holds.
+- **Behaviour, not implementation.** No test names, internal functions or library choices; those belong in `design.md`, `tasks.md` and the SPEC design sections.
+- **Scenarios with GIVEN, WHEN and THEN**, as bold list items, covering the normal case and every error case that matters. Titles state the case.
+- **Descriptions under 500 characters.** New capabilities start their delta with `## Purpose` of at least 50 characters.
+- **Scenario titles in `sdk-scenarios` are unique**, because each SDK's test is matched to its scenario by title (`scenario: <exact scenario title>`).
 
-`make reqs-check` (sdktool `reqs-check`, SPEC-005) reads every table under a `Requirements` heading in `docs/specs/*.md` and every `requirement` field in `test/scenarios.yaml`, and fails when:
+Requirements have names, not numbers. A renamed requirement uses `## RENAMED Requirements`; a changed one is copied whole under `## MODIFIED Requirements`; a removed one goes under `## REMOVED Requirements` with its Reason and Migration.
 
-- an ID is duplicated or does not match its spec's prefix
-- a statement does not match one of the six patterns above
-- a statement uses a system name missing from that spec's System names section
-- a statement contains a forbidden word from house rule 2 or 3
-- the Verified by cell is empty
+## Checks
 
-The check validates form, not meaning. A reviewer still reads every new requirement.
+| Check | Where it runs |
+|---|---|
+| `openspec validate --all --strict` | CI job `openspec`, `make check` |
+| `openspec validate --archived` | CI job `openspec`, `make check` |
+| `/opsx:verify` | Before every archive |
+| `make scenarios-check` | CI job `scenarios`, `make check` (from change 5) |

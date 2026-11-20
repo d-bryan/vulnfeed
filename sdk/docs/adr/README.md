@@ -11,9 +11,11 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0005](0005-commit-generated-output-with-drift-checks.md) | Commit generated output, and fail CI on drift | Accepted |
 | [0006](0006-language-targets.md) | Five SDK targets | Accepted |
 | [0007](0007-customization-order-of-preference.md) | Customization order of preference | Accepted |
-| [0008](0008-test-layers.md) | Two test layers: contract tests against Prism, integration tests against a fixture stack | Accepted |
+| [0008](0008-test-layers.md) | Two test layers: contract tests against Prism, integration tests against a fixture stack | Accepted, amended by ADR-0013 |
 | [0009](0009-documentation-outputs.md) | API reference docs in HTML and AsciiDoc only | Accepted |
 | [0010](0010-no-publishing-versioning-and-changelog.md) | No package publishing; generated versioning, changelog and compatibility table | Accepted |
-| [0011](0011-requirements-in-ears.md) | Write spec requirements in EARS | Accepted |
+| [0011](0011-requirements-in-ears.md) | Write spec requirements in EARS | Superseded by ADR-0013 |
+| [0012](0012-openspec-for-requirements-and-changes.md) | OpenSpec holds the requirements of record and drives each change | Superseded by ADR-0013 |
+| [0013](0013-openspec-native-requirements.md) | OpenSpec native requirements, with the milestone plan written as changes | Accepted |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.

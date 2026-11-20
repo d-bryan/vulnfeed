@@ -1,54 +1,22 @@
 # SPEC-002: Generation and customization
 
-Status: Draft for implementation
-Related: ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0009, ADR-0011
+Status: Design reference
+Related: ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0009, ADR-0013
 
 ## 1. Purpose
 
 Generate five SDKs and two doc formats from `spec/derived/openapi-3.0.yaml` with a pinned openapi-generator, applying customization in the order set by ADR-0007.
 
-## 2. System names
+## 2. Capabilities
 
-| Name | What it is |
-|---|---|
-| the generation step | `make generate` |
-| sdktool | `tools/sdktool` (`render-config` subcommand here) |
-| each generated SDK | every folder under `sdks/`, as written by the generation step |
-| the generated Java SDK | `sdks/java/` |
-| the generated TypeScript SDKs | `sdks/typescript-fetch/` and `sdks/typescript-angular/` |
+| Capability | Created by change | Requirements |
+|---|---|---|
+| `sdk-generation` | `add-sdk-generation` | `openspec/changes/add-sdk-generation/specs/sdk-generation/spec.md`, then `openspec/specs/sdk-generation/spec.md` once archived |
+| `sdk-customization` | `add-sdk-customization` | `openspec/changes/add-sdk-customization/specs/sdk-customization/spec.md`, then `openspec/specs/sdk-customization/spec.md` once archived |
 
 ## 3. Requirements
 
-### 3.1 Running the generator
-
-| ID | Requirement | Verified by |
-|---|---|---|
-| GEN-001 | When `make generate` is run without arguments, the generation step shall generate every target in section 4.1 from `spec/derived/openapi-3.0.yaml`. | CI `generate` job |
-| GEN-002 | When `make generate` is run with `LANG=<target>` or `DOCS=<target>`, the generation step shall generate only that target. | Manual run in M2 |
-| GEN-003 | The generation step shall run openapi-generator from the image and digest in `tools/versions.env`. | Inspection of `Makefile`; CI logs |
-| GEN-004 | When the generation step starts a target, the generation step shall delete the target's output folder except its `.openapi-generator-ignore`. | Generation test: add a stray file, regenerate, assert it is gone |
-| GEN-005 | When the generation step prepares a target, sdktool shall merge `config/common.yaml`, then `config/sdk-common.yaml` for SDK targets, then the target's own file, with later files replacing earlier values key by key. | sdktool golden test `TestRenderConfig` |
-| GEN-006 | When the generation step runs a target, the generation step shall pass the server tag, the spec SHA-256, `VERSION` and the generator version as additional properties `specServerTag`, `specSha256`, `sdkVersion`, `generatorVersion`. | Spec version file check (GEN-020) |
-| GEN-007 | The generation step shall produce byte identical output for identical inputs. | CI `generate` drift check |
-| GEN-008 | If openapi-generator exits non-zero for a target, then the generation step shall exit non-zero and name the target. | Generation test with an invalid config |
-
-### 3.2 SDK content
-
-| ID | Requirement | Verified by |
-|---|---|---|
-| GEN-010 | Each generated SDK shall contain no operation tagged `service`. | sdktool test `TestNoServiceOps` that scans generated sources for `/healthz`, `/readyz`, `/metrics` |
-| GEN-011 | Each generated SDK shall group operations into one API class or module per tag from `cves`, `cpes`, `oval`, `windows`, `feeds`. | Inspection in M2; contract suite imports |
-| GEN-012 | Each generated SDK shall name the CVSS version enum members `V4_0`, `V3_1`, `V3_0` and `V2_0`, adjusted to the language's naming convention. | Build gate plus contract test that uses each member |
-| GEN-013 | Each generated SDK shall carry the value of `VERSION` as its package version. | `make compat` reads it back (REL-031) |
-| GEN-014 | Each generated SDK shall contain no CI configuration file and no `git_push.sh` in its folder. | sdktool test `TestNoCiFiles` |
-| GEN-015 | Each generated SDK shall contain no generated test stubs in its folder. | sdktool test `TestNoTestStubs` |
-| GEN-016 | Each generated SDK shall include generated API and model documentation in Markdown. | Inspection in M2 |
-| GEN-017 | Where a generator supports a user agent option, each generated SDK shall send `vulnfeed-sdk-<target>/<VERSION>` as the `User-Agent` header. | Contract test against Prism request log |
-| GEN-018 | The generated Java SDK shall use the JDK HTTP client through the `native` library with Jackson serialization. | Inspection of `sdks/java/pom.xml` |
-| GEN-019 | The generated Java SDK shall not depend on `jackson-databind-nullable`. | Inspection of `sdks/java/pom.xml` |
-| GEN-020 | Each generated SDK shall contain a spec version file (section 4.6) exposing `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`. | sdktool test `TestSpecVersionFiles` |
-| GEN-021 | Each generated SDK shall hold values in its spec version file equal to `spec/spec.lock`, `VERSION` and `tools/versions.env`. | sdktool test `TestSpecVersionFiles` |
-| GEN-022 | The generated TypeScript SDKs shall emit ES module output with `.js` extensions on relative imports. | Build gate (TST-001) |
+Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
 
 ## 4. Design
 
@@ -134,9 +102,9 @@ globalProperties:
 
 Notes:
 
-- Default normalizer rules in 7.x (`SIMPLIFY_ONEOF_ANYOF`, `SIMPLIFY_BOOLEAN_ENUM`, `SIMPLIFY_ONEOF_ANYOF_ENUM`, `REFACTOR_ALLOF_WITH_PROPERTIES_ONLY`) stay on. `DISABLE_ALL` and `REMOVE_X_INTERNAL=true` are never set; the second would cancel the operation filter behind GEN-010.
+- Default normalizer rules in 7.x (`SIMPLIFY_ONEOF_ANYOF`, `SIMPLIFY_BOOLEAN_ENUM`, `SIMPLIFY_ONEOF_ANYOF_ENUM`, `REFACTOR_ALLOF_WITH_PROPERTIES_ONLY`) stay on. `DISABLE_ALL` and `REMOVE_X_INTERNAL=true` are never set; the second would cancel the operation filter that removes `service` operations.
 - `FILTER` syntax for several tags is confirmed in M0.
-- `parameterNameMappings` and `inlineSchemaNameMappings` stay empty while the server prerequisites hold (SP-023, SP-025). Mappings are not validated by the generator, so each one added needs a build gate or test.
+- `parameterNameMappings` and `inlineSchemaNameMappings` stay empty while the server spec meets the subset rules for named schemas and camel case path parameters. Mappings are not validated by the generator, so each one added needs a build gate or test.
 
 ### 4.5 Per target settings
 
@@ -153,7 +121,7 @@ Values marked "confirm" are checked with `config-help -g <generator>` in M0.
 
 Docs target settings are in SPEC-004 section 4.1.
 
-Decisions: `openApiNullable: false` avoids an extra dependency (GEN-019). `defaultToEmptyContainer` is not set, because only Java supports it and the five SDKs should behave the same.
+Decisions: `openApiNullable: false` avoids an extra dependency. `defaultToEmptyContainer` is not set, because only Java supports it and the five SDKs should behave the same.
 
 ### 4.6 Spec version file (user defined template)
 
@@ -196,12 +164,12 @@ None. Each override added later gets a row: target, template path, upstream vers
 
 ## 5. Open questions (M0)
 
-Record answers in `docs/m0-findings.md`, then turn each answer into a requirement or a design note here:
+Record answers in `docs/m0-findings.md`, then turn each answer into a design note here, or into a change to the relevant OpenSpec change with `/opsx:update`:
 
 - How each generator handles `application/problem+json` errors: typed or untyped.
 - How each generator handles the `POST /v1/cves/batch` response, whose `items` is a map from CVE ID to CVE.
 - How each SDK surfaces a `304`: return value, exception, or raw response only.
-- Which generators accept `httpUserAgent` (GEN-017).
-- The `FILTER` syntax for several tags (GEN-010).
-- Generated enum and model names before any mapping (GEN-012).
-- Minimum runtimes in generated build files (REL-031).
+- Which generators accept `httpUserAgent`.
+- The `FILTER` syntax for several tags.
+- Generated enum and model names before any mapping.
+- Minimum runtimes in generated build files, for the compatibility table.

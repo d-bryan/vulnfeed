@@ -1,6 +1,6 @@
 # ADR-0011: Write spec requirements in EARS
 
-- Status: Accepted
+- Status: Superseded by ADR-0013
 - Date: 2026-11-20
 
 ## Context
