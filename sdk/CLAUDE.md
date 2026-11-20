@@ -10,19 +10,39 @@ Outputs: five SDKs (`typescript-fetch`, `typescript-angular`, `go`, `java`, `pyt
 
 ## Read before writing code
 
-1. `docs/specs/README.md`: how specs and requirements are written (EARS).
-2. `docs/adr/README.md` and every ADR it lists.
-3. `docs/specs/SPEC-001` to `SPEC-005`. Each has System names, Requirements (EARS, with IDs) and Design.
-4. `docs/PROJECT_STRUCTURE.md`: which paths are generated and which are handwritten.
-5. `DEPENDENCIES.md`: server prerequisites and the assumptions M0 must check.
+1. `docs/specs/README.md`: where requirements and design live, the planned OpenSpec changes in order, the capability map, how requirements are written.
+2. `openspec/config.yaml`: the context and rules OpenSpec injects into every artifact.
+3. The change you are working on: `openspec/changes/<change>/proposal.md` and its `specs/`.
+4. `docs/adr/README.md` and every ADR it lists.
+5. The design sections in `docs/specs/SPEC-001` to `SPEC-005` that the change's capabilities point to.
+6. `docs/PROJECT_STRUCTURE.md`: which paths are generated and which are handwritten.
+7. `DEPENDENCIES.md`: server prerequisites and the assumptions M0 must check.
 
-## Working from requirements
+## Working with OpenSpec
 
-- **Requirements come first.** Before writing code for new or changed behaviour, add or change the EARS requirement in the right spec: new ID, statement, Verified by. Then write the test named in Verified by, then the code.
-- **Follow `docs/specs/README.md`.** Official EARS patterns (While, When, Where, If then, complex), the house rules, the ID prefixes, and system names from the spec's System names section. `make reqs-check` must pass.
-- **Requirements are not edited to fit code.** If an implementation cannot meet a requirement, stop and propose the change to the requirement (and an ADR if it changes a decision).
-- **Reference IDs.** Commit messages and pull request descriptions list the requirement IDs they implement, for example `Implements SP-040, SP-041`.
-- **Design sections describe how.** Requirements say what. If you find a "shall" in a design section, move it into the requirements table with an ID.
+All development runs through OpenSpec (ADR-0013). The nine planned changes already exist with their proposals and delta specs. Build them in the order in `docs/specs/README.md`; each assumes the earlier ones are archived.
+
+| Step | Workflow | Notes |
+|---|---|---|
+| Investigate | `/opsx:explore` | M0, and any time the right approach is unclear. Produces no change. |
+| Plan the next change | `/opsx:continue <change>` | The proposal and specs exist, so this creates `design.md`, then `tasks.md`. Stop after each for the owner to review. |
+| Fix planning | `/opsx:update <change>` | Planning artifacts only. Use it when M0 or implementation shows a requirement is wrong. |
+| Build | `/opsx:apply <change>` | Works through `tasks.md`: test first, then the code that satisfies it. |
+| Check | `/opsx:verify <change>` | Before every archive. |
+| Merge specs | `/opsx:sync <change>` | Optional; archive offers it. |
+| Finish | `/opsx:archive <change>` | Inside the change's pull request, after CI is green. |
+| New, unplanned work | `/opsx:new <change>` then `/opsx:continue`, or `/opsx:propose <change>` for small changes | Add any new capability to the capability map. |
+
+`/opsx:onboard` is not used: it looks for an improvement in existing code, and this repo starts with none.
+
+Rules:
+
+- **Specs come first.** New or changed behaviour starts as an ADDED or MODIFIED requirement in a change, then the test, then the code.
+- **Requirements are not bent to fit code.** If an implementation cannot meet a requirement, stop and revise it with `/opsx:update` (plus a superseding ADR if a decision changes).
+- **`openspec/specs/` changes only through archive**, except a capability's `## Purpose`.
+- **`openspec validate --all --strict` passes** before any pull request is opened.
+- **Commit messages name the change**, for example `add-spec-pinning: verify upstream hash`.
+- **OpenSpec's own files under `.claude/`** (skills and `/opsx` commands) are generated. Refresh them with `openspec update` after changing the pinned OpenSpec version; never edit them.
 
 ## Hard rules
 
@@ -32,48 +52,50 @@ Outputs: five SDKs (`typescript-fetch`, `typescript-angular`, `go`, `java`, `pyt
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. No `latest` tags, no unpinned GitHub Actions.
 - **Default branch is `master`.** CI triggers, docs and scripts use `master`.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
-- **Every scenario in `test/scenarios.yaml` is implemented by all five SDKs.** `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
+- **Every scenario of capability `sdk-scenarios` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
 - **Handwritten code stays out of `sdks/`.** Tests go in `tests/<target>/`, examples in `examples/<target>/`.
 - **No ellipses** in prose, code comments, commit messages or docs. **ASCII file names only.**
 - **Do not push tags or publish anything.** The owner creates release tags.
-- When an M0 finding contradicts an ADR or a requirement, stop and propose the change (superseding ADR, changed requirement). Do not diverge silently.
+- When an M0 finding contradicts an ADR or a planned requirement, stop and propose the change (superseding ADR, `/opsx:update`). Do not diverge silently.
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `make pin TAG=vX.Y.Z` | Download server release assets, lint, diff, update `spec/spec.lock` and the changelog, run `make spec` |
+| `openspec validate --all --strict` | OpenSpec structure of every spec and active change |
+| `openspec validate --archived` | Archived changes with unticked tasks |
+| `openspec status --change <change>` | Which artifacts of a change exist and what comes next |
+| `make pin TAG=vX.Y.Z` | Download server release assets, check them, update `spec/spec.lock` and the changelog, run `make spec` |
 | `make fixtures` | Download `fixtures.dump` for the pinned tag and verify it |
 | `make spec` | Verify, convert to 3.0, validate, residual check, loss report |
-| `make generate` | All SDKs and docs. `LANG=<target>` or `DOCS=html2` or `DOCS=asciidoc` for one |
+| `make generate` | All SDKs. `LANG=<target>` for one |
 | `make build` | Build gates. `LANG=<target>` for one |
-| `make test-contract` | SDK tests against Prism |
+| `make test-contract` | SDK tests against the mock server |
 | `make test-integration` | SDK tests and examples against the fixture stack |
 | `make scenarios-check` | Scenario coverage across targets |
-| `make reqs-check` | EARS form, IDs, system names and verification of every requirement |
-| `make docs` | HTML and AsciiDoc, plus AsciiDoc render check |
+| `make docs` | HTML and AsciiDoc references, render and link checks |
 | `make compat` | Regenerate the README compatibility table |
 | `make changelog` | Regenerate the Tooling lines in `CHANGELOG.md` |
 | `make bump-check` | Check `VERSION` against the version rules |
 | `make release-prep VERSION=x.y.z` | Prepare a release commit (no tag) |
 | `make check` | Everything CI runs, including drift checks |
 
-`ENGINE ?= podman`. Use `ENGINE=docker` where Podman is not available. CI uses Docker.
+Each command exists from the change that introduces it. `ENGINE ?= podman`. Use `ENGINE=docker` where Podman is not available. CI uses Docker.
 
 ## Milestones
 
-Work one milestone at a time, one pull request each (or smaller), branching from `master`. A milestone is done when every requirement listed for it is verified as its Verified by cell says, and CI is green.
+One pull request per OpenSpec change, branching from `master`. A milestone is done when its changes are archived and CI is green.
 
-| Milestone | Scope | Done when these requirements hold |
+| Milestone | OpenSpec changes | Scope |
 |---|---|---|
-| **M0 Spike** | Throwaway, not merged except the findings file. Get the server spec at its latest tag (or the current `api/openapi.yaml` if no release exists yet). Convert with openapi-down-convert 0.14.2. Run all five SDK generators and `html2` and `asciidoc` at 7.25.0 on the 3.0 output, and also on the original 3.1 for comparison. Try building each SDK. Answer every Open questions section in SPEC-001 to SPEC-004 and the assumptions in `DEPENDENCIES.md`. | None. Done when `docs/m0-findings.md` is written, ADR-0003 is confirmed or a superseding ADR is proposed, `DEPENDENCIES.md` assumptions are marked, and requirements M0 proved wrong have proposed changes. |
-| **M1 Skeleton** | `tools/sdktool` (`lock`, `check30`, `loss-report`, `render-config`, `reqs-check`), `tools/versions.env`, `Makefile`, `make pin`, `make fixtures`, `make spec`, `make reqs-check`, `spec/rules/.spectral.yaml` with its fixtures, the config layout, CI jobs `reqs`, `sdktool` and `spec`, `LICENSE` (Apache-2.0), `VERSION` at `0.1.0`, README skeleton. | SP-001 to SP-052, GEN-005, REL-001, REL-002, REL-040 to REL-046 |
-| **M2 Generate and build** | All five SDK config files, ignore files, `make generate`, `make build`, CI jobs `generate` and `build`. | GEN-001 to GEN-004, GEN-006 to GEN-008, GEN-011, GEN-013 to GEN-016, GEN-018, GEN-019, GEN-022, TST-001, TST-002 |
-| **M3 Contract tests** | `test/scenarios.yaml`, Prism setup, contract tests for each target, `sdktool scenarios-check`, CI jobs `contract` and `scenarios`. | TST-010 to TST-015, TST-030 to TST-033 |
-| **M3b Integration** | `test/compose.yaml`, fixture restore with the partial database, `test/fixtures/expected.yaml`, integration tests for every scenario in all five targets, the five `kb-superseded` examples, CI job `integration`. | TST-020 to TST-029, every scenario requirement in SPEC-003 section 3.4, TST-040 to TST-044 |
-| **M4 Customization** | Operation filter, enum mappings, user agent, the spec version file template. | GEN-010, GEN-012, GEN-017, GEN-020, GEN-021 |
-| **M5 Docs** | `html2` and `asciidoc` targets, the handwritten includes, the render and link checks, CI job `docs`. | DOC-001 to DOC-009 |
-| **M6 Release tooling** | `sdktool compat`, `changelog-tooling`, `bump-check`, `make release-prep`, CI job `release-files`, README completed. | REL-010 to REL-033, REL-050 to REL-054. A release commit for `0.1.0` is ready for the owner to tag. |
+| **M0 Spike** | none (`/opsx:explore`) | Throwaway, not merged except `docs/m0-findings.md`. Get the server spec at its latest tag (or the current `api/openapi.yaml` if no release exists yet). Convert with openapi-down-convert 0.14.2. Run all five SDK generators and `html2` and `asciidoc` at 7.25.0 on the 3.0 output, and on the original 3.1 for comparison. Try building each SDK. Answer every Open questions section in SPEC-001 to SPEC-004 and the assumptions in `DEPENDENCIES.md`. Done when the findings file is written, ADR-0003 is confirmed or a superseding ADR is proposed, and every planned change M0 proved wrong is corrected with `/opsx:update`. |
+| **M1 Skeleton** | `add-ci-foundation`, `add-spec-pinning`, `add-spec-conversion` | CI workflow, `make check`, `tools/versions.env`, `sdktool`, `LICENSE`, `VERSION`, README skeleton; `make pin`, `make fixtures`, subset rules; `make spec` and the loss report. |
+| **M2 Generate and build** | `add-sdk-generation` | Five SDK configs, ignore files, `make generate`, `make build`. |
+| **M3 Contract tests** | `add-contract-testing` | Mock server, contract tests, `make scenarios-check`. |
+| **M3b Integration** | `add-integration-testing` | Fixture stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml`, the five examples. |
+| **M4 Customization** | `add-sdk-customization` | Operation filter, enum names, user agent, spec version file. |
+| **M5 Docs** | `add-api-docs` | HTML and AsciiDoc references with the handwritten sections. |
+| **M6 Release tooling** | `add-release-tooling` | Bump check, changelog, release prep, compatibility table. A release commit for `0.1.0` is ready for the owner to tag. |
 
 ## Out of scope
 

@@ -36,6 +36,7 @@ Work in `d-bryan/vulnerability-feed` that this repo needs. M1 can start before t
 - [ ] openapi-generator 7.25.0 *(latest stable on 2026-11-20, released 2026-08-24; 7.26.0 is announced with breaking changes)*
 - [ ] openapi-down-convert 0.14.2 *(latest on npm; last release about three years old)*
 - [ ] Spectral, Prism, oasdiff, asciidoctor, Node, JDK, Python *(fill in `tools/versions.env` with the latest stable at M1, by digest for images)*
+- [ ] OpenSpec CLI 2.1.1 (`@fission-ai/openspec`) *(latest on npm, published 2026-11-19; after a version bump run `openspec update` to refresh the generated `.claude/` files)*
 - [ ] Go 1.27 *(matches the server)*
 - [ ] PostgreSQL 18 and Redis 8 images *(match the server's runtime)*
 

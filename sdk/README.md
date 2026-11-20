@@ -51,7 +51,7 @@ server release (tag)
 
 What the 3.0 conversion loses is listed in [spec/derived/LOSS_REPORT.md](spec/derived/LOSS_REPORT.md).
 
-Design: [ADRs](docs/adr/README.md), [specs](docs/specs/), [project structure](docs/PROJECT_STRUCTURE.md).
+Design: [ADRs](docs/adr/README.md), [requirements (OpenSpec)](openspec/), [planned changes and design](docs/specs/README.md), [project structure](docs/PROJECT_STRUCTURE.md).
 
 ## Changelog
 
