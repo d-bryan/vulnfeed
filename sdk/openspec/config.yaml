@@ -1,33 +1,75 @@
 schema: spec-driven
 skillsScope: project
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+# Project context: constraints an agent cannot infer from the code.
+# Injected into every artifact. Details live in CLAUDE.md, docs/adr/ and
+# docs/specs/README.md.
+context: |
+  This repo generates five client SDKs (typescript-fetch, typescript-angular,
+  go, java, python) and HTML and AsciiDoc API docs from one pinned release of
+  d-bryan/vulnerability-feed. The server's OpenAPI 3.1 file is converted to
+  OpenAPI 3.0 and openapi-generator runs on the 3.0 file. It is a demo
+  project: nothing is published to package registries and agents never
+  create or push git tags.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Default branch is master. Generated paths (spec/derived/, sdks/<target>/
+  except .openapi-generator-ignore, docs/api/, CHANGELOG.md, the README
+  compatibility table) are never edited by hand; designs and tasks change
+  their inputs and regenerate. spec/upstream/ and spec/spec.lock change only
+  through make pin. Handwritten tests live in tests/<target>/, examples in
+  examples/<target>/, never inside sdks/.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Every tool version and container image digest is pinned in
+  tools/versions.env. Server changes this repo needs are recorded as
+  prerequisites in DEPENDENCIES.md, never made here.
+
+  The milestone plan is a sequence of OpenSpec changes, listed in order in
+  docs/specs/README.md with the capabilities each one creates. Durable design
+  (formats, layouts, settings) is in docs/specs/SPEC-001 to SPEC-005; designs
+  reference those sections instead of restating them. Decisions are ADRs in
+  docs/adr/; ADRs are never edited after acceptance, only superseded.
+
+  Out of scope: package publishing, OpenAPI 2.0, Markdown and PlantUML docs,
+  languages beyond the five targets, custom generators, server code changes.
+
+  Text rules: no ellipses anywhere, ASCII file names only.
+
+rules:
+  proposal:
+    - 'Name the milestone (M1 to M6 in CLAUDE.md) the change belongs to. A change has one intent; split a milestone that needs a lot of "and also".'
+    - 'Use capability names from the capability map in docs/specs/README.md. A new capability is added to the map in the same change.'
+    - 'Each capability is created by exactly one change. A later change that needs new behavior in an existing capability lists it under Modified Capabilities, after the creating change is archived.'
+    - 'If the change departs from an accepted ADR, say which one and include a superseding ADR (status Proposed) in the change.'
+    - 'State what is out of scope for this change.'
+    - 'Changes with no behavior change (pure tooling or docs) set skip_specs: true instead of inventing requirements.'
+  specs:
+    - 'One behavior per requirement, stated in one sentence with SHALL or SHALL NOT. openspec validate --strict rejects a requirement without SHALL or MUST, so write genuinely optional behavior as a conditional SHALL ("Each SDK whose generator supports X SHALL"). Keep the description under 500 characters.'
+    - 'Name the observable result: the make target, file path, printed output, exit code or HTTP status. Avoid vague words such as gracefully, robust, fast or as needed.'
+    - 'Describe behavior, not implementation: no test names, internal function names or library choices in requirements. Those belong in design.md and tasks.md.'
+    - 'Every requirement has scenarios for the normal case and for each error case that matters. Write each scenario with GIVEN for preconditions, WHEN for the trigger and THEN for the outcome, as bold list items.'
+    - 'Scenario titles state the case, for example "Scenario: Edited upstream file stops the pipeline".'
+    - 'In capability sdk-scenarios, every scenario title is unique across the capability, because each SDK test is matched to it by title.'
+    - 'Put file names, commands, values and identifiers in backticks.'
+  design:
+    - 'Reference the design sections of docs/specs/SPEC-001 to SPEC-005 and ADRs by number instead of restating them. A new or changed architectural decision gets a new ADR file in docs/adr/ with status Proposed, and a task to add it.'
+    - 'Any new tool, library or container image is pinned by version, and images by digest, in tools/versions.env.'
+    - 'Follow the customization order of ADR-0007: server spec, config options, mappings, normalizer, supporting files, template overrides last. Any template override needs a row in the register in docs/specs/SPEC-002 section 4.8.'
+  tasks:
+    - 'Write the test for a requirement before the code that satisfies it, in the same task group. Name the test file in the task.'
+    - 'Each task names the make target or command that verifies it, for example "verify with make spec" or "verify with make test-integration LANG=go".'
+    - 'Tests that implement a scenario of capability sdk-scenarios carry the marker comment "scenario: <exact scenario title>".'
+    - 'The final group runs openspec validate <change> --strict and make check, and confirms git diff is empty after regeneration.'
+    - 'No task publishes packages, pushes tags or edits generated paths by hand.'
+
+operations:
+  apply:
+    guidance:
+      - 'Branch from master. Commit messages name the change, for example "add-spec-pinning: verify upstream hash".'
+      - 'Run the focused target (for example make test-contract LANG=go) before make check.'
+      - 'If a requirement cannot be met as written, stop and revise the change with /opsx:update instead of diverging from the spec.'
+      - 'Never edit generated files to make a test pass. Change the input (server spec prerequisite, config/, templates/, converter) and regenerate.'
+  archive:
+    guidance:
+      - 'Run /opsx:verify and openspec validate <change> --strict before archiving, and stop if either reports a problem.'
+      - 'Archive inside the same pull request, after CI is green, so each pull request carries its code and its spec diff together.'
+      - 'End with the capabilities and requirement names now in openspec/specs.'

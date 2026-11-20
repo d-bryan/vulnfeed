@@ -1,0 +1,40 @@
+# Spec Delta
+
+## Purpose
+
+Defines the short `kb-superseded` example program shipped for each SDK, so readers can compare the five SDKs doing the same task side by side.
+
+## ADDED Requirements
+
+### Requirement: Superseded KB report
+Each `examples/<target>/kb-superseded` program SHALL print whether a KB is superseded and, if so, its newest replacement.
+
+#### Scenario: Superseded KB
+- **GIVEN** the known KB, which has replacements
+- **WHEN** the example runs with it
+- **THEN** it prints `KB<n> is superseded; newest replacement: KB<m>` with the expected `<m>` and exits 0
+
+#### Scenario: Current KB
+- **GIVEN** the current KB from `expected.yaml`, which has no replacement
+- **WHEN** the example runs with it
+- **THEN** it prints `KB<n> is current` and exits 0
+
+#### Scenario: Invalid KB argument
+- **GIVEN** the argument `KBabc`
+- **WHEN** the example runs
+- **THEN** it prints the problem type `invalid-parameter` and exits 1
+
+### Requirement: Default server address
+Each example SHALL use `VULNFEED_URL` as the API base URL when it is set, and `http://127.0.0.1:8080` when it is not.
+
+#### Scenario: Variable unset
+- **GIVEN** `VULNFEED_URL` is not set
+- **WHEN** the example runs
+- **THEN** it calls the API at `http://127.0.0.1:8080`
+
+### Requirement: Minimal dependencies
+Each example SHALL import only its SDK and the language's standard library.
+
+#### Scenario: Import review
+- **WHEN** the imports of any example are listed
+- **THEN** each one is the SDK or part of the standard library
