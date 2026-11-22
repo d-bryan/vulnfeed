@@ -1,7 +1,7 @@
 # SPEC-001: Spec pipeline (pin, convert, validate, report)
 
 Status: Design reference
-Related: ADR-0001, ADR-0002, ADR-0003, ADR-0005, ADR-0013
+Related: ADR-0001, ADR-0002, ADR-0003, ADR-0005, ADR-0013, ADR-0014
 
 ## 1. Purpose
 
@@ -26,6 +26,7 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 ```yaml
 server:
   repo: d-bryan/vulnerability-feed
+  source: release
   tag: v0.1.0
 openapi:
   path: spec/upstream/openapi.yaml
@@ -43,6 +44,32 @@ pinned_at: "2026-11-20"
 Tool versions and image digests are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1). `fixtures.dump` is not committed; `test/fixtures/fixtures.dump` is in `.gitignore`.
 
 Pin implementation notes: release assets come from `gh release download <tag> -R d-bryan/vulnerability-feed -p openapi.yaml -p fixtures.dump`; the image digest from `skopeo inspect` or `$(ENGINE) manifest inspect`.
+
+#### Local pin (ADR-0014, development only)
+
+`make pin TAG=<tag> SERVER_REPO=<path>` writes a lock with `source: local`:
+
+```yaml
+server:
+  repo: d-bryan/vulnerability-feed
+  source: local
+  tag: v0.3.0
+  commit: "<40 hex>"
+openapi:
+  path: spec/upstream/openapi.yaml
+  sha256: "<64 hex>"
+  info_version: "0.3.0"
+image:
+  name: localhost/vulnfeed:dev
+  id: "sha256:<64 hex>"
+pinned_at: "2026-11-22"
+```
+
+- There is no `fixtures` entry; `make fixtures` refuses a local lock until `DECISIONS_NEEDED.md` D3 is decided.
+- `image` holds a local image ID (`id`), not a registry `digest`, and is left out when the container engine has no image named by `SERVER_IMAGE` (default `localhost/vulnfeed:dev`, the tag the server's `make image` builds).
+- The local path is not recorded.
+- Implementation notes: `git -C <path> rev-parse <tag>^{commit}` for the commit, `git -C <path> show <tag>:api/openapi.yaml` for the file, `$(ENGINE) image inspect --format '{{.Id}}' <image>` for the image ID.
+- `make check` with `CI=true` and `make release-prep` refuse a lock with `source: local`.
 
 ### 4.2 Subset ruleset
 

@@ -47,7 +47,7 @@ Rules:
 ## Hard rules
 
 - **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec (as a prerequisite in `DEPENDENCIES.md`), the conversion, `config/`, or `templates/`.
-- **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`.
+- **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`, or `make pin TAG=<server tag> SERVER_REPO=<path>` for a local development pin.
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. No `latest` tags, no unpinned GitHub Actions.
 - **Default branch is `master`.** CI triggers, docs and scripts use `master`.
@@ -66,7 +66,8 @@ Rules:
 | `openspec validate --archived` | Archived changes with unticked tasks |
 | `openspec status --change <change>` | Which artifacts of a change exist and what comes next |
 | `make pin TAG=vX.Y.Z` | Download server release assets, check them, update `spec/spec.lock` and the changelog, run `make spec` |
-| `make fixtures` | Download `fixtures.dump` for the pinned tag and verify it |
+| `make pin TAG=vX.Y.Z SERVER_REPO=../vulnerability-feed` | Local development only (ADR-0014): pin a tag from a local server checkout. CI and `make release-prep` refuse the result |
+| `make fixtures` | Download `fixtures.dump` for the pinned tag and verify it. Refuses a local pin |
 | `make spec` | Verify, convert to 3.0, validate, residual check, loss report |
 | `make generate` | All SDKs. `LANG=<target>` for one |
 | `make build` | Build gates. `LANG=<target>` for one |

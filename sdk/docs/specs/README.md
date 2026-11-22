@@ -37,7 +37,7 @@ Each capability is created by exactly one change. New behaviour for an existing 
 |---|---|---|
 | `ci-pipeline` | When CI runs, what it always checks, what it never does | SPEC-005 section 4.5 |
 | `repo-tooling` | Output and error conventions of `sdktool` | SPEC-005 section 4.2 |
-| `spec-pinning` | Pinning a server release and its fixture data | SPEC-001 section 4.1 |
+| `spec-pinning` | Pinning a server release and its fixture data, or a local server tag for development | SPEC-001 section 4.1 |
 | `spec-subset-rules` | Rules a server spec must meet before it is accepted | SPEC-001 section 4.2 |
 | `spec-conversion` | The OpenAPI 3.0 document and its loss report | SPEC-001 sections 4.3 to 4.7 |
 | `sdk-generation` | Generating the five SDKs and what they contain | SPEC-002 sections 4.1 to 4.5, 4.7 |

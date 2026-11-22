@@ -17,5 +17,6 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0011](0011-requirements-in-ears.md) | Write spec requirements in EARS | Superseded by ADR-0013 |
 | [0012](0012-openspec-for-requirements-and-changes.md) | OpenSpec holds the requirements of record and drives each change | Superseded by ADR-0013 |
 | [0013](0013-openspec-native-requirements.md) | OpenSpec native requirements, with the milestone plan written as changes | Accepted |
+| [0014](0014-local-pin-mode-for-development.md) | Local pin mode for development, amending ADR-0001 | Proposed |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.

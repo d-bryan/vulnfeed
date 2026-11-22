@@ -223,7 +223,7 @@ Answer each item's questions by editing this file, or in the conversation. The s
 
 | Item | Decision | Side that changes | Decided by and when |
 |---|---|---|---|
-| D1 remote and first release | | | |
+| D1 remote and first release | Q4 only: a local pin mode, `make pin TAG=<tag> SERVER_REPO=<path>`, for local development (ADR-0014, Proposed). Q1 to Q3 stay open; CI and releases still need a GitHub release | SDK (`add-spec-pinning`, `add-release-tooling`) | Owner, 2026-11-22 |
 | D2 `openapi.yaml` asset | | | |
 | D3 `fixtures.dump` | | | |
 | D4 tags | | | |

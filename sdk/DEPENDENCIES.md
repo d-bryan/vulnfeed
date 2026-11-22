@@ -4,7 +4,7 @@ Last reviewed: 2026-11-20
 
 ## Server prerequisites (blocking)
 
-Work in `d-bryan/vulnerability-feed` that this repo needs. M1 can start before they are done by pinning a local copy of `api/openapi.yaml`, but M3b needs all of them.
+Work in `d-bryan/vulnerability-feed` that this repo needs. M1 can start before they are done with a local pin, `make pin TAG=<tag> SERVER_REPO=../vulnerability-feed`, for local development only (ADR-0014). CI, releases and M3b need all of them.
 
 - [ ] **Release assets on every `v*` tag:** `openapi.yaml` attached to the GitHub release *(blocks `make pin`)*
 - [ ] **Container image on every `v*` tag:** `ghcr.io/d-bryan/vulnerability-feed:<tag>`, already planned in the server's SPEC-006 *(blocks M3b)*
