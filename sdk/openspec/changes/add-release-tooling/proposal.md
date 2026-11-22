@@ -7,7 +7,7 @@ Without publishing, a reader still needs to know which SDK version matches which
 ## What Changes
 
 - Add `make bump-check`, enforcing the version rules against the latest tag.
-- Add `make changelog` for tooling changes, and `make release-prep VERSION=x.y.z` to prepare a release commit.
+- Add `make changelog` for tooling changes, and `make release-prep VERSION=x.y.z` to prepare a release commit. Release preparation refuses a local pin (ADR-0014), so every release is built from a GitHub release of the server.
 - Add `make compat`, generating the README compatibility table.
 - Add the CI `release-files` job and the related drift checks to `make check`.
 
@@ -26,4 +26,4 @@ None.
 
 ## Impact
 
-New: `sdktool bump-check`, `sdktool changelog-tooling`, `sdktool compat`, `make bump-check`, `make changelog`, `make release-prep`, `make compat`. Design references: SPEC-005 sections 4.3 and 4.4; ADR-0010.
+New: `sdktool bump-check`, `sdktool changelog-tooling`, `sdktool compat`, `make bump-check`, `make changelog`, `make release-prep`, `make compat`. Design references: SPEC-005 sections 4.3 and 4.4; ADR-0010; ADR-0014.

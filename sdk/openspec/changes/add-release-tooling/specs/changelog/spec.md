@@ -26,6 +26,14 @@ Defines how `CHANGELOG.md` is generated, never written by hand, and how a releas
 - **WHEN** `make release-prep VERSION=0.1.0` is run on `2026-12-01`
 - **THEN** `CHANGELOG.md` has a `## 0.1.0 - 2026-12-01` heading, `VERSION` is `0.1.0`, and every SDK declares `0.1.0`
 
+### Requirement: Release preparation refuses a local pin
+When `spec/spec.lock` records source `local`, `make release-prep` SHALL exit non-zero without changing any file, printing that a release needs a pin of a GitHub release.
+
+#### Scenario: Local pin at release time
+- **GIVEN** `spec/spec.lock` records source `local`
+- **WHEN** `make release-prep VERSION=0.1.0` is run
+- **THEN** it exits non-zero, prints that a release needs a pin of a GitHub release, and `git status` shows no change
+
 ### Requirement: Release preparation never tags
 `make release-prep` SHALL NOT create or push a git tag.
 
