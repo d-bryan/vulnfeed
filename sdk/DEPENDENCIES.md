@@ -11,12 +11,12 @@ Work in `d-bryan/vulnerability-feed` that this repo needs. M1 can start before t
 - [ ] **Fixture dump on every `v*` tag:** the server's CI loads its integration fixtures, runs `pg_dump --format=custom`, and attaches `fixtures.dump` to the release *(blocks M3b)*
 - [ ] **Fixture content:** at least one CVE with NVD, OVAL and Windows parts; a KB supersedence chain of two or more steps (ideally starting at KB5034441); a CPE linked to CVEs; one product with at least five CVEs so `limit=2` paginates *(blocks M3b scenarios)*
 - [ ] **Spec: one tag per operation** from `cves`, `cpes`, `oval`, `windows`, `feeds`, `service` *(SDK API class names and the operation filter depend on it)*
-- [ ] **Spec: an `operationId` on every operation**, unique, lower camel case *(method names)*
+- [ ] **Spec: an `operationId` on every operation**, unique, lower camel case with acronyms allowed (`getCVE`) *(method names)*
 - [ ] **Spec: enums and response objects as named components**, no inline schemas *(model names)*
 - [ ] **Spec: lower camel case path parameters** (`cveId`, `advisoryId`, `cpeName`, `kb`) *(parameter names; URLs do not change)*
 - [ ] **Spec: `Problem` schema** referenced with `application/problem+json` on every 4xx and 5xx response *(typed errors)*
 - [ ] **Spec: declared response headers** `ETag`, `X-Cache`, `X-Feed-Generation` on 2xx and `304` responses *(header scenarios and docs)*
-- [ ] **Spec: an example on every response** *(Prism contract tests)*
+- [ ] **Spec: an example on every response body** *(Prism contract tests; bodyless responses such as `304` are exempt)*
 - [ ] **Server CI adopts `spec/rules/.spectral.yaml`** from this repo *(recommended; catches problems before a release instead of at pin time)*
 
 ## Assumptions to check in M0
@@ -25,6 +25,7 @@ Work in `d-bryan/vulnerability-feed` that this repo needs. M1 can start before t
 - [ ] All five SDK generators at 7.25.0 produce code that builds from the derived 3.0 file *(if false: fix through the ADR-0007 order and record each fix)*
 - [ ] `application/problem+json` error bodies deserialize into a typed `Problem` in each SDK *(if false: per target workaround, recorded in SPEC-002 section 5)*
 - [ ] The `FILTER` normalizer accepts several tags in one rule *(if false: use one rule per tag or mark `service` operations differently)*
+- [ ] Each generator turns acronym operationIds (`getCVE`, `listCVEsOfCPE`, `getWindowsKBSupersededBy`) into idiomatic method names, such as `get_cve` in Python and `GetCVE` in Go *(if false: set `operationIdNameMappings` per target, recorded in SPEC-002)*
 - [ ] Each generator's user agent option exists under the name `httpUserAgent` *(if false: set the header in tests and examples)*
 - [ ] Angular's HttpClient runs under Vitest in Node with `provideHttpClient(withFetch())` *(if false: minimal Angular test app)*
 - [ ] Prism can reject invalid requests and honour `Prefer: code=404` against the 3.1 spec *(if false: drop the error contract test, keep it in integration)*

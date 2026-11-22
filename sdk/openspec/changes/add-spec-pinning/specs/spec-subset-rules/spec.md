@@ -20,7 +20,7 @@ The subset rules SHALL report an error for each operation that does not have exa
 - **THEN** an error names the operation and the tag
 
 ### Requirement: Stable operation identifiers
-The subset rules SHALL report an error for each operation whose `operationId` is missing, duplicated or not lower camel case.
+The subset rules SHALL report an error for each operation whose `operationId` is missing, duplicated or does not match `^[a-z][a-zA-Z0-9]*$`. This is lower camel case that allows consecutive capitals for acronyms, such as `getCVE` and `listCVEsOfCPE`.
 
 #### Scenario: Missing operationId
 - **GIVEN** an operation without an `operationId`
@@ -28,9 +28,19 @@ The subset rules SHALL report an error for each operation whose `operationId` is
 - **THEN** an error names the operation
 
 #### Scenario: Duplicate operationId
-- **GIVEN** two operations with `operationId` `getCve`
+- **GIVEN** two operations with `operationId` `getCVE`
 - **WHEN** the subset rules run
 - **THEN** an error names both operations
+
+#### Scenario: Snake case operationId
+- **GIVEN** an operation with `operationId` `get_cve`
+- **WHEN** the subset rules run
+- **THEN** an error names the operation and the `operationId`
+
+#### Scenario: Acronym in operationId
+- **GIVEN** an operation with `operationId` `getCVE`
+- **WHEN** the subset rules run
+- **THEN** no operation identifier error is reported for it
 
 ### Requirement: Named schemas only
 The subset rules SHALL report an error for each request body or response schema that is an inline object instead of a `$ref` to `components/schemas`.
@@ -89,9 +99,14 @@ The subset rules SHALL report an error for each use of a keyword on the disallow
 - **THEN** an error names the schema and the keyword
 
 ### Requirement: Examples on every response
-The subset rules SHALL report an error for each response without an example.
+The subset rules SHALL report an error for each response media type that has a schema but neither an `example` nor an `examples` entry. A response without a body, such as a `304`, is not checked.
 
-#### Scenario: Response without example
-- **GIVEN** a `200` response with a schema and no example
+#### Scenario: Response body without example
+- **GIVEN** a `200` response with media type `application/json`, a schema and no example
 - **WHEN** the subset rules run
-- **THEN** an error names the response
+- **THEN** an error names the response and the media type
+
+#### Scenario: Response without a body
+- **GIVEN** a `304` response with no `content`
+- **WHEN** the subset rules run
+- **THEN** no example error is reported for it

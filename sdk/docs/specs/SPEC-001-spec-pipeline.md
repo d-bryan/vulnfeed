@@ -51,7 +51,7 @@ Spectral, extending `spectral:oas`, with one custom rule per requirement of capa
 | Rule (requirement in `spec-subset-rules`) | Why |
 |---|---|
 | One tag per operation | Tags become API classes. Untagged operations land in a `DefaultApi`. `service` holds `/healthz`, `/readyz`, `/metrics`. |
-| Stable operation identifiers | operationIds become method names in every SDK. |
+| Stable operation identifiers | operationIds become method names in every SDK. Acronyms are allowed (`getCVE`, `listCVEsOfCPE`) because the server's operationIds are frozen in that form; M0 checks that each generator turns them into idiomatic names (`get_cve`, `GetCVE`). |
 | Named schemas only | Inline schemas get generated names such as `getCve_200_response`. |
 | Named enums only | Named enum types in every SDK. |
 | Camel case path parameters | `cveID` becomes `cve_i_d` in some generators. URLs do not change when a parameter is renamed. |
@@ -59,7 +59,7 @@ Spectral, extending `spectral:oas`, with one custom rule per requirement of capa
 | Declared cache headers | Header scenarios and docs depend on declared headers. |
 | Nullable values use type lists | Breaks `typescript-fetch` and complicates conversion. Use type arrays instead. |
 | Supported keywords only | Disallowed keywords: `$defs`, `if`, `then`, `else`, `prefixItems`, `unevaluatedProperties`, `dependentSchemas`, `dependentRequired`, `contentEncoding`, `contentMediaType`, `webhooks`, `components/pathItems`, and `$ref` siblings other than `description` and `summary`. |
-| Examples on every response | Prism serves static examples to the contract suite. |
+| Examples on every response | Prism serves static examples to the contract suite. Only responses with a body are checked; a `304` has none. |
 
 The server repo should run the same ruleset in its own CI (`DEPENDENCIES.md`).
 
