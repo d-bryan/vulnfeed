@@ -46,14 +46,14 @@ A contract test SHALL fail when the SDK cannot parse a mock response into the ty
 A contract test SHALL fail when the mock server reports that the SDK's request breaks the spec.
 
 #### Scenario: Wrongly encoded parameter
-- **GIVEN** an SDK that sends the `include` query parameter in a form the spec does not allow
-- **WHEN** the contract test calls that operation
+- **GIVEN** an SDK that sends the boolean query parameter `include_rejected` of `listCVEs` in a form the spec does not allow
+- **WHEN** the contract test calls `listCVEs`
 - **THEN** the mock server rejects the request and the test fails
 
 ### Requirement: Errors surface as typed problems
 When the mock server returns a documented `404` response, each SDK SHALL surface it as a typed `Problem` with its `type` field readable.
 
 #### Scenario: Documented not found example
-- **GIVEN** the test asks the mock server for the documented `404` example of `getCve`
-- **WHEN** the SDK calls `getCve`
+- **GIVEN** the test asks the mock server for the documented `404` example of `getCVE`
+- **WHEN** the SDK calls its method for `getCVE`
 - **THEN** the SDK raises or returns a `Problem` whose `type` is readable by the caller
