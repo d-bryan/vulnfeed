@@ -1,0 +1,27 @@
+flowchart TB
+  User["Local user and SDK clients<br/>HTTP on 127.0.0.1"]
+  Files["api/openapi.yaml (3.1)<br/>api/openapi-3.0.yaml (3.0.3)<br/>read by SDK repo"]
+  Upstream["Upstream data hosts<br/>GHCR, GitHub, distro feeds"]
+
+  subgraph Binary["vulnfeed binary"]
+    Serve["serve<br/>Huma API, read-only role"]
+    Spec["spec<br/>builds API without a DB"]
+    Ingest["ingest<br/>advisory lock per source"]
+    CVE["cve module<br/>wraps go-cve db.DB"]
+    CPE["cpe module<br/>wraps go-cpe db.DB"]
+    OVAL["oval module<br/>wraps goval db.DB, ported glue"]
+    MSRC["msrc module<br/>own tables, loader"]
+  end
+
+  PG[("PostgreSQL<br/>schemas: cve, cpe, oval, msrc")]
+
+  User -->|HTTP| Serve
+  Spec -->|writes| Files
+  Upstream -->|fetch| Ingest
+  Serve --> CVE & CPE & OVAL & MSRC
+  Spec --> CVE & CPE & OVAL & MSRC
+  Ingest --> CVE & CPE & OVAL & MSRC
+  CVE -->|cve| PG
+  CPE -->|cpe| PG
+  OVAL -->|oval| PG
+  MSRC -->|msrc| PG

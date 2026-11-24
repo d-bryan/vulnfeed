@@ -1,0 +1,102 @@
+# Requirements: vulnerability-feed
+
+## Problem statement
+
+Vulnerability data for CVEs, CPEs, Linux distro advisories (OVAL) and Microsoft updates is spread across four upstream projects. They use different storage layouts and offer no shared contract. A self-hoster wants one local API over all four, with a contract stable enough to generate SDKs from, and visible staleness when vendors stop publishing.
+
+## Functional requirements
+
+| ID | EARS statement | Priority | Provenance | Acceptance criterion | Flags | Status |
+|---|---|---|---|---|---|---|
+| FR-001 | When a client requests a CVE by ID, the system shall return one array per CVE feed (NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet, JVN). | Must | inferred | Given an ingested CVE, `GET /v1/cves/{cveId}` returns 200 with eight arrays. An unknown ID returns 404 problem+json. A disabled feed's array is empty. | none | Draft |
+| FR-002 | When a client submits up to 50 CVE IDs, the system shall return their details in one response. | Must | inferred | `POST /v1/cves/batch` with 50 IDs returns 200; with 51 IDs returns 422. | none | Draft |
+| FR-003 | The system shall list all CVE IDs, paginated. | Should | explicit | `GET /v1/cves/ids` returns at most 50 items and a `nextCursor`. A full cursor walk returns each ID once. | none | Draft |
+| FR-004 | When given a CPE URI, the system shall return matching CVE IDs and CVE details. | Must | inferred | `GET /v1/cves/ids?cpe=` pages at 50; `GET /v1/cves/by-cpe?cpe=` pages at 25. | none | Draft |
+| FR-005 | The system shall list advisory-to-CVE mappings for each advisory feed. | Should | inferred | `GET /v1/cves/advisories/{feed}` for jvn, euvd, fortinet, paloalto, cisco pages at 25. An unknown feed returns 404. | none | Draft |
+| FR-006 | The system shall list CPE vendor/product pairs, list the CPEs for a pair, and fuzzy-match CPEs by title. | Must | inferred | `GET /v1/cpes/vendor-products` (50), `GET /v1/cpes/{vendor}/{product}` (50), `GET /v1/cpes/search?title=&limit=` (max 50) | none | Draft |
+| FR-007 | When given a family, release and package (optional arch), the system shall return matching OVAL definitions; the same for a CVE ID. | Must | inferred | `GET /v1/oval/{family}/{release}/packages/{name}` and `.../cves/{cveId}` return 200. An unconfigured release returns 404. | none | Draft |
+| FR-008 | The system shall list OVAL advisories for a family and release. | Should | inferred | `GET /v1/oval/{family}/{release}/advisories` pages at 25. | none | Draft |
+| FR-009 | The system shall return Microsoft vulnerability data by CVE, and KB supersedence by KB ID. | Must | inferred | `GET /v1/msrc/vulnerabilities/{cveId}` and `GET /v1/msrc/kbs/{kbId}/supersedence` return 200 for ingested data. | none | Draft |
+| FR-010 | When a user runs `ingest <source> [--feed X] [--release Y]`, the system shall refresh that scope. | Must | explicit | Runs per source, per feed, per release or all. A second concurrent run of the same source waits on, or exits with a message about, the advisory lock. | design-implication | Draft |
+| FR-011 | The system shall report every source, feed and release with its status and last successful load. | Must | inferred | `GET /v1/sources` lists every configured item; status is one of disabled, never-loaded, ok, stale, unavailable. | none | Draft |
+| FR-012 | When `spec` runs, the system shall write `openapi.yaml` (3.1) and `openapi-3.0.yaml` (3.0.3) without a database. | Must | explicit | The files are byte-identical to what the running server serves at `/openapi.yaml` and `/openapi-3.0.yaml`. | none | Draft |
+| FR-013 | The system shall expose liveness and readiness endpoints. | Should | inferred | `/healthz` returns 200 while the process runs. `/readyz` returns 200 only when the DB is reachable and every schema version matches the pinned upstream. | none | Draft |
+
+## Non-functional requirements
+
+Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
+
+| ID | Attribute | Statement | Measure | Provenance |
+|---|---|---|---|---|
+| NFR-001 | Contract stability | The spec changes only by deliberate edit, never through an upstream bump. | CI regenerates the spec and fails on any diff; a breaking-change check runs on every PR to `master`. | explicit |
+| NFR-002 | SDK generability | The 3.0.3 spec validates and generates all five SDK targets. | CI generates and compiles five SDKs from `openapi-3.0.yaml`. | inferred |
+| NFR-003 | Local footprint | Runs on one developer machine. | Disk and full-ingest time: `TBD: requires measurement` (phases 1 and 2). | explicit |
+| NFR-004 | Distribution | Two ways to run it. | `make build` gives one binary; `docker compose up` gives the API plus PostgreSQL. | inferred |
+| NFR-005 | Secure default | Without auth, the API is not reachable from the network by default. | `serve` binds 127.0.0.1; compose publishes on 127.0.0.1 only; `serve` uses a read-only DB role. | inferred |
+| NFR-006 | Ingest resilience | One failed feed or release never fails the whole run. | Failed items are skipped, logged and flagged `unavailable`; a distinct exit code signals partial success. | explicit |
+| NFR-007 | Observability | Ingest and serve emit structured logs. | JSON logs carry source, feed, release, URL, duration, row counts and error. | assumed |
+| NFR-008 | Freshness visibility | Freshness is user-driven; staleness is visible. | A release older than its stale threshold shows `stale`; the threshold is configurable, default `TBD: requires user input`. | explicit |
+
+## Business rules
+
+| ID | Invariant | Test |
+|---|---|---|
+| BR-001 | Each source's data is returned as that source states it; no merging or ranking across sources. | The DTO golden tests show one array per feed with no cross-feed fields. |
+| BR-002 | A disabled feed's endpoints stay in the spec and return empty results. | Disable a feed, regenerate the spec: no diff. Call its endpoint: empty page. |
+| BR-003 | Only releases listed in config are served. | A request for an unconfigured release returns 404. |
+| BR-004 | Data for a release that becomes unavailable is kept and flagged, never auto-deleted. | Point a loaded release at a missing URL and re-ingest: row count unchanged, status `unavailable`. |
+
+## Hard constraints
+
+| ID | Constraint | Evidence | Candidate impact |
+|---|---|---|---|
+| CON-001 | Go 1.27 or later; Huma v2 (v2.41.0 at time of writing). | User choice; upstream `go.mod` files declare `go 1.27` | Excludes non-Go stacks |
+| CON-002 | PostgreSQL, schemas `cve`, `cpe`, `oval`, `msrc`. | User choice; upstream table names collide | Needs a schema-per-source mechanism (ADR-002) |
+| CON-003 | Upstream imported as libraries, pinned: go-cve-dictionary v0.16.2, go-cpe-dictionary v0.10.0, goval-dictionary v0.15.3, windows-vuln-feed at a pinned commit (no tags). | User choice; tags read 2026-11-24 | Excludes proxy and CLI-built candidates |
+| CON-004 | Ship LICENSE and NOTICE for three Apache-2.0 modules; MIT for windows-vuln-feed. | LICENSE files at HEAD | Adds a `third_party/` bundle |
+| CON-005 | OVAL releases as configured in `06-ARCHITECTURE.md`. | User choices; vendor listings checked 2026-11-24 | Release list lives in config, not code (ADR-007) |
+| CON-006 | Default branch is `master`; CI triggers on it. | User preference | CI configuration |
+| CON-007 | `ingest` needs outbound network access to GHCR, GitHub and distro security feeds. | Upstream fetcher code | No air-gapped ingest in the MVP |
+
+## Exceptions, data ownership and race cases
+
+- **Ownership:** upstream vendors own the data. This service owns only its copy, its status table and its contract.
+- **Concurrent ingest of one source:** blocked by a Postgres advisory lock per source.
+- **Concurrent ingest and serve:** go-cve replaces NVD data with delete-then-insert in one transaction (confirmed for NVD only), so readers see either old or new data. Other sources are unverified.
+- **Mid-walk re-ingest:** keyset cursors stay valid; items changed by the re-ingest may be skipped or repeated, which is acceptable.
+- **Vendor feed missing or frozen:** skip and flag (ADR-006).
+
+## Assumptions
+
+| ID | Assumption | Risk if wrong | Requirements affected | How to validate |
+|---|---|---|---|---|
+| A-001 | `search_path` in each DSN isolates each upstream's `AutoMigrate` into its own schema. | high | CON-002 | Spike S1 |
+| A-002 | Huma names generic `Page[T]` schemas in a form SDK generators handle cleanly. | medium | NFR-002 | Spike S2 |
+| A-003 | SLES 15 and 12, Leap 16.0 and 15.6, and Fedora 45 and 44 load through goval's fetchers. | medium | CON-005, FR-007 | Spike S3 |
+| A-004 | `serve` can open upstream drivers with `OpenDB()` only, under a read-only role. | medium | NFR-005 | Spike S4 |
+| A-005 | GHCR `vuls-data-raw-*` artifacts and GitHub archives stay anonymously readable. | medium | FR-010, CON-007 | First full ingest; watch upstream notices |
+| A-006 | Port 8080 for local serving. | low | NFR-004 | none needed; configurable |
+
+## Open questions
+
+| ID | Question | Affects | Impact of each likely answer |
+|---|---|---|---|
+| Q-001 | Stale threshold: one default for all sources, or per source? | NFR-008, FR-011 | One value is simpler; per source avoids frozen feeds like Amazon Linux 2 always showing stale. |
+| Q-002 | Exit code value for partial-success ingest. | NFR-006 | Any distinct non-zero value works; it needs documenting for scripts. |
+| Q-003 | Keep the JVN advisory endpoint in the spec while JVN is off by default? | FR-005, BR-002 | Yes keeps SDKs stable (BR-002). No shrinks the spec but breaks the rule. |
+| Q-004 | Keep the batch limit equal to the page size (50)? | FR-002 | Larger batches mean larger payloads; smaller ones mean more round trips. |
+
+## Out of scope
+
+| ID | Excluded item | Why |
+|---|---|---|
+| OOS-001 | Scanning hosts or matching installed packages | Considered and excluded: vuls does this |
+| OOS-002 | Authentication and tokens | Future phase (ADR-008) |
+| OOS-003 | Merged cross-source view | Future phase; will be an additive path |
+| OOS-004 | SDK generation | Separate repository |
+| OOS-005 | Ubuntu 26.04, SLES 16, RHEL 10 | Future: needs upstream or vendor support |
+| OOS-006 | Hosted, multi-user or high-availability deployment | Considered and excluded for the MVP |
+
+## Unresolved contradictions
+
+None open. The earlier decision that the SDK repo down-converts 3.1 to 3.0 is superseded by ADR-004.

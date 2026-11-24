@@ -1,0 +1,105 @@
+{
+  "project": "vulnerability-feed",
+  "hard_constraints": [
+    "CON-001",
+    "CON-002",
+    "CON-003"
+  ],
+  "criteria": [
+    {
+      "id": "contract",
+      "name": "Contract stability",
+      "weight": 35,
+      "description": "How well upstream changes are kept out of the OpenAPI contract and the SDKs (NFR-001, NFR-002)"
+    },
+    {
+      "id": "local",
+      "name": "Local operability",
+      "weight": 25,
+      "description": "How easily one person builds and runs it on one machine (NFR-003, NFR-004)"
+    },
+    {
+      "id": "delivery",
+      "name": "Delivery effort",
+      "weight": 20,
+      "description": "Code and moving parts a single maintainer must build and own"
+    },
+    {
+      "id": "evolve",
+      "name": "Upstream evolvability",
+      "weight": 20,
+      "description": "Ease of taking upstream bumps and new releases without drift (CON-005, ADR-007)"
+    }
+  ],
+  "candidates": [
+    {
+      "name": "A. Modular monolith embedding upstream libraries",
+      "scores": {
+        "contract": 5,
+        "local": 4,
+        "delivery": 3,
+        "evolve": 4
+      },
+      "constraints": {
+        "CON-001": "pass",
+        "CON-002": "unknown",
+        "CON-003": "pass"
+      },
+      "rationale": "One binary, own DTOs behind per-source adapters, one pinned upstream version per source used for both writing and reading.",
+      "uncertainties": [
+        "Schema isolation through search_path is unproven (spike S1).",
+        "goval fetch glue must be ported from unexported commands."
+      ]
+    },
+    {
+      "name": "B. Upstream CLIs build the databases; Huma API reads them",
+      "scores": {
+        "contract": 4,
+        "local": 3,
+        "delivery": 4,
+        "evolve": 2
+      },
+      "constraints": {
+        "CON-001": "pass",
+        "CON-002": "unknown",
+        "CON-003": "fail"
+      },
+      "rationale": "Least code because upstream fetch commands stay authoritative, but the writer and reader versions can drift apart and two toolchains run side by side.",
+      "uncertainties": [
+        "Whether the upstream CLIs can target one schema each."
+      ]
+    },
+    {
+      "name": "C. Huma proxy in front of the three upstream echo servers",
+      "scores": {
+        "contract": 2,
+        "local": 2,
+        "delivery": 5,
+        "evolve": 3
+      },
+      "constraints": {
+        "CON-001": "pass",
+        "CON-002": "unknown",
+        "CON-003": "fail"
+      },
+      "rationale": "Fastest to a first response, but upstream's untyped HTTP contract leaks into the API and four or more processes must run.",
+      "uncertainties": []
+    },
+    {
+      "name": "D. One microservice per source behind a gateway",
+      "scores": {
+        "contract": 4,
+        "local": 1,
+        "delivery": 1,
+        "evolve": 4
+      },
+      "constraints": {
+        "CON-001": "pass",
+        "CON-002": "unknown",
+        "CON-003": "pass"
+      },
+      "rationale": "Isolated failures and scaling that one local user does not need, at the cost of several deployables for one maintainer.",
+      "uncertainties": []
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+flowchart TD
+  Start["ingest SOURCE [--feed] [--release]"] --> Lock{"Advisory lock<br/>for source free?"}
+  Lock -->|no| Busy["Exit: source already ingesting"]
+  Lock -->|yes| Next["Next enabled feed or release"]
+  Next --> Fetch["Fetch from upstream"]
+  Fetch --> Ok{"Fetch and parse OK?"}
+  Ok -->|no| Flag["Keep old rows<br/>status = unavailable, log error"]
+  Ok -->|yes| Insert["Replace rows in upstream transaction<br/>status = ok, update fetch_meta"]
+  Flag --> More{"More items?"}
+  Insert --> More
+  More -->|yes| Next
+  More -->|no| Done{"Any item failed?"}
+  Done -->|no| Exit0["Exit success"]
+  Done -->|yes, some| ExitP["Exit partial-success code"]
+  Done -->|yes, all| Exit1["Exit failure"]

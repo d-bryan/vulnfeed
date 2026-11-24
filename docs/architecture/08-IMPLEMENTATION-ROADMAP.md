@@ -1,0 +1,13 @@
+# Implementation Roadmap: vulnerability-feed
+
+Five sequential phases, each gated (diagram: `diagrams/roadmap.mmd`). Phase 0 retires the riskiest assumptions before any module work. CVE goes first because it exercises pagination, mapping and SDK generation together.
+
+| Phase | Outcome | Dependencies | Acceptance gate | Risks | Rollback |
+|---|---|---|---|---|---|
+| 0. Skeleton and spikes | Repo on `master`; Huma app with `serve`, `ingest`, `spec`; compose with Postgres; CI spec diff; spikes S1, S2, S4 | none | S1, S2, S4 pass or their fallbacks are chosen; both spec files generated in CI | S1 fails (A-001) | Fallback: one database per source (ADR-002) |
+| 1. CVE module end to end | Ingest for seven feeds (JVN off); mappers with golden tests; FR-001 to FR-005; pagination cache; CVE rows in `/v1/sources`; first SDK build from 3.0.3 | Phase 0 | Full ingest time and disk measured (NFR-003); five SDKs compile; cursor-walk test passes | Memory for the cached sorted set (ADR-005) | Switch hot endpoints to keyset SQL |
+| 2. CPE and OVAL modules | CPE ingest and FR-006; goval glue ported per distro (18 releases across 9 distro streams); FR-007, FR-008; spike S3; skip-and-flag ingest (ADR-006) | Phase 1 | Every configured release loads or shows `unavailable`; missing-URL test passes | Copied glue drifts from upstream; SUSE or Fedora don't load | Drop the failing release from config; record it in OOS |
+| 3. MSRC module | Own tables and loader for vulnerability and supersedence JSON at the pinned commit; FR-009; SQL keyset pagination | Phase 0 | MSRC endpoints in the spec; golden tests pass | windows-vuln-feed format change | Re-pin the previous commit |
+| 4. Hardening and v0.1.0 | `/readyz` schema-version check; stale detection; README; bundled LICENSE and NOTICE; SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
+
+There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

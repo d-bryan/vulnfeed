@@ -1,0 +1,33 @@
+# Quality Attribute Scenarios: vulnerability-feed
+
+Ranked by importance. Contract stability comes first because every spec change ripples into five generated SDKs. Latency is unranked: there is one user and no SLA.
+
+| NFR ID | Attribute | Stimulus | Environment | Response | Measure | Evidence status |
+|---|---|---|---|---|---|---|
+| NFR-001 | Contract stability | An automated bump moves go-cpe-dictionary to a release with a breaking model change | CI on a bump PR | Mapper golden tests or the spec diff fail; no SDK regenerates until a human changes a DTO on purpose | Zero unintended diffs in `api/` across bump PRs | proposed |
+| NFR-002 | SDK generability | A PR adds an endpoint | CI | `openapi-3.0.yaml` regenerates; five SDKs generate and compile; the PR is blocked on any failure | 5 of 5 SDKs compile | proposed |
+| NFR-006 | Resilience to missing data | Red Hat stops publishing the RHEL 8 file | `ingest oval` on a laptop | Other releases load; RHEL 8 keeps its old rows and is marked `unavailable`; the run exits with the partial-success code | Row counts for RHEL 8 unchanged; status correct | proposed |
+| NFR-003, NFR-004 | Local operability | A new user clones the repo | Docker available | `docker compose up` then `ingest all` gives a working API with no manual DB setup | Time to first query and disk: TBD (not invented) | unknown |
+| NFR-005 | Secure default | User starts `serve` on a laptop on public Wi-Fi | No auth (MVP) | The API binds 127.0.0.1 and is unreachable from other hosts | Connection from another host refused | proposed |
+| CON-005 | Upstream evolvability | goval-dictionary adds Ubuntu 26.04 | Bump PR | Support needs a version bump plus one config line; no code change | Lines of Go changed: 0 | proposed |
+| NFR-007 | Observability | One feed fails during ingest | Laptop | The log line names source, feed, release, URL and error | User can tell a vendor outage from a bug without reading code | proposed |
+| NFR-008 | Freshness visibility | Amazon Linux 2 data stops changing | After end of support (2026-06-30) | `/v1/sources` shows `stale` for AL2 | Status correct after the threshold | proposed |
+
+## Explicitly unknown metrics
+
+- Full-ingest wall time and disk per source (NFR-003).
+- In-memory size of the largest cached sorted set, all CVE IDs (ADR-005).
+- First-page latency on a laptop.
+- Stale threshold default (NFR-008).
+
+None of these is estimated here. They are measured in phases 1 and 2.
+
+## Proposed experiments
+
+| ID | Hypothesis | Method | Pass/fail threshold | Owner |
+|---|---|---|---|---|
+| EXP-001 (S1) | `search_path` in the DSN isolates each upstream's migrations | Open the three upstream drivers against one Postgres with different `search_path` values; run `MigrateDB()`; list tables per schema | Pass if each upstream's tables appear only in its schema | Dylan |
+| EXP-002 (S2) | Huma's generic page schemas and 3.0.3 output generate cleanly | Two paged endpoints, run `spec`, generate one SDK | Pass if schema names are readable and the generator succeeds without errors | Dylan |
+| EXP-003 (S3) | SUSE and Fedora feeds load for the configured releases | Run the ported glue for SLES 15 and 12, Leap 16.0 and 15.6, Fedora 45 and 44 | Pass if definitions load for every release | Dylan |
+| EXP-004 (S4) | `serve` can read through upstream drivers with a read-only role | Construct `RDBDriver`, call `OpenDB()` only | Pass if queries succeed and no write is attempted | Dylan |
+| EXP-005 | Full ingest fits a laptop | Time and measure a full ingest per source | Record the values; replace the TBDs | Dylan |

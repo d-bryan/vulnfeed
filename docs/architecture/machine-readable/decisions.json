@@ -1,0 +1,226 @@
+{
+  "project": "vulnerability-feed",
+  "decisions": [
+    {
+      "id": "ADR-001",
+      "title": "Embed upstream as libraries in one binary",
+      "status": "accepted",
+      "requirement_ids": [
+        "CON-003",
+        "FR-010",
+        "FR-012",
+        "NFR-004",
+        "CON-001",
+        "CON-007"
+      ],
+      "decision": "One Go binary with serve, ingest and spec subcommands that embeds the upstream fetcher and db packages.",
+      "rationale": "Only candidate passing CON-003 that keeps writer and reader on one pinned upstream version; explicit review choice.",
+      "alternatives": [
+        "Upstream CLIs build the databases; API only reads",
+        "Proxy the three upstream echo servers",
+        "One microservice per source"
+      ],
+      "consequences": [
+        "goval fetch glue in unexported commands must be ported per distro",
+        "Global viper keys set only in ingest",
+        "serve skips MigrateDB()"
+      ],
+      "validation": [
+        "Golden tests for each ported glue path against sample feed files (TEST-009)",
+        "Diff upstream commands/fetch-*.go on every bump PR"
+      ],
+      "confidence": "medium",
+      "pattern_ids": [
+        "architectural.modular-monolith"
+      ]
+    },
+    {
+      "id": "ADR-002",
+      "title": "PostgreSQL, one schema per source",
+      "status": "accepted",
+      "requirement_ids": [
+        "CON-002",
+        "NFR-004",
+        "FR-013",
+        "NFR-003"
+      ],
+      "decision": "Each source connects with search_path set to its own schema (cve, cpe, oval, msrc); compose ships PostgreSQL; serve uses a read-only role.",
+      "rationale": "Upstream fetch_meta and references tables collide; schemas isolate them without touching upstream migrations.",
+      "alternatives": [
+        "SQLite file per source",
+        "Configurable database type"
+      ],
+      "consequences": [
+        "Users need Docker or a local Postgres",
+        "Several connection pools"
+      ],
+      "validation": [
+        "Spike S1 (TEST-001)",
+        "Fallback to one database per source if S1 fails"
+      ],
+      "confidence": "medium",
+      "assumption_ids": [
+        "A-001"
+      ]
+    },
+    {
+      "id": "ADR-003",
+      "title": "Own versioned DTOs",
+      "status": "accepted",
+      "requirement_ids": [
+        "NFR-001",
+        "NFR-002",
+        "BR-001",
+        "BR-002",
+        "FR-001",
+        "FR-002",
+        "FR-007",
+        "FR-009"
+      ],
+      "decision": "Expose camelCase, documented, uniquely named DTOs mapped from upstream models by one mapper per source.",
+      "rationale": "Upstream models are PascalCase GORM structs with DB IDs that change between pre-1.0 releases; SDKs must not follow that churn.",
+      "alternatives": [
+        "Register upstream structs directly as Huma schemas"
+      ],
+      "consequences": [
+        "One mapper per source to maintain",
+        "Upstream bumps caught by golden tests"
+      ],
+      "validation": [
+        "Mapper golden tests (TEST-008)",
+        "CI spec diff (TEST-005)"
+      ],
+      "confidence": "high",
+      "pattern_ids": [
+        "structural.adapter"
+      ]
+    },
+    {
+      "id": "ADR-004",
+      "title": "Server emits OpenAPI 3.1 and 3.0.3",
+      "status": "accepted",
+      "requirement_ids": [
+        "FR-012",
+        "NFR-001",
+        "NFR-002"
+      ],
+      "decision": "The spec subcommand writes api/openapi.yaml (3.1) and api/openapi-3.0.yaml (3.0.3) via Huma's downgrade; both are committed; the SDK repo consumes 3.0.3 directly.",
+      "rationale": "Huma already produces 3.0.3; one owner for the conversion and a diffable contract in this repo. Supersedes the earlier SDK-repo decision to down-convert 3.1 to 3.0 (not an ADR in this repo).",
+      "alternatives": [
+        "Server publishes 3.1 only and the SDK repo converts"
+      ],
+      "consequences": [
+        "Dependence on Huma downgrade fidelity",
+        "SDK repo drops its converter"
+      ],
+      "validation": [
+        "Spike S2 (TEST-002)",
+        "Generate and compile five SDKs in CI (TEST-007)"
+      ],
+      "confidence": "medium",
+      "assumption_ids": [
+        "A-002"
+      ]
+    },
+    {
+      "id": "ADR-005",
+      "title": "Cursor pagination over cached sorted sets",
+      "status": "proposed",
+      "requirement_ids": [
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-008",
+        "NFR-003"
+      ],
+      "decision": "Sort upstream sets once per source and cache them, invalidated by fetch_meta.LastFetchedAt; base64url keyset cursor; 50 for ID lists, 25 for objects, default equals maximum; MSRC paginates in SQL.",
+      "rationale": "Upstream interfaces return full sets; offset pages shift on re-ingest; direct SQL would couple to upstream tables.",
+      "alternatives": [
+        "Offset pagination",
+        "Direct keyset SQL on upstream tables"
+      ],
+      "consequences": [
+        "Memory grows with the largest set",
+        "First request after ingest pays the sort cost"
+      ],
+      "validation": [
+        "Cursor-walk test (TEST-012)",
+        "Measure set sizes after a full ingest (TEST-019)"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": "ADR-006",
+      "title": "Skip and flag unavailable feeds",
+      "status": "accepted",
+      "requirement_ids": [
+        "NFR-006",
+        "NFR-008",
+        "BR-004",
+        "FR-011"
+      ],
+      "decision": "On a fetch or parse error, skip that feed or release, keep its old rows, record unavailable, continue, and exit with a partial-success code; mark old data stale.",
+      "rationale": "Explicit rule to include releases as long as they are available; vendors freeze or move feeds.",
+      "alternatives": [
+        "Fail the whole run on any error",
+        "Auto-delete data for unavailable releases"
+      ],
+      "consequences": [
+        "/v1/sources becomes the health view",
+        "Stale data can be served if users ignore status"
+      ],
+      "validation": [
+        "Missing-URL test (TEST-011)"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "ADR-007",
+      "title": "Pinned upstream versions; release scope in config",
+      "status": "proposed",
+      "requirement_ids": [
+        "CON-003",
+        "CON-005",
+        "NFR-001",
+        "BR-003"
+      ],
+      "decision": "Pin go-cve v0.16.2, go-cpe v0.10.0, goval v0.15.3 and a windows-vuln-feed commit; weekly automated bump PRs gated by tests; OVAL release matrix in config.",
+      "rationale": "Pre-1.0 upstreams and uneven release support; adding a release should need no code change.",
+      "alternatives": [
+        "Track upstream master",
+        "Hardcode release lists"
+      ],
+      "consequences": [
+        "Weekly PR noise",
+        "Pins go stale if upstream winds down"
+      ],
+      "validation": [
+        "First bump PR passes CI without manual fixes"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": "ADR-008",
+      "title": "No auth in the MVP; loopback by default",
+      "status": "accepted",
+      "requirement_ids": [
+        "NFR-005"
+      ],
+      "decision": "No authentication in the MVP; serve binds 127.0.0.1 and compose publishes on 127.0.0.1 only; all /v1 routes register through one function for later auth middleware.",
+      "rationale": "Auth is explicitly deferred; a loopback default avoids accidental network exposure.",
+      "alternatives": [
+        "No auth bound to 0.0.0.0",
+        "Add a token now"
+      ],
+      "consequences": [
+        "Anyone on the same machine can query it",
+        "Adding auth later is an additive spec change"
+      ],
+      "validation": [
+        "Remote-connection test (TEST-018)"
+      ],
+      "confidence": "high"
+    }
+  ]
+}

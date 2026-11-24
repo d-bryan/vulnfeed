@@ -1,0 +1,16 @@
+stateDiagram-v2
+  [*] --> disabled: config off
+  [*] --> never_loaded: config on
+  never_loaded --> ok: ingest succeeds
+  never_loaded --> unavailable: fetch or parse fails
+  ok --> stale: age passes threshold
+  ok --> unavailable: fetch or parse fails
+  stale --> ok: ingest succeeds
+  stale --> unavailable: fetch or parse fails
+  unavailable --> ok: ingest succeeds
+  ok --> disabled: config off (data kept)
+  stale --> disabled: config off (data kept)
+  unavailable --> disabled: config off (data kept)
+  never_loaded --> disabled: config off
+  disabled --> never_loaded: config on, no data
+  disabled --> stale: config on, old data

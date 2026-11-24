@@ -1,0 +1,38 @@
+# vulnerability-feed architecture
+
+Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
+
+Status: ready for design approval, not validated. Date: 2026-11-24.
+
+| File | Contents |
+|---|---|
+| `01-PROBLEM-STATEMENT.md` | Goal, actors, scope, review decisions, evidence |
+| `02-REQUIREMENTS.md` | FR, NFR, BR, CON, assumptions, open questions, out of scope |
+| `03-QUALITY-ATTRIBUTES.md` | Ranked quality scenarios and experiments |
+| `04-DOMAIN-MODEL.md` | Sources, schemas, DTOs, commands, status states |
+| `05-ARCHITECTURE-EVALUATION.md` | Hard-constraint gate, weighted comparison, sensitivity |
+| `06-ARCHITECTURE.md` | Components, API surface, configuration, release matrix |
+| `07-DESIGN-PATTERNS.md` | Selected and rejected patterns |
+| `08-IMPLEMENTATION-ROADMAP.md` | Phases and gates |
+| `09-VALIDATION-PLAN.md` | Spikes, CI checks, unverified claims |
+| `10-OPEN-QUESTIONS.md` | Questions that could change a decision |
+| `adr/` | ADR-001 to ADR-008 |
+| `diagrams/` | Mermaid sources: container, ingest flow, source status, roadmap |
+| `machine-readable/` | `requirements.json`, `decisions.json`, `architecture-evaluation.json` |
+
+## Decisions at a glance
+
+| ADR | Decision | Status |
+|---|---|---|
+| ADR-001 | Embed upstream as libraries in one binary | Accepted |
+| ADR-002 | PostgreSQL, one schema per source | Accepted (pending spike S1) |
+| ADR-003 | Own versioned DTOs | Accepted |
+| ADR-004 | Server emits OpenAPI 3.1 and 3.0.3 | Accepted |
+| ADR-005 | Cursor pagination over cached sorted sets | Proposed |
+| ADR-006 | Skip and flag unavailable feeds | Accepted |
+| ADR-007 | Pinned upstream versions; release scope in config | Proposed |
+| ADR-008 | No auth in the MVP; loopback by default | Accepted (loopback proposed) |
+
+## Checks run on this package
+
+The skill's `validate_requirements.py` reported 32 requirements, 6 assumptions and 6 out-of-scope items, with decisions verified. `traceability_report.py` linked 29 of 32 requirements to an ADR. The three left out (CON-004 licences, CON-006 default branch, NFR-007 logging) are not architecturally significant and need no ADR.
