@@ -32,7 +32,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 
 ## 5. Health endpoint (spec `service-health`)
 
-- [ ] 5.1 Tests first: `TestHealthz` (`GET /healthz` → 200, `application/json`, body `{"status":"ok"}`), `TestHealthStatusSchema` (operation `health`, tag `meta`, 200 references `HealthStatus` with required `status`, `enum: [ok]`), `TestHealthzRejectsPost` (405 problem+json).
+- [x] 5.1 Tests first: `TestHealthz` (`GET /healthz` → 200, `application/json`, body `{"status":"ok"}`), `TestHealthStatusSchema` (operation `health`, tag `meta`, 200 references `HealthStatus` with required `status`, `enum: [ok]`), `TestHealthzRejectsPost` (405 problem+json).
 - [ ] 5.2 Register `health` in `internal/api.New` with the `HealthStatus` DTO (design D3, D14); verify the 5.1 tests pass.
 
 ## 6. `spec` subcommand (specs `service-cli`, `api-contract`, `service-config`)
