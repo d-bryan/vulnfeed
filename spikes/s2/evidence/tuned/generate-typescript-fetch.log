@@ -1,0 +1,33 @@
+[main] INFO  o.o.codegen.DefaultGenerator - Generating with dryRun=false
+[main] INFO  o.o.c.ignore.CodegenIgnoreProcessor - Output directory (/local/out/tuned/typescript-fetch) does not exist, or is inaccessible. No file (.openapi-generator-ignore) will be evaluated.
+[main] INFO  o.o.codegen.DefaultGenerator - OpenAPI Generator: typescript-fetch (client)
+[main] INFO  o.o.codegen.DefaultGenerator - Generator 'typescript-fetch' is considered stable.
+[main] INFO  o.o.c.l.AbstractTypeScriptClientCodegen - Hint: Environment variable 'TS_POST_PROCESS_FILE' (optional) not defined. E.g. to format the source code, please try 'export TS_POST_PROCESS_FILE="/usr/local/bin/prettier --write"' (Linux/Mac)
+[main] INFO  o.o.c.l.AbstractTypeScriptClientCodegen - Note: To enable file post-processing, 'enablePostProcessFile' must be set to `true` (--enable-post-process-file for CLI).
+[main] INFO  o.o.codegen.utils.URLPathUtils - 'host' (OAS 2.0) or 'servers' (OAS 3.0) not defined in the spec. Default to [http://localhost] for server URL [http://localhost/]
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/models/Cve.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/docs/Cve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/models/CveReference.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/docs/CveReference.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/models/ErrorDetail.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/docs/ErrorDetail.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/models/ErrorModel.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/docs/ErrorModel.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/models/PageCve.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/docs/PageCve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/models/PageString.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/docs/PageString.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/apis/CveApi.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/docs/CveApi.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/index.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/runtime.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/models/index.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/apis/index.ts
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/.openapi-generator-ignore
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/.openapi-generator/VERSION
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/tuned/typescript-fetch/.openapi-generator/FILES
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################

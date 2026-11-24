@@ -1,0 +1,41 @@
+[main] INFO  o.o.codegen.DefaultGenerator - Generating with dryRun=false
+[main] INFO  o.o.c.ignore.CodegenIgnoreProcessor - Output directory (/local/out/open/go) does not exist, or is inaccessible. No file (.openapi-generator-ignore) will be evaluated.
+[main] INFO  o.o.codegen.DefaultGenerator - OpenAPI Generator: go (client)
+[main] INFO  o.o.codegen.DefaultGenerator - Generator 'go' is considered stable.
+[main] INFO  o.o.c.languages.AbstractGoCodegen - Environment variable GO_POST_PROCESS_FILE not defined so Go code may not be properly formatted. To define it, try `export GO_POST_PROCESS_FILE="/usr/local/bin/gofmt -w"` (Linux/Mac)
+[main] INFO  o.o.c.languages.AbstractGoCodegen - NOTE: To enable file post-processing, 'enablePostProcessFile' must be set to `true` (--enable-post-process-file for CLI).
+[main] INFO  o.o.codegen.utils.URLPathUtils - 'host' (OAS 2.0) or 'servers' (OAS 3.0) not defined in the spec. Default to [http://localhost] for server URL [http://localhost/]
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/model_cve.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/docs/Cve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/model_cve_reference.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/docs/CveReference.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/model_error_detail.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/docs/ErrorDetail.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/model_error_model.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/docs/ErrorModel.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/model_page_cve.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/docs/PageCve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/model_page_string.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/docs/PageString.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/api_cve.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/test/api_cve_test.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/docs/CveAPI.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/api/openapi.yaml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/README.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/git_push.sh
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/.gitignore
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/configuration.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/client.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/response.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/go.mod
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/go.sum
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/.travis.yml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/utils.go
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/.openapi-generator-ignore
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/.openapi-generator/VERSION
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/go/.openapi-generator/FILES
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################

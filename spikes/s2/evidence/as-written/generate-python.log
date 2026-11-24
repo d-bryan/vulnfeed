@@ -1,0 +1,59 @@
+[main] INFO  o.o.codegen.DefaultGenerator - Generating with dryRun=false
+[main] INFO  o.o.c.ignore.CodegenIgnoreProcessor - Output directory (/local/out/as-written/python) does not exist, or is inaccessible. No file (.openapi-generator-ignore) will be evaluated.
+[main] INFO  o.o.codegen.DefaultGenerator - OpenAPI Generator: python (client)
+[main] INFO  o.o.codegen.DefaultGenerator - Generator 'python' is considered stable.
+[main] INFO  o.o.c.l.AbstractPythonCodegen - Environment variable PYTHON_POST_PROCESS_FILE not defined so the Python code may not be properly formatted. To define it, try 'export PYTHON_POST_PROCESS_FILE="/usr/local/bin/yapf -i"' (Linux/Mac)
+[main] INFO  o.o.c.l.AbstractPythonCodegen - NOTE: To enable file post-processing, 'enablePostProcessFile' must be set to `true` (--enable-post-process-file for CLI).
+[main] INFO  o.o.codegen.utils.URLPathUtils - 'host' (OAS 2.0) or 'servers' (OAS 3.0) not defined in the spec. Default to [http://localhost] for server URL [http://localhost/]
+[main] WARN  o.o.codegen.utils.ModelUtils - Failed to get the schema name: null
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/models/cve.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/test_cve.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/docs/Cve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/models/cve_reference.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/test_cve_reference.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/docs/CveReference.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/models/error_detail.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/test_error_detail.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/docs/ErrorDetail.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/models/error_model.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/test_error_model.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/docs/ErrorModel.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/models/page_cve.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/test_page_cve.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/docs/PageCve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/models/page_string.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/test_page_string.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/docs/PageString.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/api/cve_api.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/test_cve_api.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/docs/CveApi.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/README.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/tox.ini
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test-requirements.txt
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/requirements.txt
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/setup.cfg
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/git_push.sh
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/.gitignore
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/.travis.yml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/.github/workflows/python.yml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/.gitlab-ci.yml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/setup.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/pyproject.toml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/py.typed
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/configuration.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/__init__.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/models/__init__.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/api/__init__.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/exceptions.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/test/__init__.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/api_client.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/api_response.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/vulnfeed/rest.py
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/.openapi-generator-ignore
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/.openapi-generator/VERSION
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/as-written/python/.openapi-generator/FILES
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################

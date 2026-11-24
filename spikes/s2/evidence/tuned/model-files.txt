@@ -1,0 +1,39 @@
+## go
+model_cve_reference.go
+model_cve.go
+model_error_detail.go
+model_error_model.go
+model_page_cve.go
+model_page_string.go
+## typescript-fetch
+Cve.ts
+CveReference.ts
+ErrorDetail.ts
+ErrorModel.ts
+index.ts
+PageCve.ts
+PageString.ts
+## typescript-angular
+cve.ts
+cveReference.ts
+errorDetail.ts
+errorModel.ts
+models.ts
+pageCve.ts
+pageString.ts
+## java
+AbstractOpenApiSchema.java
+Cve.java
+CveReference.java
+ErrorDetail.java
+ErrorModel.java
+PageCve.java
+PageString.java
+## python
+__init__.py
+cve_reference.py
+cve.py
+error_detail.py
+error_model.py
+page_cve.py
+page_string.py

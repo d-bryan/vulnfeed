@@ -1,0 +1,66 @@
+[main] INFO  o.o.codegen.DefaultGenerator - Generating with dryRun=false
+[main] INFO  o.o.c.ignore.CodegenIgnoreProcessor - Output directory (/local/out/open/java) does not exist, or is inaccessible. No file (.openapi-generator-ignore) will be evaluated.
+[main] INFO  o.o.codegen.DefaultGenerator - OpenAPI Generator: java (client)
+[main] INFO  o.o.codegen.DefaultGenerator - Generator 'java' is considered stable.
+[main] INFO  o.o.c.languages.AbstractJavaCodegen - Environment variable JAVA_POST_PROCESS_FILE not defined so the Java code may not be properly formatted. To define it, try 'export JAVA_POST_PROCESS_FILE="/usr/local/bin/clang-format -i"' (Linux/Mac)
+[main] INFO  o.o.c.languages.AbstractJavaCodegen - NOTE: To enable file post-processing, 'enablePostProcessFile' must be set to `true` (--enable-post-process-file for CLI).
+[main] INFO  o.o.c.languages.AbstractJavaCodegen - Processing operation listCvesByCpe
+[main] INFO  o.o.c.languages.AbstractJavaCodegen - Processing operation listCveIds
+[main] INFO  o.o.codegen.utils.URLPathUtils - 'host' (OAS 2.0) or 'servers' (OAS 3.0) not defined in the spec. Default to [http://localhost] for server URL [http://localhost/]
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/model/Cve.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/test/java/org/openapitools/client/model/CveTest.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/docs/Cve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/model/CveReference.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/test/java/org/openapitools/client/model/CveReferenceTest.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/docs/CveReference.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/model/ErrorDetail.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/test/java/org/openapitools/client/model/ErrorDetailTest.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/docs/ErrorDetail.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/model/ErrorModel.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/test/java/org/openapitools/client/model/ErrorModelTest.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/docs/ErrorModel.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/model/PageCve.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/test/java/org/openapitools/client/model/PageCveTest.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/docs/PageCve.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/model/PageString.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/test/java/org/openapitools/client/model/PageStringTest.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/docs/PageString.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/api/CveApi.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/test/java/org/openapitools/client/api/CveApiTest.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/docs/CveApi.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/pom.xml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/README.md
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/build.gradle
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/build.sbt
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/settings.gradle
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/gradle.properties
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/AndroidManifest.xml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/.travis.yml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/ApiClient.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/ServerConfiguration.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/ServerVariable.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/.github/workflows/maven.yml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/api/openapi.yaml
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/gradlew
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/gradlew.bat
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/gradle/wrapper/gradle-wrapper.properties
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/gradle/wrapper/gradle-wrapper.jar
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/git_push.sh
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/.gitignore
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/ApiException.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/Configuration.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/Pair.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/ApiResponse.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/JSON.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/model/AbstractOpenApiSchema.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/RFC3339DateFormat.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/RFC3339InstantDeserializer.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/src/main/java/org/openapitools/client/RFC3339JavaTimeModule.java
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/.openapi-generator-ignore
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/.openapi-generator/VERSION
+[main] INFO  o.o.codegen.TemplateManager - writing file /local/out/open/java/.openapi-generator/FILES
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
