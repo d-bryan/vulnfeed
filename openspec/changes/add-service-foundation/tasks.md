@@ -28,7 +28,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 - [x] 4.4 Add the finalize step that sets `additionalProperties: true` on every object schema (design D4). Test first: `TestObjectSchemasAllowAdditionalProperties` renders both `OpenAPI().YAML()` and `OpenAPI().DowngradeYAML()` and checks every object component, `ErrorModel` and `ErrorDetail` included.
 - [x] 4.5 Add the generic `Page[T]` type (`items` required, `nextCursor` optional with `omitempty`), leaving `huma.DefaultArrayNullable` at `true`. Tests first: `TestPageSchemaName` (a test module returning `Page[string]` references `PageString`) and `TestArraysNullable` (`items` is `nullable: true` in 3.0.3 and has `"null"` in its 3.1 type list).
 - [x] 4.6 Wrap the mux so its plain-text 404 and 405 become `application/problem+json`, keeping `Allow` on 405 (design D5). Tests first: `TestUnknownPathIsProblem` (`GET /v1/does-not-exist` → 404 with `status` and `title`) and `TestWrongMethodIsProblem` (a test module's GET route answered to POST → 405 problem+json with `Allow`).
-- [ ] 4.7 Test `TestNoSchemaFieldOrLinkHeader` against a test module's JSON response: no `$schema` property, no `Link` header. Verify it passes with the 4.1 configuration (no code change expected; fix the configuration if it fails).
+- [x] 4.7 Test `TestNoSchemaFieldOrLinkHeader` against a test module's JSON response: no `$schema` property, no `Link` header. Verify it passes with the 4.1 configuration (no code change expected; fix the configuration if it fails).
 
 ## 5. Health endpoint (spec `service-health`)
 
