@@ -1,25 +1,53 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## What this is
 
-A greenfield rewrite of `vulnfeed` that will replace `../vulnerability-feed`. It is one Go binary (`serve`, `ingest`, `spec`) that embeds four vulsio upstreams as libraries (go-cve-dictionary, go-cpe-dictionary, goval-dictionary, windows-vuln-feed). It stores each upstream in its own PostgreSQL schema (`cve`, `cpe`, `oval`, `msrc`) and serves them through one Huma v2 REST API. The OpenAPI 3.0.3 output is consumed by `../vulnerability-feed-sdk`. Do not edit that repo from here.
+A greenfield rewrite of `vulnfeed` that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`) embeds four vulsio upstreams as libraries (go-cve-dictionary, go-cpe-dictionary, goval-dictionary, windows-vuln-feed), stores each in its own PostgreSQL schema (`cve`, `cpe`, `oval`, `msrc`) and serves them through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
 
-The old repo is a source of lessons and reusable code where it fits (golden tests, Podman setup, Huma notes), but its architecture (Redis, own sync pipeline, staging-schema swap) is **not** this design. Do not port it wholesale.
+The old repo is a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
 
-Sources of truth, in order:
+## Repo map
 
-1. `vulnerability-feed-unified-vulnerability-api-design-package.md`: requirements (FR/NFR/BR/CON IDs), architecture, ADR-001 to ADR-008, spikes S1 to S4, open questions. Read the relevant section before touching an area.
-2. `openspec/` once initialized: changes derived from the design package.
+| Path | Holds |
+| --- | --- |
+| `docs/architecture/` | The design (canonical; see below) |
+| `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the same design |
+| `openspec/` | OpenSpec root: `config.yaml`, `specs/`, `changes/` |
+| `.claude/skills/spike/` | `/spike <id>`; user-invoked only (`disable-model-invocation`) |
+| `.claude/settings.json` | PostToolUse hook: `golangci-lint fmt` on every `.go` Write/Edit |
+| `.golangci.yml` | Linters and formatters; depguard and `local-prefixes` are TODO until `go.mod` exists |
+
+Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/*}`, `api/`, `deploy/`, `third_party/`): `docs/architecture/06-ARCHITECTURE.md`. `go.mod`, `tools/go.mod` and `spikes/` arrive in phase 0.
+
+## Sources of truth, in order
+
+1. `docs/architecture/`. Read the relevant file before touching an area:
+   - `02-REQUIREMENTS.md`: FR/NFR/BR/CON, assumptions A-001 to A-006, out of scope
+   - `adr/ADR-00N-*.md`: one file per decision; its Status line is authoritative
+   - `04-DOMAIN-MODEL.md`: DTOs, status states; `06-ARCHITECTURE.md`: components, API surface, config
+   - `08-IMPLEMENTATION-ROADMAP.md`: phases and gates; `09-VALIDATION-PLAN.md`: TEST-001 to TEST-019 (S1 to S4 are TEST-001 to TEST-004)
+   - `10-OPEN-QUESTIONS.md`: Q-001 to Q-007
+2. The package snapshot. Where it disagrees with `docs/architecture/`, the split wins. It is the only place the S2 and S4 fallbacks are written down.
+3. `openspec/`: changes derived from `docs/architecture/`.
+
+`docs/architecture/machine-readable/*.json` lags the markdown (no Q-005 to Q-007; ADR-008 flattened to accepted). Never cite it over the markdown.
 
 ## Workflow
 
-All development runs through OpenSpec: `/opsx:explore`, `/opsx:propose` or `/opsx:new` then `/opsx:continue`, `/opsx:apply`, `/opsx:verify`, `/opsx:archive`. Specs come first: new behaviour starts as a requirement, then a test, then code. Run `openspec validate --all --strict` before any PR.
+Specs come first: new behaviour starts as a requirement, then a test, then code. The OpenSpec skills drive it: `/openspec-explore`, `/openspec-propose` (or `/openspec-new-change` then `/openspec-continue-change`), `/openspec-apply-change`, `/openspec-verify-change`, `/openspec-archive-change`.
 
-Phase 0 (spikes S1 to S4, design section 10) comes before any module work. Run them with `/spike <id>`.
+Phase 0 (the skeleton plus spikes S1, S2, S4) comes before any module work. S3 belongs to phase 2: it needs the ported goval glue.
 
-Lint with `golangci-lint run`. Formatting is gofumpt plus goimports (via `golangci-lint fmt`, applied by a hook after every edit), not plain gofmt. When go.mod is created, add the depguard module-boundary rules and goimports `local-prefixes` that `.golangci.yml` leaves as TODO.
+```sh
+openspec list --json                    # changes in flight
+openspec list --specs                   # durable capabilities
+openspec status --change <name> --json  # artifact state of one change
+openspec validate --all --strict        # before any PR
+golangci-lint run                       # lint
+golangci-lint fmt <file>                # gofumpt + goimports, not gofmt; the hook runs it on .go edits
+```
+
+When `go.mod` is created, fill in the depguard module-boundary rules and goimports `local-prefixes` that `.golangci.yml` leaves as TODO.
 
 ## Hard rules
 
@@ -48,3 +76,6 @@ export DOCKER_HOST="unix://$(podman machine inspect "$(podman machine list --for
 ```
 
 Never stop other projects' containers. Check that ports 5432 and 8080 are free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`).
+
+- The shell is zsh: unquoted `$var` does not word-split (`set -- $r` silently fails). Wrap such loops in `bash -c`.
+- Read upstream code at a pinned version: `gh api "repos/vulsio/<repo>/contents/<path>?ref=<tag-or-sha>" --jq .content | base64 -d`.
