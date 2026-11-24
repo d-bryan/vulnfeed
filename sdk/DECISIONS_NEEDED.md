@@ -223,15 +223,15 @@ Answer each item's questions by editing this file, or in the conversation. The s
 
 | Item | Decision | Side that changes | Decided by and when |
 |---|---|---|---|
-| D1 remote and first release | Q4 only: a local pin mode, `make pin TAG=<tag> SERVER_REPO=<path>`, for local development (ADR-0014, Proposed). Q1 to Q3 stay open; CI and releases still need a GitHub release | SDK (`add-spec-pinning`, `add-release-tooling`) | Owner, 2026-11-22 |
-| D2 `openapi.yaml` asset | | | |
-| D3 `fixtures.dump` | | | |
-| D4 tags | | | |
-| D5 path parameters | | | |
-| D6 inline schemas and enums | | | |
-| D7 nullable unions, OVAL `404` | | | |
-| D8 problem responses | | | |
-| D9 examples | | | |
-| D10 feed headers | | | |
-| D11 CVSS version enum | | | |
-| D12 spec version, conversion check | | | |
+| D1 remote and first release | Q4: a local pin mode, `make pin TAG=<tag> SERVER_REPO=<path>`, for local development (ADR-0014, Proposed). Q1 to Q3 (2026-11-24): the remote is created later, once both repositories are tested and working together; server and SDK release together; the first tag is `v0.3.0` (no release candidate), after the contract changes; `v0.1.0`/`v0.2.0` are not pushed | SDK (`add-spec-pinning`, `add-release-tooling`); server (release at the end) | Owner, 2026-11-22 and 2026-11-24 |
+| D2 `openapi.yaml` asset | (a): each release attaches `openapi.yaml` (3.1, the contract) and `openapi-3.0.yaml` (the SDK's generation input), both listed in `checksums.txt` | Server (release-assets change) | Owner, 2026-11-24 |
+| D3 `fixtures.dump` | (a): the server builds `fixtures.dump` and `fixtures-partial.dump` (OVAL never synced) with PostgreSQL 18 on every release; content uses an existing KB chain of two or more steps from `test/testdata/windows`, with excerpts added only for missing items. Assumption: in local pin mode, the dumps come from the server's `make fixtures-dump` | Server (release-assets change); SDK (SPEC-003, `add-integration-testing`) | Owner, 2026-11-24 |
+| D4 tags | (a): the server renames `cve`→`cves`, `cpe`→`cpes`; `listFeeds` gets its own `feeds` tag | Server (contract change) | Owner, 2026-11-24 |
+| D5 path parameters | (a): `cveId`, `advisoryId`, `vulnerabilityId` (was `id`), `packageName` (was `name`); the oasdiff break is accepted and the release base moves in the same change | Server (contract change) | Owner, 2026-11-24 |
+| D6 inline schemas and enums | (a): `FeedList` for the `/v1/feeds` body, `OVALFamily` for `family`; the requirement's exception is removed | Server (contract change) | Owner, 2026-11-24 |
+| D7 nullable unions, OVAL `404` | The SDK generates from the server's `api/openapi-3.0.yaml`, promoted to a published, strictly valid 3.0 artifact; it does not use openapi-down-convert (supersedes ADR-0003 and SPEC-001 C1 to C9). Nullable parts are `allOf: [$ref]` + `nullable: true` in the 3.0 document, and M0 checks all five generators. OVAL `404`: (a), `valid_releases` becomes an optional field of `Problem`, and an SDK scenario asserts it | Server (contract change); SDK (new ADR, `add-spec-conversion` rescoped, `add-spec-pinning`) | Owner, 2026-11-24 |
+| D8 problem responses | Exempt `/readyz` `503` in the subset rule; no per-operation `404`/`405`. SDKs map undeclared problem+json statuses to `Problem`, if M0 confirms each generator can | SDK | Owner, 2026-11-24 |
+| D9 examples | Closed: the server's `add-response-examples` put a recorded example on every response; contract tests assert shapes and status codes only | None (server done) | Owner, 2026-11-24 |
+| D10 feed headers | Feed headers are required only on the cached feed routes' 2xx and `304`; `X-Request-ID` is required on every response | SDK (subset rule) | Owner, 2026-11-24 |
+| D11 CVSS version enum | Open enum in the SDK customization layer (SPEC-002); the server keeps `type: string` | SDK (`add-sdk-customization`) | Owner, 2026-11-24 |
+| D12 spec version, conversion check | `spec.lock` refuses a pin whose `info.version` differs from the tag (SDK only); Q2 is moot (no down-convert); the server's CI does not run Spectral yet | SDK (`add-spec-pinning`) | Owner, 2026-11-24 |
