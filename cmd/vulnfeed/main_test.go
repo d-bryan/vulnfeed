@@ -27,6 +27,24 @@ func TestHelpListsSubcommands(t *testing.T) {
 	}
 }
 
+// Spec service-cli, "One binary with three subcommands": exactly serve,
+// ingest and spec; no cobra completion or help subcommand.
+func TestOnlyThreeSubcommands(t *testing.T) {
+	var names []string
+	for _, c := range newRootCmd(newLogger(&strings.Builder{})).Commands() {
+		if c.IsAvailableCommand() {
+			names = append(names, c.Name())
+		}
+	}
+	if got := strings.Join(names, " "); got != "ingest serve spec" {
+		t.Errorf("subcommands = %q, want \"ingest serve spec\"", got)
+	}
+	code, stdout, _ := runCLI(t, "--help")
+	if code != 0 || strings.Contains(stdout, "completion") || strings.Contains(stdout, "\n  help") {
+		t.Errorf("--help should list only serve, ingest and spec (exit %d):\n%s", code, stdout)
+	}
+}
+
 // Spec service-cli, "One binary with three subcommands": unknown subcommand.
 func TestUnknownSubcommand(t *testing.T) {
 	code, _, stderr := runCLI(t, "frobnicate")

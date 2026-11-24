@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -28,6 +29,18 @@ func newRootCmd(logger *slog.Logger) *cobra.Command {
 		},
 	}
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usage(err) })
+	// Exactly serve, ingest and spec (spec service-cli): no completion
+	// subcommand, and cobra's help subcommand hidden (--help still works).
+	root.CompletionOptions.DisableDefaultCmd = true
+	root.SetHelpCommand(&cobra.Command{
+		Use:    "help",
+		Hidden: true,
+		Run:    func(c *cobra.Command, _ []string) { _ = c.Root().Help() },
+	})
+	// cobra's usage template lists "help" even when hidden; list only
+	// available commands.
+	root.SetUsageTemplate(strings.ReplaceAll(root.UsageTemplate(),
+		`(or .IsAvailableCommand (eq .Name "help"))`, `.IsAvailableCommand`))
 	root.PersistentFlags().String("config", "", "path to a YAML config file")
 
 	root.AddCommand(
