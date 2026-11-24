@@ -186,7 +186,6 @@ No existing Q- ID is touched. For the owner:
 | # | Question | Decision | Doc updates it implies (owner) |
 | --- | --- | --- | --- |
 | D1 | `additionalProperties` policy (finding 2) | **C.** Every object schema in both spec files says `additionalProperties: true` explicitly, so SDKs generated from an older spec tolerate response fields added later, whatever the generator config. The mechanism (post-registration edit as in this spike, a `_` field tag per DTO, or a registry wrapper) is chosen in `add-service-foundation`. `TestAdditiveField` becomes a CI check there. | ADR-004 Consequences: record explicit `additionalProperties: true` and its cost (catch-all fields; `[key: string]: any` in TypeScript). NFR-001: additive response changes must not break older SDKs. `06-ARCHITECTURE.md` "Huma settings that shape the SDKs": add the setting. |
-
-Still open: array nullability (finding 3). The recommended default stands: `huma.DefaultArrayNullable = false`, plus a rule, enforced by golden tests, that no DTO slice is nil.
+| D2 | Array nullability (finding 3) | **Encode as null.** Keep Huma's default, `huma.DefaultArrayNullable = true`: a nil slice encodes as `null`, and every array schema says so (`nullable: true` in 3.0.3, `type: [array, "null"]` in 3.1). The SDKs type lists as nullable, as in the `as-written` variant (`Array<Cve> \| null` in TypeScript, `Optional[List[Cve]]` in Python), so clients null-check lists, including a page's `items`. No non-nil-slice rule is needed. The recommended default (`false` plus that rule) was not taken. | ADR-005: state that `items` may be `null`. `06-ARCHITECTURE.md` "Huma settings that shape the SDKs": record that arrays are nullable. |
 
 S2 counts as passed for the phase 0 gate.
