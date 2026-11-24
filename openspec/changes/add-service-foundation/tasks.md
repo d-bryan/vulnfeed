@@ -11,7 +11,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 ## 2. CLI shell, logging and exit codes (spec `service-cli`)
 
 - [x] 2.1 Add cobra v1.10.2 and a root command in `cmd/vulnfeed` with `serve`, `ingest` and `spec` as placeholder subcommands, the global `--config` flag, `SilenceErrors` and `SilenceUsage` (design D7). Tests first: `TestHelpListsSubcommands` (`--help` lists the three, exit 0) and `TestUnknownSubcommand` (usage on stderr, exit 2).
-- [ ] 2.2 Add the usage-error type and the exit-code mapping in `main` (0 success, 1 runtime failure, 2 usage error). Test first: `TestExitCodes` table-tests nil, a plain error and a usage error.
+- [x] 2.2 Add the usage-error type and the exit-code mapping in `main` (0 success, 1 runtime failure, 2 usage error). Test first: `TestExitCodes` table-tests nil, a plain error and a usage error.
 - [ ] 2.3 Install the `slog` JSON handler on stderr at INFO before any subcommand runs (design D10). Test first: `TestLogLineIsJSON` decodes a captured line and finds `time`, `level`, `msg`, and an `error` key on an error log.
 
 ## 3. Configuration (spec `service-config`)
