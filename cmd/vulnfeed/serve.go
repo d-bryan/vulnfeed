@@ -1,0 +1,111 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/config"
+)
+
+const (
+	// shutdownTimeout bounds how long in-flight requests may run after
+	// SIGINT or SIGTERM (design D9; an assumption, no requirement sets it).
+	shutdownTimeout = 10 * time.Second
+	// readHeaderTimeout bounds slow clients (gosec G112).
+	readHeaderTimeout = 10 * time.Second
+)
+
+// newServeCmd builds `vulnfeed serve`, which serves the API on the
+// configured listen address until SIGINT or SIGTERM (ADR-001, ADR-008).
+func newServeCmd(logger *slog.Logger) *cobra.Command {
+	return &cobra.Command{
+		Use:   "serve",
+		Short: "Serve the HTTP API",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := loadConfig(configPath(cmd))
+			if err != nil {
+				return err
+			}
+			a, err := api.New(modules()...)
+			if err != nil {
+				return fmt.Errorf("build API: %w", err)
+			}
+			// Bind before logging anything, so a busy port fails cleanly.
+			var lc net.ListenConfig
+			ln, err := lc.Listen(cmd.Context(), "tcp", cfg.Server.Listen)
+			if err != nil {
+				return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
+			}
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			return serve(ctx, ln, a.Handler(), logger)
+		},
+	}
+}
+
+// configPath returns the global --config flag's value.
+func configPath(cmd *cobra.Command) string {
+	if f := cmd.Flag("config"); f != nil {
+		return f.Value.String()
+	}
+	return ""
+}
+
+// loadConfig resolves the configuration; every error is a usage error.
+func loadConfig(path string) (config.Config, error) {
+	cfg, err := config.Load(path)
+	return cfg, usage(err)
+}
+
+// serve runs the HTTP server on ln until ctx ends, then stops accepting
+// connections and lets in-flight requests finish within shutdownTimeout. It
+// returns nil after a clean shutdown.
+func serve(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Logger) error {
+	warnIfExposed(logger, ln.Addr())
+	logger.Info("listening", "address", ln.Addr().String())
+
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: readHeaderTimeout}
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(ln) }()
+
+	select {
+	case err := <-served:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+
+	logger.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serve: %w", err)
+	}
+	return nil
+}
+
+// warnIfExposed logs a warning when addr is not a loopback address: the API
+// has no authentication (ADR-008, OOS-002), so binding beyond this machine
+// exposes it.
+func warnIfExposed(logger *slog.Logger, addr net.Addr) {
+	tcp, ok := addr.(*net.TCPAddr)
+	if ok && tcp.IP.IsLoopback() {
+		return
+	}
+	logger.Warn("the API has no authentication and is reachable from other hosts; set server.listen to a loopback address to restrict it",
+		"address", addr.String())
+}

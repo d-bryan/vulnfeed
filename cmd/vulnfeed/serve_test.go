@@ -44,7 +44,7 @@ func get(t *testing.T, url string) (int, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(b)
 }
@@ -151,7 +151,7 @@ func TestServeBindFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer busy.Close()
+	defer func() { _ = busy.Close() }()
 	t.Setenv("VULNFEED_SERVER_LISTEN", busy.Addr().String())
 	code, _, stderr := runCLI(t, "serve")
 	if code != 1 {

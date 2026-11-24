@@ -44,7 +44,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 ## 7. `serve` subcommand (spec `service-cli`)
 
 - [x] 7.1 Tests first: `TestServeDefaultListen` (with no config the resolved address is `127.0.0.1:8080`), `TestServeAnswersHealthz` (starts on `127.0.0.1:0`, `GET /healthz` → 200, an INFO line names the address), `TestServeGracefulShutdown` (cancelling the signal context returns nil within the 10-second deadline, so exit 0), `TestServeInvalidListen` (exit 2 before listening), `TestServeBindFailure` (port already in use → exit 1), `TestNonLoopbackWarning` (`0.0.0.0:0` logs the WARN; `127.0.0.1:0` and `[::1]:0` do not).
-- [ ] 7.2 Implement `serve`: load config, `net.Listen` first, `http.Server` with `ReadHeaderTimeout`, `signal.NotifyContext` for SIGINT and SIGTERM, `Shutdown` with a 10-second deadline, the loopback check with `net.IP.IsLoopback` plus `localhost` (design D9); verify the 7.1 tests pass.
+- [x] 7.2 Implement `serve`: load config, `net.Listen` first, `http.Server` with `ReadHeaderTimeout`, `signal.NotifyContext` for SIGINT and SIGTERM, `Shutdown` with a 10-second deadline, the loopback check with `net.IP.IsLoopback` plus `localhost` (design D9); verify the 7.1 tests pass.
 
 ## 8. `ingest` subcommand (spec `service-cli`)
 

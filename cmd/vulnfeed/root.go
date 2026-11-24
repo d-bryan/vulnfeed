@@ -38,15 +38,6 @@ func newRootCmd(logger *slog.Logger) *cobra.Command {
 	return root
 }
 
-func newServeCmd(_ *slog.Logger) *cobra.Command {
-	return &cobra.Command{
-		Use:   "serve",
-		Short: "Serve the HTTP API",
-		Args:  noArgs,
-		RunE:  func(_ *cobra.Command, _ []string) error { return nil },
-	}
-}
-
 func newIngestCmd(_ *slog.Logger) *cobra.Command {
 	return &cobra.Command{
 		Use:   "ingest <source>",

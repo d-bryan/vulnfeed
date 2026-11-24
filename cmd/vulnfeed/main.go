@@ -22,7 +22,9 @@ func main() {
 // as a JSON error line.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	logger := newLogger(stderr)
-	root := newRootCmd(logger)
+	// The commands receive ctx through ExecuteContextC and read it with
+	// cmd.Context(), which contextcheck cannot follow.
+	root := newRootCmd(logger) //nolint:contextcheck // ctx flows through ExecuteContextC
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
