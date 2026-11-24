@@ -48,7 +48,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 
 ## 8. `ingest` subcommand (spec `service-cli`)
 
-- [ ] 8.1 Tests first: `TestIngestUnknownSource` (`ingest cve` → stderr names `cve`, exit 2) and `TestIngestMissingSource` (usage, exit 2). Implement `ingest` with an empty known-source list; verify both pass.
+- [x] 8.1 Tests first: `TestIngestUnknownSource` (`ingest cve` → stderr names `cve`, exit 2) and `TestIngestMissingSource` (usage, exit 2). Implement `ingest` with an empty known-source list; verify both pass.
 
 ## 9. Module boundaries (TEST-010, design D11)
 

@@ -38,14 +38,6 @@ func newRootCmd(logger *slog.Logger) *cobra.Command {
 	return root
 }
 
-func newIngestCmd(_ *slog.Logger) *cobra.Command {
-	return &cobra.Command{
-		Use:   "ingest <source>",
-		Short: "Fetch and load one source",
-		RunE:  func(_ *cobra.Command, _ []string) error { return nil },
-	}
-}
-
 // noArgs rejects positional arguments as a usage error.
 func noArgs(cmd *cobra.Command, args []string) error {
 	return usage(cobra.NoArgs(cmd, args))
