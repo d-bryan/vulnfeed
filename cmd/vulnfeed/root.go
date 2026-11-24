@@ -55,15 +55,6 @@ func newIngestCmd(_ *slog.Logger) *cobra.Command {
 	}
 }
 
-func newSpecCmd(_ *slog.Logger) *cobra.Command {
-	return &cobra.Command{
-		Use:   "spec",
-		Short: "Write the OpenAPI 3.1 and 3.0.3 contract files",
-		Args:  noArgs,
-		RunE:  func(_ *cobra.Command, _ []string) error { return nil },
-	}
-}
-
 // noArgs rejects positional arguments as a usage error.
 func noArgs(cmd *cobra.Command, args []string) error {
 	return usage(cobra.NoArgs(cmd, args))
