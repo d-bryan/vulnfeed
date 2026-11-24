@@ -59,7 +59,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 ## 10. Build and CI (NFR-004, CON-006, TEST-005)
 
 - [x] 10.1 Add a `Makefile` with `build` (`bin/vulnfeed`), `test`, `lint` (through `tools/go.mod`), `spec` and `check` (all of them); verify `make check` passes and `bin/vulnfeed --help` lists the three subcommands.
-- [ ] 10.2 Add `.github/workflows/ci.yml` (design D13): `push` and `pull_request` on `master`, `permissions: contents: read`, `actions/checkout` and `actions/setup-go` pinned by the SHAs in the design's version table with `go-version-file: go.mod`, and jobs `lint`, `test` (`go test -race ./...`), `spec` (`go run ./cmd/vulnfeed spec` then `git diff --exit-code api/`) and `openspec` (`actions/setup-node` pinned by SHA, Node 24, `npx --yes @fission-ai/openspec@2.1.1 validate --all --strict`). Verify the file parses as YAML and every `uses:` line carries a 40-character SHA with the version in a comment. The first real run happens when the owner pushes.
+- [x] 10.2 Add `.github/workflows/ci.yml` (design D13): `push` and `pull_request` on `master`, `permissions: contents: read`, `actions/checkout` and `actions/setup-go` pinned by the SHAs in the design's version table with `go-version-file: go.mod`, and jobs `lint`, `test` (`go test -race ./...`), `spec` (`go run ./cmd/vulnfeed spec` then `git diff --exit-code api/`) and `openspec` (`actions/setup-node` pinned by SHA, Node 24, `npx --yes @fission-ai/openspec@2.1.1 validate --all --strict`). Verify the file parses as YAML and every `uses:` line carries a 40-character SHA with the version in a comment. The first real run happens when the owner pushes.
 
 ## 11. Final checks
 
