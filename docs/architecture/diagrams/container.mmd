@@ -13,7 +13,7 @@ flowchart TB
     MSRC["msrc module<br/>own tables, loader"]
   end
 
-  PG[("PostgreSQL<br/>schemas: cve, cpe, oval, msrc")]
+  PG[("PostgreSQL 18<br/>schemas: cve, cpe, oval, msrc, meta (status)")]
 
   User -->|HTTP| Serve
   Spec -->|writes| Files

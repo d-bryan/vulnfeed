@@ -10,4 +10,6 @@ Five sequential phases, each gated (diagram: `diagrams/roadmap.mmd`). Phase 0 re
 | 3. MSRC module | Own tables and loader for vulnerability and supersedence JSON at the pinned commit; FR-009; SQL keyset pagination | Phase 0 | MSRC endpoints in the spec; golden tests pass | windows-vuln-feed format change | Re-pin the previous commit |
 | 4. Hardening and v0.1.0 | `/readyz` schema-version check; stale detection; README; bundled LICENSE and NOTICE; SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
 
+Phase 0 gate status (2026-11-24): S1 passed, S2 passed, and S4 is resolved (the property holds; the mechanism is chosen, and TEST-004 passes once the skeleton implements it). No fallback was needed. What remains for the gate is the skeleton itself, with both spec files generated in CI.
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

@@ -11,7 +11,7 @@ There are four upstream projects [explicit, from code]:
 - go-cve-dictionary, go-cpe-dictionary and goval-dictionary are Apache-2.0 and pre-1.0, and each exposes a public `db.DB` interface.
 - windows-vuln-feed (MIT) publishes only two gzipped JSON files.
 
-Part of goval's fetch logic lives in unexported cobra commands (`commands/fetch-*.go`); for example, Oracle's filter by release. The upstream packages also read global viper keys (`batch-size`, `log-json`, `debug-sql`).
+Part of goval's fetch logic lives in unexported cobra commands (`commands/fetch-*.go`); for example, Oracle's filter by release. The upstream packages also read global viper keys. Spike S4 listed every key library code reads at the pinned tags: `batch-size`, `log-json`, `http-proxy`, `threads`, `wait`, `full`, `without-jvncert`, `no-details`. `debug-sql`, named here originally, is not a viper key but `OpenDB`'s `debugSQL` argument.
 
 ## Decision drivers
 
@@ -33,11 +33,13 @@ Option 1. One binary with `serve`, `ingest` and `spec`. It was chosen explicitly
 ## Consequences
 
 - Positive: one deployable; versions can't drift; upstream fixes in `fetcher/` and `db/` arrive with version bumps.
-- Negative: goval's command glue has to be ported per distro; the global viper keys are set only in `ingest`; `serve` must skip `MigrateDB()`.
-- New risks: the copied glue drifts from upstream fixes in `commands/`.
+- Negative: goval's command glue has to be ported per distro; the global viper keys and each upstream's `config.Revision` are set only in `ingest`; `serve` must skip `MigrateDB()`.
+- `serve` builds drivers through each upstream's unexported `db.newDB` (go:linkname), then calls `OpenDB()` only (spike S4, decision D1). Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`. The linkname is permanent: the project does not propose upstream changes.
+- New risks: the copied glue drifts from upstream fixes in `commands/`; an upstream bump renames `newDB` or changes its signature (caught at build time and by TEST-021).
 
 ## Validation and reversal trigger
 
 - Golden tests for each ported glue path against sample feed files (TEST-009).
+- Spike S4 (TEST-004, 2026-11-24): reads through linknamed drivers succeed under the read-only role with zero writes. TEST-021 keeps the linkname honest on every bump.
 - On each bump PR, diff upstream `commands/fetch-*.go`.
 - Revisit if the copied glue grows larger than the rest of the service, or if upstream makes the glue unusable as a library.

@@ -1,6 +1,6 @@
 # Problem Statement: vulnerability-feed
 
-Status: ready for design approval, not validated. Date: 2026-11-24.
+Status: ready for design approval. Phase 0 spikes S1, S2 and S4 ran on 2026-11-24; see `09-VALIDATION-PLAN.md`. Date: 2026-11-24.
 
 ## User-stated objective
 

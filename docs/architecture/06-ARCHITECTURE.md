@@ -11,8 +11,8 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 
 | Command | Does | DB role | Network |
 |---|---|---|---|
-| `serve` | Huma API on 127.0.0.1; drivers opened with `OpenDB()` only, no migration | read-only | none outbound |
-| `ingest <source> [--feed X] [--release Y]` | Sets the upstream viper keys, runs `NewDB()` (migrates), fetches, converts, inserts, records status; takes a Postgres advisory lock per source | read-write | upstream hosts |
+| `serve` | Huma API on 127.0.0.1; drivers built through upstream's unexported `db.newDB` (go:linkname) and opened with `OpenDB()` only, no migration | read-only | none outbound |
+| `ingest <source> [--feed X] [--release Y]` | Sets the upstream globals (see "Database setup"), creates its schemas, runs `NewDB()` (migrates), fetches, converts, inserts, records status; takes a Postgres advisory lock per source | read-write | upstream hosts |
 | `spec [--out dir]` | Writes `openapi.yaml` (3.1) and `openapi-3.0.yaml` (3.0.3) | none | none |
 
 ## Container/component responsibilities
@@ -22,7 +22,7 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | `cmd/vulnfeed` | CLI entry: `serve`, `ingest`, `spec` | all internal packages | none | Exit codes: success, failure, partial success (value TBD, Q-002) |
 | `internal/api` | Huma config, route registration through each module's `Register`, `Page[T]`, errors | Huma v2 | none | RFC 9457 problem+json |
 | `internal/config` | Config file plus environment variables; release matrix | none | none | Fails fast on invalid config |
-| `internal/status` | Status table, stale detection, `/v1/sources`, `/readyz` checks | PostgreSQL | status rows | Never deletes history |
+| `internal/status` | Status table, stale detection, `/v1/sources`, `/readyz` checks (each schema's `fetch_meta.SchemaVersion` against the upstream's `models.LatestSchemaVersion`) | PostgreSQL | status rows, in their own schema (working name `meta`, never `public`) | Never deletes history |
 | `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit | modules, status | none | Per item: skip, log, flag (ADR-006) |
 | `internal/source/cve` | Store wrapping go-cve `db.DB`; mapper; Huma ops; ingest glue | go-cve-dictionary v0.16.2 | `cve` schema (upstream migrations) | Mapper errors return 500 problem+json and are logged |
 | `internal/source/cpe` | Same pattern for go-cpe | go-cpe-dictionary v0.10.0 | `cpe` schema | same |
@@ -65,11 +65,13 @@ Modules never import each other; a test enforces that. `internal/api` knows each
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.
 - An explicit `OperationID` and `Tags` on every operation.
-- Unique DTO names (`CveReference`, `OvalReference`).
+- Unique DTO names (`CveReference`, `OvalReference`). Huma's default namer drops the package path, so two Go types with the same name would collide.
 - `info.version` follows semver and is bumped by hand together with the spec.
+- Every object schema says `additionalProperties: true`, so SDKs from an older spec tolerate added response fields (ADR-004, spike S2 D1). Huma has no exported switch for this at v2.41.0; the mechanism is chosen in the skeleton.
+- Arrays stay nullable (`huma.DefaultArrayNullable = true`, Huma's default; S2 D2).
 
 **Pagination (ADR-005):**
-- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`.
+- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageCve`).
 - The cursor is the last sort key, base64url-encoded.
 - Upstream sets are sorted and cached in memory per source, and invalidated when `fetch_meta.LastFetchedAt` changes.
 - MSRC paginates in SQL.
@@ -133,12 +135,58 @@ sources:
 | SLES | 15, 12 | SLES 16 is published as `suse.linux.enterprise.16`, which goval doesn't build (OOS-005); 12 unverified (S3) |
 | openSUSE Leap | 16.0, 15.6 | Files published under the names goval builds |
 
+## Database setup (from spikes S1 and S4)
+
+**Server:** PostgreSQL 18.7, pinned by digest in compose. The image variant (alpine or Debian) and the digest are chosen in the phase 0 skeleton.
+
+**Roles.** An admin step runs once (compose's init script, or the user on their own Postgres):
+
+```sql
+CREATE ROLE vulnfeed_ingest LOGIN PASSWORD '...';
+CREATE ROLE vulnfeed_serve  LOGIN PASSWORD '...';
+GRANT CONNECT, CREATE ON DATABASE vulnfeed TO vulnfeed_ingest;
+GRANT CONNECT ON DATABASE vulnfeed TO vulnfeed_serve;
+ALTER ROLE vulnfeed_serve SET default_transaction_read_only = on;
+```
+
+`ingest`, as its own role, then grants `serve` read access to everything it will create, and creates its schemas before any `NewDB`:
+
+```sql
+ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO vulnfeed_serve;
+ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO vulnfeed_serve;
+CREATE SCHEMA IF NOT EXISTS cve;   -- likewise cpe, oval, msrc and the status schema
+```
+
+- Every schema and table `ingest` creates later is readable by `serve` with no further admin step.
+- Two layers stop `serve` from writing: `default_transaction_read_only` and the missing privileges.
+- A missing schema makes upstream migrations fail with SQLSTATE 3F000. A table in `public` before `cve` or `cpe` has migrated makes their `NewDB` refuse with a misleading "SchemaVersion is incompatible" error, so the service keeps nothing in `public`.
+
+**Upstream globals, set once at `ingest` startup and never in `serve`.** These are the viper keys library code reads at the pinned tags, plus each upstream's revision:
+
+| Global | Value | Read by | Notes |
+| --- | --- | --- | --- |
+| `batch-size` | 25, one value for all sources (S4 D2) | all three `db/` packages | Upstream CLI defaults differ (cve 5, cpe 100, goval 25); one global can't safely vary per source while sources run concurrently. Performance is measured in phase 1 (NFR-003) |
+| `log-json` | upstream default, `false` | all three `db/` packages | |
+| `http-proxy` | from our config | all three fetchers | |
+| `threads` | `runtime.NumCPU()` | go-cpe `models.ConvertToModels`, `fetcher/jvn` | **Unset, it deadlocks go-cpe ingest silently** |
+| `wait` | upstream default, `0` | go-cpe `fetcher/jvn` | |
+| `full` | upstream default, `false` | go-cve `fetcher/nvd` | |
+| `without-jvncert` | upstream default, `false` | go-cve `fetcher/jvn` | |
+| `no-details` | upstream default, `false` | goval `models/<distro>` | |
+| each upstream's `config.Revision` | the module version from `runtime/debug.ReadBuildInfo()`, for example `v0.16.2` (S1 D2) | `UpsertFetchMeta` | Embedded builds leave it empty otherwise |
+
+Only `batch-size` (S4 D2) and `config.Revision` (S1 D2) are owner decisions. The other values are S4's proposed default, upstream's CLI defaults with `http-proxy` from our config, and are confirmed when the skeleton sets them; a startup test should assert every key is set.
+
+`debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument. `serve` needs none of these globals: library code reads them only on insert paths.
+
+**`serve` drivers.** Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`, and a driver built outside the package has no dialect name, so `OpenDB` rejects it. Each module that owns an upstream driver (`cve`, `cpe`, `oval`) therefore pulls the upstream's unexported `db.newDB` through `//go:linkname` (a bodyless declaration, an empty `.s` file, `import _ "unsafe"`), then calls `OpenDB()` only (S4 D1). The linkname stays inside its module, and TEST-021 pins it.
+
 ## Consistency, recovery, security and observability
 
 - **Consistency:** per-feed replacement inside upstream transactions. The read caches are invalidated by `fetch_meta` changes.
 - **Recovery:** data is re-derivable from upstream, so recovery is a re-ingest. No backup is needed for the MVP; the user can `pg_dump` if they want one.
 - **Security:**
-  - Loopback bind and a read-only `serve` role.
+  - Loopback bind and a read-only `serve` role (recipe under "Database setup").
   - Upstream content is parsed defensively.
   - No secrets are needed: all feeds are public.
   - Licences are bundled.

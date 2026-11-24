@@ -10,11 +10,11 @@ Four sources, each in its own PostgreSQL schema, sit behind one public vocabular
 | CPE (`cpe` schema) | Vendor/product pairs; CPE entries, current and deprecated | go-cpe-dictionary v0.10.0 (Apache-2.0) | NVD; vuls annotation file; JVN (off) | `db.DB` interface; fetchers |
 | OVAL (`oval` schema) | Definitions by family and release; affected packages; advisories | goval-dictionary v0.15.3 (Apache-2.0) | Distro security feeds: Debian, Canonical, Alpine secdb, Red Hat, Oracle, Amazon, Fedora, SUSE | `db.DB` interface; fetchers; ported command glue |
 | MSRC (`msrc` schema) | Vulnerabilities with products and KBs; KB supersedence | This service (own tables) | windows-vuln-feed `dist/*.json.gz` at a pinned commit (MIT) | windows-vuln-feed `model` package for decoding |
-| Source status (service schema) | One status row per source, feed and release | This service | Ingest outcomes plus each schema's `fetch_meta` | `/v1/sources`, `/readyz` |
+| Source status (own schema, working name `meta`; never `public`) | One status row per source, feed and release | This service | Ingest outcomes plus each schema's `fetch_meta` | `/v1/sources`, `/readyz` |
 
 ### Why separate schemas
 
-All three dictionaries define `FetchMeta` (table `fetch_meta`), and go-cve and goval both define `Reference` (table `references`). A schema per source, selected with `search_path` in each connection's DSN, avoids the collision without changing upstream migrations. This is assumption A-001, checked by spike S1.
+All three dictionaries define `FetchMeta` (table `fetch_meta`). A schema per source, selected with `search_path` in each connection's DSN, avoids the collision without changing upstream migrations. This was assumption A-001; spike S1 validated it on 2026-11-24. (An earlier version also listed a `references` collision; at go-cve v0.16.2, only goval creates that table.)
 
 ## Public DTOs
 
@@ -25,15 +25,15 @@ Names are unique across the API, because Huma names schemas after the Go type. F
 | `CveDetail` | `cveId`; arrays `nvd`, `vulncheck`, `euvd`, `cisco`, `paloalto`, `mitre`, `fortinet`, `jvn` | Arrays empty for disabled feeds (BR-002) |
 | `NvdRecord`, `VulnCheckRecord`, ... | One DTO per feed | Fields TBD per mapper |
 | `CpeVendorProduct` | `vendor`, `product` | |
-| `CpeEntry` | `uri`, `deprecated` | Upstream returns current and deprecated CPEs as separate lists |
+| `CpeEntry` | `uri`, `deprecated` | Upstream returns current and deprecated CPEs as separate lists. go-cpe stores the CPE 2.2 URI binding (`cpe:/…`) as `CpeURI` and the 2.3 formatted string as `CpeFS`, whichever form the feed gave (spike S4); which form `uri` exposes, or both, is decided in phase 2 |
 | `CpeMatch` | `uri`, `title`, `score` | From fuzzy search |
 | `OvalDefinition` | `definitionId`, `title`, `description`, `advisory`, `affectedPackages[]`, `references[]` (`OvalReference`) | Package fields TBD |
 | `AdvisoryCves` | `advisoryId`, `cveIds[]` | One item per advisory in paged lists |
 | `MsrcVulnerability` | `cveId`, `title`, `description`, `products[]` with `kbs[]`, `revisions[]` | From windows-vuln-feed `Vulnerability` |
 | `KbSupersedence` | `kbId`, `updateId`, `product`, `supersededBy.kbIds[]`, `supersededBy.updateIds[]` | From windows-vuln-feed `Supercedence` (upstream spelling stays internal) |
 | `SourceStatus` | `source`, `feed`, `release`, `enabled`, `status`, `lastSuccessAt`, `lastAttemptAt`, `lastError`, `upstreamVersion` | |
-| `Page[T]` | `items[]`, `nextCursor` | `nextCursor` absent on the last page; naming checked in spike S2 |
-| Errors | RFC 9457 problem+json | Huma's built-in error model |
+| `Page[T]` | `items[]`, `nextCursor` | Named `Page<T>` in the spec, for example `PageCve` (spike S2). `items` is required but may be `null` (arrays stay nullable, ADR-004); `nextCursor` is absent on the last page |
+| Errors | RFC 9457 problem+json | Huma's built-in error model, named `ErrorModel` (with `ErrorDetail`) in the spec. The SDK repo expects `Problem`; settled in the skeleton's design |
 
 ## Commands, events, invariants
 

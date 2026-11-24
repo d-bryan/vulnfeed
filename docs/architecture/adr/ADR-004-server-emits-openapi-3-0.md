@@ -30,9 +30,12 @@ Option 1, chosen explicitly in review. `spec` writes `api/openapi.yaml` (3.1) an
 
 - Positive: one conversion path; the contract is diffable in this repo; the SDK repo gets simpler.
 - Negative: we depend on how accurately Huma downgrades the spec.
-- New risks: nullable fields, `additionalProperties` maps, or generic page names may trip a generator.
+- Every object schema in both spec files says `additionalProperties: true` explicitly (spike S2, decision D1). Huma's default, `false`, makes the generated Go SDK reject any response field added later (`DisallowUnknownFields`). Omitting the keyword isn't enough, because the Go generator treats a missing keyword as `false` by default. The cost: every generated model gets a catch-all (an `AdditionalProperties` map in Go and Java, `additional_properties` in Python), and TypeScript models get `[key: string]: any`, which weakens compile-time checks on property names.
+- Arrays stay nullable, as Huma generates them by default (`huma.DefaultArrayNullable = true`; S2 decision D2). A nil slice encodes as `null`, and the SDKs type lists as nullable (`Array<T> | null` in TypeScript, `Optional[List[T]]` in Python).
+- New risks: nullable fields, `additionalProperties` maps and generic page names did not trip openapi-generator 7.25.0 in spike S2. The remaining risk is a future Huma or generator change that breaks additive decoding, which TEST-020 checks.
 
 ## Validation and reversal trigger
 
-- Spike S2 (TEST-002); SDK compile gate (TEST-007).
+- Spike S2 (TEST-002): **passed 2026-11-24** (`spikes/s2/RESULT.md`). `Page[Cve]` becomes `PageCve`; `validate` reports no issues; all five SDK targets generate.
+- SDK compile gate (TEST-007); additive-field decoding (TEST-020).
 - Revisit if Huma's 3.0.3 output breaks a generator in a way configuration can't fix.

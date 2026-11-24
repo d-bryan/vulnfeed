@@ -28,11 +28,11 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 
 | ID | Attribute | Statement | Measure | Provenance |
 |---|---|---|---|---|
-| NFR-001 | Contract stability | The spec changes only by deliberate edit, never through an upstream bump. | CI regenerates the spec and fails on any diff; a breaking-change check runs on every PR to `master`. | explicit |
+| NFR-001 | Contract stability | The spec changes only by deliberate edit, never through an upstream bump. Additive response changes don't break SDKs generated from an older spec. | CI regenerates the spec and fails on any diff; a breaking-change check runs on every PR to `master`; an SDK from the current spec decodes responses with added fields (TEST-020). | explicit |
 | NFR-002 | SDK generability | The 3.0.3 spec validates and generates all five SDK targets. | CI generates and compiles five SDKs from `openapi-3.0.yaml`. | inferred |
 | NFR-003 | Local footprint | Runs on one developer machine. | Disk and full-ingest time: `TBD: requires measurement` (phases 1 and 2). | explicit |
 | NFR-004 | Distribution | Two ways to run it. | `make build` gives one binary; `docker compose up` gives the API plus PostgreSQL. | inferred |
-| NFR-005 | Secure default | Without auth, the API is not reachable from the network by default. | `serve` binds 127.0.0.1; compose publishes on 127.0.0.1 only; `serve` uses a read-only DB role. | inferred |
+| NFR-005 | Secure default | Without auth, the API is not reachable from the network by default. | `serve` binds 127.0.0.1; compose publishes on 127.0.0.1 only; `serve` uses a read-only DB role (`default_transaction_read_only` plus `SELECT`-only grants; recipe in `06-ARCHITECTURE.md`, shown to hold by spike S4). | inferred |
 | NFR-006 | Ingest resilience | One failed feed or release never fails the whole run. | Failed items are skipped, logged and flagged `unavailable`; a distinct exit code signals partial success. | explicit |
 | NFR-007 | Observability | Ingest and serve emit structured logs. | JSON logs carry source, feed, release, URL, duration, row counts and error. | assumed |
 | NFR-008 | Freshness visibility | Freshness is user-driven; staleness is visible. | A release older than its stale threshold shows `stale`; the threshold is configurable, default `TBD: requires user input`. | explicit |
@@ -51,7 +51,7 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 | ID | Constraint | Evidence | Candidate impact |
 |---|---|---|---|
 | CON-001 | Go 1.27 or later; Huma v2 (v2.41.0 at time of writing). | User choice; upstream `go.mod` files declare `go 1.27` | Excludes non-Go stacks |
-| CON-002 | PostgreSQL, schemas `cve`, `cpe`, `oval`, `msrc`. | User choice; upstream table names collide | Needs a schema-per-source mechanism (ADR-002) |
+| CON-002 | PostgreSQL 18 (18.7 pinned by digest in compose), schemas `cve`, `cpe`, `oval`, `msrc`, plus the service's own status schema (working name `meta`). | User choice; upstream `fetch_meta` tables collide; version and status schema decided after spike S1 (D1, D3) | Needs a schema-per-source mechanism (ADR-002), validated by S1 |
 | CON-003 | Upstream imported as libraries, pinned: go-cve-dictionary v0.16.2, go-cpe-dictionary v0.10.0, goval-dictionary v0.15.3, windows-vuln-feed at a pinned commit (no tags). | User choice; tags read 2026-11-24 | Excludes proxy and CLI-built candidates |
 | CON-004 | Ship LICENSE and NOTICE for three Apache-2.0 modules; MIT for windows-vuln-feed. | LICENSE files at HEAD | Adds a `third_party/` bundle |
 | CON-005 | OVAL releases as configured in `06-ARCHITECTURE.md`. | User choices; vendor listings checked 2026-11-24 | Release list lives in config, not code (ADR-007) |
@@ -70,10 +70,10 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 
 | ID | Assumption | Risk if wrong | Requirements affected | How to validate |
 |---|---|---|---|---|
-| A-001 | `search_path` in each DSN isolates each upstream's `AutoMigrate` into its own schema. | high | CON-002 | Spike S1 |
-| A-002 | Huma names generic `Page[T]` schemas in a form SDK generators handle cleanly. | medium | NFR-002 | Spike S2 |
+| A-001 | `search_path` in each DSN isolates each upstream's `AutoMigrate` into its own schema. | high | CON-002 | Spike S1. **Validated 2026-11-24** (`spikes/s1/RESULT.md`): each schema matched its upstream's solo baseline, also with concurrent migrations; the schema must exist before `NewDB`, and `public` must stay empty |
+| A-002 | Huma names generic `Page[T]` schemas in a form SDK generators handle cleanly. | medium | NFR-002 | Spike S2. **Validated 2026-11-24** (`spikes/s2/RESULT.md`): `Page[Cve]` becomes `PageCve`, and all five openapi-generator 7.25.0 targets generate from the 3.0.3 file |
 | A-003 | SLES 15 and 12, Leap 16.0 and 15.6, and Fedora 45 and 44 load through goval's fetchers. | medium | CON-005, FR-007 | Spike S3 |
-| A-004 | `serve` can open upstream drivers with `OpenDB()` only, under a read-only role. | medium | NFR-005 | Spike S4 |
+| A-004 | `serve` can open upstream drivers with `OpenDB()` only, under a read-only role. | medium | NFR-005 | Spike S4. **Validated with a caveat, 2026-11-24** (`spikes/s4/RESULT.md`): reads succeed with zero writes, but a driver that `OpenDB()` accepts can only be built by upstream's unexported `db.newDB`, so `serve` reaches it through `//go:linkname` (S4 D1) |
 | A-005 | GHCR `vuls-data-raw-*` artifacts and GitHub archives stay anonymously readable. | medium | FR-010, CON-007 | First full ingest; watch upstream notices |
 | A-006 | Port 8080 for local serving. | low | NFR-004 | none needed; configurable |
 

@@ -1,6 +1,6 @@
 # Architecture Evaluation: vulnerability-feed
 
-Recommendation: **A, a modular monolith embedding the upstream libraries**. It is the only candidate that doesn't fail a hard constraint, and its feasibility is provisional until spike S1 proves schema isolation (CON-002). The weighted numbers below are declared judgments, not measurements.
+Recommendation: **A, a modular monolith embedding the upstream libraries**. It is the only candidate that doesn't fail a hard constraint. Its feasibility was provisional until spike S1 proved schema isolation (CON-002), which it did on 2026-11-24. The weighted numbers below are declared judgments, not measurements.
 
 ## Architecturally significant requirements
 
@@ -15,7 +15,7 @@ Recommendation: **A, a modular monolith embedding the upstream libraries**. It i
 
 | Candidate | Hard constraints passed | Failed | Unknown | Status |
 |---|---|---|---|---|
-| A. Modular monolith embedding upstream libraries | CON-001, CON-003 | none | CON-002 (spike S1) | provisional |
+| A. Modular monolith embedding upstream libraries | CON-001, CON-002 (spike S1, 2026-11-24), CON-003 | none | none | feasible |
 | B. Upstream CLIs build the DBs; Huma API reads them | CON-001 | CON-003 | CON-002 | infeasible |
 | C. Huma proxy in front of the upstream echo servers | CON-001 | CON-003 | CON-002 | infeasible |
 | D. One microservice per source behind a gateway | CON-001, CON-003 | none | CON-002 | provisional |
@@ -49,11 +49,11 @@ These are declared weights and scores on a 1 to 5 scale, from `machine-readable/
 | Upstream evolvability | 20 | 4 | 2 | 3 | 4 |
 | **Weighted fit** | | **4.15** | 3.35 | 2.80 | 2.65 |
 
-The script's built-in sensitivity check didn't run, because no candidate is confirmed feasible while CON-002 is unknown. A manual check, shifting each weight ±20% one at a time, left A in first place in all eight cases, with a margin over B of at least 0.70.
+The script's built-in sensitivity check didn't run, because no candidate is confirmed feasible while CON-002 is unknown. A manual check, shifting each weight ±20% one at a time, left A in first place in all eight cases, with a margin over B of at least 0.70. S1 has since confirmed A feasible; the script's sensitivity check has not been re-run.
 
 ## Recommendation and reversal conditions
 
-Adopt A (ADR-001), on the condition that spike S1 passes.
+Adopt A (ADR-001), on the condition that spike S1 passes. The condition was met on 2026-11-24.
 
 Revisit if:
 - **S1 fails and the fallback also fails.** The fallback is one database per source on the same server.

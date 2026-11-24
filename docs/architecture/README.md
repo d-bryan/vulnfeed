@@ -2,7 +2,7 @@
 
 Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
 
-Status: ready for design approval, not validated. Date: 2026-11-24.
+Status: ready for design approval. Phase 0 spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. Date: 2026-11-24.
 
 | File | Contents |
 |---|---|
@@ -25,7 +25,7 @@ Status: ready for design approval, not validated. Date: 2026-11-24.
 | ADR | Decision | Status |
 |---|---|---|
 | ADR-001 | Embed upstream as libraries in one binary | Accepted |
-| ADR-002 | PostgreSQL, one schema per source | Accepted (pending spike S1) |
+| ADR-002 | PostgreSQL, one schema per source | Accepted (validated by spike S1) |
 | ADR-003 | Own versioned DTOs | Accepted |
 | ADR-004 | Server emits OpenAPI 3.1 and 3.0.3 | Accepted |
 | ADR-005 | Cursor pagination over cached sorted sets | Proposed |
