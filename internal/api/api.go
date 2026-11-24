@@ -57,6 +57,9 @@ func New(modules ...Module) (*API, error) {
 	if err := validateOperations(hapi.OpenAPI()); err != nil {
 		return nil, err
 	}
+	// Huma renders and caches the served spec on its first request, so every
+	// change to the document happens here, before the handler is returned.
+	allowAdditionalProperties(hapi.OpenAPI())
 
 	return &API{api: hapi, handler: mux}, nil
 }
