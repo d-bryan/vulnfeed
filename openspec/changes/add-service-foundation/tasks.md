@@ -16,7 +16,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 
 ## 3. Configuration (spec `service-config`)
 
-- [ ] 3.1 Tests first in `internal/config`: `TestDefaultListen`, `TestFileOverridesDefault`, `TestEnvOverridesFile` (`VULNFEED_SERVER_LISTEN`), `TestMissingConfigFile` and `TestUnknownKey` (both usage errors naming the path or key), `TestListenValidation` (`[::1]:8080` and `localhost:8080` accepted; `127.0.0.1:70000`, `example.com:80` and `noport` rejected, naming `server.listen`). Verify they fail.
+- [x] 3.1 Tests first in `internal/config`: `TestDefaultListen`, `TestFileOverridesDefault`, `TestEnvOverridesFile` (`VULNFEED_SERVER_LISTEN`), `TestMissingConfigFile` and `TestUnknownKey` (both usage errors naming the path or key), `TestListenValidation` (`[::1]:8080` and `localhost:8080` accepted; `127.0.0.1:70000`, `example.com:80` and `noport` rejected, naming `server.listen`). Verify they fail.
 - [ ] 3.2 Implement `internal/config` with a private `viper.New()` instance: `SetDefault` per setting, `SetEnvPrefix("VULNFEED")`, `SetEnvKeyReplacer(strings.NewReplacer(".", "_"))`, `AutomaticEnv`, `SetConfigFile` and `ReadInConfig` only when `--config` is given, `UnmarshalExact` (design D8). Verify the 3.1 tests pass and `golangci-lint run` reports no forbidigo finding.
 - [ ] 3.3 Prove the global-viper ban works: add a throwaway file calling `viper.GetString`, see forbidigo report it, delete the file. Verify by recording the lint output in the commit message.
 
