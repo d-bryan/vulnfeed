@@ -6,7 +6,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 
 - [x] 1.1 Create `go.mod` with `module github.com/d-bryan/vulnfeed`, `go 1.27` and `toolchain go1.27.4` (design D1, version table), and add `bin/` to `.gitignore`; verify `go mod edit -json` shows that module, go and toolchain line, and `go build ./...` succeeds.
 - [x] 1.2 Create `tools/go.mod` with golangci-lint v2.15.0 as its only `tool` (design D12); verify `go tool -modfile=tools/go.mod golangci-lint --version` prints 2.15.0.
-- [ ] 1.3 Fill `.golangci.yml`: goimports `local-prefixes: [github.com/d-bryan/vulnfeed]`; enable `depguard` with the per-source rules for `cve`, `cpe`, `oval`, `msrc` and the `internal/api` rule denying `github.com/vulsio/` and `gorm.io/` (design D11); enable `forbidigo` banning package-level viper calls (design D8); remove the TODO comments. Verify `go tool -modfile=tools/go.mod golangci-lint config verify` passes and `golangci-lint run` is clean.
+- [x] 1.3 Fill `.golangci.yml`: goimports `local-prefixes: [github.com/d-bryan/vulnfeed]`; enable `depguard` with the per-source rules for `cve`, `cpe`, `oval`, `msrc` and the `internal/api` rule denying `github.com/vulsio/` and `gorm.io/` (design D11); enable `forbidigo` banning package-level viper calls (design D8); remove the TODO comments. Verify `go tool -modfile=tools/go.mod golangci-lint config verify` passes and `golangci-lint run` is clean.
 
 ## 2. CLI shell, logging and exit codes (spec `service-cli`)
 

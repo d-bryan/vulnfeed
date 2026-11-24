@@ -3,8 +3,6 @@ version: "2"
 # Adapted from ../vulnerability-feed/.golangci.yml. Its depguard rules are not
 # carried over: they deny github.com/vulsio, viper and gorm, which this design
 # embeds on purpose (ADR-001), and they name that repo's package layout.
-# Add depguard rules here once go.mod fixes the module path, for example:
-# internal/source/<x> denies every other internal/source/* (design section 6).
 
 run:
   timeout: 5m
@@ -26,14 +24,82 @@ linters:
     - contextcheck
     - errorlint
     - sloglint
+    - depguard
+    - forbidigo
   settings:
     sloglint:
       # One key for an error on a log line: `error`.
       forbidden-keys:
         - err
+    depguard:
+      # Module boundaries (TEST-010; add-service-foundation design D11). The
+      # unit test in internal/ enforces the same rules; these give editor
+      # feedback. Files matched by no rule are unrestricted.
+      rules:
+        source-cve:
+          list-mode: lax
+          files:
+            - "**/internal/source/cve/**"
+          allow:
+            - github.com/d-bryan/vulnfeed/internal/source/cve
+          deny:
+            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+              desc: source modules never import each other (TEST-010)
+        source-cpe:
+          list-mode: lax
+          files:
+            - "**/internal/source/cpe/**"
+          allow:
+            - github.com/d-bryan/vulnfeed/internal/source/cpe
+          deny:
+            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+              desc: source modules never import each other (TEST-010)
+        source-oval:
+          list-mode: lax
+          files:
+            - "**/internal/source/oval/**"
+          allow:
+            - github.com/d-bryan/vulnfeed/internal/source/oval
+          deny:
+            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+              desc: source modules never import each other (TEST-010)
+        source-msrc:
+          list-mode: lax
+          files:
+            - "**/internal/source/msrc/**"
+          allow:
+            - github.com/d-bryan/vulnfeed/internal/source/msrc
+          deny:
+            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+              desc: source modules never import each other (TEST-010)
+        api:
+          list-mode: lax
+          files:
+            - "**/internal/api/**"
+          deny:
+            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+              desc: internal/api imports no module; cmd/vulnfeed wires them (design D11)
+            - pkg: github.com/vulsio/
+              desc: upstream structs never leave their module (ADR-003)
+            - pkg: gorm.io/
+              desc: upstream structs never leave their module (ADR-003)
+    forbidigo:
+      # The pinned upstreams read the global viper instance, and only ingest
+      # may set it (CLAUDE.md invariant). Our own configuration uses a private
+      # viper.New() instance, so package-level viper calls are banned
+      # (add-service-foundation design D8). The one file that sets the
+      # upstream globals gets an exclusion when it is written.
+      analyze-types: true
+      forbid:
+        - pattern: ^viper\.(Get\w*|Set\w*|Bind\w*|AutomaticEnv|AllowEmptyEnv|AddConfigPath|ReadInConfig|ReadConfig|MergeInConfig|MergeConfig\w*|Unmarshal\w*|IsSet|InConfig|AllSettings|AllKeys|Reset|Sub|RegisterAlias|WatchConfig|OnConfigChange|WriteConfig\w*|SafeWriteConfig\w*|Debug)$
+          pkg: ^github\.com/spf13/viper$
+          msg: use a private viper.New() instance; the global viper belongs to the upstreams and is set only by ingest
 
 formatters:
   enable:
     - gofumpt
     - goimports
-  # Add goimports local-prefixes with the module path once go.mod exists.
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/d-bryan/vulnfeed
