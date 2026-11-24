@@ -63,7 +63,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 
 ## 11. Final checks
 
-- [ ] 11.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test -race ./...`, `openspec validate --all --strict`, then `go run ./cmd/vulnfeed spec` and `git diff --exit-code api/`; verify all four are clean.
+- [x] 11.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test -race ./...`, `openspec validate --all --strict`, then `go run ./cmd/vulnfeed spec` and `git diff --exit-code api/`; verify all four are clean.
 
 ## Workflow follow-up
 
