@@ -19,8 +19,7 @@ func writeFile(t *testing.T, body string) string {
 
 // Spec service-config, "Settings resolve in a fixed order": default only.
 func TestDefaultListen(t *testing.T) {
-	t.Setenv("VULNFEED_SERVER_LISTEN", "")
-	os.Unsetenv("VULNFEED_SERVER_LISTEN")
+	t.Setenv("VULNFEED_SERVER_LISTEN", "") // viper ignores an empty value (no AllowEmptyEnv)
 	cfg, err := Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -32,8 +31,7 @@ func TestDefaultListen(t *testing.T) {
 
 // Spec service-config: file overrides default.
 func TestFileOverridesDefault(t *testing.T) {
-	t.Setenv("VULNFEED_SERVER_LISTEN", "")
-	os.Unsetenv("VULNFEED_SERVER_LISTEN")
+	t.Setenv("VULNFEED_SERVER_LISTEN", "") // viper ignores an empty value (no AllowEmptyEnv)
 	cfg, err := Load(writeFile(t, "server:\n  listen: 127.0.0.1:9090\n"))
 	if err != nil {
 		t.Fatal(err)
