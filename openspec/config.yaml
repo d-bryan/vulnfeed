@@ -30,7 +30,10 @@ context: |
     config.Revision) are set once at ingest startup, never in serve. The verified key
     list is in spikes/s4/RESULT.md; debug-sql is an OpenDB argument, not a viper key.
     batch-size is one global value, 25, for all sources (S4 decision D2).
-  - internal/source/* modules never import each other; internal/api sees only each module's Register.
+  - internal/source/* modules never import each other, and internal/api imports no module:
+    cmd/vulnfeed passes each module's Register into internal/api.New. internal/archtest
+    and depguard enforce both. Package-level viper calls are banned (forbidigo) outside
+    the one file that sets the upstream globals.
   - Upstream GORM structs never leave their module; the API uses our own camelCase DTOs
     with names unique across the API (CveReference, OvalReference).
   - Every Huma operation has an explicit OperationID and Tags; info.version is semver, bumped by hand.

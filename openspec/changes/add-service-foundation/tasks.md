@@ -54,7 +54,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 
 - [x] 9.1 Tests first: `TestModuleBoundaries` parses imports under `internal/source/` and `internal/api/` with `go/parser`, and `TestModuleBoundariesCatchesViolation` runs the same check over a `testdata/` fixture where `internal/source/a` imports `internal/source/b` and `internal/api` imports `internal/source/a`, expecting both violations. Implement the check; verify both tests pass on the real tree.
 - [x] 9.2 Prove the depguard rules from 1.3 fire: add a throwaway `internal/source/cve` file importing `github.com/d-bryan/vulnfeed/internal/source/cpe`, see depguard report it, delete both. Verify by recording the lint output in the commit message.
-- [ ] 9.3 Update the module-wiring invariant in `CLAUDE.md` and `openspec/config.yaml`: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`, and `internal/api` imports no module (design D11, owner decision). Also drop CLAUDE.md's note that depguard and `local-prefixes` are TODO. Verify `openspec validate --all --strict` passes.
+- [x] 9.3 Update the module-wiring invariant in `CLAUDE.md` and `openspec/config.yaml`: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`, and `internal/api` imports no module (design D11, owner decision). Also drop CLAUDE.md's note that depguard and `local-prefixes` are TODO. Verify `openspec validate --all --strict` passes.
 
 ## 10. Build and CI (NFR-004, CON-006, TEST-005)
 
