@@ -37,7 +37,7 @@ Every task is one commit whose message starts with `add-service-foundation:`. Wi
 
 ## 6. `spec` subcommand (specs `service-cli`, `api-contract`, `service-config`)
 
-- [ ] 6.1 Tests first: `TestSpecDefaultOut` (writes `api/openapi.yaml` and `api/openapi-3.0.yaml` in a temp working directory, exit 0), `TestSpecCustomOut` (creates a nested `--out` directory), `TestSpecUnwritableOut` (exit 1, error logged), `TestSpecVersions` (`openapi: 3.1.0` and `openapi: 3.0.3`, same paths and operation IDs), `TestSpecIgnoresConfig` (byte-identical output with `VULNFEED_SERVER_LISTEN=0.0.0.0:9999` set), `TestServedSpecEqualsWritten` (`GET /openapi.yaml` and `GET /openapi-3.0.yaml` from an `httptest` server over `api.New` equal the written bytes).
+- [x] 6.1 Tests first: `TestSpecDefaultOut` (writes `api/openapi.yaml` and `api/openapi-3.0.yaml` in a temp working directory, exit 0), `TestSpecCustomOut` (creates a nested `--out` directory), `TestSpecUnwritableOut` (exit 1, error logged), `TestSpecVersions` (`openapi: 3.1.0` and `openapi: 3.0.3`, same paths and operation IDs), `TestSpecIgnoresConfig` (byte-identical output with `VULNFEED_SERVER_LISTEN=0.0.0.0:9999` set), `TestServedSpecEqualsWritten` (`GET /openapi.yaml` and `GET /openapi-3.0.yaml` from an `httptest` server over `api.New` equal the written bytes).
 - [ ] 6.2 Implement `spec` with `--out` (default `api`), calling `api.New` with the module list shared with `serve` and never loading configuration; verify the 6.1 tests pass.
 - [ ] 6.3 Run `go run ./cmd/vulnfeed spec` and commit `api/openapi.yaml` and `api/openapi-3.0.yaml`; verify a second run leaves `git diff --exit-code api/` clean.
 
