@@ -124,12 +124,12 @@ What `serve` uses to get a driver, with evidence from this run:
 | **O1. `//go:linkname` to upstream `db.newDB`, then `OpenDB()` only (W3)** | yes: 43 statements, 0 writes | yes: `OpenDB()` only, no `MigrateDB` | Loud, at link time, if `newDB` is renamed or its signature changes. Go 1.23+ restricts linkname only for standard-library internals (go1.23 release notes); third-party pulls still link, as shown on go1.27.4 | Three bodyless declarations, an empty `.s` file and `import _ "unsafe"` in the module that owns each driver |
 | O2. `reflect` and `unsafe` write to `RDBDriver.name` (W2) | yes: 43 statements, 0 writes | yes | Runtime panic, at `serve` start, if the field is renamed. Silent if its meaning changes | Smaller code, but the failure only shows when `serve` starts, not at build time |
 | O3. `NewDB` in `serve` under the read-only role (W1) | Queries succeed with no write on an up-to-date schema. On a stale schema it fails closed with SQLSTATE 25006 | **No.** It contradicts ADR-001 ("`serve` must skip `MigrateDB()`"), `06-ARCHITECTURE.md` ("drivers opened with `OpenDB()` only") and the CLAUDE.md invariant, so it needs a superseding ADR | None from upstream API changes | About 0.6 s and 1,725 catalog queries per `serve` start. S1's `public`-table V1 probe hazard also applies to `serve` |
-| O4. Upstream PR: an exported, non-migrating constructor, for example `db.NewRDBDriver(dbType)` (UNVERIFIED: not proposed upstream yet) | not testable now | yes | None once merged | Depends on upstream review and a release, and needs a CON-003 re-pin |
 | O5. Our own gorm reads over upstream `models`, without the upstream `db` package | likely | Partly: same models, but we would reimplement upstream query logic (for example `GetByCveID`'s preloads and per-family filtering) | Query drift on every bump | Largest |
 
-**Recommended default: O1 now, O4 in parallel.**
+An earlier draft of this table listed an upstream change (an exported, non-migrating constructor) as a further option. It was removed: the project works with upstream as pinned and published and does not propose changes to it. With that, any option chosen here is permanent, not a stopgap.
+
+**Recommended default: O1, as the permanent mechanism.** Chosen by the owner as D1 (see "Owner decisions" below).
 - **O1** keeps every accepted ADR and invariant intact. It calls upstream's own constructor, so any future setup `newDB` gains comes along. It fails at build time on the weekly bump PR, not in production.
-- **O4** removes the hack once upstream ships an exported constructor.
 - A unit test per source module should assert that `newDB("postgres")` returns a driver whose `Name()` is `"postgres"`. That makes the dependency visible to the bump PR.
 - **O3** is the fallback if you'd rather avoid linkname. It needs a superseding ADR.
 
@@ -137,12 +137,12 @@ What `serve` uses to get a driver, with evidence from this run:
 
 | ID | Now | Proposed |
 | --- | --- | --- |
-| TEST-004 (`09-VALIDATION-PLAN.md`) | not-run | partial (2026-11-24, `spikes/s4/RESULT.md`); becomes pass once the mechanism is chosen and implemented with the role setup below |
+| TEST-004 (`09-VALIDATION-PLAN.md`) | not-run | partial (2026-11-24, `spikes/s4/RESULT.md`); mechanism chosen (D1); becomes pass once D1 is implemented with the role setup below |
 | A-004 (`02-REQUIREMENTS.md`) | assumption, medium | Validated with a caveat: true for the read path and the role, but `OpenDB()` alone needs a driver built by upstream's unexported `newDB` |
-| ADR-001 Consequences | "`serve` must skip `MigrateDB()`" | Add: "`serve` builds drivers through the unexported `newDB` (go:linkname) until upstream exports a constructor" (O1). Under O3, supersede this line |
+| ADR-001 Consequences | "`serve` must skip `MigrateDB()`" | Add: "`serve` builds drivers through each upstream's unexported `db.newDB` (go:linkname), then calls `OpenDB()` only" (D1) |
 | NFR-005 | `serve` uses a read-only DB role | Holds. Record the role recipe below as the implementation |
 | `06-ARCHITECTURE.md` roles | "read-only" and "can migrate and write" | Add the grant recipe and the "ingest-only upstream globals" list below |
-| Phase 0 gate (`08-IMPLEMENTATION-ROADMAP.md`) | S1, S2, S4 pass or fallback chosen | S1 done. S4 needs your mechanism choice. S2 remains |
+| Phase 0 gate (`08-IMPLEMENTATION-ROADMAP.md`) | S1, S2, S4 pass or fallback chosen | S1 done. S4 resolved: mechanism chosen (D1). S2 remains |
 
 ### New facts the design should record
 
@@ -167,7 +167,7 @@ What `serve` uses to get a driver, with evidence from this run:
      | `no-details` | goval `models/<distro>` (whether OVAL details are kept) | false |
 
    - **Proposed default:** `ingest` sets every key in this table explicitly, at startup, to upstream's CLI default (with `http-proxy` from our config). A startup test should assert they are set.
-   - **`batch-size` is one global with three different upstream defaults.** Either pick one value, or set it per source and run sources one at a time. Concurrent per-source values would race. This needs your choice. The recommended default is one value, 25, the smallest default among the sources `ingest` writes in bulk (UNVERIFIED for performance; NFR-003 measures it).
+   - **`batch-size` is one global with three different upstream defaults.** Either pick one value, or set it per source and run sources one at a time. Concurrent per-source values would race. Decided: one value, 25 (D2).
    - **`serve` needs none of these keys:** `viper.Get*` in `db/rdb.go` is called only from `Insert*` paths.
 3. **D2 works.** `ingest` set `config.Revision` from build info, and `fetch_meta` holds `v0.16.2`, `v0.10.0` and `v0.15.3`.
 4. **`MigrateDB` on a stale schema fails closed under `serve`.** This doesn't argue for O3. But `/readyz` (phase 4) gets the same signal far more cheaply by comparing `fetch_meta.SchemaVersion` with each upstream's `models.LatestSchemaVersion`.
@@ -182,8 +182,22 @@ What `serve` uses to get a driver, with evidence from this run:
 
 ## Open questions
 
-No existing Q- ID is touched: S4 was gated by A-004. New, for the owner:
+No existing Q- ID is touched: S4 was gated by A-004. The two owner questions this spike raised (the `serve` driver mechanism and the `batch-size` policy) are resolved as D1 and D2 below. None remain open.
 
-- **Mechanism for `serve` drivers:** O1 (linkname) plus O4 (upstream PR), or O3 (`NewDB` in `serve` with a superseding ADR), or another option from the table. Recommended default: O1 plus O4.
-- **`batch-size` policy:** one global value or per source with serialized ingest. Recommended default: one value.
-- **Upstream PR (O4):** do you want one proposed to vulsio? It would be outward-facing, so it's yours to open.
+## Owner decisions (2026-11-24, on review of this result)
+
+| # | Question | Decision | Doc updates it implies (owner) |
+| --- | --- | --- | --- |
+| D1 | Mechanism for `serve` drivers | **O1, permanent.** Each source module that owns an upstream driver (`cve`, `cpe`, `oval`; not `msrc`) pulls that upstream's unexported `db.newDB` through `//go:linkname` (bodyless declaration, empty `.s` file, `import _ "unsafe"`), then calls `OpenDB()` only. A unit test per module asserts `newDB("postgres").Name() == "postgres"`, so a rename or signature change fails the weekly bump PR at build or test time. The linkname stays inside its module, so the no-cross-import rule holds. | ADR-001 Consequences: the line in the table above. TEST-004 and A-004: as above. CLAUDE.md and `openspec/config.yaml` invariants: name the mechanism. |
+| D2 | `batch-size` policy | **One global value, 25**, set at `ingest` startup with the other viper keys. Evidence below. | `06-ARCHITECTURE.md` ingest section: record the value. CLAUDE.md and `openspec/config.yaml` invariants: name it. |
+
+S4 counts as resolved for the phase 0 gate: the property holds (W3) and the mechanism is chosen. TEST-004 becomes pass when D1 is implemented in the skeleton.
+
+D2 evidence, read at go-cve-dictionary v0.16.2 on 2026-11-24 (the source whose upstream default, 5, is furthest below 25):
+- The CLI default is a flag default only: `commands/fetch.go:17`, `Int("batch-size", 5, …)`. Nothing in `db/rdb.go` requires a value below 25; it only rejects values below 1 (for example `db/rdb.go:765`).
+- NVD, JVN, Fortinet and similar feeds insert each CVE on its own and use `batch-size` only to chunk that CVE's child `Cpes` (`db/rdb.go:1038`, `slices.Chunk(cve.Cpes, batchSize)`). A CPE row is flat: `CpeBase` plus the embedded `CpeWFN`, about 20 `varchar`/`text` columns. 25 rows is about 500 bind parameters per statement, far below PostgreSQL's 65,535.
+- EUVD and similar feeds chunk the parent advisories (`db/rdb.go:914`, `chunk(advs, batchSize)` then `tx.Create`). gorm writes each association as its own statement, so the parameter limit is not approached either.
+- For go-cpe (default 100) 25 means more, smaller statements; for goval (default 25) nothing changes.
+- Performance at 25 is UNVERIFIED. NFR-003 measures full-ingest time in phase 1; the value can change then.
+
+Open for `add-service-foundation`, not for the owner: whether the project's `golangci-lint` configuration flags `//go:linkname` (UNVERIFIED), and if so, the narrowest exclusion that allows it in the three driver files only.

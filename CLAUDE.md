@@ -58,9 +58,9 @@ When `go.mod` is created, fill in the depguard module-boundary rules and goimpor
 
 ## Design invariants that are easy to break
 
-- `serve` builds the upstream drivers and calls only `OpenDB()`, never `NewDB()`/`MigrateDB()`, because it runs as a read-only role.
+- `serve` builds the upstream drivers and calls only `OpenDB()`, never `NewDB()`/`MigrateDB()`, because it runs as a read-only role. Upstream's only exported constructor migrates, so each driver comes from the upstream's unexported `db.newDB` through `//go:linkname`, inside the module that owns it. A per-module test asserts `newDB("postgres").Name() == "postgres"` (S4 decision D1).
 - Upstream package globals are set once, at `ingest` startup, never in `serve`:
-  - Every viper key the libraries read: `batch-size`, `log-json`, `http-proxy`, `threads`, `wait`, `full`, `without-jvncert`, `no-details`. An unset `threads` deadlocks go-cpe ingest silently.
+  - Every viper key the libraries read: `batch-size`, `log-json`, `http-proxy`, `threads`, `wait`, `full`, `without-jvncert`, `no-details`. An unset `threads` deadlocks go-cpe ingest silently. `batch-size` is one global value, 25, for all sources (S4 decision D2).
   - Each upstream's `config.Revision`, taken from build info (S1 decision D2).
   - `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument. Source: `spikes/s4/RESULT.md`.
 - `internal/source/*` modules never import each other; `internal/api` imports only each module's `Register`. A test enforces this.
