@@ -59,7 +59,10 @@ When `go.mod` is created, fill in the depguard module-boundary rules and goimpor
 ## Design invariants that are easy to break
 
 - `serve` builds the upstream drivers and calls only `OpenDB()`, never `NewDB()`/`MigrateDB()`, because it runs as a read-only role.
-- The upstream global viper keys (`batch-size`, `log-json`, `debug-sql`) are set once, in `ingest` only.
+- Upstream package globals are set once, at `ingest` startup, never in `serve`:
+  - Every viper key the libraries read: `batch-size`, `log-json`, `http-proxy`, `threads`, `wait`, `full`, `without-jvncert`, `no-details`. An unset `threads` deadlocks go-cpe ingest silently.
+  - Each upstream's `config.Revision`, taken from build info (S1 decision D2).
+  - `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument. Source: `spikes/s4/RESULT.md`.
 - `internal/source/*` modules never import each other; `internal/api` imports only each module's `Register`. A test enforces this.
 - Upstream GORM structs never leave their module. Map them to our own camelCase DTOs with names that are unique across the API (`CveReference`, `OvalReference`, not `Reference`).
 - Every Huma operation has an explicit `OperationID` and `Tags`. `config.CreateHooks = nil`. `info.version` is semver and is bumped by hand.

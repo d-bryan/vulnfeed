@@ -23,7 +23,9 @@ context: |
 
   Invariants:
   - serve calls only OpenDB() as a read-only DB role, never NewDB() or MigrateDB().
-  - The upstream viper keys (batch-size, log-json, debug-sql) are set only in ingest.
+  - Upstream package globals (every viper key the libraries read, and each upstream's
+    config.Revision) are set once at ingest startup, never in serve. The verified key
+    list is in spikes/s4/RESULT.md; debug-sql is an OpenDB argument, not a viper key.
   - internal/source/* modules never import each other; internal/api sees only each module's Register.
   - Upstream GORM structs never leave their module; the API uses our own camelCase DTOs
     with names unique across the API (CveReference, OvalReference).
