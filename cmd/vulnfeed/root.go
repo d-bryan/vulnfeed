@@ -2,12 +2,13 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 )
 
-// newRootCmd builds the vulnfeed command tree.
-func newRootCmd() *cobra.Command {
+// newRootCmd builds the vulnfeed command tree. Subcommands log through logger.
+func newRootCmd(logger *slog.Logger) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "vulnfeed",
 		Short: "Unified vulnerability data API over the vulsio dictionaries",
@@ -30,14 +31,14 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().String("config", "", "path to a YAML config file")
 
 	root.AddCommand(
-		newServeCmd(),
-		newIngestCmd(),
-		newSpecCmd(),
+		newServeCmd(logger),
+		newIngestCmd(logger),
+		newSpecCmd(logger),
 	)
 	return root
 }
 
-func newServeCmd() *cobra.Command {
+func newServeCmd(_ *slog.Logger) *cobra.Command {
 	return &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the HTTP API",
@@ -46,7 +47,7 @@ func newServeCmd() *cobra.Command {
 	}
 }
 
-func newIngestCmd() *cobra.Command {
+func newIngestCmd(_ *slog.Logger) *cobra.Command {
 	return &cobra.Command{
 		Use:   "ingest <source>",
 		Short: "Fetch and load one source",
@@ -54,7 +55,7 @@ func newIngestCmd() *cobra.Command {
 	}
 }
 
-func newSpecCmd() *cobra.Command {
+func newSpecCmd(_ *slog.Logger) *cobra.Command {
 	return &cobra.Command{
 		Use:   "spec",
 		Short: "Write the OpenAPI 3.1 and 3.0.3 contract files",
