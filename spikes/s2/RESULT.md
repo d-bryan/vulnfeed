@@ -180,3 +180,13 @@ No existing Q- ID is touched. For the owner:
   Recommended default: **C**. The server owns the contract (ADR-004's "one owner" driver), and `additionalProperties: true` states the truth about a contract that grows additively. It works without a matching setting in another repo. Choose B if strict TypeScript typing matters more than independence from the SDK repo's config. Either way, keep `TestAdditiveField` as a check.
 - **Array nullability (finding 3).** Recommended default: `huma.DefaultArrayNullable = false`, plus a mapper rule and golden tests that no DTO slice is nil.
 - **Error schema name and tag/operation-ID alignment with the SDK repo (findings 5 and 6).** Raise these in the `add-service-foundation` design. They are contract decisions, not spike results.
+
+## Owner decisions (2026-11-24, on review of this result)
+
+| # | Question | Decision | Doc updates it implies (owner) |
+| --- | --- | --- | --- |
+| D1 | `additionalProperties` policy (finding 2) | **C.** Every object schema in both spec files says `additionalProperties: true` explicitly, so SDKs generated from an older spec tolerate response fields added later, whatever the generator config. The mechanism (post-registration edit as in this spike, a `_` field tag per DTO, or a registry wrapper) is chosen in `add-service-foundation`. `TestAdditiveField` becomes a CI check there. | ADR-004 Consequences: record explicit `additionalProperties: true` and its cost (catch-all fields; `[key: string]: any` in TypeScript). NFR-001: additive response changes must not break older SDKs. `06-ARCHITECTURE.md` "Huma settings that shape the SDKs": add the setting. |
+
+Still open: array nullability (finding 3). The recommended default stands: `huma.DefaultArrayNullable = false`, plus a rule, enforced by golden tests, that no DTO slice is nil.
+
+S2 counts as passed for the phase 0 gate.
