@@ -135,7 +135,14 @@ The spike also found two preconditions that the design doesn't state yet (conseq
 
 ## Open questions
 
-- **No existing Q- ID is touched.** S1 was gated by A-001, not by an open question.
-- **New: PostgreSQL major version.** Which major does compose pin? The spike ran on 18.7. 19.0 had been out for under a day.
-- **New: home of the service's status table.** Should it go in a dedicated schema or in `public`? See consequence 2; recommended default (a).
-- **New: upstream revision in `fetch_meta`.** Should `ingest` set each upstream's `config.Revision` from build info? See consequence 3; recommended default (a).
+No existing Q- ID is touched: S1 was gated by A-001, not by an open question. The spike raised three new questions, and the owner settled all three on review.
+
+## Owner decisions (2026-11-24, on review of this result)
+
+| # | Question | Decision | Doc updates it implies (owner) |
+| --- | --- | --- | --- |
+| D1 | Home of the service's status table (consequence 2) | (a) A dedicated schema of its own, never `public`. Working name `meta`; the final name is set when the status table is designed. | ADR-002 Decision: add the status schema next to `cve`, `cpe`, `oval` and `msrc`. CON-002: list it. `06-ARCHITECTURE.md`: give the status table a home. |
+| D2 | Upstream revision in `fetch_meta` (consequence 3) | (a) At startup, `ingest` sets each upstream's `config.Revision` from the Go module version in `runtime/debug.ReadBuildInfo()`. It is a write to upstream globals, so it happens in `ingest` only, like the viper keys. | CLAUDE.md and `openspec/config.yaml` invariants: extend the "ingest only" rule from the viper keys to `config.Revision`. `06-ARCHITECTURE.md` ingest section. |
+| D3 | PostgreSQL major version | 18.7, the version this spike ran on. The spike used `docker.io/library/postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71`. The image variant (alpine or Debian) and the digest compose pins are still to be chosen in the phase 0 skeleton. | CON-002: name PostgreSQL 18. `06-ARCHITECTURE.md` and compose: pin 18.7 by digest. |
+
+Consequence 1 (`CREATE SCHEMA IF NOT EXISTS` in `ingest` before `NewDB`) applies to the status schema too.
