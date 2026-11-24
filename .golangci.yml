@@ -1,0 +1,39 @@
+version: "2"
+
+# Adapted from ../vulnerability-feed/.golangci.yml. Its depguard rules are not
+# carried over: they deny github.com/vulsio, viper and gorm, which this design
+# embeds on purpose (ADR-001), and they name that repo's package layout.
+# Add depguard rules here once go.mod fixes the module path, for example:
+# internal/source/<x> denies every other internal/source/* (design section 6).
+
+run:
+  timeout: 5m
+  build-tags:
+    - integration
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - gosec
+    - bodyclose
+    - rowserrcheck
+    - sqlclosecheck
+    - contextcheck
+    - errorlint
+    - sloglint
+  settings:
+    sloglint:
+      # One key for an error on a log line: `error`.
+      forbidden-keys:
+        - err
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  # Add goimports local-prefixes with the module path once go.mod exists.
