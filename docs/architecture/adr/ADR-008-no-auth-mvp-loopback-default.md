@@ -1,6 +1,6 @@
 # ADR-008: No auth in the MVP; loopback by default
 
-- Status: Accepted (no auth); Proposed (loopback default)
+- Status: Accepted (no auth; loopback default as a configurable setting, owner sign-off 2026-11-24)
 - Date: 2026-11-24
 - Requirement IDs: OOS-002, NFR-005
 - Supersedes: none
@@ -23,18 +23,20 @@ This is an MVP for local users; authentication and token access come later [expl
 
 ## Decision and rationale
 
-Option 1:
-- **`serve`:** binds 127.0.0.1 by default.
-- **Compose:** publishes the port on 127.0.0.1 only.
+Option 1, with the bind address as configuration rather than a fixed value (owner decision, 2026-11-24):
+- **`serve`:** listens on the configured `server.listen` address, which the user can change in the config file or through an environment variable. The default is `127.0.0.1:8080`.
+- **Compose:** publishes the port on a configurable host address that defaults to `127.0.0.1`, so out of the box the port is published on the host's loopback interface only. Inside the container, compose sets `server.listen` to `0.0.0.0:8080`; that override is required, because a container's loopback can't be reached from the host. The publish address on the host is what keeps the default safe.
 - **Routes:** every `/v1` route registers through one function, so auth middleware is a single change later.
+
+The environment variable names are set in the phase 0 changes (`add-service-foundation` for `server.listen`, `add-local-deployment` for compose's host address).
 
 ## Consequences
 
-- Positive: safe default; little work now.
+- Positive: safe default; little work now; the user can expose the API deliberately, for example to a LAN or a reverse proxy, without a code change.
 - Negative: anyone sharing the machine can query it.
-- New risks: users overriding the bind address without realising there is no auth. The docs warn about this.
+- New risks: users changing the bind address without realising there is no auth. The docs warn about this. Recommended default, for `add-service-foundation` to confirm: `serve` logs a warning at startup when the listen address is not a loopback address.
 
 ## Validation and reversal trigger
 
-- Remote-connection test (TEST-018).
+- Remote-connection test (TEST-018), run with the default configuration.
 - Revisit, by adding auth, before any deployment beyond one machine. Auth adds `securitySchemes`: an additive spec change and a minor SDK version.

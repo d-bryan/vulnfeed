@@ -11,7 +11,7 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 
 | Command | Does | DB role | Network |
 |---|---|---|---|
-| `serve` | Huma API on 127.0.0.1; drivers built through upstream's unexported `db.newDB` (go:linkname) and opened with `OpenDB()` only, no migration | read-only | none outbound |
+| `serve` | Huma API on the configured `server.listen` address (default `127.0.0.1:8080`, ADR-008); drivers built through upstream's unexported `db.newDB` (go:linkname) and opened with `OpenDB()` only, no migration | read-only | none outbound |
 | `ingest <source> [--feed X] [--release Y]` | Sets the upstream globals (see "Database setup"), creates its schemas, runs `NewDB()` (migrates), fetches, converts, inserts, records status; takes a Postgres advisory lock per source | read-write | upstream hosts |
 | `spec [--out dir]` | Writes `openapi.yaml` (3.1) and `openapi-3.0.yaml` (3.0.3) | none | none |
 
@@ -38,7 +38,7 @@ Modules never import each other; a test enforces that. `internal/api` knows each
 
 **Trust boundaries:**
 1. Upstream data hosts to `ingest`: external data is parsed as untrusted input. Fetches use TLS. windows-vuln-feed is pinned by commit.
-2. Client to `serve`: no auth in the MVP (ADR-008). Exposure is limited by binding 127.0.0.1.
+2. Client to `serve`: no auth in the MVP (ADR-008). Exposure is limited by the default bind address, 127.0.0.1. The address is configurable; changing it exposes an API with no auth, a deliberate choice by the user.
 3. `serve` to PostgreSQL: a read-only role.
 
 **API surface (v1):**
@@ -86,7 +86,7 @@ Modules never import each other; a test enforces that. `internal/api` knows each
 
 ```yaml
 server:
-  listen: 127.0.0.1:8080          # port is an assumption (A-006)
+  listen: 127.0.0.1:8080          # default; overridable by an env var (ADR-008). Port is an assumption (A-006)
 database:
   dsn: postgres://vulnfeed@localhost:5432/vulnfeed   # each source adds search_path=<schema>
 stale_after: TBD                  # Q-001
@@ -186,7 +186,7 @@ Only `batch-size` (S4 D2) and `config.Revision` (S1 D2) are owner decisions. The
 - **Consistency:** per-feed replacement inside upstream transactions. The read caches are invalidated by `fetch_meta` changes.
 - **Recovery:** data is re-derivable from upstream, so recovery is a re-ingest. No backup is needed for the MVP; the user can `pg_dump` if they want one.
 - **Security:**
-  - Loopback bind and a read-only `serve` role (recipe under "Database setup").
+  - Loopback bind by default (configurable, ADR-008) and a read-only `serve` role (recipe under "Database setup").
   - Upstream content is parsed defensively.
   - No secrets are needed: all feeds are public.
   - Licences are bundled.

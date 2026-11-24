@@ -21,7 +21,7 @@ Spikes retire the unproven assumptions: S1, S2 and S4 in phase 0, and S3 in phas
 | TEST-015 | BR-003 | Integration | Request an unconfigured OVAL release | 404 problem+json | not-run |
 | TEST-016 | FR-010 | Integration | Two concurrent `ingest cve` runs | Second waits or exits with a lock message | not-run |
 | TEST-017 | NFR-004 | End to end | `docker compose up`; ingest one small feed per source; call every endpoint | All return 200 or the expected 404 | not-run |
-| TEST-018 | NFR-005 | End to end | Connect to `serve` from another host | Connection refused | not-run |
+| TEST-018 | NFR-005, ADR-008 | End to end | With the default configuration, connect to `serve`, and to the compose-published port, from another host | Connection refused | not-run |
 | TEST-019 | NFR-003 | Measurement | Full ingest per source | Time and disk recorded; TBDs replaced | not-run |
 | TEST-020 | NFR-001 / ADR-004 | CI | Serve a response with one added page-level and one added item-level field to an SDK generated from the current spec (spike S2's `TestAdditiveField`) | The SDK decodes it without error | not-run |
 | TEST-021 | ADR-001, NFR-005 | Unit | In each module that owns an upstream driver (`cve`, `cpe`, `oval`), call the linknamed upstream `db.newDB("postgres")` | The driver's `Name()` is `"postgres"`; a rename or signature change fails the bump PR | not-run |
@@ -30,7 +30,7 @@ Spikes retire the unproven assumptions: S1, S2 and S4 in phase 0, and S3 in phas
 
 - **Trust boundaries:**
   - Upstream content is untrusted input: parse defensively, never execute or template it, and pin windows-vuln-feed by commit.
-  - No auth in the MVP, so the loopback default (TEST-018) is the control.
+  - No auth in the MVP, so the loopback default (TEST-018) is the control. The bind address is configurable (ADR-008); a user who changes it exposes an API with no auth.
 - **Data handling:** no secrets or personal data; every feed is public.
 - **Audit:** the status table records every ingest attempt, its outcome and its error.
 - **Backup and restore:** not needed. Data is re-derivable by re-ingesting, and `pg_dump` is optional.

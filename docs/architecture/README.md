@@ -31,7 +31,7 @@ Status: ready for design approval. Phase 0 spikes S1, S2 and S4 ran on 2026-11-2
 | ADR-005 | Cursor pagination over cached sorted sets | Proposed |
 | ADR-006 | Skip and flag unavailable feeds | Accepted |
 | ADR-007 | Pinned upstream versions; release scope in config | Proposed |
-| ADR-008 | No auth in the MVP; loopback by default | Accepted (loopback proposed) |
+| ADR-008 | No auth in the MVP; loopback by default, configurable | Accepted |
 
 ## Checks run on this package
 
