@@ -28,7 +28,6 @@ New behaviour, not yet in `docs/architecture/` (each is a design decision for th
 - `serve` logs a warning at startup when the listen address is not a loopback address (recommended in ADR-008's consequences).
 - The environment-variable names and the `--config` flag.
 - The `/healthz` response body.
-- The name of the error schema (Huma's `ErrorModel` or the SDK repo's `Problem`).
 - A `servers` entry in the spec.
 - Huma's `/docs` and `/schemas` routes switched off.
 

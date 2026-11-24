@@ -37,7 +37,19 @@ Versions, all checked on 2026-11-24:
 
 ## Decisions
 
-Each decision is a recommended default for the owner to accept or change. D1 to D3 change the specs or the task list if answered differently.
+Each decision below was presented as a recommended default. The owner's answers (2026-11-24) are recorded here and override the recommendation where they differ:
+
+| # | Decision | Owner's answer |
+| --- | --- | --- |
+| D1 | Module path | **`github.com/d-bryan/vulnfeed`** (option b, not the recommendation) |
+| D2 | Error schema name | **Keep Huma's `ErrorModel` and `ErrorDetail`** (option a, not the recommendation) |
+| D3 | Health tag and ID | Follow `06-ARCHITECTURE.md`: `health`, `meta` |
+| D6 | `info.version` | `0.1.0`, unchanged until the v0.1.0 tag |
+| D8 | Configuration | Private viper instance; **ban global viper** with forbidigo |
+| D11 | Module wiring | Option a: `cmd/vulnfeed` wires modules into `internal/api.New` |
+| D13 | CI | Include the `openspec` job |
+
+All other decisions (D4, D5, D7, D9, D10, D12, D14) stand as recommended.
 
 ### D1. Go module path
 
@@ -46,7 +58,7 @@ Each decision is a recommended default for the owner to accept or change. D1 to 
 | **a. `github.com/d-bryan/vulnerability-feed`** | The rewrite replaces `../vulnerability-feed` (CLAUDE.md). The SDK repo's README, pins and image name (`ghcr.io/d-bryan/vulnerability-feed`) already point at that repository, so pushing this repo there keeps them valid | The local directory is `vulnfeed`, a different name |
 | b. `github.com/d-bryan/vulnfeed` | Matches the directory and binary name | A new GitHub repository; the SDK repo's pins, image name and docs would all change |
 
-**Recommended: a.** The binary stays `vulnfeed` either way. The module path also sets goimports `local-prefixes` and every depguard rule.
+Recommended was a. **Owner chose b: `github.com/d-bryan/vulnfeed`.** The binary is `vulnfeed`. The module path sets goimports `local-prefixes` and every depguard rule. Consequence for the owner: the SDK repo's pins, image name (`ghcr.io/d-bryan/vulnerability-feed`) and README links point at the old repository and need updating there.
 
 ### D2. Error schema name
 
@@ -58,7 +70,7 @@ Huma names its RFC 9457 model `ErrorModel` (and `ErrorDetail`); the SDK repo's `
 | **b. Rename in the schema namer: `huma.ErrorModel` → `Problem`, `huma.ErrorDetail` → `ProblemDetail`** | A two-entry table in a custom namer passed to `huma.NewMapRegistry`; the JSON on the wire is unchanged. The old repo used the same mechanism (`../vulnerability-feed/internal/api/huma_schemas.go`) |
 | c. Own error type, replacing `huma.NewError` (a package variable in `error.go:243`) | More code to keep in step with Huma |
 
-**Recommended: b.** `Problem` is the RFC 9457 term, and the SDK repo already expects it. The namer otherwise delegates to `huma.DefaultSchemaNamer`, so `Page[T]` still becomes `PageT`.
+Recommended was b. **Owner chose a: keep `ErrorModel` and `ErrorDetail`.** The registry therefore uses `huma.DefaultSchemaNamer` unchanged (`Page[T]` becomes `PageT`), and no custom namer is written. The SDK repo's `DEPENDENCIES.md` expectation of `Problem` is updated there by the owner.
 
 ### D3. Health operation's tag and ID
 
@@ -70,7 +82,7 @@ Huma names its RFC 9457 model `ErrorModel` (and `ErrorDetail`); the SDK repo's `
 
 | Option | Evidence |
 | --- | --- |
-| **a. A finalize step after all `Register` calls: set `AdditionalProperties = true` on every object schema in `OpenAPI().Components.Schemas.Map()`** | Spike S2 `open` variant: all five SDK targets generate; the Go SDK tolerates added fields. Covers Huma's own schemas (`Problem`, `ProblemDetail`) too |
+| **a. A finalize step after all `Register` calls: set `AdditionalProperties = true` on every object schema in `OpenAPI().Components.Schemas.Map()`** | Spike S2 `open` variant: all five SDK targets generate; the Go SDK tolerates added fields. Covers Huma's own schemas (`ErrorModel`, `ErrorDetail`) too |
 | b. A blank field `_ struct{} \`additionalProperties:"true"\`` in every DTO | Huma reads the tag from the field named `_` (`schema.go:1165-1169`). Cannot reach Huma's own error types; relies on every author remembering |
 | c. A wrapping `huma.Registry` | Huma reads the registry's config through an unexported type, so a wrapper can't carry it (UNVERIFIED in detail; not pursued) |
 
@@ -79,7 +91,7 @@ Huma names its RFC 9457 model `ErrorModel` (and `ErrorDetail`); the SDK repo's `
 ### D5. API builder and wiring
 
 `internal/api.New(modules ...Module) (huma.API, error)` builds the API on a fresh `http.ServeMux`:
-1. `huma.DefaultConfig(title, Version)`, then `CreateHooks = nil`, `DocsPath = ""`, `SchemasPath = ""`, `OpenAPIPath` left at `/openapi` (Huma then serves `.yaml`, `.json`, `-3.0.yaml`, `-3.0.json`), `Servers = []*huma.Server{{URL: "http://127.0.0.1:8080"}}`, and a registry from `huma.NewMapRegistry("#/components/schemas/", namer)` (D2).
+1. `huma.DefaultConfig(title, Version)`, then `CreateHooks = nil`, `DocsPath = ""`, `SchemasPath = ""`, `OpenAPIPath` left at `/openapi` (Huma then serves `.yaml`, `.json`, `-3.0.yaml`, `-3.0.json`), `Servers = []*huma.Server{{URL: "http://127.0.0.1:8080"}}`, and Huma's default registry and namer (D2).
 2. `humago.New(mux, cfg)`.
 3. Registers `/healthz`, then calls each module's `Register(api)`.
 4. Validates every operation: a non-empty `OperationID`, unique, lower camel case, and exactly one tag. Huma's `Register` does not check these (`huma.go:858-` panics only on missing method, path or non-struct input and output), so the builder returns an error naming the method and path.
@@ -177,7 +189,7 @@ A `Makefile` gives the same commands locally: `build` (to `bin/vulnfeed`, NFR-00
 - [Huma caches the served spec on first request] → All document changes happen inside `New`, before `serve` builds its `http.Server`.
 - [A Huma upgrade changes `DefaultSchemaNamer`, the registry panic text, or the downgrade output] → The committed spec diff (TEST-005) shows any change; the namer and duplicate-name behaviour have their own tests.
 - [`go tool` builds golangci-lint with the local Go version (D12)] → The toolchain line pins Go 1.27.4 everywhere; if lint misbehaves, switch to option b.
-- [The SDK repo's naming expectations (D2, D3) diverge] → The owner updates `../vulnerability-feed-sdk/DEPENDENCIES.md`; this change never edits that repo.
+- [The SDK repo's expectations (module path and image in D1, `Problem` in D2, tags in D3) diverge] → The owner updates `../vulnerability-feed-sdk`; this change never edits that repo.
 - [cobra's own error messages for unknown commands may vary by version] → Tests assert exit codes and that the unknown name appears, not exact wording.
 
 ## Migration Plan
@@ -185,7 +197,7 @@ A `Makefile` gives the same commands locally: `build` (to `bin/vulnfeed`, NFR-00
 None: this is the first code in the repository. Rollback is reverting the change's commits.
 
 Doc updates for the owner after this change (the change itself does not edit `docs/`):
-- `06-ARCHITECTURE.md` and the CLAUDE.md invariant: modules are wired from `cmd/vulnfeed` into `internal/api.New` (D11, if option a); the error schema is `Problem` (D2); `/docs` and `/schemas` are off; the `servers` entry; the `VULNFEED_` environment names and `--config` flag.
+- `06-ARCHITECTURE.md`: modules are wired from `cmd/vulnfeed` into `internal/api.New` (D11); the error schema is Huma's `ErrorModel` (D2); the module path `github.com/d-bryan/vulnfeed` (D1); `/docs` and `/schemas` are off; the `servers` entry; the `VULNFEED_` environment names and `--config` flag.
 - `09-VALIDATION-PLAN.md`: TEST-005 and TEST-010 move to pass once CI runs them.
 - `02-REQUIREMENTS.md` CON-001: only go-cpe declares `go 1.27`; the other two declare `go 1.25.0`.
 
@@ -193,4 +205,4 @@ Doc updates for the owner after this change (the change itself does not edit `do
 
 - **Q-002** (partial-success exit code) is touched but not answered: this change defines 0, 1 and 2 only, so the partial-success code must be another value. It is answered in `add-ingest-framework`.
 - New, deferrable: the SDK repo alignment for the source modules' tags and operation IDs (`cve` vs `cves`, `getCve` vs `getCVE`). D3 sets the rule; each module's change confirms its names.
-- D1, D2, D3, D6, D11 and D13's optional `openspec` job need the owner's answer before `tasks.md` is written, because they change files, specs or tasks.
+- D1, D2, D3, D6, D8, D11 and D13 were answered by the owner on 2026-11-24 (table at the top of Decisions).
