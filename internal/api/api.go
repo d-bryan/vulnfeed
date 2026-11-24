@@ -61,7 +61,7 @@ func New(modules ...Module) (*API, error) {
 	// change to the document happens here, before the handler is returned.
 	allowAdditionalProperties(hapi.OpenAPI())
 
-	return &API{api: hapi, handler: mux}, nil
+	return &API{api: hapi, handler: problemFallback(mux)}, nil
 }
 
 // Handler returns the HTTP handler that serves the API.
