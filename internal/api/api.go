@@ -51,8 +51,11 @@ func New(modules ...Module) (*API, error) {
 	cfg.Servers = []*huma.Server{{URL: DefaultServerURL}}
 
 	hapi := humago.New(mux, cfg)
-	for _, m := range modules {
-		m(hapi)
+	if err := registerModules(hapi, modules); err != nil {
+		return nil, err
+	}
+	if err := validateOperations(hapi.OpenAPI()); err != nil {
+		return nil, err
 	}
 
 	return &API{api: hapi, handler: mux}, nil
