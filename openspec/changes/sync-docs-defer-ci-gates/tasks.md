@@ -16,7 +16,7 @@ Each task edits one file and is committed as `sync-docs-defer-ci-gates: <step>`.
 ## 3. Validation plan (D4)
 
 - [x] 3.1 `09-VALIDATION-PLAN.md` intro: one sentence saying the CI-typed tests first run with the first push in phase 4. Verify: the intro names TEST-005, TEST-006, TEST-007 and TEST-020.
-- [ ] 3.2 Status cells of TEST-005, TEST-006, TEST-007 and TEST-020: keep the current state and add "runs with the first push (phase 4)". Verify: four matches for that phrase.
+- [x] 3.2 Status cells of TEST-005, TEST-006, TEST-007 and TEST-020: keep the current state and add "runs with the first push (phase 4)". Verify: four matches for that phrase.
 - [ ] 3.3 "Claims that are not verified": the Java and Angular compile claim says it is settled by TEST-007 at the first push. Verify: the line names TEST-007.
 
 ## 4. Docs index
