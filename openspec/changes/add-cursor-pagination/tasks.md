@@ -24,7 +24,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 3. Masked CVE ID reads (D3)
 
-- [ ] 3.1 Write a failing integration test, `TestFeedIDReadsMatchUpstream`:
+- [x] 3.1 Write a failing integration test, `TestFeedIDReadsMatchUpstream`:
   - with every feed loaded from the fixtures, the union of the eight narrow reads equals upstream `GetCveIDs()` as a set;
   - with `cisco` disabled, an ID only in `cisco` is absent;
   - run as the read-only role, the reads create no table or row (as `TestServeEmptySchemaCreatesNothing`).
