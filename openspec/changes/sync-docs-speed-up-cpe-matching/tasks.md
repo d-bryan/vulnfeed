@@ -58,7 +58,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
 
 ## 4. Agent instructions (design D4)
 
-- [ ] 4.1 `CLAUDE.md`:
+- [x] 4.1 `CLAUDE.md`:
   - the `serve` invariant: the linknamed CPE helpers are `filterByCpe`, `matchRow` and `samePVP`, and the module reads the CVE-ID columns (`ids.go`) and the CPE tables (`cpe_rows.go`) itself, each pinned by a test;
   - the repo map row for `internal/source/cve/` adds `cpe_rows.go`.
 
