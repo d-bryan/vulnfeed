@@ -197,6 +197,18 @@ Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` 
 
 **`serve` drivers.** Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`, and a driver built outside the package has no dialect name, so `OpenDB` rejects it. Each module that owns an upstream driver (`cve`, `cpe`, `oval`) therefore pulls the upstream's unexported `db.newDB` through `//go:linkname` (a bodyless declaration, an empty `.s` file, `import _ "unsafe"`), then calls `OpenDB()` only (S4 D1). The linkname stays inside its module, and TEST-021 pins it.
 
+### Local deployment (compose)
+
+`deploy/compose.yaml` runs the service on one machine (NFR-004) as compose project `vulnfeed-local`. The project name is not `vulnfeed`, because the earlier vulnerability-feed project used that name and its volumes. Usage is in `deploy/README.md`.
+
+| Service | Runs | Holds | Published |
+|---|---|---|---|
+| `postgres` | PostgreSQL 18.7 (see "Server"); its first-run script creates the two roles | the admin and both role passwords | no |
+| `vulnfeed` | `serve`, listening on `0.0.0.0:8080` inside the container | the serve role's DSN only | on `${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}` (ADR-008) |
+| `ingest` | one-shot `ingest`, under profile `ingest` so `up` does not start it (`compose run --rm ingest <source>`) | the ingest role's DSN only | no |
+
+All three passwords are required; compose refuses to start without them (`deploy/.env.example`). The image comes from the root `Dockerfile`: a `golang:1.27.4-trixie` build stage and a `distroless/static-debian13:nonroot` runtime, both pinned by digest. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end.
+
 ## Consistency, recovery, security and observability
 
 - **Consistency:** per-feed replacement inside upstream transactions. The read caches are invalidated by `fetch_meta` changes.
@@ -206,7 +218,7 @@ Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` 
   - Upstream content is parsed defensively.
   - No secrets are needed: all feeds are public.
   - Licences are bundled.
-- **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`.
+- **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`. The upstreams log through log15's root logger, which every subcommand routes into the same JSON log: each line carries `logger: upstream`, the upstream key `err` becomes `error`, and log15 levels map onto the JSON log's levels (`add-ingest-framework` D6).
 
 ## Links to diagram sources and ADRs
 

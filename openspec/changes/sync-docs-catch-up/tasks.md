@@ -44,7 +44,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
   Verify:
   - each `viper.Set` in `internal/ingest/upstream.go` 32 to 39 appears in the table with the same value;
   - `grep -n 'working name\|upstream default, .false.*log-json\|chosen in the phase 0 skeleton' docs/architecture/06-ARCHITECTURE.md` returns nothing.
-- [ ] 2.4 Add a short "Local deployment (compose)" subsection:
+- [x] 2.4 Add a short "Local deployment (compose)" subsection:
   - project `vulnfeed-local`;
   - the services `postgres` (unpublished), `vulnfeed` (serve credentials only) and `ingest` (profile `ingest`, ingest credentials only);
   - `VULNFEED_PUBLISH_ADDR` (default `127.0.0.1`) and `VULNFEED_PUBLISH_PORT` (default `8080`);
