@@ -44,7 +44,7 @@ Each task is one commit, `speed-up-cpe-matching: <step>`, written as failing tes
 ## 5. Final checks
 
 - [ ] 5.1 Run lint, `go test ./...`, `make test-integration`, `make e2e`, `openspec validate --all --strict`, and `spec` with no diff in `api/`. Verify: all pass.
-- [ ] 5.2 Update design D6 with what apply changed. Verify: D6 matches the commits.
+- [x] 5.2 Update design D6 with what apply changed. Verify: D6 matches the commits.
 
 ## Workflow follow-up
 

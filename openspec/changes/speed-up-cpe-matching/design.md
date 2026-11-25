@@ -121,20 +121,36 @@ These go in `measurements.md` in this change.
 
 ### D6. Doc updates this change implies
 
-For `sync-docs-speed-up-cpe-matching`:
-- `adr/ADR-005-cursor-pagination.md`: the amendment. CPE matching reads upstream's CPE tables and uses upstream's row helpers; paging is unchanged. Also the new figures.
-- `adr/ADR-001` or `06-ARCHITECTURE.md`: the linknamed helpers (now `newDB`, `candidates` if still used, `filterByCpe`, `matchRow`, `samePVP`), and the CPE-table reads under the read-only role.
-- `06-ARCHITECTURE.md` "Pagination (ADR-005)": how a CPE list is built.
-- `02-REQUIREMENTS.md` NFR-003 and `09-VALIDATION-PLAN.md` TEST-019: the CPE figures.
-- `10-OPEN-QUESTIONS.md`: the large-CPE latency question from `add-cursor-pagination` answered.
-- `CLAUDE.md` and `openspec/config.yaml`: the invariants' list of linknamed helpers.
+For `sync-docs-speed-up-cpe-matching`, as built (updated at apply, task 5.2). The figures are from `measurements.md`.
+
+- **`adr/ADR-005-cursor-pagination.md`:** the amendment.
+  - CPE lists are built from the CPE rows of the six CPE-bearing tables, read as the read-only role, with upstream's row helpers; paging is unchanged.
+  - Option 3, keyset SQL, is used for matching only.
+  - New figures: `linux_kernel` 0.42 s for the first request (114 s before); about 156 MB with every list cached.
+- **`06-ARCHITECTURE.md`**, the linkname paragraph:
+  - the `cve` module's linknamed helpers are now `newDB`, `filterByCpe`, `matchRow` (`db.match`) and `samePVP` (`db.isSamePartVendorProduct`), each pinned by a test;
+  - `candidates` is removed.
+  - "Narrow reads" gains the CPE-row reads: six joined `SELECT`s, names from upstream's models through `gorm.io/gorm/schema`, `cpe_rows.go`.
+- **`06-ARCHITECTURE.md` "Pagination (ADR-005)", the "CPE lists" bullet:**
+  - replace it with how the row path decides (D3), and with only `CVE-` IDs kept (D7);
+  - `listCvesByCpe` pages still use `Get` and `filterByCpe`;
+  - the measured line: 0.42 s for `linux_kernel`; Q-010 answered.
+- **`02-REQUIREMENTS.md` NFR-003 and `09-VALIDATION-PLAN.md` TEST-019:** the CPE figures above.
+- **`09-VALIDATION-PLAN.md` TEST-012:** `TestCpeListsKeepOnlyCveIDs` walks a CPE list with advisory IDs in the tables to its end.
+- **`10-OPEN-QUESTIONS.md` Q-010:** answered. The first request for `linux_kernel` takes 0.42 s, and versioned requests take under 1 s.
+- **The `pan-os` count where it is cited:** 330 becomes 299 CVEs (D7). That includes `08-IMPLEMENTATION-ROADMAP.md`'s phase 1 note if it gives the figure, and TEST-019.
+- **`CLAUDE.md` and `openspec/config.yaml`,** the `serve` invariant:
+  - the linknamed CPE helpers are `filterByCpe`, `matchRow` and `samePVP`, no longer `candidates`;
+  - the `cve` module also reads the CPE rows itself (`cpe_rows.go`; `TestCpeTableQueries`, `TestCpeRowsMatchPerCVEPath`);
+  - the `CLAUDE.md` repo map gains `cpe_rows.go`.
+- **No spec delta:** the `cve-source` requirements already say "the IDs of the CVEs".
 
 ## Risks / Trade-offs
 
 - [The projection fails the D1 gate: `linux_kernel` may have hundreds of thousands of NVD CPE rows, and `match` parses two URIs per call] → D1 measures before anything is built, and apply stops on failure.
 - [Our copy of the verified-source rule drifts from upstream on a bump] → The equivalence test against the per-CVE path fails on any difference. Bumps are reviewed PRs (ADR-007).
 - [More upstream table coupling: six child tables and their joins] → Names come from upstream's models, as in `add-cursor-pagination` D3. A renamed table fails the equivalence test.
-- [`candidates` becomes unused] → Remove its linkname and test if nothing else needs it (task 4.2).
+- [`candidates` becomes unused] → Its linkname and test were removed (task 4.1).
 
 ## Migration Plan
 
