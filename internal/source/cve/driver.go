@@ -40,3 +40,21 @@ func candidates(r *cvedb.RDBDriver, uri string) ([]string, error)
 //
 //go:linkname filterByCpe github.com/vulsio/go-cve-dictionary/db.filterCveDetailByCpeURI
 func filterByCpe(uri string, d *models.CveDetail) error
+
+// matchRow is go-cve-dictionary's unexported db.match at v0.16.2: it
+// decides one CPE row against the requested URI, by part, vendor, product
+// and version (ranges included), and reports an exact, rough or
+// vendor-product match. filterByCpe calls it for every row of a record; the
+// CPE lists call it on the rows read from the CPE tables (speed-up-cpe-matching
+// design D3). TestMatchRowLinkname pins it.
+//
+//go:linkname matchRow github.com/vulsio/go-cve-dictionary/db.match
+func matchRow(specifiedURI string, cpeBase models.CpeBase) (isExactVerMatch, isRoughVerMatch, isVendorProductMatch bool, err error)
+
+// samePVP is go-cve-dictionary's unexported db.isSamePartVendorProduct at
+// v0.16.2: whether two CPE URIs name the same part, vendor and product.
+// Upstream's filter keeps a JVN record on it (speed-up-cpe-matching design
+// D3). TestSamePVPLinkname pins it.
+//
+//go:linkname samePVP github.com/vulsio/go-cve-dictionary/db.isSamePartVendorProduct
+func samePVP(cpeA, cpeB string) (bool, error)

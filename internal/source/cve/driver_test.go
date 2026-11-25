@@ -3,6 +3,7 @@ package cve
 import (
 	"testing"
 
+	"github.com/inconshreveable/log15"
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
 )
@@ -100,5 +101,20 @@ func TestSamePVPLinkname(t *testing.T) {
 	}
 	if _, err := samePVP("not-a-cpe", "cpe:/o:linux:linux_kernel"); err == nil {
 		t.Error("samePVP(not-a-cpe, …) = nil error, want upstream's unbind error")
+	}
+}
+
+// speed-up-cpe-matching design D1: the per-row cost of upstream's match on
+// a representative NVD row (a version range), for the projection of a CPE
+// list's first request. Upstream formats every debug line before log15
+// filters it; serve's handler then drops it below info, so the benchmark
+// discards them too.
+func BenchmarkMatchRow(b *testing.B) {
+	log15.Root().SetHandler(log15.DiscardHandler())
+	row := models.CpeBase{URI: "cpe:/o:linux:linux_kernel", VersionStartIncluding: "5.15", VersionEndExcluding: "6.1.62"}
+	for b.Loop() {
+		if _, _, _, err := matchRow("cpe:/o:linux:linux_kernel:6.1.10", row); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
