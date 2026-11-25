@@ -96,8 +96,8 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 10. Cursor walk (TEST-012; spec `pagination`)
 
-- [ ] 10.1 Write the integration test `TestCursorWalk`. On the fixtures, a walk of `listCveIds`, of `listCveIds?cpe=` and `listCvesByCpe` for one fixture CPE, and of `listCveAdvisories` for each loaded advisory feed, at `limit=1` and at the default, returns each item exactly once in order. Verify: `make test-integration` passes.
-- [ ] 10.2 Add the cases "Cursors survive a re-ingest" and "Lists follow the latest load": take a `nextCursor`, re-load a feed with one more CVE, continue the walk without error, and see the new CVE in a fresh walk with no `serve` restart. Verify: `make test-integration` passes.
+- [x] 10.1 Write the integration test `TestCursorWalk`. On the fixtures, a walk of `listCveIds`, of `listCveIds?cpe=` and `listCvesByCpe` for one fixture CPE, and of `listCveAdvisories` for each loaded advisory feed, at `limit=1` and at the default, returns each item exactly once in order. Verify: `make test-integration` passes.
+- [x] 10.2 Add the cases "Cursors survive a re-ingest" and "Lists follow the latest load": take a `nextCursor`, re-load a feed with one more CVE, continue the walk without error, and see the new CVE in a fresh walk with no `serve` restart. Verify: `make test-integration` passes.
 
 ## 11. Measurement (TEST-019; D10)
 
