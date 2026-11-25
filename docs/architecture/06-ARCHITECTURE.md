@@ -20,7 +20,7 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | Component | Responsibility | Dependencies | Data owned | Failure handling |
 |---|---|---|---|---|
 | `cmd/vulnfeed` | CLI entry: `serve`, `ingest`, `spec`; wires every source module into `internal/api.New` (`modules.go`) | all internal packages | none | Exit codes: 0 success; 1 failure, including an ingest that loaded no item; 2 usage error; 3 partial success, when some items loaded and others failed or their source was busy (Q-002, `add-ingest-framework` D2) |
-| `internal/api` | Huma config, the API builder `New(modules...)` that `serve` and `spec` share, `Page[T]`, `/healthz`, `/readyz` (database ping; the schema-version check comes in phase 4), errors; imports no source module | Huma v2 | none | RFC 9457 problem+json, including unrouted 404 and 405 |
+| `internal/api` | Huma config, the API builder `New(modules...)` that `serve` and `spec` share, `Page[T]` with the paging helper `Paginate`, its `Order` and the `limit`/`cursor` query types (`IDPageQuery`, `ObjectPageQuery`), `/healthz`, `/readyz` (database ping; the schema-version check comes in phase 4), errors; imports no source module | Huma v2 | none | RFC 9457 problem+json, including unrouted 404 and 405 |
 | `internal/config` | Config file plus environment variables; release matrix | none | none | Fails fast on invalid config |
 | `internal/status` | Status store (`meta.source_status`, written only by `ingest`); states derived when read (`stale` by age, `never-loaded`, `disabled`); `GET /v1/sources`. Phase 4 adds the `/readyz` schema-version check (each schema's `fetch_meta.SchemaVersion` against the upstream's `models.LatestSchemaVersion`) | `internal/db`, PostgreSQL | status rows, in schema `meta` (never `public`) | Never deletes history |
 | `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit; `upstream.go` is the only file that sets the upstream globals | modules, `internal/status`, `internal/db` | none | Per item: skip, log, flag (ADR-006) |
@@ -76,6 +76,12 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - 503 while PostgreSQL cannot be reached;
   - 500 for any other read error.
 - **`getCvesBatch`:** takes `{"cveIds": [...]}` with 1 to 50 IDs; 0, 51 or a null list is 422. It answers `{"cves": [...]}`: the known CVEs in the order their IDs were first given, unknown IDs left out, a repeated ID once.
+- **List operations** (`add-cursor-pagination`; specs `cve-source`, `pagination`):
+  - `listCveIds` pages, 50 at a time and in numeric order (year, then number), the IDs of every CVE an enabled feed has; IDs only in disabled feeds are left out. With `cpe` it lists only the CVEs matching that CPE.
+  - `listCvesByCpe` pages, 25 at a time, the details of the same CVEs in the same order; each detail keeps only the enabled-feed records matching the CPE. `cpe` is required.
+  - `cpe` must be a CPE 2.2 URI (`cpe:/<part>:<vendor>:<product>…`, parsed with go-cpe's `naming.UnbindURI`); anything else is 422.
+  - `listCveAdvisories` pages, 25 at a time and ordered by advisory ID (byte order), the `AdvisoryCves` of `euvd`, `fortinet`, `paloalto` or `cisco`. `{feed}` is a plain string: `jvn` and any other value are 404, whatever the configuration (Q-003). A disabled feed answers an empty page without reading.
+  - Before the first load every list answers an empty page; while PostgreSQL cannot be reached, 503, as `getCve` does.
 
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.
@@ -90,9 +96,13 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 - Every operation ID is unique and lower camel case (`getCve`), with exactly one tag; the builder rejects anything else.
 
 **Pagination (ADR-005):**
-- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageCve`).
-- The cursor is the last sort key, base64url-encoded.
-- Upstream sets are sorted and cached in memory per source, and invalidated when `fetch_meta.LastFetchedAt` changes.
+- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageString`, `PageCveDetail`, `PageAdvisoryCves`).
+- `limit` runs from 1 to the operation's page size, which is also its default: 50 for IDs, 25 for full objects. Huma answers anything else with 422 before the handler runs.
+- The cursor is the last sort key, base64url-encoded without padding. The next page starts at the first item whose key sorts strictly after it, so a cursor resumes after a re-ingest even when its key is gone. A cursor that does not decode to a key the operation can read is 422 at `query.cursor`.
+- Order: CVE IDs numerically, by year and then number; advisory IDs in byte order, since their formats differ per feed.
+- Cache (`internal/source/cve/lists.go`): each sorted set (all CVE IDs, each advisory feed, each requested CPE) is built on its first request; concurrent first requests share one build (singleflight). Every paged request reads `fetch_meta.LastFetchedAt` through upstream's `GetFetchMeta`; when it changes, the whole cache is dropped. Nothing refreshes on a timer. Per-CPE lists live in an LRU of 128 and hold IDs only. Failed builds are not kept.
+- CPE lists: upstream's candidate query (part, vendor, product), then a `Get` per candidate at concurrency 8, the disabled feeds masked, upstream's `filterCveDetailByCpeURI`, and the CVE kept when a CPE-bearing feed has a record left: `GetByCpeURI`'s rule at v0.16.2. Only a match flag per candidate is kept during the build. `listCvesByCpe` repeats the read for the 25 IDs of a page.
+- Measured 2026-11-25 (`add-cursor-pagination` `measurements.md`): about 148 MB in `serve` with every CVE list cached; about 2 s to build the ID and EUVD lists; about 5 ms per CPE candidate, 114 s for `cpe:/o:linux:linux_kernel` (Q-010).
 - MSRC paginates in SQL.
 
 **Ingest flow (ADR-006):** see `diagrams/ingest-flow.mmd`.
@@ -210,7 +220,9 @@ Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` 
 
 `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument. `serve` needs none of these globals: library code reads them only on insert paths.
 
-**`serve` drivers.** Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`, and a driver built outside the package has no dialect name, so `OpenDB` rejects it. Each module that owns an upstream driver (`cve`, `cpe`, `oval`) therefore pulls the upstream's unexported `db.newDB` through `//go:linkname` (a bodyless declaration, an empty `.s` file, `import _ "unsafe"`), then calls `OpenDB()` only (S4 D1). The linkname stays inside its module, and TEST-021 pins it.
+**`serve` drivers.** Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`, and a driver built outside the package has no dialect name, so `OpenDB` rejects it. Each module that owns an upstream driver (`cve`, `cpe`, `oval`) therefore pulls the upstream's unexported `db.newDB` through `//go:linkname` (a bodyless declaration, an empty `.s` file, `import _ "unsafe"`), then calls `OpenDB()` only (S4 D1). The linkname stays inside its module, and TEST-021 pins it. The `cve` module also linknames two helpers for its CPE lists: `candidates` (the method `(*RDBDriver).getCveIDsByPartVendorProduct`) and `filterByCpe` (`filterCveDetailByCpeURI`), each pinned by its own test (`add-cursor-pagination` D4).
+
+**Narrow reads.** To mask disabled feeds in `listCveIds`, the `cve` module reads each enabled feed's CVE-ID column with `SELECT DISTINCT`, the eight columns upstream's `GetCveIDs` reads, through a lazily opened read-only `pgxpool` on the same `search_path=cve` DSN (`internal/source/cve/ids.go`). Table and column names come from upstream's model types through `gorm.io/gorm/schema` with GORM's default naming, as upstream's `OpenDB` uses. Only values starting `CVE-` count, for every feed; upstream applies that rule to EUVD aliases only. `TestFeedIDReadsMatchUpstream` compares the union with `GetCveIDs` (`add-cursor-pagination` O2, D3).
 
 The `cve` store (`internal/source/cve/store.go`) opens its driver lazily, on the first CVE request, because upstream's `gorm.Open` pings and `serve` must start while PostgreSQL is down. A failed open is retried on the next request; a successful one is kept, and upstream's gorm pool reconnects by itself (`add-cve-module` D4). While PostgreSQL cannot be reached, before or after the open, CVE requests answer 503 problem+json naming no host, role or password. A failed connection attempt, a network error, a connection cut mid-read, a bad connection, or SQLSTATE class 08 or 57P01 to 57P03 all count as unreachable. Any other read error is a 500 whose body hides the cause. Upstream's gorm pool has no connection limit; a batch reads with at most 8 concurrent `Get`s, because each upstream `Get` issues about 60 queries in sequence (`add-cve-module` D7; 0.22 s for 50 IDs, `measurements.md`).
 

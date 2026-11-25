@@ -28,7 +28,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
 ## 3. Architecture and domain model
 
-- [ ] 3.1 `06-ARCHITECTURE.md`:
+- [x] 3.1 `06-ARCHITECTURE.md`:
   - the `internal/api` row;
   - "CVE operations" for the three list operations;
   - "Pagination (ADR-005)": cursor, order, `limit`, cache, invalidation, CPE matching, JVN;
