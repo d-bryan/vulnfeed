@@ -68,7 +68,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 6. Narrow reads (spec `cpe-source` "Disabled CPE feeds look empty", "List the CPEs of a pair"; design D5, O1)
 
-- [ ] 6.1 Integration tests first:
+- [x] 6.1 Integration tests first:
   - `TestReadsMatchUpstream`: fixtures in all three fetch types, with names that include `_`; with every feed enabled, our pairs equal `GetVendorProducts`' two lists merged, our entries for each pair equal `GetCpesByVendorProduct`, and our CPEs for a title equal those `GetSimilarCpesByTitle` returns for it, all through the linknamed driver as the serve role;
   - `TestReadsMaskDisabledFeeds`: with `vuls` disabled, no pair, entry or title comes from `vuls` rows;
   - `TestReadsWildcardsLiteral`: product `linux%` and `linux_kerne_` match nothing;

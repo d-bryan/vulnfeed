@@ -129,7 +129,7 @@ The store opens it with `OpenDB("postgres", serveSourceDSN, false, db.Option{})`
 
 Upstream's reads cannot serve FR-006 as the CVE endpoints are served (Context):
 - none filters by `fetch_type`, so a disabled feed's rows, kept from an earlier load, would still be listed, against BR-002 as the CVE module applies it (TEST-014, CVE);
-- `GetCpesByVendorProduct` treats `%` and `_` as wildcards, and `_` is common in CPE names (`linux_kernel`);
+- `GetCpesByVendorProduct` treats `%` and `_` as wildcards, and `_` is common in CPE names (`linux_kernel`). Found in apply (task 6.1): `\` is LIKE's escape character, so a value stored WFN-escaped, as every name with `-` or `.` is (`multi\-tool`), never matches itself through upstream's read;
 - `GetSimilarCpesByTitle` reads every title on every call, and its padding and unstable ties (Context) give empty or reordered results;
 - only `cpe_uri` is returned, which settles O2 as "2.2 only".
 

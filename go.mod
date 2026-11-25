@@ -6,6 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/danielgtaylor/huma/v2 v2.41.0
+	github.com/hbollon/go-edlib v1.7.0
 	github.com/inconshreveable/log15 v3.0.0-testing.5+incompatible
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/knqyf263/go-cpe v0.0.0-20201213041631-54f6ab28673f
@@ -58,7 +59,6 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.4.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/hashicorp/go-version v1.9.0 // indirect
-	github.com/hbollon/go-edlib v1.7.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
