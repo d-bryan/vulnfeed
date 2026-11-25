@@ -35,6 +35,7 @@ type Config struct {
 // Sources holds each source module's settings.
 type Sources struct {
 	CVE CVESource `mapstructure:"cve"`
+	CPE CPESource `mapstructure:"cpe"`
 }
 
 // CVESource holds the cve source's settings (spec service-config, "CVE feed
@@ -54,24 +55,48 @@ type CVESource struct {
 	StaleAfter time.Duration `mapstructure:"stale_after"`
 }
 
-// cveSwitches lists the sources.cve switches with their defaults
-// (06-ARCHITECTURE.md Configuration).
-var cveSwitches = []struct {
-	key string
-	on  bool
-}{
-	{"nvd", true},
-	{"vulncheck", true},
-	{"euvd", true},
-	{"cisco", true},
-	{"paloalto", true},
-	{"mitre", true},
-	{"fortinet", true},
-	{"jvn", false},
+// CPESource holds the cpe source's settings (spec service-config, "CPE feed
+// switches" and "CPE stale threshold setting"; add-cpe-module design D11).
+// Each switch enables one CPE feed; jvn is off by default.
+type CPESource struct {
+	NVD  bool `mapstructure:"nvd"`
+	Vuls bool `mapstructure:"vuls"`
+	JVN  bool `mapstructure:"jvn"`
+	// StaleAfter is the cpe source's own stale threshold; zero means the
+	// global stale_after.
+	StaleAfter time.Duration `mapstructure:"stale_after"`
 }
 
-// cveStaleAfterKey has no default: unset means the global stale_after.
-const cveStaleAfterKey = "sources.cve.stale_after"
+// feedSwitch is one sources.<source>.<key> switch and its default.
+type feedSwitch struct {
+	key string
+	on  bool
+}
+
+// sourceSettings lists, per source, its feed switches with their defaults
+// (06-ARCHITECTURE.md Configuration). Every source listed here also has an
+// optional sources.<source>.stale_after with no default: unset means the
+// global stale_after.
+var sourceSettings = []struct {
+	source   string
+	switches []feedSwitch
+}{
+	{"cve", []feedSwitch{
+		{"nvd", true},
+		{"vulncheck", true},
+		{"euvd", true},
+		{"cisco", true},
+		{"paloalto", true},
+		{"mitre", true},
+		{"fortinet", true},
+		{"jvn", false},
+	}},
+	{"cpe", []feedSwitch{
+		{"nvd", true},
+		{"vuls", true},
+		{"jvn", false},
+	}},
+}
 
 // Ingest holds the settings only ingest uses.
 type Ingest struct {
@@ -127,15 +152,20 @@ func Load(path string) (Config, error) {
 	v.SetDefault("database.serve_role", DefaultServeRole)
 	v.SetDefault("stale_after", DefaultStaleAfter)
 	v.SetDefault("ingest.http_proxy", "")
-	for _, sw := range cveSwitches {
-		v.SetDefault("sources.cve."+sw.key, sw.on)
+	for _, s := range sourceSettings {
+		for _, sw := range s.switches {
+			v.SetDefault("sources."+s.source+"."+sw.key, sw.on)
+		}
 	}
 	v.SetEnvPrefix(envPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
 	// A key without a default is read from the environment only when bound.
-	if err := v.BindEnv(cveStaleAfterKey); err != nil {
-		return Config{}, fmt.Errorf("bind %s: %w", cveStaleAfterKey, err)
+	for _, s := range sourceSettings {
+		key := staleAfterKey(s.source)
+		if err := v.BindEnv(key); err != nil {
+			return Config{}, fmt.Errorf("bind %s: %w", key, err)
+		}
 	}
 
 	if path != "" {
@@ -155,15 +185,18 @@ func Load(path string) (Config, error) {
 	if err := validateProxy(v.GetString("ingest.http_proxy")); err != nil {
 		return Config{}, fmt.Errorf("ingest.http_proxy: %w", err)
 	}
-	for _, sw := range cveSwitches {
-		key := "sources.cve." + sw.key
-		if err := validateSwitch(v.Get(key)); err != nil {
-			return Config{}, fmt.Errorf("%s: %w", key, err)
+	for _, s := range sourceSettings {
+		for _, sw := range s.switches {
+			key := "sources." + s.source + "." + sw.key
+			if err := validateSwitch(v.Get(key)); err != nil {
+				return Config{}, fmt.Errorf("%s: %w", key, err)
+			}
 		}
-	}
-	if s := v.GetString(cveStaleAfterKey); s != "" {
-		if err := validateStaleAfter(s); err != nil {
-			return Config{}, fmt.Errorf("%s: %w", cveStaleAfterKey, err)
+		key := staleAfterKey(s.source)
+		if d := v.GetString(key); d != "" {
+			if err := validateStaleAfter(d); err != nil {
+				return Config{}, fmt.Errorf("%s: %w", key, err)
+			}
 		}
 	}
 
@@ -184,6 +217,11 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("database.serve_role %q: want a lower-case PostgreSQL identifier ([a-z_][a-z0-9_]*, at most 63 characters)", cfg.Database.ServeRole)
 	}
 	return cfg, nil
+}
+
+// staleAfterKey is a source's own stale threshold setting.
+func staleAfterKey(source string) string {
+	return "sources." + source + ".stale_after"
 }
 
 // validateDSN accepts a PostgreSQL connection string (URL or keyword form)

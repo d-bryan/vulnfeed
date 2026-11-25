@@ -16,7 +16,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 2. Configuration (spec `service-config` "CPE feed switches", "CPE stale threshold setting"; design D11)
 
-- [ ] 2.1 Tests first in `internal/config`:
+- [x] 2.1 Tests first in `internal/config`:
   - `TestCPESwitchDefaults`: `nvd` and `vuls` true, `jvn` false;
   - `TestCPESwitchEnv`: `VULNFEED_SOURCES_CPE_JVN=true`;
   - `TestCPESwitchInvalid`: `maybe` for `sources.cpe.vuls`, in YAML and in the environment, is rejected naming the key;

@@ -151,3 +151,133 @@ func TestCVEStaleAfterInvalid(t *testing.T) {
 		})
 	}
 }
+
+// cpeFeeds lists every sources.cpe switch with its default (06-ARCHITECTURE.md
+// Configuration; add-cpe-module design D11).
+var cpeFeeds = []struct {
+	key  string
+	on   bool
+	read func(CPESource) bool
+}{
+	{"nvd", true, func(c CPESource) bool { return c.NVD }},
+	{"vuls", true, func(c CPESource) bool { return c.Vuls }},
+	{"jvn", false, func(c CPESource) bool { return c.JVN }},
+}
+
+// clearCPEEnv keeps the developer's environment out of these tests.
+func clearCPEEnv(t *testing.T) {
+	t.Helper()
+	for _, f := range cpeFeeds {
+		t.Setenv("VULNFEED_SOURCES_CPE_"+strings.ToUpper(f.key), "")
+	}
+	t.Setenv("VULNFEED_SOURCES_CPE_STALE_AFTER", "")
+}
+
+// Spec service-config, "CPE feed switches": defaults.
+func TestCPESwitchDefaults(t *testing.T) {
+	clearCPEEnv(t)
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range cpeFeeds {
+		if got := f.read(cfg.Sources.CPE); got != f.on {
+			t.Errorf("sources.cpe.%s = %v, want %v", f.key, got, f.on)
+		}
+	}
+}
+
+// Spec service-config, "CPE feed switches": environment override.
+func TestCPESwitchEnv(t *testing.T) {
+	clearCPEEnv(t)
+	t.Setenv("VULNFEED_SOURCES_CPE_JVN", "true")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Sources.CPE.JVN || !cfg.Sources.CPE.NVD || !cfg.Sources.CPE.Vuls {
+		t.Errorf("sources.cpe = %+v, want every feed on", cfg.Sources.CPE)
+	}
+}
+
+// Spec service-config, "CPE feed switches": a file sets a switch.
+func TestCPESwitchFile(t *testing.T) {
+	clearCPEEnv(t)
+	cfg, err := Load(writeFile(t, "sources:\n  cpe:\n    vuls: false\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Sources.CPE.Vuls || !cfg.Sources.CPE.NVD {
+		t.Errorf("vuls = %v, nvd = %v; want false, true", cfg.Sources.CPE.Vuls, cfg.Sources.CPE.NVD)
+	}
+}
+
+// Spec service-config, "CPE feed switches": invalid switch.
+func TestCPESwitchInvalid(t *testing.T) {
+	t.Run("file", func(t *testing.T) {
+		clearCPEEnv(t)
+		_, err := Load(writeFile(t, "sources:\n  cpe:\n    vuls: maybe\n"))
+		if err == nil || !strings.Contains(err.Error(), "sources.cpe.vuls") {
+			t.Fatalf("error = %v, want one naming sources.cpe.vuls", err)
+		}
+	})
+	t.Run("env", func(t *testing.T) {
+		clearCPEEnv(t)
+		t.Setenv("VULNFEED_SOURCES_CPE_VULS", "maybe")
+		_, err := Load("")
+		if err == nil || !strings.Contains(err.Error(), "sources.cpe.vuls") {
+			t.Fatalf("error = %v, want one naming sources.cpe.vuls", err)
+		}
+	})
+}
+
+// Spec service-config, "CPE stale threshold setting": not given.
+func TestCPEStaleAfterUnset(t *testing.T) {
+	clearCPEEnv(t)
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Sources.CPE.StaleAfter != 0 {
+		t.Errorf("sources.cpe.stale_after = %v, want 0 (use the global value)", cfg.Sources.CPE.StaleAfter)
+	}
+}
+
+// Spec service-config, "CPE stale threshold setting": given, in a file and
+// in the environment.
+func TestCPEStaleAfterSet(t *testing.T) {
+	t.Run("file", func(t *testing.T) {
+		clearCPEEnv(t)
+		cfg, err := Load(writeFile(t, "sources:\n  cpe:\n    stale_after: 720h\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Sources.CPE.StaleAfter != 720*time.Hour {
+			t.Errorf("sources.cpe.stale_after = %v, want 720h", cfg.Sources.CPE.StaleAfter)
+		}
+	})
+	t.Run("env", func(t *testing.T) {
+		clearCPEEnv(t)
+		t.Setenv("VULNFEED_SOURCES_CPE_STALE_AFTER", "720h")
+		cfg, err := Load("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Sources.CPE.StaleAfter != 720*time.Hour {
+			t.Errorf("sources.cpe.stale_after = %v, want 720h", cfg.Sources.CPE.StaleAfter)
+		}
+	})
+}
+
+// Spec service-config, "CPE stale threshold setting": invalid duration.
+func TestCPEStaleAfterInvalid(t *testing.T) {
+	for _, v := range []string{"0s", "soon"} {
+		t.Run(v, func(t *testing.T) {
+			clearCPEEnv(t)
+			_, err := Load(writeFile(t, "sources:\n  cpe:\n    stale_after: "+v+"\n"))
+			if err == nil || !strings.Contains(err.Error(), "sources.cpe.stale_after") {
+				t.Fatalf("error = %v, want one naming sources.cpe.stale_after", err)
+			}
+		})
+	}
+}
