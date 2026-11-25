@@ -44,7 +44,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
   - each build logs one `info` line with entry, count and duration.
 
   Verify: `go test ./internal/source/cve -run Lists` fails.
-- [ ] 4.2 Implement `lists` in the `cve` store with `golang.org/x/sync/singleflight` and the stamp check. Verify: the 4.1 tests pass.
+- [x] 4.2 Implement `lists` in the `cve` store with `golang.org/x/sync/singleflight` and the stamp check. Verify: the 4.1 tests pass.
 
 ## 5. `listCveIds` without `cpe` (spec `cve-source` "List CVE IDs"; `pagination`)
 

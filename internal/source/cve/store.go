@@ -38,6 +38,8 @@ type Store struct {
 	mu   sync.Mutex
 	drv  cvedb.DB
 	pool *pgxpool.Pool // the narrow ID reads (ids.go), opened on first use
+
+	lists *lists // the sorted sets the list operations page (lists.go)
 }
 
 // NewStore returns a store reading the cve schema through serveDSN, the
@@ -54,7 +56,9 @@ func NewStore(serveDSN string, feeds config.CVESource, logger *slog.Logger) (*St
 }
 
 func newStore(dsn string, feeds config.CVESource, logger *slog.Logger, open func(string) (cvedb.DB, error)) *Store {
-	return &Store{dsn: dsn, feeds: feeds, logger: logger.With("source", Name), open: open}
+	s := &Store{dsn: dsn, feeds: feeds, logger: logger.With("source", Name), open: open}
+	s.lists = newLists(s.logger, s.listStamp)
+	return s
 }
 
 // openReadOnly builds the driver with upstream's own newDB and opens it.
