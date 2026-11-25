@@ -12,10 +12,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 const (
@@ -38,10 +40,11 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			a, err := api.New(modules()...)
+			h, closeDB, err := newServeHandler(cmd.Context(), cfg)
 			if err != nil {
-				return fmt.Errorf("build API: %w", err)
+				return err
 			}
+			defer closeDB()
 			// Bind before logging anything, so a busy port fails cleanly.
 			var lc net.ListenConfig
 			ln, err := lc.Listen(cmd.Context(), "tcp", cfg.Server.Listen)
@@ -50,9 +53,31 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return serve(ctx, ln, a.Handler(), logger)
+			logger.Info("database", "connection", db.Describe(cfg.Database.ServeDSN))
+			return serve(ctx, ln, h, logger)
 		},
 	}
+}
+
+// newServeHandler opens serve's read-only pool and builds the API around it.
+// The pool connects in the background (pgxpool.NewWithConfig returns no
+// connection error), so serve starts while PostgreSQL is still down and
+// /readyz reports 503 until it answers. The returned func closes the pool.
+func newServeHandler(ctx context.Context, cfg config.Config) (http.Handler, func(), error) {
+	poolCfg, err := pgxpool.ParseConfig(cfg.Database.ServeDSN)
+	if err != nil {
+		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(cfg.Database.ServeDSN), err)
+	}
+	a, err := api.New(modules(pool)...)
+	if err != nil {
+		pool.Close()
+		return nil, nil, fmt.Errorf("build API: %w", err)
+	}
+	return a.Handler(), pool.Close, nil
 }
 
 // configPath returns the global --config flag's value.

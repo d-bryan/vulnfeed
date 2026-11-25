@@ -34,7 +34,7 @@ func newSpecCmd(logger *slog.Logger) *cobra.Command {
 // writeSpec builds the API exactly as serve does and writes both documents.
 // Configuration is never loaded, so the contract cannot depend on it.
 func writeSpec(dir string) error {
-	a, err := api.New(modules()...)
+	a, err := api.New(modules(nil)...)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}

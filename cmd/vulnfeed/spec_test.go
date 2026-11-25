@@ -136,7 +136,7 @@ func TestServedSpecEqualsWritten(t *testing.T) {
 		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
 	}
 
-	a, err := api.New(modules()...)
+	a, err := api.New(modules(nil)...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -77,7 +77,7 @@ func TestServeDefaultListen(t *testing.T) {
 
 // Spec service-cli, "Structured logs" and "Serve starts the API".
 func TestServeAnswersHealthz(t *testing.T) {
-	a, err := api.New(modules()...)
+	a, err := api.New(modules(nil)...)
 	if err != nil {
 		t.Fatal(err)
 	}
