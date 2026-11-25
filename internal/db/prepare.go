@@ -1,0 +1,54 @@
+package db
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Prepare readies the database for ingest, as the ingest role, in one
+// transaction (spec database-setup; add-local-deployment design D7):
+//
+//   - default privileges, so serveRole can use every schema and read every
+//     table the ingest role creates from now on;
+//   - every schema in Schemas, created if missing;
+//   - USAGE on each schema and SELECT on the tables already in it, for
+//     anything created before the default privileges existed.
+//
+// It is idempotent and creates nothing in public. Errors describe the
+// connection without its password.
+func Prepare(ctx context.Context, ingestDSN, serveRole string) error {
+	conn, err := pgx.Connect(ctx, ingestDSN)
+	if err != nil {
+		return fmt.Errorf("prepare database: connect to %s: %w", Describe(ingestDSN), err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+
+	role := pgx.Identifier{serveRole}.Sanitize()
+	stmts := []string{
+		"ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO " + role,
+		"ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO " + role,
+	}
+	for _, s := range Schemas() {
+		schema := pgx.Identifier{s}.Sanitize()
+		stmts = append(stmts,
+			"CREATE SCHEMA IF NOT EXISTS "+schema,
+			"GRANT USAGE ON SCHEMA "+schema+" TO "+role,
+			"GRANT SELECT ON ALL TABLES IN SCHEMA "+schema+" TO "+role,
+		)
+	}
+
+	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		for _, stmt := range stmts {
+			if _, err := tx.Exec(ctx, stmt); err != nil {
+				return fmt.Errorf("%s: %w", stmt, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("prepare database %s: %w", Describe(ingestDSN), err)
+	}
+	return nil
+}
