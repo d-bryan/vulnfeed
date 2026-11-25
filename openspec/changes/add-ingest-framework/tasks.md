@@ -141,7 +141,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 10. Project notes
 
-- [ ] 10.1 Update `CLAUDE.md`:
+- [x] 10.1 Update `CLAUDE.md`:
   - the invariants: the viper key list with values (`log-json` true), the one file allowed to set them, the log15 bridge, and `debugSQL` always false;
   - the repo map: `internal/ingest`, `internal/status`.
 

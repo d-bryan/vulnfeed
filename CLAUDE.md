@@ -17,9 +17,11 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | `.claude/settings.json` | PostToolUse hook: `golangci-lint fmt` on every `.go` Write/Edit |
 | `.golangci.yml` | Linters and formatters, including depguard module boundaries and the forbidigo ban on global viper |
 | `go.mod`, `tools/go.mod` | Module `github.com/d-bryan/vulnfeed`; golangci-lint pinned as the only tool |
-| `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`; wires source modules into `internal/api` |
+| `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`; `modules.go` wires source modules into `internal/api` and `internal/ingest` (`newSources`); `upstreamlog.go` routes upstream log15 lines into the JSON logger |
 | `internal/api/`, `internal/config/`, `internal/archtest/` | Huma API builder, configuration, module-boundary check (TEST-010) |
-| `internal/db/` | Per-source `search_path` DSNs, `Prepare` (schemas and grants, run by `ingest`), password-free `Describe`; `dbtest/` is the testcontainers harness |
+| `internal/ingest/` | Ingest runs: `Source`/`Item`, selection, per-source advisory lock, skip-and-flag, redaction; `upstream.go` is the only file that sets global viper; `ingesttest/` is the fake source |
+| `internal/status/` | `meta.source_status` records, state derivation, `GET /v1/sources` |
+| `internal/db/` | Per-source `search_path` DSNs, `Prepare` (schemas, grants and the status table, run by `ingest`), password-free `Describe`; `dbtest/` is the testcontainers harness |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |
 | `Dockerfile`, `deploy/` | Distroless image; `compose.yaml` (project `vulnfeed-local`), `sql/roles.sql` and `initdb/` first-run roles, `e2e.sh` (TEST-018), `README.md` |
 | `spikes/` | Phase 0 spike modules and their `RESULT.md` files |
@@ -70,10 +72,12 @@ golangci-lint keeps one issue per line, so a finding can hide behind another on 
 ## Design invariants that are easy to break
 
 - `serve` builds the upstream drivers and calls only `OpenDB()`, never `NewDB()`/`MigrateDB()`, because it runs as a read-only role. Upstream's only exported constructor migrates, so each driver comes from the upstream's unexported `db.newDB` through `//go:linkname`, inside the module that owns it. A per-module test asserts `newDB("postgres").Name() == "postgres"` (S4 decision D1).
-- Upstream package globals are set once, at `ingest` startup, never in `serve`. Our own configuration uses a private `viper.New()` instance; forbidigo bans package-level viper calls everywhere except the one file that sets these globals:
-  - Every viper key the libraries read: `batch-size`, `log-json`, `http-proxy`, `threads`, `wait`, `full`, `without-jvncert`, `no-details`. An unset `threads` deadlocks go-cpe ingest silently. `batch-size` is one global value, 25, for all sources (S4 decision D2).
+- Upstream package globals are set once, at `ingest` startup, never in `serve`. Our own configuration uses a private `viper.New()` instance; forbidigo bans package-level viper calls everywhere except `internal/ingest/upstream.go`, the one file that sets these globals (`SetUpstreamSettings`):
+  - Every viper key the libraries read, with its value: `batch-size` 25 (one global value for all sources, S4 decision D2), `threads` the CPU count (unset deadlocks go-cpe ingest silently), `wait` 0, `full` false, `without-jvncert` false, `no-details` false, `log-json` **true** (false draws upstream progress bars on stderr), `http-proxy` from `ingest.http_proxy`.
   - Each upstream's `config.Revision`, taken from build info (S1 decision D2).
-  - `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument. Source: `spikes/s4/RESULT.md`.
+  - `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument, and modules always pass false (gorm would print plain text). Source: `spikes/s4/RESULT.md`; `add-ingest-framework` design D7, D14.
+- Upstream logs go through log15's global root logger, which `run()` routes into our JSON logger in every subcommand (`err` becomes `error`, `logger: upstream`). That is output routing, not an upstream setting, so `serve` and `spec` do it too (`add-ingest-framework` design D6).
+- Only `ingest` writes to the database. `meta.source_status` stores ingest outcomes; `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. Nothing refreshes on a timer (NFR-008).
 - `internal/source/*` modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed/modules.go` passes each module's `Register` into `internal/api.New`, the one place modules are wired. `internal/archtest` (TEST-010) and depguard enforce both.
 - Upstream GORM structs never leave their module. Map them to our own camelCase DTOs with names that are unique across the API (`CveReference`, `OvalReference`, not `Reference`).
 - Every Huma operation has an explicit `OperationID` and `Tags`. `config.CreateHooks = nil`. `info.version` is semver and is bumped by hand.
