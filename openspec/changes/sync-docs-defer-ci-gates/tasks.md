@@ -7,7 +7,7 @@ Each task edits one file and is committed as `sync-docs-defer-ci-gates: <step>`.
 - [x] 1.1 `08-IMPLEMENTATION-ROADMAP.md` phase 0 row: the gate's "both spec files generated in CI" becomes "both spec files generated, with the spec diff passing locally (`make check`)". Verify: the gate cell no longer mentions CI (the outcome keeps "CI spec diff", the workflow phase 0 delivered).
 - [x] 1.2 Phase 1 row: drop "first SDK build from 3.0.3" from the outcome and "five SDKs compile" from the gate. Verify: the phase 1 gate reads full ingest measured plus the cursor-walk test.
 - [x] 1.3 Phase 4 row: the outcome adds the SDK-build change (TEST-007 job) and the first CI run of TEST-005, TEST-006, TEST-007 and TEST-020 with the first push. Leave the gate as it is. Verify: all four TEST IDs appear in the row.
-- [ ] 1.4 Remove the SDK-build change from "Remaining for the phase 1 gate", and add the dated update note `Update 2026-11-25, sync-docs-defer-ci-gates`: what moved, the owner's decision, and that phase 0 is done. Verify: `grep -n "SDK-build" docs/architecture/08-IMPLEMENTATION-ROADMAP.md` shows it only under phase 4 and in the note.
+- [x] 1.4 Remove the SDK-build change from "Remaining for the phase 1 gate", and add the dated update note `Update 2026-11-25, sync-docs-defer-ci-gates`: what moved, the owner's decision, and that phase 0 is done. Verify: `grep -n "SDK-build" docs/architecture/08-IMPLEMENTATION-ROADMAP.md` shows it only under phase 4 and in the note.
 
 ## 2. Roadmap diagram (D2)
 

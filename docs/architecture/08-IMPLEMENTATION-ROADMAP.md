@@ -27,10 +27,14 @@ Update 2026-11-25, `add-cve-module`:
   - CVE rows in `/v1/sources`;
   - the read-only linknamed driver.
 - **Gate item "Full ingest time and disk measured" is done for CVE:** about 21 min, 7.1 GiB, 6.3 GiB peak memory (TEST-019, NFR-003).
-- **Remaining for the phase 1 gate:**
-  - `add-cursor-pagination`: FR-003 to FR-005, the cursor-walk test TEST-012, and the ADR-005 sign-off using `add-cve-module` `measurements.md`;
-  - then the SDK-build change (TEST-007).
+- **Remaining for the phase 1 gate:** `add-cursor-pagination`: FR-003 to FR-005, the cursor-walk test TEST-012, and the ADR-005 sign-off using `add-cve-module` `measurements.md`.
 - The compose deployment gained a separate ingest image with `git`, because the upstream fetchers unpack GHCR feeds with it (CON-007). `review-security-pass` in phase 4 takes up the accepted residual risk of running `git` on tag-fetched artifacts.
 - **Phase 2 risk:** go-cpe v0.10.0 also needs the ingest image's `git`.
+
+Update 2026-11-25, `sync-docs-defer-ci-gates`:
+- The owner decided to finish the app locally first and run every CI-typed check after it. TEST-005 (spec diff), TEST-006 (breaking-change diff), TEST-007 (SDK compile) and TEST-020 (additive fields) first run in CI with the first push in phase 4. That push was already phase 4's last step, and its gate already requires all CI checks green.
+- **Phase 0 is done.** Its gate now asks for the spec diff to pass locally (`make check`), so the first CI run on `master` (TEST-005), which the earlier notes call the one item left, moves to phase 4.
+- **Phase 1 no longer waits on the SDKs.** "First SDK build" and "five SDKs compile" moved to phase 4. The SDK-build change, which writes the TEST-007 job, comes there before `harden-e2e-checks`.
+- **Accepted risk:** an SDK that fails to compile (S2 compiled only Go, TypeScript fetch and Python) first shows at the first push, after phases 2 and 3 have added their endpoints. The v0.1.0 tag still waits for it, and TEST-007 can be run locally at any time.
 
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
