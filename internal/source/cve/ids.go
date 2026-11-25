@@ -177,9 +177,3 @@ func (s *Store) ListIDs(ctx context.Context, cpe string) ([]string, error) {
 	}
 	return v.([]string), nil
 }
-
-// cpeIDs returns the CVEs matching cpe. Task 6.2 replaces this stub; no
-// operation passes a cpe before then.
-func (s *Store) cpeIDs(context.Context, string) ([]string, error) {
-	return nil, fmt.Errorf("CPE lists are not built yet")
-}

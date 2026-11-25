@@ -69,7 +69,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
   - a match only in a disabled feed is absent.
 
   Verify: they fail.
-- [ ] 6.2 Implement the per-CPE list (candidates, `Get` at concurrency 8, mask, filter, keep rule), `Store.ListByCpe`, the `cpe` parameter on `listCveIds`, and `listCvesByCpe`. Verify: 6.1 passes.
+- [x] 6.2 Implement the per-CPE list (candidates, `Get` at concurrency 8, mask, filter, keep rule), `Store.ListByCpe`, the `cpe` parameter on `listCveIds`, and `listCvesByCpe`. Verify: 6.1 passes.
 
 ## 7. Advisory mappings (spec `cve-source` "List advisory mappings"; D5)
 

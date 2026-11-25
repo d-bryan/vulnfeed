@@ -18,6 +18,9 @@ type Reader interface {
 	// ListIDs returns the sorted CVE IDs of listCveIds, matching cpe when
 	// it is set (list_api.go).
 	ListIDs(ctx context.Context, cpe string) ([]string, error)
+	// CpeDetails returns the details of ids keeping only the records that
+	// match cpe, for listCvesByCpe.
+	CpeDetails(ctx context.Context, cpe string, ids []string) ([]CveDetail, error)
 }
 
 // The struct tags below carry the contract's validation, which Huma applies
