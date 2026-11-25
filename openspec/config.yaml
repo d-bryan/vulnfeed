@@ -27,10 +27,10 @@ context: |
     module that owns it, with a test asserting newDB("postgres").Name() == "postgres"
     (S4 decision D1).
   - Upstream package globals (every viper key the libraries read, and each upstream's
-    config.Revision, set as each upstream module lands) are set once at ingest
-    startup, never in serve. The key list with its values is in docs/architecture/
+    config.Revision, set through ingest.Source.ApplyUpstreamSettings) are set once at
+    ingest startup, never in serve. The key list with its values is in docs/architecture/
     06-ARCHITECTURE.md ("Database setup") and internal/ingest/upstream.go, the only
-    file that sets them (log-json is true there, unlike spike S4's proposed false);
+    file that sets the viper keys (log-json is true there, unlike spike S4's proposed false);
     debug-sql is an OpenDB argument, not a viper key.
     batch-size is one global value, 25, for all sources (S4 decision D2).
   - internal/source/* modules never import each other, and internal/api imports no module:
@@ -45,6 +45,9 @@ context: |
     feeds are skipped and flagged, never deleted (BR-004, ADR-006).
   - serve binds 127.0.0.1 by default; the address is configuration (server.listen, ADR-008),
     and compose's host publish address is configurable with a 127.0.0.1 default.
+  - The serve image stays distroless (no shell, no git). Only the ingest image carries git,
+    which upstream's GHCR fetchers run, with its git hardening and pinned packages
+    (06-ARCHITECTURE.md "Local deployment"; deploy/e2e.sh checks both).
 
   Phase 0 (the skeleton plus spikes S1, S2, S4) gates all module work. Verify every
   version, API name, flag and config key against a primary source; mark anything
