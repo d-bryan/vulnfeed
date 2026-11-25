@@ -53,6 +53,12 @@ context: |
   version, API name, flag and config key against a primary source; mark anything
   unverifiable UNVERIFIED. The container engine is Podman. The default branch is master.
 
+  Planning runs straight through proposal, specs, design and tasks; pause for the owner only
+  after an artifact that raises a decision: a tradeoff that docs/architecture/, an accepted
+  ADR or a convention does not settle, an open question (Q-) or TBD, a new, proposed or
+  superseding ADR, scope that differs from the proposal, or a breaking OpenAPI change.
+  Once planning is complete, stop before apply; the owner starts it.
+
 rules:
   proposal:
     - Name the design IDs (FR, NFR, BR, CON, ADR) the change implements or touches. Label any behaviour not in docs/architecture/ as new.
@@ -67,6 +73,7 @@ rules:
     - Never resolve an open question (Q-) or a TBD inside a spec. Leave it out and raise it in design.md.
   design:
     - For every tradeoff, give the options, the evidence and a recommended default for the owner to accept. Never decide silently.
+    - List the owner decisions the change needed, with the option chosen, or say there were none.
     - Check the design against every accepted ADR. On a conflict, stop and propose a superseding ADR instead of designing around it.
     - Name the upstream functions called, verified at the pinned version, the module that owns each piece, and the DB role (read-only serve or migrating ingest).
     - Give the source for every version, API name, flag and config key, or mark it UNVERIFIED.
@@ -83,7 +90,7 @@ operations:
     guidance:
       - If implementation shows the design or an accepted ADR is wrong, stop. Update the change artifacts or propose a superseding ADR before continuing.
       - Commit after each completed task on a branch off master. Never push, tag or open PRs.
-      - Do not edit docs/. List the doc updates the change implies for the owner instead. The one exception is a sync-docs-<name> change, the documentation follow-up of an archived change, which edits docs/architecture/ once the owner has reviewed its proposal, design and tasks. No change edits the frozen design package snapshot in docs/.
+      - Do not edit docs/. List the doc updates the change implies for the owner instead. The one exception is a sync-docs-<name> change, the documentation follow-up of an archived change, which edits docs/architecture/ once the owner has reviewed its planning. No change edits the frozen design package snapshot in docs/.
   archive:
     guidance:
       - Before archiving, confirm that lint, tests and openspec validate --all --strict pass, and that `spec` leaves api/ with no diff.
