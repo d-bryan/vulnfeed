@@ -171,6 +171,59 @@ func TestLoadFetchFailureKeepsRows(t *testing.T) {
 }
 
 // Spec cpe-source, "A CPE feed load replaces that feed's data": scenario
+// "New CPEs not committed" (design D3, O5). A step that reports CPEs but
+// leaves the table as it was stands in for upstream's ignored Commit result.
+func TestLoadDetectsUncommittedInsert(t *testing.T) {
+	lost := func(n int) LoadStep { return func(cpedb.DB) (int, error) { return n, nil } }
+	const wantErr = "the new CPEs were not committed"
+
+	t.Run("over earlier rows", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls, fx{title: "Go 1.3rc1", cpe: goFS}))
+		before, err := readDriver(t, sourceDSN).GetFetchMeta()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = load(t, sourceDSN, FeedVuls, lost(1))
+		if err == nil || !strings.Contains(err.Error(), wantErr) {
+			t.Fatalf("error = %v, want %q", err, wantErr)
+		}
+		if got := storedCPEs(t, sourceDSN, models.Vuls); !slices.Equal(got, []string{goFS}) {
+			t.Errorf("vuls CPEs = %v, want the earlier [%s]", got, goFS)
+		}
+		after, err := readDriver(t, sourceDSN).GetFetchMeta()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !after.LastFetchedAt.Equal(before.LastFetchedAt) {
+			t.Errorf("LastFetchedAt moved from %v to %v on a failed load", before.LastFetchedAt, after.LastFetchedAt)
+		}
+	})
+	t.Run("over an empty table", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		err := load(t, sourceDSN, FeedVuls, lost(1))
+		if err == nil || !strings.Contains(err.Error(), wantErr) {
+			t.Fatalf("error = %v, want %q", err, wantErr)
+		}
+	})
+	t.Run("reloads pass", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		mustLoad(t, sourceDSN, FeedNVD, fixtureStep(models.NVD, fx{title: "Linux Kernel 6.1", cpe: kernelFS}))
+		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls, fx{title: "Go 1.3rc1", cpe: goFS}))
+		// An unchanged feed: the same rows again, under new IDs.
+		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls, fx{title: "Go 1.3rc1", cpe: goFS}))
+		// A changed feed.
+		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls, fx{title: "Go 1.4", cpe: goFS2}))
+		// An empty feed: upstream deletes the rows and inserts none.
+		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls))
+		if got := storedCPEs(t, sourceDSN, models.Vuls); len(got) != 0 {
+			t.Errorf("vuls CPEs = %v after an empty load, want none", got)
+		}
+	})
+}
+
+// Spec cpe-source, "A CPE feed load replaces that feed's data": scenario
 // "Insert fails part way". The second chunk overflows varchar(255) after
 // the delete and the first chunk ran, inside upstream's transaction.
 func TestLoadInsertFailureKeepsRows(t *testing.T) {

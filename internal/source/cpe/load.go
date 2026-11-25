@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
+	"github.com/vulsio/go-cpe-dictionary/models"
 )
 
 // LoadStep fetches one feed and inserts it through upstream's driver. It
@@ -24,6 +26,76 @@ var feedSteps = map[string]LoadStep{}
 
 // dialect is the upstream database type for PostgreSQL.
 const dialect = "postgres"
+
+// fetchTypes maps each feed to the fetch type its rows carry
+// (models/models.go at v0.10.0; the vuls feed's is "vls").
+var fetchTypes = map[string]models.FetchType{
+	FeedNVD:  models.NVD,
+	FeedVuls: models.Vuls,
+	FeedJVN:  models.JVN,
+}
+
+// errNotCommitted is the commit check's failure (design D3, O5).
+var errNotCommitted = errors.New("the new CPEs were not committed: the earlier rows are still in place")
+
+// maxCpeID reads the highest row ID in the CPE table before a feed's insert,
+// 0 when the table is empty (design D3, "Commit check").
+func maxCpeID(ctx context.Context, sourceDSN string) (int64, error) {
+	n, err := tableNames()
+	if err != nil {
+		return 0, err
+	}
+	var maxID int64
+	q := fmt.Sprintf("SELECT COALESCE(MAX(%s), 0) FROM %s",
+		pgx.Identifier{n.id}.Sanitize(), pgx.Identifier{n.table}.Sanitize())
+	err = withConn(ctx, sourceDSN, func(conn *pgx.Conn) error {
+		return conn.QueryRow(ctx, q).Scan(&maxID)
+	})
+	if err != nil {
+		return 0, fmt.Errorf("commit check: read the highest cpe row id: %w", err)
+	}
+	return maxID, nil
+}
+
+// checkCommitted fails when upstream's insert reported success but its
+// transaction did not commit (upstream ignores Commit's result, db/rdb.go:304
+// at v0.10.0). InsertCpes deletes every row of fetchType, and new rows take
+// IDs above maxID from the table's sequence, so after a committed insert no
+// row of fetchType has an ID at or below maxID. The per-source lock keeps
+// other loads from writing meanwhile (FR-010).
+func checkCommitted(ctx context.Context, sourceDSN string, fetchType models.FetchType, maxID int64, fetched int) error {
+	n, err := tableNames()
+	if err != nil {
+		return err
+	}
+	q := fmt.Sprintf("SELECT COUNT(*), COUNT(*) FILTER (WHERE %s <= $2) FROM %s WHERE %s = $1",
+		pgx.Identifier{n.id}.Sanitize(), pgx.Identifier{n.table}.Sanitize(), pgx.Identifier{n.fetchType}.Sanitize())
+	var total, old int64
+	err = withConn(ctx, sourceDSN, func(conn *pgx.Conn) error {
+		return conn.QueryRow(ctx, q, string(fetchType), maxID).Scan(&total, &old)
+	})
+	if err != nil {
+		return fmt.Errorf("commit check: count the %s rows: %w", fetchType, err)
+	}
+	if old > 0 || (total == 0 && fetched > 0) {
+		return errNotCommitted
+	}
+	return nil
+}
+
+// withConn runs f on a short-lived connection through sourceDSN.
+func withConn(ctx context.Context, sourceDSN string, f func(*pgx.Conn) error) (err error) {
+	conn, err := pgx.Connect(ctx, sourceDSN)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := conn.Close(ctx); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	return f(conn)
+}
 
 // loadFeed loads one feed through sourceDSN, the ingest role's DSN with
 // search_path set to the cpe schema.
@@ -73,7 +145,19 @@ func loadWith(ctx context.Context, sourceDSN, feed string, step LoadStep) (err e
 		return fmt.Errorf("write cpe fetch metadata: %w", err)
 	}
 
-	if _, err := step(drv); err != nil {
+	fetchType, ok := fetchTypes[feed]
+	if !ok {
+		return fmt.Errorf("cpe feed %q has no fetch type", feed)
+	}
+	maxID, err := maxCpeID(ctx, sourceDSN)
+	if err != nil {
+		return err
+	}
+	fetched, err := step(drv)
+	if err != nil {
+		return fmt.Errorf("load cpe feed %s: %w", feed, err)
+	}
+	if err := checkCommitted(ctx, sourceDSN, fetchType, maxID, fetched); err != nil {
 		return fmt.Errorf("load cpe feed %s: %w", feed, err)
 	}
 
