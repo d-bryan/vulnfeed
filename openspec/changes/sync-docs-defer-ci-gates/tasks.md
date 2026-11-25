@@ -25,8 +25,8 @@ Each task edits one file and is committed as `sync-docs-defer-ci-gates: <step>`.
 
 ## 5. Final checks
 
-- [ ] 5.1 Only the intended files changed: `git diff --stat master` lists the four `docs/architecture/` files and this change's directory, and `CLAUDE.md` and `openspec/config.yaml` still match the docs (neither names these gate items). Verify: the diff stat, and `grep -nE "TEST-00[57]|five SDKs" CLAUDE.md openspec/config.yaml` returns nothing.
-- [ ] 5.2 `openspec validate --all --strict` and `make check` pass.
+- [x] 5.1 Only the intended files changed: `git diff --stat master` lists the four `docs/architecture/` files and this change's directory, and `CLAUDE.md` and `openspec/config.yaml` still match the docs (neither names these gate items). Verify: the diff stat, and `grep -nE "TEST-00[57]|five SDKs" CLAUDE.md openspec/config.yaml` returns only `openspec/config.yaml` 14, which describes the separate SDK repository, not a gate (no change).
+- [x] 5.2 `openspec validate --all --strict` and `make check` pass.
 
 ## Workflow follow-up
 
