@@ -53,7 +53,7 @@ Versions, checked on 2026-11-25:
 
 ## Decisions
 
-The owner accepted D1 to D9 on 2026-11-25, with D5's value set to 7 days. D10 to D16 are new and are recommended defaults awaiting review, as is the D7 amendment.
+The owner accepted D1 to D9 on 2026-11-25, with D5's value set to 7 days, and then accepted the D7 amendment, the D6 reading and D10 to D16 as recommended (2026-11-25).
 
 | # | Decision | State |
 | --- | --- | --- |
@@ -63,16 +63,16 @@ The owner accepted D1 to D9 on 2026-11-25, with D5's value set to 7 days. D10 to
 | D4 | Status stores outcomes; states derived on read; idempotent DDL in `Prepare` | Accepted |
 | D5 | Q-001: global `stale_after` 7 days plus a per-source override | Accepted |
 | D6 | Upstream logs routed into our logger in every subcommand | Accepted |
-| D7 | Viper keys: upstream defaults, `batch-size` 25, optional proxy | Accepted; **amendment proposed: `log-json` true** |
+| D7 | Viper keys: upstream defaults, `batch-size` 25, optional proxy | Accepted, with the amendment `log-json` true |
 | D8 | `ingest all` | Accepted |
 | D9 | Framework owns `--feed`, `--family`, `--release` | Accepted |
-| D10 | `/v1/sources` body shape | **Proposed** |
-| D11 | `stale_after` format | **Proposed** |
-| D12 | The source interface | **Proposed** |
-| D13 | When status is written | **Proposed** |
-| D14 | `debugSQL` always false | **Proposed** |
-| D15 | Capability split: a fifth spec file, `ingest-runs` | **Proposed** |
-| D16 | Specs cite the owner's answers to Q-001 and Q-002 | **Proposed** |
+| D10 | `/v1/sources` body shape | Accepted |
+| D11 | `stale_after` format | Accepted |
+| D12 | The source interface | Accepted |
+| D13 | When status is written | Accepted |
+| D14 | `debugSQL` always false | Accepted |
+| D15 | Capability split: a fifth spec file, `ingest-runs` | Accepted |
+| D16 | Specs cite the owner's answers to Q-001 and Q-002 | Accepted |
 
 ### D1. Scope
 
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS meta.source_status (
 - **Keys and attributes:** the key `err` is renamed `error`, so the spec's error key holds for upstream lines too. Every line carries `logger: "upstream"`.
 - **Scope:** every subcommand, because go-cpe and goval log from library code that `serve` reaches.
 
-Recorded interpretation, for owner review: the CLAUDE.md rule "upstream package globals are set once, at ingest startup, never in serve" covers settings that change upstream behaviour (viper keys, `config.Revision`). log15's root handler only redirects output, so `serve` and `spec` may set it. If you read the rule otherwise, the alternative is to route only in `ingest` and accept logfmt lines on stdout from `serve`.
+Recorded interpretation, accepted by the owner: the CLAUDE.md rule "upstream package globals are set once, at ingest startup, never in serve" covers settings that change upstream behaviour (viper keys, `config.Revision`). log15's root handler only redirects output, so `serve` and `spec` may set it. If you read the rule otherwise, the alternative is to route only in `ingest` and accept logfmt lines on stdout from `serve`.
 
 ### D7. Upstream viper keys, with an amendment
 
@@ -162,7 +162,7 @@ One file, `internal/ingest/upstream.go`, is the only place allowed to call packa
 | `http-proxy` | `ingest.http_proxy` | `""` |
 | **`log-json`** | **true** | **false** |
 
-**Amendment (needs your review):** the accepted D7 said upstream defaults apart from `batch-size`. With `log-json` false, upstream draws progress bars on stderr (Context table), which breaks the JSON-lines requirement in `service-cli`. `log-json` true sends them to `io.Discard`, and that is its only library use. The alternative is to keep false and accept the bars as a documented exception.
+**Amendment (accepted):** the accepted D7 said upstream defaults apart from `batch-size`. With `log-json` false, upstream draws progress bars on stderr (Context table), which breaks the JSON-lines requirement in `service-cli`. `log-json` true sends them to `io.Discard`, and that is its only library use. The alternative is to keep false and accept the bars as a documented exception.
 
 The same file exports `UpstreamSettings() map[string]any`. `ingest` logs it once at start (with the proxy's userinfo removed), and the tests use it to prove that `serve` and `spec` set nothing.
 
@@ -178,7 +178,7 @@ The same file exports `UpstreamSettings() map[string]any`. `ingest` logs it once
 - **Disabled only:** a selection that matches only disabled items is a usage error naming the config switch (see D12).
 - **With `all`:** any of these flags is a usage error.
 
-### D10. `/v1/sources` body shape (proposed)
+### D10. `/v1/sources` body shape (accepted)
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -200,7 +200,7 @@ Where the code sits:
 - `cmd/vulnfeed/modules.go` appends it, using the serve pool as reader in `serve` and a nil reader in `spec`.
 - A read error, or a nil reader, gives 503 problem+json with a fixed message, the same pattern as `/readyz`.
 
-### D11. `stale_after` format (proposed)
+### D11. `stale_after` format (accepted)
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -209,7 +209,7 @@ Where the code sits:
 
 **Recommended: a.**
 
-### D12. The source interface (proposed)
+### D12. The source interface (accepted)
 
 In `internal/ingest`:
 
@@ -237,19 +237,19 @@ type Source interface {
 
 Alternative: a function table (`map[string]func(...)`), which gives less structure for the same wiring. Not recommended.
 
-### D13. When status is written (proposed)
+### D13. When status is written (accepted)
 
 Status is written after `Load` returns, in its own statement on the ingest pool. The upstream's `Insert<Feed>` has committed by then (Context table), so a crash between the two leaves new data with the previous status. The next run corrects it. The alternative, one transaction spanning both, isn't possible: the upstream opens and commits its own transaction.
 
-### D14. `debugSQL` always false (proposed)
+### D14. `debugSQL` always false (accepted)
 
 Modules pass `debugSQL=false` to every `OpenDB`, with no config key to change it. When true, gorm prints plain text to stderr (Context table), which breaks the JSON-lines requirement. If SQL tracing is ever needed, it can become a deliberate change with a gorm logger bridge.
 
-### D15. A fifth spec file (proposed)
+### D15. A fifth spec file (accepted)
 
 When asking to capture, I listed four spec files. The specs now add `ingest-runs` as its own capability, because run behaviour (items, skip and flag, lock, upstream settings, "only ingest writes") goes beyond `service-cli`'s purpose (subcommands, exit codes, invocation errors). `service-cli` keeps only the invocation surface. The alternative is to fold `ingest-runs` into `service-cli` as added requirements.
 
-### D16. Specs cite your answers to open questions (proposed)
+### D16. Specs cite your answers to open questions (accepted)
 
 The spec rules say a Q- or a TBD is never resolved inside a spec. You answered Q-002 (D2) and Q-001 / the NFR-008 default (D5) in this design. The `service-cli` and `service-config` deltas state the values and cite "answered in `add-ingest-framework` design D2/D5". The alternative is to leave the values out of the specs, which makes the exit-code and default scenarios untestable.
 
