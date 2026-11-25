@@ -26,7 +26,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 3. The CPE source and its items (spec `cpe-source` "CPE feeds", `ingest-runs`, `service-cli`; designs D1, D2, D12)
 
-- [ ] 3.1 Tests first in `internal/source/cpe`:
+- [x] 3.1 Tests first in `internal/source/cpe`:
   - `TestItemsOrder`: `nvd`, `vuls`, `jvn`, each `Switch` named `sources.cpe.<feed>`;
   - `TestItemsEnabled`: follows the configuration, `jvn` off by default;
   - `TestStaleAfter`: zero when unset, the value when set;
