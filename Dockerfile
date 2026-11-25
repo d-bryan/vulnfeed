@@ -26,6 +26,19 @@ RUN apt-get update \
 	&& useradd --uid 65532 --user-group --no-create-home --home-dir /nonexistent \
 		--shell /usr/sbin/nologin nonroot
 COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
+# The unpacked .git comes from a GHCR artifact fetched by tag, so git must not
+# take its behaviour from it: no system or global config, and configuration
+# from the environment, which overrides the repository's own, turns off the
+# fsmonitor command and hooks. Filter drivers named by the artifact are not
+# covered (design D15, security note).
+ENV GIT_CONFIG_NOSYSTEM=1 \
+	GIT_CONFIG_GLOBAL=/dev/null \
+	GIT_ATTR_NOSYSTEM=1 \
+	GIT_CONFIG_COUNT=2 \
+	GIT_CONFIG_KEY_0=core.fsmonitor \
+	GIT_CONFIG_VALUE_0=false \
+	GIT_CONFIG_KEY_1=core.hooksPath \
+	GIT_CONFIG_VALUE_1=/dev/null
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/vulnfeed", "ingest"]
 
