@@ -46,6 +46,24 @@ scratch_repo() {
 
 # --- cases (one section per hook) ---------------------------------------------
 
+# 1. protected-paths.sh
+dev="$tmp/dev" sync="$tmp/sync"
+scratch_repo "$dev" dev-hooks
+scratch_repo "$sync" sync-docs-x
+mkdir -p "$dev/api" "$dev/docs/architecture" "$sync/docs/architecture"
+pp() { expect "protected-paths: $1" protected-paths.sh "$2" "$3" "$(file_in PreToolUse "${5:-Edit}" "$4")"; }
+pp "generated 3.1 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/api/openapi.yaml"
+pp "generated 3.0 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/api/openapi-3.0.yaml" Write
+pp "other api file" 0 - "$dev/api/README.md"
+pp "frozen snapshot" 2 "frozen" "$dev/docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
+pp "frozen snapshot on sync-docs" 2 "frozen" "$sync/docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
+pp "architecture off sync-docs" 2 "sync-docs-" "$dev/docs/architecture/06-ARCHITECTURE.md"
+pp "new architecture file in new dir" 2 "sync-docs-" "$dev/docs/architecture/new/x.md" Write
+pp "architecture on sync-docs" 0 - "$sync/docs/architecture/06-ARCHITECTURE.md"
+pp "machine-readable on sync-docs" 2 "snapshot" "$sync/docs/architecture/machine-readable/requirements.json"
+pp "ordinary source" 0 - "$dev/internal/x/x.go" Write
+pp "outside any repository" 0 - "$tmp/loose/api/openapi.yaml" Write
+
 # --- result -------------------------------------------------------------------
 
 printf 'hooks-test: %d passed, %d failed\n' "$pass" "$fail"
