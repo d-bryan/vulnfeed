@@ -148,9 +148,9 @@ sources:
 
 ## Database setup (from spikes S1 and S4)
 
-**Server:** PostgreSQL 18.7, pinned by digest in compose. The image variant (alpine or Debian) and the digest are chosen in the phase 0 skeleton.
+**Server:** PostgreSQL 18.7, the Debian variant `postgres:18.7-trixie`, pinned by digest in `deploy/compose.yaml` (`add-local-deployment`).
 
-**Roles.** An admin step runs once (compose's init script, or the user on their own Postgres):
+**Roles.** An admin step runs once and creates only the roles (`deploy/sql/roles.sql`, run by compose's first-run script `deploy/initdb/10-roles.sh`, or by the user on their own Postgres):
 
 ```sql
 CREATE ROLE vulnfeed_ingest LOGIN PASSWORD '...';
@@ -160,33 +160,38 @@ GRANT CONNECT ON DATABASE vulnfeed TO vulnfeed_serve;
 ALTER ROLE vulnfeed_serve SET default_transaction_read_only = on;
 ```
 
-`ingest`, as its own role, then grants `serve` read access to everything it will create, and creates its schemas before any `NewDB`:
+Every `ingest` run then prepares the database before any `NewDB`: `internal/db.Prepare` runs as the ingest role, in one transaction, and is idempotent. It grants `serve` (the `database.serve_role` setting) read access to everything `ingest` creates, creates the schemas, and creates the status table `meta.source_status`:
 
 ```sql
 ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO vulnfeed_serve;
 ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO vulnfeed_serve;
-CREATE SCHEMA IF NOT EXISTS cve;   -- likewise cpe, oval, msrc and the status schema
+CREATE SCHEMA IF NOT EXISTS cve;                       -- likewise cpe, oval, msrc and meta
+GRANT USAGE ON SCHEMA cve TO vulnfeed_serve;           -- covers schemas and tables made before
+GRANT SELECT ON ALL TABLES IN SCHEMA cve TO vulnfeed_serve;  -- the default privileges existed
+CREATE TABLE IF NOT EXISTS meta.source_status (...);   -- one row per (source, feed, release)
 ```
+
+The status schema is `meta` (ADR-002). Its table keeps, per item, the last attempt and last success times, the last error and the upstream version; `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` reads it, never stored.
 
 - Every schema and table `ingest` creates later is readable by `serve` with no further admin step.
 - Two layers stop `serve` from writing: `default_transaction_read_only` and the missing privileges.
 - A missing schema makes upstream migrations fail with SQLSTATE 3F000. A table in `public` before `cve` or `cpe` has migrated makes their `NewDB` refuse with a misleading "SchemaVersion is incompatible" error, so the service keeps nothing in `public`.
 
-**Upstream globals, set once at `ingest` startup and never in `serve`.** These are the viper keys library code reads at the pinned tags, plus each upstream's revision:
+**Upstream globals, set once at `ingest` startup and never in `serve`.** These are the viper keys library code reads at the pinned tags, plus each upstream's revision. `internal/ingest/upstream.go` is the only file that sets them (forbidigo bans package-level viper calls everywhere else):
 
 | Global | Value | Read by | Notes |
 | --- | --- | --- | --- |
 | `batch-size` | 25, one value for all sources (S4 D2) | all three `db/` packages | Upstream CLI defaults differ (cve 5, cpe 100, goval 25); one global can't safely vary per source while sources run concurrently. Performance is measured in phase 1 (NFR-003) |
-| `log-json` | upstream default, `false` | all three `db/` packages | |
-| `http-proxy` | from our config | all three fetchers | |
+| `log-json` | `true` (`add-ingest-framework` D7) | all three `db/` packages | `false`, the upstream default, draws progress bars on stderr |
+| `http-proxy` | `ingest.http_proxy` | all three fetchers | |
 | `threads` | `runtime.NumCPU()` | go-cpe `models.ConvertToModels`, `fetcher/jvn` | **Unset, it deadlocks go-cpe ingest silently** |
 | `wait` | upstream default, `0` | go-cpe `fetcher/jvn` | |
 | `full` | upstream default, `false` | go-cve `fetcher/nvd` | |
 | `without-jvncert` | upstream default, `false` | go-cve `fetcher/jvn` | |
 | `no-details` | upstream default, `false` | goval `models/<distro>` | |
-| each upstream's `config.Revision` | the module version from `runtime/debug.ReadBuildInfo()`, for example `v0.16.2` (S1 D2) | `UpsertFetchMeta` | Embedded builds leave it empty otherwise |
+| each upstream's `config.Revision` | the module version from `runtime/debug.ReadBuildInfo()`, for example `v0.16.2` (S1 D2) | `UpsertFetchMeta` | Embedded builds leave it empty otherwise. Not set yet: it needs each upstream's `config` package, so it is set as each upstream module lands, `add-cve-module` first |
 
-Only `batch-size` (S4 D2) and `config.Revision` (S1 D2) are owner decisions. The other values are S4's proposed default, upstream's CLI defaults with `http-proxy` from our config, and are confirmed when the skeleton sets them; a startup test should assert every key is set.
+Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` (`add-ingest-framework` D7). The other values are upstream's CLI defaults, with `http-proxy` from our config. `internal/ingest/upstream_test.go` asserts every key and value, and `cmd/vulnfeed/upstream_settings_test.go` asserts that `serve` and `spec` leave them unset.
 
 `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument. `serve` needs none of these globals: library code reads them only on insert paths.
 

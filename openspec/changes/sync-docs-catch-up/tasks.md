@@ -33,12 +33,12 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
   Verify:
   - `grep -nE '^\s+dsn:|stale_after: TBD' docs/architecture/06-ARCHITECTURE.md` returns nothing;
   - every key and default matches `internal/config/config.go` 67 and 82 to 87.
-- [ ] 2.3 Update "Database setup":
+- [x] 2.3 Update "Database setup":
   - `meta` is the status schema, not a working name;
   - `ingest` prepares schemas, grants and the status table through `internal/db.Prepare`, and the first-run script creates only the roles;
   - PostgreSQL `18.7-trixie` is pinned by digest;
   - in the upstream-globals table, `log-json` is `true` (`add-ingest-framework` D7);
-  - the values are set and asserted by `cmd/vulnfeed/upstream_settings_test.go`;
+  - the values are set and asserted by `internal/ingest/upstream_test.go` (`cmd/vulnfeed/upstream_settings_test.go` asserts that `serve` and `spec` leave them unset);
   - `config.Revision` is set when each upstream module lands (D5).
 
   Verify:

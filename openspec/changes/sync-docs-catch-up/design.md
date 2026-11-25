@@ -25,7 +25,7 @@ See `proposal.md`, Why. This is a documentation-only change: no Go code, no upst
 
 **Drift beyond the proposal's list, found while collecting the evidence:**
 - `06-ARCHITECTURE.md` 175 shows `log-json` as "upstream default, `false`". It was built as `true` (`add-ingest-framework` D7).
-- `06-ARCHITECTURE.md` 184 says the values "are confirmed when the skeleton sets them". They are set now, and `cmd/vulnfeed/upstream_settings_test.go` asserts them.
+- `06-ARCHITECTURE.md` 184 says the values "are confirmed when the skeleton sets them". They are set now, and `internal/ingest/upstream_test.go` asserts them (`cmd/vulnfeed/upstream_settings_test.go` asserts that `serve` and `spec` leave them unset).
 - `06-ARCHITECTURE.md` 182 and `CLAUDE.md` 80 describe `config.Revision` as set at ingest startup. It is not set yet: it needs each upstream's `config` package, which arrives with that upstream's module.
 - `06-ARCHITECTURE.md` 25 puts the `/readyz` checks in `internal/status`. They live in `internal/api/ready.go`.
 - `06-ARCHITECTURE.md` 146 says the Postgres variant and digest "are chosen in the phase 0 skeleton". They were chosen: `18.7-trixie`, pinned by digest.
