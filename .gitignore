@@ -3,3 +3,4 @@ CLAUDE.local.md
 .claude/worktrees/
 *.zip
 bin/
+deploy/.env

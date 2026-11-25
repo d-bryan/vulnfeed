@@ -1,0 +1,52 @@
+# vulnfeed with PostgreSQL, for one machine (NFR-004). See deploy/README.md.
+#
+#   cp deploy/.env.example deploy/.env    # then set the three passwords
+#   podman compose -f deploy/compose.yaml up --build -d   # or docker compose
+#
+# The API is published on 127.0.0.1:8080 unless VULNFEED_PUBLISH_ADDR or
+# VULNFEED_PUBLISH_PORT say otherwise (ADR-008); it has no authentication.
+# PostgreSQL is not published to the host.
+
+name: vulnfeed
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    environment:
+      POSTGRES_DB: vulnfeed
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set; see deploy/.env.example}
+      VULNFEED_INGEST_PASSWORD: ${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}
+      VULNFEED_SERVE_PASSWORD: ${VULNFEED_SERVE_PASSWORD:?VULNFEED_SERVE_PASSWORD must be set; see deploy/.env.example}
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+      # First run only: creates the vulnfeed_ingest and vulnfeed_serve roles.
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+      - ./sql:/vulnfeed/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username postgres --dbname vulnfeed"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  vulnfeed:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: localhost/vulnfeed:local
+    environment:
+      # Inside the container serve must listen on every interface; the host
+      # side of the port mapping below is what keeps the default safe.
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:${VULNFEED_SERVE_PASSWORD:?VULNFEED_SERVE_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
+      VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
+    ports:
+      - "${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
