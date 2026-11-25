@@ -56,6 +56,27 @@ func TestUnknownSubcommand(t *testing.T) {
 	}
 }
 
+// Spec service-config, "Stale threshold setting" and "Ingest proxy setting":
+// an invalid value is a usage error (exit 2) that names the setting and
+// never repeats proxy credentials.
+func TestInvalidIngestSettingsExit2(t *testing.T) {
+	for _, tc := range []struct{ env, value, name string }{
+		{"VULNFEED_STALE_AFTER", "7d", "stale_after"},
+		{"VULNFEED_INGEST_HTTP_PROXY", "ftp://user:secret@proxy", "ingest.http_proxy"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(tc.env, tc.value)
+			code, _, stderr := runCLI(t, "serve")
+			if code != 2 {
+				t.Fatalf("exit code = %d, want 2", code)
+			}
+			if !strings.Contains(stderr, tc.name) || strings.Contains(stderr, "secret") {
+				t.Errorf("stderr should name %s without credentials:\n%s", tc.name, stderr)
+			}
+		})
+	}
+}
+
 // Spec service-cli: running with no subcommand prints usage and is a usage error.
 func TestNoSubcommand(t *testing.T) {
 	code, _, stderr := runCLI(t)

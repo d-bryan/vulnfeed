@@ -10,9 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/viper"
@@ -22,6 +24,20 @@ import (
 type Config struct {
 	Server   Server   `mapstructure:"server"`
 	Database Database `mapstructure:"database"`
+	Ingest   Ingest   `mapstructure:"ingest"`
+	// StaleAfter is the global stale threshold: an item whose last success
+	// is older is reported stale (NFR-008; add-ingest-framework design D5).
+	// Default 168h. A source may set its own.
+	StaleAfter time.Duration `mapstructure:"stale_after"`
+}
+
+// Ingest holds the settings only ingest uses.
+type Ingest struct {
+	// HTTPProxy is passed to the upstream libraries' http-proxy key
+	// (add-ingest-framework design D7). Empty means no explicit proxy; the
+	// upstream fetchers then use Go's default transport, which honours
+	// HTTPS_PROXY.
+	HTTPProxy string `mapstructure:"http_proxy"`
 }
 
 // Server holds the HTTP server settings.
@@ -47,6 +63,8 @@ const (
 	DefaultIngestDSN = "postgres://vulnfeed_ingest@127.0.0.1:5432/vulnfeed"
 	DefaultServeDSN  = "postgres://vulnfeed_serve@127.0.0.1:5432/vulnfeed"
 	DefaultServeRole = "vulnfeed_serve"
+	// DefaultStaleAfter is 7 days (owner decision, add-ingest-framework D5).
+	DefaultStaleAfter = "168h"
 )
 
 // roleName is a lower-case PostgreSQL identifier of at most 63 bytes.
@@ -65,6 +83,8 @@ func Load(path string) (Config, error) {
 	v.SetDefault("database.ingest_dsn", DefaultIngestDSN)
 	v.SetDefault("database.serve_dsn", DefaultServeDSN)
 	v.SetDefault("database.serve_role", DefaultServeRole)
+	v.SetDefault("stale_after", DefaultStaleAfter)
+	v.SetDefault("ingest.http_proxy", "")
 	v.SetEnvPrefix(envPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
@@ -75,6 +95,16 @@ func Load(path string) (Config, error) {
 		if err := v.ReadInConfig(); err != nil {
 			return Config{}, fmt.Errorf("read config file %s: %w", path, err)
 		}
+	}
+
+	// Checked before decoding, so the errors are ours: the decoder's
+	// duration error lacks the hint, and its URL error would repeat the
+	// value, which may hold credentials.
+	if err := validateStaleAfter(v.GetString("stale_after")); err != nil {
+		return Config{}, fmt.Errorf("stale_after: %w", err)
+	}
+	if err := validateProxy(v.GetString("ingest.http_proxy")); err != nil {
+		return Config{}, fmt.Errorf("ingest.http_proxy: %w", err)
 	}
 
 	var cfg Config
@@ -107,6 +137,37 @@ func validateDSN(dsn string) error {
 	}
 	if _, ok := cfg.ConnConfig.RuntimeParams["search_path"]; ok {
 		return errors.New("must not set search_path; vulnfeed sets it for each source")
+	}
+	return nil
+}
+
+// validateStaleAfter accepts a Go duration greater than zero (design D11).
+func validateStaleAfter(s string) error {
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return fmt.Errorf("%q is not a duration; use Go duration syntax such as 168h (7 days)", s)
+	}
+	if d <= 0 {
+		return fmt.Errorf("%q must be greater than zero, such as 168h (7 days)", s)
+	}
+	return nil
+}
+
+// validateProxy accepts an empty value or an absolute http or https URL with
+// a host. Its errors never repeat the value, which may hold credentials.
+func validateProxy(s string) error {
+	if s == "" {
+		return nil
+	}
+	u, err := url.Parse(s)
+	if err != nil {
+		return errors.New("not a valid URL")
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return errors.New("want an http or https URL")
+	}
+	if u.Host == "" {
+		return errors.New("want a URL with a host")
 	}
 	return nil
 }

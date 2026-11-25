@@ -8,7 +8,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 1. Settings (spec `service-config`, designs D5, D7, D11)
 
-- [ ] 1.1 Tests first in `internal/config`:
+- [x] 1.1 Tests first in `internal/config`:
   - `TestStaleAfterDefault`: 168h;
   - `TestStaleAfterEnv`: `VULNFEED_STALE_AFTER=72h`;
   - `TestStaleAfterInvalid`: `0s`, `-1h`, `soon` and `7d` are rejected, naming `stale_after`, and the `7d` error suggests `168h`;
