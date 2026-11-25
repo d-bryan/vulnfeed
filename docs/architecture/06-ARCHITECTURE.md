@@ -35,6 +35,11 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 
 Modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`. `internal/archtest` (TEST-010) and depguard enforce both. The Go module path is `github.com/d-bryan/vulnfeed`.
 
+Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
+- `newSources` returns each source module's `ingest.Source`, in the fixed order `ingest all` runs them and `/v1/sources` lists them. Today that is `cve`.
+- `modules(moduleDeps{Ready, Sources, CVE, Logger})` returns every module's registration. `serve` fills the struct: its read-only pool, the status endpoint, the CVE store built from the serve DSN and the `sources.cve` settings read at startup, and its logger. `spec` passes the zero value, which registers the same operations without a database. Each later module adds a field.
+- `newServeHandler` takes the logger, and closes the CVE store with the pool.
+
 ## Trust boundaries, APIs, events and data flow
 
 **Trust boundaries:**
