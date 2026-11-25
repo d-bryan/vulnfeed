@@ -1,4 +1,4 @@
-# Proposed Architecture: vulnerability-feed
+# Architecture: vulnerability-feed
 
 Status: Approved (owner, 2026-11-25); implementation builds on it. Each ADR's own Status line still governs that decision: ADR-005 and ADR-007 remain Proposed until the owner signs them off. Approval does not freeze the details. When building shows one must change, the change goes through a superseding ADR or the owner's review rather than drifting from this design.
 
