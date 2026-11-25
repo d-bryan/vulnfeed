@@ -1,0 +1,18 @@
+{
+  "matches": [
+    {
+      "title": "Go Programming Language amd64 go1.3rc1",
+      "score": 1,
+      "uri": "cpe:/a:golang:go:1.3:rc1::~~~~amd64~",
+      "formattedString": "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*",
+      "deprecated": false
+    },
+    {
+      "title": "Go 1.4",
+      "score": 0.5,
+      "uri": "cpe:/a:golang:go:1.4",
+      "formattedString": "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*",
+      "deprecated": true
+    }
+  ]
+}

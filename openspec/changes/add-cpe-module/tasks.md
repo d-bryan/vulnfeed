@@ -79,7 +79,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 7. DTOs, golden and coverage tests (spec `cpe-source` "CPE responses use the service's own types"; design D10)
 
-- [ ] 7.1 Add the field-coverage test over `models.CategorizedCpe` with `mapped` (`CpeURI`, `CpeFS`, `Deprecated`, `Title`, `Vendor`, `Product`), `used` (`FetchType`) and `omitted` (`ID` and the WFN attributes, each with a reason) lists; it fails on an unlisted or vanished field. Add the golden helper with `-update`. Write `CpeVendorProduct`, `CpeEntry` (`uri`, `formattedString`, `deprecated`), `CpeMatch` (`title`, `score`, `uri`, `formattedString`, `deprecated`) and `CpeSearchResult` (`matches`), their row mappers, and `testdata/vendor-products.golden.json`, `entries.golden.json`, `search.golden.json` (TEST-008). Verify the coverage and golden tests pass.
+- [x] 7.1 Add the field-coverage test over `models.CategorizedCpe` with `mapped` (`CpeURI`, `CpeFS`, `Deprecated`, `Title`, `Vendor`, `Product`), `used` (`FetchType`) and `omitted` (`ID` and the WFN attributes, each with a reason) lists; it fails on an unlisted or vanished field. Add the golden helper with `-update`. Write `CpeVendorProduct`, `CpeEntry` (`uri`, `formattedString`, `deprecated`), `CpeMatch` (`title`, `score`, `uri`, `formattedString`, `deprecated`) and `CpeSearchResult` (`matches`), their row mappers, and `testdata/vendor-products.golden.json`, `entries.golden.json`, `search.golden.json` (TEST-008). Verify the coverage and golden tests pass.
 
 ## 8. Cache and the two lists (spec `cpe-source` "List CPE vendor/product pairs", "List the CPEs of a pair", "CPE lists page with cursors", "CPE operations before the first load"; design D6)
 

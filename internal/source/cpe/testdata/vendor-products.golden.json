@@ -1,0 +1,17 @@
+{
+  "items": [
+    {
+      "vendor": "golang",
+      "product": "go"
+    },
+    {
+      "vendor": "linux",
+      "product": "linux_kernel"
+    },
+    {
+      "vendor": "acme",
+      "product": "multi\\-tool"
+    }
+  ],
+  "nextCursor": "bGludXgAbGludXhfa2VybmVs"
+}
