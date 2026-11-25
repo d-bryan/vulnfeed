@@ -51,4 +51,39 @@ The change proceeds to the row path (tasks 2.1 to 3.2).
 
 ## After (task 4.2)
 
-To be filled in after the build.
+**Method:**
+- **The old path:** the `serve` from `make image` before task 3.2, on the same loaded database. Every list below was walked to its end with `limit=50` (a Python walker using `urllib`), and its IDs were kept.
+- **The new path:** `serve` was then rebuilt from this branch (`make image`, commit 0fd3e0b) and recreated, which emptied its caches. Each list was walked the same way and compared with the old one, byte for byte.
+- **Latency:** the walker's time for the first page, which includes the build. Warm times are `curl` `time_total` of a repeated first page.
+- **Memory:** `podman stats` `MemUsage` of `serve`, as before.
+
+| Request (`listCveIds?cpe=`) | IDs | Old first request | New first request | New warm | Same IDs |
+|---|---|---|---|---|---|
+| `cpe:/o:linux:linux_kernel` | 22,230 | 115.1 s | **0.41 s** | 3 ms | yes |
+| `cpe:/o:linux:linux_kernel:6.1.10` | 9,998 | 114.2 s | **0.93 s** | 2 ms | yes |
+| `cpe:/o:paloaltonetworks:pan-os` | 330 (SQL) | 2.62 s (`add-cursor-pagination`) | 0.020 s | 1 ms | first 300 yes; see below |
+| `cpe:/o:paloaltonetworks:pan-os:10.2.0` | 103 | 2.31 s | 0.030 s | | yes |
+| `cpe:/o:paloaltonetworks:pan-os:11.1.0` | 84 | 2.42 s | 0.041 s | | yes |
+| `cpe:/a:apache:http_server` | 353 | 1.97 s | 0.025 s | | yes |
+| `cpe:/a:apache:http_server:2.4.49` | 100 | 1.91 s | 0.030 s | | yes |
+
+- **`listCvesByCpe`, warm, 25 details:** `linux_kernel` 0.17 s (168 kB), `pan-os` 0.20 s (418 kB). That is unchanged, as expected: pages still use `Get` and upstream's filter (design D4).
+- **`serve` memory:**
+  - 6.8 MB fresh;
+  - 14.3 MB after the six cold builds above;
+  - 30.1 MB with those lists, `pan-os` and two pages of details cached.
+
+  The old path was at 40.2 MB after the same builds.
+- **Projection against measurement:** `linux_kernel` takes 0.41 s, against the 3.9 s projected. The projection was an upper bound: with no version requested, the first verified row of each CVE matches, and the CVE's other rows skip `match`. The versioned request, 0.93 s, calls `match` on more rows.
+
+### Found while measuring: non-CVE IDs in CPE lists
+
+The unversioned `pan-os` list could not be walked past page 6, on the old path or the new one. Page 6 ends with `PAN-SA-2014-0001`; its `nextCursor` is then refused with 422 ("not a cursor this operation returned"), because the cursor check accepts CVE IDs only.
+
+- **The cause:** upstream's `cve_id` column holds advisory IDs where an advisory has no CVE. In this load:
+  - `paloaltos`: 111 of 601 rows;
+  - `ciscos`: 267 of 7,132 rows;
+  - the other four CPE-bearing tables: none.
+
+  The CPE lists, old and new, take those values as they are. So the 330 IDs `add-cursor-pagination` recorded for `pan-os` are 299 CVEs plus 31 `PAN-SA-…` IDs. The full `listCveIds` is not affected, because it keeps only `CVE-` values (`ids.go`).
+- **Origin:** this is `add-cursor-pagination` behaviour, already on `master`. This change preserves it, as designed. Whether to fix it here is an owner decision, still to be taken.
