@@ -14,7 +14,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `git log` shows `add-cpe-module`'s commits under this branch;
   - `make check` passes before any code of this change.
 - [ ] 1.2 Rebase-time follow-ups, each verified by `go test ./...`:
-  - If `add-cpe-module` moved `isUndefinedTable`/`isUnreachable` to a shared package, use that package and skip task 3.1's move (design D9).
+  - If `add-cpe-module` moved `isUndefinedTable`/`isUnreachable` to a shared package, use that package and skip task 3.1's move (design D9). As planned, `add-cpe-module` copies them into `internal/source/cpe` instead (its design: code like `cve`'s is copied, not shared), so task 3.1 also covers that copy.
   - Add commented `sources.msrc` example lines (`enabled`, `ref`, `stale_after`) to `deploy/config.yaml`, which `add-cpe-module` D13 created (Q-009). Change nothing in `compose.yaml`.
 - [ ] 1.3 Test first: `TestUpstreamVersion` in `internal/source/msrc` asserts that the build-info version equals the `github.com/vulsio/windows-vuln-feed` requirement in `go.mod`, and `unknown` without build info. Add the dependency at `v0.0.0-20261125090156-eaf98924d2a7` (`go get`, then `go mod tidy`). Verify:
   - the test passes;
@@ -33,7 +33,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 3. Shared error helpers and the ingest version hook (spec `source-status`, design D7, D9)
 
-- [ ] 3.1 Move `isUndefinedTable` and `isUnreachable` to `internal/db` as `IsUndefinedTable` and `IsUnreachable`, with their unit cases moved to `internal/db` (`TestIsUnreachable`: network error, 57P01, 08006, unexpected EOF and bad connection give true; a syntax error does not). `cve` calls them. Verify `go test ./internal/db/... ./internal/source/cve/...`, and the `cve` integration tests, pass unchanged.
+- [ ] 3.1 Move `isUndefinedTable` and `isUnreachable` to `internal/db` as `IsUndefinedTable` and `IsUnreachable`, with their unit cases moved to `internal/db` (`TestIsUnreachable`: network error, 57P01, 08006, unexpected EOF and bad connection give true; a syntax error does not). `cve` calls them, and so does `cpe`: delete the copies `add-cpe-module` made in `internal/source/cpe`, so one implementation remains. Verify `go test ./internal/db/... ./internal/source/cve/... ./internal/source/cpe/...`, and the `cve` and `cpe` integration tests, pass unchanged.
 - [ ] 3.2 Tests first, for the `source-status` scenarios "Library version", "Data revision" and "Revision on failure":
   - `TestRunRecordsLoadedVersion` (integration, `internal/ingest`): a fake implementing `LoadedVersioner` records its loaded version on success, and keeps the earlier version on a later failure;
   - `TestRunWithoutLoadedVersioner`: `ingesttest.Fake` still records `UpstreamVersion()` on success and failure;
