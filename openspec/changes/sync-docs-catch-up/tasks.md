@@ -138,7 +138,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 - [ ] 8.1 Check that nothing outside the intended files changed:
   - `git diff master --stat -- docs/vulnerability-feed-unified-vulnerability-api-design-package.md docs/architecture/machine-readable/` is empty.
   - A sweep of every phrase removed above returns nothing across `docs/architecture/`: `dsn:`, `stale_after: TBD`, `TBD (Q-002)`, `working name`, `confirmed for NVD only`, `timestamp stops moving`, `ready for design approval`.
-- [ ] 8.2 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...` and `openspec validate --all --strict`.
+- [x] 8.2 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...` and `openspec validate --all --strict`.
   - Verify: all three pass (the code is unchanged, so this confirms the branch is clean before archive).
 
 ## Workflow follow-up
