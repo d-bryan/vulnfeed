@@ -21,9 +21,30 @@ nearest_dir() {
 	printf '%s' "$d"
 }
 
-# rel_path <file>: the file's path relative to its repository root, empty
-# outside a repository. Uses git's prefix rather than comparing absolute
-# paths, so symlinked temp dirs (/var vs /private/var) do not matter.
+# norm_path <path>: resolve "." and ".." segments lexically (a/x/../b -> a/b).
+norm_path() {
+	local IFS=/ part out=
+	set -f
+	for part in $1; do
+		case $part in
+		'' | .) ;;
+		..) case $out in */*) out=${out%/*} ;; *) out= ;; esac ;;
+		*) out=${out:+$out/}$part ;;
+		esac
+	done
+	set +f
+	printf '%s' "$out"
+}
+
+# lower <text>: lower case. Matching is case-insensitive because macOS
+# filesystems are, so API/OpenAPI.yaml is the same file as api/openapi.yaml.
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# rel_path <file>: the file's path relative to its repository root, with
+# "." and ".." resolved; empty outside a repository. Uses git's prefix of the
+# nearest existing directory rather than comparing absolute paths, so
+# symlinked temp dirs (/var vs /private/var) do not matter, and segments
+# through directories that do not exist yet are resolved lexically.
 rel_path() {
 	local p=$1 rest d prefix
 	d=$(dirname "$p")
@@ -33,7 +54,7 @@ rel_path() {
 		d=$(dirname "$d")
 	done
 	prefix=$(git -C "$d" rev-parse --show-prefix 2>/dev/null) || return 0
-	printf '%s%s' "$prefix" "$rest"
+	norm_path "$prefix$rest"
 }
 
 # repo_root <path>: the top of the repository holding path.

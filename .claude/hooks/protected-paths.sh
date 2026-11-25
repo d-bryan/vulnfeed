@@ -16,7 +16,9 @@ file=$(field .tool_input.file_path)
 rel=$(rel_path "$file")
 [ -n "$rel" ] || exit 0
 
-case "$rel" in
+# A guardrail against mistakes, not a security boundary: the path is
+# normalized and compared case-insensitively, but symlinks are not followed.
+case "$(lower "$rel")" in
 api/openapi.yaml | api/openapi-3.0.yaml)
 	block "$rel is generated. Change the Huma operations or DTOs instead, then regenerate with \`go run ./cmd/vulnfeed spec\` and commit api/." ;;
 docs/vulnerability-feed-unified-vulnerability-api-design-package.md)

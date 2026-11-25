@@ -63,6 +63,43 @@ pp "architecture on sync-docs" 0 - "$sync/docs/architecture/06-ARCHITECTURE.md"
 pp "machine-readable on sync-docs" 2 "snapshot" "$sync/docs/architecture/machine-readable/requirements.json"
 pp "ordinary source" 0 - "$dev/internal/x/x.go" Write
 pp "outside any repository" 0 - "$tmp/loose/api/openapi.yaml" Write
+pp "dot-dot through a missing dir" 2 "generated" "$dev/new/../api/openapi.yaml" Write
+pp "dot segments" 2 "generated" "$dev/./api/./openapi.yaml"
+pp "other case (case-insensitive FS)" 2 "generated" "$dev/API/OpenAPI.yaml"
+pp "other case, architecture" 2 "sync-docs-" "$dev/docs/Architecture/x.md" Write
+
+# 2. bash-guard.sh
+bg() { expect "bash-guard: $1" bash-guard.sh "$2" "$3" "$(bash_in "$4" "${5:-/}")"; }
+bg "old project volume" 2 "vulnfeed_pgdata" "podman volume inspect vulnfeed_pgdata"
+bg "old project by -p" 2 "earlier vulnerability-feed" "podman compose -p vulnfeed down -v"
+bg "old project by env" 2 "earlier vulnerability-feed" "COMPOSE_PROJECT_NAME=vulnfeed podman compose up -d"
+bg "volume prune" 2 "prune" "podman volume prune -f"
+bg "system prune" 2 "prune" "docker system prune -a"
+bg "stop unknown container" 2 "other projects" "podman stop 3f2a1b"
+bg "rm unknown container" 2 "other projects" "podman rm -f 3f2a1b"
+bg "compose down, unknown project" 2 "other projects" "cd ~/elsewhere && docker compose down"
+bg "e2e project down" 0 - "podman compose -p vulnfeed-e2e -f deploy/compose.yaml down -v"
+bg "local project down by file" 0 - "podman compose -f deploy/compose.yaml down"
+bg "local project up" 0 - "podman compose -p vulnfeed-local up -d"
+bg "stop own e2e container" 0 - "podman stop vulnfeed-e2e-postgres-1"
+bg "list containers" 0 - "podman ps --filter label=com.docker.compose.project=vulnfeed-e2e"
+bg "remove locked worktree" 2 "hardening-proposals" "git worktree remove -f -f .claude/worktrees/hardening-proposals"
+bg "delete locked branch" 2 "hardening-proposals" "git branch -D hardening-proposals"
+bg "unlock locked worktree" 0 "git worktree lock" "git worktree unlock .claude/worktrees/hardening-proposals"
+bg "remove other worktree" 0 - "git worktree remove .claude/worktrees/sync-docs-x"
+bg "sed on generated spec" 2 "generated" "sed -i '' 's/a/b/' api/openapi.yaml"
+bg "redirect into frozen snapshot" 2 "frozen" "echo x > docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
+bg "append to architecture off sync-docs" 2 "sync-docs-" "printf x >> docs/architecture/02-REQUIREMENTS.md" "$dev"
+bg "append to architecture on sync-docs" 0 - "printf x >> docs/architecture/02-REQUIREMENTS.md" "$sync"
+bg "tee into machine-readable" 2 "snapshot" "echo {} | tee docs/architecture/machine-readable/a.json" "$sync"
+bg "cp over generated spec" 2 "generated" "cp /tmp/x.yaml api/openapi-3.0.yaml"
+bg "regenerate spec" 0 - "go run ./cmd/vulnfeed spec"
+bg "read generated spec" 0 - "grep -n Page api/openapi.yaml && cp api/openapi.yaml /tmp/x"
+bg "redirect elsewhere" 0 - "git diff --stat api/ > /tmp/out 2>&1"
+bg "redirect with ./ prefix" 2 "generated" "echo x > ./api/openapi.yaml"
+bg "redirect with absolute path" 2 "generated" "echo x >/repo/api/openapi-3.0.yaml"
+bg "sed with other case" 2 "generated" "sed -i '' s/a/b/ ./API/openapi.yaml"
+bg "old project, other case" 2 "earlier vulnerability-feed" "podman compose -p VulnFeed down"
 
 # --- result -------------------------------------------------------------------
 
