@@ -83,10 +83,10 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 8. Lifecycle (spec `cve-source`, modified requirements; D7)
 
-- [ ] 8.1 Extend the integration tests:
+- [x] 8.1 Extend the integration tests:
   - on a never-loaded schema, `GET /v1/cves/ids`, `/v1/cves/by-cpe?cpe=cpe:/a:paloaltonetworks:pan-os` and `/v1/cves/advisories/cisco` are 200 with no items and no `nextCursor`;
   - with PostgreSQL stopped, they are 503 with no host, role or password in the body;
-  - after a restart they answer again.
+  - after a restart they answer again. *Apply note:* a restarted test container comes back on another port, so this is shown at unit level, as `add-cve-module` did: `TestOpenRetries` (the driver reopens) and `TestListsErrorsNotCached` (a failed list build is not kept).
 
   Verify: `make test-integration` passes.
 
