@@ -96,7 +96,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
   Verify:
   - only rows whose check passed in task 1.1 changed (`git diff master -- docs/architecture/09-VALIDATION-PLAN.md`);
   - TEST-005, TEST-020 and TEST-021 are unchanged.
-- [ ] 5.2 In `08-IMPLEMENTATION-ROADMAP.md`:
+- [x] 5.2 In `08-IMPLEMENTATION-ROADMAP.md`:
   - add a dated entry: `add-local-deployment` done the compose gate item, and `add-ingest-framework` delivered skip-and-flag, status and `/v1/sources` in phase 1's place;
   - move skip-and-flag (ADR-006) from the phase 2 row to phase 1;
   - remove stale detection from phase 4;
