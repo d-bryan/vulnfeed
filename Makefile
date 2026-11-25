@@ -41,8 +41,9 @@ hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hook
 check: lint test hooks-test spec
 	git diff --exit-code api/
 
-image: ## image: build the container image the compose file uses
-	podman build -t localhost/vulnfeed:local -f Dockerfile .
+image: ## image: build the serve and ingest images the compose file uses
+	podman build --target serve -t localhost/vulnfeed:local -f Dockerfile .
+	podman build --target ingest -t localhost/vulnfeed-ingest:local -f Dockerfile .
 
-e2e: ## e2e: bring the compose deployment up and check it (TEST-018)
+e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TEST-018)
 	deploy/e2e.sh

@@ -33,20 +33,42 @@ type `docker compose`.
    curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once PostgreSQL answers
    ```
 
-4. Load data. Each source arrives with its module; until then `ingest`
-   rejects every source name, and `ingest all` prepares the database and
-   finds nothing to load:
+4. Load data. The `cve` source is available; `cpe`, `oval` and `msrc`
+   arrive with their modules:
 
    ```sh
+   podman compose -f deploy/compose.yaml run --rm ingest cve                   # every enabled CVE feed
+   podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto   # one feed (about 2 MB)
    podman compose -f deploy/compose.yaml run --rm ingest all
-   podman compose -f deploy/compose.yaml run --rm ingest <source>
-   podman compose -f deploy/compose.yaml run --rm ingest <source> --feed <feed>
+   ```
+
+   The CVE feeds are `nvd`, `vulncheck`, `euvd`, `cisco`, `paloalto`,
+   `mitre`, `fortinet` and `jvn` (`jvn` is off by default). A full
+   `ingest cve` downloads about 2.7 GB from GHCR plus the CVE Program's
+   `cvelistV5` archive, so it needs network access and takes a while. Then:
+
+   ```sh
+   curl http://127.0.0.1:8080/v1/cves/CVE-2024-3400
+   curl -H 'Content-Type: application/json' -d '{"cveIds":["CVE-2024-3400"]}' \
+        http://127.0.0.1:8080/v1/cves/batch
    ```
 
    `--feed`, or `--family` and `--release`, narrow one source to matching
    items. `ingest` is a separate one-shot service (compose profile
    `ingest`), the only one given the `vulnfeed_ingest` credentials; the
    long-running API holds only the read-only role's.
+
+   The two services use two images built from the same `Dockerfile`. The
+   API runs `localhost/vulnfeed:local`, a distroless image with the binary
+   and CA certificates only. `ingest` runs `localhost/vulnfeed-ingest:local`,
+   which adds `git`: the embedded upstream libraries unpack their GHCR feeds
+   with it. `make image` builds both; `up --build` builds the API's and
+   `run` builds the ingest image the first time.
+
+   Compose does not yet pass the feed switches (`VULNFEED_SOURCES_CVE_<FEED>`,
+   such as `VULNFEED_SOURCES_CVE_JVN=true`) to its services, so under compose
+   every feed keeps its default. Outside compose they work as any other
+   setting.
 
    Before loading, `ingest` creates the schemas `cve`, `cpe`, `oval`, `msrc`
    and `meta` and the status table `meta.source_status`, and grants

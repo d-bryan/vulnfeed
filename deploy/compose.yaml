@@ -36,6 +36,7 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      target: serve
     image: localhost/vulnfeed:local
     environment:
       # Inside the container serve must listen on every interface; the host
@@ -54,13 +55,16 @@ services:
 
   # One-shot ingest, the only service with the ingest role's credentials:
   #   podman compose -f deploy/compose.yaml run --rm ingest <source>
-  # The profile keeps `up` from starting it.
+  # The profile keeps `up` from starting it. It has its own image, which adds
+  # git: the embedded upstreams run it to unpack GHCR feeds (add-cve-module
+  # design D15). It needs outbound network access to fetch the feeds.
   ingest:
     profiles: ["ingest"]
-    image: localhost/vulnfeed:local
+    image: localhost/vulnfeed-ingest:local
     build:
       context: ..
       dockerfile: Dockerfile
+      target: ingest
     entrypoint: ["/usr/local/bin/vulnfeed", "ingest"]
     command: []
     environment:

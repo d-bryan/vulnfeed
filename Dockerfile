@@ -1,5 +1,7 @@
-# vulnfeed image (add-local-deployment design D9). Both base images are
-# pinned by index digest; versions checked on 2026-11-25.
+# vulnfeed images (add-local-deployment design D9; add-cve-module design
+# D15). One build stage feeds two images: `ingest`, which carries git, and
+# `serve`, the last stage and so the default target. Every base image is
+# pinned by index digest and every package by version; checked 2026-11-25.
 
 FROM docker.io/library/golang:1.27.4-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee AS build
 WORKDIR /src
@@ -10,9 +12,26 @@ COPY internal ./internal
 # Static binary: the PostgreSQL path needs no cgo.
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/vulnfeed ./cmd/vulnfeed
 
-# Distroless static: CA certificates and tzdata for ingest's HTTPS fetches
-# (CON-007), a non-root user, no shell.
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+# Ingest: the embedded upstreams unpack each GHCR feed by running
+# `git -C <dir> restore .` (go-cve-dictionary v0.16.2 fetcher/fetcher.go),
+# so ingest needs git, and CA certificates for its HTTPS fetches (CON-007).
+# Non-root, UID 65532 as distroless nonroot. Compose's one-shot ingest
+# service uses this image; serve never does.
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ingest
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends \
+		git=1:2.47.3-0+deb13u1 \
+		ca-certificates=20250419+deb13u1 \
+	&& rm -rf /var/lib/apt/lists/* \
+	&& useradd --uid 65532 --user-group --no-create-home --home-dir /nonexistent \
+		--shell /usr/sbin/nologin nonroot
+COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/vulnfeed", "ingest"]
+
+# Serve: distroless static with CA certificates and tzdata, a non-root user,
+# no shell and no git.
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS serve
 COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
 USER nonroot:nonroot
 EXPOSE 8080

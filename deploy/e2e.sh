@@ -56,6 +56,17 @@ check() { # check <name> <command...>
 
 echo "e2e: starting with $COMPOSE (project $PROJECT)"
 compose up --build --wait --quiet-pull >/dev/null
+# The one-shot ingest service has its own image (add-cve-module design D15).
+compose --profile ingest build ingest >/dev/null
+
+# Spec local-deployment, "Minimal, pinned image": scenario "Git only where
+# ingest needs it". Upstream's GHCR fetcher runs git; serve never does.
+check "the ingest image runs git" \
+	$ENGINE run --rm --entrypoint git localhost/vulnfeed-ingest:local --version
+check "the serve image has no git" \
+	bash -c "! $ENGINE run --rm --entrypoint git localhost/vulnfeed:local --version >/dev/null 2>&1"
+check "both images run as a non-root user" \
+	bash -c "for i in localhost/vulnfeed:local localhost/vulnfeed-ingest:local; do u=\$($ENGINE image inspect --format '{{.Config.User}}' \$i); [ -n \"\$u\" ] && [ \"\${u%%:*}\" != root ] && [ \"\${u%%:*}\" != 0 ] || exit 1; done"
 
 base="http://127.0.0.1:$PORT"
 ready=0
