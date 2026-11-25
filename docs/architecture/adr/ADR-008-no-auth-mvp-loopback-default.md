@@ -28,7 +28,7 @@ Option 1, with the bind address as configuration rather than a fixed value (owne
 - **Compose:** publishes the port on a configurable host address that defaults to `127.0.0.1`, so out of the box the port is published on the host's loopback interface only. Inside the container, compose sets `server.listen` to `0.0.0.0:8080`; that override is required, because a container's loopback can't be reached from the host. The publish address on the host is what keeps the default safe.
 - **Routes:** every `/v1` route registers through one function, so auth middleware is a single change later.
 
-The environment variable names are set in the phase 0 changes (`add-service-foundation` for `server.listen`, `add-local-deployment` for compose's host address).
+The environment variable names: `VULNFEED_SERVER_LISTEN` for `server.listen` (`add-service-foundation`), and `VULNFEED_PUBLISH_ADDR` (default `127.0.0.1`) and `VULNFEED_PUBLISH_PORT` (default `8080`) for compose's host publish address (`add-local-deployment`).
 
 ## Consequences
 

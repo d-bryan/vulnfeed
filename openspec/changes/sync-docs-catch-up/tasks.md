@@ -79,7 +79,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 
 ## 4. ADR detail (no decision changes)
 
-- [ ] 4.1 Fill in the details each ADR deferred:
+- [x] 4.1 Fill in the details each ADR deferred:
   - ADR-002: `meta` is the status schema's name;
   - ADR-006: the partial-success exit code is 3 (Q-002);
   - ADR-008: `VULNFEED_SERVER_LISTEN`, `VULNFEED_PUBLISH_ADDR` and `VULNFEED_PUBLISH_PORT` replace "are set in the phase 0 changes".

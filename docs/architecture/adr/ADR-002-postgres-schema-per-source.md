@@ -25,7 +25,7 @@ Correction from spike S1: this context originally also said that go-cve and gova
 
 ## Decision and rationale
 
-Option 2, chosen explicitly in review. Each source opens its own connection with `search_path=<schema>` in the DSN: `cve`, `cpe`, `oval`, `msrc`. The service's own status table lives in a dedicated schema too (working name `meta`, never `public`; spike S1 decision D1). Compose ships PostgreSQL 18, pinned at 18.7 by digest (S1 decision D3). `serve` uses a read-only role; `ingest` uses a role that can migrate and write. The role recipe is in `06-ARCHITECTURE.md`.
+Option 2, chosen explicitly in review. Each source opens its own connection with `search_path=<schema>` in the DSN: `cve`, `cpe`, `oval`, `msrc`. The service's own status table lives in a dedicated schema too (`meta`, never `public`; spike S1 decision D1, named in `add-local-deployment`). Compose ships PostgreSQL 18, pinned at 18.7 by digest (S1 decision D3). `serve` uses a read-only role; `ingest` uses a role that can migrate and write. The role recipe is in `06-ARCHITECTURE.md`.
 
 ## Consequences
 

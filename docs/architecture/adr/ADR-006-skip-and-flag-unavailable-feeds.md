@@ -31,7 +31,7 @@ goval already logs a warning when Oracle's OVAL data is more than 3 days old [ex
 Option 2:
 - **On an error:** ingest skips that item, keeps its old rows, records `unavailable` with the error, and continues.
 - **Old data:** shown as `stale` once it passes the configurable threshold.
-- **Exit code:** a distinct partial-success value.
+- **Exit code:** a distinct partial-success value, 3 (Q-002, `add-ingest-framework` D2).
 - **Removal:** taking a release out of service is a manual config change.
 
 See `diagrams/ingest-flow.mmd` and `diagrams/source-status.mmd`.
