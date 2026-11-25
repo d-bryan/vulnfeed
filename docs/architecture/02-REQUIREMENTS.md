@@ -17,7 +17,7 @@ Vulnerability data for CVEs, CPEs, Linux distro advisories (OVAL) and Microsoft 
 | FR-007 | When given a family, release and package (optional arch), the system shall return matching OVAL definitions; the same for a CVE ID. | Must | inferred | `GET /v1/oval/{family}/{release}/packages/{name}` and `.../cves/{cveId}` return 200. An unconfigured release returns 404. | none | Draft |
 | FR-008 | The system shall list OVAL advisories for a family and release. | Should | inferred | `GET /v1/oval/{family}/{release}/advisories` pages at 25. | none | Draft |
 | FR-009 | The system shall return Microsoft vulnerability data by CVE, and KB supersedence by KB ID. | Must | inferred | `GET /v1/msrc/vulnerabilities/{cveId}` and `GET /v1/msrc/kbs/{kbId}/supersedence` return 200 for ingested data. | none | Draft |
-| FR-010 | When a user runs `ingest <source> [--feed X] [--release Y]`, the system shall refresh that scope. | Must | explicit | Runs per source, per feed, per release or all. A second concurrent run of the same source waits on, or exits with a message about, the advisory lock. | design-implication | Draft |
+| FR-010 | When a user runs `ingest <source>\|all [--feed X] [--family F] [--release R]`, the system shall refresh that scope. | Must | explicit | Runs per source, per feed, per family, per release, or `all` (every known source in a fixed order; the selection flags are not allowed with `all`). A second concurrent run of the same source does not wait: it loads nothing and reports the source busy, and a busy source counts against the run (exit 3, or 1 when nothing loaded). Specified in `openspec/specs/ingest-runs` and `service-cli`. | design-implication | Draft |
 | FR-011 | The system shall report every source, feed and release with its status and last successful load. | Must | inferred | `GET /v1/sources` lists every configured item; status is one of disabled, never-loaded, ok, stale, unavailable. | none | Draft |
 | FR-012 | When `spec` runs, the system shall write `openapi.yaml` (3.1) and `openapi-3.0.yaml` (3.0.3) without a database. | Must | explicit | The files are byte-identical to what the running server serves at `/openapi.yaml` and `/openapi-3.0.yaml`. | none | Draft |
 | FR-013 | The system shall expose liveness and readiness endpoints. | Should | inferred | `/healthz` returns 200 while the process runs. `/readyz` returns 200 only when the DB is reachable and every schema version matches the pinned upstream. | none | Draft |
@@ -51,7 +51,7 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 | ID | Constraint | Evidence | Candidate impact |
 |---|---|---|---|
 | CON-001 | Go 1.27 or later; Huma v2 (v2.41.0 at time of writing). | User choice; go-cpe-dictionary v0.10.0 declares `go 1.27` (go-cve v0.16.2 and goval v0.15.3 declare `go 1.25.0`); `go.mod` pins `toolchain go1.27.4` | Excludes non-Go stacks |
-| CON-002 | PostgreSQL 18 (18.7 pinned by digest in compose), schemas `cve`, `cpe`, `oval`, `msrc`, plus the service's own status schema (working name `meta`). | User choice; upstream `fetch_meta` tables collide; version and status schema decided after spike S1 (D1, D3) | Needs a schema-per-source mechanism (ADR-002), validated by S1 |
+| CON-002 | PostgreSQL 18 (18.7 pinned by digest in compose), schemas `cve`, `cpe`, `oval`, `msrc`, plus the service's own status schema, `meta`. | User choice; upstream `fetch_meta` tables collide; version and status schema decided after spike S1 (D1, D3) | Needs a schema-per-source mechanism (ADR-002), validated by S1 |
 | CON-003 | Upstream imported as libraries, pinned: go-cve-dictionary v0.16.2, go-cpe-dictionary v0.10.0, goval-dictionary v0.15.3, windows-vuln-feed at a pinned commit (no tags). | User choice; tags read 2026-11-24 | Excludes proxy and CLI-built candidates |
 | CON-004 | Ship LICENSE and NOTICE for three Apache-2.0 modules; MIT for windows-vuln-feed. | LICENSE files at HEAD | Adds a `third_party/` bundle |
 | CON-005 | OVAL releases as configured in `06-ARCHITECTURE.md`. | User choices; vendor listings checked 2026-11-24 | Release list lives in config, not code (ADR-007) |
@@ -62,7 +62,7 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 
 - **Ownership:** upstream vendors own the data. This service owns only its copy, its status table and its contract.
 - **Concurrent ingest of one source:** blocked by a Postgres advisory lock per source.
-- **Concurrent ingest and serve:** go-cve replaces NVD data with delete-then-insert in one transaction (confirmed for NVD only), so readers see either old or new data. Other sources are unverified.
+- **Concurrent ingest and serve:** go-cve replaces each feed's data with delete-then-insert in one transaction: every `Insert<Feed>` in `db/rdb.go` at v0.16.2 (`add-ingest-framework` design, Context). Readers therefore see either old or new data. go-cpe, goval and MSRC are unverified.
 - **Mid-walk re-ingest:** keyset cursors stay valid; items changed by the re-ingest may be skipped or repeated, which is acceptable.
 - **Vendor feed missing or frozen:** skip and flag (ADR-006).
 
