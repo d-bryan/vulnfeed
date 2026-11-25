@@ -52,9 +52,16 @@ See `proposal.md`, Why. This is a documentation-only change: no Go code, no upst
 
 ## Decisions
 
+Answered by the owner on 2026-11-25:
+
+| Decision | Answer |
+|---|---|
+| D1 | **b**, rename the change to fit the pattern: it is now `sync-docs-catch-up` (branch and worktree too) |
+| D2 to D8 | the recommended option of each |
+
 ### D1. How this change is allowed to edit `docs/`
 
-`openspec/config.yaml` 80 and `CLAUDE.md` (Hard rules, Workflow) allow only "a `sync-docs-<name>` change" to edit `docs/architecture/`; the owner's `CLAUDE.local.md` says the same. `sync-architecture-docs` does not match that name, although the archive hook already treats it as a docs change (`.claude/hooks/docs-sync-after-archive.sh` 42).
+`openspec/config.yaml` 80 and `CLAUDE.md` (Hard rules, Workflow) allow only "a `sync-docs-<name>` change" to edit `docs/architecture/`; the owner's `CLAUDE.local.md` says the same. The change was first named `sync-architecture-docs`, which does not match that name, although the archive hook already treated it as a docs change (`.claude/hooks/docs-sync-after-archive.sh` 42).
 
 | Option | Effect | Cost |
 |---|---|---|
@@ -62,7 +69,13 @@ See `proposal.md`, Why. This is a documentation-only change: no Go code, no upst
 | b. Rename the change to fit the pattern (`sync-docs-catch-up`) | No rule edit | The pattern means "follow-up of the archived change `<name>`", and no change is named `catch-up`. It also means a directory and branch rename, and the hook's skip list names the old name |
 | c. Split into `sync-docs-add-local-deployment` and `sync-docs-add-ingest-framework` | Fits the rule exactly | Two review rounds over the same sections of `06-ARCHITECTURE.md`; the owner already chose one catch-up change |
 
-**Recommended: a.** It is the first task, done before any `docs/` edit. The clause reads: "and the one-time catch-up `sync-architecture-docs`, which covers the archives made before the hook existed".
+Recommended was a. **Chosen: b** (owner): the rule, the hook and `CLAUDE.md` already describe `sync-docs-*` changes, so a matching name needs no rule edit.
+
+**Done before the tasks:**
+- the change directory was renamed with `git mv` (`.openspec.yaml` kept);
+- the branch and worktree were renamed to `sync-docs-catch-up`.
+
+**Left for the tasks:** `CLAUDE.md` 48 and the hook (12, 42) still name `sync-architecture-docs`. Those mentions are dead now, so the consistency pass removes them; `sync-docs-*` keeps covering this change. The archived `add-ingest-framework/tasks.md` 165 also names it, and archived changes are never edited.
 
 ### D2. Writing style for the updates
 
@@ -178,6 +191,7 @@ Each is listed in the proposal and gets one task, written per D2:
 - ADR-006 exit value 3; ADR-008 variable names; ADR-002 `meta` as the name. These fill in detail each ADR deferred and change no decision; ADR Status lines are untouched.
 - `docs/architecture/README.md` status line;
 - `openspec/config.yaml` context: point the key list at `06-ARCHITECTURE.md` "Database setup" and `internal/ingest/upstream.go` instead of S4's list.
+- `CLAUDE.md` 48 and `.claude/hooks/docs-sync-after-archive.sh` 12 and 42: drop the dead name `sync-architecture-docs` (D1). The hook's behaviour is unchanged, because `sync-docs-*` already matches this change.
 
 **SDK repository list.** It is not edited here and is collected for the owner, in the archive summary of this change:
 - module path and image name `github.com/d-bryan/vulnfeed`;
@@ -191,12 +205,11 @@ Each is listed in the proposal and gets one task, written per D2:
 - [An edit drifts into changing a decision] → Each task edits only the lines named in D1 to D8 and the smaller-updates list. If an edit would change what an accepted ADR, requirement or open question means, the task stops for the owner (proposal, Impact).
 - [A test status claims more than the evidence shows] → D6: statuses move only after a green re-run, and the notes say what the check does not cover (fake source, same-host check).
 - [The docs are right today and drift tomorrow] → From the next archive on, the hook scaffolds a `sync-docs-<name>` follow-up per change, so drift is caught one change at a time.
-- [Editing the exception widens who may edit `docs/`] → D1's clause names this one change and says "one-time", so the rule for future changes is unchanged.
-- [`CLAUDE.local.md` is the owner's file] → This change does not edit it; the task gives the owner the clause to paste.
+- [`sync-docs-catch-up` names no archived change, so a reader may look for an archive called `catch-up`] → The proposal's Why names the two archives it covers, and the archive summary repeats them.
 
 ## Migration Plan
 
-Documentation only. The work is one commit per task on branch `sync-architecture-docs`, then the archive and an ff-merge to `master` when the owner approves. The hook skips this change, so archiving it creates no follow-up. Rollback is reverting the commits.
+Documentation only. The work is one commit per task on branch `sync-docs-catch-up`, then the archive and an ff-merge to `master` when the owner approves. The hook skips `sync-docs-*` archives, so archiving this change creates no follow-up. Rollback is reverting the commits.
 
 ## Open Questions
 

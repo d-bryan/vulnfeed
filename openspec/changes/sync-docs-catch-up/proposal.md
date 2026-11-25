@@ -50,7 +50,7 @@ Bring `docs/architecture/` in line with the code and the main specs for the two 
 - `README.md` (docs): the status line (dated 2026-11-24, "ready for design approval") and the decisions table.
 - The design drift is recorded in `06-ARCHITECTURE.md`, not by editing archived changes. For example, `add-local-deployment`'s design predates the `ingest` compose service and the `vulnfeed-local` project name.
 - `machine-readable/*.json`: regenerate it from the markdown, or keep it as a dated snapshot. `CLAUDE.md` currently says it lags. The owner decides in the design.
-- `CLAUDE.md` and `openspec/config.yaml`: a consistency pass against the docs. `CLAUDE.md` already has the upstream-settings facts (`19dac0a`); `openspec/config.yaml` does not.
+- `CLAUDE.md` and `openspec/config.yaml`: a consistency pass against the docs. `CLAUDE.md` already has the upstream-settings facts (`19dac0a`); `openspec/config.yaml` does not. `CLAUDE.md` 48 and `.claude/hooks/docs-sync-after-archive.sh` 12 and 42 still name `sync-architecture-docs`, which no longer exists after the rename; `sync-docs-*` already covers this change.
 
 **Collected for the owner, not edited here** (this repository never edits the SDK repository):
 - The SDK repository updates: module path and image name `github.com/d-bryan/vulnfeed`, error schema `ErrorModel`, the `meta` tag with `health` and `ready`, the `/readyz` operation, and the tag and operation-ID conventions.
@@ -77,8 +77,8 @@ None. Documentation only; `.openspec.yaml` sets `skip_specs: true`.
 - **Roadmap:** between phases 0 and 1. It runs now, before `add-cve-module`. It does not move a gate; it keeps the docs that phase 1 is designed against accurate.
 - **OpenAPI output:** none.
 - **Files:**
-  - `docs/architecture/`: this change is the explicit exception to "changes do not edit `docs/`".
-  - Possibly `CLAUDE.md` and `openspec/config.yaml`.
+  - `docs/architecture/`: as a `sync-docs-<name>` change, this change falls under the existing exception to "changes do not edit `docs/`". It was first proposed as `sync-architecture-docs` and renamed on the owner's decision (design D1) so that the rule, the hook and `CLAUDE.md` cover it unchanged.
+  - Possibly `CLAUDE.md` and `openspec/config.yaml`, and the archive hook's skip list, which still names `sync-architecture-docs`.
   - The archive hook skips this change by name, so archiving it creates no follow-up.
 - **Out of scope:**
   - The frozen package snapshot.
