@@ -28,6 +28,13 @@ const (
 	readHeaderTimeout = 10 * time.Second
 )
 
+// listen binds serve's listener. Tests replace it to see which address serve
+// asks for without binding it.
+var listen = func(ctx context.Context, network, address string) (net.Listener, error) {
+	var lc net.ListenConfig
+	return lc.Listen(ctx, network, address)
+}
+
 // newServeCmd builds `vulnfeed serve`, which serves the API on the
 // configured listen address until SIGINT or SIGTERM (ADR-001, ADR-008).
 func newServeCmd(logger *slog.Logger) *cobra.Command {
@@ -46,8 +53,7 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 			}
 			defer closeDB()
 			// Bind before logging anything, so a busy port fails cleanly.
-			var lc net.ListenConfig
-			ln, err := lc.Listen(cmd.Context(), "tcp", cfg.Server.Listen)
+			ln, err := listen(cmd.Context(), "tcp", cfg.Server.Listen)
 			if err != nil {
 				return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
 			}

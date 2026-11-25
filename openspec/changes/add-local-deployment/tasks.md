@@ -41,7 +41,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 9. Test gaps from the `add-service-foundation` verification
 
-- [ ] 9.1 Add `TestServeBindsResolvedDefault` (an injected listen function records `127.0.0.1:8080` with no config), `TestServeSIGTERMExitsZero` (builds the binary, starts `serve` on a free port, sends SIGTERM, expects exit 0), and `TestServeMissingConfigFile` (`runCLI(t, "serve", "--config", <missing>)` exits 2 naming the path). Verify all three pass.
+- [x] 9.1 Add `TestServeBindsResolvedDefault` (an injected listen function records `127.0.0.1:8080` with no config), `TestServeSIGTERMExitsZero` (builds the binary, starts `serve` on a free port, sends SIGTERM, expects exit 0), and `TestServeMissingConfigFile` (`runCLI(t, "serve", "--config", <missing>)` exits 2 naming the path). Verify all three pass.
 
 ## 10. Build, CI and project notes
 
