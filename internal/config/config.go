@@ -29,7 +29,49 @@ type Config struct {
 	// is older is reported stale (NFR-008; add-ingest-framework design D5).
 	// Default 168h. A source may set its own.
 	StaleAfter time.Duration `mapstructure:"stale_after"`
+	Sources    Sources       `mapstructure:"sources"`
 }
+
+// Sources holds each source module's settings.
+type Sources struct {
+	CVE CVESource `mapstructure:"cve"`
+}
+
+// CVESource holds the cve source's settings (spec service-config, "CVE feed
+// switches" and "CVE stale threshold setting"; add-cve-module design D11).
+// Each switch enables one CVE feed; jvn is off by default.
+type CVESource struct {
+	NVD       bool `mapstructure:"nvd"`
+	VulnCheck bool `mapstructure:"vulncheck"`
+	EUVD      bool `mapstructure:"euvd"`
+	Cisco     bool `mapstructure:"cisco"`
+	PaloAlto  bool `mapstructure:"paloalto"`
+	Mitre     bool `mapstructure:"mitre"`
+	Fortinet  bool `mapstructure:"fortinet"`
+	JVN       bool `mapstructure:"jvn"`
+	// StaleAfter is the cve source's own stale threshold; zero means the
+	// global stale_after.
+	StaleAfter time.Duration `mapstructure:"stale_after"`
+}
+
+// cveSwitches lists the sources.cve switches with their defaults
+// (06-ARCHITECTURE.md Configuration).
+var cveSwitches = []struct {
+	key string
+	on  bool
+}{
+	{"nvd", true},
+	{"vulncheck", true},
+	{"euvd", true},
+	{"cisco", true},
+	{"paloalto", true},
+	{"mitre", true},
+	{"fortinet", true},
+	{"jvn", false},
+}
+
+// cveStaleAfterKey has no default: unset means the global stale_after.
+const cveStaleAfterKey = "sources.cve.stale_after"
 
 // Ingest holds the settings only ingest uses.
 type Ingest struct {
@@ -85,9 +127,16 @@ func Load(path string) (Config, error) {
 	v.SetDefault("database.serve_role", DefaultServeRole)
 	v.SetDefault("stale_after", DefaultStaleAfter)
 	v.SetDefault("ingest.http_proxy", "")
+	for _, sw := range cveSwitches {
+		v.SetDefault("sources.cve."+sw.key, sw.on)
+	}
 	v.SetEnvPrefix(envPrefix)
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
+	// A key without a default is read from the environment only when bound.
+	if err := v.BindEnv(cveStaleAfterKey); err != nil {
+		return Config{}, fmt.Errorf("bind %s: %w", cveStaleAfterKey, err)
+	}
 
 	if path != "" {
 		v.SetConfigFile(path)
@@ -105,6 +154,17 @@ func Load(path string) (Config, error) {
 	}
 	if err := validateProxy(v.GetString("ingest.http_proxy")); err != nil {
 		return Config{}, fmt.Errorf("ingest.http_proxy: %w", err)
+	}
+	for _, sw := range cveSwitches {
+		key := "sources.cve." + sw.key
+		if err := validateSwitch(v.Get(key)); err != nil {
+			return Config{}, fmt.Errorf("%s: %w", key, err)
+		}
+	}
+	if s := v.GetString(cveStaleAfterKey); s != "" {
+		if err := validateStaleAfter(s); err != nil {
+			return Config{}, fmt.Errorf("%s: %w", cveStaleAfterKey, err)
+		}
 	}
 
 	var cfg Config
@@ -151,6 +211,23 @@ func validateStaleAfter(s string) error {
 		return fmt.Errorf("%q must be greater than zero, such as 168h (7 days)", s)
 	}
 	return nil
+}
+
+// validateSwitch accepts a boolean: a YAML bool, or a string that
+// strconv.ParseBool reads, as an environment variable is. viper's GetBool
+// would read any other string as false (design D11).
+func validateSwitch(v any) error {
+	switch x := v.(type) {
+	case bool:
+		return nil
+	case string:
+		if _, err := strconv.ParseBool(x); err != nil {
+			return fmt.Errorf("%q is not a boolean; use true or false", x)
+		}
+		return nil
+	default:
+		return fmt.Errorf("%v is not a boolean; use true or false", x)
+	}
 }
 
 // validateProxy accepts an empty value or an absolute http or https URL with

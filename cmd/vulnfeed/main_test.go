@@ -63,6 +63,9 @@ func TestInvalidIngestSettingsExit2(t *testing.T) {
 	for _, tc := range []struct{ env, value, name string }{
 		{"VULNFEED_STALE_AFTER", "7d", "stale_after"},
 		{"VULNFEED_INGEST_HTTP_PROXY", "ftp://user:secret@proxy", "ingest.http_proxy"},
+		// Spec service-config, "CVE feed switches" and "CVE stale threshold setting".
+		{"VULNFEED_SOURCES_CVE_NVD", "maybe", "sources.cve.nvd"},
+		{"VULNFEED_SOURCES_CVE_STALE_AFTER", "0s", "sources.cve.stale_after"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(tc.env, tc.value)
