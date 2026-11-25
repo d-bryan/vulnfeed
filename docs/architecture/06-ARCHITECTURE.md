@@ -98,7 +98,7 @@ Modules never import each other, and `internal/api` imports no module: `cmd/vuln
 
 ## Configuration
 
-Settings resolve from built-in defaults, then an optional YAML file given with the global `--config` flag, then environment variables named `VULNFEED_` plus the upper-case key with dots as underscores (`server.listen` is `VULNFEED_SERVER_LISTEN`). Unknown keys and invalid values are usage errors (exit 2). `spec` reads no configuration. `server`, `database`, `stale_after` and `ingest` exist today; `sources` arrives with the source modules, each adding its own section.
+Settings resolve from built-in defaults, then an optional YAML file given with the global `--config` flag, then environment variables named `VULNFEED_` plus the upper-case key with dots as underscores (`server.listen` is `VULNFEED_SERVER_LISTEN`). Unknown keys and invalid values are usage errors (exit 2). `spec` reads no configuration. `server`, `database`, `stale_after`, `ingest` and `sources.cve` exist today; the other `sources` sections arrive with their modules. Feed switches are strict booleans: a value that is not `true` or `false` (in YAML, or a string `strconv.ParseBool` reads, as an environment variable is) is a usage error naming the key (`add-cve-module` D11).
 
 ```yaml
 server:
@@ -121,6 +121,7 @@ sources:
     mitre: true        # GitHub archive CVEProject/cvelistV5
     fortinet: true     # GitHub archive vuls-data-raw-fortinet
     jvn: false
+    stale_after: ""    # optional; unset uses the global stale_after (Q-001)
   cpe:
     nvd: true
     vuls: true
