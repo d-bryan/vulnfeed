@@ -41,7 +41,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - a source threshold of 0, which falls back to the global value.
 
   Implement `Derive`. Verify the tests pass.
-- [ ] 4.2 Integration tests first:
+- [x] 4.2 Integration tests first:
   - `TestRecordSuccess`: attempt and success times set, error cleared, version stored;
   - `TestRecordFailureKeepsSuccess`;
   - `TestRecordNeverDeletes`: rows of items no longer configured remain;
