@@ -12,7 +12,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - the tests pass;
   - `go list -m github.com/vulsio/go-cpe-dictionary oras.land/oras-go/v2 github.com/cheggaaa/pb/v3 github.com/klauspost/compress` prints v0.10.0, v2.7.0, v3.3.0 and v1.20.4 (record any difference in the commit message);
   - lint passes, so depguard and `internal/archtest` (TEST-010) accept the new package.
-- [ ] 1.2 Re-check the CVE module against the raised `oras-go`: run `go test ./internal/source/cve/...` and `go test -tags integration ./internal/source/cve/... ./cmd/vulnfeed/...`. Verify both pass unchanged (`make e2e` with the Palo Alto GHCR load runs again in task 12.2).
+- [x] 1.2 Re-check the CVE module against the raised `oras-go`: run `go test ./internal/source/cve/...` and `go test -tags integration ./internal/source/cve/... ./cmd/vulnfeed/...`. Verify both pass unchanged (`make e2e` with the Palo Alto GHCR load runs again in task 12.2).
 
 ## 2. Configuration (spec `service-config` "CPE feed switches", "CPE stale threshold setting"; design D11)
 
