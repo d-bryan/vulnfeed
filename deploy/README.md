@@ -45,7 +45,11 @@ type `docker compose`.
    The CVE feeds are `nvd`, `vulncheck`, `euvd`, `cisco`, `paloalto`,
    `mitre`, `fortinet` and `jvn` (`jvn` is off by default). A full
    `ingest cve` downloads about 2.7 GB from GHCR plus the CVE Program's
-   `cvelistV5` archive, so it needs network access and takes a while. Then:
+   `cvelistV5` archive (about 210 MB), so it needs network access and takes a
+   while: about 21 minutes on an 8-vCPU Podman machine, peaking at about
+   6.3 GiB of memory in the ingest container and leaving about 7.1 GiB in
+   PostgreSQL (measured 2026-11-25). Give the Podman machine enough memory
+   and disk (`podman machine set --memory`). Then:
 
    ```sh
    curl http://127.0.0.1:8080/v1/cves/CVE-2024-3400
