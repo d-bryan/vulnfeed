@@ -3,7 +3,22 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 )
+
+// withSources makes the binary know srcs for the duration of a test.
+func withSources(t *testing.T, srcs ...ingest.Source) {
+	t.Helper()
+	saved := newSources
+	newSources = func(config.Config) []ingest.Source { return srcs }
+	t.Cleanup(func() { newSources = saved })
+}
+
+// Nothing listens on port 1; connect_timeout bounds the attempt.
+const unreachableIngestDSN = "postgres://vulnfeed_ingest:s3cret@127.0.0.1:1/vulnfeed?connect_timeout=2" //nolint:gosec // G101: a fake password the test checks never leaks
 
 // Spec service-cli, "Ingest validates its source argument": no source modules yet.
 func TestIngestUnknownSource(t *testing.T) {
@@ -16,21 +31,19 @@ func TestIngestUnknownSource(t *testing.T) {
 	}
 }
 
-// withKnownSource registers a source name for the duration of a test.
-func withKnownSource(t *testing.T, name string) {
-	t.Helper()
-	saved := knownSources
-	knownSources = append([]string{name}, saved...)
-	t.Cleanup(func() { knownSources = saved })
+// An unknown source lists the known ones.
+func TestIngestUnknownSourceListsKnown(t *testing.T) {
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a")))
+	code, _, stderr := runCLI(t, "ingest", "cve")
+	if code != 2 || !strings.Contains(stderr, "known sources: fake") {
+		t.Fatalf("exit code = %d, want 2 listing fake; stderr:\n%s", code, stderr)
+	}
 }
-
-// Nothing listens on port 1; connect_timeout bounds the attempt.
-const unreachableIngestDSN = "postgres://vulnfeed_ingest:s3cret@127.0.0.1:1/vulnfeed?connect_timeout=2" //nolint:gosec // G101: a fake password the test checks never leaks
 
 // Spec database-setup, "Ingest prepares the database before loading a
 // source": database unreachable.
 func TestIngestPreparesBeforeSource(t *testing.T) {
-	withKnownSource(t, "testsrc")
+	withSources(t, ingesttest.New("testsrc", ingesttest.Feeds("a")))
 	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
 	code, _, stderr := runCLI(t, "ingest", "testsrc")
 	if code != 1 {
@@ -59,9 +72,64 @@ func TestIngestUnknownSourceSkipsDatabase(t *testing.T) {
 }
 
 // Spec service-cli: missing source argument.
-func TestIngestMissingSource(t *testing.T) {
+func TestIngestMissingArg(t *testing.T) {
 	code, _, stderr := runCLI(t, "ingest")
 	if code != 2 || !strings.Contains(stderr, "Usage:") {
 		t.Fatalf("exit code = %d, want 2 with usage; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, scenario "All is accepted": the argument passes
+// validation and ingest goes on to prepare the database (unreachable here,
+// so exit 1, not the usage code 2).
+func TestIngestAllAccepted(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "all")
+	if code != 1 || !strings.Contains(stderr, "prepare database") {
+		t.Fatalf("exit code = %d, want 1 from preparation; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, scenario "Flag with all".
+func TestIngestAllWithFlags(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "all", "--feed", "nvd")
+	if code != 2 || !strings.Contains(stderr, "need a single source") {
+		t.Fatalf("exit code = %d, want 2 saying flags need a single source; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, scenario "Unknown feed".
+func TestIngestUnknownFeed(t *testing.T) {
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a", "b")))
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "fake", "--feed", "z")
+	if code != 2 || !strings.Contains(stderr, `"z"`) || !strings.Contains(stderr, "a, b") {
+		t.Fatalf("exit code = %d, want 2 naming z and listing a, b; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, scenario "Disabled item selected".
+func TestIngestDisabledFeed(t *testing.T) {
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "c"))
+	f.Disable("c")
+	withSources(t, f)
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "fake", "--feed", "c")
+	if code != 2 || !strings.Contains(stderr, "disabled") || !strings.Contains(stderr, "sources.fake.c") {
+		t.Fatalf("exit code = %d, want 2 naming sources.fake.c as disabled; stderr:\n%s", code, stderr)
+	}
+}
+
+// The selection flags appear in the ingest help.
+func TestIngestHelpListsFlags(t *testing.T) {
+	code, stdout, _ := runCLI(t, "ingest", "--help")
+	if code != 0 {
+		t.Fatalf("exit code = %d", code)
+	}
+	for _, f := range []string{"--feed", "--family", "--release", "all"} {
+		if !strings.Contains(stdout, f) {
+			t.Errorf("ingest --help does not mention %s:\n%s", f, stdout)
+		}
 	}
 }

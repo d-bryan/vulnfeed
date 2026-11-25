@@ -96,7 +96,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 8. The ingest command (spec `service-cli`, designs D2, D8, D9)
 
-- [ ] 8.1 Tests first in `cmd/vulnfeed`, with the fake source injected through a `sources` seam:
+- [x] 8.1 Tests first in `cmd/vulnfeed`, with the fake source injected through a `sources` seam:
   - `TestIngestUnknownSource`: `ingest cve` still exits 2 naming `cve`;
   - `TestIngestMissingArg`;
   - `TestIngestAllAccepted`;
