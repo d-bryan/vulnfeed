@@ -51,7 +51,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 11. Final checks
 
-- [ ] 11.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test -race ./...`, `go test -race -tags integration ./...`, `openspec validate --all --strict`, `go run ./cmd/vulnfeed spec` with `git diff --exit-code api/`, and `make e2e`; verify all six are clean.
+- [x] 11.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test -race ./...`, `go test -race -tags integration ./...`, `openspec validate --all --strict`, `go run ./cmd/vulnfeed spec` with `git diff --exit-code api/`, and `make e2e`; verify all six are clean.
 
 ## Workflow follow-up
 
