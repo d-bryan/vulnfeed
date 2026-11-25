@@ -18,12 +18,27 @@ All three dictionaries define `FetchMeta` (table `fetch_meta`). A schema per sou
 
 ## Public DTOs
 
-Names are unique across the API, because Huma names schemas after the Go type. Fields are camelCase and documented. Field lists marked TBD are settled when each mapper is written.
+Names are unique across the API, because Huma names schemas after the Go type. Fields are camelCase and documented. Field lists marked TBD are settled when each mapper is written. For the CVE DTOs (`add-cve-module` D8) the rows below summarise the shape. The exact fields are in `internal/source/cve/dto.go` (with their `doc` tags) and their JSON in `internal/source/cve/testdata/*.golden.json`. A list with no entries may be `null`; a field with no value is omitted.
 
 | DTO | Shape | Notes |
 |---|---|---|
-| `CveDetail` | `cveId`; arrays `nvd`, `vulncheck`, `euvd`, `cisco`, `paloalto`, `mitre`, `fortinet`, `jvn` | Arrays empty for disabled feeds (BR-002) |
-| `NvdRecord`, `VulnCheckRecord`, ... | One DTO per feed | Fields TBD per mapper |
+| `CveDetail` | `cveId`; arrays `nvd`, `vulncheck`, `euvd`, `cisco`, `paloalto`, `mitre`, `fortinet`, `jvn` | Arrays empty for disabled feeds (BR-002); a CVE found only in disabled feeds is unknown (404). Each array holds its own feed's records, with nothing merged (BR-001) |
+| `NvdRecord` | `cveId`, `descriptions[]`, `cvss2[]`, `cvss3[]`, `cvss40[]`, `cwes[]`, `cpes[]` (`NvdCpe`), `references[]`, `certs[]`, `publishedDate`, `lastModifiedDate` | Every NVD field upstream stores |
+| `VulnCheckRecord` | As `NvdRecord`, with `cpes[]` as `CveCpe` | VulnCheck's NVD++ feed |
+| `EuvdRecord` | `euvdId`, `enisaUuid`, `description`, `datePublished`, `dateUpdated`, `baseScore` with `baseScoreVersion` and `baseScoreVector`, `references[]`, `aliases[]`, `assigner`, `epss`, `exploitedSince` | Found by its aliases, which include the CVE ID |
+| `CiscoRecord` | `advisoryId`, `cveId`, `title`, `summary`, `sir`, `bugIds[]`, `cweIds[]`, `affected[]` (`CveCpe`), `references[]`, `firstPublished`, `lastUpdated` | |
+| `PaloaltoRecord` | `advisoryId`, `cveId`, `title`, `descriptions[]`, `affected[]`, `problemTypes[]` (CWE IDs), `impacts[]` (CAPEC IDs), `cvss3[]`, `cvss40[]`, `workarounds[]`, `solutions[]`, `exploits[]`, `configurations[]`, `references[]`, `datePublic` | |
+| `FortinetRecord` | `advisoryId`, `cveId`, `title`, `summary`, `descriptions`, `cvss3` (object), `cwes[]`, `cpes[]`, `references[]`, `publishedDate`, `lastModifiedDate`, `advisoryUrl` | `cvss3` is omitted when the advisory has none |
+| `JvnRecord` | `cveId`, `jvnId`, `title`, `summary`, `jvnLink`, `cvss2` and `cvss3` (objects), `cpes[]`, `references[]`, `certs[]`, `publishedDate`, `lastModifiedDate` | JVN iPedia; the feed is off by default |
+| `MitreRecord` | `cveId`, `assignerOrgId`, `assignerShortName`, `state`, `datePublished`, `dateUpdated`, `dateReserved`, `dateRejected`, `containers[]` (`MitreContainer`) | The core of the CVE JSON 5 record (`add-cve-module` D8, option ii). Left out: supporting media, impacts, workarounds, solutions, exploits, configurations, timeline, credits, tags, taxonomy mappings, metric scenarios and the untyped `other` metric. They can be added later without breaking SDKs |
+| `MitreContainer` | `containerType` (CNA or ADP), `providerMetadata` (`MitreProviderMetadata`: `orgId`, `shortName`, `dateUpdated`), `title`, `descriptions[]`, `affected[]` (`MitreProduct`), `problemTypes[]` (`MitreProblemType`), `metrics[]` (`MitreMetric`), `references[]`, `datePublic` | The CNA container and each ADP container, such as CISA's |
+| `MitreProduct`, `MitreProductVersion` | `vendor`, `product`, `defaultStatus`, `cpes[]`, `versions[]`; a version has `status`, `versionType`, `version`, `lessThan`, `lessThanOrEqual` | |
+| `MitreProblemType`, `MitreProblemTypeDescription` | `descriptions[]`, each with `type`, `lang`, `description`, `cweId`, `references[]` | |
+| `MitreMetric`, `MitreSsvc`, `MitreKev` | `format`, `cvssV2`, `cvssV30`, `cvssV31`, `cvssV40`, `ssvc` (`role`, `version`, `timestamp`, `exploitation`, `automatable`, `technicalImpact`), `kev` (`dateAdded`, `reference`) | |
+| `CveCvss2`, `CveCvss3`, `CveCvss40` | The CVSS vector, its components, base score and severity, plus `source` and `type` where the feed names them. v2 also carries NVD's and VulnCheck's exploitability, impact and privilege flags; v4.0 the threat and environmental scores | Shared by every feed that gives an assessment |
+| `CveCpe`, `NvdCpe` | `uri` (2.2), `formattedString` (2.3), `wellFormedName`, the WFN parts, and the version range (`versionStart…`, `versionEnd…`); `NvdCpe` adds `envCpes[]` | `envCpes` are the not-vulnerable CPEs of the same NVD configuration |
+| `CveReference`, `CveCert`, `CveDescription`, `CveCwe` | `link`, `source`, `tags`, `name`; `title`, `link`; `lang`, `value`; `source`, `type`, `cweId` | Shared by the feeds that have them |
+| `CveBatchRequest`, `CveBatch` | `cveIds[]` (1 to 50, each `CVE-<year>-<4 or more digits>`); `cves[]` (`CveDetail`) | Body of `POST /v1/cves/batch` and its response: first-given order, unknown IDs left out, repeats once (FR-002) |
 | `CpeVendorProduct` | `vendor`, `product` | |
 | `CpeEntry` | `uri`, `deprecated` | Upstream returns current and deprecated CPEs as separate lists. go-cpe stores the CPE 2.2 URI binding (`cpe:/…`) as `CpeURI` and the 2.3 formatted string as `CpeFS`, whichever form the feed gave (spike S4); which form `uri` exposes, or both, is decided in phase 2 |
 | `CpeMatch` | `uri`, `title`, `score` | From fuzzy search |
