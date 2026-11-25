@@ -13,7 +13,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec check image e2e
+.PHONY: build test test-integration lint spec check image e2e hooks-test
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -34,8 +34,11 @@ lint: ## lint: golangci-lint at the version pinned in tools/go.mod
 spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 	go run ./cmd/vulnfeed spec
 
-## check: lint, test, and fail if the committed spec is stale (TEST-005)
-check: lint test spec
+hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hooks
+	.claude/hooks/test/run.sh
+
+## check: lint, test, hook tests, and fail if the committed spec is stale (TEST-005)
+check: lint test hooks-test spec
 	git diff --exit-code api/
 
 image: ## image: build the container image the compose file uses

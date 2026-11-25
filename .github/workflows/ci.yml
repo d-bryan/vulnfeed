@@ -25,6 +25,8 @@ jobs:
           go-version-file: go.mod
       - name: golangci-lint (pinned in tools/go.mod)
         run: go tool -modfile=tools/go.mod golangci-lint run
+      - name: Claude Code hook tests
+        run: .claude/hooks/test/run.sh
 
   test:
     runs-on: ubuntu-latest
