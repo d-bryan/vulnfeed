@@ -74,6 +74,62 @@ components:
       required:
         - status
       type: object
+    SourceList:
+      additionalProperties: true
+      properties:
+        items:
+          description: One entry per configured item of every known source.
+          items:
+            $ref: "#/components/schemas/SourceStatus"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    SourceStatus:
+      additionalProperties: true
+      properties:
+        enabled:
+          description: Whether configuration enables the item.
+          type: boolean
+        feed:
+          description: Feed, or OVAL family; absent where it does not apply.
+          type: string
+        lastAttemptAt:
+          description: When the last load finished, successfully or not.
+          format: date-time
+          type: string
+        lastError:
+          description: The last load's error, when it failed.
+          type: string
+        lastSuccessAt:
+          description: When the last successful load finished.
+          format: date-time
+          type: string
+        release:
+          description: Release; absent where it does not apply.
+          type: string
+        source:
+          description: Source name, such as cve.
+          type: string
+        status:
+          description: "Derived when read: disabled, never-loaded, unavailable (last load failed), stale (last success older than the stale threshold) or ok."
+          enum:
+            - disabled
+            - never-loaded
+            - ok
+            - stale
+            - unavailable
+          type: string
+        upstreamVersion:
+          description: Upstream library version of the last load.
+          type: string
+      required:
+        - source
+        - enabled
+        - status
+      type: object
 info:
   title: vulnfeed
   version: 0.1.0
@@ -123,6 +179,32 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Service Unavailable
       summary: Readiness
+      tags:
+        - meta
+  /v1/sources:
+    get:
+      description: Returns the status of every configured source, feed and release. States are derived when read; data is refreshed only by running ingest.
+      operationId: listSources
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceList"
+          description: OK
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List sources
       tags:
         - meta
 servers:

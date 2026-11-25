@@ -137,7 +137,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - `TestServeLeavesUpstreamSettingsUnset`: `UpstreamSettings()` all nil after `serve` and `spec` start.
 
   Verify the tests pass and `TestSpecIgnoresConfig` still passes.
-- [ ] 9.3 Run `go run ./cmd/vulnfeed spec` and commit the regenerated `api/openapi.yaml` and `api/openapi-3.0.yaml` (additive: `listSources`, `SourceList`, `SourceStatus`; `info.version` stays 0.1.0). Verify a second run leaves `git diff --exit-code api/` clean and the `api-contract` tests pass.
+- [x] 9.3 Run `go run ./cmd/vulnfeed spec` and commit the regenerated `api/openapi.yaml` and `api/openapi-3.0.yaml` (additive: `listSources`, `SourceList`, `SourceStatus`; `info.version` stays 0.1.0). Verify a second run leaves `git diff --exit-code api/` clean and the `api-contract` tests pass.
 
 ## 10. Project notes
 
