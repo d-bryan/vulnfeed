@@ -114,7 +114,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - `TestIngestSetsUpstreamSettings`: `UpstreamSettings()` is set after the run starts, and the proxy is logged without userinfo.
 
   Wire `SetUpstreamSettings`, `Prepare` (once) and `Run` into the command, and add `exitPartial = 3` and the result-to-exit mapping. Verify the tests pass.
-- [ ] 8.3 Update `deploy/README.md`:
+- [x] 8.3 Update `deploy/README.md`:
   - `ingest all`;
   - the exit codes 0, 1, 2 and 3;
   - `VULNFEED_STALE_AFTER` and `VULNFEED_INGEST_HTTP_PROXY`.
@@ -149,7 +149,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 11. Final checks
 
-- [ ] 11.1 Run, in order, each on its own:
+- [x] 11.1 Run, in order, each on its own:
   - `go tool -modfile=tools/go.mod golangci-lint run`;
   - `go test ./...`;
   - `go test -tags integration ./...` (Podman);
