@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
 	"golang.org/x/sync/errgroup"
@@ -34,8 +35,9 @@ type Store struct {
 	logger *slog.Logger
 	open   func(dsn string) (cvedb.DB, error)
 
-	mu  sync.Mutex
-	drv cvedb.DB
+	mu   sync.Mutex
+	drv  cvedb.DB
+	pool *pgxpool.Pool // the narrow ID reads (ids.go), opened on first use
 }
 
 // NewStore returns a store reading the cve schema through serveDSN, the
@@ -271,5 +273,9 @@ func (s *Store) Close() {
 			s.logger.Warn("close the cve database", "error", openCause(err))
 		}
 		s.drv = nil
+	}
+	if s.pool != nil {
+		s.pool.Close()
+		s.pool = nil
 	}
 }

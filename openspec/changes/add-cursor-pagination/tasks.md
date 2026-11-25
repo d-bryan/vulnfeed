@@ -30,7 +30,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
   - run as the read-only role, the reads create no table or row (as `TestServeEmptySchemaCreatesNothing`).
 
   Verify: `make test-integration` fails on the missing reads.
-- [ ] 3.2 Implement table and column names from upstream model types through `gorm.io/gorm/schema.Parse`, the lazily opened `pgxpool`, and the per-feed `SELECT DISTINCT` reads with `pgx.Identifier` quoting. Make `gorm.io/gorm` a direct dependency in `go.mod` (no version change). Verify: 3.1 passes; `go mod tidy` leaves `go.mod` with no other change.
+- [x] 3.2 Implement table and column names from upstream model types through `gorm.io/gorm/schema.Parse`, the lazily opened `pgxpool`, and the per-feed `SELECT DISTINCT` reads with `pgx.Identifier` quoting. Make `gorm.io/gorm` a direct dependency in `go.mod` (no version change). Verify: 3.1 passes; `go mod tidy` leaves `go.mod` with no other change.
 
 ## 4. List cache and invalidation (D1, D8)
 
