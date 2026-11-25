@@ -13,7 +13,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
   Verify: `grep -n "jvn, euvd" docs/architecture/02-REQUIREMENTS.md` returns nothing, and the FR-003 to FR-005 rows name `add-cursor-pagination`.
 - [x] 1.2 `10-OPEN-QUESTIONS.md`: Q-003 answered No (2026-11-25); add Q-010 (D3). Verify: Q-010 names `measurements.md` and `speed-up-cpe-matching`.
-- [ ] 1.3 `03-QUALITY-ATTRIBUTES.md` line 19: the measured cache figures replace the estimate (D4). Verify: the line no longer says "Estimate only".
+- [x] 1.3 `03-QUALITY-ATTRIBUTES.md` line 19: the measured cache figures replace the estimate (D4). Verify: the line no longer says "Estimate only".
 
 ## 2. ADRs (D2)
 
