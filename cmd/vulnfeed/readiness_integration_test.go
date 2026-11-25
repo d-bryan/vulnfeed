@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"testing"
 
@@ -17,7 +18,7 @@ import (
 func TestServeReadyzFollowsDatabase(t *testing.T) {
 	pg := dbtest.Start(t)
 	cfg := config.Config{Database: config.Database{ServeDSN: pg.ServeDSN}}
-	h, closeDB, err := newServeHandler(t.Context(), cfg)
+	h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

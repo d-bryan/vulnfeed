@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 // syncBuffer is a goroutine-safe log sink.
@@ -78,7 +77,7 @@ func TestServeDefaultListen(t *testing.T) {
 
 // Spec service-cli, "Structured logs" and "Serve starts the API".
 func TestServeAnswersHealthz(t *testing.T) {
-	a, err := api.New(modules(nil, status.Endpoint{})...)
+	a, err := api.New(modules(moduleDeps{})...)
 	if err != nil {
 		t.Fatal(err)
 	}

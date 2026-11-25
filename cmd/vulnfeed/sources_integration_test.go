@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -39,7 +40,7 @@ func preparedDB(t *testing.T) (*dbtest.Postgres, *pgxpool.Pool) {
 // listSources calls GET /v1/sources on serve's handler for cfg.
 func listSources(t *testing.T, cfg config.Config) (int, []map[string]any) {
 	t.Helper()
-	h, closeDB, err := newServeHandler(t.Context(), cfg)
+	h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

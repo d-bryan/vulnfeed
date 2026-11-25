@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
@@ -20,18 +21,33 @@ var newSources = func(cfg config.Config) []ingest.Source {
 	}
 }
 
+// moduleDeps is what the modules read through (add-cve-module design D12).
+// serve fills every field; spec passes the zero value, which registers the
+// same operations without a database. Each later module adds a field.
+type moduleDeps struct {
+	// Ready answers /readyz: serve's read-only pool.
+	Ready api.Pinger
+	// Sources answers /v1/sources.
+	Sources status.Endpoint
+	// CVE answers the cve operations: the store over the cve schema.
+	CVE cve.Reader
+	// Logger receives the modules' own log lines; nil discards them.
+	Logger *slog.Logger
+}
+
 // modules lists every module's registration, in a fixed order. serve and
 // spec both build the API from this list, so the served contract and the
 // written contract match (FR-012). cmd/vulnfeed is the only place modules are
 // wired; internal/api imports none of them (design D11).
-//
-// ready answers /readyz and sources answers /v1/sources. serve passes its
-// read-only pool and a status endpoint built from the configuration; spec
-// passes nil and an empty endpoint, which register the same operations.
-func modules(ready api.Pinger, sources status.Endpoint) []api.Module {
+func modules(d moduleDeps) []api.Module {
+	logger := d.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
 	return []api.Module{
-		api.Readiness(ready),
-		status.Register(sources),
+		api.Readiness(d.Ready),
+		status.Register(d.Sources),
+		cve.Register(d.CVE, logger),
 	}
 }
 

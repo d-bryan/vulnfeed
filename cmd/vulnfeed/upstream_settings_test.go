@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
@@ -33,7 +34,7 @@ func TestServeSettingsHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, closeDB, err := newServeHandler(t.Context(), cfg)
+	_, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
+	"github.com/d-bryan/vulnfeed/internal/source/cve"
 )
 
 const (
@@ -47,7 +48,7 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			h, closeDB, err := newServeHandler(cmd.Context(), cfg)
+			h, closeDB, err := newServeHandler(cmd.Context(), cfg, logger)
 			if err != nil {
 				return err
 			}
@@ -68,9 +69,16 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 // newServeHandler opens serve's read-only pool and builds the API around it.
 // The pool connects in the background (pgxpool.NewWithConfig returns no
 // connection error), so serve starts while PostgreSQL is still down and
-// /readyz reports 503 until it answers. The returned func closes the pool.
-func newServeHandler(ctx context.Context, cfg config.Config) (http.Handler, func(), error) {
+// /readyz reports 503 until it answers. The CVE store opens upstream's
+// driver on the first CVE request, for the same reason (add-cve-module
+// design D4); it reads the sources.cve switches as they are now (design
+// D6). The returned func closes both.
+func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
 	poolCfg, err := pgxpool.ParseConfig(cfg.Database.ServeDSN)
+	if err != nil {
+		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	}
+	cveStore, err := cve.NewStore(cfg.Database.ServeDSN, cfg.Sources.CVE, logger)
 	if err != nil {
 		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
 	}
@@ -78,12 +86,21 @@ func newServeHandler(ctx context.Context, cfg config.Config) (http.Handler, func
 	if err != nil {
 		return nil, nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(cfg.Database.ServeDSN), err)
 	}
-	a, err := api.New(modules(pool, statusEndpoint(cfg, pool))...)
-	if err != nil {
+	closeAll := func() {
+		cveStore.Close()
 		pool.Close()
+	}
+	a, err := api.New(modules(moduleDeps{
+		Ready:   pool,
+		Sources: statusEndpoint(cfg, pool),
+		CVE:     cveStore,
+		Logger:  logger,
+	})...)
+	if err != nil {
+		closeAll()
 		return nil, nil, fmt.Errorf("build API: %w", err)
 	}
-	return a.Handler(), pool.Close, nil
+	return a.Handler(), closeAll, nil
 }
 
 // configPath returns the global --config flag's value.

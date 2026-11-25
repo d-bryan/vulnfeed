@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 var specFiles = []string{"openapi.yaml", "openapi-3.0.yaml"}
@@ -130,6 +129,33 @@ func TestSpecIgnoresConfig(t *testing.T) {
 	}
 }
 
+// Spec cve-source, "Disabled CVE feeds look empty": scenario "Contract
+// unchanged" (TEST-014). Disabling a feed changes neither spec file, and
+// both carry the CVE operations.
+func TestSpecIgnoresCveConfig(t *testing.T) {
+	plain := t.TempDir()
+	if code, _, stderr := runCLI(t, "spec", "--out", plain); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	t.Setenv("VULNFEED_SOURCES_CVE_CISCO", "false")
+	t.Setenv("VULNFEED_SOURCES_CVE_JVN", "true")
+	configured := t.TempDir()
+	if code, _, stderr := runCLI(t, "spec", "--out", configured); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	for _, f := range specFiles {
+		got := readFile(t, filepath.Join(configured, f))
+		if !bytes.Equal(readFile(t, filepath.Join(plain, f)), got) {
+			t.Errorf("%s differs when a CVE feed is disabled", f)
+		}
+		for _, op := range []string{"getCve", "getCvesBatch"} {
+			if !bytes.Contains(got, []byte(op)) {
+				t.Errorf("%s has no %s operation", f, op)
+			}
+		}
+	}
+}
+
 // Spec api-contract, "Served spec equals the committed spec".
 func TestServedSpecEqualsWritten(t *testing.T) {
 	out := t.TempDir()
@@ -137,7 +163,7 @@ func TestServedSpecEqualsWritten(t *testing.T) {
 		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
 	}
 
-	a, err := api.New(modules(nil, status.Endpoint{})...)
+	a, err := api.New(modules(moduleDeps{})...)
 	if err != nil {
 		t.Fatal(err)
 	}

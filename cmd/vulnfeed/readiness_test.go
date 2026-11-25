@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"log/slog"
 	"net/http"
 	"testing"
 
@@ -13,7 +14,7 @@ func TestServeStartsWithDatabaseDown(t *testing.T) {
 	cfg := config.Config{Database: config.Database{
 		ServeDSN: "postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed?connect_timeout=1",
 	}}
-	h, closeDB, err := newServeHandler(t.Context(), cfg)
+	h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("newServeHandler with the database down: %v", err)
 	}
