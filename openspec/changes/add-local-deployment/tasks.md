@@ -37,7 +37,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 8. End to end (TEST-018, TEST-017 in part, design D10)
 
-- [ ] 8.1 Add `deploy/e2e.sh`: refuse to start if port 8080 is in use; generate throwaway passwords into a temporary env file; `compose -p vulnfeed-e2e up --build --wait`; check `/healthz` and `/readyz` on `127.0.0.1:8080`; check no host port maps PostgreSQL; check the host's network address refuses port 8080 (skip, saying so, if there is none); check `compose run --rm vulnfeed ingest cve` exits 2; always `down -v`. Verify it passes with `podman compose` locally.
+- [ ] 8.1 Add `deploy/e2e.sh`: refuse to start if port 8080 is in use; generate throwaway passwords into a temporary env file; `compose -p vulnfeed-e2e up --build --wait`; check `/healthz` and `/readyz` on `127.0.0.1:8080`; check no host port maps PostgreSQL; check the host's network address refuses port 8080 (skip, saying so, if there is none); check `compose run --rm ingest cve` exits 2; check the `vulnfeed` container's environment holds no ingest credentials; always `down -v`. Verify it passes with `podman compose` locally.
 
 ## 9. Test gaps from the `add-service-foundation` verification
 

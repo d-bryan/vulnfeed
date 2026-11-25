@@ -7,7 +7,9 @@
 # VULNFEED_PUBLISH_PORT say otherwise (ADR-008); it has no authentication.
 # PostgreSQL is not published to the host.
 
-name: vulnfeed
+# Not "vulnfeed": the earlier vulnerability-feed project used that compose
+# project name, and sharing it would reuse its volumes.
+name: vulnfeed-local
 
 services:
   postgres:
@@ -39,14 +41,31 @@ services:
       # Inside the container serve must listen on every interface; the host
       # side of the port mapping below is what keeps the default safe.
       VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      # serve holds only the read-only role's credentials.
       VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:${VULNFEED_SERVE_PASSWORD:?VULNFEED_SERVE_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
-      VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
     ports:
       - "${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+
+  # One-shot ingest, the only service with the ingest role's credentials:
+  #   podman compose -f deploy/compose.yaml run --rm ingest <source>
+  # The profile keeps `up` from starting it.
+  ingest:
+    profiles: ["ingest"]
+    image: localhost/vulnfeed:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    entrypoint: ["/usr/local/bin/vulnfeed", "ingest"]
+    command: []
+    environment:
+      VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

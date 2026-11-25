@@ -54,11 +54,15 @@ On an empty data volume, the PostgreSQL container SHALL create the database `vul
 - **THEN** the init script does not run again and the data is kept
 
 ### Requirement: Ingest runs through compose
-`compose run --rm vulnfeed ingest <source>` SHALL run `ingest` in the same image, connected as the ingest role. (FR-010, NFR-004)
+`compose run --rm ingest <source>` SHALL run `ingest` in the same image, in a one-shot service that `up` does not start, connected as the ingest role. Only that service SHALL receive the ingest role's credentials; the long-running `serve` service receives only the serve connection string. (FR-010, NFR-004, NFR-005)
 
 #### Scenario: Ingest with no source modules yet
-- **WHEN** the user runs `compose run --rm vulnfeed ingest cve`
+- **WHEN** the user runs `compose run --rm ingest cve`
 - **THEN** the command exits 2 naming `cve` as an unknown source, as outside compose
+
+#### Scenario: Serve holds no write credentials
+- **WHEN** compose is up
+- **THEN** the `serve` container's environment contains the serve connection string and no ingest connection string or ingest password
 
 ### Requirement: Minimal, pinned image
 The `vulnfeed` image SHALL contain the binary, CA certificates and nothing else needed at run time, run as a non-root user, and be built from base images pinned by digest. (CON-007, CLAUDE.md pinning rule)
