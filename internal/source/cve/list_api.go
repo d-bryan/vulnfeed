@@ -100,4 +100,42 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 		}
 		return &listCvesByCpeOutput{Body: api.Page[CveDetail]{Items: details, NextCursor: page.NextCursor}}, nil
 	})
+
+	huma.Register(a, huma.Operation{
+		OperationID: "listCveAdvisories",
+		Method:      http.MethodGet,
+		Path:        "/v1/cves/advisories/{feed}",
+		Summary:     "List a feed's advisory-to-CVE mappings",
+		Description: "Pages the advisories of one advisory feed, ordered by advisory ID, each " +
+			"with the CVEs it covers. A feed disabled in configuration answers an empty page.",
+		Tags:   []string{"cve"},
+		Errors: []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
+	}, func(ctx context.Context, in *listCveAdvisoriesInput) (*listCveAdvisoriesOutput, error) {
+		// A plain string, not an enum: FR-005 answers an unknown feed with
+		// 404, where Huma would give an enum 422 (design D5).
+		if _, ok := advisoryFeeds[in.Feed]; !ok {
+			return nil, huma.Error404NotFound(in.Feed + " is not an advisory feed; use euvd, fortinet, paloalto or cisco")
+		}
+		if r == nil {
+			return nil, unavailable()
+		}
+		advs, err := r.ListAdvisories(ctx, in.Feed)
+		if err != nil {
+			return nil, readError(ctx, logger, err)
+		}
+		page, err := api.Paginate(advs, advisoryOrder, in.Cursor, in.Limit)
+		if err != nil {
+			return nil, err
+		}
+		return &listCveAdvisoriesOutput{Body: page}, nil
+	})
+}
+
+type listCveAdvisoriesInput struct {
+	Feed string `path:"feed" example:"cisco" doc:"The advisory feed: euvd, fortinet, paloalto or cisco. Any other value is 404."`
+	api.ObjectPageQuery
+}
+
+type listCveAdvisoriesOutput struct {
+	Body api.Page[AdvisoryCves]
 }

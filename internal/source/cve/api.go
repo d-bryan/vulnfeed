@@ -21,6 +21,9 @@ type Reader interface {
 	// CpeDetails returns the details of ids keeping only the records that
 	// match cpe, for listCvesByCpe.
 	CpeDetails(ctx context.Context, cpe string, ids []string) ([]CveDetail, error)
+	// ListAdvisories returns the sorted advisories of an advisory feed, for
+	// listCveAdvisories; a disabled feed has none.
+	ListAdvisories(ctx context.Context, feed string) ([]AdvisoryCves, error)
 }
 
 // The struct tags below carry the contract's validation, which Huma applies

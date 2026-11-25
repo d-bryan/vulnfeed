@@ -79,7 +79,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
   - a disabled `cisco` is an empty page with no `nextCursor`.
 
   Verify: they fail.
-- [ ] 7.2 Add the `AdvisoryCves` DTO, `Store.ListAdvisories` and `listCveAdvisories`. Verify: 7.1 passes.
+- [x] 7.2 Add the `AdvisoryCves` DTO, `Store.ListAdvisories` and `listCveAdvisories`. Verify: 7.1 passes.
 
 ## 8. Lifecycle (spec `cve-source`, modified requirements; D7)
 

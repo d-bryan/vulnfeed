@@ -46,6 +46,11 @@ func (f fakeReader) Batch(ctx context.Context, ids []string) ([]CveDetail, error
 // ListIDs lists nothing; listReader (list_test.go) gives lists.
 func (f fakeReader) ListIDs(context.Context, string) ([]string, error) { return nil, f.err }
 
+// ListAdvisories lists nothing; advisoryReader (advisories_test.go) does.
+func (f fakeReader) ListAdvisories(context.Context, string) ([]AdvisoryCves, error) {
+	return nil, f.err
+}
+
 // CpeDetails reads nothing; cpeReader (list_cpe_test.go) gives details.
 func (f fakeReader) CpeDetails(context.Context, string, []string) ([]CveDetail, error) {
 	return nil, f.err
