@@ -125,6 +125,31 @@ else
 	printf 'skip port-check busy cases: lsof or python3 missing\n'
 fi
 
+# 5. pin-check.sh
+pin() { expect "pin-check: $1" pin-check.sh "$2" "$3" "$(file_in PostToolUse Edit "$4")"; }
+sha=$(printf '%064d' 0)
+pin "repo Dockerfile" 0 - "$repo/Dockerfile"
+pin "repo compose file" 0 - "$repo/deploy/compose.yaml"
+pin "repo CI workflow" 0 - "$repo/.github/workflows/ci.yml"
+mkdir -p "$dev/deploy" "$dev/.github/workflows"
+printf 'FROM golang:1.27 AS build\nFROM scratch\n' >"$dev/Dockerfile"
+pin "unpinned FROM" 2 "sha256" "$dev/Dockerfile"
+printf 'FROM --platform=linux/amd64 golang:1.27@sha256:%s AS build\nFROM build AS test\nFROM scratch\n' "$sha" >"$dev/Dockerfile"
+pin "pinned FROM, stage and scratch" 0 - "$dev/Dockerfile"
+printf 'services:\n  db:\n    image: postgres:18\n  app:\n    image: localhost/vulnfeed:local\n' >"$dev/deploy/compose.yaml"
+pin "unpinned compose image" 2 "postgres:18" "$dev/deploy/compose.yaml"
+printf 'services:\n  db:\n    image: "postgres:18@sha256:%s"\n  app:\n    image: localhost/vulnfeed:local\n' "$sha" >"$dev/deploy/compose.yaml"
+pin "pinned compose image" 0 - "$dev/deploy/compose.yaml"
+printf 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n' >"$dev/.github/workflows/ci.yml"
+pin "action by tag" 2 "40-hex" "$dev/.github/workflows/ci.yml"
+printf 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@%s # v7\n      - uses: ./local-action\n' "$(printf '%040d' 0)" >"$dev/.github/workflows/ci.yml"
+pin "action by SHA and local" 0 - "$dev/.github/workflows/ci.yml"
+printf 'services:\n  x:\n    image: localhost/tool:latest\n' >"$dev/deploy/compose.yaml"
+pin ":latest" 2 "latest" "$dev/deploy/compose.yaml"
+printf '# no :latest here, only a comment\nFROM scratch\n' >"$dev/Dockerfile"
+pin ":latest in a comment" 0 - "$dev/Dockerfile"
+pin "unrelated file" 0 - "$dev/README.md"
+
 # --- result -------------------------------------------------------------------
 
 printf 'hooks-test: %d passed, %d failed\n' "$pass" "$fail"

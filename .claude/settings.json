@@ -43,6 +43,11 @@
             "type": "command",
             "command": "jq -r '.tool_response.filePath // .tool_input.file_path' | { read -r f; case \"$f\" in *.go) cd \"$CLAUDE_PROJECT_DIR\" && golangci-lint fmt \"$f\";; esac; } 2>/dev/null || true",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/pin-check.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 10
           }
         ]
       },
