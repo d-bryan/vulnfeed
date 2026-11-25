@@ -47,7 +47,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
   - phases 2 and 3 are next.
 
   The earlier note's Q-010 bullet stays as history. Check: the new note is present.
-- [ ] 3.2 `09-VALIDATION-PLAN.md`:
+- [x] 3.2 `09-VALIDATION-PLAN.md`:
   - the intro adds `speed-up-cpe-matching`'s runs: `make test-integration`, `make e2e`, and the measurement;
   - TEST-012 adds `TestCpeListsKeepOnlyCveIDs` (a CPE list with advisory IDs in the tables walks to its end);
   - TEST-019's CPE figures become D2's.
