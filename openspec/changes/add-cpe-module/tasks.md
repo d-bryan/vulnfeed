@@ -45,7 +45,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 4. Feed loads and the commit check (spec `cpe-source` "A CPE feed load replaces that feed's data", "CPE loads record the upstream version"; design D3)
 
-- [ ] 4.1 Integration tests first in `internal/source/cpe`, with fetch steps replaced by fixture `FetchedCPEs` through `WithLoadSteps`:
+- [x] 4.1 Integration tests first in `internal/source/cpe`, with fetch steps replaced by fixture `FetchedCPEs` through `WithLoadSteps`:
   - `TestLoadMigratesAndStampsFetchMeta`: on an empty `cpe` schema, `Load` migrates it and `fetch_meta` holds the revision `v0.10.0` and a recent `LastFetchedAt`;
   - `TestLoadReplacesOnlyItsFeed`: reloading `vuls` with new fixtures replaces its rows and leaves `nvd` fixture rows untouched (scenario "Reload");
   - `TestLoadFetchFailureKeepsRows`: a failing fetch leaves the earlier `vuls` rows (scenario "Unreachable feed");
