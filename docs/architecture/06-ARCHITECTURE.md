@@ -30,7 +30,7 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | `internal/source/oval` | Same pattern for goval, plus ported fetch glue per distro | goval-dictionary v0.15.3 | `oval` schema | Per-release skip and flag |
 | `internal/source/msrc` | Own repository and migrations, JSON loader, mapper, Huma ops | windows-vuln-feed `model` package | `msrc` schema | Whole-feed skip and flag |
 | `api/` | Committed `openapi.yaml` and `openapi-3.0.yaml` | `spec` | spec files | CI fails on any diff |
-| `deploy/` | `compose.yaml` (see "Local deployment (compose)"), `initdb/10-roles.sh` and `sql/roles.sql` (first-run roles), `e2e.sh` (TEST-018), `README.md`; the image is built from the root `Dockerfile` | none | none | none |
+| `deploy/` | `compose.yaml` (see "Local deployment (compose)"), `initdb/10-roles.sh` and `sql/roles.sql` (first-run roles), `e2e.sh` (TEST-017 in part, TEST-018), `README.md`; the `serve` and `ingest` images are built from the root `Dockerfile` | none | none | none |
 | `third_party/` | Upstream LICENSE and NOTICE files | none | none | none |
 
 Modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`. `internal/archtest` (TEST-010) and depguard enforce both. The Go module path is `github.com/d-bryan/vulnfeed`.
@@ -222,9 +222,18 @@ The `cve` store (`internal/source/cve/store.go`) opens its driver lazily, on the
 |---|---|---|---|
 | `postgres` | PostgreSQL 18.7 (see "Server"); its first-run script creates the two roles | the admin and both role passwords | no |
 | `vulnfeed` | `serve`, listening on `0.0.0.0:8080` inside the container | the serve role's DSN only | on `${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}` (ADR-008) |
-| `ingest` | one-shot `ingest`, under profile `ingest` so `up` does not start it (`compose run --rm ingest <source>`) | the ingest role's DSN only | no |
+| `ingest` | one-shot `ingest` in its own image, `localhost/vulnfeed-ingest:local`, under profile `ingest` so `up` does not start it (`compose run --rm ingest <source>`); it needs outbound network access (CON-007) | the ingest role's DSN only | no |
 
-All three passwords are required; compose refuses to start without them (`deploy/.env.example`). The image comes from the root `Dockerfile`: a `golang:1.27.4-trixie` build stage and a `distroless/static-debian13:nonroot` runtime, both pinned by digest. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end.
+All three passwords are required; compose refuses to start without them (`deploy/.env.example`). Compose passes only the variables `deploy/compose.yaml` names, so the `sources.*` settings (such as `VULNFEED_SOURCES_CVE_JVN`) keep their defaults under compose for now (Q-009).
+
+**Images** (`add-cve-module` D15). The root `Dockerfile` builds two images from one `golang:1.27.4-trixie` build stage, every base pinned by digest:
+- **`serve`** (`localhost/vulnfeed:local`, the last stage and the default target): `distroless/static-debian13:nonroot`, with the binary, CA certificates and tzdata. It has no shell and no `git`.
+- **`ingest`** (`localhost/vulnfeed-ingest:local`): `debian:trixie-slim`, adding `git=1:2.47.3-0+deb13u1` and `ca-certificates=20250419+deb13u1`. It runs as non-root UID 65532, with entry point `vulnfeed ingest`. It carries `git` because the upstream fetchers unpack each GHCR feed with `git restore` (CON-007). Its environment:
+  - `XDG_CACHE_HOME=/tmp/cache`, because upstream's MITRE fetcher unpacks under `os.UserCacheDir()` and the user has no home directory;
+  - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_ATTR_NOSYSTEM`, so git ignores system and global configuration;
+  - `GIT_CONFIG_COUNT`/`KEY`/`VALUE`, which force `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the unpacked repository's own config (see "Security").
+
+`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end: the image checks above, loopback publishing, and ingesting the Palo Alto feed from GHCR and reading it back through `getCve` and `getCvesBatch`.
 
 ## Consistency, recovery, security and observability
 
