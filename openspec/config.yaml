@@ -27,8 +27,11 @@ context: |
     module that owns it, with a test asserting newDB("postgres").Name() == "postgres"
     (S4 decision D1).
   - Upstream package globals (every viper key the libraries read, and each upstream's
-    config.Revision) are set once at ingest startup, never in serve. The verified key
-    list is in spikes/s4/RESULT.md; debug-sql is an OpenDB argument, not a viper key.
+    config.Revision, set as each upstream module lands) are set once at ingest
+    startup, never in serve. The key list with its values is in docs/architecture/
+    06-ARCHITECTURE.md ("Database setup") and internal/ingest/upstream.go, the only
+    file that sets them (log-json is true there, unlike spike S4's proposed false);
+    debug-sql is an OpenDB argument, not a viper key.
     batch-size is one global value, 25, for all sources (S4 decision D2).
   - internal/source/* modules never import each other, and internal/api imports no module:
     cmd/vulnfeed passes each module's Register into internal/api.New. internal/archtest

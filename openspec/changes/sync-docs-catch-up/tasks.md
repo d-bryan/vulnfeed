@@ -119,7 +119,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 
 ## 7. Repository guidance outside `docs/` (D1, D5)
 
-- [ ] 7.1 In `openspec/config.yaml` context, point the upstream key list at `06-ARCHITECTURE.md` "Database setup" and `internal/ingest/upstream.go` instead of `spikes/s4/RESULT.md`.
+- [x] 7.1 In `openspec/config.yaml` context, point the upstream key list at `06-ARCHITECTURE.md` "Database setup" and `internal/ingest/upstream.go` instead of `spikes/s4/RESULT.md`.
   - Verify: `openspec validate --all --strict` passes, and `grep -n 'spikes/s4/RESULT.md' openspec/config.yaml` no longer names it as the key list.
 - [ ] 7.2 In `CLAUDE.md`:
   - line 80: `config.Revision` is set as each upstream module lands (D5);
