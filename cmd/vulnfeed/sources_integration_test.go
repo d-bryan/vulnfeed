@@ -1,0 +1,158 @@
+//go:build integration
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db"
+	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
+	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/internal/status"
+)
+
+// preparedDB starts PostgreSQL, prepares it and returns it with an ingest pool.
+func preparedDB(t *testing.T) (*dbtest.Postgres, *pgxpool.Pool) {
+	t.Helper()
+	pg := dbtest.Start(t)
+	ctx := context.Background()
+	if err := db.Prepare(ctx, pg.IngestDSN, dbtest.ServeRole); err != nil {
+		t.Fatal(err)
+	}
+	p, err := pgxpool.New(ctx, pg.IngestDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	return pg, p
+}
+
+// listSources calls GET /v1/sources on serve's handler for cfg.
+func listSources(t *testing.T, cfg config.Config) (int, []map[string]any) {
+	t.Helper()
+	h, closeDB, err := newServeHandler(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if rec.Code == http.StatusOK {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return rec.Code, body.Items
+}
+
+// Spec source-status, "List sources endpoint": scenario "Configured items
+// listed", read by serve's read-only role from rows the ingest role wrote.
+func TestServeListSources(t *testing.T) {
+	pg, ingestPool := preparedDB(t)
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a", "b")))
+	if err := status.RecordSuccess(context.Background(), ingestPool,
+		status.Key{Source: "fake", Feed: "a"}, time.Now().Add(-time.Hour), "fake-v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	code, items := listSources(t, config.Config{
+		Database: config.Database{ServeDSN: pg.ServeDSN}, StaleAfter: 168 * time.Hour,
+	})
+	if code != http.StatusOK || len(items) != 2 {
+		t.Fatalf("GET /v1/sources = %d %v", code, items)
+	}
+	if items[0]["feed"] != "a" || items[0]["status"] != "ok" || items[1]["feed"] != "b" || items[1]["status"] != "never-loaded" {
+		t.Errorf("items = %v, want a ok then b never-loaded", items)
+	}
+}
+
+// Spec source-status, scenario "Database unreachable".
+func TestServeListSourcesDatabaseDown(t *testing.T) {
+	pg, _ := preparedDB(t)
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a")))
+	cfg := config.Config{Database: config.Database{ServeDSN: pg.ServeDSN}, StaleAfter: 168 * time.Hour}
+	if err := pg.Container.Stop(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := listSources(t, cfg); code != http.StatusServiceUnavailable {
+		t.Errorf("GET /v1/sources with the database stopped = %d, want 503", code)
+	}
+}
+
+// snapshot returns a digest of every row of every table in the vulnfeed
+// schemas, read as the superuser.
+func snapshot(t *testing.T, dsn string) map[string]string {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	rows, err := conn.Query(ctx, `SELECT table_schema, table_name FROM information_schema.tables
+		WHERE table_schema = ANY($1) ORDER BY 1, 2`, db.Schemas())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (string, error) {
+		var s, n string
+		err := r.Scan(&s, &n)
+		return pgx.Identifier{s, n}.Sanitize(), err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, tbl := range tables {
+		var digest *string
+		if err := conn.QueryRow(ctx, `SELECT md5(string_agg(t::text, ',' ORDER BY t::text)) FROM `+tbl+` t`).Scan(&digest); err != nil {
+			t.Fatal(err)
+		}
+		out[tbl] = "empty"
+		if digest != nil {
+			out[tbl] = *digest
+		}
+	}
+	return out
+}
+
+// Spec ingest-runs, "Only ingest writes": scenario "A threshold passes with
+// no ingest".
+func TestOnlyIngestWrites(t *testing.T) {
+	pg, ingestPool := preparedDB(t)
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a")))
+	eightDays := time.Now().Add(-8 * 24 * time.Hour)
+	if err := status.RecordSuccess(context.Background(), ingestPool, status.Key{Source: "fake", Feed: "a"}, eightDays, "fake-v1"); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, pg.SuperuserDSN)
+
+	code, items := listSources(t, config.Config{
+		Database: config.Database{ServeDSN: pg.ServeDSN}, StaleAfter: 7 * 24 * time.Hour,
+	})
+	if code != http.StatusOK || len(items) != 1 || items[0]["status"] != "stale" {
+		t.Fatalf("GET /v1/sources = %d %v, want the item stale", code, items)
+	}
+
+	after := snapshot(t, pg.SuperuserDSN)
+	if len(after) != len(before) {
+		t.Fatalf("tables before %v, after %v", before, after)
+	}
+	for tbl, d := range before {
+		if after[tbl] != d {
+			t.Errorf("table %s changed while serving /v1/sources", tbl)
+		}
+	}
+}

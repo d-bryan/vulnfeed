@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 var specFiles = []string{"openapi.yaml", "openapi-3.0.yaml"}
@@ -136,7 +137,7 @@ func TestServedSpecEqualsWritten(t *testing.T) {
 		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
 	}
 
-	a, err := api.New(modules(nil)...)
+	a, err := api.New(modules(nil, status.Endpoint{})...)
 	if err != nil {
 		t.Fatal(err)
 	}

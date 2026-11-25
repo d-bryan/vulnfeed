@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
+
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 // newSources builds every source module's ingest.Source from the
@@ -17,10 +20,33 @@ var newSources = func(config.Config) []ingest.Source { return nil }
 // written contract match (FR-012). cmd/vulnfeed is the only place modules are
 // wired; internal/api imports none of them (design D11).
 //
-// ready answers /readyz. serve passes its read-only pool; spec passes nil,
-// which registers the same operation.
-func modules(ready api.Pinger) []api.Module {
+// ready answers /readyz and sources answers /v1/sources. serve passes its
+// read-only pool and a status endpoint built from the configuration; spec
+// passes nil and an empty endpoint, which register the same operations.
+func modules(ready api.Pinger, sources status.Endpoint) []api.Module {
 	return []api.Module{
 		api.Readiness(ready),
+		status.Register(sources),
+	}
+}
+
+// statusEndpoint builds GET /v1/sources for serve: every configured item of
+// every known source, read from the status table through d, the read-only
+// pool (spec source-status; design D10).
+func statusEndpoint(cfg config.Config, d status.DB) status.Endpoint {
+	var items []status.Item
+	for _, src := range newSources(cfg) {
+		for _, it := range src.Items() {
+			k := ingest.StatusKey(src.Name(), it)
+			items = append(items, status.Item{
+				Source: k.Source, Feed: k.Feed, Release: k.Release,
+				Enabled: it.Enabled, StaleAfter: src.StaleAfter(),
+			})
+		}
+	}
+	return status.Endpoint{
+		Items:      items,
+		StaleAfter: cfg.StaleAfter,
+		List:       func(ctx context.Context) ([]status.Record, error) { return status.List(ctx, d) },
 	}
 }

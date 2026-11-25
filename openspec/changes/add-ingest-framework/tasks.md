@@ -130,7 +130,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - `TestListSourcesReadError`: 503 problem+json, no host or role in `detail`.
 
   Implement `status.Register`. Verify the tests pass.
-- [ ] 9.2 Wire it in `cmd/vulnfeed/modules.go`: the serve pool in `serve`, a nil reader in `spec`. Integration tests first:
+- [x] 9.2 Wire it in `cmd/vulnfeed/modules.go`: the serve pool in `serve`, a nil reader in `spec`. Integration tests first:
   - `TestServeListSources`: rows written by the ingest role are read by `serve`;
   - `TestServeListSourcesDatabaseDown`: 503;
   - `TestOnlyIngestWrites`: snapshot every table in the five schemas, call `/v1/sources` with an item 8 days old, see `stale`, and the snapshot is unchanged;

@@ -78,7 +78,7 @@ func newServeHandler(ctx context.Context, cfg config.Config) (http.Handler, func
 	if err != nil {
 		return nil, nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(cfg.Database.ServeDSN), err)
 	}
-	a, err := api.New(modules(pool)...)
+	a, err := api.New(modules(pool, statusEndpoint(cfg, pool))...)
 	if err != nil {
 		pool.Close()
 		return nil, nil, fmt.Errorf("build API: %w", err)

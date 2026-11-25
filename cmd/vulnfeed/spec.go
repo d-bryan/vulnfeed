@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 // newSpecCmd builds `vulnfeed spec`, which writes the OpenAPI 3.1 and 3.0.3
@@ -34,7 +35,7 @@ func newSpecCmd(logger *slog.Logger) *cobra.Command {
 // writeSpec builds the API exactly as serve does and writes both documents.
 // Configuration is never loaded, so the contract cannot depend on it.
 func writeSpec(dir string) error {
-	a, err := api.New(modules(nil)...)
+	a, err := api.New(modules(nil, status.Endpoint{})...)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}
