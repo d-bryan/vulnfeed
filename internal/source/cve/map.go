@@ -191,3 +191,22 @@ func mapPaloalto(p models.Paloalto) PaloaltoRecord {
 		DatePublic: timePtr(p.DatePublic),
 	}
 }
+
+func mapFortinet(f models.Fortinet) FortinetRecord {
+	var cvss3 *CveCvss3
+	if f.Cvss3.Cvss3 != (models.Cvss3{}) {
+		c := mapCvss3("", "", f.Cvss3.Cvss3)
+		cvss3 = &c
+	}
+	return FortinetRecord{
+		AdvisoryID: f.AdvisoryID, CveID: f.CveID, Title: f.Title, Summary: f.Summary,
+		Descriptions:     f.Descriptions,
+		Cvss3:            cvss3,
+		Cwes:             mapAll(f.Cwes, func(w models.FortinetCwe) string { return w.CweID }),
+		Cpes:             mapAll(f.Cpes, func(c models.FortinetCpe) CveCpe { return mapCpe(c.CpeBase) }),
+		References:       mapAll(f.References, func(r models.FortinetReference) CveReference { return mapReference(r.Reference) }),
+		PublishedDate:    timeOrNil(f.PublishedDate),
+		LastModifiedDate: timeOrNil(f.LastModifiedDate),
+		AdvisoryURL:      f.AdvisoryURL,
+	}
+}

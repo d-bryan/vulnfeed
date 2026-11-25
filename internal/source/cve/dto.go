@@ -199,3 +199,19 @@ type PaloaltoRecord struct {
 	References     []CveReference `json:"references"`
 	DatePublic     *time.Time     `json:"datePublic,omitempty"`
 }
+
+// FortinetRecord is one FortiGuard PSIRT advisory's entry for a CVE.
+type FortinetRecord struct {
+	AdvisoryID       string         `json:"advisoryId"`
+	CveID            string         `json:"cveId"`
+	Title            string         `json:"title,omitempty"`
+	Summary          string         `json:"summary,omitempty"`
+	Descriptions     string         `json:"descriptions,omitempty" doc:"The advisory's description text."`
+	Cvss3            *CveCvss3      `json:"cvss3,omitempty" doc:"The advisory's CVSS v3 assessment, when it gives one."`
+	Cwes             []string       `json:"cwes" doc:"CWE IDs, such as CWE-787."`
+	Cpes             []CveCpe       `json:"cpes"`
+	References       []CveReference `json:"references"`
+	PublishedDate    *time.Time     `json:"publishedDate,omitempty"`
+	LastModifiedDate *time.Time     `json:"lastModifiedDate,omitempty"`
+	AdvisoryURL      string         `json:"advisoryUrl,omitempty"`
+}
