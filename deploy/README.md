@@ -33,19 +33,40 @@ type `docker compose`.
    curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once PostgreSQL answers
    ```
 
-4. Load data (each source arrives with its module; until then `ingest`
-   rejects every source name):
+4. Load data. Each source arrives with its module; until then `ingest`
+   rejects every source name, and `ingest all` prepares the database and
+   finds nothing to load:
 
    ```sh
+   podman compose -f deploy/compose.yaml run --rm ingest all
    podman compose -f deploy/compose.yaml run --rm ingest <source>
+   podman compose -f deploy/compose.yaml run --rm ingest <source> --feed <feed>
    ```
 
-   `ingest` is a separate one-shot service (compose profile `ingest`), the
-   only one given the `vulnfeed_ingest` credentials; the long-running API
-   holds only the read-only role's.
+   `--feed`, or `--family` and `--release`, narrow one source to matching
+   items. `ingest` is a separate one-shot service (compose profile
+   `ingest`), the only one given the `vulnfeed_ingest` credentials; the
+   long-running API holds only the read-only role's.
 
-   Before loading a source, `ingest` creates the schemas `cve`, `cpe`,
-   `oval`, `msrc` and `meta` and grants `vulnfeed_serve` read access.
+   Before loading, `ingest` creates the schemas `cve`, `cpe`, `oval`, `msrc`
+   and `meta` and the status table `meta.source_status`, and grants
+   `vulnfeed_serve` read access. It loads one item at a time; an item that
+   fails is logged, flagged `unavailable` and skipped, and its old data is
+   kept. A second `ingest` of a source that is already being ingested exits
+   at once. Exit codes:
+
+   | Code | Meaning |
+   | --- | --- |
+   | 0 | Every selected item loaded, or there was nothing to load |
+   | 1 | Nothing loaded (every item failed, or the source was busy), or another failure |
+   | 2 | Bad argument, flag or configuration |
+   | 3 | Partial success: some items loaded, others failed or were busy |
+
+   Data is refreshed only when you run `ingest`; nothing runs on a timer.
+   `GET /v1/sources` reports each item's state, and an item whose last
+   successful load is older than `VULNFEED_STALE_AFTER` (default `168h`,
+   7 days) shows as `stale`. `VULNFEED_INGEST_HTTP_PROXY` sets a proxy for
+   ingest's downloads. Both can go in `deploy/.env`.
 
 5. Stop it. Data stays in the `vulnfeed-local_pgdata` volume; add `-v` to
    delete it.

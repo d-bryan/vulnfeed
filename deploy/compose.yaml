@@ -43,6 +43,8 @@ services:
       VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
       # serve holds only the read-only role's credentials.
       VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:${VULNFEED_SERVE_PASSWORD:?VULNFEED_SERVE_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
+      # Empty means the built-in default, 168h (7 days).
+      VULNFEED_STALE_AFTER: ${VULNFEED_STALE_AFTER:-}
     ports:
       - "${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}:8080"
     depends_on:
@@ -63,6 +65,8 @@ services:
     command: []
     environment:
       VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
+      # Empty means no explicit proxy.
+      VULNFEED_INGEST_HTTP_PROXY: ${VULNFEED_INGEST_HTTP_PROXY:-}
     depends_on:
       postgres:
         condition: service_healthy
