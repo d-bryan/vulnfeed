@@ -45,7 +45,7 @@ Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/
 
 Specs come first: new behaviour starts as a requirement, then a test, then code. The OpenSpec skills drive it: `/openspec-explore`, `/openspec-propose` (or `/openspec-new-change` then `/openspec-continue-change`), `/openspec-apply-change`, `/openspec-verify-change`, `/openspec-archive-change`.
 
-Every archived change gets a documentation follow-up. When a commit archives a change (adds `openspec/changes/archive/<date>-<name>/proposal.md`), the hook `.claude/hooks/docs-sync-after-archive.sh` creates branch and worktree `sync-docs-<name>` from that commit, scaffolds the change `sync-docs-<name>` (`skip_specs: true`), and asks Claude to write its proposal: the `docs/architecture/` updates the change implies, checked against what was actually built. Proposal only; design, tasks and the `docs/` edits wait for the owner. It skips archives of `sync-docs-*` and `sync-architecture-docs`, and a follow-up that already exists. To undo one: `git worktree remove .claude/worktrees/sync-docs-<name>` and `git branch -D sync-docs-<name>`.
+Every archived change gets a documentation follow-up. When a commit archives a change (adds `openspec/changes/archive/<date>-<name>/proposal.md`), the hook `.claude/hooks/docs-sync-after-archive.sh` creates branch and worktree `sync-docs-<name>` from that commit, scaffolds the change `sync-docs-<name>` (`skip_specs: true`), and asks Claude to write its proposal: the `docs/architecture/` updates the change implies, checked against what was actually built. Proposal only; design, tasks and the `docs/` edits wait for the owner, with the usual checkpoints. It skips archives of `sync-docs-*` and `sync-architecture-docs`, and a follow-up that already exists. To undo one: `git worktree remove .claude/worktrees/sync-docs-<name>` and `git branch -D sync-docs-<name>`.
 
 Phase 0 (the skeleton plus spikes S1, S2, S4) comes before any module work. S3 belongs to phase 2: it needs the ported goval glue.
 
@@ -69,6 +69,7 @@ golangci-lint keeps one issue per line, so a finding can hide behind another on 
 - **Never contradict an accepted ADR.** If work shows one is wrong, stop and propose a superseding ADR. Proposed ADRs (005 mechanism, 007) need the owner's sign-off.
 - **Pin everything.** Upstream modules at the versions in CON-003, tools through `tools/go.mod` and `go tool -modfile=tools/go.mod`, GitHub Actions by SHA, images by digest. No `latest`.
 - **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything unverifiable `UNVERIFIED`.
+- **Only a `sync-docs-<name>` change edits `docs/`.** Every other change lists the doc updates it implies (its design, and the archive summary) and leaves `docs/` alone; that change's `sync-docs-<name>` follow-up applies them to `docs/architecture/` after the owner reviews its proposal, design and tasks (`openspec/config.yaml`, apply guidance). The frozen package snapshot in `docs/` is never edited.
 - Default branch is `master`; CI triggers on it.
 
 ## Design invariants that are easy to break
