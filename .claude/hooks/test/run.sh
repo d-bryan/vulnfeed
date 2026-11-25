@@ -101,6 +101,30 @@ bg "redirect with absolute path" 2 "generated" "echo x >/repo/api/openapi-3.0.ya
 bg "sed with other case" 2 "generated" "sed -i '' s/a/b/ ./API/openapi.yaml"
 bg "old project, other case" 2 "earlier vulnerability-feed" "podman compose -p VulnFeed down"
 
+# 3. port-check.sh
+pc() { expect "port-check: $1" port-check.sh "$2" "$3" "$(bash_in "$4" "$dev")"; }
+free=$((40000 + RANDOM % 10000))
+pc "not compose" 0 - "VULNFEED_PUBLISH_PORT=$free make e2e"
+pc "compose down" 0 - "podman compose -p vulnfeed-local down"
+pc "compose up, free port" 0 - "VULNFEED_PUBLISH_PORT=$free podman compose -f deploy/compose.yaml up -d"
+if command -v lsof >/dev/null && command -v python3 >/dev/null; then
+	busy=$((50000 + RANDOM % 10000))
+	python3 -c 'import socket,sys,time
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(20)' "$busy" &
+	listener=$!
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		lsof -nP -iTCP:"$busy" -sTCP:LISTEN >/dev/null 2>&1 && break
+		sleep 0.2
+	done
+	pc "compose up, busy port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy podman compose -f deploy/compose.yaml up --build -d"
+	pc "docker compose up, busy port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy docker compose -p vulnfeed-local up"
+	kill "$listener" 2>/dev/null
+	wait "$listener" 2>/dev/null
+else
+	printf 'skip port-check busy cases: lsof or python3 missing\n'
+fi
+
 # --- result -------------------------------------------------------------------
 
 printf 'hooks-test: %d passed, %d failed\n' "$pass" "$fail"
