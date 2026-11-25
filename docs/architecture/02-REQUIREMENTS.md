@@ -50,7 +50,7 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 
 | ID | Constraint | Evidence | Candidate impact |
 |---|---|---|---|
-| CON-001 | Go 1.27 or later; Huma v2 (v2.41.0 at time of writing). | User choice; upstream `go.mod` files declare `go 1.27` | Excludes non-Go stacks |
+| CON-001 | Go 1.27 or later; Huma v2 (v2.41.0 at time of writing). | User choice; go-cpe-dictionary v0.10.0 declares `go 1.27` (go-cve v0.16.2 and goval v0.15.3 declare `go 1.25.0`); `go.mod` pins `toolchain go1.27.4` | Excludes non-Go stacks |
 | CON-002 | PostgreSQL 18 (18.7 pinned by digest in compose), schemas `cve`, `cpe`, `oval`, `msrc`, plus the service's own status schema (working name `meta`). | User choice; upstream `fetch_meta` tables collide; version and status schema decided after spike S1 (D1, D3) | Needs a schema-per-source mechanism (ADR-002), validated by S1 |
 | CON-003 | Upstream imported as libraries, pinned: go-cve-dictionary v0.16.2, go-cpe-dictionary v0.10.0, goval-dictionary v0.15.3, windows-vuln-feed at a pinned commit (no tags). | User choice; tags read 2026-11-24 | Excludes proxy and CLI-built candidates |
 | CON-004 | Ship LICENSE and NOTICE for three Apache-2.0 modules; MIT for windows-vuln-feed. | LICENSE files at HEAD | Adds a `third_party/` bundle |

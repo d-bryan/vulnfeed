@@ -12,4 +12,6 @@ Five sequential phases, each gated (diagram: `diagrams/roadmap.mmd`). Phase 0 re
 
 Phase 0 gate status (2026-11-24): S1 passed, S2 passed, and S4 is resolved (the property holds; the mechanism is chosen, and TEST-004 passes once the skeleton implements it). No fallback was needed. What remains for the gate is the skeleton itself, with both spec files generated in CI.
 
+Update 2026-11-25: `add-service-foundation` delivered the skeleton without a database: the binary with `serve`, `ingest` and `spec`, the Huma API, the committed spec files, and the CI workflow with the spec diff. Two gate items remain: the first CI run on `master` (TEST-005) and compose with Postgres (`add-local-deployment`).
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

@@ -19,8 +19,8 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 
 | Component | Responsibility | Dependencies | Data owned | Failure handling |
 |---|---|---|---|---|
-| `cmd/vulnfeed` | CLI entry: `serve`, `ingest`, `spec` | all internal packages | none | Exit codes: success, failure, partial success (value TBD, Q-002) |
-| `internal/api` | Huma config, route registration through each module's `Register`, `Page[T]`, errors | Huma v2 | none | RFC 9457 problem+json |
+| `cmd/vulnfeed` | CLI entry: `serve`, `ingest`, `spec`; wires every source module into `internal/api.New` (`modules.go`) | all internal packages | none | Exit codes: 0 success, 1 failure, 2 usage error; partial success TBD (Q-002) |
+| `internal/api` | Huma config, the API builder `New(modules...)` that `serve` and `spec` share, `Page[T]`, `/healthz`, errors; imports no source module | Huma v2 | none | RFC 9457 problem+json, including unrouted 404 and 405 |
 | `internal/config` | Config file plus environment variables; release matrix | none | none | Fails fast on invalid config |
 | `internal/status` | Status table, stale detection, `/v1/sources`, `/readyz` checks (each schema's `fetch_meta.SchemaVersion` against the upstream's `models.LatestSchemaVersion`) | PostgreSQL | status rows, in their own schema (working name `meta`, never `public`) | Never deletes history |
 | `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit | modules, status | none | Per item: skip, log, flag (ADR-006) |
@@ -32,7 +32,7 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | `deploy/` | `compose.yaml` (API plus Postgres), `Dockerfile` | none | none | none |
 | `third_party/` | Upstream LICENSE and NOTICE files | none | none | none |
 
-Modules never import each other; a test enforces that. `internal/api` knows each module only through its `Register(api, store)` function.
+Modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`. `internal/archtest` (TEST-010) and depguard enforce both. The Go module path is `github.com/d-bryan/vulnfeed`.
 
 ## Trust boundaries, APIs, events and data flow
 
@@ -60,15 +60,19 @@ Modules never import each other; a test enforces that. `internal/api` knows each
 | `GET /v1/msrc/kbs/{kbId}/supersedence` | `getKbSupersedence` | msrc | no |
 | `GET /v1/sources` | `listSources` | meta | no |
 | `GET /healthz`, `GET /readyz` | `health`, `ready` | meta | no |
-| `GET /openapi.yaml`, `GET /openapi-3.0.yaml` | served by Huma | none | no |
+| `GET /openapi.yaml`, `GET /openapi-3.0.yaml` (and their `.json` forms) | served by Huma | none | no |
 
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.
 - An explicit `OperationID` and `Tags` on every operation.
 - Unique DTO names (`CveReference`, `OvalReference`). Huma's default namer drops the package path, so two Go types with the same name would collide.
-- `info.version` follows semver and is bumped by hand together with the spec.
-- Every object schema says `additionalProperties: true`, so SDKs from an older spec tolerate added response fields (ADR-004, spike S2 D1). Huma has no exported switch for this at v2.41.0; the mechanism is chosen in the skeleton.
+- `info.version` follows semver and is bumped by hand together with the spec. It is `0.1.0` until the v0.1.0 tag.
+- Every object schema says `additionalProperties: true`, so SDKs from an older spec tolerate added response fields (ADR-004, spike S2 D1). Huma has no exported switch for this at v2.41.0, so the API builder sets it on every registered schema after all modules have registered.
 - Arrays stay nullable (`huma.DefaultArrayNullable = true`, Huma's default; S2 D2).
+- Errors use Huma's own schema names, `ErrorModel` and `ErrorDetail`, served as `application/problem+json`.
+- Huma's `/docs` UI and `/schemas` routes are off; only the API and the OpenAPI documents are served.
+- Both spec files list one server, `http://127.0.0.1:8080`, the default listen address, whatever `server.listen` is set to.
+- Every operation ID is unique and lower camel case (`getCve`), with exactly one tag; the builder rejects anything else.
 
 **Pagination (ADR-005):**
 - Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageCve`).
@@ -84,9 +88,11 @@ Modules never import each other; a test enforces that. `internal/api` knows each
 
 ## Configuration
 
+Settings resolve from built-in defaults, then an optional YAML file given with the global `--config` flag, then environment variables named `VULNFEED_` plus the upper-case key with dots as underscores (`server.listen` is `VULNFEED_SERVER_LISTEN`). Unknown keys and invalid values are usage errors (exit 2). `spec` reads no configuration. The settings below beyond `server.listen` arrive with later changes.
+
 ```yaml
 server:
-  listen: 127.0.0.1:8080          # default; overridable by an env var (ADR-008). Port is an assumption (A-006)
+  listen: 127.0.0.1:8080          # default; VULNFEED_SERVER_LISTEN overrides it (ADR-008). Port is an assumption (A-006)
 database:
   dsn: postgres://vulnfeed@localhost:5432/vulnfeed   # each source adds search_path=<schema>
 stale_after: TBD                  # Q-001

@@ -31,9 +31,10 @@ Names are unique across the API, because Huma names schemas after the Go type. F
 | `AdvisoryCves` | `advisoryId`, `cveIds[]` | One item per advisory in paged lists |
 | `MsrcVulnerability` | `cveId`, `title`, `description`, `products[]` with `kbs[]`, `revisions[]` | From windows-vuln-feed `Vulnerability` |
 | `KbSupersedence` | `kbId`, `updateId`, `product`, `supersededBy.kbIds[]`, `supersededBy.updateIds[]` | From windows-vuln-feed `Supercedence` (upstream spelling stays internal) |
+| `HealthStatus` | `status` (always `ok`) | Body of `GET /healthz` |
 | `SourceStatus` | `source`, `feed`, `release`, `enabled`, `status`, `lastSuccessAt`, `lastAttemptAt`, `lastError`, `upstreamVersion` | |
 | `Page[T]` | `items[]`, `nextCursor` | Named `Page<T>` in the spec, for example `PageCve` (spike S2). `items` is required but may be `null` (arrays stay nullable, ADR-004); `nextCursor` is absent on the last page |
-| Errors | RFC 9457 problem+json | Huma's built-in error model, named `ErrorModel` (with `ErrorDetail`) in the spec. The SDK repo expects `Problem`; settled in the skeleton's design |
+| Errors | RFC 9457 problem+json | Huma's built-in error model, kept under its own names `ErrorModel` and `ErrorDetail` (owner decision, `add-service-foundation` D2) |
 
 ## Commands, events, invariants
 
