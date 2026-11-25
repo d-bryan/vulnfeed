@@ -1,0 +1,25 @@
+{
+  "euvdId": "EUVD-2024-0001",
+  "enisaUuid": "6f3a2c1e-0000-4000-8000-000000000001",
+  "description": "A command injection in GlobalProtect.",
+  "datePublished": "2024-04-12T08:15:00Z",
+  "dateUpdated": "2024-04-19T17:30:00Z",
+  "baseScore": 10,
+  "baseScoreVersion": "4.0",
+  "baseScoreVector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+  "references": [
+    {
+      "link": "https://security.paloaltonetworks.com/CVE-2024-3400",
+      "source": "psirt@paloaltonetworks.com",
+      "tags": "Vendor Advisory",
+      "name": "CVE-2024-3400 advisory"
+    }
+  ],
+  "aliases": [
+    "CVE-2024-3400",
+    "GHSA-0000-0000-0000"
+  ],
+  "assigner": "palo_alto",
+  "epss": 94.3,
+  "exploitedSince": "2024-04-12T00:00:00Z"
+}

@@ -31,6 +31,14 @@ func timeOrNil(t time.Time) *time.Time {
 	return &u
 }
 
+// timePtr is timeOrNil for an optional upstream time.
+func timePtr(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	return timeOrNil(*t)
+}
+
 func mapCvss2(c models.Cvss2) CveCvss2 {
 	return CveCvss2{
 		VectorString: c.VectorString, AccessVector: c.AccessVector, AccessComplexity: c.AccessComplexity,
@@ -136,5 +144,18 @@ func mapVulncheck(n models.Vulncheck) VulnCheckRecord {
 		Certs:            mapAll(n.Certs, func(c models.VulncheckCert) CveCert { return mapCert(c.Cert) }),
 		PublishedDate:    timeOrNil(n.PublishedDate),
 		LastModifiedDate: timeOrNil(n.LastModifiedDate),
+	}
+}
+
+func mapEuvd(e models.Euvd) EuvdRecord {
+	return EuvdRecord{
+		EuvdID: e.EuvdID, EnisaUUID: e.EnisaUUID, Description: e.Description,
+		DatePublished: timeOrNil(e.DatePublished), DateUpdated: timeOrNil(e.DateUpdated),
+		BaseScore: e.BaseScore, BaseScoreVersion: e.BaseScoreVersion, BaseScoreVector: e.BaseScoreVector,
+		References:     mapAll(e.References, func(r models.EuvdReference) CveReference { return mapReference(r.Reference) }),
+		Aliases:        mapAll(e.Aliases, func(a models.EuvdAlias) string { return a.Alias }),
+		Assigner:       e.Assigner,
+		Epss:           e.EPSS,
+		ExploitedSince: timePtr(e.ExploitedSince),
 	}
 }

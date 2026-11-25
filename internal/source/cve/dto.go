@@ -146,3 +146,21 @@ type VulnCheckRecord struct {
 	PublishedDate    *time.Time       `json:"publishedDate,omitempty"`
 	LastModifiedDate *time.Time       `json:"lastModifiedDate,omitempty"`
 }
+
+// EuvdRecord is one record of ENISA's EU Vulnerability Database (EUVD). It
+// is found by its aliases, which include the CVE ID.
+type EuvdRecord struct {
+	EuvdID           string         `json:"euvdId" doc:"EUVD ID, such as EUVD-2024-0001."`
+	EnisaUUID        string         `json:"enisaUuid,omitempty"`
+	Description      string         `json:"description,omitempty"`
+	DatePublished    *time.Time     `json:"datePublished,omitempty"`
+	DateUpdated      *time.Time     `json:"dateUpdated,omitempty"`
+	BaseScore        float64        `json:"baseScore" doc:"Base score in the CVSS version given by baseScoreVersion."`
+	BaseScoreVersion string         `json:"baseScoreVersion,omitempty"`
+	BaseScoreVector  string         `json:"baseScoreVector,omitempty"`
+	References       []CveReference `json:"references"`
+	Aliases          []string       `json:"aliases" doc:"Other IDs of the same vulnerability, CVE IDs among them."`
+	Assigner         string         `json:"assigner,omitempty"`
+	Epss             float64        `json:"epss" doc:"EPSS score as EUVD states it."`
+	ExploitedSince   *time.Time     `json:"exploitedSince,omitempty"`
+}
