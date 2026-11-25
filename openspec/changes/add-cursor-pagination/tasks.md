@@ -34,7 +34,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 4. List cache and invalidation (D1, D8)
 
-- [ ] 4.1 Write failing unit tests with a fake driver:
+- [x] 4.1 Write failing unit tests with a fake driver:
   - a second request with the same `LastFetchedAt` does not rebuild;
   - a changed `LastFetchedAt` drops every entry;
   - concurrent first requests build once (singleflight);
