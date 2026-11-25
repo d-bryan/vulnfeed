@@ -8,6 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
+	"github.com/vulsio/go-cpe-dictionary/fetcher/jvn"
+	"github.com/vulsio/go-cpe-dictionary/fetcher/nvd"
+	"github.com/vulsio/go-cpe-dictionary/fetcher/vuls"
 	"github.com/vulsio/go-cpe-dictionary/models"
 )
 
@@ -16,13 +19,52 @@ import (
 // with what the insert left behind (design D3).
 type LoadStep = func(drv cpedb.DB) (fetched int, err error)
 
-// feedSteps maps each feed to its step, as upstream's commands/fetch<feed>.go
-// runs it at v0.10.0 (design D3 table). Each step is upstream's own fetch
-// followed by InsertCpes, which deletes the feed's rows and inserts the new
-// ones in one transaction and rolls back on error, so a failed step keeps
-// the feed's earlier rows (BR-004). Tests replace entries so that loads need
-// no network.
-var feedSteps = map[string]LoadStep{}
+// fetchers maps each feed to upstream's fetcher for it, as its
+// commands/fetch<feed>.go calls it at v0.10.0 (design D3 table). Each
+// returns the whole feed before anything is written.
+var fetchers = map[string]func() (models.FetchedCPEs, error){
+	// GHCR vuls-data-db:vuls-data-raw-nvd-api-cpe and
+	// vuls-data-raw-nvd-api-cpematch, unpacked with `git restore` (CON-007).
+	FeedNVD: nvd.FetchNVD,
+	// raw.githubusercontent.com/vulsio/go-cpe-dictionary/master/annotation/vuls.json.
+	FeedVuls: vuls.FetchVuls,
+	// jvndb.jvn.jp RSS, one file per year from 2002.
+	FeedJVN: jvn.FetchJVN,
+}
+
+// feedSteps maps each feed to its step: upstream's fetch, then InsertCpes,
+// which deletes the feed's rows and inserts the new ones in one transaction
+// and rolls back on error, so a failed step keeps the feed's earlier rows
+// (BR-004). Tests replace steps through WithLoadSteps so that loads need no
+// network.
+var feedSteps = func() map[string]LoadStep {
+	steps := make(map[string]LoadStep, len(fetchers))
+	for feed, fetch := range fetchers {
+		steps[feed] = fetchStep(fetch, fetchTypes[feed])
+	}
+	return steps
+}()
+
+// fetchStep fetches a whole feed and inserts it as fetchType. It reports
+// every CPE string fetched, current and deprecated.
+func fetchStep(fetch func() (models.FetchedCPEs, error), fetchType models.FetchType) LoadStep {
+	return func(drv cpedb.DB) (int, error) {
+		cpes, err := fetch()
+		if err != nil {
+			return 0, fmt.Errorf("fetch: %w", err)
+		}
+		n := 0
+		for _, list := range [][]models.FetchedCPE{cpes.CPEs, cpes.Deprecated} {
+			for _, c := range list {
+				n += len(c.CPEs)
+			}
+		}
+		if err := drv.InsertCpes(fetchType, cpes); err != nil {
+			return n, fmt.Errorf("insert: %w", err)
+		}
+		return n, nil
+	}
+}
 
 // dialect is the upstream database type for PostgreSQL.
 const dialect = "postgres"
