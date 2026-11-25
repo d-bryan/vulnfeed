@@ -1,0 +1,229 @@
+# Spec Delta
+
+## Purpose
+
+Defines the CPE source: which CPE feeds it loads and how, how `serve` reads them without writing, and how the three CPE operations answer, including for disabled feeds, before the first load and while the database is away.
+
+## ADDED Requirements
+
+### Requirement: CPE feeds
+The source `cpe` SHALL have three feed items, in this fixed order: `nvd`, `vuls`, `jvn`. Each SHALL be enabled by its own `sources.cpe` switch. `jvn` SHALL be disabled by default and the others enabled. (FR-006, FR-010, BR-002)
+
+#### Scenario: Default run
+- **GIVEN** the default configuration
+- **WHEN** the user runs `vulnfeed ingest cpe`
+- **THEN** the run loads `nvd`, then `vuls`
+- **AND** it does not load `jvn`
+
+#### Scenario: One feed
+- **WHEN** the user runs `vulnfeed ingest cpe --feed vuls`
+- **THEN** only `vuls` loads
+
+#### Scenario: Listed in source status
+- **WHEN** a client calls `GET /v1/sources` (`listSources`)
+- **THEN** the list holds one entry per CPE feed with source `cpe`, in the fixed order, after the `cve` entries
+- **AND** the `jvn` entry is `disabled` under the default configuration
+
+### Requirement: A CPE feed load replaces that feed's data
+Loading a CPE feed SHALL replace all of that feed's CPEs with the feed's current content and leave the other feeds' CPEs unchanged. A feed that fails to fetch or load, or whose new CPEs are not committed, SHALL keep its earlier CPEs and be recorded `unavailable`, and the run SHALL continue with the next feed. (FR-010, ADR-006, BR-004, NFR-006)
+
+#### Scenario: Reload
+- **GIVEN** `vuls` was loaded before
+- **WHEN** `vulnfeed ingest cpe --feed vuls` succeeds
+- **THEN** the `vuls` CPEs match the feed's current content
+- **AND** the `nvd` CPEs are unchanged
+
+#### Scenario: Unreachable feed
+- **GIVEN** `nvd` was loaded before and its download now fails
+- **WHEN** the user runs `vulnfeed ingest cpe`
+- **THEN** the `nvd` CPEs are unchanged and its status is `unavailable` with the error
+- **AND** `vuls` loads
+- **AND** the process exits with code 3 (TEST-011, CPE case)
+
+#### Scenario: Insert fails part way
+- **GIVEN** `vuls` was loaded before
+- **WHEN** a reload of `vuls` fails after some of its new CPEs were written
+- **THEN** the `vuls` CPEs are those of the earlier load
+- **AND** its status is `unavailable` with the error
+
+#### Scenario: New CPEs not committed
+- **GIVEN** `vuls` was loaded before
+- **WHEN** a reload of `vuls` reports success but its new CPEs did not replace the earlier ones
+- **THEN** the load is recorded `unavailable` with an error saying the new CPEs were not committed
+- **AND** the `vuls` CPEs are those of the earlier load
+
+### Requirement: CPE loads record the upstream version
+Each successful CPE feed load SHALL record the pinned go-cpe-dictionary version both in the item's status and in the upstream's own fetch metadata in the `cpe` schema. (S1 decision D2, FR-011)
+
+#### Scenario: Version recorded
+- **WHEN** a CPE feed load succeeds
+- **THEN** `GET /v1/sources` shows the feed's `upstreamVersion` as the pinned go-cpe-dictionary version
+- **AND** the upstream fetch metadata in the `cpe` schema records the same version as its revision
+
+### Requirement: Serve reads CPE data without writing
+`serve` SHALL read CPE data through the read-only connection and SHALL neither create, migrate nor change anything in the `cpe` schema, whatever state that schema is in. (NFR-005, A-004, ADR-001)
+
+#### Scenario: Reads succeed read-only
+- **GIVEN** a loaded `cpe` schema and `serve` connected as the read-only role
+- **WHEN** a client calls each of the three CPE operations
+- **THEN** each response is 200
+- **AND** no write, DDL or migration is attempted (TEST-004, TEST-021)
+
+#### Scenario: Empty schema
+- **GIVEN** the `cpe` schema exists but no CPE feed has ever loaded
+- **WHEN** `serve` starts
+- **THEN** it starts normally and creates no table
+
+### Requirement: List CPE vendor/product pairs
+`GET /v1/cpes/vendor-products` (`listCpeVendorProducts`, tag `cpe`) SHALL page, at most 50 at a time, every distinct vendor/product pair that has a CPE, current or deprecated, in an enabled CPE feed. Each item is a `CpeVendorProduct` with `vendor` and `product`, listed once, sorted by vendor then product in byte order. (FR-006, ADR-005)
+
+#### Scenario: First page
+- **GIVEN** loaded CPEs for more than 50 pairs
+- **WHEN** a client calls `GET /v1/cpes/vendor-products`
+- **THEN** the response is 200 with 50 items in vendor, then product, order and a `nextCursor`
+
+#### Scenario: Deprecated-only pair
+- **GIVEN** a pair whose only CPEs are deprecated
+- **WHEN** a client walks `listCpeVendorProducts`
+- **THEN** the pair is listed once
+
+#### Scenario: Pair in two feeds
+- **GIVEN** `nvd` and `vuls` both have CPEs for `golang`/`go`
+- **WHEN** a client walks `listCpeVendorProducts`
+- **THEN** `golang`/`go` is listed once
+
+### Requirement: List the CPEs of a pair
+`GET /v1/cpes/{vendor}/{product}` (`listCpes`, tag `cpe`) SHALL page, at most 50 at a time, the CPEs of enabled CPE feeds whose vendor and product equal the path values exactly. Each item is a `CpeEntry` with `uri` (CPE 2.2 URI), `formattedString` (CPE 2.3) and `deprecated`, sorted by `uri` in byte order, current before deprecated. A pair with no such CPE SHALL answer 200 with an empty page. (FR-006, ADR-005)
+
+#### Scenario: Known pair
+- **GIVEN** loaded CPEs for `golang`/`go`
+- **WHEN** a client calls `GET /v1/cpes/golang/go`
+- **THEN** the response is 200 with items in `uri` order
+- **AND** each item carries the CPE's 2.2 URI (starting `cpe:/a:golang:go`) as `uri`, its 2.3 string (such as `cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*`) as `formattedString`, and `deprecated`
+
+#### Scenario: Unknown pair
+- **WHEN** a client calls `GET /v1/cpes/nobody/nothing`
+- **THEN** the response is 200 with no items and no `nextCursor`
+
+#### Scenario: Wildcards are literal
+- **GIVEN** loaded CPEs for `linux`/`linux_kernel` and none for a product named `linux%`
+- **WHEN** a client calls `GET /v1/cpes/linux/linux%25`
+- **THEN** the response is 200 with no items
+
+#### Scenario: Current and deprecated
+- **GIVEN** one CPE that `nvd` marks deprecated and another enabled feed lists as current
+- **WHEN** a client lists its pair
+- **THEN** the CPE appears twice, `deprecated` false first, then true
+
+### Requirement: Search CPEs by title
+`GET /v1/cpes/search` (`searchCpes`, tag `cpe`) SHALL return a `CpeSearchResult` whose `matches` hold the CPEs of the enabled-feed titles most similar to `title` by Jaro similarity, at most `limit` items. Each `CpeMatch` has `title`, `score` (above 0, at most 1), `uri`, `formattedString` and `deprecated`. Matches SHALL be ordered by score descending, then title and then `uri` in byte order. The operation is not paged. (FR-006)
+
+#### Scenario: Exact title
+- **GIVEN** a loaded CPE titled `Go Programming Language amd64 go1.3rc1`
+- **WHEN** a client calls `GET /v1/cpes/search?title=Go%20Programming%20Language%20amd64%20go1.3rc1&limit=1`
+- **THEN** the response is 200 with one match carrying that title, score 1 and its CPE
+
+#### Scenario: Limit counts CPEs
+- **GIVEN** loaded titles each with one or more CPEs
+- **WHEN** a client calls `GET /v1/cpes/search?title=go&limit=3`
+- **THEN** `matches` holds at most 3 items, each title's CPEs together and in `uri` order
+
+#### Scenario: Ties ordered by title
+- **GIVEN** two titles with the same score for the query
+- **WHEN** a client searches
+- **THEN** the title that sorts first in byte order comes first, on every call
+
+#### Scenario: Nothing similar
+- **WHEN** a client searches for a title that shares no character with any loaded title
+- **THEN** the response is 200 with no matches
+
+### Requirement: Search input limits
+`searchCpes` SHALL require `title`, 1 to 256 characters long, and SHALL accept `limit` from 1 to 50, defaulting to 50. Any other value SHALL be rejected with 422 problem+json before anything is read. This is new behaviour. (FR-006)
+
+#### Scenario: Default limit
+- **WHEN** a client calls `GET /v1/cpes/search?title=go` with no `limit`
+- **THEN** at most 50 matches are returned
+
+#### Scenario: Missing or empty title
+- **WHEN** a client calls `GET /v1/cpes/search` with no `title`, or with `title=`
+- **THEN** the response is 422 problem+json
+
+#### Scenario: Title too long
+- **WHEN** a client calls `searchCpes` with a `title` of 257 characters
+- **THEN** the response is 422 problem+json
+
+#### Scenario: Limit out of range
+- **WHEN** a client calls `searchCpes` with `limit=0` or `limit=51`
+- **THEN** the response is 422 problem+json
+
+### Requirement: CPE lists page with cursors
+`listCpeVendorProducts` and `listCpes` SHALL take `limit` (1 to 50, default 50) and `cursor`, and SHALL follow the shared paging rules: an opaque `nextCursor` absent on the last page, 422 for a cursor the operation did not return, each item exactly once over a full walk, and the latest load reflected on the next request without restarting `serve`. (FR-006, ADR-005)
+
+#### Scenario: Cursor walk
+- **GIVEN** loaded CPEs
+- **WHEN** a client walks `listCpeVendorProducts`, and `listCpes` for a pair, at `limit=1` and at the default
+- **THEN** each walk returns every item exactly once, in order (TEST-012)
+
+#### Scenario: Limit above the page size
+- **WHEN** a client calls `GET /v1/cpes/vendor-products?limit=51`
+- **THEN** the response is 422 problem+json
+
+#### Scenario: Foreign cursor
+- **WHEN** a client passes a `nextCursor` from `listCveIds` to `listCpes`
+- **THEN** the response is 422 problem+json at `query.cursor`
+
+#### Scenario: New pair after a load
+- **GIVEN** `serve` has answered `GET /v1/cpes/vendor-products` once
+- **WHEN** an ingest adds CPEs for a new pair and a client walks the list again
+- **THEN** the walk includes the new pair
+
+### Requirement: Disabled CPE feeds look empty
+A CPE feed disabled in configuration SHALL contribute nothing to any CPE operation, even when its CPEs remain from an earlier load. The spec files SHALL be the same whichever CPE feeds are enabled. (BR-002)
+
+#### Scenario: Disabled feed with old rows
+- **GIVEN** `vuls` was loaded and is then disabled, and `nvd` has no CPE for `golang`/`go`
+- **WHEN** a client lists vendor/product pairs, lists `golang`/`go`, and searches for a `vuls` title
+- **THEN** no pair, entry or match comes from `vuls` (TEST-014)
+
+#### Scenario: All feeds disabled
+- **GIVEN** every CPE feed is disabled
+- **WHEN** a client calls any CPE operation
+- **THEN** the lists answer an empty page and search answers no matches
+
+#### Scenario: Contract unchanged
+- **WHEN** `vulnfeed spec` runs with `sources.cpe.vuls` false and `sources.cpe.jvn` true
+- **THEN** both spec files are identical to those written with the default configuration (TEST-014)
+
+### Requirement: CPE operations before the first load
+While no CPE feed has ever loaded into the `cpe` schema, `listCpeVendorProducts` and `listCpes` SHALL answer 200 with an empty page, and `searchCpes` 200 with no matches, never a 5xx. This is new behaviour. (BR-002, FR-011)
+
+#### Scenario: Never loaded
+- **GIVEN** a prepared database where `ingest cpe` has never run
+- **WHEN** a client calls `GET /v1/cpes/vendor-products`, `GET /v1/cpes/golang/go` and `GET /v1/cpes/search?title=go`
+- **THEN** each response is 200 with no items or matches
+- **AND** `GET /v1/sources` reports every enabled CPE feed as `never-loaded`
+
+### Requirement: CPE operations need the database
+While the database cannot be reached, the three CPE operations SHALL return 503 problem+json naming no host, role or password, and `serve` SHALL keep running. Once the database answers again, they SHALL answer normally without a restart. Any other read failure SHALL be a 500 problem+json that does not reveal its cause. This is new behaviour. (NFR-005, FR-006)
+
+#### Scenario: Database down
+- **GIVEN** `serve` is running and PostgreSQL is unreachable
+- **WHEN** a client calls `GET /v1/cpes/vendor-products`
+- **THEN** the response is 503 problem+json
+- **AND** its body contains no host name, role name or password
+
+#### Scenario: Database back
+- **GIVEN** a CPE request returned 503 because PostgreSQL was unreachable
+- **WHEN** PostgreSQL answers again and a client repeats the request
+- **THEN** the response is 200
+
+### Requirement: CPE responses use the service's own types
+CPE responses SHALL use only the service's own camelCase types, `CpeVendorProduct`, `CpeEntry`, `CpeMatch`, `CpeSearchResult`, `PageCpeVendorProduct` and `PageCpeEntry`, whose names are unique across the API, and SHALL expose no upstream database identifier or feed-internal field. (ADR-003, BR-001)
+
+#### Scenario: Golden mapping
+- **WHEN** fixed CPE rows are mapped to a page of pairs, a page of entries and a search result
+- **THEN** the JSON matches the golden files (TEST-008)
+
+#### Scenario: Upstream field change
+- **WHEN** the upstream CPE record gains or loses a field
+- **THEN** the field-coverage test fails until the field is mapped or omitted with a reason
