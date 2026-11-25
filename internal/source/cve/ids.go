@@ -128,7 +128,7 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 			return nil, nil
 		}
 		if err != nil {
-			return nil, s.readFailure(ctx, c.feed, err)
+			return nil, s.readFailure(ctx, c.feed+" CVE IDs", err)
 		}
 		// Only CVE IDs count. Upstream keeps this rule for EUVD aliases
 		// alone; the other feeds' columns hold CVE IDs only.
@@ -147,12 +147,13 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 
 // readFailure classifies a failed narrow read as Get does: an unreachable
 // database is ErrUnavailable (503); anything else is a read error (500).
-func (s *Store) readFailure(ctx context.Context, feed string, err error) error {
+// what names what was read, such as "nvd CVE IDs".
+func (s *Store) readFailure(ctx context.Context, what string, err error) error {
 	if isUnreachable(err) {
 		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
 		return ErrUnavailable
 	}
-	return fmt.Errorf("read the %s CVE IDs: %w", feed, err)
+	return fmt.Errorf("read the %s: %w", what, err)
 }
 
 // ListIDs returns, in numeric order, the IDs of every CVE an enabled feed

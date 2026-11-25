@@ -1,0 +1,175 @@
+package cve
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/knqyf263/go-cpe/common"
+	"github.com/knqyf263/go-cpe/naming"
+	"github.com/vulsio/go-cve-dictionary/models"
+	gormschema "gorm.io/gorm/schema"
+)
+
+// cpeRowKind is how upstream's CPE filter treats a feed's CPE rows at
+// v0.16.2 (speed-up-cpe-matching design D3).
+type cpeRowKind int
+
+const (
+	// verifiedRow: NVD, Fortinet, Palo Alto and Cisco. A matching row keeps
+	// the record, and any row hides the CVE's VulnCheck and JVN rows for
+	// the same part, vendor and product.
+	verifiedRow cpeRowKind = iota
+	// vulncheckRow: kept on a match when the CVE has no verified row.
+	vulncheckRow
+	// jvnRow: kept on the same part, vendor and product when the CVE has
+	// no verified row.
+	jvnRow
+)
+
+// cpeTable is one feed's CPE rows: a child table joined to its parent for
+// the CVE ID, and the query that reads the rows of one part, vendor and
+// product.
+type cpeTable struct {
+	feed  string
+	kind  cpeRowKind
+	query string
+}
+
+// cpeTables builds, from upstream's model types with GORM's default naming
+// (as idColumns does), the query for each CPE-bearing feed, verified feeds
+// first (speed-up-cpe-matching design D2). Each query returns the CVE ID
+// and the CpeBase columns upstream's match reads: the URI and the four
+// version bounds. NULL reads as "", upstream's zero value.
+var cpeTables = sync.OnceValues(func() ([]cpeTable, error) {
+	feeds := []struct {
+		feed   string
+		kind   cpeRowKind
+		parent any
+		child  any
+		fk     string
+	}{
+		{FeedNVD, verifiedRow, &models.Nvd{}, &models.NvdCpe{}, "NvdID"},
+		{FeedFortinet, verifiedRow, &models.Fortinet{}, &models.FortinetCpe{}, "FortinetID"},
+		{FeedPaloAlto, verifiedRow, &models.Paloalto{}, &models.PaloaltoProduct{}, "PaloaltoID"},
+		{FeedCisco, verifiedRow, &models.Cisco{}, &models.CiscoProduct{}, "CiscoID"},
+		{FeedVulnCheck, vulncheckRow, &models.Vulncheck{}, &models.VulncheckCpe{}, "VulncheckID"},
+		{FeedJVN, jvnRow, &models.Jvn{}, &models.JvnCpe{}, "JvnID"},
+	}
+	cache := &sync.Map{}
+	out := make([]cpeTable, 0, len(feeds))
+	for _, f := range feeds {
+		parent, err := gormschema.Parse(f.parent, cache, gormschema.NamingStrategy{})
+		if err != nil {
+			return nil, fmt.Errorf("name the %s table: %w", f.feed, err)
+		}
+		child, err := gormschema.Parse(f.child, cache, gormschema.NamingStrategy{})
+		if err != nil {
+			return nil, fmt.Errorf("name the %s CPE table: %w", f.feed, err)
+		}
+		// col names a field's column, qualified by the query's alias for
+		// its table: p for the parent, c for the child.
+		col := func(field string) (string, error) {
+			s, alias := child, "c."
+			if field == "CveID" || field == "ID" {
+				s, alias = parent, "p."
+			}
+			c := s.LookUpField(field)
+			if c == nil || c.DBName == "" {
+				return "", fmt.Errorf("upstream's %s model %s has no column for %s", f.feed, s.Name, field)
+			}
+			return alias + pgx.Identifier{c.DBName}.Sanitize(), nil
+		}
+		fields := []string{
+			"CveID", "URI", "VersionStartExcluding", "VersionStartIncluding", "VersionEndExcluding", "VersionEndIncluding",
+			f.fk, "ID", "Part", "Vendor", "Product",
+		}
+		cols := make([]string, len(fields))
+		for i, field := range fields {
+			if cols[i], err = col(field); err != nil {
+				return nil, err
+			}
+		}
+		selected := make([]string, 6)
+		for i, c := range cols[:6] {
+			selected[i] = "COALESCE(" + c + ", '')"
+		}
+		q := fmt.Sprintf("SELECT %s FROM %s c JOIN %s p ON %s = %s WHERE %s = $1 AND %s = $2 AND %s = $3",
+			strings.Join(selected, ", "),
+			pgx.Identifier{child.Table}.Sanitize(), pgx.Identifier{parent.Table}.Sanitize(),
+			cols[6], cols[7], cols[8], cols[9], cols[10])
+		out = append(out, cpeTable{feed: f.feed, kind: f.kind, query: q})
+	}
+	return out, nil
+})
+
+// eachCpeRow reads, as the read-only role, the CPE rows of every enabled
+// CPE-bearing feed with cpe's part, vendor and product, verified feeds
+// first, and calls fn with each row's kind, CVE ID and CpeBase. Rows are
+// streamed; fn must not retain row. Disabled feeds are never read. A
+// never-migrated schema (no feed has loaded) gives no rows and no error, as
+// in enabledIDs; upstream creates every table at once, so no rows were
+// given before. An unreachable database gives ErrUnavailable
+// (speed-up-cpe-matching design D2).
+func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowKind, cveID string, row *models.CpeBase)) error {
+	wfn, err := naming.UnbindURI(cpe)
+	if err != nil {
+		return fmt.Errorf("parse %s: %w", cpe, err)
+	}
+	part := wfn.GetString(common.AttributePart)
+	vendor := wfn.GetString(common.AttributeVendor)
+	product := wfn.GetString(common.AttributeProduct)
+
+	tables, err := cpeTables()
+	if err != nil {
+		return err
+	}
+	pool, err := s.readPool(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range tables {
+		if !s.enabled(t.feed) {
+			continue
+		}
+		rows, err := pool.Query(ctx, t.query, part, vendor, product)
+		if err == nil {
+			var cveID string
+			var row models.CpeBase
+			_, err = pgx.ForEachRow(rows, []any{
+				&cveID, &row.URI,
+				&row.VersionStartExcluding, &row.VersionStartIncluding,
+				&row.VersionEndExcluding, &row.VersionEndIncluding,
+			}, func() error {
+				fn(t.kind, cveID, &row)
+				return nil
+			})
+		}
+		if isUndefinedTable(err) {
+			return nil
+		}
+		if err != nil {
+			return s.readFailure(ctx, t.feed+" CPE rows", err)
+		}
+	}
+	return nil
+}
+
+// cpeRowIDs returns, in numeric order, the CVEs an enabled feed's CPE rows
+// list for cpe (speed-up-cpe-matching design D2, D3).
+func (s *Store) cpeRowIDs(ctx context.Context, cpe string) ([]string, error) {
+	seen := map[string]struct{}{}
+	if err := s.eachCpeRow(ctx, cpe, func(_ cpeRowKind, cveID string, _ *models.CpeBase) {
+		seen[cveID] = struct{}{}
+	}); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(seen))
+	for id := range seen {
+		out = append(out, id)
+	}
+	sortCveIDs(out)
+	return out, nil
+}
