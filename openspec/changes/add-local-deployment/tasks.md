@@ -16,7 +16,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 4. Preparation (spec `database-setup`, design D7)
 
-- [ ] 4.1 Integration tests first: `TestPrepareCreatesSchemas` (five schemas owned by the ingest role, nothing in `public`), `TestPrepareIdempotent`, `TestServeReadsTableCreatedAfter`, `TestServeReadsTableCreatedBefore`, `TestServeCannotWrite` (`CREATE TABLE` and `INSERT` on the serve connection are refused), `TestSourceSchemaIsolation` (an unqualified table through the `cpe` source DSN lands in `cpe` only). Verify they fail.
+- [x] 4.1 Integration tests first: `TestPrepareCreatesSchemas` (five schemas owned by the ingest role, nothing in `public`), `TestPrepareIdempotent`, `TestServeReadsTableCreatedAfter`, `TestServeReadsTableCreatedBefore`, `TestServeCannotWrite` (`CREATE TABLE` and `INSERT` on the serve connection are refused), `TestSourceSchemaIsolation` (an unqualified table through the `cpe` source DSN lands in `cpe` only). Verify they fail.
 - [ ] 4.2 Implement `db.Prepare` (one transaction as the ingest role: default privileges for the serve role, `CREATE SCHEMA IF NOT EXISTS` for `cve`, `cpe`, `oval`, `msrc`, `meta`, per-schema `USAGE` and `SELECT ON ALL TABLES` grants; the role name quoted with `pgx.Identifier{…}.Sanitize()`). Verify the 4.1 tests pass.
 - [ ] 4.3 Run `Prepare` in `ingest` after the source argument is accepted and before loading it. Tests first: `TestIngestPreparesBeforeSource` (a test-registered source and an unreachable ingest DSN: exit 1, the error names host and role, no password) and `TestIngestUnknownSourceSkipsDatabase` (an unknown source still exits 2 without connecting). Verify both pass.
 
