@@ -7,6 +7,11 @@ import (
 	"time"
 
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
+	"github.com/vulsio/go-cve-dictionary/fetcher/cisco"
+	"github.com/vulsio/go-cve-dictionary/fetcher/euvd"
+	"github.com/vulsio/go-cve-dictionary/fetcher/fortinet"
+	"github.com/vulsio/go-cve-dictionary/fetcher/paloalto"
+	"github.com/vulsio/go-cve-dictionary/fetcher/vulncheck"
 )
 
 // feedStep fetches one feed and inserts it through drv. Each step is
@@ -15,9 +20,59 @@ import (
 // step keeps the feed's earlier rows (BR-004).
 type feedStep func(drv cvedb.DB) error
 
-// feedSteps maps each feed to its step. Tests replace entries so that loads
-// need no network.
-var feedSteps = map[string]feedStep{}
+// feedSteps maps each feed to its step, as upstream's commands/fetch<feed>.go
+// runs it at v0.16.2 (design D3 table). A nil year list loads every year.
+// Tests replace entries so that loads need no network.
+var feedSteps = map[string]feedStep{
+	// GHCR vuls-data-db:vuls-data-raw-nvd-api-cve, downloaded inside the
+	// insert transaction.
+	FeedNVD: func(drv cvedb.DB) error { return drv.InsertNvd(nil) },
+	// GHCR vuls-data-db:vuls-data-raw-vulncheck-nist-nvd2.
+	FeedVulnCheck: func(drv cvedb.DB) error {
+		seq, err := vulncheck.FetchConvert(nil)
+		if err != nil {
+			return fmt.Errorf("fetch: %w", err)
+		}
+		return drv.InsertVulncheck(seq)
+	},
+	// GHCR vuls-data-db:vuls-data-raw-enisa-euvd-list.
+	FeedEUVD: func(drv cvedb.DB) error {
+		seq, err := euvd.FetchConvert(nil)
+		if err != nil {
+			return fmt.Errorf("fetch: %w", err)
+		}
+		return drv.InsertEuvd(seq)
+	},
+	// GHCR vuls-data-db:vuls-data-raw-cisco-json.
+	FeedCisco: func(drv cvedb.DB) error {
+		seq, err := cisco.FetchConvert()
+		if err != nil {
+			return fmt.Errorf("fetch: %w", err)
+		}
+		return drv.InsertCisco(seq)
+	},
+	// GHCR vuls-data-db:vuls-data-raw-paloalto-json.
+	FeedPaloAlto: func(drv cvedb.DB) error {
+		seq, err := paloalto.FetchConvert()
+		if err != nil {
+			return fmt.Errorf("fetch: %w", err)
+		}
+		return drv.InsertPaloalto(seq)
+	},
+	// GitHub archive CVEProject/cvelistV5, downloaded inside the insert
+	// transaction.
+	FeedMitre: func(drv cvedb.DB) error { return drv.InsertMitre(nil) },
+	// GitHub archive vulsio/vuls-data-raw-fortinet.
+	FeedFortinet: func(drv cvedb.DB) error {
+		advs, err := fortinet.FetchConvert()
+		if err != nil {
+			return fmt.Errorf("fetch: %w", err)
+		}
+		return drv.InsertFortinet(advs)
+	},
+	// jvndb.jvn.jp RSS, downloaded inside the insert transaction.
+	FeedJVN: func(drv cvedb.DB) error { return drv.InsertJvn(nil) },
+}
 
 // dialect is the upstream database type for PostgreSQL.
 const dialect = "postgres"
