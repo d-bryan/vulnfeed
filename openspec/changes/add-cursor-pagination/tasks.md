@@ -92,7 +92,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 9. Contract (D6)
 
-- [ ] 9.1 Regenerate `api/` with `go run ./cmd/vulnfeed spec`. Check that both files gain `listCveIds`, `listCvesByCpe` and `listCveAdvisories` (tag `cve`) and the schemas `PageString`, `PageCveDetail`, `PageAdvisoryCves` and `AdvisoryCves`, each with `additionalProperties: true`. Check that `info.version` stays `0.1.0` and nothing else changes. Verify: the `api-contract` tests and `git diff --stat api/` show only the additions; commit `api/`.
+- [x] 9.1 Regenerate `api/` with `go run ./cmd/vulnfeed spec`. Check that both files gain `listCveIds`, `listCvesByCpe` and `listCveAdvisories` (tag `cve`) and the schemas `PageString`, `PageCveDetail`, `PageAdvisoryCves` and `AdvisoryCves`, each with `additionalProperties: true`. Check that `info.version` stays `0.1.0` and nothing else changes. Verify: the `api-contract` tests and `git diff --stat api/` show only the additions; commit `api/`.
 
 ## 10. Cursor walk (TEST-012; spec `pagination`)
 

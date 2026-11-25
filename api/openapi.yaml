@@ -1,5 +1,24 @@
 components:
   schemas:
+    AdvisoryCves:
+      additionalProperties: true
+      properties:
+        advisoryId:
+          description: The advisory's ID, as its feed writes it.
+          examples:
+            - cisco-sa-asaftd-websrvs-dos-X8gNucD2
+          type: string
+        cveIds:
+          description: The CVEs the advisory covers, in numeric order.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - advisoryId
+        - cveIds
+      type: object
     CiscoRecord:
       additionalProperties: true
       properties:
@@ -949,6 +968,54 @@ components:
         - references
         - certs
       type: object
+    PageAdvisoryCves:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/AdvisoryCves"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageCveDetail:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/CveDetail"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageString:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
     PaloaltoRecord:
       additionalProperties: true
       properties:
@@ -1233,6 +1300,72 @@ paths:
       summary: Readiness
       tags:
         - meta
+  /v1/cves/advisories/{feed}:
+    get:
+      description: Pages the advisories of one advisory feed, ordered by advisory ID, each with the CVEs it covers. A feed disabled in configuration answers an empty page.
+      operationId: listCveAdvisories
+      parameters:
+        - description: "The advisory feed: euvd, fortinet, paloalto or cisco. Any other value is 404."
+          in: path
+          name: feed
+          required: true
+          schema:
+            description: "The advisory feed: euvd, fortinet, paloalto or cisco. Any other value is 404."
+            examples:
+              - cisco
+            type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageAdvisoryCves"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List a feed's advisory-to-CVE mappings
+      tags:
+        - cve
   /v1/cves/batch:
     post:
       description: Returns the known CVEs among 1 to 50 IDs, in the order the IDs were first given. Unknown IDs are left out; a repeated ID is answered once.
@@ -1269,6 +1402,123 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Service Unavailable
       summary: Get CVEs in a batch
+      tags:
+        - cve
+  /v1/cves/by-cpe:
+    get:
+      description: Pages the details of the CVEs matching a CPE, in the same order as listCveIds with that cpe. Each detail keeps only the records that match the CPE.
+      operationId: listCvesByCpe
+      parameters:
+        - description: A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version.
+          explode: false
+          in: query
+          name: cpe
+          required: true
+          schema:
+            description: A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version.
+            type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageCveDetail"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List CVEs matching a CPE
+      tags:
+        - cve
+  /v1/cves/ids:
+    get:
+      description: "Pages the IDs of every CVE that an enabled CVE feed has, or with cpe only those matching that CPE, in numeric order: by year, then by number. Follow nextCursor until it is absent to list them all."
+      operationId: listCveIds
+      parameters:
+        - description: "Optional: list only the CVEs matching this CPE. A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version."
+          explode: false
+          in: query
+          name: cpe
+          schema:
+            description: "Optional: list only the CVEs matching this CPE. A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version."
+            type: string
+        - description: Items per page, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Items per page, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageString"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List CVE IDs
       tags:
         - cve
   /v1/cves/{cveId}:
