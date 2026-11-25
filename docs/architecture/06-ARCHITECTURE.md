@@ -244,6 +244,8 @@ All three passwords are required; compose refuses to start without them (`deploy
   - Upstream content is parsed defensively.
   - No secrets are needed: all feeds are public.
   - Licences are bundled.
+  - The upstream fetchers run `git restore` on a `.git` directory unpacked from a GHCR artifact fetched by tag, never by digest. A tampered artifact could ship a `.git/config` that makes git run a command. The ingest image ignores system and global git configuration and forces `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the repository's own config ("Local deployment"); an e2e check proves the override. **Accepted residual risk:** a filter driver whose name the artifact chooses cannot be disabled from the environment. It would run in the one-shot ingest container, as non-root, with the ingest role's credentials. The owner accepted this on 2026-11-25, and it is carried into phase 4's `review-security-pass` (`add-cve-module` D15, security note).
+  - Only the ingest image carries `git` and a shell; the network-facing `serve` image has neither.
 - **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`. The upstreams log through log15's root logger, which every subcommand routes into the same JSON log: each line carries `logger: upstream`, the upstream key `err` becomes `error`, and log15 levels map onto the JSON log's levels (`add-ingest-framework` D6).
 
 ## Links to diagram sources and ADRs
