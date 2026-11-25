@@ -6,7 +6,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 
 ## 1. Re-run the evidence (D6)
 
-- [ ] 1.1 Check that ports 5432 and 8080 are free (`lsof -nP -iTCP:<port> -sTCP:LISTEN`), then run `make test-integration` and `make e2e` (project `vulnfeed-e2e`) on this branch's commit.
+- [x] 1.1 Check that ports 5432 and 8080 are free (`lsof -nP -iTCP:<port> -sTCP:LISTEN`), then run `make test-integration` and `make e2e` (project `vulnfeed-e2e`) on this branch's commit.
   - Verify: both exit 0, and the run names TEST-004 (role half), TEST-011 (framework half), TEST-016, and TEST-017 (part) and TEST-018 (`deploy/e2e.sh`) passing.
   - On any failure, stop: no test status in task 5.1 moves.
   - Record the commit and the date in the task 5.1 commit message.
