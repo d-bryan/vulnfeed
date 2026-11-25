@@ -58,6 +58,7 @@ Answered by the owner on 2026-11-25:
 |---|---|
 | D1 | **b**, rename the change to fit the pattern: it is now `sync-docs-catch-up` (branch and worktree too) |
 | D2 to D8 | the recommended option of each |
+| Status lines of `01-PROBLEM-STATEMENT.md` and `06-ARCHITECTURE.md` (found by task 8.1's sweep) | Mark the design approved, since implementation builds on it. Approval does not rule out change: a needed change goes through a superseding ADR or the owner's review, and the goal is not to stray from the architecture and its decisions. ADR Status lines are unchanged |
 
 ### D1. How this change is allowed to edit `docs/`
 

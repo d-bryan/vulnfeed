@@ -1,6 +1,6 @@
 # Problem Statement: vulnerability-feed
 
-Status: ready for design approval. Phase 0 spikes S1, S2 and S4 ran on 2026-11-24; see `09-VALIDATION-PLAN.md`. Date: 2026-11-24.
+Status: approved by the owner on 2026-11-25; implementation builds on this design. Approval does not rule out change: when building shows a part of the design or a decision must change, the change goes through a superseding ADR or the owner's review, never a silent departure from the architecture and its decisions. Phase 0 spikes S1, S2 and S4 ran on 2026-11-24; see `09-VALIDATION-PLAN.md`. Date: 2026-11-25.
 
 ## User-stated objective
 
