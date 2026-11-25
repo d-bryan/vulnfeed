@@ -215,3 +215,19 @@ type FortinetRecord struct {
 	LastModifiedDate *time.Time     `json:"lastModifiedDate,omitempty"`
 	AdvisoryURL      string         `json:"advisoryUrl,omitempty"`
 }
+
+// JvnRecord is one JVN iPedia (Japan Vulnerability Notes) entry for a CVE.
+type JvnRecord struct {
+	CveID            string         `json:"cveId"`
+	JvnID            string         `json:"jvnId" doc:"JVN iPedia ID, such as JVNDB-2024-000001."`
+	Title            string         `json:"title,omitempty"`
+	Summary          string         `json:"summary,omitempty"`
+	JvnLink          string         `json:"jvnLink,omitempty"`
+	Cvss2            *CveCvss2      `json:"cvss2,omitempty" doc:"The entry's CVSS v2 assessment, when it gives one."`
+	Cvss3            *CveCvss3      `json:"cvss3,omitempty" doc:"The entry's CVSS v3 assessment, when it gives one."`
+	Cpes             []CveCpe       `json:"cpes"`
+	References       []CveReference `json:"references"`
+	Certs            []CveCert      `json:"certs"`
+	PublishedDate    *time.Time     `json:"publishedDate,omitempty"`
+	LastModifiedDate *time.Time     `json:"lastModifiedDate,omitempty"`
+}

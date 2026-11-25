@@ -210,3 +210,25 @@ func mapFortinet(f models.Fortinet) FortinetRecord {
 		AdvisoryURL:      f.AdvisoryURL,
 	}
 }
+
+func mapJvn(j models.Jvn) JvnRecord {
+	var cvss2 *CveCvss2
+	if j.Cvss2.Cvss2 != (models.Cvss2{}) {
+		c := mapCvss2(j.Cvss2.Cvss2)
+		cvss2 = &c
+	}
+	var cvss3 *CveCvss3
+	if j.Cvss3.Cvss3 != (models.Cvss3{}) {
+		c := mapCvss3("", "", j.Cvss3.Cvss3)
+		cvss3 = &c
+	}
+	return JvnRecord{
+		CveID: j.CveID, JvnID: j.JvnID, Title: j.Title, Summary: j.Summary, JvnLink: j.JvnLink,
+		Cvss2: cvss2, Cvss3: cvss3,
+		Cpes:             mapAll(j.Cpes, func(c models.JvnCpe) CveCpe { return mapCpe(c.CpeBase) }),
+		References:       mapAll(j.References, func(r models.JvnReference) CveReference { return mapReference(r.Reference) }),
+		Certs:            mapAll(j.Certs, func(c models.JvnCert) CveCert { return mapCert(c.Cert) }),
+		PublishedDate:    timeOrNil(j.PublishedDate),
+		LastModifiedDate: timeOrNil(j.LastModifiedDate),
+	}
+}
