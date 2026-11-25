@@ -43,7 +43,7 @@ Spikes retire the unproven assumptions: S1, S2 and S4 in phase 0, and S3 in phas
 - That SUSE (checked on a March 2026 mirror only), SLES 12, and Fedora 44 and 45 load (S3).
 - Full-ingest time, disk and cache memory, including whether `batch-size` 25 is fast enough.
 - `search_path` through a connection pooler such as PgBouncer in transaction mode, or with the keyword DSN form (S1 and S4 used the URL form, direct to Postgres 18.7).
-- That the Java and Angular SDKs compile (S2 generated them but compiled only Go, TypeScript fetch and Python).
+- That the Java and Angular SDKs compile (S2 generated them but compiled only Go, TypeScript fetch and Python). TEST-007 settles it at the first push (phase 4).
 - Whether `golangci-lint` flags `//go:linkname` in the driver files.
 - Why vulsio disabled scheduled fetch CI (go-cve #529, goval #547).
 - delete-then-insert replacement in one transaction for go-cpe, goval and MSRC (confirmed for every go-cve feed).
