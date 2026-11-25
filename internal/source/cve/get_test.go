@@ -51,8 +51,10 @@ func (f *fakeDB) Get(id string) (*models.CveDetail, error) {
 
 // storeWith returns a store over db with the given feed switches.
 func storeWith(db cvedb.DB, feeds config.CVESource) *Store {
-	return newStore("unused", feeds, slog.New(slog.DiscardHandler), func(string) (cvedb.DB, error) { return db, nil })
+	return newStore("unused", feeds, slogDiscard(), func(string) (cvedb.DB, error) { return db, nil })
 }
+
+func slogDiscard() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 // Spec cve-source, "Disabled CVE feeds look empty": scenario "Disabled feed
 // with old rows" (design D6).

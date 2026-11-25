@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
@@ -122,6 +123,57 @@ func (s *Store) get(ctx context.Context, drv cvedb.DB, id string) (CveDetail, bo
 		return CveDetail{}, false, nil
 	}
 	return mapDetail(*d), true, nil
+}
+
+// batchConcurrency bounds the upstream reads one batch runs at once. Each
+// upstream Get issues about 60 queries in sequence, and GetMulti only loops
+// over Get, so a 50-ID batch read one by one would wait on about 3,000
+// round trips (design D7). Revisited with TEST-019's batch latency.
+const batchConcurrency = 8
+
+// Batch returns the known CVEs among ids, in the order each was first
+// given; unknown IDs are left out and repeats appear once (spec cve-source,
+// "Get CVEs in a batch"; design D7). Masking and the unknown rule are Get's.
+// A read error other than a never-migrated schema fails the whole batch.
+func (s *Store) Batch(ctx context.Context, ids []string) ([]CveDetail, error) {
+	drv, err := s.driver()
+	if err != nil {
+		return nil, err
+	}
+	var unique []string
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			unique = append(unique, id)
+		}
+	}
+
+	type result struct {
+		detail CveDetail
+		found  bool
+	}
+	results := make([]result, len(unique))
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(batchConcurrency)
+	for i, id := range unique {
+		g.Go(func() error {
+			d, found, err := s.get(gctx, drv, id)
+			results[i] = result{d, found}
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+
+	var out []CveDetail
+	for _, r := range results {
+		if r.found {
+			out = append(out, r.detail)
+		}
+	}
+	return out, nil
 }
 
 // mask drops the records of every feed disabled in the sources.cve snapshot
