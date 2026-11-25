@@ -165,6 +165,26 @@ For the `sync-docs-add-cursor-pagination` follow-up; this change leaves `docs/` 
 - `08-IMPLEMENTATION-ROADMAP.md`: the phase 1 gate's cursor-walk item done.
 - `CLAUDE.md` and `openspec/config.yaml` invariants: linknamed helpers beyond `newDB`; the narrow reads.
 
+**Added after apply (task 12.2)**, from what was built:
+- `adr/ADR-005-cursor-pagination.md`, validation:
+  - the `measurements.md` figures: about 148 MB in `serve` with every CVE list cached; about 2 s for the first request of the ID and EUVD lists; about 5 ms per candidate for a CPE list, so 114 s for `cpe:/o:linux:linux_kernel`;
+  - the earlier memory estimate (12.8 MB for the IDs) replaced by the measured about 48 MB;
+  - the "New risks: memory (size TBD)" line answered.
+- `ADR-001` / `06-ARCHITECTURE.md`:
+  - the method linkname `(*RDBDriver).getCveIDsByPartVendorProduct` works on this toolchain; it was UNVERIFIED in D4, and `TestCandidatesLinkname` now pins it;
+  - a CPE list build keeps one match flag per candidate, never the details, since the first version measured 5.2 GB.
+- `06-ARCHITECTURE.md` "Database setup" or the `cve` module notes: the narrow reads keep only `CVE-` values from every feed, not only EUVD as upstream's `GetCveIDs` does; non-CVE values cannot be listed or sorted. `gorm.io/gorm` (v1.25.7) and `github.com/knqyf263/go-cpe` (pinned pseudo-version) became direct dependencies at their existing versions.
+- `02-REQUIREMENTS.md` NFR-003: `serve`'s memory with the CVE caches (about 148 MB), next to the ingest figures.
+- `09-VALIDATION-PLAN.md`:
+  - TEST-012 passes: `TestCursorWalk` and `TestCursorAcrossReload` (`internal/source/cve/walk_integration_test.go`);
+  - TEST-014's list cases pass: `TestFeedIDReadsMaskDisabledFeeds`, `TestCpeListsOnFixtures`, `TestListAdvisoriesOnFixtures`;
+  - TEST-019's CVE cache figures;
+  - the "Database back" case for the list operations is shown at unit level (`TestOpenRetries`, `TestListsErrorsNotCached`), because a restarted test container changes port.
+- `CLAUDE.md` repo map:
+  - `internal/api` has `Paginate`, `Order` and the page queries (`page.go`);
+  - `internal/source/cve` has the list cache (`lists.go`), the narrow reads (`ids.go`), CPE matching (`cpe.go`), advisories (`advisories.go`), CVE order (`order.go`) and the list operations (`list_api.go`).
+- `10-OPEN-QUESTIONS.md`: the new Q below on large-CPE first-request latency, if the owner keeps it open.
+
 ### D10. Measurement for ADR-005's reversal trigger
 
 After a full default `ingest cve` on the `vulnfeed-local` stack (as in `add-cve-module` `measurements.md`), record the following in `measurements.md` in this change:
@@ -195,3 +215,4 @@ Additive: three new operations and four schemas; `api/` is regenerated. No datab
 - New, deferrable and additive later:
   - Expose upstream's per-record match method (exact, rough, vendor-product) in `listCvesByCpe`?
   - Accept CPE 2.3 formatted strings as `cpe`?
+- New, from task 11.1, for the owner: is a 114 s first request acceptable for the largest CPEs (`cpe:/o:linux:linux_kernel`, 22,230 CVEs)? Later requests take about 1 ms, until the next load. ADR-005's reversal trigger is not met on memory, and the docs set no latency target. If it is not acceptable, the options for a later change are a higher CPE concurrency, warming chosen CPEs after an ingest, or keyset SQL for CPE matching (`measurements.md`).
