@@ -8,7 +8,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 1. Upstream dependency and version (design D2)
 
-- [ ] 1.1 Test first: `TestUpstreamVersion` in `internal/source/cpe` asserts the version read from build info equals the `github.com/vulsio/go-cpe-dictionary` requirement in `go.mod` (`v0.10.0`, CON-003), and `TestUpstreamVersionUnknown` asserts `unknown` without the entry. Add the dependency (`go get github.com/vulsio/go-cpe-dictionary@v0.10.0`, then `go mod tidy`) and `version.go`. Verify:
+- [x] 1.1 Test first: `TestUpstreamVersion` in `internal/source/cpe` asserts the version read from build info equals the `github.com/vulsio/go-cpe-dictionary` requirement in `go.mod` (`v0.10.0`, CON-003), and `TestUpstreamVersionUnknown` asserts `unknown` without the entry. Add the dependency (`go get github.com/vulsio/go-cpe-dictionary@v0.10.0`, then `go mod tidy`) and `version.go`. Verify:
   - the tests pass;
   - `go list -m github.com/vulsio/go-cpe-dictionary oras.land/oras-go/v2 github.com/cheggaaa/pb/v3 github.com/klauspost/compress` prints v0.10.0, v2.7.0, v3.3.0 and v1.20.4 (record any difference in the commit message);
   - lint passes, so depguard and `internal/archtest` (TEST-010) accept the new package.
