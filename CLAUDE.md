@@ -14,7 +14,7 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the same design |
 | `openspec/` | OpenSpec root: `config.yaml`, `specs/`, `changes/` |
 | `.claude/skills/spike/` | `/spike <id>`; user-invoked only (`disable-model-invocation`) |
-| `.claude/settings.json` | PostToolUse hooks: `golangci-lint fmt` on every `.go` Write/Edit; `.claude/hooks/docs-sync-after-archive.sh` after every Bash `git commit` |
+| `.claude/settings.json` | `permissions.deny` for `git push`, `git tag`, `gh pr create`, `gh release`. Hooks, all scripts in `.claude/hooks/` (shared helpers in `lib.sh`, bash 3.2): **SessionStart** `session-start.sh` (exports the testcontainers variables, prints branch, changes in flight, locked worktrees); **PreToolUse** `protected-paths.sh` (Write/Edit: generated `api/` spec, frozen snapshot, `machine-readable/`, `docs/architecture/` off a `sync-docs-*` branch), `bash-guard.sh` (the earlier project's compose project and volumes, pruning, other projects' containers, removing `hardening-proposals`, shell writes to protected paths), `port-check.sh` (publish port before `compose up`); **PostToolUse** `go-fmt.sh` (pinned `golangci-lint fmt`, this project only), `pin-check.sh` (digests, action SHAs, no `latest`), `openspec-validate.sh` (strict validation once a change's planning is complete), `docs-sync-after-archive.sh` (after an archive commit). Tests: `make hooks-test` (`.claude/hooks/test/run.sh`) |
 | `.golangci.yml` | Linters and formatters, including depguard module boundaries and the forbidigo ban on global viper |
 | `go.mod`, `tools/go.mod` | Module `github.com/d-bryan/vulnfeed`; golangci-lint pinned as the only tool |
 | `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`; `modules.go` wires source modules into `internal/api` and `internal/ingest` (`newSources`); `upstreamlog.go` routes upstream log15 lines into the JSON logger |
@@ -54,11 +54,12 @@ openspec list --json                    # changes in flight
 openspec list --specs                   # durable capabilities
 openspec status --change <name> --json  # artifact state of one change
 openspec validate --all --strict        # before any PR
-make check                              # lint, test, spec; same as CI
+make check                              # lint, test, hooks-test, spec; same as CI
+make hooks-test                         # table tests for the Claude Code hooks in .claude/hooks
 make test-integration                   # adds the PostgreSQL tests (testcontainers; finds the Podman socket itself)
 make e2e                                # compose up, TEST-018 checks, down -v (project vulnfeed-e2e)
 go tool -modfile=tools/go.mod golangci-lint run   # lint with the pinned version
-golangci-lint fmt <file>                # gofumpt + goimports, not gofmt; the hook runs it on .go edits
+go tool -modfile=tools/go.mod golangci-lint fmt <file>   # gofumpt + goimports, not gofmt; the go-fmt hook runs it on .go edits
 go run ./cmd/vulnfeed spec              # regenerate api/; commit the result
 ```
 
@@ -95,6 +96,8 @@ The container engine is Podman on macOS, so use `podman compose` where the desig
 ```sh
 export DOCKER_HOST="unix://$(podman machine inspect "$(podman machine list --format '{{.Name}}' | head -n1 | tr -d '*')" --format '{{.ConnectionInfo.PodmanSocket.Path}}')" TESTCONTAINERS_RYUK_DISABLED=true
 ```
+
+The `SessionStart` hook exports both for the session's shell when `DOCKER_HOST` is unset, so this is only needed outside Claude Code.
 
 Never stop other projects' containers. Check that ports 5432 and 8080 are free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). The compose project name `vulnfeed` and its volumes (`vulnfeed_pgdata`, `vulnfeed_vfwork`) belong to the earlier vulnerability-feed project; this repo uses `vulnfeed-local` and `vulnfeed-e2e`, and never touches those volumes.
 
