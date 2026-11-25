@@ -63,7 +63,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
   - the repo map row for `internal/source/cve/` adds `cpe_rows.go`.
 
   Check: `grep -n candidates CLAUDE.md` is empty.
-- [ ] 4.2 `openspec/config.yaml`: the same invariant in `context`. Check: `grep -n candidates openspec/config.yaml` is empty, and `openspec validate --all --strict` passes.
+- [x] 4.2 `openspec/config.yaml`: the same invariant in `context`. Check: `grep -n candidates openspec/config.yaml` is empty, and `openspec validate --all --strict` passes.
 
 ## 5. Final checks
 
