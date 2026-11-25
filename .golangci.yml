@@ -83,6 +83,16 @@ linters:
               desc: upstream structs never leave their module (ADR-003)
             - pkg: gorm.io/
               desc: upstream structs never leave their module (ADR-003)
+        shared:
+          list-mode: lax
+          files:
+            - "**/internal/ingest/**"
+            - "**/internal/status/**"
+          deny:
+            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+              desc: ingest and status import no module; cmd/vulnfeed hands sources to them (add-ingest-framework design D12)
+            - pkg: github.com/vulsio/
+              desc: upstream code stays inside its module (ADR-001, ADR-003)
     forbidigo:
       # The pinned upstreams read the global viper instance, and only ingest
       # may set it (CLAUDE.md invariant). Our own configuration uses a private

@@ -20,7 +20,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 2. Package boundaries (design D12)
 
-- [ ] 2.1 Add depguard rules: `internal/ingest` and `internal/status` deny `internal/source/`. Extend `internal/archtest` (TEST-010) with the same rule and a fixture that proves it catches a violation. Verify `go test ./internal/archtest/...` and lint pass.
+- [x] 2.1 Add depguard rules: `internal/ingest` and `internal/status` deny `internal/source/`. Extend `internal/archtest` (TEST-010) with the same rule and a fixture that proves it catches a violation. Verify `go test ./internal/archtest/...` and lint pass.
 
 ## 3. Status table (spec `database-setup`, design D4)
 

@@ -2,8 +2,8 @@
 // add-service-foundation design D11):
 //
 //   - internal/source/<a> never imports internal/source/<b> for another b;
-//   - internal/api imports no source module, because cmd/vulnfeed wires the
-//     modules into internal/api.New.
+//   - internal/api, internal/ingest and internal/status import no source
+//     module, because cmd/vulnfeed wires the modules into them.
 //
 // depguard in .golangci.yml reports the same rules in the editor.
 package archtest
@@ -23,8 +23,12 @@ import (
 // Module is this repository's module path.
 const Module = "github.com/d-bryan/vulnfeed"
 
-// Check parses every non-test Go file under root/internal/source and
-// root/internal/api and returns one line per violation, sorted.
+// SharedPackages are the directories that serve every module and so import
+// none of them.
+var SharedPackages = []string{"internal/api", "internal/ingest", "internal/status"}
+
+// Check parses every non-test Go file under root/internal/source and each of
+// SharedPackages and returns one line per violation, sorted.
 func Check(root, module string) ([]string, error) {
 	sourcePrefix := module + "/internal/source/"
 	var violations []string
@@ -85,15 +89,19 @@ func Check(root, module string) ([]string, error) {
 		return nil, err
 	}
 
-	// internal/api imports no source module.
-	err = visit("internal/api", func(_, imp string) string {
-		if strings.HasPrefix(imp, sourcePrefix) {
-			return "internal/api imports no source module"
+	// The shared packages import no source module: cmd/vulnfeed hands each
+	// module to them (add-ingest-framework design D12).
+	for _, dir := range SharedPackages {
+		why := dir + " imports no source module"
+		err = visit(dir, func(_, imp string) string {
+			if strings.HasPrefix(imp, sourcePrefix) {
+				return why
+			}
+			return ""
+		})
+		if err != nil {
+			return nil, err
 		}
-		return ""
-	})
-	if err != nil {
-		return nil, err
 	}
 
 	sort.Strings(violations)
