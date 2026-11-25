@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/inconshreveable/log15"
-	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
 )
 
@@ -19,17 +18,6 @@ func TestNewDBName(t *testing.T) {
 	}
 	if drv == nil || drv.Name() != "postgres" {
 		t.Fatalf("newDB(%q) = %v, want a driver named postgres", dialect, drv)
-	}
-}
-
-// add-cursor-pagination design D4: upstream's unexported candidate query,
-// (*RDBDriver).getCveIDsByPartVendorProduct, pulled in by linkname. It
-// parses the URI before it touches the connection, so a malformed URI
-// fails on a driver that was never opened.
-func TestCandidatesLinkname(t *testing.T) {
-	ids, err := candidates(&cvedb.RDBDriver{}, "not-a-cpe")
-	if err == nil {
-		t.Fatalf("candidates(not-a-cpe) = %v, want upstream's unbind error", ids)
 	}
 }
 

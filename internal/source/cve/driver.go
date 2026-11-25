@@ -21,18 +21,6 @@ import (
 //go:linkname newDB github.com/vulsio/go-cve-dictionary/db.newDB
 func newDB(dbType string) (cvedb.DB, error)
 
-// candidates is go-cve-dictionary's unexported candidate query for a CPE,
-// the method (*RDBDriver).getCveIDsByPartVendorProduct at v0.16.2: the IDs
-// of the CVEs whose NVD, VulnCheck, JVN, Fortinet, Palo Alto or Cisco
-// records name the CPE's part, vendor and product, with no version check.
-// Upstream's GetByCpeURI and GetCveIDsByCpeURI then read each candidate one
-// after another; the cve module reads them concurrently instead
-// (add-cursor-pagination design D4). A method's linkname takes the receiver
-// as the first argument. TestCandidatesLinkname pins it.
-//
-//go:linkname candidates github.com/vulsio/go-cve-dictionary/db.(*RDBDriver).getCveIDsByPartVendorProduct
-func candidates(r *cvedb.RDBDriver, uri string) ([]string, error)
-
 // filterByCpe is go-cve-dictionary's unexported filterCveDetailByCpeURI at
 // v0.16.2: it keeps, per feed, only the records of d that match the CPE by
 // part, vendor, product and version, as upstream's GetByCpeURI does (design
