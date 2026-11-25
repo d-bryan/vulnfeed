@@ -164,3 +164,18 @@ type EuvdRecord struct {
 	Epss             float64        `json:"epss" doc:"EPSS score as EUVD states it."`
 	ExploitedSince   *time.Time     `json:"exploitedSince,omitempty"`
 }
+
+// CiscoRecord is one Cisco security advisory's entry for a CVE.
+type CiscoRecord struct {
+	AdvisoryID     string         `json:"advisoryId"`
+	CveID          string         `json:"cveId"`
+	Title          string         `json:"title,omitempty"`
+	Summary        string         `json:"summary,omitempty"`
+	Sir            string         `json:"sir,omitempty" doc:"Cisco's Security Impact Rating."`
+	BugIDs         []string       `json:"bugIds" doc:"Cisco bug IDs."`
+	CweIDs         []string       `json:"cweIds" doc:"CWE IDs, such as CWE-79."`
+	Affected       []CveCpe       `json:"affected"`
+	References     []CveReference `json:"references"`
+	FirstPublished *time.Time     `json:"firstPublished,omitempty"`
+	LastUpdated    *time.Time     `json:"lastUpdated,omitempty"`
+}

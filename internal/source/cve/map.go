@@ -159,3 +159,15 @@ func mapEuvd(e models.Euvd) EuvdRecord {
 		ExploitedSince: timePtr(e.ExploitedSince),
 	}
 }
+
+func mapCisco(c models.Cisco) CiscoRecord {
+	return CiscoRecord{
+		AdvisoryID: c.AdvisoryID, CveID: c.CveID, Title: c.Title, Summary: c.Summary, Sir: c.SIR,
+		BugIDs:         mapAll(c.BugIDs, func(b models.CiscoBugID) string { return b.BugID }),
+		CweIDs:         mapAll(c.CweIDs, func(w models.CiscoCweID) string { return w.CweID }),
+		Affected:       mapAll(c.Affected, func(p models.CiscoProduct) CveCpe { return mapCpe(p.CpeBase) }),
+		References:     mapAll(c.References, func(r models.CiscoReference) CveReference { return mapReference(r.Reference) }),
+		FirstPublished: timeOrNil(c.FirstPublished),
+		LastUpdated:    timeOrNil(c.LastUpdated),
+	}
+}
