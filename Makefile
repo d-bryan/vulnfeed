@@ -12,36 +12,35 @@ INTEGRATION_ENV := DOCKER_HOST=unix://$(PODMAN_SOCKET) TESTCONTAINERS_RYUK_DISAB
 endif
 endif
 
+.DEFAULT_GOAL := help
 .PHONY: build test test-integration lint spec check image e2e
 
-## build: compile the single binary to bin/vulnfeed (NFR-004)
-build:
+help: ## Display available targets in alphabetical order
+	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
+	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
+
+build: ## build: compile the single binary to bin/vulnfeed (NFR-004)
 	go build -o bin/vulnfeed ./cmd/vulnfeed
 
-## test: run every unit test with the race detector
-test:
+test: ## test: run every unit test with the race detector
 	go test -race ./...
 
-## test-integration: unit and integration tests against PostgreSQL (testcontainers)
-test-integration:
+test-integration: ## test-integration: unit and integration tests against PostgreSQL (testcontainers)
+	$(INTEGRATION_ENV) go test -race -tags integration ./...
 	$(INTEGRATION_ENV) go test -race -tags integration ./...
 
-## lint: golangci-lint at the version pinned in tools/go.mod
-lint:
+lint: ## lint: golangci-lint at the version pinned in tools/go.mod
 	$(GOLANGCI_LINT) run
 
-## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
-spec:
+spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 	go run ./cmd/vulnfeed spec
 
 ## check: lint, test, and fail if the committed spec is stale (TEST-005)
 check: lint test spec
 	git diff --exit-code api/
 
-## image: build the container image the compose file uses
-image:
+image: ## image: build the container image the compose file uses
 	podman build -t localhost/vulnfeed:local -f Dockerfile .
 
-## e2e: bring the compose deployment up and check it (TEST-018)
-e2e:
+e2e: ## e2e: bring the compose deployment up and check it (TEST-018)
 	deploy/e2e.sh
