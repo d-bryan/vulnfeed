@@ -156,6 +156,33 @@ func TestSpecIgnoresCveConfig(t *testing.T) {
 	}
 }
 
+// Spec cpe-source, "Disabled CPE feeds look empty": scenario "Contract
+// unchanged" (TEST-014). The CPE switches change neither spec file, and
+// both carry the CPE operations.
+func TestSpecIgnoresCpeConfig(t *testing.T) {
+	plain := t.TempDir()
+	if code, _, stderr := runCLI(t, "spec", "--out", plain); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	t.Setenv("VULNFEED_SOURCES_CPE_VULS", "false")
+	t.Setenv("VULNFEED_SOURCES_CPE_JVN", "true")
+	configured := t.TempDir()
+	if code, _, stderr := runCLI(t, "spec", "--out", configured); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	for _, f := range specFiles {
+		got := readFile(t, filepath.Join(configured, f))
+		if !bytes.Equal(readFile(t, filepath.Join(plain, f)), got) {
+			t.Errorf("%s differs when the CPE feeds change", f)
+		}
+		for _, op := range []string{"listCpeVendorProducts", "listCpes", "searchCpes"} {
+			if !bytes.Contains(got, []byte(op)) {
+				t.Errorf("%s has no %s operation", f, op)
+			}
+		}
+	}
+}
+
 // Spec api-contract, "Served spec equals the committed spec".
 func TestServedSpecEqualsWritten(t *testing.T) {
 	out := t.TempDir()

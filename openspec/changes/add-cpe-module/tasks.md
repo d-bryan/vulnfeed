@@ -112,7 +112,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - every operation has its explicit `OperationID` and the tag `cpe`.
 
   Add `api.go` (`Register(Reader, *slog.Logger) api.Module`) with `api.IDPageQuery` for the lists, and `minLength:"1"`, `maxLength:"256"`, `required:"true"` and the `limit` bounds for search. Verify the tests pass.
-- [ ] 10.2 Tests first in `cmd/vulnfeed`: `TestSpecIgnoresCpeConfig` (TEST-014): `spec` output is byte-identical with `sources.cpe.vuls=false` and `sources.cpe.jvn=true`. Add `moduleDeps.CPE`, `cpe.Register` in `modules`, and the CPE store in `serve` (built from the snapshot, opened by nothing at startup, closed by `newServeHandler`). Verify `go test ./cmd/vulnfeed/...` passes.
+- [x] 10.2 Tests first in `cmd/vulnfeed`: `TestSpecIgnoresCpeConfig` (TEST-014): `spec` output is byte-identical with `sources.cpe.vuls=false` and `sources.cpe.jvn=true`. Add `moduleDeps.CPE`, `cpe.Register` in `modules`, and the CPE store in `serve` (built from the snapshot, opened by nothing at startup, closed by `newServeHandler`). Verify `go test ./cmd/vulnfeed/...` passes.
 - [ ] 10.3 Regenerate the contract with `make spec`, then inspect `api/openapi-3.0.yaml`: three operations under the tag `cpe`; `CpeVendorProduct`, `CpeEntry`, `CpeMatch`, `CpeSearchResult`, `PageCpeVendorProduct` and `PageCpeEntry` present and unique; `additionalProperties: true` on each; arrays nullable; `info.version` still `0.1.0`. Commit `api/`. Verify `make check` passes (spec diff clean).
 
 ## 11. Integration through the binary (spec `cpe-source` end to end)

@@ -33,6 +33,8 @@ type moduleDeps struct {
 	Sources status.Endpoint
 	// CVE answers the cve operations: the store over the cve schema.
 	CVE cve.Reader
+	// CPE answers the cpe operations: the store over the cpe schema.
+	CPE cpe.Reader
 	// Logger receives the modules' own log lines; nil discards them.
 	Logger *slog.Logger
 }
@@ -50,6 +52,7 @@ func modules(d moduleDeps) []api.Module {
 		api.Readiness(d.Ready),
 		status.Register(d.Sources),
 		cve.Register(d.CVE, logger),
+		cpe.Register(d.CPE, logger),
 	}
 }
 

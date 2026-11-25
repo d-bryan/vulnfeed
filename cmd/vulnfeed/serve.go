@@ -18,6 +18,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
+	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 	"github.com/d-bryan/vulnfeed/internal/source/cve"
 )
 
@@ -72,7 +73,8 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 // /readyz reports 503 until it answers. The CVE store opens upstream's
 // driver on the first CVE request, for the same reason (add-cve-module
 // design D4); it reads the sources.cve switches as they are now (design
-// D6). The returned func closes both.
+// D6). The CPE store does the same for the cpe schema and sources.cpe
+// (add-cpe-module design D12). The returned func closes all three.
 func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
 	poolCfg, err := pgxpool.ParseConfig(cfg.Database.ServeDSN)
 	if err != nil {
@@ -82,18 +84,27 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 	if err != nil {
 		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
 	}
+	cpeStore, err := cpe.NewStore(cfg.Database.ServeDSN, cfg.Sources.CPE, logger)
+	if err != nil {
+		cveStore.Close()
+		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
+		cveStore.Close()
+		cpeStore.Close()
 		return nil, nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(cfg.Database.ServeDSN), err)
 	}
 	closeAll := func() {
 		cveStore.Close()
+		cpeStore.Close()
 		pool.Close()
 	}
 	a, err := api.New(modules(moduleDeps{
 		Ready:   pool,
 		Sources: statusEndpoint(cfg, pool),
 		CVE:     cveStore,
+		CPE:     cpeStore,
 		Logger:  logger,
 	})...)
 	if err != nil {
