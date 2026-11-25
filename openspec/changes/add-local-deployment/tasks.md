@@ -8,7 +8,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 2. Connection helpers (spec `database-setup`)
 
-- [ ] 2.1 Tests first in `internal/db`: `TestSourceDSN` (URL and keyword forms gain `search_path=<schema>` and keep every other parameter; an unknown schema name is rejected) and `TestDescribeHidesPassword` (host, port, database and user, never the password). Implement `SourceDSN` and `Describe`; verify both pass.
+- [x] 2.1 Tests first in `internal/db`: `TestSourceDSN` (URL and keyword forms gain `search_path=<schema>` and keep every other parameter; an unknown schema name is rejected) and `TestDescribeHidesPassword` (host, port, database and user, never the password). Implement `SourceDSN` and `Describe`; verify both pass.
 
 ## 3. Role setup script (specs `local-deployment`, `database-setup`)
 
