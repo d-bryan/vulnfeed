@@ -7,7 +7,7 @@ Ranked by importance. Contract stability comes first because every spec change r
 | NFR-001 | Contract stability | An automated bump moves go-cpe-dictionary to a release with a breaking model change | CI on a bump PR | Mapper golden tests or the spec diff fail; no SDK regenerates until a human changes a DTO on purpose | Zero unintended diffs in `api/` across bump PRs | proposed |
 | NFR-002 | SDK generability | A PR adds an endpoint | CI | `openapi-3.0.yaml` regenerates; five SDKs generate and compile; the PR is blocked on any failure | 5 of 5 SDKs compile | proposed |
 | NFR-006 | Resilience to missing data | Red Hat stops publishing the RHEL 8 file | `ingest oval` on a laptop | Other releases load; RHEL 8 keeps its old rows and is marked `unavailable`; the run exits with the partial-success code | Row counts for RHEL 8 unchanged; status correct | proposed |
-| NFR-003, NFR-004 | Local operability | A new user clones the repo | Docker available | `docker compose up` then `ingest all` gives a working API with no manual DB setup | Time to first query and disk: TBD (not invented) | unknown |
+| NFR-003, NFR-004 | Local operability | A new user clones the repo | Docker available | `docker compose up` then `ingest all` gives a working API with no manual DB setup | Full-ingest time, disk and peak ingest memory. CVE (2026-11-25, TEST-019): about 21 min, about 7.1 GiB, 6.3 GiB peak. CPE and OVAL: TBD (not invented) | partly measured (CVE) |
 | NFR-005 | Secure default | User starts `serve` on a laptop on public Wi-Fi | No auth (MVP), default configuration | The API binds 127.0.0.1 (the configurable default) and is unreachable from other hosts | Connection from another host refused | proposed |
 | CON-005 | Upstream evolvability | goval-dictionary adds Ubuntu 26.04 | Bump PR | Support needs a version bump plus one config line; no code change | Lines of Go changed: 0 | proposed |
 | NFR-007 | Observability | One feed fails during ingest | Laptop | The log line names source, feed, release, URL and error | User can tell a vendor outage from a bug without reading code | proposed |
@@ -15,12 +15,11 @@ Ranked by importance. Contract stability comes first because every spec change r
 
 ## Explicitly unknown metrics
 
-- Full-ingest wall time and disk per source (NFR-003).
-- In-memory size of the largest cached sorted set, all CVE IDs (ADR-005).
+- Full-ingest wall time, disk and peak memory for CPE and OVAL (NFR-003). CVE is measured: see NFR-003 above and `add-cve-module` `measurements.md`.
+- In-memory size of the largest cached sorted set, all CVE IDs (ADR-005). Estimate only, from counts: 432,456 IDs before MITRE, 5.9 MB of ID bytes, about 13 MB as a sorted `[]string`. It is measured when `add-cursor-pagination` builds the cache.
 - First-page latency on a laptop.
-- Stale threshold default (NFR-008).
 
-None of these is estimated here. They are measured in phases 1 and 2.
+Nothing here is estimated except where it says so. The rest is measured in phases 1 and 2. The stale threshold default is no longer unknown: 168h (Q-001).
 
 ## Proposed experiments
 
