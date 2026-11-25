@@ -11,7 +11,7 @@ Each task edits one file and is committed as `sync-docs-defer-ci-gates: <step>`.
 
 ## 2. Roadmap diagram (D2)
 
-- [ ] 2.1 `diagrams/roadmap.mmd`: G1 reads "S1, S2, S4 pass or fallbacks chosen; both spec files generated"; G2 reads "full ingest measured; cursor-walk test passes"; P4 adds "first CI run: spec diff, breaking-change diff, SDK compile, additive fields". Verify: `grep -n "CI" docs/architecture/diagrams/roadmap.mmd` matches P0's "CI spec diff" (the job exists) and P4 only, and the node and edge lines are unchanged.
+- [x] 2.1 `diagrams/roadmap.mmd`: G1 reads "S1, S2, S4 pass or fallbacks chosen; both spec files generated"; G2 reads "full ingest measured; cursor-walk test passes"; P4 adds "first CI run: spec diff, breaking-change diff, SDK compile, additive fields". Verify: `grep -n "CI" docs/architecture/diagrams/roadmap.mmd` matches P0's "CI spec diff" (the job exists) and P4 only, and the node and edge lines are unchanged.
 
 ## 3. Validation plan (D4)
 
