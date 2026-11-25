@@ -28,7 +28,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 6. Container image (spec `local-deployment`, design D9)
 
-- [ ] 6.1 Add the multi-stage `Dockerfile` (`golang:1.27.4-trixie` and `distroless/static-debian13:nonroot`, both by digest; `CGO_ENABLED=0`, `-trimpath`; entry point `vulnfeed`, default command `serve`) and `.dockerignore`. Verify `podman build` succeeds, `podman image inspect` shows user `nonroot` (65532), and running the image with `--help` lists the three subcommands.
+- [x] 6.1 Add the multi-stage `Dockerfile` (`golang:1.27.4-trixie` and `distroless/static-debian13:nonroot`, both by digest; `CGO_ENABLED=0`, `-trimpath`; entry point `vulnfeed`, default command `serve`) and `.dockerignore`. Verify `podman build` succeeds, `podman image inspect` shows user `nonroot` (65532), and running the image with `--help` lists the three subcommands.
 
 ## 7. Compose (spec `local-deployment`, designs D5 and D6)
 
