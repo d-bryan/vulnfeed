@@ -27,7 +27,6 @@ test: ## test: run every unit test with the race detector
 
 test-integration: ## test-integration: unit and integration tests against PostgreSQL (testcontainers)
 	$(INTEGRATION_ENV) go test -race -tags integration ./...
-	$(INTEGRATION_ENV) go test -race -tags integration ./...
 
 lint: ## lint: golangci-lint at the version pinned in tools/go.mod
 	$(GOLANGCI_LINT) run
