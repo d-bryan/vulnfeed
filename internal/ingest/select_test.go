@@ -19,6 +19,7 @@ func (s stubSource) Schema() string                           { return s.schema 
 func (s stubSource) Items() []Item                            { return s.items }
 func (s stubSource) StaleAfter() time.Duration                { return 0 }
 func (s stubSource) UpstreamVersion() string                  { return "test" }
+func (s stubSource) ApplyUpstreamSettings()                   {}
 func (s stubSource) Load(context.Context, string, Item) error { return nil }
 
 var feeds = stubSource{name: "s", schema: "cve", items: []Item{

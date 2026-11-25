@@ -120,6 +120,36 @@ func TestIngestSelectedFeedOnly(t *testing.T) {
 	}
 }
 
+// Spec ingest-runs, "Source upstream settings are set by ingest only": each
+// planned source's own settings are applied once, before its first item
+// loads, with a single source and with all (add-cve-module design D2).
+func TestIngestAppliesSourceSettings(t *testing.T) {
+	ingestDB(t)
+	t.Run("one source", func(t *testing.T) {
+		f := ingesttest.New("fake", ingesttest.Feeds("a", "b"))
+		withSources(t, f)
+		if code, _, stderr := runCLI(t, "ingest", "fake"); code != 0 {
+			t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+		}
+		if f.Applied() != 1 || f.LoadsBeforeApply() != 0 {
+			t.Errorf("applied %d times, %d loads before it; want once, before any load", f.Applied(), f.LoadsBeforeApply())
+		}
+	})
+	t.Run("all", func(t *testing.T) {
+		s := ingesttest.New("s", ingesttest.Feeds("a"))
+		u := ingesttest.New("u", ingesttest.Feeds("a"))
+		withSources(t, s, u)
+		if code, _, stderr := runCLI(t, "ingest", "all"); code != 0 {
+			t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+		}
+		for _, f := range []*ingesttest.Fake{s, u} {
+			if f.Applied() != 1 || f.LoadsBeforeApply() != 0 {
+				t.Errorf("%s: applied %d times, %d loads before it; want once, before any load", f.Name(), f.Applied(), f.LoadsBeforeApply())
+			}
+		}
+	})
+}
+
 // fakeProxy carries credentials the test checks never leak.
 const fakeProxy = "http://user:secret@proxy.internal:3128" //nolint:gosec // G101: a fake credential
 

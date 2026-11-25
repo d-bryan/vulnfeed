@@ -53,6 +53,13 @@ type Source interface {
 	// UpstreamVersion is the pinned upstream module version that loads the
 	// data, recorded with each outcome.
 	UpstreamVersion() string
+	// ApplyUpstreamSettings sets the global settings this source's upstream
+	// library reads beyond the shared viper keys, such as the revision it
+	// records with its data. ingest calls it once per run, before any item
+	// loads; serve and spec never do (spec ingest-runs, "Source upstream
+	// settings are set by ingest only"; add-cve-module design D2). A source
+	// with no such settings does nothing.
+	ApplyUpstreamSettings()
 	// Load fetches and loads one item through sourceDSN, whose search_path
 	// is the source's schema. A returned error is the item's failure.
 	Load(ctx context.Context, sourceDSN string, it Item) error

@@ -43,6 +43,9 @@ type Fake struct {
 	holds  map[string]chan struct{}
 	starts map[string]chan struct{}
 	loaded []string
+	// applied counts ApplyUpstreamSettings calls; loadsBeforeApply counts
+	// loads that started before the first one.
+	applied, loadsBeforeApply int
 }
 
 // New returns a fake source named name with items. An item without a
@@ -77,6 +80,28 @@ func (f *Fake) SetStaleAfter(d time.Duration) { f.staleAfter = d }
 
 // UpstreamVersion implements ingest.Source.
 func (f *Fake) UpstreamVersion() string { return "fake-v1" }
+
+// ApplyUpstreamSettings implements ingest.Source. It only counts the call.
+func (f *Fake) ApplyUpstreamSettings() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.applied++
+}
+
+// Applied returns how many times ApplyUpstreamSettings was called.
+func (f *Fake) Applied() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.applied
+}
+
+// LoadsBeforeApply returns how many loads started before the first
+// ApplyUpstreamSettings call.
+func (f *Fake) LoadsBeforeApply() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.loadsBeforeApply
+}
 
 // Disable turns the item named label off.
 func (f *Fake) Disable(label string) {
@@ -118,6 +143,9 @@ func (f *Fake) Load(ctx context.Context, sourceDSN string, it ingest.Item) error
 	label := it.String()
 	f.mu.Lock()
 	f.loaded = append(f.loaded, label)
+	if f.applied == 0 {
+		f.loadsBeforeApply++
+	}
 	failErr := f.fail[label]
 	hold, start := f.holds[label], f.starts[label]
 	delete(f.holds, label)

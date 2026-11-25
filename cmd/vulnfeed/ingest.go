@@ -40,8 +40,13 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 				return err
 			}
 
-			// Once, before preparation and before any item loads (design D7).
+			// Once, before preparation and before any item loads (design D7),
+			// together with each planned source's own upstream settings
+			// (add-cve-module design D2).
 			ingest.SetUpstreamSettings(cfg.Ingest.HTTPProxy)
+			for _, t := range targets {
+				t.src.ApplyUpstreamSettings()
+			}
 			logUpstreamSettings(logger)
 
 			logger.Info("preparing database", "database", db.Describe(cfg.Database.IngestDSN))
