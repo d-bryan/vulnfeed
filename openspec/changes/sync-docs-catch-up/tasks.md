@@ -58,7 +58,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 
 ## 3. Requirements, open questions, domain model (D3, D4)
 
-- [ ] 3.1 In `10-OPEN-QUESTIONS.md` and the copy in `02-REQUIREMENTS.md`, mark Q-001 and Q-002 answered, with the answers from D3 and the source "`add-ingest-framework` D5" or "D2" and 2026-11-25. Add Q-008 (the stale timestamp trigger; working assumption: age only) to `10-OPEN-QUESTIONS.md`. Set the NFR-008 default to 7 days, citing Q-001.
+- [x] 3.1 In `10-OPEN-QUESTIONS.md` and the copy in `02-REQUIREMENTS.md`, mark Q-001 and Q-002 answered, with the answers from D3 and the source "`add-ingest-framework` D5" or "D2" and 2026-11-25. Add Q-008 (the stale timestamp trigger; working assumption: age only) to `10-OPEN-QUESTIONS.md`. Set the NFR-008 default to 7 days, citing Q-001.
   - Verify: `grep -n 'TBD: requires user input' docs/architecture/02-REQUIREMENTS.md` returns nothing, and both files show Q-001 and Q-002 with the same answers.
 - [ ] 3.2 In `02-REQUIREMENTS.md`:
   - FR-010 lists `all` and `--family`, and says a busy source counts against the run (exit 3, or 1 when nothing loaded);

@@ -33,9 +33,9 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 | NFR-003 | Local footprint | Runs on one developer machine. | Disk and full-ingest time: `TBD: requires measurement` (phases 1 and 2). | explicit |
 | NFR-004 | Distribution | Two ways to run it. | `make build` gives one binary; `docker compose up` gives the API plus PostgreSQL. | inferred |
 | NFR-005 | Secure default | Without auth, the API is not reachable from the network by default. | By default, `serve` binds 127.0.0.1 and compose publishes on 127.0.0.1 only; both addresses are configurable (ADR-008); `serve` uses a read-only DB role (`default_transaction_read_only` plus `SELECT`-only grants; recipe in `06-ARCHITECTURE.md`, shown to hold by spike S4). | inferred |
-| NFR-006 | Ingest resilience | One failed feed or release never fails the whole run. | Failed items are skipped, logged and flagged `unavailable`; a distinct exit code signals partial success. | explicit |
+| NFR-006 | Ingest resilience | One failed feed or release never fails the whole run. | Failed items are skipped, logged and flagged `unavailable`; exit code 3 signals partial success (Q-002). | explicit |
 | NFR-007 | Observability | Ingest and serve emit structured logs. | JSON logs carry source, feed, release, URL, duration, row counts and error. | assumed |
-| NFR-008 | Freshness visibility | Freshness is user-driven; staleness is visible. | A release older than its stale threshold shows `stale`; the threshold is configurable, default `TBD: requires user input`. | explicit |
+| NFR-008 | Freshness visibility | Freshness is user-driven; staleness is visible. | A release older than its stale threshold shows `stale`; the threshold is configurable (`stale_after`), default 7 days (Q-001). | explicit |
 
 ## Business rules
 
@@ -81,8 +81,8 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 
 | ID | Question | Affects | Impact of each likely answer |
 |---|---|---|---|
-| Q-001 | Stale threshold: one default for all sources, or per source? | NFR-008, FR-011 | One value is simpler; per source avoids frozen feeds like Amazon Linux 2 always showing stale. |
-| Q-002 | Exit code value for partial-success ingest. | NFR-006 | Any distinct non-zero value works; it needs documenting for scripts. |
+| Q-001 | Stale threshold: one default for all sources, or per source? | NFR-008, FR-011 | **Answered 2026-11-25** (`add-ingest-framework` D5): one global default of 7 days (`stale_after: 168h`), with a per-source override that each module adds. |
+| Q-002 | Exit code value for partial-success ingest. | NFR-006 | **Answered 2026-11-25** (`add-ingest-framework` D2): 3 for partial success; 1 when no item loaded. |
 | Q-003 | Keep the JVN advisory endpoint in the spec while JVN is off by default? | FR-005, BR-002 | Yes keeps SDKs stable (BR-002). No shrinks the spec but breaks the rule. |
 | Q-004 | Keep the batch limit equal to the page size (50)? | FR-002 | Larger batches mean larger payloads; smaller ones mean more round trips. |
 
