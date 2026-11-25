@@ -49,7 +49,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
   Verify: the TEST-012 row says pass, with the test names.
 - [x] 4.2 `08-IMPLEMENTATION-ROADMAP.md`: the update note (D5). Verify: the note says the phase 1 gate is met, and names `speed-up-cpe-matching` as moving no gate.
-- [ ] 4.3 `docs/architecture/README.md`: the status line; ADR-005's row Accepted. Verify: no "Proposed" left in the ADR-005 row.
+- [x] 4.3 `docs/architecture/README.md`: the status line; ADR-005's row Accepted. Verify: no "Proposed" left in the ADR-005 row.
 
 ## 5. Repository guidance (D2)
 
