@@ -12,24 +12,25 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | Command | Does | DB role | Network |
 |---|---|---|---|
 | `serve` | Huma API on the configured `server.listen` address (default `127.0.0.1:8080`, ADR-008); drivers built through upstream's unexported `db.newDB` (go:linkname) and opened with `OpenDB()` only, no migration | read-only | none outbound |
-| `ingest <source> [--feed X] [--release Y]` | Sets the upstream globals (see "Database setup"), creates its schemas, runs `NewDB()` (migrates), fetches, converts, inserts, records status; takes a Postgres advisory lock per source | read-write | upstream hosts |
+| `ingest <source>\|all [--feed X] [--family F] [--release R]` | Sets the upstream globals (see "Database setup"), prepares the database (`internal/db.Prepare`: schemas, grants, status table), then per source takes a Postgres advisory lock, runs `NewDB()` (migrates), fetches, converts, inserts and records status per item. A source whose lock is held is reported busy | read-write | upstream hosts |
 | `spec [--out dir]` | Writes `openapi.yaml` (3.1) and `openapi-3.0.yaml` (3.0.3) | none | none |
 
 ## Container/component responsibilities
 
 | Component | Responsibility | Dependencies | Data owned | Failure handling |
 |---|---|---|---|---|
-| `cmd/vulnfeed` | CLI entry: `serve`, `ingest`, `spec`; wires every source module into `internal/api.New` (`modules.go`) | all internal packages | none | Exit codes: 0 success, 1 failure, 2 usage error; partial success TBD (Q-002) |
-| `internal/api` | Huma config, the API builder `New(modules...)` that `serve` and `spec` share, `Page[T]`, `/healthz`, errors; imports no source module | Huma v2 | none | RFC 9457 problem+json, including unrouted 404 and 405 |
+| `cmd/vulnfeed` | CLI entry: `serve`, `ingest`, `spec`; wires every source module into `internal/api.New` (`modules.go`) | all internal packages | none | Exit codes: 0 success; 1 failure, including an ingest that loaded no item; 2 usage error; 3 partial success, when some items loaded and others failed or their source was busy (Q-002, `add-ingest-framework` D2) |
+| `internal/api` | Huma config, the API builder `New(modules...)` that `serve` and `spec` share, `Page[T]`, `/healthz`, `/readyz` (database ping; the schema-version check comes in phase 4), errors; imports no source module | Huma v2 | none | RFC 9457 problem+json, including unrouted 404 and 405 |
 | `internal/config` | Config file plus environment variables; release matrix | none | none | Fails fast on invalid config |
-| `internal/status` | Status table, stale detection, `/v1/sources`, `/readyz` checks (each schema's `fetch_meta.SchemaVersion` against the upstream's `models.LatestSchemaVersion`) | PostgreSQL | status rows, in their own schema (working name `meta`, never `public`) | Never deletes history |
-| `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit | modules, status | none | Per item: skip, log, flag (ADR-006) |
+| `internal/status` | Status store (`meta.source_status`, written only by `ingest`); states derived when read (`stale` by age, `never-loaded`, `disabled`); `GET /v1/sources`. Phase 4 adds the `/readyz` schema-version check (each schema's `fetch_meta.SchemaVersion` against the upstream's `models.LatestSchemaVersion`) | `internal/db`, PostgreSQL | status rows, in schema `meta` (never `public`) | Never deletes history |
+| `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit; `upstream.go` is the only file that sets the upstream globals | modules, `internal/status`, `internal/db` | none | Per item: skip, log, flag (ADR-006) |
+| `internal/db` | Per-source `search_path` DSNs from the `database.*` settings; `Prepare` (schemas, the serve role's default privileges, the status table), run by `ingest`; password-free `Describe` for logs | pgx v5 | none | Preparation runs in one transaction |
 | `internal/source/cve` | Store wrapping go-cve `db.DB`; mapper; Huma ops; ingest glue | go-cve-dictionary v0.16.2 | `cve` schema (upstream migrations) | Mapper errors return 500 problem+json and are logged |
 | `internal/source/cpe` | Same pattern for go-cpe | go-cpe-dictionary v0.10.0 | `cpe` schema | same |
 | `internal/source/oval` | Same pattern for goval, plus ported fetch glue per distro | goval-dictionary v0.15.3 | `oval` schema | Per-release skip and flag |
 | `internal/source/msrc` | Own repository and migrations, JSON loader, mapper, Huma ops | windows-vuln-feed `model` package | `msrc` schema | Whole-feed skip and flag |
 | `api/` | Committed `openapi.yaml` and `openapi-3.0.yaml` | `spec` | spec files | CI fails on any diff |
-| `deploy/` | `compose.yaml` (API plus Postgres), `Dockerfile` | none | none | none |
+| `deploy/` | `compose.yaml` (see "Local deployment (compose)"), `initdb/10-roles.sh` and `sql/roles.sql` (first-run roles), `e2e.sh` (TEST-018), `README.md`; the image is built from the root `Dockerfile` | none | none | none |
 | `third_party/` | Upstream LICENSE and NOTICE files | none | none | none |
 
 Modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`. `internal/archtest` (TEST-010) and depguard enforce both. The Go module path is `github.com/d-bryan/vulnfeed`.

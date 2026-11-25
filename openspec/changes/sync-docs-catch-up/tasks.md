@@ -13,7 +13,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 
 ## 2. `06-ARCHITECTURE.md` (D8, D5)
 
-- [ ] 2.1 Update the command table and the components table:
+- [x] 2.1 Update the command table and the components table:
   - `ingest <source>|all [--feed] [--family] [--release]`;
   - exit codes 0, 1, 2, 3 (Q-002);
   - `internal/db` added (DSNs, `Prepare`);
