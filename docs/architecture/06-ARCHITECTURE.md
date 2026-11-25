@@ -89,14 +89,18 @@ Modules never import each other, and `internal/api` imports no module: `cmd/vuln
 
 ## Configuration
 
-Settings resolve from built-in defaults, then an optional YAML file given with the global `--config` flag, then environment variables named `VULNFEED_` plus the upper-case key with dots as underscores (`server.listen` is `VULNFEED_SERVER_LISTEN`). Unknown keys and invalid values are usage errors (exit 2). `spec` reads no configuration. The settings below beyond `server.listen` arrive with later changes.
+Settings resolve from built-in defaults, then an optional YAML file given with the global `--config` flag, then environment variables named `VULNFEED_` plus the upper-case key with dots as underscores (`server.listen` is `VULNFEED_SERVER_LISTEN`). Unknown keys and invalid values are usage errors (exit 2). `spec` reads no configuration. `server`, `database`, `stale_after` and `ingest` exist today; `sources` arrives with the source modules, each adding its own section.
 
 ```yaml
 server:
   listen: 127.0.0.1:8080          # default; VULNFEED_SERVER_LISTEN overrides it (ADR-008). Port is an assumption (A-006)
-database:
-  dsn: postgres://vulnfeed@localhost:5432/vulnfeed   # each source adds search_path=<schema>
-stale_after: TBD                  # Q-001
+database:                         # the defaults carry no password; a DSN must not set search_path (vulnfeed sets it per source, ADR-002)
+  ingest_dsn: postgres://vulnfeed_ingest@127.0.0.1:5432/vulnfeed   # used by ingest only
+  serve_dsn: postgres://vulnfeed_serve@127.0.0.1:5432/vulnfeed     # used by serve only (read-only role)
+  serve_role: vulnfeed_serve      # the role ingest grants read access to
+stale_after: 168h                 # a Go duration > 0; 7 days (Q-001). Each module adds a per-source override
+ingest:
+  http_proxy: ""                  # optional http or https URL; passed to the upstreams' http-proxy key
 
 sources:
   cve:

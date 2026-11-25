@@ -24,7 +24,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
   - `grep -n 'TBD (Q-002)' docs/architecture/06-ARCHITECTURE.md` returns nothing;
   - the selectors match `cmd/vulnfeed/ingest.go` 68 to 70 and `internal/ingest/source.go` 22;
   - the exit codes match `cmd/vulnfeed/errors.go` 13 to 18.
-- [ ] 2.2 Update the Configuration block:
+- [x] 2.2 Update the Configuration block:
   - `database.ingest_dsn`, `database.serve_dsn` and `database.serve_role` replace `dsn`;
   - `stale_after: 168h`, with the per-source override arriving with each module (Q-001);
   - `ingest.http_proxy`;
