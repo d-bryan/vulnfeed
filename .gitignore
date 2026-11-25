@@ -4,3 +4,4 @@ CLAUDE.local.md
 *.zip
 bin/
 deploy/.env
+deploy/.e2e-config.yaml

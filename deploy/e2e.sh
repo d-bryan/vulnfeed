@@ -28,10 +28,16 @@ if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
 fi
 
 envfile=$(mktemp)
+# The settings file compose mounts into serve and ingest (Q-009; add-cpe-module
+# design D14). It lives under deploy/ (git-ignored), because the Podman
+# machine shares the repository with its VM but not the host's temp
+# directory.
+cfgname=.e2e-config.yaml
+cfgfile=deploy/$cfgname
 compose() { $COMPOSE -p "$PROJECT" -f deploy/compose.yaml --env-file "$envfile" "$@"; }
 cleanup() {
 	compose --profile ingest down -v >/dev/null 2>&1 || true
-	rm -f "$envfile"
+	rm -f "$envfile" "$cfgfile"
 }
 trap cleanup EXIT
 
@@ -40,7 +46,22 @@ umask 077
 	echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
 	echo "VULNFEED_INGEST_PASSWORD=$(openssl rand -hex 16)"
 	echo "VULNFEED_SERVE_PASSWORD=$(openssl rand -hex 16)"
+	echo "VULNFEED_CONFIG_FILE=./$cfgname"
 } >"$envfile"
+# Readable by the images' non-root users. server.listen here must lose to the
+# environment's 0.0.0.0:8080, or the API would not answer on the published
+# port.
+umask 022
+cat >"$cfgfile" <<'EOF'
+server:
+  listen: 127.0.0.1:9090
+sources:
+  cve:
+    cisco: false
+  cpe:
+    jvn: true
+EOF
+umask 077
 
 failures=0
 check() { # check <name> <command...>
@@ -88,7 +109,9 @@ for _ in $(seq 1 60); do
 	sleep 1
 done
 
-check "GET /healthz on 127.0.0.1 is 200" \
+# Spec local-deployment, "Compose reads settings from a mounted config
+# file": scenario "Environment still wins" (the file sets 127.0.0.1:9090).
+check "GET /healthz on 127.0.0.1 is 200 (the environment's listen address wins over the file)" \
 	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/healthz")" = 200
 check "GET /readyz on 127.0.0.1 is 200 once PostgreSQL answers" test "$ready" = 1
 
@@ -133,6 +156,54 @@ check "POST /v1/cves/batch [$cve_id, $unknown, $cve_id] returns exactly $cve_id"
 	bash -c "curl -sf -H 'Content-Type: application/json' \
 		-d '{\"cveIds\":[\"$cve_id\",\"$unknown\",\"$cve_id\"]}' '$base/v1/cves/batch' |
 		jq -e '[.cves[].cveId] == [\"$cve_id\"]' >/dev/null"
+
+# Q-009 (add-cpe-module design D14): serve and ingest both read the mounted
+# settings file. Neither check needs the network.
+check "GET /v1/sources: cve/cisco disabled and cpe/jvn never-loaded (serve read the file)" \
+	bash -c "curl -sf '$base/v1/sources' | jq -e '
+		([.items[] | select(.source == \"cve\" and .feed == \"cisco\") | .status] == [\"disabled\"]) and
+		([.items[] | select(.source == \"cpe\" and .feed == \"jvn\") | .status] == [\"never-loaded\"])' >/dev/null"
+set +e
+cisco_out=$(compose run --rm ingest cve --feed cisco 2>&1)
+cisco_code=$?
+set -e
+check "compose run --rm ingest cve --feed cisco exits 2 naming sources.cve.cisco (ingest read the file)" \
+	bash -c "[ '$cisco_code' = 2 ] && printf '%s' \"\$1\" | grep -q 'sources.cve.cisco'" _ "$cisco_out"
+
+# TEST-017, CPE part (add-cpe-module design D14): the vuls feed is one small
+# JSON file from GitHub (no GHCR), loaded by the one-shot ingest service;
+# serve reads it back through all three CPE operations. Vendor, product and
+# title come from the loaded rows.
+set +e
+cpe_out=$(compose run --rm ingest cpe --feed vuls 2>&1)
+cpe_code=$?
+set -e
+check "compose run --rm ingest cpe --feed vuls exits 0" test "$cpe_code" = 0
+if [ "$cpe_code" != 0 ]; then
+	echo "e2e: ingest output (last 20 lines):" >&2
+	printf '%s\n' "$cpe_out" | tail -20 >&2
+fi
+psql_one() {
+	compose exec -T postgres psql -U postgres -d vulnfeed -tAc "$1" 2>/dev/null || true
+}
+cpe_id=$(psql_one "SELECT id FROM cpe.categorized_cpes WHERE fetch_type = 'vls' AND title <> '' ORDER BY id LIMIT 1" | tr -d '[:space:]')
+vendor=$(psql_one "SELECT vendor FROM cpe.categorized_cpes WHERE id = ${cpe_id:-0}")
+product=$(psql_one "SELECT product FROM cpe.categorized_cpes WHERE id = ${cpe_id:-0}")
+title=$(psql_one "SELECT title FROM cpe.categorized_cpes WHERE id = ${cpe_id:-0}")
+check "cpe.categorized_cpes holds a vuls CPE ('${vendor}' '${product}' '${title}')" \
+	bash -c "[ -n \"\$1\" ] && [ -n \"\$2\" ] && [ -n \"\$3\" ]" _ "$vendor" "$product" "$title"
+enc() { jq -rn --arg v "$1" '$v | @uri'; }
+check "GET /v1/cpes/vendor-products holds $vendor/$product" \
+	bash -c "curl -sf '$base/v1/cpes/vendor-products' | jq -e --arg v \"\$1\" --arg p \"\$2\" \
+		'any(.items[]; .vendor == \$v and .product == \$p)' >/dev/null" _ "$vendor" "$product"
+check "GET /v1/cpes/$vendor/$product has an entry with uri and formattedString" \
+	bash -c "curl -sf \"$base/v1/cpes/\$1/\$2\" | jq -e \
+		'any(.items[]; (.uri | startswith(\"cpe:/\")) and (.formattedString | startswith(\"cpe:2.3:\")))' >/dev/null" \
+	_ "$(enc "$vendor")" "$(enc "$product")"
+check "GET /v1/cpes/search?title=<that title>&limit=1 returns it with score 1" \
+	bash -c "curl -sf \"$base/v1/cpes/search?title=\$1&limit=1\" | jq -e --arg t \"\$2\" \
+		'(.matches | length) == 1 and .matches[0].title == \$t and .matches[0].score == 1' >/dev/null" \
+	_ "$(enc "$title")" "$title"
 
 # Serve holds no ingest credentials.
 serve_id=$(compose ps -q vulnfeed)
