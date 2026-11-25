@@ -46,7 +46,9 @@ func (r Result) Add(o Result) Result {
 	return Result{r.Succeeded + o.Succeeded, r.Failed + o.Failed, r.Busy + o.Busy}
 }
 
-// Run loads items of src one at a time, in order (spec ingest-runs). A
+// Run loads items of src one at a time, in order (spec ingest-runs), under
+// the source's lock: when another run holds it, Run loads and records
+// nothing and returns Result{Busy: 1}. A
 // failed item is logged, recorded with its error and skipped; its rows stay
 // as they were, because the upstream replaces an item's rows in its own
 // transaction (design D13). Each outcome is recorded after Load returns.
@@ -68,6 +70,18 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		return Result{}, fmt.Errorf("connect to %s: %w", db.Describe(o.IngestDSN), err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+
+	// The same connection holds the source's lock for the whole run and
+	// writes the outcomes.
+	locked, err := tryLock(ctx, conn, src.Name())
+	if err != nil {
+		return Result{}, err
+	}
+	if !locked {
+		log.Error("source is already being ingested by another run; nothing loaded")
+		return Result{Busy: 1}, nil
+	}
+	defer unlock(context.WithoutCancel(ctx), conn, src.Name())
 
 	redact := newRedactor(o.IngestDSN, o.HTTPProxy)
 	version := src.UpstreamVersion()

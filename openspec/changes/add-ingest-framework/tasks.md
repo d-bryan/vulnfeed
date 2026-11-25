@@ -86,7 +86,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - `TestRunRedactsSecrets`: an item error containing the database password and the proxy's `user:secret` is stored and logged without either.
 
   Implement `Run` (per-source DSN, item loop, status write after each `Load`, redaction). Verify the tests pass.
-- [ ] 7.4 Integration tests first for the lock:
+- [x] 7.4 Integration tests first for the lock:
   - `TestLockBusy`: a second run of the same source returns busy, loads nothing, records nothing;
   - `TestLockReleasedOnKill`: the test binary re-executes itself as a helper that takes the lock, the parent kills it with SIGKILL, then the parent's run proceeds;
   - `TestLockDifferentSources`;

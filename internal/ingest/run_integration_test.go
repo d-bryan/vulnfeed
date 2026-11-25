@@ -39,6 +39,8 @@ func setup(t *testing.T) *env {
 	return &env{pg: pg, logs: &bytes.Buffer{}}
 }
 
+func discardLogger() *slog.Logger { return slog.New(slog.DiscardHandler) }
+
 func (e *env) opts() ingest.Options {
 	return ingest.Options{
 		IngestDSN: e.pg.IngestDSN,
