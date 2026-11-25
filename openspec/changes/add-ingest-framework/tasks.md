@@ -32,7 +32,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 4. Status records and derivation (spec `source-status`, designs D4, D5)
 
-- [ ] 4.1 Unit tests first in `internal/status`: `TestDerive`, table-driven with a fixed clock, covering:
+- [x] 4.1 Unit tests first in `internal/status`: `TestDerive`, table-driven with a fixed clock, covering:
   - `disabled` with recorded loads;
   - `never-loaded`;
   - `unavailable` after a success, keeping `lastSuccessAt`;
