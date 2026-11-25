@@ -4,12 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/status"
@@ -119,38 +116,4 @@ func StatusKey(source string, it Item) status.Key {
 		feed = it.Family
 	}
 	return status.Key{Source: source, Feed: feed, Release: it.Release}
-}
-
-// newRedactor returns a function that removes the database password and the
-// proxy's credentials from s (spec ingest-runs, "Recorded errors carry no
-// secrets").
-func newRedactor(ingestDSN, httpProxy string) func(string) string {
-	var secrets []string
-	if cfg, err := pgconn.ParseConfig(ingestDSN); err == nil && cfg.Password != "" {
-		secrets = append(secrets, cfg.Password, url.QueryEscape(cfg.Password), url.PathEscape(cfg.Password))
-	}
-	if u, err := url.Parse(httpProxy); err == nil && u.User != nil {
-		secrets = append(secrets, u.User.String())
-		if p, ok := u.User.Password(); ok && p != "" {
-			secrets = append(secrets, p, url.QueryEscape(p))
-		}
-	}
-	return func(s string) string {
-		for _, secret := range secrets {
-			if secret != "" {
-				s = strings.ReplaceAll(s, secret, "REDACTED")
-			}
-		}
-		return s
-	}
-}
-
-// RedactProxy returns httpProxy without its credentials, for logging.
-func RedactProxy(httpProxy string) string {
-	u, err := url.Parse(httpProxy)
-	if err != nil || u.User == nil {
-		return httpProxy
-	}
-	u.User = nil
-	return u.String()
 }
