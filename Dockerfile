@@ -31,7 +31,12 @@ COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
 # from the environment, which overrides the repository's own, turns off the
 # fsmonitor command and hooks. Filter drivers named by the artifact are not
 # covered (design D15, security note).
-ENV GIT_CONFIG_NOSYSTEM=1 \
+#
+# XDG_CACHE_HOME: upstream's MITRE fetcher unpacks under os.UserCacheDir()
+# (go-cve-dictionary v0.16.2 util.CacheDir), which is $HOME/.cache unless
+# this is set, and the nonroot user's home does not exist.
+ENV XDG_CACHE_HOME=/tmp/cache \
+	GIT_CONFIG_NOSYSTEM=1 \
 	GIT_CONFIG_GLOBAL=/dev/null \
 	GIT_ATTR_NOSYSTEM=1 \
 	GIT_CONFIG_COUNT=2 \

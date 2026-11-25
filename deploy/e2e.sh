@@ -70,6 +70,9 @@ check "the ingest image overrides a repository's fsmonitor and hooks settings" \
 		cd /tmp && git init -q r && git -C r config core.fsmonitor \"touch /tmp/pwned\" &&
 		git -C r config core.hooksPath /tmp/hooks &&
 		echo \$(git -C r config --get core.fsmonitor) \$(git -C r config --get core.hooksPath)'); [ \"\$out\" = 'false /dev/null' ]"
+check "the ingest user can write upstream's cache directory (MITRE unpacks there)" \
+	$ENGINE run --rm --entrypoint sh localhost/vulnfeed-ingest:local -c \
+	'mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/go-cve-dictionary" && touch "${XDG_CACHE_HOME:-$HOME/.cache}/go-cve-dictionary/probe"'
 check "both images run as a non-root user" \
 	bash -c "for i in localhost/vulnfeed:local localhost/vulnfeed-ingest:local; do u=\$($ENGINE image inspect --format '{{.Config.User}}' \$i); [ -n \"\$u\" ] && [ \"\${u%%:*}\" != root ] && [ \"\${u%%:*}\" != 0 ] || exit 1; done"
 
