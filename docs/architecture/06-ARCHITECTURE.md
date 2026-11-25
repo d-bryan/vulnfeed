@@ -197,6 +197,8 @@ Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` 
 
 **`serve` drivers.** Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`, and a driver built outside the package has no dialect name, so `OpenDB` rejects it. Each module that owns an upstream driver (`cve`, `cpe`, `oval`) therefore pulls the upstream's unexported `db.newDB` through `//go:linkname` (a bodyless declaration, an empty `.s` file, `import _ "unsafe"`), then calls `OpenDB()` only (S4 D1). The linkname stays inside its module, and TEST-021 pins it.
 
+The `cve` store (`internal/source/cve/store.go`) opens its driver lazily, on the first CVE request, because upstream's `gorm.Open` pings and `serve` must start while PostgreSQL is down. A failed open is retried on the next request; a successful one is kept, and upstream's gorm pool reconnects by itself (`add-cve-module` D4). While PostgreSQL cannot be reached, before or after the open, CVE requests answer 503 problem+json naming no host, role or password. A failed connection attempt, a network error, a connection cut mid-read, a bad connection, or SQLSTATE class 08 or 57P01 to 57P03 all count as unreachable. Any other read error is a 500 whose body hides the cause. Upstream's gorm pool has no connection limit; a batch reads with at most 8 concurrent `Get`s, because each upstream `Get` issues about 60 queries in sequence (`add-cve-module` D7; 0.22 s for 50 IDs, `measurements.md`).
+
 ### Local deployment (compose)
 
 `deploy/compose.yaml` runs the service on one machine (NFR-004) as compose project `vulnfeed-local`. The project name is not `vulnfeed`, because the earlier vulnerability-feed project used that name and its volumes. Usage is in `deploy/README.md`.
