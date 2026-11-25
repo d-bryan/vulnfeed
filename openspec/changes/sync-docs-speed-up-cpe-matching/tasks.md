@@ -41,7 +41,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
 
 ## 3. Roadmap, validation, questions, index (design D2, D3)
 
-- [ ] 3.1 `08-IMPLEMENTATION-ROADMAP.md`: an "Update 2026-11-25, `speed-up-cpe-matching`" note after the `add-cursor-pagination` one:
+- [x] 3.1 `08-IMPLEMENTATION-ROADMAP.md`: an "Update 2026-11-25, `speed-up-cpe-matching`" note after the `add-cursor-pagination` one:
   - Q-010 is answered (0.42 s);
   - no gate moves;
   - phases 2 and 3 are next.

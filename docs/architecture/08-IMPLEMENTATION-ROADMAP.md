@@ -43,4 +43,9 @@ Update 2026-11-25, `add-cursor-pagination`:
 - **First-page latency for large CPE lists** (114 s for `cpe:/o:linux:linux_kernel`) is Q-010. `speed-up-cpe-matching` follows in phase 1 with SQL over the CPE rows; it moves no gate.
 - Phases 2 and 3 are next.
 
+Update 2026-11-25, `speed-up-cpe-matching`:
+- **Q-010 is answered.** CPE lists are built from the CPE rows (ADR-005, amended). The first request for `cpe:/o:linux:linux_kernel` takes 0.42 s, and versioned requests under 1 s (`speed-up-cpe-matching` `measurements.md`).
+- **Fixed on the way:** CPE lists no longer include advisory IDs that upstream stores in place of CVE IDs. Before the fix, a walk of `pan-os` stopped with 422 (FR-004).
+- **No gate moves.** Phase 1 is complete; phases 2 and 3 are next.
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
