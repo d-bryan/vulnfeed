@@ -46,20 +46,21 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | — | Q-009: how compose passes `sources.*` settings | A mounted config file read with `--config`, so later modules need no compose edit. This change implements it (D13) |
 | — | Merge order with `add-msrc-module` | `add-cpe-module` merges first; `add-msrc-module` relies on D13 |
 
-**Open, raised by this design (pending the owner):**
+**Raised by this design, answered by the owner (2026-11-25):**
 
-| # | Question | Options | Recommended |
+| # | Question | Options | Chosen |
 |---|---|---|---|
-| O1 | How `serve` reads the `cpe` schema (D5) | a. Own narrow reads of `categorized_cpes`, filtered by enabled fetch type, names from upstream's model, held equal to upstream's reads by a test; amends ADR-005's list of bounded couplings. b. Upstream's three read functions only | **a** |
-| O2 | The `CpeEntry.uri` form, which `04-DOMAIN-MODEL.md` defers to phase 2 (D7) | a. 2.2 URI only. b. 2.3 formatted string only. c. Both, as `uri` and `formattedString`, like `CveCpe` | **c** |
-| O3 | What `searchCpes` returns (D8) | The package in D8: Jaro, one item per CPE, `limit` counts items with default 50, `title` 1 to 256 characters, ties by title, `deprecated` on each match. Alternatives per point in D8 | **D8 as written** |
+| O1 | How `serve` reads the `cpe` schema (D5) | a. Own narrow reads of `categorized_cpes`, filtered by enabled fetch type, names from upstream's model, held equal to upstream's reads by a test; amends ADR-005's list of bounded couplings. b. Upstream's three read functions only | **a** (recommended). The ADR-005 amendment is a doc update for `sync-docs-add-cpe-module` (D17); the reads join the upstream-bump checks (D17) |
+| O2 | The `CpeEntry.uri` form, which `04-DOMAIN-MODEL.md` defers to phase 2 (D7) | a. 2.2 URI only. b. 2.3 formatted string only. c. Both, as `uri` and `formattedString`, like `CveCpe` | **c** (recommended), on `CpeEntry` and `CpeMatch`. Closes the `04-DOMAIN-MODEL.md` TBD (doc update, D17) |
+| O3 | What `searchCpes` returns (D8) | The package in D8: Jaro, one item per CPE, `limit` counts items with default 50, `title` 1 to 256 characters, ties by title, `deprecated` on each match. Alternatives per point in D8 | **D8 as written** (recommended) |
+| O4 | The measurement gates (D15) | As written, or other thresholds | **As written.** A failed gate stops apply for the owner |
+| O5 | Upstream ignores `tx.Commit()`'s result (`db/rdb.go:304`) | Owner asked for at least a test or a post-load check, so a failed commit is not recorded `ok` | A post-load check (D3, "Commit check"); not a tradeoff, so not raised |
 
-**Defaults set without asking**, because each is cheap to flip at review and none touches an ADR or a Q:
+**Defaults set without asking**, not objected to at the owner's review (2026-11-25), and kept:
 - `listCpeVendorProducts` lists each pair that has any CPE, current or deprecated, once (D6).
 - `listCpes` for a pair with no CPE in an enabled feed answers an empty page, not 404, like every other list (D6).
-- Both lists sort in byte order (D6).
+- Both lists sort in byte order, with `\x00` joining the parts of a cursor key (D6).
 - Code shared in kind with `internal/source/cve` is copied, not lifted into a common package (D16).
-- The measurement gates in D15.
 
 ### D1. Module layout and roles
 
@@ -109,6 +110,13 @@ meta.LastFetchedAt = time.Now(); drv.UpsertFetchMeta(meta)
 
 - **Failure behaviour:** a failed fetch writes nothing, and a failed insert rolls back, so a failed feed keeps its rows (BR-004). The framework records it `unavailable` (ADR-006).
 - **Why port, not call:** the commands read the database type and path from global viper and set the logger, as go-cve's do.
+- **Commit check (O5):** upstream ignores `tx.Commit()`'s result (`db/rdb.go:304`), so `InsertCpes` can return nil while nothing changed. `Load` checks the outcome itself, through a short-lived pgx connection on the same ingest DSN:
+  - before the feed step, it reads `max(id)` of `categorized_cpes` (0 when the table is empty);
+  - after `InsertCpes` returns nil, it counts this fetch type's rows, and those with an ID at or below that maximum;
+  - any such old row, or no row at all when the fetch returned CPEs, fails the load with "the new CPEs were not committed". The item is then `unavailable` and keeps whatever rows it had (BR-004, ADR-006).
+  - It holds because `InsertCpes` deletes every row of the fetch type and new rows take IDs from the table's sequence, above every earlier ID; the per-source lock keeps any other load from writing meanwhile (FR-010). Table and column names come from `models.CategorizedCpe`, as in D5.
+  - *Alternatives:* comparing row counts before and after (a reload of an unchanged feed, such as `vuls`, gives the same count, so a lost commit hides); recording the risk only. Neither is better, so this was not raised.
+  - `TestLoadDetectsUncommittedInsert` replaces the step with one that reports CPEs but writes nothing, over earlier rows and over an empty table.
 - **Known limits:** upstream ignores `ctx`, so cancelling stops between feeds. The `vuls` file comes from upstream's `master` branch, not the tag; it is data, like the GHCR artifacts fetched by tag.
 
 ### D4. The read driver (follows `add-cve-module` D4)
@@ -117,7 +125,7 @@ meta.LastFetchedAt = time.Now(); drv.UpsertFetchMeta(meta)
 
 The store opens it with `OpenDB("postgres", serveSourceDSN, false, db.Option{})` on the first request that needs it, under a mutex, keeping a success and retrying a failure on the next request. `serve` thus starts while PostgreSQL is down. The driver is used for `GetFetchMeta` (the cache stamp, D6) and, in tests, for the equivalence checks (D5). `openCause` keeps upstream's outer error text, which repeats the DSN (`db/rdb.go:115`), out of the log, as in CVE.
 
-### D5. How `serve` reads the `cpe` schema (O1, open)
+### D5. How `serve` reads the `cpe` schema (O1: owner chose a)
 
 Upstream's reads cannot serve FR-006 as the CVE endpoints are served (Context):
 - none filters by `fetch_type`, so a disabled feed's rows, kept from an earlier load, would still be listed, against BR-002 as the CVE module applies it (TEST-014, CVE);
@@ -130,7 +138,7 @@ Upstream's reads cannot serve FR-006 as the CVE endpoints are served (Context):
 | **a. Own narrow reads (recommended)** | Three `SELECT`s over `categorized_cpes` through a lazily opened read-only `pgxpool` on the same DSN, each with `fetch_type = ANY($enabled)`: distinct (`vendor`, `product`); distinct (`cpe_uri`, `cpe_fs`, `deprecated`) for one exact (`vendor`, `product`); distinct non-empty `title`, and (`title`, `cpe_uri`, `cpe_fs`, `deprecated`) for chosen titles. Table and column names come from `models.CategorizedCpe` through `gorm.io/gorm/schema` with GORM's default naming, as `internal/source/cve/ids.go` does. `TestReadsMatchUpstream` loads fixtures into all three fetch types and asserts that, with every feed enabled, our pairs equal `GetVendorProducts`, our entries for a pair equal `GetCpesByVendorProduct` (on names without wildcards), and our CPEs for a title equal what `GetSimilarCpesByTitle` returns for it | The same bounded coupling the owner chose for CVE masking (`add-cursor-pagination` O2) and CPE matching (`speed-up-cpe-matching` O1). ADR-005's Consequences list "two kinds of read"; this is a third, so ADR-005 gains a line through `sync-docs-add-cpe-module` |
 | b. Upstream's reads only | `GetVendorProducts`, `GetCpesByVendorProduct` (with `%`, `_` and `\` escaped first), `GetSimilarCpesByTitle` | No masking: BR-002 holds only for rows no load wrote, so the `cpe-source` spec would say a disabled feed's old rows still show. Search reads every title per request (about 1.4 million, UNVERIFIED until TEST-019). `uri` only (O2 a) |
 
-**Recommended: a.** The reads are three short queries with names from upstream's model and an equivalence test, the pattern already accepted twice. The driver stays in use for `GetFetchMeta` and the tests (D4).
+**Chosen: a** (owner, 2026-11-25). The reads are three short queries with names from upstream's model and an equivalence test, the pattern already accepted twice. The driver stays in use for `GetFetchMeta` and the tests (D4).
 
 ### D6. Cached sorted sets and cursors (ADR-005, option 1)
 
@@ -142,7 +150,7 @@ The two lists page over sorted sets cached in `serve`, as ADR-005 decides; nothi
 - **Page size:** `api.IDPageQuery` (limit 1 to 50, default 50; 06-ARCHITECTURE.md API surface). Page schemas: `PageCpeVendorProduct`, `PageCpeEntry`.
 - **Sorting in Go**, not `ORDER BY`, so the order does not depend on the database collation.
 
-### D7. The CPE forms in `CpeEntry` and `CpeMatch` (O2, open)
+### D7. The CPE forms in `CpeEntry` and `CpeMatch` (O2: owner chose c)
 
 `04-DOMAIN-MODEL.md`: "which form `uri` exposes, or both, is decided in phase 2".
 
@@ -152,9 +160,9 @@ The two lists page over sorted sets cached in `serve`, as ADR-005 decides; nothi
 | b. 2.3 only | `formattedString` | NVD's current form | Cannot be passed to FR-004 as is |
 | **c. Both (recommended)** | `uri` (2.2), `formattedString` (2.3) | Both are stored per row (Context), the names match `CveCpe` (`api/openapi.yaml`), and `uri` feeds FR-004 | Two fields; needs O1 a (upstream's reads return `cpe_uri` only) |
 
-### D8. Search (O3, open)
+### D8. Search (O3: owner accepted the package)
 
-`GET /v1/cpes/search?title=&limit=` (`searchCpes`), not paged. Recommended package, with the alternative for each point:
+`GET /v1/cpes/search?title=&limit=` (`searchCpes`), not paged. The owner accepted the recommended column as a whole (2026-11-25); the alternatives stay for the record:
 
 | Point | Recommended | Alternative | Why |
 |---|---|---|---|
@@ -229,7 +237,7 @@ None collides with an existing schema (`CveCpe`, `NvdCpe` are the only `Cpe` nam
 - `serve` memory with the pair set, the title set and ten per-pair lists built;
 - first and warm latency of `listCpeVendorProducts`, `listCpes` for a large pair (for example `linux`/`linux_kernel`), and `searchCpes` with `limit=50`.
 
-**Gates** (defaults; apply stops for the owner if one fails):
+**Gates** (accepted by the owner, O4; apply stops for the owner if one fails):
 - peak ingest memory at most the CVE figure, 6.3 GiB (NFR-003, `add-cve-module` `measurements.md`); fallback options are the owner's (`batch-size` and `threads` are set once for all sources, S4 D2);
 - warm `searchCpes` at most 1 s, and a first request after a load at most 10 s;
 - CPE caches in `serve` at most 256 MB; fallback: drop the title cache and read titles per search.
@@ -244,14 +252,21 @@ None collides with an existing schema (`CveCpe`, `NvdCpe` are the only `Cpe` nam
 
 Applied by `sync-docs-add-cpe-module`, not here:
 - `06-ARCHITECTURE.md`: a "CPE operations" section (D6, D8, D9); the `internal/source/cpe` row; `sources.cpe.stale_after` in the configuration block; the narrow CPE reads under "Narrow reads" and `cpe` under "`serve` drivers"; the compose config file in "Local deployment", replacing the Q-009 sentence; `make e2e`'s CPE checks.
-- `04-DOMAIN-MODEL.md`: `CpeEntry`, `CpeMatch` (and `CpeSearchResult`) with the O2 and O3 outcomes, closing the phase 2 TBD.
+- `04-DOMAIN-MODEL.md`: `CpeEntry` and `CpeMatch` gain `formattedString` (O2) and `deprecated`, `CpeMatch` its `score` range and order (O3), and `CpeSearchResult` is added. This closes the TBD "which form `uri` exposes, or both, is decided in phase 2".
 - `02-REQUIREMENTS.md`: FR-006's acceptance detail; NFR-003's CPE numbers; "Concurrent ingest and serve" for go-cpe (one transaction per fetch type, `Commit` unchecked).
 - `09-VALIDATION-PLAN.md`: TEST-004, 008, 011, 012, 014, 017, 019 and 021 for CPE; remove the go-cpe line from "Claims that are not verified".
 - `08-IMPLEMENTATION-ROADMAP.md`: phase 2 progress.
 - `10-OPEN-QUESTIONS.md`: Q-009 answered and implemented.
-- ADR-005: the third bounded read, if O1 is a.
+- ADR-005, one line under Consequences: coupling to upstream tables also covers the `cpe` module's reads of `categorized_cpes` (pairs, entries of a pair, titles), named from upstream's model and held to upstream's reads by `TestReadsMatchUpstream` (O1).
 - `openspec/config.yaml` context: the `cpe` module's linkname and narrow reads.
 - `CLAUDE.md` (repo map, the `serve` invariant, the compose note) is not under `docs/`, so this change updates it (tasks).
+
+**Check on every go-cpe bump.** The `CLAUDE.md` invariant list ("Check all of these on every upstream bump") and 06-ARCHITECTURE.md gain these, each with the test that pins it:
+- the linknamed `db.newDB` (`TestNewDBName`, TEST-021);
+- the reads of `categorized_cpes` by `serve`: pairs, the entries of a pair, titles and the CPEs of chosen titles, filtered by `fetch_type` (`TestReadsMatchUpstream`, `TestCpeTableName`; O1);
+- the commit check's reads of `id` and `fetch_type` by `ingest` (`TestLoadDetectsUncommittedInsert`; O5);
+- the fields of `models.CategorizedCpe` (the field-coverage test, D10);
+- upstream's insert behaviour this design relies on or works around: one transaction per fetch type, the ignored commit result, and one result per `FetchedCPE` in `ConvertToModels` (Context; Risks).
 
 ### ADR check
 
@@ -271,7 +286,7 @@ No conflict, so no superseding ADR is needed.
 ## Risks / Trade-offs
 
 - **[Leaked goroutines during the `nvd` insert]** `ConvertToModels` leaves `threads` goroutines per 25-row chunk (Context). With about 1.4 million NVD CPEs (UNVERIFIED) and 8 CPUs that is roughly 450,000 idle goroutines, likely 1 to 4 GB, held until the process exits, through later sources of `ingest all` too. → Measured (D15) with a gate. We do not work around upstream's insert.
-- **[`Commit` error ignored]** A failed commit returns success (`db/rdb.go:304`): the old rows stay (BR-004 holds) but the status says `ok`. → Recorded; unlikely outside a lost connection, which the next run repairs.
+- **[`Commit` error ignored]** A failed commit returns success (`db/rdb.go:304`). → The commit check (D3) turns it into a failed load, recorded `unavailable` with the old rows kept.
 - **[`vuls` titles repeated]** `ConvertToModels` reads one result per `FetchedCPE`; a title with several CPEs would drop CPEs and can panic a worker. Today every title has one CPE (checked 2026-11-25, tag and `master`). → The e2e run notices a crash; a later file change would show there first.
 - **[Temporary disk for `nvd`]** Each GHCR artifact is unpacked and checked out under `/tmp` in the ingest container, one at a time. → Measured (D15).
 - **[Coupling to `categorized_cpes`]** (O1 a) → Names from upstream's model, `TestReadsMatchUpstream`, and `TestCpeTableName`; checked on every upstream bump (CLAUDE.md gains it).
@@ -289,5 +304,5 @@ Nothing to migrate. The `cpe` schema exists (`db.Prepare`), and upstream creates
 - **Q-001:** touched. CPE uses the global `stale_after` unless `sources.cpe.stale_after` is set.
 - **Q-005:** touched. A second vulsio library; not answered here.
 - **Q-009:** answered by the owner (2026-11-25), implemented in D13.
-- **Owner decisions pending:** O1 (D5), O2 (D7), O3 (D8). The specs and tasks wait for them.
+- **Owner decisions:** O1 to O4 answered on 2026-11-25 (table above); O5 settled in D3. None are pending.
 - **New, deferrable:** the NVD CPE row and title counts, the ingest memory and temporary disk, and search latency: all recorded by TEST-019 (D15).
