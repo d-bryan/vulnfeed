@@ -19,7 +19,9 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | `go.mod`, `tools/go.mod` | Module `github.com/d-bryan/vulnfeed`; golangci-lint pinned as the only tool |
 | `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`; wires source modules into `internal/api` |
 | `internal/api/`, `internal/config/`, `internal/archtest/` | Huma API builder, configuration, module-boundary check (TEST-010) |
+| `internal/db/` | Per-source `search_path` DSNs, `Prepare` (schemas and grants, run by `ingest`), password-free `Describe`; `dbtest/` is the testcontainers harness |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |
+| `Dockerfile`, `deploy/` | Distroless image; `compose.yaml` (project `vulnfeed-local`), `sql/roles.sql` and `initdb/` first-run roles, `e2e.sh` (TEST-018), `README.md` |
 | `spikes/` | Phase 0 spike modules and their `RESULT.md` files |
 
 Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/*}`, `api/`, `deploy/`, `third_party/`): `docs/architecture/06-ARCHITECTURE.md`.
@@ -49,6 +51,8 @@ openspec list --specs                   # durable capabilities
 openspec status --change <name> --json  # artifact state of one change
 openspec validate --all --strict        # before any PR
 make check                              # lint, test, spec; same as CI
+make test-integration                   # adds the PostgreSQL tests (testcontainers; finds the Podman socket itself)
+make e2e                                # compose up, TEST-018 checks, down -v (project vulnfeed-e2e)
 go tool -modfile=tools/go.mod golangci-lint run   # lint with the pinned version
 golangci-lint fmt <file>                # gofumpt + goimports, not gofmt; the hook runs it on .go edits
 go run ./cmd/vulnfeed spec              # regenerate api/; commit the result
@@ -85,7 +89,7 @@ The container engine is Podman on macOS, so use `podman compose` where the desig
 export DOCKER_HOST="unix://$(podman machine inspect "$(podman machine list --format '{{.Name}}' | head -n1 | tr -d '*')" --format '{{.ConnectionInfo.PodmanSocket.Path}}')" TESTCONTAINERS_RYUK_DISABLED=true
 ```
 
-Never stop other projects' containers. Check that ports 5432 and 8080 are free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`).
+Never stop other projects' containers. Check that ports 5432 and 8080 are free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). The compose project name `vulnfeed` and its volumes (`vulnfeed_pgdata`, `vulnfeed_vfwork`) belong to the earlier vulnerability-feed project; this repo uses `vulnfeed-local` and `vulnfeed-e2e`, and never touches those volumes.
 
 - The shell is zsh: unquoted `$var` does not word-split (`set -- $r` silently fails). Wrap such loops in `bash -c`.
 - Read upstream code at a pinned version: `gh api "repos/vulsio/<repo>/contents/<path>?ref=<tag-or-sha>" --jq .content | base64 -d`.
