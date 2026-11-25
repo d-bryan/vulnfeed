@@ -168,3 +168,70 @@ func TestListIDsNeverLoaded(t *testing.T) {
 		t.Fatalf("ListIDs on a never-loaded schema = %v, %v; want none, no error", got, err)
 	}
 }
+
+// loadCpeRecords adds, on top of loadEveryFeed, CVEs with CPE records:
+//   - CVE-2099-0101: two NVD records, one for acme:widget 1.0, one for
+//     acme:other;
+//   - CVE-2099-0102: one NVD record for acme:widget 2.0;
+//   - CVE-2099-0103: only a cisco record for acme:widget 1.0;
+//   - CVE-2099-0104: one NVD record for acme:other only.
+func loadCpeRecords(t *testing.T) *dbtest.Postgres {
+	t.Helper()
+	pg := loadEveryFeed(t)
+	superExec(t, pg,
+		`INSERT INTO cve.nvds (id, cve_id) VALUES (9101, 'CVE-2099-0101'), (9102, 'CVE-2099-0101'), (9103, 'CVE-2099-0102'), (9104, 'CVE-2099-0104')`,
+		`INSERT INTO cve.nvd_cpes (nvd_id, uri, part, vendor, product, version) VALUES
+			(9101, 'cpe:/a:acme:widget:1.0', 'a', 'acme', 'widget', '1\.0'),
+			(9102, 'cpe:/a:acme:other:1.0', 'a', 'acme', 'other', '1\.0'),
+			(9103, 'cpe:/a:acme:widget:2.0', 'a', 'acme', 'widget', '2\.0'),
+			(9104, 'cpe:/a:acme:other:1.0', 'a', 'acme', 'other', '1\.0')`,
+		`INSERT INTO cve.ciscos (id, cve_id, advisory_id) VALUES (9201, 'CVE-2099-0103', 'cisco-sa-acme')`,
+		`INSERT INTO cve.cisco_products (cisco_id, uri, part, vendor, product, version) VALUES
+			(9201, 'cpe:/a:acme:widget:1.0', 'a', 'acme', 'widget', '1\.0')`,
+	)
+	return pg
+}
+
+// Spec cve-source, "List CVE IDs by CPE": scenarios "Matching CVEs" and
+// "Match only in a disabled feed"; "List CVEs by CPE": scenario "Only
+// matching records" (design D4).
+func TestCpeListsOnFixtures(t *testing.T) {
+	pg := loadCpeRecords(t)
+	ctx := context.Background()
+
+	noCisco := defaultCVE
+	noCisco.Cisco = false
+	s := serveStoreWith(t, pg, noCisco)
+	ids, err := s.ListIDs(ctx, "cpe:/a:acme:widget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"CVE-2099-0101", "CVE-2099-0102"}; !slices.Equal(ids, want) {
+		t.Errorf("ListIDs(acme:widget), cisco off = %v, want %v", ids, want)
+	}
+
+	details, err := s.CpeDetails(ctx, "cpe:/a:acme:widget", []string{"CVE-2099-0101"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(details) != 1 || len(details[0].Nvd) != 1 {
+		t.Fatalf("CpeDetails(CVE-2099-0101) = %+v, want one CVE with its one matching NVD record", details)
+	}
+
+	all := serveStoreWith(t, pg, defaultCVE)
+	ids, err = all.ListIDs(ctx, "cpe:/a:acme:widget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"CVE-2099-0101", "CVE-2099-0102", "CVE-2099-0103"}; !slices.Equal(ids, want) {
+		t.Errorf("ListIDs(acme:widget), cisco on = %v, want %v", ids, want)
+	}
+
+	versioned, err := all.ListIDs(ctx, "cpe:/a:acme:widget:1.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(versioned, "CVE-2099-0102") || !slices.Contains(versioned, "CVE-2099-0101") {
+		t.Errorf("ListIDs(acme:widget:1.0) = %v, want 0101 and not 0102 (version 2.0)", versioned)
+	}
+}

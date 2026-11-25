@@ -61,7 +61,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 6. CPE lists (spec `cve-source` "List CVE IDs by CPE", "List CVEs by CPE"; D4)
 
-- [ ] 6.1 Write failing tests:
+- [x] 6.1 Write failing tests:
   - a `cpe` that `naming.UnbindURI` rejects is 422 naming `cpe` on both operations;
   - a missing `cpe` on `listCvesByCpe` is 422;
   - on the fixtures, the IDs of `listCvesByCpe`'s pages equal `listCveIds?cpe=`'s, in the same order;
