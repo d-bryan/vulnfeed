@@ -68,7 +68,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 7. Ingest runs (spec `ingest-runs`, designs D2, D3, D8, D9, D12, D13)
 
-- [ ] 7.1 Define `Source` and `Item`, and the selection logic. Unit tests first:
+- [x] 7.1 Define `Source` and `Item`, and the selection logic. Unit tests first:
   - `TestSelectAll`;
   - `TestSelectFeed`;
   - `TestSelectUnusedFlag`: `--family` on feed-only items;

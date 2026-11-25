@@ -1,0 +1,161 @@
+// Package ingest runs `vulnfeed ingest`: it loads each source item by item,
+// skips and flags a failed item, keeps two runs of a source apart, and sets
+// the upstream libraries' global settings (spec ingest-runs;
+// add-ingest-framework design).
+//
+// It imports no source module. cmd/vulnfeed builds each module's Source and
+// hands it in (design D12).
+package ingest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
+)
+
+// All is the reserved argument that runs every known source (design D8).
+const All = "all"
+
+// Item is one loadable unit of a source: a feed, or a family and release.
+// The fields that do not apply are empty.
+type Item struct {
+	Feed, Family, Release string
+	// Enabled is false when the source's configuration turns the item off.
+	Enabled bool
+	// Switch names the configuration key that enables the item, for error
+	// messages.
+	Switch string
+}
+
+// String names the item: the feed, or family/release.
+func (it Item) String() string {
+	parts := slices.DeleteFunc([]string{it.Feed, it.Family, it.Release}, func(s string) bool { return s == "" })
+	return strings.Join(parts, "/")
+}
+
+// Source is what a source module provides to ingest (design D12).
+type Source interface {
+	// Name is the source argument, such as "cve". Never "all".
+	Name() string
+	// Schema is the PostgreSQL schema the source loads into, one of
+	// db.SourceSchemas.
+	Schema() string
+	// Items lists every configured item, in a fixed order.
+	Items() []Item
+	// StaleAfter is the source's own stale threshold; zero means the global
+	// stale_after (design D5).
+	StaleAfter() time.Duration
+	// UpstreamVersion is the pinned upstream module version that loads the
+	// data, recorded with each outcome.
+	UpstreamVersion() string
+	// Load fetches and loads one item through sourceDSN, whose search_path
+	// is the source's schema. A returned error is the item's failure.
+	Load(ctx context.Context, sourceDSN string, it Item) error
+}
+
+// CheckSources rejects a source list that ingest cannot run: an empty,
+// reserved or duplicate name, or a schema that is not a source schema.
+func CheckSources(srcs []Source) error {
+	seen := map[string]bool{}
+	for _, s := range srcs {
+		name := s.Name()
+		switch {
+		case name == "":
+			return errors.New("a source has no name")
+		case name == All:
+			return fmt.Errorf("source name %q is reserved", All)
+		case seen[name]:
+			return fmt.Errorf("source %q is registered twice", name)
+		case !slices.Contains(db.SourceSchemas, s.Schema()):
+			return fmt.Errorf("source %q uses schema %q, want one of %s", name, s.Schema(), strings.Join(db.SourceSchemas, ", "))
+		}
+		seen[name] = true
+	}
+	return nil
+}
+
+// Selection holds the --feed, --family and --release flags (design D9).
+type Selection struct {
+	Feed, Family, Release string
+}
+
+// Empty reports whether no selection flag was given.
+func (s Selection) Empty() bool { return s == Selection{} }
+
+// SelectionError is an invalid selection: cmd/vulnfeed reports it as a
+// usage error (exit 2).
+type SelectionError struct{ msg string }
+
+func (e *SelectionError) Error() string { return e.msg }
+
+func selectionErrorf(format string, args ...any) error {
+	return &SelectionError{msg: fmt.Sprintf(format, args...)}
+}
+
+// ErrSelectionNeedsSource is returned for selection flags with `all`.
+var ErrSelectionNeedsSource error = &SelectionError{msg: "selection flags (--feed, --family, --release) need a single source, not all"}
+
+// Select returns the enabled items of src that sel matches, in the source's
+// order (spec service-cli, "Ingest selection flags"). With no flags it
+// returns every enabled item.
+func Select(src Source, sel Selection) ([]Item, error) {
+	items := src.Items()
+	flags := []struct {
+		name, value string
+		field       func(Item) string
+	}{
+		{"--feed", sel.Feed, func(it Item) string { return it.Feed }},
+		{"--family", sel.Family, func(it Item) string { return it.Family }},
+		{"--release", sel.Release, func(it Item) string { return it.Release }},
+	}
+
+	matched := items
+	for _, f := range flags {
+		if f.value == "" {
+			continue
+		}
+		var valid []string
+		for _, it := range items {
+			if v := f.field(it); v != "" && !slices.Contains(valid, v) {
+				valid = append(valid, v)
+			}
+		}
+		if len(valid) == 0 {
+			return nil, selectionErrorf("source %s does not use %s", src.Name(), f.name)
+		}
+		if !slices.Contains(valid, f.value) {
+			return nil, selectionErrorf("%s %q matches no item of source %s; valid values: %s",
+				f.name, f.value, src.Name(), strings.Join(valid, ", "))
+		}
+		matched = slices.DeleteFunc(slices.Clone(matched), func(it Item) bool { return f.field(it) != f.value })
+	}
+	if len(matched) == 0 {
+		return nil, selectionErrorf("no item of source %s matches the selection", src.Name())
+	}
+
+	enabled := slices.DeleteFunc(slices.Clone(matched), func(it Item) bool { return !it.Enabled })
+	if len(enabled) == 0 && !sel.Empty() {
+		var switches []string
+		for _, it := range matched {
+			if !slices.Contains(switches, it.Switch) {
+				switches = append(switches, it.Switch)
+			}
+		}
+		return nil, selectionErrorf("%s of source %s is disabled in configuration (%s)",
+			labelsOf(matched), src.Name(), strings.Join(switches, ", "))
+	}
+	return enabled, nil
+}
+
+func labelsOf(items []Item) string {
+	out := make([]string, len(items))
+	for i, it := range items {
+		out[i] = it.String()
+	}
+	return strings.Join(out, ", ")
+}
