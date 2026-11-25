@@ -43,7 +43,19 @@ Versions, checked on 2026-11-25:
 
 ## Decisions
 
-Each decision is a recommended default for the owner to accept or change. D1 to D8 change files, specs or tasks if answered differently.
+Each decision below was presented as a recommended default. The owner accepted all nine recommendations on 2026-11-25. For D7, the owner first chose a compose init script, then returned to the recommendation: `ingest` prepares the database, and the compose init script creates only the roles.
+
+| # | Decision | Owner's answer |
+| --- | --- | --- |
+| D1 | Upstream globals | (a) Left to `add-ingest-framework` and the modules |
+| D2 | PostgreSQL image | (a) `18.7-trixie` |
+| D3 | Status schema | `meta` |
+| D4 | Database settings | (a) `database.ingest_dsn`, `database.serve_dsn`, `database.serve_role` |
+| D5 | Passwords | (a) Required variables in a git-ignored `deploy/.env` |
+| D6 | Publishing | `VULNFEED_PUBLISH_ADDR`, `VULNFEED_PUBLISH_PORT`; PostgreSQL not published |
+| D7 | Where preparation runs | (a) `internal/db.Prepare`, run by `ingest` before any source |
+| D8 | Readiness | (a) `/readyz` now, database half |
+| D9 | Runtime image | (a) Distroless static, non-root |
 
 ### D1. Scope of the upstream globals
 
@@ -168,5 +180,5 @@ Doc updates for the owner after this change:
 ## Open Questions
 
 - No Q- ID is touched.
-- D1 to D9 need the owner's answer before `tasks.md` is written; D10 follows from them.
+- D1 to D9 were answered by the owner on 2026-11-25 (table at the top of Decisions).
 - Deferrable: whether `ingest` should also run preparation when invoked with no source (for example a future `ingest all`). That is decided in `add-ingest-framework`.
