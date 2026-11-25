@@ -2,7 +2,7 @@
 
 Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
 
-Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest framework, the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) and its paged lists (`listCveIds`, `listCvesByCpe`, `listCveAdvisories`, `add-cursor-pagination`) are built and archived. `speed-up-cpe-matching` follows in phase 1 (Q-010); phases 2 and 3 are next. The CI checks (TEST-005, TEST-006, TEST-007, TEST-020) first run with the first push in phase 4. Spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-25.
+Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest framework, the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) and its paged lists (`listCveIds`, `listCvesByCpe`, `listCveAdvisories`, `add-cursor-pagination`) are built and archived, and `speed-up-cpe-matching` builds CPE lists from the CPE rows (0.42 s instead of 114 s for the largest; Q-010 answered). Phases 2 and 3 are next. The CI checks (TEST-005, TEST-006, TEST-007, TEST-020) first run with the first push in phase 4. Spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-25.
 
 | File | Contents |
 |---|---|

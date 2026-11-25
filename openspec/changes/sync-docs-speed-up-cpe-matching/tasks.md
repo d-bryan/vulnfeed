@@ -54,7 +54,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
 
   Check: `grep -n "5 ms per" 09-VALIDATION-PLAN.md` is empty.
 - [x] 3.3 `10-OPEN-QUESTIONS.md`: Q-010 in the answered form (design D3), with `speed-up-cpe-matching` `measurements.md` as the evidence. Check: the row starts its decision cell with "**Answered 2026-11-25**".
-- [ ] 3.4 `README.md`: the status line says `speed-up-cpe-matching` is built and archived, Q-010 answered, phases 2 and 3 next. Check: `grep -n "follows in phase 1" README.md` is empty.
+- [x] 3.4 `README.md`: the status line says `speed-up-cpe-matching` is built and archived, Q-010 answered, phases 2 and 3 next. Check: `grep -n "follows in phase 1" README.md` is empty.
 
 ## 4. Agent instructions (design D4)
 
