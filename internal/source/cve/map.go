@@ -115,3 +115,26 @@ func mapNvd(n models.Nvd) NvdRecord {
 		LastModifiedDate: timeOrNil(n.LastModifiedDate),
 	}
 }
+
+func mapVulncheck(n models.Vulncheck) VulnCheckRecord {
+	return VulnCheckRecord{
+		CveID: n.CveID,
+		Descriptions: mapAll(n.Descriptions, func(d models.VulncheckDescription) CveDescription {
+			return CveDescription{Lang: d.Lang, Value: d.Value}
+		}),
+		Cvss2: mapAll(n.Cvss2, func(c models.VulncheckCvss2Extra) CveCvss2 {
+			return mapCvss2Extra(c.Source, c.Type, c.Cvss2, c.ExploitabilityScore, c.ImpactScore,
+				c.ObtainAllPrivilege, c.ObtainUserPrivilege, c.ObtainOtherPrivilege, c.UserInteractionRequired)
+		}),
+		Cvss3:  mapAll(n.Cvss3, func(c models.VulncheckCvss3) CveCvss3 { return mapCvss3(c.Source, c.Type, c.Cvss3) }),
+		Cvss40: mapAll(n.Cvss40, func(c models.VulncheckCvss40) CveCvss40 { return mapCvss40(c.Source, c.Type, c.Cvss40) }),
+		Cwes: mapAll(n.Cwes, func(c models.VulncheckCwe) CveCwe {
+			return CveCwe{Source: c.Source, Type: c.Type, CweID: c.CweID}
+		}),
+		Cpes:             mapAll(n.Cpes, func(c models.VulncheckCpe) CveCpe { return mapCpe(c.CpeBase) }),
+		References:       mapAll(n.References, func(r models.VulncheckReference) CveReference { return mapReference(r.Reference) }),
+		Certs:            mapAll(n.Certs, func(c models.VulncheckCert) CveCert { return mapCert(c.Cert) }),
+		PublishedDate:    timeOrNil(n.PublishedDate),
+		LastModifiedDate: timeOrNil(n.LastModifiedDate),
+	}
+}

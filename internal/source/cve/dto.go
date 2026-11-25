@@ -131,3 +131,18 @@ type NvdRecord struct {
 	PublishedDate    *time.Time       `json:"publishedDate,omitempty"`
 	LastModifiedDate *time.Time       `json:"lastModifiedDate,omitempty"`
 }
+
+// VulnCheckRecord is one CVE record from VulnCheck's NVD++ feed.
+type VulnCheckRecord struct {
+	CveID            string           `json:"cveId"`
+	Descriptions     []CveDescription `json:"descriptions"`
+	Cvss2            []CveCvss2       `json:"cvss2"`
+	Cvss3            []CveCvss3       `json:"cvss3"`
+	Cvss40           []CveCvss40      `json:"cvss40"`
+	Cwes             []CveCwe         `json:"cwes"`
+	Cpes             []CveCpe         `json:"cpes"`
+	References       []CveReference   `json:"references"`
+	Certs            []CveCert        `json:"certs"`
+	PublishedDate    *time.Time       `json:"publishedDate,omitempty"`
+	LastModifiedDate *time.Time       `json:"lastModifiedDate,omitempty"`
+}
