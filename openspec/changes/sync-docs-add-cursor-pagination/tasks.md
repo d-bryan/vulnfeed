@@ -24,7 +24,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
   - the validation figures, and the size TBD answered.
 
   Verify: the Status line reads Accepted, and `grep -c PageCve\\b` finds no example left.
-- [ ] 2.2 `adr/ADR-001-embed-upstream-libraries.md`: `candidates` and `filterByCpe` next to `newDB`, with their tests; the narrow per-feed reads under the read-only role. Verify: the consequences name all three helpers.
+- [x] 2.2 `adr/ADR-001-embed-upstream-libraries.md`: `candidates` and `filterByCpe` next to `newDB`, with their tests; the narrow per-feed reads under the read-only role. Verify: the consequences name all three helpers.
 
 ## 3. Architecture and domain model
 
