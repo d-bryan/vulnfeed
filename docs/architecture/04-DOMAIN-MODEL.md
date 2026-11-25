@@ -55,7 +55,7 @@ Names are unique across the API, because Huma names schemas after the Go type. F
 
 | Command | Input | Event/outcome | Transaction boundary | Failure behavior |
 |---|---|---|---|---|
-| `ingest cve [--feed X]` | Config, feed list | Feed rows replaced; status updated; `fetch_meta` updated | Per feed, as upstream inserts it (each feed: one delete-then-insert transaction) | Feed skipped, old rows kept, status `unavailable`; run continues |
+| `ingest cve [--feed X]` | Config, feed list | Feed rows replaced; status updated; `fetch_meta` updated | Per feed, as upstream inserts it (each feed: one delete-then-insert transaction). NVD, MITRE and JVN download inside that transaction; the other feeds download first (go-cve-dictionary v0.16.2 `db/rdb.go`) | Feed skipped, old rows kept, status `unavailable`; run continues |
 | `ingest cpe [--feed X]` | Config | CPE rows replaced; status updated | Per upstream insert | Same as above |
 | `ingest oval [--family F] [--release R]` | Release matrix | Definitions for that family and release replaced | Per family and release | Same as above, per release |
 | `ingest msrc` | Pinned commit | `msrc` tables replaced | One transaction | Same as above |
