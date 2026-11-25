@@ -17,7 +17,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
 ## 2. ADRs (D2)
 
-- [ ] 2.1 `adr/ADR-005-cursor-pagination.md`:
+- [x] 2.1 `adr/ADR-005-cursor-pagination.md`:
   - Status Accepted, 2026-11-25, `add-cursor-pagination` O1;
   - masking reads, singleflight, LRU of 128 CPE lists;
   - `PageCveDetail`;
