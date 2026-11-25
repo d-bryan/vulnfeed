@@ -4,7 +4,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 1. Database settings (spec `service-config`)
 
-- [ ] 1.1 Add pgx v5.13.0. Tests first in `internal/config`: `TestDatabaseDefaults`, `TestDatabaseEnvNames` (`VULNFEED_DATABASE_INGEST_DSN`, `VULNFEED_DATABASE_SERVE_DSN`, `VULNFEED_DATABASE_SERVE_ROLE`), `TestInvalidDSN` (`postgres://[bad` names `database.serve_dsn`, and a DSN with a password never shows it), `TestDSNWithSearchPathRejected` (URL and keyword forms), `TestServeRoleValidation` (`serve; drop`, upper case, 64 characters rejected). Implement the settings with `pgxpool.ParseConfig` validation; verify the tests pass and `cmd/vulnfeed` maps these errors to exit 2.
+- [x] 1.1 Add pgx v5.13.0. Tests first in `internal/config`: `TestDatabaseDefaults`, `TestDatabaseEnvNames` (`VULNFEED_DATABASE_INGEST_DSN`, `VULNFEED_DATABASE_SERVE_DSN`, `VULNFEED_DATABASE_SERVE_ROLE`), `TestInvalidDSN` (`postgres://[bad` names `database.serve_dsn`, and a DSN with a password never shows it), `TestDSNWithSearchPathRejected` (URL and keyword forms), `TestServeRoleValidation` (`serve; drop`, upper case, 64 characters rejected). Implement the settings with `pgxpool.ParseConfig` validation; verify the tests pass and `cmd/vulnfeed` maps these errors to exit 2.
 
 ## 2. Connection helpers (spec `database-setup`)
 

@@ -189,3 +189,16 @@ func TestNonLoopbackWarning(t *testing.T) {
 		})
 	}
 }
+
+// Spec service-config, "Database connection settings": an invalid connection
+// string is a usage error and never shows the password.
+func TestServeInvalidDatabaseDSN(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", "postgres://u:s3cret@[bad")
+	code, _, stderr := runCLI(t, "serve")
+	if code != 2 || !strings.Contains(stderr, "database.serve_dsn") {
+		t.Fatalf("exit code = %d, want 2 naming database.serve_dsn; stderr:\n%s", code, stderr)
+	}
+	if strings.Contains(stderr, "s3cret") {
+		t.Errorf("stderr leaks the password:\n%s", stderr)
+	}
+}
