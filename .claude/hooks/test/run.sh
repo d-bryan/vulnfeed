@@ -150,6 +150,31 @@ printf '# no :latest here, only a comment\nFROM scratch\n' >"$dev/Dockerfile"
 pin ":latest in a comment" 0 - "$dev/Dockerfile"
 pin "unrelated file" 0 - "$dev/README.md"
 
+# 6. openspec-validate.sh (needs the openspec CLI; CI's lint job has none)
+ov() { expect "openspec-validate: $1" openspec-validate.sh "$2" "$3" "$(file_in PostToolUse Write "$4")"; }
+if command -v openspec >/dev/null; then
+	os="$tmp/os"
+	scratch_repo "$os" dev-hooks
+	mkdir -p "$os/openspec/specs" "$os/openspec/changes/half" "$os/openspec/changes/bad/specs/x" "$os/openspec/changes/archive/old"
+	cp "$repo/openspec/config.yaml" "$os/openspec/"
+	printf 'schema: spec-driven\ncreated: 2026-11-25\n' >"$os/openspec/changes/half/.openspec.yaml"
+	printf '# Proposal\n\n## Why\n\nx\n' >"$os/openspec/changes/half/proposal.md"
+	ov "half-planned change is skipped" 0 - "$os/openspec/changes/half/proposal.md"
+	cp "$os/openspec/changes/half/.openspec.yaml" "$os/openspec/changes/half/proposal.md" "$os/openspec/changes/bad/"
+	printf '# Design\n' >"$os/openspec/changes/bad/design.md"
+	printf '# Tasks\n\n- [ ] 1.1 x\n' >"$os/openspec/changes/bad/tasks.md"
+	printf '# not a delta\n' >"$os/openspec/changes/bad/specs/x/spec.md"
+	ov "planned change that is invalid" 2 "bad" "$os/openspec/changes/bad/tasks.md"
+	ov "archived change is skipped" 0 - "$os/openspec/changes/archive/old/tasks.md"
+	ov "repo main specs are valid" 0 - "$repo/openspec/specs/ingest-runs/spec.md"
+	mkdir -p "$os/openspec/specs/broken"
+	printf '# broken\n' >"$os/openspec/specs/broken/spec.md"
+	ov "invalid main spec" 2 "broken" "$os/openspec/specs/broken/spec.md"
+	ov "outside openspec" 0 - "$os/README.md"
+else
+	printf 'skip openspec-validate cases: openspec CLI missing\n'
+fi
+
 # --- result -------------------------------------------------------------------
 
 printf 'hooks-test: %d passed, %d failed\n' "$pass" "$fail"
