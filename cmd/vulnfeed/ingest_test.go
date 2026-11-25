@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,14 +21,46 @@ func withSources(t *testing.T, srcs ...ingest.Source) {
 // Nothing listens on port 1; connect_timeout bounds the attempt.
 const unreachableIngestDSN = "postgres://vulnfeed_ingest:s3cret@127.0.0.1:1/vulnfeed?connect_timeout=2" //nolint:gosec // G101: a fake password the test checks never leaks
 
-// Spec service-cli, "Ingest validates its source argument": no source modules yet.
-func TestIngestUnknownSource(t *testing.T) {
-	code, _, stderr := runCLI(t, "ingest", "cve")
+// Spec service-cli, "Ingest accepts a known source": scenario "Unknown source".
+func TestIngestUnknownSourceListsCve(t *testing.T) {
+	code, _, stderr := runCLI(t, "ingest", "nope")
 	if code != 2 {
 		t.Fatalf("exit code = %d, want 2; stderr:\n%s", code, stderr)
 	}
-	if !strings.Contains(stderr, `"cve"`) || !strings.Contains(stderr, "unknown source") {
-		t.Errorf("stderr should name cve as an unknown source:\n%s", stderr)
+	if !strings.Contains(stderr, `"nope"`) || !strings.Contains(stderr, "unknown source") ||
+		!strings.Contains(stderr, "known sources: cve") {
+		t.Errorf("stderr should name nope as an unknown source and list cve:\n%s", stderr)
+	}
+}
+
+// Spec service-cli, "Ingest accepts a known source": scenario "CVE is
+// accepted". The argument passes validation and ingest goes on to prepare
+// the database (unreachable here, so exit 1, not the usage code 2).
+func TestIngestCveAccepted(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "cve")
+	if code != 1 || !strings.Contains(stderr, "prepare database") {
+		t.Fatalf("exit code = %d, want 1 from preparation; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, "Ingest accepts a known source": scenario "All is
+// accepted" (the run includes cve).
+func TestIngestAllIncludesCve(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := plan(newSources(cfg), ingest.All, ingest.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tg := range targets {
+		names = append(names, tg.src.Name())
+	}
+	if !slices.Contains(names, "cve") {
+		t.Errorf("ingest all plans %v, want cve among them", names)
 	}
 }
 
@@ -62,7 +95,7 @@ func TestIngestPreparesBeforeSource(t *testing.T) {
 // An unknown source is rejected before any database work.
 func TestIngestUnknownSourceSkipsDatabase(t *testing.T) {
 	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
-	code, _, stderr := runCLI(t, "ingest", "cve")
+	code, _, stderr := runCLI(t, "ingest", "nope")
 	if code != 2 {
 		t.Fatalf("exit code = %d, want 2; stderr:\n%s", code, stderr)
 	}

@@ -6,14 +6,19 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/source/cve"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 // newSources builds every source module's ingest.Source from the
 // configuration, in a fixed order: the order `ingest all` runs them and
 // /v1/sources lists them. Source modules add themselves here as they
-// arrive; until then there are none. Tests replace it with fakes.
-var newSources = func(config.Config) []ingest.Source { return nil }
+// arrive. Tests replace it with fakes.
+var newSources = func(cfg config.Config) []ingest.Source {
+	return []ingest.Source{
+		cve.NewSource(cfg.Sources.CVE),
+	}
+}
 
 // modules lists every module's registration, in a fixed order. serve and
 // spec both build the API from this list, so the served contract and the

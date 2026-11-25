@@ -20,6 +20,7 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`; `modules.go` wires source modules into `internal/api` and `internal/ingest` (`newSources`); `upstreamlog.go` routes upstream log15 lines into the JSON logger |
 | `internal/api/`, `internal/config/`, `internal/archtest/` | Huma API builder, configuration, module-boundary check (TEST-010) |
 | `internal/ingest/` | Ingest runs: `Source`/`Item`, selection, per-source advisory lock, skip-and-flag, redaction; `upstream.go` is the only file that sets global viper; `ingesttest/` is the fake source |
+| `internal/source/cve/` | The CVE source module (go-cve-dictionary v0.16.2): `ingest.Source` with eight feeds, per-feed loads, the linkname read driver, store, DTOs and mappers, `getCve`/`getCvesBatch`; `version.go` sets `config.Revision` |
 | `internal/status/` | `meta.source_status` records, state derivation, `GET /v1/sources` |
 | `internal/db/` | Per-source `search_path` DSNs, `Prepare` (schemas, grants and the status table, run by `ingest`), password-free `Describe`; `dbtest/` is the testcontainers harness |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |

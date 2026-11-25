@@ -81,6 +81,7 @@ func TestIngestBusyExit1(t *testing.T) {
 // Spec ingest-runs, "Ingest all": scenario "No sources known".
 func TestIngestAllNoSources(t *testing.T) {
 	ingestDB(t)
+	withSources(t) // a binary that knows no source
 	code, _, stderr := runCLI(t, "ingest", "all")
 	if code != 0 || !strings.Contains(stderr, "nothing to ingest") {
 		t.Fatalf("exit code = %d, want 0 with \"nothing to ingest\"; stderr:\n%s", code, stderr)
