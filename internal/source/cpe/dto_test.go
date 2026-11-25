@@ -24,7 +24,7 @@ func TestGoldenVendorProducts(t *testing.T) {
 
 func TestGoldenEntries(t *testing.T) {
 	rows := []cpeRow{
-		{uri: "cpe:/a:golang:go:1.3:rc1::~~~~amd64~", fs: "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*"},
+		{uri: "cpe:/a:golang:go:1.3:rc1:~~~~amd64~", fs: "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*"},
 		{uri: "cpe:/a:golang:go:1.4", fs: "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"},
 		{uri: "cpe:/a:golang:go:1.4", fs: "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*", deprecated: true},
 	}
@@ -38,7 +38,7 @@ func TestGoldenEntries(t *testing.T) {
 func TestGoldenSearch(t *testing.T) {
 	res := CpeSearchResult{Matches: []CpeMatch{
 		mapMatch(titleCpe{title: "Go Programming Language amd64 go1.3rc1", cpeRow: cpeRow{
-			uri: "cpe:/a:golang:go:1.3:rc1::~~~~amd64~", fs: "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*",
+			uri: "cpe:/a:golang:go:1.3:rc1:~~~~amd64~", fs: "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*",
 		}}, 1),
 		mapMatch(titleCpe{title: "Go 1.4", cpeRow: cpeRow{
 			uri: "cpe:/a:golang:go:1.4", fs: "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*", deprecated: true,

@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "uri": "cpe:/a:golang:go:1.3:rc1::~~~~amd64~",
+      "uri": "cpe:/a:golang:go:1.3:rc1:~~~~amd64~",
       "formattedString": "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*",
       "deprecated": false
     },

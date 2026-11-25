@@ -117,7 +117,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 11. Integration through the binary (spec `cpe-source` end to end)
 
-- [ ] 11.1 Integration tests first in `cmd/vulnfeed`, with fixture steps:
+- [x] 11.1 Integration tests first in `cmd/vulnfeed`, with fixture steps:
   - `TestServeCpeOperations`: after loading `nvd` and `vuls` fixtures, the three operations answer as the spec's examples, and a full walk of both lists at `limit=1` and at the default returns each item once (TEST-012, scenario "Cursor walk");
   - `TestServeCpeDisabledFeedWithOldRows` (TEST-014): load both, restart the serve handler with `vuls` disabled; no pair, entry or match comes from `vuls`;
   - `TestServeCpeAllFeedsDisabled`: empty pages and no matches;
