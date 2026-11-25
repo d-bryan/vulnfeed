@@ -10,6 +10,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/docs-sync-after-archive.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 60
+          }
+        ]
       }
     ]
   }

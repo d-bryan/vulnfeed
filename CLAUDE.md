@@ -14,7 +14,7 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the same design |
 | `openspec/` | OpenSpec root: `config.yaml`, `specs/`, `changes/` |
 | `.claude/skills/spike/` | `/spike <id>`; user-invoked only (`disable-model-invocation`) |
-| `.claude/settings.json` | PostToolUse hook: `golangci-lint fmt` on every `.go` Write/Edit |
+| `.claude/settings.json` | PostToolUse hooks: `golangci-lint fmt` on every `.go` Write/Edit; `.claude/hooks/docs-sync-after-archive.sh` after every Bash `git commit` |
 | `.golangci.yml` | Linters and formatters, including depguard module boundaries and the forbidigo ban on global viper |
 | `go.mod`, `tools/go.mod` | Module `github.com/d-bryan/vulnfeed`; golangci-lint pinned as the only tool |
 | `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`; `modules.go` wires source modules into `internal/api` and `internal/ingest` (`newSources`); `upstreamlog.go` routes upstream log15 lines into the JSON logger |
@@ -44,6 +44,8 @@ Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/
 ## Workflow
 
 Specs come first: new behaviour starts as a requirement, then a test, then code. The OpenSpec skills drive it: `/openspec-explore`, `/openspec-propose` (or `/openspec-new-change` then `/openspec-continue-change`), `/openspec-apply-change`, `/openspec-verify-change`, `/openspec-archive-change`.
+
+Every archived change gets a documentation follow-up. When a commit archives a change (adds `openspec/changes/archive/<date>-<name>/proposal.md`), the hook `.claude/hooks/docs-sync-after-archive.sh` creates branch and worktree `sync-docs-<name>` from that commit, scaffolds the change `sync-docs-<name>` (`skip_specs: true`), and asks Claude to write its proposal: the `docs/architecture/` updates the change implies, checked against what was actually built. Proposal only; design, tasks and the `docs/` edits wait for the owner. It skips archives of `sync-docs-*` and `sync-architecture-docs`, and a follow-up that already exists. To undo one: `git worktree remove .claude/worktrees/sync-docs-<name>` and `git branch -D sync-docs-<name>`.
 
 Phase 0 (the skeleton plus spikes S1, S2, S4) comes before any module work. S3 belongs to phase 2: it needs the ported goval glue.
 
