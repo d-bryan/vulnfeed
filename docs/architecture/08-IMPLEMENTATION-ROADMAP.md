@@ -19,4 +19,18 @@ Update 2026-11-25, later:
 - `add-ingest-framework` delivered the ingest framework ahead of the CVE module: skip-and-flag (ADR-006) moved from phase 2 to phase 1, together with the status table, `/v1/sources` and the per-source lock. Stale detection by age shipped with it, so it left phase 4.
 - Phase 4 ends with a final pre-push step: `harden-e2e-checks`, then `review-security-pass`, then the first push.
 
+Update 2026-11-25, `add-cve-module`:
+- Phase 1 has the CVE module without its paged endpoints:
+  - ingest for seven feeds (JVN off);
+  - mappers with golden tests and a field-coverage test;
+  - `getCve` and `getCvesBatch` (FR-001, FR-002);
+  - CVE rows in `/v1/sources`;
+  - the read-only linknamed driver.
+- **Gate item "Full ingest time and disk measured" is done for CVE:** about 21 min, 7.1 GiB, 6.3 GiB peak memory (TEST-019, NFR-003).
+- **Remaining for the phase 1 gate:**
+  - `add-cursor-pagination`: FR-003 to FR-005, the cursor-walk test TEST-012, and the ADR-005 sign-off using `add-cve-module` `measurements.md`;
+  - then the SDK-build change (TEST-007).
+- The compose deployment gained a separate ingest image with `git`, because the upstream fetchers unpack GHCR feeds with it (CON-007). `review-security-pass` in phase 4 takes up the accepted residual risk of running `git` on tag-fetched artifacts.
+- **Phase 2 risk:** go-cpe v0.10.0 also needs the ingest image's `git`.
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
