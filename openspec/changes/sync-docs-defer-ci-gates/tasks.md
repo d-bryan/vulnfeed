@@ -21,7 +21,7 @@ Each task edits one file and is committed as `sync-docs-defer-ci-gates: <step>`.
 
 ## 4. Docs index
 
-- [ ] 4.1 `docs/architecture/README.md` status line: phase 0 is done, and the CI checks run with the first push in phase 4. Verify: the line no longer says phase 0 waits on TEST-005.
+- [x] 4.1 `docs/architecture/README.md` status line: phase 0 is done, and the CI checks run with the first push in phase 4. Verify: the line no longer says phase 0 waits on TEST-005.
 
 ## 5. Final checks
 

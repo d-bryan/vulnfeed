@@ -2,7 +2,7 @@
 
 Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
 
-Status: in implementation. Phase 0 is done except its last gate item, the first CI run on `master` (TEST-005). In phase 1, the ingest framework and the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) are built and archived; `add-cursor-pagination` is next. Spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-25.
+Status: in implementation. Phase 0 is done. In phase 1, the ingest framework and the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) are built and archived; `add-cursor-pagination` is next, and the last item of the phase 1 gate. The CI checks (TEST-005, TEST-006, TEST-007, TEST-020) first run with the first push in phase 4. Spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-25.
 
 | File | Contents |
 |---|---|
