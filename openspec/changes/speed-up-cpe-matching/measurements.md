@@ -86,4 +86,40 @@ The unversioned `pan-os` list could not be walked past page 6, on the old path o
   - the other four CPE-bearing tables: none.
 
   The CPE lists, old and new, take those values as they are. So the 330 IDs `add-cursor-pagination` recorded for `pan-os` are 299 CVEs plus 31 `PAN-SA-…` IDs. The full `listCveIds` is not affected, because it keeps only `CVE-` values (`ids.go`).
-- **Origin:** this is `add-cursor-pagination` behaviour, already on `master`. This change preserves it, as designed. Whether to fix it here is an owner decision, still to be taken.
+- **Origin:** this is `add-cursor-pagination` behaviour, already on `master`; the row path preserved it, as designed.
+- **Decision:** the owner chose to fix it in this change (design O2, D7; task 3.3).
+
+### After the fix (task 3.3)
+
+`serve` was rebuilt again (commit 20996a4) and recreated on the same database, then every list was walked cold as above.
+
+| Request (`listCveIds?cpe=`) | IDs | First request | Walk | Check |
+|---|---|---|---|---|
+| `cpe:/o:linux:linux_kernel` | 22,230 | 0.42 s | 0.63 s | same IDs as the old path |
+| `cpe:/o:linux:linux_kernel:6.1.10` | 9,998 | 0.89 s | 1.00 s | same IDs as the old path |
+| `cpe:/o:paloaltonetworks:pan-os` | **299** | 0.023 s | 0.03 s | walked to the end; equal to SQL's `CVE-` IDs with a `pan\-os` row: 330 less its 31 advisory IDs |
+| `cpe:/o:paloaltonetworks:pan-os:10.2.0` | 103 | 0.034 s | | same IDs as the old path |
+| `cpe:/o:paloaltonetworks:pan-os:11.1.0` | 84 | 0.042 s | | same IDs as the old path |
+| `cpe:/a:apache:http_server` | 353 | 0.027 s | | same IDs as the old path |
+| `cpe:/a:apache:http_server:2.4.49` | 100 | 0.032 s | | same IDs as the old path |
+
+- **Warm requests:**
+  - `listCveIds?cpe`: 2 to 3 ms.
+  - `listCvesByCpe`, 25 details: `linux_kernel` 0.18 s, `pan-os` 0.19 s.
+- **The lists this change does not touch, cold:**
+  - the full `listCveIds`: 2.00 s;
+  - `listCveAdvisories`: `euvd` 2.17 s, `cisco` 7 ms, `fortinet` 3 ms, `paloalto` 2 ms.
+
+  As in `add-cursor-pagination`.
+- **`serve` memory:**
+  - 6.4 MB fresh;
+  - 15.0 MB after the seven CPE builds;
+  - **155.8 MB with every list cached** (seven CPE lists, the ID list and the four advisory lists).
+
+  `add-cursor-pagination` measured 148 MB with two CPE lists.
+
+## Summary
+
+The first request for the largest CPE list, `linux_kernel`, drops from 114 s to 0.42 s, about 270× faster. A versioned `linux_kernel` request drops from 114 s to 0.9 s; the few-hundred-CVE products drop from about 2 s to 20 to 40 ms. Memory is unchanged in practice. The lists are the old path's, except the advisory IDs D7 removes. Q-010 (large-CPE latency) is answered.
+
+The stack was removed with `down -v` afterwards.

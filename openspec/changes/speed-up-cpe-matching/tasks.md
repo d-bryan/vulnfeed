@@ -39,7 +39,7 @@ Each task is one commit, `speed-up-cpe-matching: <step>`, written as failing tes
 ## 4. Measure after and tidy (design D5)
 
 - [x] 4.1 Remove the `candidates` linkname and its test if nothing uses it any more. Verify: `golangci-lint run` reports no unused code; `go test ./...` passes.
-- [ ] 4.2 Rebuild `serve` (`make image`), recreate it on the 1.3 stack, and measure the first and warm requests for `linux_kernel` and `pan-os` and `serve`'s memory. Check that the ID sets equal the counts from `add-cursor-pagination` (22,230 and 330). Add the figures to `measurements.md`, then remove the stack with `down -v`. Verify: the file has before and after figures, and the counts match. After 3.3, `pan-os` is 299: the 330 less its 31 advisory IDs, walked to the end.
+- [x] 4.2 Rebuild `serve` (`make image`), recreate it on the 1.3 stack, and measure the first and warm requests for `linux_kernel` and `pan-os` and `serve`'s memory. Check that the ID sets equal the counts from `add-cursor-pagination` (22,230 and 330). Add the figures to `measurements.md`, then remove the stack with `down -v`. Verify: the file has before and after figures, and the counts match. After 3.3, `pan-os` is 299: the 330 less its 31 advisory IDs, walked to the end.
 
 ## 5. Final checks
 
