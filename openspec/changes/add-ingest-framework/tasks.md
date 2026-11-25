@@ -51,7 +51,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 5. Upstream log routing (spec `service-cli` "Structured logs", design D6)
 
-- [ ] 5.1 Add `github.com/inconshreveable/log15 v3.0.0-testing.5+incompatible`, and check that `go.sum` and the indirect versions match the design's table. Tests first in `cmd/vulnfeed`:
+- [x] 5.1 Add `github.com/inconshreveable/log15 v3.0.0-testing.5+incompatible`, and check that `go.sum` and the indirect versions match the design's table. Tests first in `cmd/vulnfeed`:
   - `TestUpstreamLogLevels`: Crit and Error give ERROR, Warn gives WARN, Info gives INFO, and Debug is dropped;
   - `TestUpstreamLogErrKey`: `err` becomes `error`, and every line carries `logger: upstream`;
   - `TestUpstreamLogNotOnStdout`: through `run()`, a log15 call writes one JSON line to stderr and nothing to stdout.

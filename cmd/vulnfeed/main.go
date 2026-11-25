@@ -9,6 +9,8 @@ import (
 	"io"
 	"log/slog"
 	"os"
+
+	"github.com/inconshreveable/log15"
 )
 
 func main() {
@@ -22,6 +24,10 @@ func main() {
 // as a JSON error line.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	logger := newLogger(stderr)
+	// Upstream libraries log through log15's root logger; route it here for
+	// every subcommand (design D6). Output routing only: no upstream setting
+	// changes, so serve and spec may do it too.
+	log15.Root().SetHandler(upstreamLogHandler(logger)) //nolint:contextcheck // log15.Handler.Log takes no context
 	// The commands receive ctx through ExecuteContextC and read it with
 	// cmd.Context(), which contextcheck cannot follow.
 	root := newRootCmd(logger) //nolint:contextcheck // ctx flows through ExecuteContextC
