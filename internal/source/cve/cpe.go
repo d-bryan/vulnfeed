@@ -57,14 +57,17 @@ func (s *Store) matchCpe(ctx context.Context, cpe string) ([]string, error) {
 	if err != nil {
 		return nil, s.classify(ctx, fmt.Errorf("find CVE candidates for %s: %w", cpe, err))
 	}
-	matched, err := s.matched(ctx, drv, cpe, ids)
-	if err != nil {
+	// Only a yes or no per candidate is kept: each detail is dropped as
+	// soon as it is matched, so a large CPE does not hold thousands of full
+	// CVE records at once (task 11.1 measured 5.2 GB when it did).
+	keep := make([]bool, len(ids))
+	if err := s.eachMatch(ctx, drv, cpe, ids, func(i int, _ *models.CveDetail) { keep[i] = true }); err != nil {
 		return nil, err
 	}
-	out := make([]string, 0, len(matched))
-	for _, d := range matched {
-		if d != nil {
-			out = append(out, d.CveID)
+	out := make([]string, 0, len(ids))
+	for i, id := range ids {
+		if keep[i] {
+			out = append(out, id)
 		}
 	}
 	sortCveIDs(out)
@@ -80,24 +83,27 @@ func (s *Store) CpeDetails(ctx context.Context, cpe string, ids []string) ([]Cve
 	if err != nil {
 		return nil, err
 	}
-	matched, err := s.matched(ctx, drv, cpe, ids)
-	if err != nil {
+	mapped := make([]*CveDetail, len(ids))
+	if err := s.eachMatch(ctx, drv, cpe, ids, func(i int, d *models.CveDetail) {
+		m := mapDetail(*d)
+		mapped[i] = &m
+	}); err != nil {
 		return nil, err
 	}
-	out := make([]CveDetail, 0, len(matched))
-	for _, d := range matched {
+	out := make([]CveDetail, 0, len(ids))
+	for _, d := range mapped {
 		if d != nil {
-			out = append(out, mapDetail(*d))
+			out = append(out, *d)
 		}
 	}
 	return out, nil
 }
 
-// matched reads ids at batchConcurrency and returns, position by position,
-// each CVE's masked and CPE-filtered detail, or nil when no CPE-bearing
-// feed has a matching record left.
-func (s *Store) matched(ctx context.Context, drv cvedb.DB, cpe string, ids []string) ([]*models.CveDetail, error) {
-	out := make([]*models.CveDetail, len(ids))
+// eachMatch reads ids at batchConcurrency, masks and CPE-filters each
+// detail, and calls keep with the ID's position and its filtered detail
+// when a CPE-bearing feed still has a matching record. keep runs
+// concurrently, once per position, and must not retain d.
+func (s *Store) eachMatch(ctx context.Context, drv cvedb.DB, cpe string, ids []string, keep func(i int, d *models.CveDetail)) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(batchConcurrency)
 	for i, id := range ids {
@@ -117,15 +123,12 @@ func (s *Store) matched(ctx context.Context, drv cvedb.DB, cpe string, ids []str
 				return fmt.Errorf("filter %s by %s: %w", id, cpe, err)
 			}
 			if len(d.Nvds)+len(d.Vulnchecks)+len(d.Jvns)+len(d.Fortinets)+len(d.Paloaltos)+len(d.Ciscos) > 0 {
-				out[i] = d
+				keep(i, d)
 			}
 			return nil
 		})
 	}
-	if err := g.Wait(); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return g.Wait()
 }
 
 // classify turns an unreachable database into ErrUnavailable (503), as
