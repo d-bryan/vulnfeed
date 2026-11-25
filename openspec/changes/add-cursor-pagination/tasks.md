@@ -101,7 +101,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 11. Measurement (TEST-019; D10)
 
-- [ ] 11.1 On a fresh `vulnfeed-local` stack (check ports 5432 and 8080 first), run a full default `ingest cve`. Then measure what D10 lists and write `openspec/changes/add-cursor-pagination/measurements.md`, ending with whether ADR-005's reversal trigger is met. Verify: the file has every D10 figure, and the stack is removed with `down -v`.
+- [x] 11.1 On a fresh `vulnfeed-local` stack (check ports 5432 and 8080 first), run a full default `ingest cve`. Then measure what D10 lists and write `openspec/changes/add-cursor-pagination/measurements.md`, ending with whether ADR-005's reversal trigger is met. Verify: the file has every D10 figure, and the stack is removed with `down -v`.
 
 ## 12. Final checks
 
