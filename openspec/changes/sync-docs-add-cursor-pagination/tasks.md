@@ -53,7 +53,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
 ## 5. Repository guidance (D2)
 
-- [ ] 5.1 `CLAUDE.md`: the repo-map rows for `internal/api` and `internal/source/cve`; the invariants on linknamed helpers and the narrow reads. Verify: the repo map names `lists.go`, `ids.go` and `cpe.go`.
+- [x] 5.1 `CLAUDE.md`: the repo-map rows for `internal/api` and `internal/source/cve`; the invariants on linknamed helpers and the narrow reads. Verify: the repo map names `lists.go`, `ids.go` and `cpe.go`.
 - [ ] 5.2 `openspec/config.yaml`: the invariant line on linknamed helpers and the narrow reads. Verify: `openspec validate --all --strict` passes.
 
 ## 6. Final checks
