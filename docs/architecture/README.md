@@ -2,7 +2,7 @@
 
 Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
 
-Status: ready for design approval. Phase 0 spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. Date: 2026-11-24.
+Status: in implementation. Phase 0 is done except its last gate item, the first CI run on `master` (TEST-005). The phase 1 ingest framework is built, and the CVE module is next. Spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-25.
 
 | File | Contents |
 |---|---|
@@ -18,7 +18,7 @@ Status: ready for design approval. Phase 0 spikes S1, S2 and S4 ran on 2026-11-2
 | `10-OPEN-QUESTIONS.md` | Questions that could change a decision |
 | `adr/` | ADR-001 to ADR-008 |
 | `diagrams/` | Mermaid sources: container, ingest flow, source status, roadmap |
-| `machine-readable/` | `requirements.json`, `decisions.json`, `architecture-evaluation.json` |
+| `machine-readable/` | `requirements.json`, `decisions.json`, `architecture-evaluation.json`: a snapshot of the 2026-11-24 package, not updated since; the markdown is canonical |
 
 ## Decisions at a glance
 

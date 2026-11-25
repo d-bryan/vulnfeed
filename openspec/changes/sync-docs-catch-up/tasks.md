@@ -110,7 +110,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 
 ## 6. Docs index (D7)
 
-- [ ] 6.1 In `docs/architecture/README.md`:
+- [x] 6.1 In `docs/architecture/README.md`:
   - set the status line to the current state (phase 0 done but for TEST-005; phase 1 next; date 2026-11-25);
   - mark `machine-readable/` "snapshot of the 2026-11-24 package; the markdown is canonical";
   - leave the ADR table as it is (ADR-005 and ADR-007 still Proposed).
