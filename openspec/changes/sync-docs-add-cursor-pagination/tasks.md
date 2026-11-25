@@ -39,7 +39,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
 ## 4. Status files
 
-- [ ] 4.1 `09-VALIDATION-PLAN.md`:
+- [x] 4.1 `09-VALIDATION-PLAN.md`:
   - the intro line;
   - TEST-012 pass (`TestCursorWalk`, `TestCursorAcrossReload`);
   - TEST-014's list cases;
