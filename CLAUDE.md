@@ -39,13 +39,13 @@ Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/
 2. The package snapshot. Where it disagrees with `docs/architecture/`, the split wins. It is the only place the S2 and S4 fallbacks are written down.
 3. `openspec/`: changes derived from `docs/architecture/`.
 
-`docs/architecture/machine-readable/*.json` lags the markdown (no Q-005 to Q-007; ADR-008 flattened to accepted). Never cite it over the markdown.
+`docs/architecture/machine-readable/*.json` is a dated snapshot of the 2026-11-24 package, kept but not updated (`sync-docs-catch-up` D7); it lags the markdown (no Q-005 to Q-008; ADR-008 flattened to accepted). Never cite it over the markdown.
 
 ## Workflow
 
 Specs come first: new behaviour starts as a requirement, then a test, then code. The OpenSpec skills drive it: `/openspec-explore`, `/openspec-propose` (or `/openspec-new-change` then `/openspec-continue-change`), `/openspec-apply-change`, `/openspec-verify-change`, `/openspec-archive-change`.
 
-Every archived change gets a documentation follow-up. When a commit archives a change (adds `openspec/changes/archive/<date>-<name>/proposal.md`), the hook `.claude/hooks/docs-sync-after-archive.sh` creates branch and worktree `sync-docs-<name>` from that commit, scaffolds the change `sync-docs-<name>` (`skip_specs: true`), and asks Claude to write its proposal: the `docs/architecture/` updates the change implies, checked against what was actually built. Proposal only; design, tasks and the `docs/` edits wait for the owner, with the usual checkpoints. It skips archives of `sync-docs-*` and `sync-architecture-docs`, and a follow-up that already exists. To undo one: `git worktree remove .claude/worktrees/sync-docs-<name>` and `git branch -D sync-docs-<name>`.
+Every archived change gets a documentation follow-up. When a commit archives a change (adds `openspec/changes/archive/<date>-<name>/proposal.md`), the hook `.claude/hooks/docs-sync-after-archive.sh` creates branch and worktree `sync-docs-<name>` from that commit, scaffolds the change `sync-docs-<name>` (`skip_specs: true`), and asks Claude to write its proposal: the `docs/architecture/` updates the change implies, checked against what was actually built. Proposal only; design, tasks and the `docs/` edits wait for the owner, with the usual checkpoints. It skips archives of `sync-docs-*` changes, and a follow-up that already exists. To undo one: `git worktree remove .claude/worktrees/sync-docs-<name>` and `git branch -D sync-docs-<name>`.
 
 Phase 0 (the skeleton plus spikes S1, S2, S4) comes before any module work. S3 belongs to phase 2: it needs the ported goval glue.
 
@@ -77,7 +77,7 @@ golangci-lint keeps one issue per line, so a finding can hide behind another on 
 - `serve` builds the upstream drivers and calls only `OpenDB()`, never `NewDB()`/`MigrateDB()`, because it runs as a read-only role. Upstream's only exported constructor migrates, so each driver comes from the upstream's unexported `db.newDB` through `//go:linkname`, inside the module that owns it. A per-module test asserts `newDB("postgres").Name() == "postgres"` (S4 decision D1).
 - Upstream package globals are set once, at `ingest` startup, never in `serve`. Our own configuration uses a private `viper.New()` instance; forbidigo bans package-level viper calls everywhere except `internal/ingest/upstream.go`, the one file that sets these globals (`SetUpstreamSettings`):
   - Every viper key the libraries read, with its value: `batch-size` 25 (one global value for all sources, S4 decision D2), `threads` the CPU count (unset deadlocks go-cpe ingest silently), `wait` 0, `full` false, `without-jvncert` false, `no-details` false, `log-json` **true** (false draws upstream progress bars on stderr), `http-proxy` from `ingest.http_proxy`.
-  - Each upstream's `config.Revision`, taken from build info (S1 decision D2).
+  - Each upstream's `config.Revision`, taken from build info (S1 decision D2). Not set yet: it needs that upstream's `config` package, so it lands with each upstream module (`add-cve-module` first decides where).
   - `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument, and modules always pass false (gorm would print plain text). Source: `spikes/s4/RESULT.md`; `add-ingest-framework` design D7, D14.
 - Upstream logs go through log15's global root logger, which `run()` routes into our JSON logger in every subcommand (`err` becomes `error`, `logger: upstream`). That is output routing, not an upstream setting, so `serve` and `spec` do it too (`add-ingest-framework` design D6).
 - Only `ingest` writes to the database. `meta.source_status` stores ingest outcomes; `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. Nothing refreshes on a timer (NFR-008).

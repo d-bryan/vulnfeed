@@ -9,7 +9,7 @@
 # is a judgement Claude makes from the archived change and the code.
 #
 # Skips: any other Bash command, commits that archive nothing, archives of
-# docs changes themselves (sync-docs-*, sync-architecture-docs), and a
+# docs changes themselves (sync-docs-*), and a
 # follow-up whose branch or worktree already exists. Never fails the tool
 # call: every problem is reported, not raised.
 set -u
@@ -39,7 +39,7 @@ notes=""
 while read -r name dir; do
 	[ -n "$name" ] || continue
 	case "$name" in
-	sync-docs-* | sync-architecture-docs) continue ;;
+	sync-docs-*) continue ;;
 	esac
 	docs="sync-docs-$name"
 	wt="$main_root/.claude/worktrees/$docs"
