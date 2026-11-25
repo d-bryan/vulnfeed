@@ -15,7 +15,8 @@ Redis would not shorten the computation. Concurrency gives about 2× at best, be
 ## What Changes
 
 - **How a CPE list is built.** It reads only the CPE rows with the requested part, vendor and product from the six CPE-bearing tables, joined to their CVE IDs, as the read-only role. It then decides each CVE with upstream's own row-level helpers: `match` (version-aware) and `isSamePartVendorProduct`, reached through `//go:linkname` like `filterByCpe`. Upstream's cross-feed rule is kept: VulnCheck and JVN rows are ignored where a verified feed (NVD, Fortinet, Palo Alto, Cisco) has the same part, vendor and product.
-- **Unchanged:** which CVEs a CPE lists, their order, `listCvesByCpe`'s details (still `Get` and upstream's filter for the 25 IDs of a page), the cache, and the API. An equivalence test keeps the current per-CVE path as the reference and fails if the two ever differ.
+- **Only CVE IDs in CPE lists** (added at apply, owner decision O2): upstream's Palo Alto and Cisco tables keep an advisory's own ID (`PAN-SA-…`, `cisco-sa-…`) in `cve_id` when the advisory has no CVE. Today's CPE lists pass those through: 31 of the 330 `pan-os` IDs. A page that ends on one has a cursor that the CVE-ID check refuses, so the walk stops with 422. CPE lists now keep only `CVE-` IDs, the rule the full `listCveIds` already applies (`ids.go`). The spec already says "the IDs of the CVEs", so this brings the code into line with it.
+- **Unchanged:** apart from those non-CVE IDs, which CVEs a CPE lists, their order, `listCvesByCpe`'s details (still `Get` and upstream's filter for the 25 IDs of a page), the cache, and the API. An equivalence test keeps the current per-CVE path as the reference and fails if the two ever differ.
 - **Measurement first:** before the new path is built, a task measures the row counts and the per-row `match` cost on a fully loaded database. The change proceeds only if the projected first request is at least 10× faster than 114 s; otherwise it stops for the owner.
 - **Measurement after:** the first request for `linux_kernel` and `pan-os` again, with the same result sets as before.
 
@@ -41,7 +42,7 @@ None. The CPE lists keep their specified behaviour (`cve-source`, "List CVE IDs 
 - **OpenAPI output:** none.
 - **Code:** `internal/source/cve` (CPE row reads, linknames, matching) and integration tests.
 - **Out of scope:**
-  - Changing which CVEs match.
+  - Changing which CVEs match, beyond dropping the non-CVE IDs.
   - Exposing the match method.
   - CPE 2.3 input.
   - Paging for the other sources.

@@ -43,6 +43,7 @@ A row whose part, vendor or product differs from the request never matches. So e
 | # | Question | Options | Chosen |
 |---|---|---|---|
 | O1 | How to fix the 114 s first request for large CPEs | Redis; raise CPE concurrency; warm chosen CPEs after each ingest; SQL over the CPE rows | **SQL over the CPE rows** (recommended): "Use your recommended approach" |
+| O2 | Raised at apply, task 4.2: CPE lists include advisory IDs from upstream's Palo Alto and Cisco `cve_id` columns, which break the cursor walk (`measurements.md`) | Fix it in this change; a separate change afterwards; let cursors accept any ID | **Fix it in this change** (recommended): D7 |
 
 One threshold was set as a default rather than asked, and can be changed at review: **the D1 gate is a projected first request of at most 11.4 s for `linux_kernel`**, 10× faster than today. Below that the change proceeds; above it, apply stops for the owner, with "raise the CPE concurrency" as the fallback.
 
@@ -105,6 +106,18 @@ After the build, a fresh `serve` on a loaded stack records:
 - whether the ID sets equal the old path's.
 
 These go in `measurements.md` in this change.
+
+### D7. Only CVE IDs in CPE lists (O2)
+
+`cpeRowIDs` skips every row whose CVE ID does not start with `CVE-`, before deciding anything. That is the rule `enabledIDs` applies to the full list (`add-cursor-pagination` D3), now applied to the CPE lists.
+
+- **Why:** in the loaded database, `paloaltos.cve_id` holds an advisory ID in 111 of 601 rows, and `ciscos.cve_id` in 267 of 7,132. Upstream's `GetByCpeURI` and our old path listed them; 31 were in `pan-os`'s 330. They are not CVE IDs, and a cursor ending on one was refused with 422.
+- **Effects:**
+  - `listCvesByCpe` pages the same IDs, so it loses them too.
+  - `getCve` and the advisory lists are not touched.
+- **Spec:** no delta. "List CVE IDs by CPE" already promises "the IDs of the CVEs".
+- **Equivalence:** the D4 oracle compares the rows with the per-CVE path on the CVE fixtures; a separate test covers the advisory IDs.
+- **Real data:** the `pan-os` list becomes 299 IDs and can be walked to the end.
 
 ### D6. Doc updates this change implies
 
