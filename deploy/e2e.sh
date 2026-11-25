@@ -65,6 +65,8 @@ check "the ingest image runs git" \
 	$ENGINE run --rm --entrypoint git localhost/vulnfeed-ingest:local --version
 check "the serve image has no git" \
 	bash -c "! $ENGINE run --rm --entrypoint git localhost/vulnfeed:local --version >/dev/null 2>&1"
+check "the serve image has no shell" \
+	bash -c "! $ENGINE run --rm --entrypoint sh localhost/vulnfeed:local -c true >/dev/null 2>&1"
 check "the ingest image overrides a repository's fsmonitor and hooks settings" \
 	bash -c "out=\$($ENGINE run --rm --entrypoint sh localhost/vulnfeed-ingest:local -c '
 		cd /tmp && git init -q r && git -C r config core.fsmonitor \"touch /tmp/pwned\" &&
