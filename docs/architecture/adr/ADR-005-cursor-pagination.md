@@ -1,6 +1,6 @@
 # ADR-005: Cursor pagination over cached sorted sets
 
-- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1)
+- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1; CPE matching amended 2026-11-25, `speed-up-cpe-matching` O1)
 - Date: 2026-11-24
 - Requirement IDs: FR-003, FR-004, FR-005, FR-006, FR-008, NFR-003
 - Supersedes: none
@@ -28,16 +28,27 @@ Option 1:
 - **Cursor:** the last sort key, base64url-encoded without padding. The next page starts at the first item whose key sorts strictly after it, so a cursor still resumes when its own key is gone. A cursor that does not decode to a valid key is 422.
 - **Cache:** each sorted set is built on its first request and shared by concurrent first requests (singleflight). Every paged request reads `fetch_meta.LastFetchedAt` (one row); when it changes, the whole cache is dropped. Nothing refreshes on a timer. Per-CPE lists are kept in an LRU of 128 and hold IDs only. Built as `internal/source/cve/lists.go` (`add-cursor-pagination` D1).
 - **Masking (BR-002):** the CVE ID set excludes IDs whose only records are in disabled feeds. Upstream's `GetCveIDs` returns one unmasked union, so the `cve` module reads each enabled feed's CVE-ID column itself, the eight columns `GetCveIDs` reads, named from upstream's model types and tested against `GetCveIDs` (`add-cursor-pagination` O2, D3).
+- **CPE lists** (amended 2026-11-25, `speed-up-cpe-matching` O1, D2, D3, D7):
+  - **Reads:** a CPE list is matched from the CPE rows with the requested part, vendor and product, in the six CPE-bearing tables of the enabled feeds, read as the read-only role.
+  - **Decision per CVE:** verified feeds (NVD, Fortinet, Palo Alto, Cisco) decide first. VulnCheck and JVN rows count only where the CVE has no verified row. Each row is decided with upstream's own `match` and `isSamePartVendorProduct` (go:linkname).
+  - **IDs:** only `CVE-` IDs are kept, because upstream's Palo Alto and Cisco tables hold an advisory's own ID where it has no CVE.
+  - **Unchanged:** the result is a sorted set like the others, cached, invalidated and paged as above.
 - **Defaults:** 50 for ID lists and 25 for full objects, and the default is also the maximum.
 - **MSRC:** uses its own tables, so it paginates in SQL.
 
 Offset pages shift during a re-ingest. Option 3 would couple us to upstream table layouts, which ADR-003 is meant to avoid.
 
+Option 3's SQL is now used for matching only, not for paging. Matching a large CPE through upstream's per-CVE `Get` took 114 s for `cpe:/o:linux:linux_kernel`. The owner chose SQL over the CPE rows (`speed-up-cpe-matching` O1), which takes 0.42 s. The coupling is bounded:
+- the names come from upstream's model types;
+- an equivalence test holds the rows to upstream's per-CVE filter (`TestCpeRowsMatchPerCVEPath`).
+
 ## Consequences
 
-- Positive: stable pages; coupling to upstream tables limited to the eight CVE-ID columns of the masking reads, named from upstream's models and tested against upstream's own read.
+- Positive: stable pages. Coupling to upstream tables is limited to two kinds of read, each named from upstream's models and each pinned by a test:
+  - the eight CVE-ID columns of the masking reads, tested against upstream's own read;
+  - the six CPE tables of the CPE lists (`TestCpeTableQueries`, `TestCpeRowsMatchPerCVEPath`).
 - Negative: memory grows with the largest set (all CVE IDs); the first request after an ingest pays the sort cost.
-- New risks: memory on small machines. Measured 2026-11-25 (`add-cursor-pagination` `measurements.md`): about 148 MB in `serve` with every CVE list and two CPE lists cached, against 6.3 GiB for the ingest itself. First-page latency of large CPE lists is the open point (Q-010).
+- New risks: memory on small machines. Measured 2026-11-25 (`speed-up-cpe-matching` `measurements.md`): about 156 MB in `serve` with every CVE list and seven CPE lists cached, against 6.3 GiB for the ingest itself. First-page latency of large CPE lists is no longer open (Q-010, answered).
 
 ## Validation and reversal trigger
 
@@ -45,6 +56,9 @@ Offset pages shift during a re-ingest. Option 3 would couple us to upstream tabl
 - Set sizes after a full ingest (TEST-019), 2026-11-25:
   - 432,430 CVE IDs and 430,284 EUVD advisories, each built in about 2 s on its first request after a load;
   - warm pages in about 1 ms;
-  - a CPE list at about 5 ms per candidate CVE, 114 s for `cpe:/o:linux:linux_kernel`.
-- Status of the trigger: not met on memory. The large-CPE latency is Q-010; the owner chose SQL over the CPE rows for it (`speed-up-cpe-matching`).
+  - CPE lists, measured after `speed-up-cpe-matching`:
+    - 0.42 s for `cpe:/o:linux:linux_kernel` (22,230 CVEs), which took 114 s on the old per-CVE path;
+    - 0.89 s for `cpe:/o:linux:linux_kernel:6.1.10`;
+    - 20 to 40 ms for products with a few hundred CVEs.
+- Status of the trigger: met neither on memory nor on first-page latency. Q-010 is answered.
 - Switch hot endpoints to option 3 if memory or first-page latency is unacceptable on a laptop.

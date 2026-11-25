@@ -4,7 +4,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
 
 ## 1. ADRs (design D1, D4)
 
-- [ ] 1.1 `adr/ADR-005-cursor-pagination.md`:
+- [x] 1.1 `adr/ADR-005-cursor-pagination.md`:
   - **Decision:** a "CPE lists" point. CPE lists are matched from the CPE rows of the six CPE-bearing tables, read as the read-only role, with upstream's `match` and `isSamePartVendorProduct`, and keep only `CVE-` IDs (`speed-up-cpe-matching` O1, D2, D3, D7). Option 3 is used for matching only; paging, the cache and the cursor are unchanged.
   - **Rationale:** after "Option 3 would couple us…", say where it is now used and why.
   - **Consequences:** the coupling covers the eight CVE-ID columns and the six CPE tables, each pinned by a test. The "New risks" figure becomes about 156 MB with every list cached. First-page latency is no longer open.
