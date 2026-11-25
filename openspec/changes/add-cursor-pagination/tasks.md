@@ -11,7 +11,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
   - a cursor that is not base64url, or whose key the parser rejects, gives a 422 error at `query.cursor`.
 
   Verify: `go test ./internal/api -run Page` fails on the missing helper.
-- [ ] 1.2 Implement the helper (`base64.RawURLEncoding` cursor, binary search on the key) and a shared `limit` input pattern (`minimum`, `maximum` and `default` tags). Verify: the 1.1 tests pass; `go test ./internal/api` passes.
+- [x] 1.2 Implement the helper (`base64.RawURLEncoding` cursor, binary search on the key) and a shared `limit` input pattern (`minimum`, `maximum` and `default` tags). Verify: the 1.1 tests pass; `go test ./internal/api` passes.
 
 ## 2. Linknamed CPE helpers (`internal/source/cve`; D4)
 
