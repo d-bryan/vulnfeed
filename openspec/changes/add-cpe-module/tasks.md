@@ -59,7 +59,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 ## 5. Read driver and store (spec `cpe-source` "Serve reads CPE data without writing", "CPE operations need the database"; designs D4, D9, D16)
 
 - [x] 5.1 Test first: `TestNewDBName` (TEST-021 for `cpe`): `newDB("postgres")` returns a driver whose `Name()` is `"postgres"`. Add `driver.go` with the bodyless `//go:linkname newDB github.com/vulsio/go-cpe-dictionary/db.newDB`, `import _ "unsafe"` and an empty `driver.s` (S4 D1), with the same lint handling as `internal/source/cve/driver.go`. Verify the test and lint pass.
-- [ ] 5.2 Tests first (copied in kind from `internal/source/cve`, design D16):
+- [x] 5.2 Tests first (copied in kind from `internal/source/cve`, design D16):
   - `TestOpenRetries` (unit, injected opener): a failed open gives `ErrUnavailable` and is retried; a success is kept;
   - `TestReadUnreachableIsUnavailable` (unit): a network error, SQLSTATE 57P01 and 08006, unexpected EOF and a bad connection give `ErrUnavailable`; a syntax error does not;
   - `TestOpenCauseHidesDSN`: the logged open error never contains the DSN's password.
