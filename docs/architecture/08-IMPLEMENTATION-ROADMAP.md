@@ -37,4 +37,10 @@ Update 2026-11-25, `sync-docs-defer-ci-gates`:
 - **Phase 1 no longer waits on the SDKs.** "First SDK build" and "five SDKs compile" moved to phase 4. The SDK-build change, which writes the TEST-007 job, comes there before `harden-e2e-checks`.
 - **Accepted risk:** an SDK that fails to compile (S2 compiled only Go, TypeScript fetch and Python) first shows at the first push, after phases 2 and 3 have added their endpoints. The v0.1.0 tag still waits for it, and TEST-007 can be run locally at any time.
 
+Update 2026-11-25, `add-cursor-pagination`:
+- **The phase 1 gate is met.** The cursor-walk test passes (TEST-012), and the full ingest was measured earlier (TEST-019); the SDK compile moved to phase 4 (`sync-docs-defer-ci-gates`). `listCveIds`, `listCvesByCpe` and `listCveAdvisories` (FR-003 to FR-005) are built, and ADR-005 is accepted.
+- **The phase 1 risk "Memory for the cached sorted set" is measured:** about 148 MB in `serve` with every CVE list cached (`add-cursor-pagination` `measurements.md`). The reversal trigger is not met on memory.
+- **First-page latency for large CPE lists** (114 s for `cpe:/o:linux:linux_kernel`) is Q-010. `speed-up-cpe-matching` follows in phase 1 with SQL over the CPE rows; it moves no gate.
+- Phases 2 and 3 are next.
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
