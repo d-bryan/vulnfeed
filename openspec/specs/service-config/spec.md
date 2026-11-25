@@ -1,0 +1,61 @@
+# service-config Specification
+
+## Purpose
+
+Defines how `vulnfeed` resolves its settings from built-in defaults, an optional YAML config file and environment variables, how it validates them, and which settings exist.
+
+## Requirements
+
+### Requirement: Settings resolve in a fixed order
+Each setting SHALL take its value from, in rising precedence: the built-in default, the YAML config file, then the environment variable. A setting absent from every layer keeps its default. (06-ARCHITECTURE.md Configuration, ADR-008)
+
+#### Scenario: Default only
+- **WHEN** no config file is given and no `VULNFEED_` variable is set
+- **THEN** `server.listen` resolves to `127.0.0.1:8080`
+
+#### Scenario: File overrides default
+- **WHEN** the config file sets `server.listen: 127.0.0.1:9090`
+- **THEN** `server.listen` resolves to `127.0.0.1:9090`
+
+#### Scenario: Environment overrides file
+- **WHEN** the config file sets `server.listen: 127.0.0.1:9090` and `VULNFEED_SERVER_LISTEN=0.0.0.0:8080` is set
+- **THEN** `server.listen` resolves to `0.0.0.0:8080`
+
+### Requirement: Environment variable names
+Each setting's environment variable SHALL be its dotted key in upper case, with dots replaced by underscores and the prefix `VULNFEED_`. This is new behaviour; the design names no variables. (ADR-008)
+
+#### Scenario: Listen address variable
+- **WHEN** the setting is `server.listen`
+- **THEN** its environment variable is `VULNFEED_SERVER_LISTEN`
+
+### Requirement: Config file location
+The config file SHALL be optional. A path given with the global `--config` flag SHALL be read; with no flag, no file is read. A given path that does not exist or does not parse as YAML SHALL be a usage error. This is new behaviour. (06-ARCHITECTURE.md Configuration)
+
+#### Scenario: Missing file named on the command line
+- **WHEN** the user runs `vulnfeed serve --config /nope.yaml` and the file does not exist
+- **THEN** the error names `/nope.yaml`
+- **AND** the process exits with code 2
+
+#### Scenario: Unknown key
+- **WHEN** the config file contains a key that no setting defines, such as `server.lisen`
+- **THEN** the error names the unknown key
+- **AND** the process exits with code 2
+
+### Requirement: Listen address setting
+The setting `server.listen` SHALL hold the address `serve` listens on, as `host:port`, with default `127.0.0.1:8080`. A value whose host is not an IP address or `localhost`, or whose port is not 1 to 65535, SHALL be rejected at startup. (ADR-008, NFR-005, A-006)
+
+#### Scenario: Valid IPv6 loopback
+- **WHEN** `server.listen` is `[::1]:8080`
+- **THEN** the value is accepted
+
+#### Scenario: Invalid port
+- **WHEN** `server.listen` is `127.0.0.1:70000`
+- **THEN** startup fails with an error naming `server.listen`
+- **AND** the process exits with code 2
+
+### Requirement: Spec ignores configuration
+`vulnfeed spec` SHALL produce the same output whatever the configuration, so that the committed contract never depends on a user's settings. (FR-012, NFR-001, BR-002)
+
+#### Scenario: Listen address does not leak into the spec
+- **WHEN** `vulnfeed spec` runs with `VULNFEED_SERVER_LISTEN=0.0.0.0:9999`
+- **THEN** both spec files are byte-identical to those written with no override
