@@ -19,7 +19,7 @@ Each task is one commit, `speed-up-cpe-matching: <step>`, written as failing tes
 
 ## 2. Equivalence oracle (design D4)
 
-- [ ] 2.1 Write the failing integration test `TestCpeRowsMatchPerCVEPath`. Its fixtures cover:
+- [x] 2.1 Write the failing integration test `TestCpeRowsMatchPerCVEPath`. Its fixtures cover:
   - NVD, Fortinet, Palo Alto and Cisco alone;
   - VulnCheck alone and with an NVD row;
   - JVN alone and with a Cisco row;
