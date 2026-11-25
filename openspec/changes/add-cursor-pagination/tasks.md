@@ -48,7 +48,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 5. `listCveIds` without `cpe` (spec `cve-source` "List CVE IDs"; `pagination`)
 
-- [ ] 5.1 Write failing API tests with a fake `Reader`:
+- [x] 5.1 Write failing API tests with a fake `Reader`:
   - default `limit` 50 with a `nextCursor`;
   - `limit=51` and `limit=0` are 422 naming `limit`;
   - a malformed cursor is 422 naming `cursor`;
