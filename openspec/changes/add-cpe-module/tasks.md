@@ -94,7 +94,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 9. Search (spec `cpe-source` "Search CPEs by title", "Search input limits"; design D8, O3)
 
-- [ ] 9.1 Unit tests first:
+- [x] 9.1 Unit tests first:
   - `TestSearchExactTitleScoresOne`;
   - `TestSearchOrder`: score descending, then title, then `uri`; equal scores give the same order on every call;
   - `TestSearchDropsZeroScores`: a query sharing no character gives no matches;
