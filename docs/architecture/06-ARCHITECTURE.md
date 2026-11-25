@@ -177,7 +177,7 @@ The status schema is `meta` (ADR-002). Its table keeps, per item, the last attem
 - Two layers stop `serve` from writing: `default_transaction_read_only` and the missing privileges.
 - A missing schema makes upstream migrations fail with SQLSTATE 3F000. A table in `public` before `cve` or `cpe` has migrated makes their `NewDB` refuse with a misleading "SchemaVersion is incompatible" error, so the service keeps nothing in `public`.
 
-**Upstream globals, set once at `ingest` startup and never in `serve`.** These are the viper keys library code reads at the pinned tags, plus each upstream's revision. `internal/ingest/upstream.go` is the only file that sets them (forbidigo bans package-level viper calls everywhere else):
+**Upstream globals, set once at `ingest` startup and never in `serve`.** These are the viper keys library code reads at the pinned tags, plus each upstream's revision. `internal/ingest/upstream.go` is the only file that sets the viper keys (forbidigo bans package-level viper calls everywhere else). Each source module sets its own upstream's revision through `ingest.Source.ApplyUpstreamSettings()`:
 
 | Global | Value | Read by | Notes |
 | --- | --- | --- | --- |
@@ -189,7 +189,7 @@ The status schema is `meta` (ADR-002). Its table keeps, per item, the last attem
 | `full` | upstream default, `false` | go-cve `fetcher/nvd` | |
 | `without-jvncert` | upstream default, `false` | go-cve `fetcher/jvn` | |
 | `no-details` | upstream default, `false` | goval `models/<distro>` | |
-| each upstream's `config.Revision` | the module version from `runtime/debug.ReadBuildInfo()`, for example `v0.16.2` (S1 D2) | `UpsertFetchMeta` | Embedded builds leave it empty otherwise. Not set yet: it needs each upstream's `config` package, so it is set as each upstream module lands, `add-cve-module` first |
+| each upstream's `config.Revision` | the module version from `runtime/debug.ReadBuildInfo()`, for example `v0.16.2` (S1 D2) | `UpsertFetchMeta` | Embedded builds leave it empty otherwise. Each source module sets its own through `ingest.Source.ApplyUpstreamSettings()`, which `cmd/vulnfeed/ingest.go` calls once per planned source right after `SetUpstreamSettings` (`add-cve-module` D2). `cve` sets go-cve's in `internal/source/cve/version.go`; a source with none implements a no-op |
 
 Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` (`add-ingest-framework` D7). The other values are upstream's CLI defaults, with `http-proxy` from our config. `internal/ingest/upstream_test.go` asserts every key and value, and `cmd/vulnfeed/upstream_settings_test.go` asserts that `serve` and `spec` leave them unset.
 
