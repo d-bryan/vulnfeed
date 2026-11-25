@@ -23,7 +23,7 @@ type Reader interface {
 // Huma to each item of a []string, and 1 to 50 IDs per batch (FR-002).
 
 type getCveInput struct {
-	CveID string `path:"cveId" pattern:"^CVE-\\d{4}-\\d{4,}$" patternDescription:"CVE-<year>-<4 or more digits>" example:"CVE-2024-3400" doc:"The CVE ID, in upper case."`
+	CveID string `path:"cveId" pattern:"^CVE-\\d{4}-\\d{4,}$" example:"CVE-2024-3400" doc:"The CVE ID, in upper case: CVE-<year>-<4 or more digits>."`
 }
 
 type getCveOutput struct {
@@ -32,7 +32,7 @@ type getCveOutput struct {
 
 // CveBatchRequest is the body of POST /v1/cves/batch.
 type CveBatchRequest struct {
-	CveIDs []string `json:"cveIds" minItems:"1" maxItems:"50" pattern:"^CVE-\\d{4}-\\d{4,}$" patternDescription:"CVE-<year>-<4 or more digits>" doc:"1 to 50 CVE IDs, in upper case. A repeated ID is answered once."`
+	CveIDs []string `json:"cveIds" minItems:"1" maxItems:"50" pattern:"^CVE-\\d{4}-\\d{4,}$" doc:"1 to 50 CVE IDs, in upper case: CVE-<year>-<4 or more digits>. A repeated ID is answered once."`
 }
 
 // CveBatch is the response of POST /v1/cves/batch.
@@ -88,6 +88,13 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Tags:   []string{"cve"},
 			Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		}, func(ctx context.Context, in *getCvesBatchInput) (*getCvesBatchOutput, error) {
+			// Arrays are nullable (spec api-contract), so a null list passes
+			// minItems; the 1-to-50 rule still holds (FR-002).
+			if len(in.Body.CveIDs) == 0 {
+				return nil, huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{
+					Location: "body.cveIds", Message: "expected 1 to 50 CVE IDs", Value: in.Body.CveIDs,
+				})
+			}
 			if r == nil {
 				return nil, unavailable()
 			}

@@ -128,6 +128,9 @@ func TestGetCvesBatchLimits(t *testing.T) {
 		{"fifty", batchBody(50), http.StatusOK},
 		{"fifty-one", batchBody(51), http.StatusUnprocessableEntity},
 		{"empty", `{"cveIds":[]}`, http.StatusUnprocessableEntity},
+		// Arrays are nullable (api-contract), so null must not slip past minItems.
+		{"null", `{"cveIds":null}`, http.StatusUnprocessableEntity},
+		{"missing", `{}`, http.StatusUnprocessableEntity},
 		{"malformed", `{"cveIds":["CVE-2024-0001","not-a-cve"]}`, http.StatusUnprocessableEntity},
 	} {
 		rec := serve(t, a, http.MethodPost, "/v1/cves/batch", tc.body)
