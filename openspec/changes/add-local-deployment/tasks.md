@@ -12,7 +12,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 3. Role setup script (specs `local-deployment`, `database-setup`)
 
-- [ ] 3.1 Write `deploy/sql/roles.sql` (the S4 admin step: the two roles, `CONNECT`/`CREATE` grants, `default_transaction_read_only` for serve; passwords as psql variables) and `deploy/initdb/10-roles.sh` (runs it with `ON_ERROR_STOP`, passwords from the environment). Add the integration test harness `internal/db/dbtest` that starts the pinned image with `deploy/initdb/` and `deploy/sql/` mounted as compose mounts them. Test first: `TestRolesScript` (both roles exist with those attributes; `public` is empty). Verify with `go test -tags integration ./internal/db/...`.
+- [x] 3.1 Write `deploy/sql/roles.sql` (the S4 admin step: the two roles, `CONNECT`/`CREATE` grants, `default_transaction_read_only` for serve; passwords as psql variables) and `deploy/initdb/10-roles.sh` (runs it with `ON_ERROR_STOP`, passwords from the environment). Add the integration test harness `internal/db/dbtest` that starts the pinned image with `deploy/initdb/` and `deploy/sql/` mounted as compose mounts them. Test first: `TestRolesScript` (both roles exist with those attributes; `public` is empty). Verify with `go test -tags integration ./internal/db/...`.
 
 ## 4. Preparation (spec `database-setup`, design D7)
 
