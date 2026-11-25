@@ -22,7 +22,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 5. Readiness (spec `service-health`, design D8)
 
-- [ ] 5.1 Tests first in `internal/api`: `TestReadyzReady` (a pinger that answers gives 200 `{"status":"ready"}`), `TestReadyzDown` (an erroring or slow pinger gives 503 problem+json within the 2-second timeout, with no host or password in `detail`), `TestReadyStatusSchema` (`ready`, tag `meta`, `ReadyStatus` with `enum: [ready]`, a documented 503 referencing `ErrorModel`), `TestReadyzRejectsPost`. Implement `api.Readiness(Pinger) Module`; verify the tests pass.
+- [x] 5.1 Tests first in `internal/api`: `TestReadyzReady` (a pinger that answers gives 200 `{"status":"ready"}`), `TestReadyzDown` (an erroring or slow pinger gives 503 problem+json within the 2-second timeout, with no host or password in `detail`), `TestReadyStatusSchema` (`ready`, tag `meta`, `ReadyStatus` with `enum: [ready]`, a documented 503 referencing `ErrorModel`), `TestReadyzRejectsPost`. Implement `api.Readiness(Pinger) Module`; verify the tests pass.
 - [ ] 5.2 Open the serve pool in `serve` with `pgxpool.NewWithConfig` from `database.serve_dsn`, pass it to `Readiness`, close it after shutdown; `spec` registers `Readiness(nil)`. Tests first: `TestServeStartsWithDatabaseDown` (an unreachable DSN: `serve` runs, `/healthz` 200, `/readyz` 503) and, with `-tags integration`, `TestServeReadyzFollowsDatabase` (200 against the container, 503 after it stops). Verify both pass and `TestSpecIgnoresConfig` still passes.
 - [ ] 5.3 Run `go run ./cmd/vulnfeed spec` and commit the regenerated `api/openapi.yaml` and `api/openapi-3.0.yaml`; verify a second run leaves `git diff --exit-code api/` clean.
 
