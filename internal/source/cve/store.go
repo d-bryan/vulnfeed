@@ -1,12 +1,14 @@
 package cve
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
 
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
+	"github.com/vulsio/go-cve-dictionary/models"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
@@ -86,6 +88,71 @@ func openCause(err error) string {
 		return cause.Error()
 	}
 	return fmt.Sprintf("%T", err)
+}
+
+// Get returns what the enabled CVE feeds say about id. found is false when
+// no enabled feed has a record for it, including when its only records are
+// in disabled feeds (spec cve-source, "Get a CVE" and "Disabled CVE feeds
+// look empty"; design D6). A database that cannot be reached gives
+// ErrUnavailable.
+func (s *Store) Get(ctx context.Context, id string) (detail CveDetail, found bool, err error) {
+	drv, err := s.driver()
+	if err != nil {
+		return CveDetail{}, false, err
+	}
+	return s.get(ctx, drv, id)
+}
+
+func (s *Store) get(ctx context.Context, drv cvedb.DB, id string) (CveDetail, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return CveDetail{}, false, err
+	}
+	d, err := drv.Get(id)
+	if err != nil {
+		return CveDetail{}, false, fmt.Errorf("read %s: %w", id, err)
+	}
+	s.mask(d)
+	if !hasRecords(d) {
+		return CveDetail{}, false, nil
+	}
+	return mapDetail(*d), true, nil
+}
+
+// mask drops the records of every feed disabled in the sources.cve snapshot
+// taken when serve started, whatever rows remain from earlier loads (BR-002;
+// design D6).
+func (s *Store) mask(d *models.CveDetail) {
+	if !s.feeds.NVD {
+		d.Nvds = nil
+	}
+	if !s.feeds.VulnCheck {
+		d.Vulnchecks = nil
+	}
+	if !s.feeds.EUVD {
+		d.Euvds = nil
+	}
+	if !s.feeds.Cisco {
+		d.Ciscos = nil
+	}
+	if !s.feeds.PaloAlto {
+		d.Paloaltos = nil
+	}
+	if !s.feeds.Mitre {
+		d.Mitres = nil
+	}
+	if !s.feeds.Fortinet {
+		d.Fortinets = nil
+	}
+	if !s.feeds.JVN {
+		d.Jvns = nil
+	}
+}
+
+// hasRecords reports whether any feed has a record. Upstream's Get returns
+// an empty detail, not an error, for an unknown ID.
+func hasRecords(d *models.CveDetail) bool {
+	return d.HasNvd() || d.HasVulncheck() || d.HasEuvd() || d.HasCisco() ||
+		d.HasPaloalto() || d.HasMitre() || d.HasFortinet() || d.HasJvn()
 }
 
 // Close closes the driver if it was opened.
