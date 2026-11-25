@@ -43,6 +43,9 @@ func (f fakeReader) Batch(ctx context.Context, ids []string) ([]CveDetail, error
 	return out, nil
 }
 
+// ListIDs lists nothing; listReader (list_test.go) gives lists.
+func (f fakeReader) ListIDs(context.Context, string) ([]string, error) { return nil, f.err }
+
 func cveAPI(t *testing.T, r Reader) *api.API {
 	t.Helper()
 	a, err := api.New(Register(r, slogDiscard()))

@@ -15,6 +15,9 @@ import (
 type Reader interface {
 	Get(ctx context.Context, id string) (detail CveDetail, found bool, err error)
 	Batch(ctx context.Context, ids []string) ([]CveDetail, error)
+	// ListIDs returns the sorted CVE IDs of listCveIds, matching cpe when
+	// it is set (list_api.go).
+	ListIDs(ctx context.Context, cpe string) ([]string, error)
 }
 
 // The struct tags below carry the contract's validation, which Huma applies
@@ -48,9 +51,9 @@ type getCvesBatchOutput struct {
 	Body CveBatch
 }
 
-// Register returns the registration of the CVE operations, getCve and
-// getCvesBatch (tag cve). spec passes a nil reader: the operations are the
-// same, and a call answers 503.
+// Register returns the registration of the CVE operations (tag cve):
+// getCve, getCvesBatch and the list operations of list_api.go. spec passes
+// a nil reader: the operations are the same, and a call answers 503.
 func Register(r Reader, logger *slog.Logger) api.Module {
 	logger = logger.With("source", Name)
 	return func(a huma.API) {
@@ -104,6 +107,8 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			}
 			return &getCvesBatchOutput{Body: CveBatch{Cves: ds}}, nil
 		})
+
+		registerLists(a, r, logger)
 	}
 }
 

@@ -57,7 +57,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
   - a nil reader gives 503.
 
   Verify: they fail.
-- [ ] 5.2 Implement `Store.ListIDs` (D3 set, numeric order) and the `listCveIds` operation. Verify: 5.1 passes. An integration test on the fixtures shows an ID only in a disabled feed absent (TEST-014's list case).
+- [x] 5.2 Implement `Store.ListIDs` (D3 set, numeric order) and the `listCveIds` operation. Verify: 5.1 passes. An integration test on the fixtures shows an ID only in a disabled feed absent (TEST-014's list case).
 
 ## 6. CPE lists (spec `cve-source` "List CVE IDs by CPE", "List CVEs by CPE"; D4)
 

@@ -154,3 +154,32 @@ func (s *Store) readFailure(ctx context.Context, feed string, err error) error {
 	}
 	return fmt.Errorf("read the %s CVE IDs: %w", feed, err)
 }
+
+// ListIDs returns, in numeric order, the IDs of every CVE an enabled feed
+// has (spec cve-source, "List CVE IDs"), from the list cache (design D1,
+// D3). A never-loaded source gives none; an unreachable database gives
+// ErrUnavailable. With cpe set it returns the CVEs matching that CPE
+// instead (design D4). The slice is shared: callers must not change it.
+func (s *Store) ListIDs(ctx context.Context, cpe string) ([]string, error) {
+	if cpe != "" {
+		return s.cpeIDs(ctx, cpe)
+	}
+	v, err := s.lists.get(ctx, "ids", func(ctx context.Context) (any, int, error) {
+		ids, err := s.enabledIDs(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+		sortCveIDs(ids)
+		return ids, len(ids), nil
+	})
+	if v == nil || err != nil {
+		return nil, err
+	}
+	return v.([]string), nil
+}
+
+// cpeIDs returns the CVEs matching cpe. Task 6.2 replaces this stub; no
+// operation passes a cpe before then.
+func (s *Store) cpeIDs(context.Context, string) ([]string, error) {
+	return nil, fmt.Errorf("CPE lists are not built yet")
+}

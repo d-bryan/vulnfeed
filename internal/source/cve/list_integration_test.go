@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
@@ -131,5 +132,39 @@ func TestFeedIDReadsMaskDisabledFeeds(t *testing.T) {
 	}
 	if ids["GHSA-xxxx-yyyy-zzzz"] {
 		t.Error("a non-CVE EUVD alias is listed")
+	}
+}
+
+// Spec cve-source, "List CVE IDs": the store's list is the masked set in
+// numeric order (design D2, D3), served from the cache.
+func TestListIDsMasksAndSorts(t *testing.T) {
+	pg := loadEveryFeed(t)
+	superExec(t, pg, `INSERT INTO cve.nvds (cve_id) VALUES ('CVE-2099-10000')`)
+	noCisco := defaultCVE
+	noCisco.Cisco = false
+
+	got, err := serveStoreWith(t, pg, noCisco).ListIDs(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"CVE-2099-0001", "CVE-2099-0002", "CVE-2099-0003", "CVE-2099-0005",
+		"CVE-2099-0006", "CVE-2099-0007", "CVE-2099-0008", "CVE-2099-10000",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListIDs = %v\nwant %v", got, want)
+	}
+}
+
+// Spec cve-source, "CVE endpoints before the first load": a never-loaded
+// schema lists no IDs and is not an error.
+func TestListIDsNeverLoaded(t *testing.T) {
+	pg := dbtest.Start(t)
+	if err := db.Prepare(context.Background(), pg.IngestDSN, dbtest.ServeRole); err != nil {
+		t.Fatal(err)
+	}
+	got, err := serveStore(t, pg).ListIDs(context.Background(), "")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("ListIDs on a never-loaded schema = %v, %v; want none, no error", got, err)
 	}
 }
