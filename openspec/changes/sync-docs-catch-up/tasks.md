@@ -88,7 +88,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
 
 ## 5. Status files and roadmap (D2, D6)
 
-- [ ] 5.1 In `09-VALIDATION-PLAN.md`:
+- [x] 5.1 In `09-VALIDATION-PLAN.md`:
   - set TEST-004, TEST-011, TEST-016, TEST-017 and TEST-018 to the statuses in D6, dated 2026-11-25, each with what the check does not cover;
   - update the intro line;
   - in "not verified", narrow delete-then-insert to go-cpe, goval and MSRC.
