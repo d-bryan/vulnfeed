@@ -98,12 +98,19 @@ linters:
       # may set it (CLAUDE.md invariant). Our own configuration uses a private
       # viper.New() instance, so package-level viper calls are banned
       # (add-service-foundation design D8). The one file that sets the
-      # upstream globals gets an exclusion when it is written.
+      # upstream globals, internal/ingest/upstream.go, is excluded below.
       analyze-types: true
       forbid:
         - pattern: ^viper\.(Get\w*|Set\w*|Bind\w*|AutomaticEnv|AllowEmptyEnv|AddConfigPath|ReadInConfig|ReadConfig|MergeInConfig|MergeConfig\w*|Unmarshal\w*|IsSet|InConfig|AllSettings|AllKeys|Reset|Sub|RegisterAlias|WatchConfig|OnConfigChange|WriteConfig\w*|SafeWriteConfig\w*|Debug)$
           pkg: ^github\.com/spf13/viper$
           msg: use a private viper.New() instance; the global viper belongs to the upstreams and is set only by ingest
+  exclusions:
+    rules:
+      # The only file allowed to set the upstream globals
+      # (add-ingest-framework design D7).
+      - path: ^internal/ingest/upstream\.go$
+        linters:
+          - forbidigo
 
 formatters:
   enable:

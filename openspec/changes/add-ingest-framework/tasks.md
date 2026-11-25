@@ -60,7 +60,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 6. Upstream settings (spec `ingest-runs` "Upstream library settings are set by ingest only", design D7)
 
-- [ ] 6.1 Add `internal/ingest/upstream.go` with `SetUpstreamSettings(proxy string)` and `UpstreamSettings() map[string]any`, and a forbidigo path exclusion for that file only in `.golangci.yml`. Tests first:
+- [x] 6.1 Add `internal/ingest/upstream.go` with `SetUpstreamSettings(proxy string)` and `UpstreamSettings() map[string]any`, and a forbidigo path exclusion for that file only in `.golangci.yml`. Tests first:
   - `TestSetUpstreamSettings`: every key holds the design's value, including `log-json` true and `threads == runtime.NumCPU()`;
   - `TestForbidigoStillBansViperElsewhere`: a lint probe on its own line, removed after it fails as expected.
 
