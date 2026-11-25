@@ -58,8 +58,8 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
 ## 6. Final checks
 
-- [ ] 6.1 Every figure matches `measurements.md`; only the intended files changed (`git diff --stat master..HEAD` lists the files above and this change's directory). Verify: the diff stat, and a figure-by-figure read.
-- [ ] 6.2 `openspec validate --all --strict` and `make check` pass.
+- [x] 6.1 Every figure matches `measurements.md`; only the intended files changed (`git diff --stat master..HEAD` lists the files above and this change's directory). Verify: the diff stat, and a figure-by-figure read.
+- [x] 6.2 `openspec validate --all --strict` and `make check` pass.
 
 ## Workflow follow-up
 
