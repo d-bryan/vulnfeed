@@ -50,3 +50,55 @@ func TestFilterByCpeLinkname(t *testing.T) {
 		t.Fatalf("filtered NVD records = %+v, want only the pan-os one", d.Nvds)
 	}
 }
+
+// speed-up-cpe-matching design D3: upstream's unexported db.match, pulled
+// in by linkname as matchRow, decides one CPE row against the requested
+// URI, version ranges included.
+func TestMatchRowLinkname(t *testing.T) {
+	kernel := models.CpeBase{URI: "cpe:/o:linux:linux_kernel", VersionEndExcluding: "6.2"}
+	cases := []struct {
+		uri  string
+		row  models.CpeBase
+		want bool
+	}{
+		{"cpe:/o:linux:linux_kernel:6.1", kernel, true},
+		{"cpe:/o:linux:linux_kernel:6.3", kernel, false},
+		{"cpe:/o:linux:other_kernel:6.1", kernel, false},
+	}
+	for _, c := range cases {
+		exact, rough, vendorProduct, err := matchRow(c.uri, c.row)
+		if err != nil {
+			t.Fatalf("matchRow(%s): %v", c.uri, err)
+		}
+		if got := exact || rough || vendorProduct; got != c.want {
+			t.Errorf("matchRow(%s, <%s before 6.2>) = %v, %v, %v; want a match: %v", c.uri, c.row.URI, exact, rough, vendorProduct, c.want)
+		}
+	}
+}
+
+// speed-up-cpe-matching design D3: upstream's unexported
+// db.isSamePartVendorProduct, pulled in by linkname as samePVP, compares
+// two URIs' part, vendor and product, escaping included.
+func TestSamePVPLinkname(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want bool
+	}{
+		{"cpe:/o:paloaltonetworks:pan-os:10.2.0", "cpe:/o:paloaltonetworks:pan-os", true},
+		{"cpe:/o:paloaltonetworks:pan-os", "cpe:/a:paloaltonetworks:pan-os", false},
+		{"cpe:/o:paloaltonetworks:pan-os", "cpe:/o:fortinet:pan-os", false},
+		{"cpe:/o:paloaltonetworks:pan-os", "cpe:/o:paloaltonetworks:globalprotect", false},
+	}
+	for _, c := range cases {
+		got, err := samePVP(c.a, c.b)
+		if err != nil {
+			t.Fatalf("samePVP(%s, %s): %v", c.a, c.b, err)
+		}
+		if got != c.want {
+			t.Errorf("samePVP(%s, %s) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+	if _, err := samePVP("not-a-cpe", "cpe:/o:linux:linux_kernel"); err == nil {
+		t.Error("samePVP(not-a-cpe, …) = nil error, want upstream's unbind error")
+	}
+}

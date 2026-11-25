@@ -4,7 +4,7 @@ Each task is one commit, `speed-up-cpe-matching: <step>`, written as failing tes
 
 ## 1. Measure first (design D1)
 
-- [ ] 1.1 Write failing tests in `driver_test.go`:
+- [x] 1.1 Write failing tests in `driver_test.go`:
   - `TestMatchRowLinkname`: `matchRow("cpe:/o:linux:linux_kernel:6.1", <CpeBase for linux_kernel with versionEndExcluding 6.2>)` is a rough match, and a different product is no match;
   - `TestSamePVPLinkname`: same and different part, vendor and product.
 
