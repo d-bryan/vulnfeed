@@ -4,9 +4,11 @@
 # After a `git commit` that archives an OpenSpec change (adds
 # openspec/changes/archive/<date>-<name>/proposal.md), it scaffolds a docs
 # follow-up change `sync-docs-<name>` in its own worktree and branch, based on
-# that commit, and hands Claude the instruction to write its proposal
-# (additionalContext). The hook itself writes no prose: what the docs need
-# is a judgement Claude makes from the archived change and the code.
+# that commit, and hands Claude the instruction to plan it: proposal, design
+# and tasks in one pass, pausing only on owner decisions (additionalContext).
+# The docs/architecture/ edits wait for the owner's review. The hook itself
+# writes no prose: what the docs need is a judgement Claude makes from the
+# archived change and the code.
 #
 # Skips: any other Bash command, commits that archive nothing, archives of
 # docs changes themselves (sync-docs-*), and a
@@ -64,12 +66,12 @@ while read -r name dir; do
 
 	context="${context}OpenSpec change \`$name\` was archived in commit $short. This hook created the docs follow-up change \`$docs\` on branch \`$docs\` in worktree $wt (based on $short), $scaffold.
 
-When the user's current request is finished, write that change's proposal:
+When the user's current request is finished, plan that change:
 1. Switch into the worktree: EnterWorktree with path $wt.
 2. Run \`openspec instructions proposal --change $docs --json\` and follow it, including the project rules.
 3. Find every update the archived change implies for docs/architecture/ (and for CLAUDE.md and openspec/config.yaml where they describe the design). Start from the doc-updates section of openspec/changes/archive/$dir/design.md, then check what was actually built: the commits \`git log --oneline --grep '^$name:'\`, corrections recorded during apply in that design.md and tasks.md, and docs/architecture/ as it stands now. Include what changed during implementation and what the docs now get wrong; say plainly when an item needs no change. Name each item's design ID (FR, NFR, ADR, Q, TEST, roadmap phase).
-4. Write proposal.md only. Do not write design.md or tasks.md and do not edit docs/: the owner reviews the proposal first.
-5. Commit in that worktree with the message \`$docs: propose documentation sync for $name\`, return to the previous working directory (EnterWorktree back to it, or ExitWorktree with action keep), and tell the owner the branch and path.
+4. Write proposal.md, then design.md and tasks.md in order (specs are skipped), each from \`openspec instructions <artifact> --change $docs --json\`. Do not stop between artifacts. Pause only after an artifact that raises an owner decision (see CLAUDE.md, Workflow), giving the options, evidence and a recommended default, and continue once the owner answers. Do not edit docs/: those edits wait for the owner's review of this planning.
+5. Commit each artifact in that worktree with the message \`$docs: <artifact> for $name\`, return to the previous working directory (EnterWorktree back to it, or ExitWorktree with action keep), and tell the owner the branch, the path and the decisions taken, or that there were none.
 
 "
 done <<EOF

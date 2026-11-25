@@ -6,7 +6,7 @@
 # - openspec/specs/**           -> openspec validate --specs --strict
 # - openspec/changes/<name>/**  -> openspec validate <name> --type change --strict,
 #   only once the change's planning is complete (openspec status reports
-#   isPlanningComplete), so changes paused at a proposal or design checkpoint
+#   isPlanningComplete), so changes paused on an owner decision mid-planning
 #   are not reported; archived changes are skipped
 # - openspec/config.yaml        -> openspec validate --all --strict
 # Uses the local openspec CLI (CI pins the same version through npx).
