@@ -7,6 +7,23 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// StatusTable holds one row per source, feed and release: ingest outcomes
+// only, never a derived state (spec source-status; add-ingest-framework
+// design D4). An empty feed or release means "not applicable", because
+// primary-key columns cannot be null.
+const StatusTable = StatusSchema + ".source_status"
+
+const statusTableDDL = `CREATE TABLE IF NOT EXISTS ` + StatusTable + ` (
+  source           text        NOT NULL,
+  feed             text        NOT NULL DEFAULT '',
+  release          text        NOT NULL DEFAULT '',
+  last_attempt_at  timestamptz NOT NULL,
+  last_success_at  timestamptz,
+  last_error       text,
+  upstream_version text        NOT NULL DEFAULT '',
+  PRIMARY KEY (source, feed, release)
+)`
+
 // Prepare readies the database for ingest, as the ingest role, in one
 // transaction (spec database-setup; add-local-deployment design D7):
 //
@@ -14,7 +31,9 @@ import (
 //     table the ingest role creates from now on;
 //   - every schema in Schemas, created if missing;
 //   - USAGE on each schema and SELECT on the tables already in it, for
-//     anything created before the default privileges existed.
+//     anything created before the default privileges existed;
+//   - the status table StatusTable, created if missing (add-ingest-framework
+//     design D4).
 //
 // It is idempotent and creates nothing in public. Errors describe the
 // connection without its password.
@@ -38,6 +57,8 @@ func Prepare(ctx context.Context, ingestDSN, serveRole string) error {
 			"GRANT SELECT ON ALL TABLES IN SCHEMA "+schema+" TO "+role,
 		)
 	}
+	// Created after the default privileges, so serveRole can read it.
+	stmts = append(stmts, statusTableDDL)
 
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 		for _, stmt := range stmts {

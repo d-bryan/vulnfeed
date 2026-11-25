@@ -24,7 +24,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 3. Status table (spec `database-setup`, design D4)
 
-- [ ] 3.1 Integration tests first in `internal/db`:
+- [x] 3.1 Integration tests first in `internal/db`:
   - `TestPrepareCreatesStatusTable`: `meta.source_status` exists with the design's columns and primary key, and the serve role can select from it;
   - `TestPrepareKeepsStatusRows`: a row inserted before a second `Prepare` is still there.
 
