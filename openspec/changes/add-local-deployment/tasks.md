@@ -45,7 +45,7 @@ Every task is one commit whose message starts with `add-local-deployment:`. With
 
 ## 10. Build, CI and project notes
 
-- [ ] 10.1 Add Makefile targets `test-integration` (`go test -race -tags integration ./...`), `image` (`podman build`) and `e2e` (`deploy/e2e.sh`); verify each runs.
+- [x] 10.1 Add Makefile targets `test-integration` (`go test -race -tags integration ./...`), `image` (`podman build`) and `e2e` (`deploy/e2e.sh`); verify each runs.
 - [ ] 10.2 Add CI jobs `integration` (`go test -race -tags integration ./...` on the runner's Docker) and `e2e` (`deploy/e2e.sh` with `docker compose`), using the SHA-pinned actions already in `ci.yml`. Verify the file parses and every `uses:` line carries a SHA; the first run happens on the owner's push.
 - [ ] 10.3 Update `CLAUDE.md`: the repo map gains `deploy/`, `Dockerfile` and `internal/db/`; the command block gains `make test-integration` and `make e2e`. Verify `openspec validate --all --strict` passes.
 
