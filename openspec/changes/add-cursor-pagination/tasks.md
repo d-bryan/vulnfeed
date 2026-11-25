@@ -20,7 +20,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
   - `TestFilterByCpeLinkname`: `filterByCpe` on a hand-built `models.CveDetail` with one matching and one non-matching NVD record keeps only the matching one.
 
   Verify: they fail to build without the declarations.
-- [ ] 2.2 Add the two `//go:linkname` declarations next to `newDB`, with doc comments naming the upstream symbols and v0.16.2. Verify: the 2.1 tests pass, and `golangci-lint run` passes on `driver.go`. **If the method link cannot be made to work, stop and go back to the owner** (design D4, O3 fallback).
+- [x] 2.2 Add the two `//go:linkname` declarations next to `newDB`, with doc comments naming the upstream symbols and v0.16.2. Verify: the 2.1 tests pass, and `golangci-lint run` passes on `driver.go`. **If the method link cannot be made to work, stop and go back to the owner** (design D4, O3 fallback).
 
 ## 3. Masked CVE ID reads (D3)
 
