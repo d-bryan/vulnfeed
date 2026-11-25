@@ -4,6 +4,7 @@ package cve
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"testing"
 
@@ -169,5 +170,42 @@ func TestCpeRowsMatchPerCVEPath(t *testing.T) {
 		if slices.Contains(got[k.key], k.id) != k.want {
 			t.Errorf("%s: %s listed = %v, want %v (got %v)", k.key, k.id, !k.want, k.want, got[k.key])
 		}
+	}
+}
+
+// speed-up-cpe-matching design D7 (owner decision O2): upstream's Palo
+// Alto and Cisco tables keep an advisory's own ID in cve_id when it has no
+// CVE. CPE lists keep only CVE IDs, as the full list does, so every cursor
+// they return is one the CVE-ID check accepts and a walk reaches the end.
+func TestCpeListsKeepOnlyCveIDs(t *testing.T) {
+	pg := loadEveryFeed(t)
+	superExec(t, pg,
+		`INSERT INTO cve.nvds (id, cve_id) VALUES (9401, 'CVE-2099-0301')`,
+		`INSERT INTO cve.nvd_cpes (nvd_id, uri, part, vendor, product, version) VALUES
+			(9401, 'cpe:/a:acme:thing:1.0', 'a', 'acme', 'thing', '1\.0')`,
+		`INSERT INTO cve.paloaltos (id, cve_id, advisory_id) VALUES (9402, 'PAN-SA-2099-0001', 'PAN-SA-2099-0001')`,
+		`INSERT INTO cve.paloalto_products (paloalto_id, uri, part, vendor, product, version) VALUES
+			(9402, 'cpe:/a:acme:thing:1.0', 'a', 'acme', 'thing', '1\.0')`,
+		`INSERT INTO cve.ciscos (id, cve_id, advisory_id) VALUES (9403, 'cisco-sa-2099-thing', 'cisco-sa-2099-thing')`,
+		`INSERT INTO cve.cisco_products (cisco_id, uri, part, vendor, product, version) VALUES
+			(9403, 'cpe:/a:acme:thing:1.0', 'a', 'acme', 'thing', '1\.0')`,
+	)
+	s := serveStoreWith(t, pg, defaultCVE)
+	const thing = "cpe:/a:acme:thing"
+	want := []string{"CVE-2099-0301"}
+	ids, err := s.ListIDs(context.Background(), thing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ids, want) {
+		t.Errorf("ListIDs(%s) = %v, want %v", thing, ids, want)
+	}
+	a := cveAPI(t, s)
+	q := "cpe=" + url.QueryEscape(thing)
+	if got := walk(t, a, "/v1/cves/ids?"+q, 1, idKey); !slices.Equal(got, want) {
+		t.Errorf("listCveIds?cpe walk at limit 1 = %v, want %v", got, want)
+	}
+	if got := walk(t, a, "/v1/cves/by-cpe?"+q, 1, fieldKey("cveId")); !slices.Equal(got, want) {
+		t.Errorf("listCvesByCpe walk at limit 1 = %v, want %v", got, want)
 	}
 }
