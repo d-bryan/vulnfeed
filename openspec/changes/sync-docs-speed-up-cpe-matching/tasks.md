@@ -23,7 +23,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
 
 ## 2. Architecture and requirements (design D2, D4)
 
-- [ ] 2.1 `06-ARCHITECTURE.md`:
+- [x] 2.1 `06-ARCHITECTURE.md`:
   - **List operations:** the `listCveIds` bullet adds that CPE lists hold CVE IDs only; an advisory's own ID, which upstream's Palo Alto and Cisco tables store in place of a CVE ID, is left out (D7).
   - **"Pagination (ADR-005)":**
     - the "CPE lists" bullet becomes the row path: the six joined reads, verified feeds first, the VulnCheck and JVN rule, upstream's row helpers, only `CVE-` IDs, and only flags held during the build. `listCvesByCpe` still reads a page with `Get` and `filterCveDetailByCpeURI`.
