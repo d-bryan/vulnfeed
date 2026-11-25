@@ -33,7 +33,7 @@ type `docker compose`.
    curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once PostgreSQL answers
    ```
 
-4. Load data. The `cve` source is available; `cpe`, `oval` and `msrc`
+4. Load data. The `cve` and `cpe` sources are available; `oval` and `msrc`
    arrive with their modules:
 
    ```sh
@@ -69,10 +69,26 @@ type `docker compose`.
    with it. `make image` builds both; `up --build` builds the API's and
    `run` builds the ingest image the first time.
 
-   Compose does not yet pass the feed switches (`VULNFEED_SOURCES_CVE_<FEED>`,
-   such as `VULNFEED_SOURCES_CVE_JVN=true`) to its services, so under compose
-   every feed keeps its default. Outside compose they work as any other
-   setting.
+   Feed switches and other settings go in a settings file that compose
+   mounts read-only into both services and passes with `--config`, so `serve`
+   and `ingest` see the same settings. By default that is `deploy/config.yaml`,
+   which lists the `sources.*` switches with their defaults, all commented
+   out. Uncomment a line to change it, or point `VULNFEED_CONFIG_FILE` in
+   `deploy/.env` at another file (a relative path is relative to `deploy/`):
+
+   ```yaml
+   sources:
+     cpe:
+       jvn: true
+   ```
+
+   - Environment variables win over the file. Compose sets the connection
+     strings and the listen address inside the container from `deploy/.env`,
+     so the file cannot change them.
+   - Keep credentials out of the file: both containers read it.
+   - `serve` reads it when it starts. After a change, recreate it:
+     `podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed`.
+     `ingest` reads it on every run.
 
    Before loading, `ingest` creates the schemas `cve`, `cpe`, `oval`, `msrc`
    and `meta` and the status table `meta.source_status`, and grants

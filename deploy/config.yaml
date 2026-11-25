@@ -1,0 +1,30 @@
+# vulnfeed settings for the compose deployment. Compose mounts this file
+# read-only into the vulnfeed (serve) and ingest services and passes it with
+# --config, so both read the same settings. Point VULNFEED_CONFIG_FILE in
+# deploy/.env at another file to use that one instead.
+#
+# Every setting below is commented out, so this file changes nothing: each
+# shows its default. Uncomment a line to change it.
+#
+# - Environment variables win over this file. Compose sets the connection
+#   strings and serve's listen address itself, from deploy/.env.
+# - Keep credentials out of this file: both containers read it.
+# - serve reads it when it starts. After a change, recreate it:
+#     podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed
+
+#sources:
+#  cve:
+#    nvd: true
+#    vulncheck: true
+#    euvd: true
+#    cisco: true
+#    paloalto: true
+#    mitre: true
+#    fortinet: true
+#    jvn: false
+#    stale_after: 168h    # unset: the global stale_after
+#  cpe:
+#    nvd: true
+#    vuls: true
+#    jvn: false
+#    stale_after: 168h    # unset: the global stale_after

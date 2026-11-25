@@ -38,6 +38,12 @@ services:
       dockerfile: Dockerfile
       target: serve
     image: localhost/vulnfeed:local
+    # The image's CMD is ["serve"]; the settings file comes first (Q-009).
+    command: ["--config=/etc/vulnfeed/config.yaml", "serve"]
+    volumes:
+      # One settings file for serve and ingest (deploy/config.yaml unless
+      # VULNFEED_CONFIG_FILE names another). Environment variables win.
+      - ${VULNFEED_CONFIG_FILE:-./config.yaml}:/etc/vulnfeed/config.yaml:ro
     environment:
       # Inside the container serve must listen on every interface; the host
       # side of the port mapping below is what keeps the default safe.
@@ -65,8 +71,11 @@ services:
       context: ..
       dockerfile: Dockerfile
       target: ingest
-    entrypoint: ["/usr/local/bin/vulnfeed", "ingest"]
+    # `run --rm ingest <source> [flags]` appends its arguments.
+    entrypoint: ["/usr/local/bin/vulnfeed", "ingest", "--config=/etc/vulnfeed/config.yaml"]
     command: []
+    volumes:
+      - ${VULNFEED_CONFIG_FILE:-./config.yaml}:/etc/vulnfeed/config.yaml:ro
     environment:
       VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
       # Empty means no explicit proxy.
