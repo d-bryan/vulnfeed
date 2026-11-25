@@ -232,3 +232,85 @@ func mapJvn(j models.Jvn) JvnRecord {
 		LastModifiedDate: timeOrNil(j.LastModifiedDate),
 	}
 }
+
+// mapMitre maps the MITRE core subset (design D8, option ii).
+func mapMitre(m models.Mitre) MitreRecord {
+	md := m.CVEMetadata
+	return MitreRecord{
+		CveID: md.CVEID, AssignerOrgID: md.AssignerOrgID, AssignerShortName: md.AssignerShortName,
+		State:         md.State,
+		DatePublished: timePtr(md.DatePublished), DateUpdated: timePtr(md.DateUpdated),
+		DateReserved: timePtr(md.DateReserved), DateRejected: timePtr(md.DateRejected),
+		Containers: mapAll(m.Containers, mapMitreContainer),
+	}
+}
+
+func mapMitreContainer(c models.MitreContainer) MitreContainer {
+	return MitreContainer{
+		ContainerType: c.ContainerType,
+		ProviderMetadata: MitreProviderMetadata{
+			OrgID: c.ProviderMetadata.OrgID, ShortName: c.ProviderMetadata.ShortName,
+			DateUpdated: timePtr(c.ProviderMetadata.DateUpdated),
+		},
+		Title: c.Title,
+		Descriptions: mapAll(c.Descriptions, func(d models.MitreDescription) CveDescription {
+			return CveDescription{Lang: d.Lang, Value: d.Value}
+		}),
+		Affected: mapAll(c.Affected, func(p models.MitreProduct) MitreProduct {
+			return MitreProduct{
+				Vendor: p.Vendor, Product: p.Product, DefaultStatus: p.DefaultStatus,
+				Cpes: mapAll(p.Cpes, func(c models.MitreProductCPE) string { return c.CPE }),
+				Versions: mapAll(p.Versions, func(v models.MitreProductVersion) MitreProductVersion {
+					return MitreProductVersion{
+						Status: v.Status, VersionType: v.VersionType, Version: v.Version,
+						LessThan: v.LessThan, LessThanOrEqual: v.LessThanOrEqual,
+					}
+				}),
+			}
+		}),
+		ProblemTypes: mapAll(c.ProblemTypes, func(pt models.MitreProblemType) MitreProblemType {
+			return MitreProblemType{Descriptions: mapAll(pt.Descriptions,
+				func(d models.MitreProblemTypeDescription) MitreProblemTypeDescription {
+					return MitreProblemTypeDescription{
+						Type: d.Type, Lang: d.Lang, Description: d.Description, CweID: d.CweID,
+						References: mapAll(d.References, func(r models.MitreProblemTypeDescriptionReference) CveReference {
+							return mapReference(r.Reference)
+						}),
+					}
+				})}
+		}),
+		Metrics:    mapAll(c.Metrics, mapMitreMetric),
+		References: mapAll(c.References, func(r models.MitreReference) CveReference { return mapReference(r.Reference) }),
+		DatePublic: timePtr(c.DatePublic),
+	}
+}
+
+func mapMitreMetric(m models.MitreMetric) MitreMetric {
+	out := MitreMetric{Format: m.Format}
+	if m.CVSSv2 != nil {
+		c := mapCvss2(m.CVSSv2.Cvss2)
+		out.CvssV2 = &c
+	}
+	if m.CVSSv30 != nil {
+		c := mapCvss3("", "", m.CVSSv30.Cvss3)
+		out.CvssV30 = &c
+	}
+	if m.CVSSv31 != nil {
+		c := mapCvss3("", "", m.CVSSv31.Cvss3)
+		out.CvssV31 = &c
+	}
+	if m.CVSSv40 != nil {
+		c := mapCvss40("", "", m.CVSSv40.Cvss40)
+		out.CvssV40 = &c
+	}
+	if s := m.SSVC; s != nil {
+		out.Ssvc = &MitreSsvc{
+			Role: s.Role, Version: s.Version, Timestamp: timeOrNil(s.Timestamp),
+			Exploitation: s.Exploitation, Automatable: s.Automatable, TechnicalImpact: s.TechnicalImpact,
+		}
+	}
+	if k := m.KEV; k != nil {
+		out.Kev = &MitreKev{DateAdded: timeOrNil(k.DateAdded), Reference: k.Reference}
+	}
+	return out
+}

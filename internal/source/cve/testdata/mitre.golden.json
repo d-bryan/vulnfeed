@@ -1,0 +1,163 @@
+{
+  "cveId": "CVE-2024-3400",
+  "assignerOrgId": "d6c1279f-00f6-4ef7-9217-f89ffe703ec0",
+  "assignerShortName": "palo_alto",
+  "state": "PUBLISHED",
+  "datePublished": "2024-04-12T08:15:00Z",
+  "dateUpdated": "2024-04-19T17:30:00Z",
+  "dateReserved": "2024-04-05T00:00:00Z",
+  "dateRejected": "2024-04-30T00:00:00Z",
+  "containers": [
+    {
+      "containerType": "CNA",
+      "providerMetadata": {
+        "orgId": "d6c1279f-00f6-4ef7-9217-f89ffe703ec0",
+        "shortName": "palo_alto",
+        "dateUpdated": "2024-04-19T17:30:00Z"
+      },
+      "title": "PAN-OS: OS Command Injection Vulnerability in GlobalProtect",
+      "descriptions": [
+        {
+          "lang": "en",
+          "value": "A command injection as a result of arbitrary file creation."
+        }
+      ],
+      "affected": [
+        {
+          "vendor": "Palo Alto Networks",
+          "product": "PAN-OS",
+          "defaultStatus": "unaffected",
+          "cpes": [
+            "cpe:2.3:o:paloaltonetworks:pan-os:10.2.0:*:*:*:*:*:*:*"
+          ],
+          "versions": [
+            {
+              "status": "affected",
+              "versionType": "custom",
+              "version": "10.2.0",
+              "lessThan": "10.2.9-h1",
+              "lessThanOrEqual": "10.2.9"
+            }
+          ]
+        }
+      ],
+      "problemTypes": [
+        {
+          "descriptions": [
+            {
+              "type": "CWE",
+              "lang": "en",
+              "description": "CWE-77 Command Injection",
+              "cweId": "CWE-77",
+              "references": [
+                {
+                  "link": "https://security.paloaltonetworks.com/CVE-2024-3400",
+                  "source": "psirt@paloaltonetworks.com",
+                  "tags": "Vendor Advisory",
+                  "name": "CVE-2024-3400 advisory"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "format": "CVSS",
+          "cvssV2": {
+            "vectorString": "AV:N/AC:L/Au:N/C:C/I:C/A:C",
+            "accessVector": "NETWORK",
+            "accessComplexity": "LOW",
+            "authentication": "NONE",
+            "confidentialityImpact": "COMPLETE",
+            "integrityImpact": "COMPLETE",
+            "availabilityImpact": "COMPLETE",
+            "baseScore": 10,
+            "severity": "HIGH"
+          },
+          "cvssV30": {
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+            "attackVector": "NETWORK",
+            "attackComplexity": "LOW",
+            "privilegesRequired": "NONE",
+            "userInteraction": "NONE",
+            "scope": "CHANGED",
+            "confidentialityImpact": "HIGH",
+            "integrityImpact": "HIGH",
+            "availabilityImpact": "HIGH",
+            "baseScore": 10,
+            "baseSeverity": "CRITICAL",
+            "exploitabilityScore": 3.9,
+            "impactScore": 6
+          },
+          "cvssV31": {
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+            "attackVector": "NETWORK",
+            "attackComplexity": "LOW",
+            "privilegesRequired": "NONE",
+            "userInteraction": "NONE",
+            "scope": "CHANGED",
+            "confidentialityImpact": "HIGH",
+            "integrityImpact": "HIGH",
+            "availabilityImpact": "HIGH",
+            "baseScore": 10,
+            "baseSeverity": "CRITICAL",
+            "exploitabilityScore": 3.9,
+            "impactScore": 6
+          },
+          "cvssV40": {
+            "vectorString": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+            "baseScore": 10,
+            "baseSeverity": "CRITICAL",
+            "threatScore": 9.3,
+            "threatSeverity": "CRITICAL",
+            "environmentalScore": 9.1,
+            "environmentalSeverity": "CRITICAL"
+          }
+        }
+      ],
+      "references": [
+        {
+          "link": "https://security.paloaltonetworks.com/CVE-2024-3400",
+          "source": "psirt@paloaltonetworks.com",
+          "tags": "Vendor Advisory",
+          "name": "CVE-2024-3400 advisory"
+        }
+      ],
+      "datePublic": "2024-04-12T08:15:00Z"
+    },
+    {
+      "containerType": "ADP",
+      "providerMetadata": {
+        "orgId": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+        "shortName": "CISA-ADP",
+        "dateUpdated": "2024-04-19T17:30:00Z"
+      },
+      "title": "CISA ADP Vulnrichment",
+      "descriptions": null,
+      "affected": null,
+      "problemTypes": null,
+      "metrics": [
+        {
+          "format": "other",
+          "ssvc": {
+            "role": "CISA Coordinator",
+            "version": "2.0.3",
+            "timestamp": "2024-04-19T17:30:00Z",
+            "exploitation": "active",
+            "automatable": "yes",
+            "technicalImpact": "total"
+          }
+        },
+        {
+          "format": "other",
+          "kev": {
+            "dateAdded": "2024-04-12T00:00:00Z",
+            "reference": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search=CVE-2024-3400"
+          }
+        }
+      ],
+      "references": null
+    }
+  ]
+}

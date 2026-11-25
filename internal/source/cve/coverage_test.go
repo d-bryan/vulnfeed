@@ -18,8 +18,9 @@ type coverageRoot struct {
 	typ   reflect.Type
 	// mapped lists the paths the mapper reads.
 	mapped []string
-	// omitted maps each deliberately unmapped path to its reason. Paths the
-	// structural rules (omitReason) classify need no entry.
+	// omitted maps each deliberately unmapped path, or a subtree such as
+	// "Containers.Timeline", to its reason. Paths the structural rules
+	// (omitReason) classify need no entry.
 	omitted map[string]string
 	// fixtures are the upstream records the golden tests map; together they
 	// must give every mapped path a non-zero value.
@@ -84,6 +85,17 @@ func omitReason(f reflect.StructField) string {
 	return ""
 }
 
+// omittedBy returns the omitted entry that covers path: the path itself or
+// a subtree containing it.
+func omittedBy(omitted map[string]string, path string) (string, bool) {
+	for key := range omitted {
+		if path == key || strings.HasPrefix(path, key+".") {
+			return key, true
+		}
+	}
+	return "", false
+}
+
 // nonZeroAt reports whether v has a non-zero value at path, looking through
 // pointers and into every slice element.
 func nonZeroAt(v reflect.Value, path []string) bool {
@@ -114,15 +126,18 @@ func TestFieldCoverage(t *testing.T) {
 	for _, r := range coverageRoots {
 		t.Run(r.slice, func(t *testing.T) {
 			var all []string
+			usedOmits := map[string]bool{}
 			for _, f := range leafPaths(r.typ) {
 				all = append(all, f.Name)
-				_, isOmitted := r.omitted[f.Name]
+				key, isOmitted := omittedBy(r.omitted, f.Name)
+				usedOmits[key] = usedOmits[key] || isOmitted
 				isMapped := slices.Contains(r.mapped, f.Name)
 				rule := omitReason(f)
 				switch {
 				case isMapped && (isOmitted || rule != ""):
 					t.Errorf("%s is both mapped and omitted", f.Name)
-				case isOmitted && rule != "":
+				case isOmitted && key == f.Name && rule != "":
+					// A subtree entry may cover keys the rules also cover.
 					t.Errorf("%s is omitted twice (listed, and by the rule %q)", f.Name, rule)
 				case !isMapped && !isOmitted && rule == "":
 					t.Errorf("%s.%s is neither mapped nor omitted (new upstream field?)", r.typ.Name(), f.Name)
@@ -134,7 +149,7 @@ func TestFieldCoverage(t *testing.T) {
 				}
 			}
 			for p := range r.omitted {
-				if !slices.Contains(all, p) {
+				if !usedOmits[p] {
 					t.Errorf("omitted path %s no longer exists upstream", p)
 				}
 			}

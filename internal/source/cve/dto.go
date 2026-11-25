@@ -231,3 +231,100 @@ type JvnRecord struct {
 	PublishedDate    *time.Time     `json:"publishedDate,omitempty"`
 	LastModifiedDate *time.Time     `json:"lastModifiedDate,omitempty"`
 }
+
+// MitreRecord is the core of a CVE JSON 5 record from the CVE Program
+// (cvelistV5): its metadata and, from the CNA container and each ADP
+// container, the parts listed on MitreContainer (design D8). Other parts of
+// the record are not carried.
+type MitreRecord struct {
+	CveID             string           `json:"cveId"`
+	AssignerOrgID     string           `json:"assignerOrgId,omitempty"`
+	AssignerShortName *string          `json:"assignerShortName,omitempty"`
+	State             string           `json:"state,omitempty" doc:"PUBLISHED or REJECTED."`
+	DatePublished     *time.Time       `json:"datePublished,omitempty"`
+	DateUpdated       *time.Time       `json:"dateUpdated,omitempty"`
+	DateReserved      *time.Time       `json:"dateReserved,omitempty"`
+	DateRejected      *time.Time       `json:"dateRejected,omitempty"`
+	Containers        []MitreContainer `json:"containers" doc:"The CNA container and any ADP containers, such as CISA's."`
+}
+
+// MitreContainer is a CNA or ADP container of a CVE record.
+type MitreContainer struct {
+	ContainerType    string                `json:"containerType" doc:"CNA or ADP."`
+	ProviderMetadata MitreProviderMetadata `json:"providerMetadata"`
+	Title            *string               `json:"title,omitempty"`
+	Descriptions     []CveDescription      `json:"descriptions"`
+	Affected         []MitreProduct        `json:"affected"`
+	ProblemTypes     []MitreProblemType    `json:"problemTypes"`
+	Metrics          []MitreMetric         `json:"metrics"`
+	References       []CveReference        `json:"references"`
+	DatePublic       *time.Time            `json:"datePublic,omitempty"`
+}
+
+// MitreProviderMetadata names the organization that provided a container.
+type MitreProviderMetadata struct {
+	OrgID       string     `json:"orgId,omitempty"`
+	ShortName   *string    `json:"shortName,omitempty" doc:"Such as CISA-ADP."`
+	DateUpdated *time.Time `json:"dateUpdated,omitempty"`
+}
+
+// MitreProduct is an affected product with its version ranges.
+type MitreProduct struct {
+	Vendor        *string               `json:"vendor,omitempty"`
+	Product       *string               `json:"product,omitempty"`
+	DefaultStatus *string               `json:"defaultStatus,omitempty" doc:"Status of versions not listed: affected, unaffected or unknown."`
+	Cpes          []string              `json:"cpes" doc:"CPE 2.3 strings the record lists."`
+	Versions      []MitreProductVersion `json:"versions"`
+}
+
+// MitreProductVersion is a version or version range and its status.
+type MitreProductVersion struct {
+	Status          string  `json:"status" doc:"affected, unaffected or unknown."`
+	VersionType     *string `json:"versionType,omitempty"`
+	Version         string  `json:"version"`
+	LessThan        *string `json:"lessThan,omitempty"`
+	LessThanOrEqual *string `json:"lessThanOrEqual,omitempty"`
+}
+
+// MitreProblemType groups the descriptions of one problem type.
+type MitreProblemType struct {
+	Descriptions []MitreProblemTypeDescription `json:"descriptions"`
+}
+
+// MitreProblemTypeDescription describes a problem type, often a CWE.
+type MitreProblemTypeDescription struct {
+	Type        *string        `json:"type,omitempty" doc:"Such as CWE."`
+	Lang        string         `json:"lang,omitempty"`
+	Description string         `json:"description"`
+	CweID       *string        `json:"cweId,omitempty"`
+	References  []CveReference `json:"references"`
+}
+
+// MitreMetric is one metric of a container: a CVSS assessment, an SSVC
+// decision or a KEV entry.
+type MitreMetric struct {
+	Format  string     `json:"format,omitempty"`
+	CvssV2  *CveCvss2  `json:"cvssV2,omitempty"`
+	CvssV30 *CveCvss3  `json:"cvssV30,omitempty"`
+	CvssV31 *CveCvss3  `json:"cvssV31,omitempty"`
+	CvssV40 *CveCvss40 `json:"cvssV40,omitempty"`
+	Ssvc    *MitreSsvc `json:"ssvc,omitempty"`
+	Kev     *MitreKev  `json:"kev,omitempty"`
+}
+
+// MitreSsvc is a Stakeholder-Specific Vulnerability Categorization
+// decision, as CISA's ADP publishes it.
+type MitreSsvc struct {
+	Role            string     `json:"role,omitempty"`
+	Version         string     `json:"version,omitempty"`
+	Timestamp       *time.Time `json:"timestamp,omitempty"`
+	Exploitation    *string    `json:"exploitation,omitempty" doc:"none, poc or active."`
+	Automatable     *string    `json:"automatable,omitempty" doc:"yes or no."`
+	TechnicalImpact *string    `json:"technicalImpact,omitempty" doc:"partial or total."`
+}
+
+// MitreKev is an entry in CISA's Known Exploited Vulnerabilities catalog.
+type MitreKev struct {
+	DateAdded *time.Time `json:"dateAdded,omitempty"`
+	Reference string     `json:"reference,omitempty"`
+}
