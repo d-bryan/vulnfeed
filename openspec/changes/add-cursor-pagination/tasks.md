@@ -4,7 +4,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 1. Pagination helper (`internal/api`, spec `pagination`; D2)
 
-- [ ] 1.1 Write failing tests in `internal/api/page_test.go` for the generic page helper over a sorted slice:
+- [x] 1.1 Write failing tests in `internal/api/page_test.go` for the generic page helper over a sorted slice:
   - a first page of `limit` items with a `nextCursor`;
   - no `nextCursor` on the last page, and an empty set gives no items and no cursor;
   - a cursor resumes strictly after its key, including a key no longer in the set;
