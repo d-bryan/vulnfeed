@@ -8,6 +8,23 @@ import "time"
 // schemas after the Go type. A list with no entries encodes as null (spike
 // S2 D2); a field with no value is omitted.
 
+// CveDetail is everything the CVE feeds say about one CVE: one array per
+// feed, each holding that feed's records as the feed states them, with
+// nothing merged or ranked across feeds (FR-001, BR-001). A feed with no
+// record for the CVE, or disabled in configuration, has an empty array,
+// which may be encoded as null (BR-002).
+type CveDetail struct {
+	CveID     string            `json:"cveId" doc:"The CVE ID, such as CVE-2024-3400."`
+	Nvd       []NvdRecord       `json:"nvd" doc:"Records from the NVD feed."`
+	Vulncheck []VulnCheckRecord `json:"vulncheck" doc:"Records from VulnCheck's NVD++ feed."`
+	Euvd      []EuvdRecord      `json:"euvd" doc:"Records from ENISA's EUVD."`
+	Cisco     []CiscoRecord     `json:"cisco" doc:"Records from Cisco security advisories."`
+	Paloalto  []PaloaltoRecord  `json:"paloalto" doc:"Records from Palo Alto Networks security advisories."`
+	Mitre     []MitreRecord     `json:"mitre" doc:"Records from the CVE Program's cvelistV5 (core subset)."`
+	Fortinet  []FortinetRecord  `json:"fortinet" doc:"Records from FortiGuard PSIRT advisories."`
+	Jvn       []JvnRecord       `json:"jvn" doc:"Records from JVN iPedia."`
+}
+
 // CveCvss2 is a CVSS v2 assessment.
 type CveCvss2 struct {
 	Source                  string   `json:"source,omitempty" doc:"Who made the assessment, where the feed says."`

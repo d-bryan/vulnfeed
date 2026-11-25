@@ -1,0 +1,258 @@
+{
+  "cveId": "CVE-2024-3400",
+  "nvd": [
+    {
+      "cveId": "CVE-2024-3400",
+      "descriptions": [
+        {
+          "lang": "en",
+          "value": "A command injection in GlobalProtect."
+        }
+      ],
+      "cvss2": [
+        {
+          "source": "nvd@nist.gov",
+          "type": "Primary",
+          "vectorString": "AV:N/AC:L/Au:N/C:C/I:C/A:C",
+          "accessVector": "NETWORK",
+          "accessComplexity": "LOW",
+          "authentication": "NONE",
+          "confidentialityImpact": "COMPLETE",
+          "integrityImpact": "COMPLETE",
+          "availabilityImpact": "COMPLETE",
+          "baseScore": 10,
+          "severity": "HIGH",
+          "exploitabilityScore": 10,
+          "impactScore": 10,
+          "obtainAllPrivilege": true,
+          "obtainUserPrivilege": true,
+          "obtainOtherPrivilege": true,
+          "userInteractionRequired": true
+        }
+      ],
+      "cvss3": [
+        {
+          "source": "nvd@nist.gov",
+          "type": "Primary",
+          "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+          "attackVector": "NETWORK",
+          "attackComplexity": "LOW",
+          "privilegesRequired": "NONE",
+          "userInteraction": "NONE",
+          "scope": "CHANGED",
+          "confidentialityImpact": "HIGH",
+          "integrityImpact": "HIGH",
+          "availabilityImpact": "HIGH",
+          "baseScore": 10,
+          "baseSeverity": "CRITICAL",
+          "exploitabilityScore": 3.9,
+          "impactScore": 6
+        }
+      ],
+      "cvss40": [
+        {
+          "source": "psirt@paloaltonetworks.com",
+          "type": "Secondary",
+          "vectorString": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+          "baseScore": 10,
+          "baseSeverity": "CRITICAL",
+          "threatScore": 9.3,
+          "threatSeverity": "CRITICAL",
+          "environmentalScore": 9.1,
+          "environmentalSeverity": "CRITICAL"
+        }
+      ],
+      "cwes": [
+        {
+          "source": "nvd@nist.gov",
+          "type": "Primary",
+          "cweId": "CWE-77"
+        }
+      ],
+      "cpes": [
+        {
+          "uri": "cpe:/o:paloaltonetworks:pan-os:10.2.9",
+          "formattedString": "cpe:2.3:o:paloaltonetworks:pan-os:10.2.9:*:*:*:*:*:*:*",
+          "wellFormedName": "wfn:[part=\"o\", vendor=\"paloaltonetworks\", product=\"pan-os\", version=\"10\\.2\\.9\"]",
+          "part": "o",
+          "vendor": "paloaltonetworks",
+          "product": "pan-os",
+          "version": "10.2.9",
+          "update": "h1",
+          "edition": "ent",
+          "language": "en",
+          "softwareEdition": "sw",
+          "targetSw": "tsw",
+          "targetHw": "thw",
+          "other": "oth",
+          "versionStartExcluding": "10.2.0",
+          "versionStartIncluding": "10.2.1",
+          "versionEndExcluding": "10.2.9-h1",
+          "versionEndIncluding": "10.2.9",
+          "envCpes": [
+            {
+              "uri": "cpe:/h:paloaltonetworks:pa-220:-",
+              "formattedString": "cpe:2.3:h:paloaltonetworks:pa-220:-:*:*:*:*:*:*:*",
+              "wellFormedName": "wfn:[part=\"h\", vendor=\"paloaltonetworks\", product=\"pa-220\", version=NA]",
+              "part": "h",
+              "vendor": "paloaltonetworks",
+              "product": "pa-220",
+              "version": "-"
+            },
+            {
+              "uri": "cpe:/o:paloaltonetworks:pan-os:10.2.9",
+              "formattedString": "cpe:2.3:o:paloaltonetworks:pan-os:10.2.9:*:*:*:*:*:*:*",
+              "wellFormedName": "wfn:[part=\"o\", vendor=\"paloaltonetworks\", product=\"pan-os\", version=\"10\\.2\\.9\"]",
+              "part": "o",
+              "vendor": "paloaltonetworks",
+              "product": "pan-os",
+              "version": "10.2.9",
+              "update": "h1",
+              "edition": "ent",
+              "language": "en",
+              "softwareEdition": "sw",
+              "targetSw": "tsw",
+              "targetHw": "thw",
+              "other": "oth",
+              "versionStartExcluding": "10.2.0",
+              "versionStartIncluding": "10.2.1",
+              "versionEndExcluding": "10.2.9-h1",
+              "versionEndIncluding": "10.2.9"
+            }
+          ]
+        }
+      ],
+      "references": [
+        {
+          "link": "https://security.paloaltonetworks.com/CVE-2024-3400",
+          "source": "psirt@paloaltonetworks.com",
+          "tags": "Vendor Advisory",
+          "name": "CVE-2024-3400 advisory"
+        }
+      ],
+      "certs": [
+        {
+          "title": "CISA KEV",
+          "link": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+        }
+      ],
+      "publishedDate": "2024-04-12T08:15:00Z",
+      "lastModifiedDate": "2024-04-19T17:30:00Z"
+    }
+  ],
+  "vulncheck": [
+    {
+      "cveId": "CVE-2024-3400",
+      "descriptions": [
+        {
+          "lang": "en",
+          "value": "GlobalProtect command injection (VulnCheck NVD++)."
+        }
+      ],
+      "cvss2": [
+        {
+          "source": "nvd@nist.gov",
+          "type": "Primary",
+          "vectorString": "AV:N/AC:L/Au:N/C:C/I:C/A:C",
+          "accessVector": "NETWORK",
+          "accessComplexity": "LOW",
+          "authentication": "NONE",
+          "confidentialityImpact": "COMPLETE",
+          "integrityImpact": "COMPLETE",
+          "availabilityImpact": "COMPLETE",
+          "baseScore": 10,
+          "severity": "HIGH",
+          "exploitabilityScore": 10,
+          "impactScore": 10,
+          "obtainAllPrivilege": true,
+          "obtainUserPrivilege": true,
+          "obtainOtherPrivilege": true,
+          "userInteractionRequired": true
+        }
+      ],
+      "cvss3": [
+        {
+          "source": "vulncheck",
+          "type": "Secondary",
+          "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+          "attackVector": "NETWORK",
+          "attackComplexity": "LOW",
+          "privilegesRequired": "NONE",
+          "userInteraction": "NONE",
+          "scope": "CHANGED",
+          "confidentialityImpact": "HIGH",
+          "integrityImpact": "HIGH",
+          "availabilityImpact": "HIGH",
+          "baseScore": 9.8,
+          "baseSeverity": "CRITICAL",
+          "exploitabilityScore": 3.9,
+          "impactScore": 6
+        }
+      ],
+      "cvss40": [
+        {
+          "source": "vulncheck",
+          "type": "Secondary",
+          "vectorString": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+          "baseScore": 10,
+          "baseSeverity": "CRITICAL",
+          "threatScore": 9.3,
+          "threatSeverity": "CRITICAL",
+          "environmentalScore": 9.1,
+          "environmentalSeverity": "CRITICAL"
+        }
+      ],
+      "cwes": [
+        {
+          "source": "vulncheck",
+          "type": "Secondary",
+          "cweId": "CWE-78"
+        }
+      ],
+      "cpes": [
+        {
+          "uri": "cpe:/o:paloaltonetworks:pan-os:10.2.9",
+          "formattedString": "cpe:2.3:o:paloaltonetworks:pan-os:10.2.9:*:*:*:*:*:*:*",
+          "wellFormedName": "wfn:[part=\"o\", vendor=\"paloaltonetworks\", product=\"pan-os\", version=\"10\\.2\\.9\"]",
+          "part": "o",
+          "vendor": "paloaltonetworks",
+          "product": "pan-os",
+          "version": "10.2.9",
+          "update": "h1",
+          "edition": "ent",
+          "language": "en",
+          "softwareEdition": "sw",
+          "targetSw": "tsw",
+          "targetHw": "thw",
+          "other": "oth",
+          "versionStartExcluding": "10.2.0",
+          "versionStartIncluding": "10.2.1",
+          "versionEndExcluding": "10.2.9-h1",
+          "versionEndIncluding": "10.2.9"
+        }
+      ],
+      "references": [
+        {
+          "link": "https://security.paloaltonetworks.com/CVE-2024-3400",
+          "source": "psirt@paloaltonetworks.com",
+          "tags": "Vendor Advisory",
+          "name": "CVE-2024-3400 advisory"
+        }
+      ],
+      "certs": [
+        {
+          "title": "CISA KEV",
+          "link": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+        }
+      ],
+      "publishedDate": "2024-04-12T08:15:00Z",
+      "lastModifiedDate": "2024-04-19T17:30:00Z"
+    }
+  ],
+  "euvd": null,
+  "cisco": null,
+  "paloalto": null,
+  "mitre": null,
+  "fortinet": null,
+  "jvn": null
+}

@@ -10,6 +10,23 @@ import (
 // copy every mapped field as the feed states it and never combine feeds
 // (BR-001). TestFieldCoverage lists which upstream fields each one reads.
 
+// mapDetail maps upstream's CveDetail, one array per feed (FR-001). It
+// copies each feed independently; masking disabled feeds is the store's
+// job (design D6).
+func mapDetail(d models.CveDetail) CveDetail {
+	return CveDetail{
+		CveID:     d.CveID,
+		Nvd:       mapAll(d.Nvds, mapNvd),
+		Vulncheck: mapAll(d.Vulnchecks, mapVulncheck),
+		Euvd:      mapAll(d.Euvds, mapEuvd),
+		Cisco:     mapAll(d.Ciscos, mapCisco),
+		Paloalto:  mapAll(d.Paloaltos, mapPaloalto),
+		Mitre:     mapAll(d.Mitres, mapMitre),
+		Fortinet:  mapAll(d.Fortinets, mapFortinet),
+		Jvn:       mapAll(d.Jvns, mapJvn),
+	}
+}
+
 // mapAll maps a slice, keeping an empty one nil so it encodes as null.
 func mapAll[T, U any](in []T, f func(T) U) []U {
 	if len(in) == 0 {
