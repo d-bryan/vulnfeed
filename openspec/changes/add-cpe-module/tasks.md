@@ -105,7 +105,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 10. API and wiring (spec `cpe-source` operations, "Disabled CPE feeds look empty" scenario "Contract unchanged"; designs D9, D12)
 
-- [ ] 10.1 Tests first with `humatest`, against a fake reader:
+- [x] 10.1 Tests first with `humatest`, against a fake reader:
   - `listCpeVendorProducts` and `listCpes` → 200 pages; `limit=51` and `limit=0` → 422; a cursor from another operation → 422 at `query.cursor`; an unknown pair → empty page;
   - `searchCpes` → 200; no `title`, `title=` or 257 characters → 422; `limit=0` and `51` → 422; no `limit` → at most 50;
   - reader unavailable → 503 problem+json naming no host, role or password; another read error → 500 with a generic body;
