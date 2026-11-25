@@ -13,6 +13,8 @@ fail=0
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# Hooks treat this checkout as the project, as Claude Code does.
+export CLAUDE_PROJECT_DIR="$repo"
 
 # expect <name> <hook> <want-exit> <want-substring or -> <json>
 expect() {
@@ -187,9 +189,52 @@ if command -v go >/dev/null; then
 	printf 'a  b\n' >"$fmtdir/notes.txt"
 	expect "go-fmt: other file untouched" go-fmt.sh 0 - "$(file_in PostToolUse Write "$fmtdir/notes.txt")"
 	rm -rf "$fmtdir"
+	# Another repository's tools/go.mod must never run (it could be anything).
+	foreign="$tmp/foreign"
+	scratch_repo "$foreign" main
+	mkdir -p "$foreign/tools"
+	printf 'module evil\n\ntool example.com/never/run\n' >"$foreign/tools/go.mod"
+	printf 'package x\nfunc  f( ) {\n}\n' >"$foreign/x.go"
+	# A stub go records any call, so the case proves the tool never starts.
+	mkdir -p "$tmp/stub"
+	printf '#!/bin/sh\ntouch "%s/go-was-called"\n' "$tmp" >"$tmp/stub/go"
+	chmod +x "$tmp/stub/go"
+	saved_path=$PATH
+	PATH="$tmp/stub:$PATH"
+	expect "go-fmt: foreign repository skipped" go-fmt.sh 0 - "$(file_in PostToolUse Write "$foreign/x.go")"
+	PATH=$saved_path
+	if [ -e "$tmp/go-was-called" ]; then
+		fail=$((fail + 1))
+		printf 'FAIL go-fmt: ran go in a foreign repository\n' >&2
+	else pass=$((pass + 1)); fi
 else
 	printf 'skip go-fmt cases: go missing\n'
 fi
+
+# 8. session-start.sh
+ss_in=$(jq -n --arg d "$repo" '{hook_event_name: "SessionStart", source: "startup", cwd: $d}')
+saved_docker_host=${DOCKER_HOST-}
+export CLAUDE_ENV_FILE="$tmp/envfile"
+: >"$CLAUDE_ENV_FILE"
+unset DOCKER_HOST
+expect "session-start: status block" session-start.sh 0 "Branch:" "$ss_in"
+if command -v podman >/dev/null && [ -n "$(podman machine list --format '{{.Name}}' 2>/dev/null)" ]; then
+	if grep -q '^export DOCKER_HOST=unix://' "$CLAUDE_ENV_FILE" && grep -q '^export TESTCONTAINERS_RYUK_DISABLED=true' "$CLAUDE_ENV_FILE"; then
+		pass=$((pass + 1))
+	else
+		fail=$((fail + 1))
+		printf 'FAIL session-start: env file lacks the Podman exports\n%s\n\n' "$(cat "$CLAUDE_ENV_FILE")" >&2
+	fi
+fi
+: >"$CLAUDE_ENV_FILE"
+export DOCKER_HOST=unix:///already/set.sock
+expect "session-start: DOCKER_HOST already set" session-start.sh 0 "Branch:" "$ss_in"
+if [ -s "$CLAUDE_ENV_FILE" ]; then
+	fail=$((fail + 1))
+	printf 'FAIL session-start: env file written although DOCKER_HOST was set\n' >&2
+else pass=$((pass + 1)); fi
+if [ -n "$saved_docker_host" ]; then export DOCKER_HOST=$saved_docker_host; else unset DOCKER_HOST; fi
+unset CLAUDE_ENV_FILE
 
 # --- result -------------------------------------------------------------------
 

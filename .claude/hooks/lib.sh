@@ -60,6 +60,18 @@ rel_path() {
 # repo_root <path>: the top of the repository holding path.
 repo_root() { git -C "$(nearest_dir "$1")" rev-parse --show-toplevel 2>/dev/null; }
 
+# in_project <path>: true when path lives in this project, meaning the
+# repository at CLAUDE_PROJECT_DIR or one of its worktrees (same git common
+# dir). Hooks that run repository code (go tool) must check it, so an edit in
+# some other checkout never runs that checkout's tools.
+in_project() {
+	local mine theirs
+	[ -n "${CLAUDE_PROJECT_DIR:-}" ] || return 1
+	mine=$(git -C "$CLAUDE_PROJECT_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+	theirs=$(git -C "$(nearest_dir "$1")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+	[ "$mine" = "$theirs" ]
+}
+
 # branch_of <path>: the branch checked out where path lives.
 branch_of() { git -C "$(nearest_dir "$1")" branch --show-current 2>/dev/null; }
 
