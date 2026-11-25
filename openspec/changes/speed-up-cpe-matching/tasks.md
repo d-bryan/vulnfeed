@@ -10,7 +10,7 @@ Each task is one commit, `speed-up-cpe-matching: <step>`, written as failing tes
 
   Verify: they fail to build.
 - [x] 1.2 Add the `//go:linkname` declarations `matchRow` (`db.match`) and `samePVP` (`db.isSamePartVendorProduct`), with doc comments naming v0.16.2, and `BenchmarkMatchRow`. Verify: the 1.1 tests pass; `go test -bench MatchRow -run '^$' ./internal/source/cve` reports a per-call time.
-- [ ] 1.3 On a fresh `vulnfeed-local` stack (check ports 5432 and 8080 first) with a full default `ingest cve`, as the read-only role:
+- [x] 1.3 On a fresh `vulnfeed-local` stack (check ports 5432 and 8080 first) with a full default `ingest cve`, as the read-only role:
   - count the CPE rows per child table for `linux_kernel` and `pan-os`;
   - time the six joined `SELECT`s;
   - project the first request (query time + rows × 1.2's per-call time).
