@@ -144,7 +144,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 14. Repository notes and final checks
 
-- [ ] 14.1 Update `CLAUDE.md` (not under `docs/`): the repo map row for `internal/source/cpe`; the `serve` invariant (the `cpe` module's linknamed `newDB` and its reads of `categorized_cpes`, with their tests); the upstream-bump check list from design D17; the compose config file (Q-009) in place of "sources.* keep their defaults". Verify `make hooks-test` still passes and the file states only what was built.
+- [x] 14.1 Update `CLAUDE.md` (not under `docs/`): the repo map row for `internal/source/cpe`; the `serve` invariant (the `cpe` module's linknamed `newDB` and its reads of `categorized_cpes`, with their tests); the upstream-bump check list from design D17; the compose config file (Q-009) in place of "sources.* keep their defaults". Verify `make hooks-test` still passes and the file states only what was built.
 - [ ] 14.2 Run, in order, each on its own:
   - `go tool -modfile=tools/go.mod golangci-lint run`;
   - `go test ./...`;
