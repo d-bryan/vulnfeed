@@ -7,6 +7,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 	"github.com/d-bryan/vulnfeed/internal/source/cve"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
@@ -18,6 +19,7 @@ import (
 var newSources = func(cfg config.Config) []ingest.Source {
 	return []ingest.Source{
 		cve.NewSource(cfg.Sources.CVE),
+		cpe.NewSource(cfg.Sources.CPE),
 	}
 }
 

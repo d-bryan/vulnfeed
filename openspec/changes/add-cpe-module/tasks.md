@@ -33,7 +33,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - `TestApplyUpstreamSettings`: sets go-cpe's `config.Revision` to `UpstreamVersion()`.
 
   Add `source.go` (`NewSource`, `Name` `cpe`, `Schema` `cpe`, `WithLoadSteps`); `Load` dispatches through a step table that group 4 fills. Verify the tests pass.
-- [ ] 3.2 Tests first in `cmd/vulnfeed` (spec `service-cli`, `ingest-runs`, `cpe-source` "Listed in source status"):
+- [x] 3.2 Tests first in `cmd/vulnfeed` (spec `service-cli`, `ingest-runs`, `cpe-source` "Listed in source status"):
   - `TestIngestUnknownSourceListsCpe`: `nope` → its name, `cve` and `cpe` on stderr, exit 2;
   - `TestIngestCpeAccepted`; `TestIngestAllIncludesCpe` (after `cve`);
   - `TestIngestCpeJvnDisabled`: `ingest cpe --feed jvn` under defaults → exit 2 naming `sources.cpe.jvn`;

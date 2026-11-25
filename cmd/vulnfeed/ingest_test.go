@@ -64,6 +64,56 @@ func TestIngestAllIncludesCve(t *testing.T) {
 	}
 }
 
+// Spec service-cli, "Ingest accepts a known source": scenario "Unknown
+// source" lists both cve and cpe.
+func TestIngestUnknownSourceListsCpe(t *testing.T) {
+	code, _, stderr := runCLI(t, "ingest", "nope")
+	if code != 2 || !strings.Contains(stderr, `"nope"`) || !strings.Contains(stderr, "known sources: cve, cpe") {
+		t.Fatalf("exit code = %d, want 2 naming nope and listing cve, cpe; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, "Ingest accepts a known source": scenario "CPE is
+// accepted". The argument passes validation and ingest goes on to prepare
+// the database (unreachable here, so exit 1, not the usage code 2).
+func TestIngestCpeAccepted(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "cpe")
+	if code != 1 || !strings.Contains(stderr, "prepare database") {
+		t.Fatalf("exit code = %d, want 1 from preparation; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, scenario "All is accepted": the run includes cve, then
+// cpe.
+func TestIngestAllIncludesCpe(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := plan(newSources(cfg), ingest.All, ingest.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tg := range targets {
+		names = append(names, tg.src.Name())
+	}
+	if !slices.Equal(names, []string{"cve", "cpe"}) {
+		t.Errorf("ingest all plans %v, want [cve cpe]", names)
+	}
+}
+
+// Spec cpe-source, "CPE feeds": jvn is off by default, so selecting it is a
+// usage error naming its switch.
+func TestIngestCpeJvnDisabled(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "cpe", "--feed", "jvn")
+	if code != 2 || !strings.Contains(stderr, "disabled") || !strings.Contains(stderr, "sources.cpe.jvn") {
+		t.Fatalf("exit code = %d, want 2 naming sources.cpe.jvn as disabled; stderr:\n%s", code, stderr)
+	}
+}
+
 // An unknown source lists the known ones.
 func TestIngestUnknownSourceListsKnown(t *testing.T) {
 	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a")))
