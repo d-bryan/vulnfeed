@@ -14,7 +14,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
     - Q-010 is answered.
 
   Check: `grep -n "114 s\|5 ms per\|Q-010" adr/ADR-005*` shows only the comparison and the answer.
-- [ ] 1.2 `adr/ADR-001-embed-upstream-libraries.md`:
+- [x] 1.2 `adr/ADR-001-embed-upstream-libraries.md`:
   - the linkname consequence: `filterByCpe`, `matchRow` and `samePVP`, each with its test; `candidates` was removed (`speed-up-cpe-matching`);
   - the direct-read consequence gains the CPE tables;
   - the risk line names `TestCpeTableQueries` and `TestCpeRowsMatchPerCVEPath`.

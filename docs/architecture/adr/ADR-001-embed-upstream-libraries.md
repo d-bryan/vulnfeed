@@ -36,9 +36,19 @@ Option 1. One binary with `serve`, `ingest` and `spec`. It was chosen explicitly
 - Negative: goval's command glue has to be ported per distro, and the CVE module ports the body of each go-cve `commands/fetch<feed>.go` (`add-cve-module` D3); the global viper keys and each upstream's `config.Revision` are set only in `ingest`; `serve` must skip `MigrateDB()`.
 - The upstream fetchers run the `git` binary to unpack GHCR feeds (CON-007), so ingest needs `git` at run time. The compose deployment therefore has a separate ingest image with `git`, while `serve` stays distroless (`06-ARCHITECTURE.md`, "Local deployment"; `add-cve-module` D15).
 - `serve` builds drivers through each upstream's unexported `db.newDB` (go:linkname), then calls `OpenDB()` only (spike S4, decision D1). Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`. The linkname is permanent: the project does not propose upstream changes.
-- The CVE module linknames two more go-cve helpers for its CPE lists (`add-cursor-pagination` O3, D4): `candidates`, the method `(*RDBDriver).getCveIDsByPartVendorProduct`, and `filterByCpe`, the function `filterCveDetailByCpeURI`. Each is pinned by a test (`TestCandidatesLinkname`, `TestFilterByCpeLinkname`).
-- `serve` also reads upstream tables directly in one place: the CVE module reads each enabled feed's CVE-ID column, the eight columns go-cve's `GetCveIDs` reads, to list CVE IDs with disabled feeds masked (`add-cursor-pagination` O2, D3). It runs as the read-only role, and the names come from upstream's model types.
-- New risks: the copied glue drifts from upstream fixes in `commands/`; an upstream bump renames `newDB` or a linknamed helper, or changes its signature (caught at build time and by TEST-021 and the helpers' tests); a bump renames a table the narrow reads use (caught by `TestFeedIDReadsMatchUpstream`, which compares them with `GetCveIDs`); upstream runs `git` on artifacts fetched by tag, so a tampered artifact could make git run a command. The ingest image's git hardening covers fsmonitor and hooks; a filter driver named by the artifact is an accepted residual risk, carried into phase 4's `review-security-pass` (`06-ARCHITECTURE.md`, "Security").
+- The CVE module linknames three more go-cve helpers for its CPE lists, each pinned by a test:
+
+  | Helper | Upstream function | Test |
+  |---|---|---|
+  | `filterByCpe` | `filterCveDetailByCpeURI` | `TestFilterByCpeLinkname` |
+  | `matchRow` | `match` | `TestMatchRowLinkname` |
+  | `samePVP` | `isSamePartVendorProduct` | `TestSamePVPLinkname` |
+
+  `filterByCpe` came with `add-cursor-pagination` (O3, D4); `matchRow` and `samePVP` with `speed-up-cpe-matching` (D3). `candidates`, the method `(*RDBDriver).getCveIDsByPartVendorProduct`, was linknamed by `add-cursor-pagination` and removed by `speed-up-cpe-matching` once nothing used it.
+- `serve` also reads upstream tables directly in two places, as the read-only role, with names from upstream's model types:
+  - **ID masking:** the CVE module reads each enabled feed's CVE-ID column, the eight columns go-cve's `GetCveIDs` reads, to list CVE IDs with disabled feeds masked (`add-cursor-pagination` O2, D3).
+  - **CPE lists:** it reads the CPE rows of the six CPE-bearing tables, joined to their parents, to build CPE lists (`speed-up-cpe-matching` O1, D2).
+- New risks: the copied glue drifts from upstream fixes in `commands/`; an upstream bump renames `newDB` or a linknamed helper, or changes its signature (caught at build time and by TEST-021 and the helpers' tests); a bump renames a table the narrow reads use. That is caught by `TestFeedIDReadsMatchUpstream`, which compares them with `GetCveIDs`, and, for the CPE tables, by `TestCpeTableQueries` and `TestCpeRowsMatchPerCVEPath`, which compares the row-built lists with upstream's per-CVE filter; upstream runs `git` on artifacts fetched by tag, so a tampered artifact could make git run a command. The ingest image's git hardening covers fsmonitor and hooks; a filter driver named by the artifact is an accepted residual risk, carried into phase 4's `review-security-pass` (`06-ARCHITECTURE.md`, "Security").
 
 ## Validation and reversal trigger
 
