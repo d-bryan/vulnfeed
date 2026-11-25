@@ -73,7 +73,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 7. Advisory mappings (spec `cve-source` "List advisory mappings"; D5)
 
-- [ ] 7.1 Write failing tests:
+- [x] 7.1 Write failing tests:
   - each of `euvd`, `fortinet`, `paloalto` and `cisco` pages `AdvisoryCves` ordered by `advisoryId`, with sorted, deduplicated `cveIds`;
   - `jvn`, with `jvn` enabled or not, and `redhat` are 404;
   - a disabled `cisco` is an empty page with no `nextCursor`.

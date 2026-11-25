@@ -50,10 +50,40 @@ func loadEveryFeed(t *testing.T) *dbtest.Postgres {
 		`INSERT INTO cve.jvns (cve_id) VALUES ('CVE-2099-0004')`,
 		`INSERT INTO cve.euvd_aliases (alias) VALUES ('CVE-2099-0005'), ('GHSA-xxxx-yyyy-zzzz')`,
 		`INSERT INTO cve.mitre_cve_metadata (cve_id) VALUES ('CVE-2099-0006')`,
-		`INSERT INTO cve.paloaltos (cve_id) VALUES ('CVE-2099-0007')`,
-		`INSERT INTO cve.ciscos (cve_id) VALUES ('CVE-2099-0008'), ('CVE-2099-0009')`,
+		`INSERT INTO cve.paloaltos (cve_id, advisory_id) VALUES ('CVE-2099-0007', 'PAN-SA-2099-0007')`,
+		`INSERT INTO cve.ciscos (cve_id, advisory_id) VALUES ('CVE-2099-0008', 'cisco-sa-b'), ('CVE-2099-0009', 'cisco-sa-a'), ('CVE-2099-0008', 'cisco-sa-a')`,
 	)
 	return pg
+}
+
+// Spec cve-source, "List advisory mappings": scenarios "Cisco advisories"
+// and "Disabled feed", through upstream's GetAdvisories reads (design D5).
+func TestListAdvisoriesOnFixtures(t *testing.T) {
+	pg := loadEveryFeed(t)
+	ctx := context.Background()
+	s := serveStoreWith(t, pg, defaultCVE)
+
+	cisco, err := s.ListAdvisories(ctx, FeedCisco)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cisco) != 2 || cisco[0].AdvisoryID != "cisco-sa-a" ||
+		!slices.Equal(cisco[0].CveIDs, []string{"CVE-2099-0008", "CVE-2099-0009"}) ||
+		cisco[1].AdvisoryID != "cisco-sa-b" || !slices.Equal(cisco[1].CveIDs, []string{"CVE-2099-0008"}) {
+		t.Errorf("cisco advisories = %+v", cisco)
+	}
+
+	fortinet, err := s.ListAdvisories(ctx, FeedFortinet)
+	if err != nil || len(fortinet) != 1 || fortinet[0].AdvisoryID != "FG-IR-99-001" {
+		t.Errorf("fortinet advisories = %+v, %v; want FG-IR-99-001", fortinet, err)
+	}
+
+	noCisco := defaultCVE
+	noCisco.Cisco = false
+	off, err := serveStoreWith(t, pg, noCisco).ListAdvisories(ctx, FeedCisco)
+	if err != nil || len(off) != 0 {
+		t.Errorf("cisco disabled = %+v, %v; want none", off, err)
+	}
 }
 
 func serveStoreWith(t *testing.T, pg *dbtest.Postgres, feeds config.CVESource) *Store {
