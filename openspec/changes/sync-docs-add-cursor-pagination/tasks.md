@@ -4,7 +4,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
 
 ## 1. Requirements and questions
 
-- [ ] 1.1 `02-REQUIREMENTS.md`:
+- [x] 1.1 `02-REQUIREMENTS.md`:
   - FR-003: numeric order; reference `add-cursor-pagination` and spec `cve-source`.
   - FR-004: CPE 2.2 URI input, 422 otherwise; details keep only the matching records.
   - FR-005: the four feeds; `jvn` and unknown feeds are 404.
