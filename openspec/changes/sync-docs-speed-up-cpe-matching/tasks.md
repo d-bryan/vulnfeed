@@ -32,7 +32,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
   - **"Narrow reads":** a sentence on the CPE-row reads (`cpe_rows.go`).
 
   Check: `grep -n "candidate\|114 s" 06-ARCHITECTURE.md` shows only a comparison.
-- [ ] 2.2 `02-REQUIREMENTS.md`:
+- [x] 2.2 `02-REQUIREMENTS.md`:
   - FR-004 acceptance adds "CVE IDs only: an advisory's own ID is never listed (`speed-up-cpe-matching` D7)";
   - NFR-003's `serve` figure becomes about 156 MB, citing `speed-up-cpe-matching` `measurements.md`.
 
