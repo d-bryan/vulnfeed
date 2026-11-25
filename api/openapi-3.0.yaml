@@ -67,6 +67,74 @@ components:
         - affected
         - references
       type: object
+    CpeEntry:
+      additionalProperties: true
+      properties:
+        deprecated:
+          description: Whether the feed that lists this CPE marks it deprecated.
+          type: boolean
+        formattedString:
+          description: CPE 2.3 formatted string (cpe:2.3:...).
+          type: string
+        uri:
+          description: CPE 2.2 URI binding (cpe:/...). listCveIds and listCvesByCpe take this form.
+          type: string
+      required:
+        - uri
+        - formattedString
+        - deprecated
+      type: object
+    CpeMatch:
+      additionalProperties: true
+      properties:
+        deprecated:
+          description: Whether the feed that lists this CPE marks it deprecated.
+          type: boolean
+        formattedString:
+          description: CPE 2.3 formatted string (cpe:2.3:...).
+          type: string
+        score:
+          description: Jaro similarity of title to the query, above 0 and at most 1.
+          format: float
+          type: number
+        title:
+          description: The CPE's title, which the search compared.
+          type: string
+        uri:
+          description: CPE 2.2 URI binding (cpe:/...).
+          type: string
+      required:
+        - title
+        - score
+        - uri
+        - formattedString
+        - deprecated
+      type: object
+    CpeSearchResult:
+      additionalProperties: true
+      properties:
+        matches:
+          description: Matches by score descending, then title, then uri.
+          items:
+            $ref: "#/components/schemas/CpeMatch"
+          nullable: true
+          type: array
+      required:
+        - matches
+      type: object
+    CpeVendorProduct:
+      additionalProperties: true
+      properties:
+        product:
+          description: Product, as the CPE well-formed name stores it (special characters escaped with a backslash).
+          type: string
+        vendor:
+          description: Vendor, as the CPE well-formed name stores it (special characters escaped with a backslash).
+          type: string
+      required:
+        - vendor
+        - product
+      type: object
     CveBatch:
       additionalProperties: true
       properties:
@@ -934,6 +1002,36 @@ components:
       required:
         - items
       type: object
+    PageCpeEntry:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/CpeEntry"
+          nullable: true
+          type: array
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageCpeVendorProduct:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/CpeVendorProduct"
+          nullable: true
+          type: array
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
     PageCveDetail:
       additionalProperties: true
       properties:
@@ -1228,6 +1326,179 @@ paths:
       summary: Readiness
       tags:
         - meta
+  /v1/cpes/search:
+    get:
+      description: Returns the CPEs of the enabled-feed titles most similar to title by Jaro similarity, at most limit, by score descending, then title, then uri. Each title's CPEs come together. Not paged.
+      operationId: searchCpes
+      parameters:
+        - description: The title to match, 1 to 256 characters.
+          explode: false
+          in: query
+          name: title
+          required: true
+          schema:
+            description: The title to match, 1 to 256 characters.
+            example: Go Programming Language
+            maxLength: 256
+            minLength: 1
+            type: string
+        - description: At most this many matches, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: At most this many matches, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CpeSearchResult"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Search CPEs by title
+      tags:
+        - cpe
+  /v1/cpes/vendor-products:
+    get:
+      description: Pages every vendor/product pair with a CPE, current or deprecated, in an enabled CPE feed, by vendor and then product in byte order. Follow nextCursor until it is absent to list them all.
+      operationId: listCpeVendorProducts
+      parameters:
+        - description: Items per page, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Items per page, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageCpeVendorProduct"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List CPE vendor/product pairs
+      tags:
+        - cpe
+  /v1/cpes/{vendor}/{product}:
+    get:
+      description: Pages the CPEs of enabled CPE feeds whose vendor and product equal the path values exactly, by uri in byte order, current before deprecated. A pair with no such CPE answers an empty page.
+      operationId: listCpes
+      parameters:
+        - description: The vendor, exactly as listCpeVendorProducts returns it.
+          in: path
+          name: vendor
+          required: true
+          schema:
+            description: The vendor, exactly as listCpeVendorProducts returns it.
+            example: golang
+            type: string
+        - description: "The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."
+          in: path
+          name: product
+          required: true
+          schema:
+            description: "The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."
+            example: go
+            type: string
+        - description: Items per page, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Items per page, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageCpeEntry"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List the CPEs of a vendor/product pair
+      tags:
+        - cpe
   /v1/cves/advisories/{feed}:
     get:
       description: Pages the advisories of one advisory feed, ordered by advisory ID, each with the CVEs it covers. A feed disabled in configuration answers an empty page.
