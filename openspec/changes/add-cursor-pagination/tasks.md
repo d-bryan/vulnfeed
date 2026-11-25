@@ -15,7 +15,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 2. Linknamed CPE helpers (`internal/source/cve`; D4)
 
-- [ ] 2.1 Write failing unit tests in `driver_test.go`:
+- [x] 2.1 Write failing unit tests in `driver_test.go`:
   - `TestCandidatesLinkname`: `candidates` with a malformed URI returns upstream's `naming.UnbindURI` error before touching the connection;
   - `TestFilterByCpeLinkname`: `filterByCpe` on a hand-built `models.CveDetail` with one matching and one non-matching NVD record keeps only the matching one.
 
