@@ -94,13 +94,17 @@ When the resolved listen address is not a loopback address, `vulnfeed serve` SHA
 - **WHEN** the user runs `vulnfeed spec --out /tmp/x`
 - **THEN** both files are written under `/tmp/x`, creating the directory if needed
 
-### Requirement: Ingest validates its source argument
-`vulnfeed ingest <source>` SHALL accept a source that the binary knows, or `all`. Any other value SHALL fail with a usage error that names it and lists the known sources. Until source modules exist the binary knows none, so only `all` is accepted. (FR-010)
+### Requirement: Ingest accepts a known source
+`vulnfeed ingest <source>` SHALL accept a source that the binary knows, or `all`. Any other value SHALL fail with a usage error that names it and lists the known sources. The binary knows the source `cve`; each later source module adds its own name. (FR-010)
 
-#### Scenario: No source modules yet
-- **WHEN** the user runs `vulnfeed ingest cve`
-- **THEN** standard error names `cve` as an unknown source
+#### Scenario: Unknown source
+- **WHEN** the user runs `vulnfeed ingest nope`
+- **THEN** standard error names `nope` as an unknown source and lists `cve`
 - **AND** the process exits with code 2
+
+#### Scenario: CVE is accepted
+- **WHEN** the user runs `vulnfeed ingest cve`
+- **THEN** the argument is accepted
 
 #### Scenario: Missing source argument
 - **WHEN** the user runs `vulnfeed ingest` with no argument
@@ -110,6 +114,7 @@ When the resolved listen address is not a loopback address, `vulnfeed serve` SHA
 #### Scenario: All is accepted
 - **WHEN** the user runs `vulnfeed ingest all`
 - **THEN** the argument is accepted
+- **AND** the run includes `cve`
 
 ### Requirement: Ingest selection flags
 `vulnfeed ingest <source>` SHALL accept `--feed`, `--family` and `--release` to narrow the run to matching items. A flag the source does not use, a value that matches none of its items, a selected item that configuration disables, or any of these flags with `all` SHALL be a usage error that names the problem. (FR-010)
