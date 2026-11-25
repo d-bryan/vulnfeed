@@ -57,6 +57,17 @@ components:
       required:
         - status
       type: object
+    ReadyStatus:
+      additionalProperties: true
+      properties:
+        status:
+          description: Always ready in a 200 response.
+          enum:
+            - ready
+          type: string
+      required:
+        - status
+      type: object
 info:
   title: vulnfeed
   version: 0.1.0
@@ -80,6 +91,32 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Liveness
+      tags:
+        - meta
+  /readyz:
+    get:
+      description: Returns 200 when the database answers on serve's read-only connection, 503 otherwise.
+      operationId: ready
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyStatus"
+          description: OK
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Readiness
       tags:
         - meta
 servers:
