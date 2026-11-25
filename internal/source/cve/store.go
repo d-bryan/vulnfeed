@@ -2,9 +2,13 @@ package cve
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net"
+	"strings"
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -115,6 +119,13 @@ func (s *Store) get(ctx context.Context, drv cvedb.DB, id string) (CveDetail, bo
 		// schema: an empty source (design D5).
 		return CveDetail{}, false, nil
 	}
+	if isUnreachable(err) {
+		// The driver opened earlier, but PostgreSQL is gone now: the same
+		// 503 as a failed open (spec cve-source, "CVE endpoints need the
+		// database"). pgx's messages name host and user, never a password.
+		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
+		return CveDetail{}, false, ErrUnavailable
+	}
 	if err != nil {
 		return CveDetail{}, false, fmt.Errorf("read %s: %w", id, err)
 	}
@@ -217,6 +228,31 @@ const undefinedTable = "42P01"
 func isUndefinedTable(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == undefinedTable
+}
+
+// isUnreachable reports whether err means PostgreSQL cannot be reached, as
+// opposed to a failed query: a failed connection attempt, a network error,
+// a connection that ended mid-read, or a server that is shutting down or
+// refusing connections (SQLSTATE class 08, and 57P01 to 57P03).
+func isUnreachable(err error) bool {
+	if err == nil {
+		return false
+	}
+	var connErr *pgconn.ConnectError
+	if errors.As(err, &connErr) {
+		return true
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch {
+		case strings.HasPrefix(pgErr.Code, "08"),
+			pgErr.Code == "57P01", pgErr.Code == "57P02", pgErr.Code == "57P03":
+			return true
+		}
+		return false
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, driver.ErrBadConn)
 }
 
 // hasRecords reports whether any feed has a record. Upstream's Get returns

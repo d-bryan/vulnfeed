@@ -2,11 +2,17 @@ package cve
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
+	"fmt"
+	"io"
 	"log/slog"
+	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
 
@@ -101,6 +107,31 @@ func TestGetUnknown(t *testing.T) {
 	_, found, err := storeWith(&fakeDB{}, defaultCVE).Get(context.Background(), "CVE-2099-0001")
 	if err != nil || found {
 		t.Fatalf("Get = found %v, %v; want not found", found, err)
+	}
+}
+
+// Spec cve-source, "CVE endpoints need the database": scenario "Database
+// down" after the driver has opened. A read that fails because PostgreSQL
+// cannot be reached reports ErrUnavailable (503), not a read error (500).
+func TestGetUnreachableIsUnavailable(t *testing.T) {
+	refused := &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connect: connection refused")}
+	for name, tc := range map[string]struct {
+		err         error
+		unavailable bool
+	}{
+		"network error":            {fmt.Errorf("Failed to fill Nvd. err: %w", refused), true},
+		"admin shutdown 57P01":     {&pgconn.PgError{Code: "57P01"}, true},
+		"connection failure 08006": {&pgconn.PgError{Code: "08006"}, true},
+		"unexpected EOF":           {fmt.Errorf("read: %w", io.ErrUnexpectedEOF), true},
+		"bad connection":           {fmt.Errorf("query: %w", driver.ErrBadConn), true},
+		"syntax error 42601":       {&pgconn.PgError{Code: "42601"}, false},
+		"plain error":              {errors.New("boom"), false},
+	} {
+		db := &fakeDB{errs: map[string]error{"CVE-2024-0001": tc.err}}
+		_, _, err := storeWith(db, defaultCVE).Get(context.Background(), "CVE-2024-0001")
+		if got := errors.Is(err, ErrUnavailable); got != tc.unavailable {
+			t.Errorf("%s: errors.Is(err, ErrUnavailable) = %v, want %v (err %v)", name, got, tc.unavailable, err)
+		}
 	}
 }
 

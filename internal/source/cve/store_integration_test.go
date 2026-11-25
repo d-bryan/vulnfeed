@@ -4,8 +4,10 @@ package cve
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -99,6 +101,34 @@ func TestNeverLoadedIsUnknown(t *testing.T) {
 	}
 	if tables := cveTables(t, pg); len(tables) != 0 {
 		t.Errorf("serve created tables in cve: %v", tables)
+	}
+}
+
+// Spec cve-source, "CVE endpoints need the database": scenario "Database
+// down" after a successful read, with the driver already open. Stopping
+// PostgreSQL makes the next read ErrUnavailable (503), not a read error.
+func TestStoreUnavailableAfterOutage(t *testing.T) {
+	pg, sourceDSN := loadDB(t)
+	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
+	if err := NewSource(defaultCVE).Load(context.Background(), sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+		t.Fatal(err)
+	}
+	s := serveStore(t, pg)
+	if _, found, err := s.Get(context.Background(), "CVE-2099-0001"); err != nil || !found {
+		t.Fatalf("read before the outage = found %v, %v", found, err)
+	}
+
+	stop := 10 * time.Second
+	if err := pg.Container.Stop(context.Background(), &stop); err != nil {
+		t.Fatal(err)
+	}
+	// The first read finds its pooled connection terminated (SQLSTATE
+	// 57P01); the next must open a new one and gets pgx's ConnectError.
+	for i := range 2 {
+		_, _, err := s.Get(context.Background(), "CVE-2099-0001")
+		if !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("read %d during the outage: err = %v, want ErrUnavailable", i+1, err)
+		}
 	}
 }
 
