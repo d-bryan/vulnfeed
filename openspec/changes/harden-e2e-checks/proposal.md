@@ -35,7 +35,7 @@ None. The change adds verification for existing `local-deployment` scenarios onl
 ## Impact
 
 - **Design IDs:** NFR-004, NFR-005, ADR-008, TEST-017 and TEST-018; scenarios of the `local-deployment` capability.
-- **Roadmap:** phase 4 ("Hardening and v0.1.0"), its final pre-push step. Order within that step: this change, then `review-security-pass`, then `sync-architecture-docs`.
+- **Roadmap:** phase 4 ("Hardening and v0.1.0"), its final pre-push step. Order within that step: this change, then `review-security-pass`, then the first push. Its `docs/architecture/` updates go through its own `sync-docs-harden-e2e-checks` follow-up, which the archive hook scaffolds.
 - **OpenAPI output:** none.
 - **Code:** `deploy/e2e.sh`; possibly `.github/workflows/ci.yml` if the publish-address run becomes its own job; `Makefile` only if a target changes.
 - **Out of scope:**

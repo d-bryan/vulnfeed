@@ -39,7 +39,7 @@ None expected. If a finding changes specified behaviour, its delta is added here
 ## Impact
 
 - **Design IDs:** NFR-001 (contract stability), NFR-005 (secure default), NFR-007 (logs), ADR-008, CON-004 (licences, as far as the dependency audit reaches); every ADR the review touches.
-- **Roadmap:** phase 4, the final pre-push step, after `harden-e2e-checks` and before `sync-architecture-docs`.
+- **Roadmap:** phase 4, the final pre-push step, after `harden-e2e-checks` and before the first push. Its `docs/architecture/` updates go through its own `sync-docs-review-security-pass` follow-up, which the archive hook scaffolds.
 - **OpenAPI output:** none expected. A fix that changes the contract regenerates `api/` and states its SDK impact.
 - **Code:** unknown until the review runs; probably `tools/` (scanner pins), `.github/workflows/ci.yml` (a scan job), and small fixes anywhere.
 - **Out of scope:**
