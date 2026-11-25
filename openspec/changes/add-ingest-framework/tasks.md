@@ -78,7 +78,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
   Implement them. Verify the tests pass.
 - [x] 7.2 Add the fake source `internal/ingest/ingesttest`: configurable items, failures and errors; it loads rows into its own table in the `cve` schema through the source DSN. Verify its own test, `TestFakeLoadsRows`, passes under `-tags integration`.
-- [ ] 7.3 Integration tests first for `ingest.Run`:
+- [x] 7.3 Integration tests first for `ingest.Run`:
   - `TestRunLoadsEnabledItemsInOrder`;
   - `TestRunSkipsDisabled`: no status row written;
   - `TestRunNothingEnabled`: INFO line, result 0;
