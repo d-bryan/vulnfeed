@@ -16,7 +16,12 @@ Ranked by importance. Contract stability comes first because every spec change r
 ## Explicitly unknown metrics
 
 - Full-ingest wall time, disk and peak memory for CPE and OVAL (NFR-003). CVE is measured: see NFR-003 above and `add-cve-module` `measurements.md`.
-- In-memory size of the cached sorted sets (ADR-005), measured 2026-11-25 after a full `ingest cve` (`add-cursor-pagination` `measurements.md`): the 432,430 CVE IDs cost about 48 MB in `serve` (the estimate from counts was 13 MB) and EUVD's 430,284 advisories about 87 MB; with every CVE list cached, plus two CPE lists, `serve` holds about 148 MB. The ID list and the EUVD list each take about 2 s to build on its first request after a load, then about 1 ms per page. A CPE list takes about 5 ms per candidate CVE, 114 s for `cpe:/o:linux:linux_kernel` (Q-010).
+- In-memory size of the cached sorted sets (ADR-005), measured 2026-11-25 after a full `ingest cve` (`add-cursor-pagination` `measurements.md`): the 432,430 CVE IDs cost about 48 MB in `serve` (the estimate from counts was 13 MB) and EUVD's 430,284 advisories about 87 MB; with every CVE list cached, plus two CPE lists, `serve` holds about 148 MB. The ID list and the EUVD list each take about 2 s to build on its first request after a load, then about 1 ms per page. CPE lists, read from the CPE rows since `speed-up-cpe-matching` (`measurements.md`):
+  - 0.42 s for `cpe:/o:linux:linux_kernel`, which took 114 s through per-CVE reads;
+  - 0.89 s for a versioned `linux_kernel` request;
+  - 20 to 40 ms for products with a few hundred CVEs.
+
+  With every list and seven CPE lists cached, `serve` holds about 156 MB. Q-010 is answered.
 - First-page latency on a laptop.
 
 Nothing here is estimated except where it says so. The rest is measured in phases 1 and 2. The stale threshold default is no longer unknown: 168h (Q-001).

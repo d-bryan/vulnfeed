@@ -37,7 +37,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
   - NFR-003's `serve` figure becomes about 156 MB, citing `speed-up-cpe-matching` `measurements.md`.
 
   Check: `grep -n "FR-004\|NFR-003" 02-REQUIREMENTS.md`.
-- [ ] 2.3 `03-QUALITY-ATTRIBUTES.md`: the cache paragraph's CPE sentence becomes the D2 figures, with Q-010 answered. Check: `grep -n "per candidate" 03-QUALITY-ATTRIBUTES.md` is empty.
+- [x] 2.3 `03-QUALITY-ATTRIBUTES.md`: the cache paragraph's CPE sentence becomes the D2 figures, with Q-010 answered. Check: `grep -n "per candidate" 03-QUALITY-ATTRIBUTES.md` is empty.
 
 ## 3. Roadmap, validation, questions, index (design D2, D3)
 
