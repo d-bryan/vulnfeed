@@ -40,18 +40,45 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 				return err
 			}
 
+			// Once, before preparation and before any item loads (design D7).
+			ingest.SetUpstreamSettings(cfg.Ingest.HTTPProxy)
+			logUpstreamSettings(logger)
+
 			logger.Info("preparing database", "database", db.Describe(cfg.Database.IngestDSN))
 			if err := db.Prepare(cmd.Context(), cfg.Database.IngestDSN, cfg.Database.ServeRole); err != nil {
 				return err
 			}
-			_ = targets // loading arrives with task 8.2
-			return nil
+			if len(targets) == 0 {
+				logger.Info("nothing to ingest: no source is known yet")
+				return nil
+			}
+
+			opts := ingest.Options{IngestDSN: cfg.Database.IngestDSN, HTTPProxy: cfg.Ingest.HTTPProxy, Logger: logger}
+			var total ingest.Result
+			for _, t := range targets {
+				res, err := ingest.Run(cmd.Context(), t.src, t.items, opts)
+				total = total.Add(res)
+				if err != nil {
+					return err
+				}
+			}
+			return ingestOutcome(total)
 		},
 	}
 	cmd.Flags().StringVar(&sel.Feed, "feed", "", "load only this feed of the source")
 	cmd.Flags().StringVar(&sel.Family, "family", "", "load only this family of the source")
 	cmd.Flags().StringVar(&sel.Release, "release", "", "load only this release of the source")
 	return cmd
+}
+
+// logUpstreamSettings logs the upstream libraries' settings once per run,
+// with the proxy's credentials removed.
+func logUpstreamSettings(logger *slog.Logger) {
+	settings := ingest.UpstreamSettings()
+	if p, ok := settings["http-proxy"].(string); ok {
+		settings["http-proxy"] = ingest.RedactProxy(p)
+	}
+	logger.Info("upstream settings", "settings", settings)
 }
 
 // plan resolves the source argument and selection into targets. Every

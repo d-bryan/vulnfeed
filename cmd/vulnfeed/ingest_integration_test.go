@@ -1,0 +1,147 @@
+//go:build integration
+
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
+	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
+)
+
+// ingestDB starts PostgreSQL and points ingest at it.
+func ingestDB(t *testing.T) *dbtest.Postgres {
+	t.Helper()
+	pg := dbtest.Start(t)
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", pg.IngestDSN)
+	return pg
+}
+
+// Spec service-cli, "Exit codes": scenario "Partial success".
+func TestIngestPartialExit3(t *testing.T) {
+	ingestDB(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b"))
+	f.Fail("b", errors.New("feed missing"))
+	withSources(t, f)
+	if code, _, stderr := runCLI(t, "ingest", "fake"); code != 3 {
+		t.Fatalf("exit code = %d, want 3; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, "Exit codes": scenario "Every item fails".
+func TestIngestAllFailExit1(t *testing.T) {
+	ingestDB(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b"))
+	f.Fail("a", errors.New("feed missing"))
+	f.Fail("b", errors.New("feed missing"))
+	withSources(t, f)
+	if code, _, stderr := runCLI(t, "ingest", "fake"); code != 1 {
+		t.Fatalf("exit code = %d, want 1; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, "Exit codes": scenario "Source busy"; spec ingest-runs,
+// scenario "Second run of the same source" (TEST-016).
+func TestIngestBusyExit1(t *testing.T) {
+	pg := ingestDB(t)
+	holder := ingesttest.New("fake", ingesttest.Feeds("a"))
+	started, release := holder.Hold("a")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		items, _ := ingest.Select(holder, ingest.Selection{})
+		_, _ = ingest.Run(context.Background(), holder, items,
+			ingest.Options{IngestDSN: pg.IngestDSN, Logger: slog.New(slog.DiscardHandler)})
+	}()
+	defer func() { release(); <-done }()
+	select {
+	case <-started:
+	case <-time.After(30 * time.Second):
+		t.Fatal("holder never started")
+	}
+
+	second := ingesttest.New("fake", ingesttest.Feeds("a"))
+	withSources(t, second)
+	code, _, stderr := runCLI(t, "ingest", "fake")
+	if code != 1 || !strings.Contains(stderr, "already being ingested") {
+		t.Fatalf("exit code = %d, want 1 saying the source is busy; stderr:\n%s", code, stderr)
+	}
+	if len(second.Loaded()) != 0 {
+		t.Errorf("the busy run loaded %v", second.Loaded())
+	}
+}
+
+// Spec ingest-runs, "Ingest all": scenario "No sources known".
+func TestIngestAllNoSources(t *testing.T) {
+	ingestDB(t)
+	code, _, stderr := runCLI(t, "ingest", "all")
+	if code != 0 || !strings.Contains(stderr, "nothing to ingest") {
+		t.Fatalf("exit code = %d, want 0 with \"nothing to ingest\"; stderr:\n%s", code, stderr)
+	}
+	if !strings.Contains(stderr, "preparing database") {
+		t.Errorf("ingest all did not prepare the database:\n%s", stderr)
+	}
+}
+
+// Spec ingest-runs, "Ingest all": scenario "A busy source does not stop the
+// others", and all sources run in order.
+func TestIngestAllRunsEverySource(t *testing.T) {
+	ingestDB(t)
+	s := ingesttest.New("s", ingesttest.Feeds("a"))
+	u := ingesttest.New("u", ingesttest.Feeds("a"))
+	s.Fail("a", errors.New("feed missing"))
+	withSources(t, s, u)
+	code, _, stderr := runCLI(t, "ingest", "all")
+	if code != 3 {
+		t.Fatalf("exit code = %d, want 3 (s failed, u loaded); stderr:\n%s", code, stderr)
+	}
+	if len(u.Loaded()) != 1 {
+		t.Errorf("u loaded %v after s failed", u.Loaded())
+	}
+}
+
+// Spec service-cli, scenario "Selected feed only".
+func TestIngestSelectedFeedOnly(t *testing.T) {
+	ingestDB(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b"))
+	withSources(t, f)
+	if code, _, stderr := runCLI(t, "ingest", "fake", "--feed", "b"); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	if got := f.Loaded(); !slices.Equal(got, []string{"b"}) {
+		t.Errorf("loaded %v, want [b]", got)
+	}
+}
+
+// fakeProxy carries credentials the test checks never leak.
+const fakeProxy = "http://user:secret@proxy.internal:3128" //nolint:gosec // G101: a fake credential
+
+// Spec ingest-runs, "Upstream library settings are set by ingest only":
+// scenario "Settings in place before the first item"; the proxy is logged
+// without its credentials.
+func TestIngestSetsUpstreamSettings(t *testing.T) {
+	ingestDB(t)
+	t.Setenv("VULNFEED_INGEST_HTTP_PROXY", fakeProxy)
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a")))
+	code, _, stderr := runCLI(t, "ingest", "fake")
+	if code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	got := ingest.UpstreamSettings()
+	if got["batch-size"] != 25 || got["log-json"] != true || got["http-proxy"] != fakeProxy {
+		t.Errorf("upstream settings = %v", got)
+	}
+	if !strings.Contains(stderr, "upstream settings") || !strings.Contains(stderr, "proxy.internal:3128") {
+		t.Errorf("no log line with the upstream settings:\n%s", stderr)
+	}
+	if strings.Contains(stderr, "secret") {
+		t.Errorf("stderr leaks the proxy credentials:\n%s", stderr)
+	}
+}

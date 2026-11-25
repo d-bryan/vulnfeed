@@ -105,7 +105,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
   - `TestIngestDisabledFeed`: exit 2, names the switch.
 
   Add `all` and the `--feed`, `--family` and `--release` flags. Verify the tests pass.
-- [ ] 8.2 Integration tests first:
+- [x] 8.2 Integration tests first:
   - `TestIngestPartialExit3`;
   - `TestIngestAllFailExit1`;
   - `TestIngestBusyExit1`: standard error says the source is already being ingested;
