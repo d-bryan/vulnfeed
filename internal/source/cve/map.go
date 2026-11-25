@@ -171,3 +171,23 @@ func mapCisco(c models.Cisco) CiscoRecord {
 		LastUpdated:    timeOrNil(c.LastUpdated),
 	}
 }
+
+func mapPaloalto(p models.Paloalto) PaloaltoRecord {
+	return PaloaltoRecord{
+		AdvisoryID: p.AdvisoryID, CveID: p.CveID, Title: p.Title,
+		Descriptions: mapAll(p.Descriptions, func(d models.PaloaltoDescription) string { return d.Description }),
+		Affected:     mapAll(p.Affected, func(a models.PaloaltoProduct) CveCpe { return mapCpe(a.CpeBase) }),
+		ProblemTypes: mapAll(p.ProblemTypes, func(pt models.PaloaltoProblemType) string { return pt.CweID }),
+		Impacts:      mapAll(p.Impacts, func(i models.PaloaltoImpact) string { return i.CapecID }),
+		Cvss3:        mapAll(p.CVSSv3, func(c models.PaloaltoCVSS3) CveCvss3 { return mapCvss3("", "", c.Cvss3) }),
+		Cvss40:       mapAll(p.CVSSv40, func(c models.PaloaltoCVSS40) CveCvss40 { return mapCvss40("", "", c.Cvss40) }),
+		Workarounds:  mapAll(p.Workarounds, func(w models.PaloaltoWorkaround) string { return w.Workaround }),
+		Solutions:    mapAll(p.Solutions, func(s models.PaloaltoSolution) string { return s.Solution }),
+		Exploits:     mapAll(p.Exploits, func(e models.PaloaltoExploit) string { return e.Exploit }),
+		Configurations: mapAll(p.Configurations, func(c models.PaloaltoConfiguration) string {
+			return c.Configuration
+		}),
+		References: mapAll(p.References, func(r models.PaloaltoReference) CveReference { return mapReference(r.Reference) }),
+		DatePublic: timePtr(p.DatePublic),
+	}
+}

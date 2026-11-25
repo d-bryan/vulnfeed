@@ -179,3 +179,23 @@ type CiscoRecord struct {
 	FirstPublished *time.Time     `json:"firstPublished,omitempty"`
 	LastUpdated    *time.Time     `json:"lastUpdated,omitempty"`
 }
+
+// PaloaltoRecord is one Palo Alto Networks security advisory's entry for a
+// CVE.
+type PaloaltoRecord struct {
+	AdvisoryID     string         `json:"advisoryId"`
+	CveID          string         `json:"cveId"`
+	Title          string         `json:"title,omitempty"`
+	Descriptions   []string       `json:"descriptions"`
+	Affected       []CveCpe       `json:"affected"`
+	ProblemTypes   []string       `json:"problemTypes" doc:"CWE IDs, such as CWE-77."`
+	Impacts        []string       `json:"impacts" doc:"CAPEC IDs, such as CAPEC-88."`
+	Cvss3          []CveCvss3     `json:"cvss3"`
+	Cvss40         []CveCvss40    `json:"cvss40"`
+	Workarounds    []string       `json:"workarounds"`
+	Solutions      []string       `json:"solutions"`
+	Exploits       []string       `json:"exploits"`
+	Configurations []string       `json:"configurations" doc:"Configurations required to be vulnerable."`
+	References     []CveReference `json:"references"`
+	DatePublic     *time.Time     `json:"datePublic,omitempty"`
+}
