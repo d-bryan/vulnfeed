@@ -56,7 +56,7 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 | CON-004 | Ship LICENSE and NOTICE for three Apache-2.0 modules; MIT for windows-vuln-feed. | LICENSE files at HEAD | Adds a `third_party/` bundle |
 | CON-005 | OVAL releases as configured in `06-ARCHITECTURE.md`. | User choices; vendor listings checked 2026-11-24 | Release list lives in config, not code (ADR-007) |
 | CON-006 | Default branch is `master`; CI triggers on it. | User preference | CI configuration |
-| CON-007 | `ingest` needs outbound network access to GHCR, GitHub and distro security feeds. | Upstream fetcher code | No air-gapped ingest in the MVP |
+| CON-007 | `ingest` needs outbound network access to GHCR, GitHub and distro security feeds, and the `git` binary at run time: the upstream fetchers unpack each GHCR feed with `git restore`. | Upstream fetcher code (go-cve-dictionary v0.16.2 `fetcher/fetcher.go`; go-cpe-dictionary v0.10.0 `fetcher/nvd/nvd.go`) | No air-gapped ingest in the MVP; the ingest container image carries `git` (`06-ARCHITECTURE.md`, "Local deployment") |
 
 ## Exceptions, data ownership and race cases
 
@@ -73,8 +73,8 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 | A-001 | `search_path` in each DSN isolates each upstream's `AutoMigrate` into its own schema. | high | CON-002 | Spike S1. **Validated 2026-11-24** (`spikes/s1/RESULT.md`): each schema matched its upstream's solo baseline, also with concurrent migrations; the schema must exist before `NewDB`, and `public` must stay empty |
 | A-002 | Huma names generic `Page[T]` schemas in a form SDK generators handle cleanly. | medium | NFR-002 | Spike S2. **Validated 2026-11-24** (`spikes/s2/RESULT.md`): `Page[Cve]` becomes `PageCve`, and all five openapi-generator 7.25.0 targets generate from the 3.0.3 file |
 | A-003 | SLES 15 and 12, Leap 16.0 and 15.6, and Fedora 45 and 44 load through goval's fetchers. | medium | CON-005, FR-007 | Spike S3 |
-| A-004 | `serve` can open upstream drivers with `OpenDB()` only, under a read-only role. | medium | NFR-005 | Spike S4. **Validated with a caveat, 2026-11-24** (`spikes/s4/RESULT.md`): reads succeed with zero writes, but a driver that `OpenDB()` accepts can only be built by upstream's unexported `db.newDB`, so `serve` reaches it through `//go:linkname` (S4 D1) |
-| A-005 | GHCR `vuls-data-raw-*` artifacts and GitHub archives stay anonymously readable. | medium | FR-010, CON-007 | First full ingest; watch upstream notices |
+| A-004 | `serve` can open upstream drivers with `OpenDB()` only, under a read-only role. | medium | NFR-005 | Spike S4. **Validated with a caveat, 2026-11-24** (`spikes/s4/RESULT.md`): reads succeed with zero writes, but a driver that `OpenDB()` accepts can only be built by upstream's unexported `db.newDB`, so `serve` reaches it through `//go:linkname` (S4 D1). **Validated in code 2026-11-25** (`add-cve-module`): the `cve` module builds its driver that way and reads as the read-only role with no table or row change (TEST-021, TEST-004) |
+| A-005 | GHCR `vuls-data-raw-*` artifacts and GitHub archives stay anonymously readable. | medium | FR-010, CON-007 | First full ingest; watch upstream notices. **Held 2026-11-25**: the first full `ingest cve` and the compose e2e run read every CVE feed anonymously (`add-cve-module` `measurements.md`) |
 | A-006 | Port 8080 for local serving. | low | NFR-004 | none needed; configurable |
 
 ## Open questions
@@ -84,7 +84,7 @@ Full scenarios are in `03-QUALITY-ATTRIBUTES.md`.
 | Q-001 | Stale threshold: one default for all sources, or per source? | NFR-008, FR-011 | **Answered 2026-11-25** (`add-ingest-framework` D5): one global default of 7 days (`stale_after: 168h`), with a per-source override that each module adds. |
 | Q-002 | Exit code value for partial-success ingest. | NFR-006 | **Answered 2026-11-25** (`add-ingest-framework` D2): 3 for partial success; 1 when no item loaded. |
 | Q-003 | Keep the JVN advisory endpoint in the spec while JVN is off by default? | FR-005, BR-002 | Yes keeps SDKs stable (BR-002). No shrinks the spec but breaks the rule. |
-| Q-004 | Keep the batch limit equal to the page size (50)? | FR-002 | Larger batches mean larger payloads; smaller ones mean more round trips. |
+| Q-004 | Keep the batch limit equal to the page size (50)? | FR-002 | Larger batches mean larger payloads; smaller ones mean more round trips. Open; first evidence 2026-11-25: a 50-ID batch takes 0.22 s (`add-cve-module` `measurements.md`). |
 
 ## Out of scope
 
