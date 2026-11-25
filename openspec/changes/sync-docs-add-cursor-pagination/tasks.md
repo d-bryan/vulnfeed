@@ -35,7 +35,7 @@ Each task edits one file and is committed as `sync-docs-add-cursor-pagination: <
   - "`serve` drivers": the helpers, and the narrow reads with the `CVE-` rule.
 
   Verify: each statement is checked against the code at `faba4b1` (`page.go`, `lists.go`, `ids.go`, `cpe.go`, `advisories.go`, `list_api.go`).
-- [ ] 3.2 `04-DOMAIN-MODEL.md`: the `Page[T]` example `PageCveDetail`; `AdvisoryCves` ordered by `advisoryId`, with `cveIds` sorted numerically and listed once. Verify: matches `advisories.go`.
+- [x] 3.2 `04-DOMAIN-MODEL.md`: the `Page[T]` example `PageCveDetail`; `AdvisoryCves` ordered by `advisoryId`, with `cveIds` sorted numerically and listed once. Verify: matches `advisories.go`.
 
 ## 4. Status files
 

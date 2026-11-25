@@ -43,12 +43,12 @@ Names are unique across the API, because Huma names schemas after the Go type. F
 | `CpeEntry` | `uri`, `deprecated` | Upstream returns current and deprecated CPEs as separate lists. go-cpe stores the CPE 2.2 URI binding (`cpe:/…`) as `CpeURI` and the 2.3 formatted string as `CpeFS`, whichever form the feed gave (spike S4); which form `uri` exposes, or both, is decided in phase 2 |
 | `CpeMatch` | `uri`, `title`, `score` | From fuzzy search |
 | `OvalDefinition` | `definitionId`, `title`, `description`, `advisory`, `affectedPackages[]`, `references[]` (`OvalReference`) | Package fields TBD |
-| `AdvisoryCves` | `advisoryId`, `cveIds[]` | One item per advisory in paged lists |
+| `AdvisoryCves` | `advisoryId`, `cveIds[]` | One item per advisory of `listCveAdvisories`, ordered by `advisoryId` (byte order); `cveIds` sorted numerically, each once (`add-cursor-pagination`) |
 | `MsrcVulnerability` | `cveId`, `title`, `description`, `products[]` with `kbs[]`, `revisions[]` | From windows-vuln-feed `Vulnerability` |
 | `KbSupersedence` | `kbId`, `updateId`, `product`, `supersededBy.kbIds[]`, `supersededBy.updateIds[]` | From windows-vuln-feed `Supercedence` (upstream spelling stays internal) |
 | `HealthStatus` | `status` (always `ok`) | Body of `GET /healthz` |
 | `SourceStatus` | `source`, `feed`, `release`, `enabled`, `status`, `lastSuccessAt`, `lastAttemptAt`, `lastError`, `upstreamVersion` | Body item of `GET /v1/sources`. An OVAL family is reported in `feed`; `feed` and `release` are absent where they do not apply. `status` is derived when read |
-| `Page[T]` | `items[]`, `nextCursor` | Named `Page<T>` in the spec, for example `PageCve` (spike S2). `items` is required but may be `null` (arrays stay nullable, ADR-004); `nextCursor` is absent on the last page |
+| `Page[T]` | `items[]`, `nextCursor` | Named `Page<T>` in the spec, for example `PageString`, `PageCveDetail` and `PageAdvisoryCves` (spike S2). `items` is required but may be `null` (arrays stay nullable, ADR-004); `nextCursor` is absent on the last page |
 | Errors | RFC 9457 problem+json | Huma's built-in error model, kept under its own names `ErrorModel` and `ErrorDetail` (owner decision, `add-service-foundation` D2) |
 
 ## Commands, events, invariants
