@@ -105,7 +105,7 @@ Each task is one commit, `add-cursor-pagination: <step>`, written as spec scenar
 
 ## 12. Final checks
 
-- [ ] 12.1 `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...`, `make test-integration`, `make e2e`, `openspec validate --all --strict`, and `go run ./cmd/vulnfeed spec` leaving `api/` with no diff. Verify: all pass; `make check` passes.
+- [x] 12.1 `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...`, `make test-integration`, `make e2e`, `openspec validate --all --strict`, and `go run ./cmd/vulnfeed spec` leaving `api/` with no diff. Verify: all pass; `make check` passes.
 - [ ] 12.2 Confirm that design D9 still lists every doc update, adding what apply changed. Verify: D9 matches the commits (`git log --oneline --grep '^add-cursor-pagination:'`).
 
 ## Workflow follow-up
