@@ -175,6 +175,22 @@ else
 	printf 'skip openspec-validate cases: openspec CLI missing\n'
 fi
 
+# 7. go-fmt.sh (formats with the pinned golangci-lint, in the file's repo)
+if command -v go >/dev/null; then
+	fmtdir=$(mktemp -d "$repo/.hooks-fmt-test.XXXXXX")
+	printf 'package x\nfunc  f( ) {\n}\n' >"$fmtdir/x.go"
+	expect "go-fmt: go file" go-fmt.sh 0 - "$(file_in PostToolUse Write "$fmtdir/x.go")"
+	if grep -q '^func f() {$' "$fmtdir/x.go"; then pass=$((pass + 1)); else
+		fail=$((fail + 1))
+		printf 'FAIL go-fmt: file not formatted\n%s\n\n' "$(cat "$fmtdir/x.go")" >&2
+	fi
+	printf 'a  b\n' >"$fmtdir/notes.txt"
+	expect "go-fmt: other file untouched" go-fmt.sh 0 - "$(file_in PostToolUse Write "$fmtdir/notes.txt")"
+	rm -rf "$fmtdir"
+else
+	printf 'skip go-fmt cases: go missing\n'
+fi
+
 # --- result -------------------------------------------------------------------
 
 printf 'hooks-test: %d passed, %d failed\n' "$pass" "$fail"
