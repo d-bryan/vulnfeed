@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end check of the compose deployment: TEST-018 (loopback only by
-# default) and TEST-017 in part (compose comes up and serves). Run from
+# default) and TEST-017 in part (compose comes up and serves; the CVE source
+# ingests one real feed and serves it, which needs the network). Run from
 # anywhere; uses `podman compose` when available, else `docker compose`
 # (override with COMPOSE="docker compose").
 #
@@ -84,12 +85,35 @@ else
 	echo "SKIP  API refused on the host's network address (no non-loopback address found)"
 fi
 
-# Ingest runs as its own one-shot service; serve holds no ingest credentials.
+# TEST-017, CVE part (add-cve-module design D13): ingest runs as its own
+# one-shot service and loads the smallest CVE feed (Palo Alto, about 2 MB on
+# GHCR, so this needs the network); serve then reads it back. The CVE ID
+# comes from the loaded rows, never from a hard-coded upstream record.
 set +e
-compose run --rm ingest cve >/dev/null 2>&1
+ingest_out=$(compose run --rm ingest cve --feed paloalto 2>&1)
 ingest_code=$?
 set -e
-check "compose run --rm ingest cve exits 2 (no source modules yet)" test "$ingest_code" = 2
+check "compose run --rm ingest cve --feed paloalto exits 0" test "$ingest_code" = 0
+if [ "$ingest_code" != 0 ]; then
+	echo "e2e: ingest output (last 20 lines):" >&2
+	printf '%s\n' "$ingest_out" | tail -20 >&2
+fi
+cve_id=$(compose exec -T postgres psql -U postgres -d vulnfeed -tAc \
+	"SELECT cve_id FROM cve.paloaltos WHERE cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY cve_id LIMIT 1" \
+	2>/dev/null | tr -d '[:space:]' || true)
+check "cve.paloaltos holds a CVE ID ('${cve_id}')" \
+	bash -c "[[ '$cve_id' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]]"
+unknown=CVE-2099-0000001
+check "GET /v1/cves/$cve_id is 200 with paloalto records" \
+	bash -c "curl -sf '$base/v1/cves/$cve_id' | jq -e '.cveId == \"$cve_id\" and (.paloalto | length > 0)' >/dev/null"
+check "GET /v1/cves/$unknown is 404" \
+	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/cves/$unknown")" = 404
+check "POST /v1/cves/batch [$cve_id, $unknown, $cve_id] returns exactly $cve_id" \
+	bash -c "curl -sf -H 'Content-Type: application/json' \
+		-d '{\"cveIds\":[\"$cve_id\",\"$unknown\",\"$cve_id\"]}' '$base/v1/cves/batch' |
+		jq -e '[.cves[].cveId] == [\"$cve_id\"]' >/dev/null"
+
+# Serve holds no ingest credentials.
 serve_id=$(compose ps -q vulnfeed)
 check "serve container holds no ingest credentials" \
 	bash -c "! $ENGINE inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $serve_id | grep -q INGEST"
