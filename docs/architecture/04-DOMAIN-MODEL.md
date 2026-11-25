@@ -10,7 +10,7 @@ Four sources, each in its own PostgreSQL schema, sit behind one public vocabular
 | CPE (`cpe` schema) | Vendor/product pairs; CPE entries, current and deprecated | go-cpe-dictionary v0.10.0 (Apache-2.0) | NVD; vuls annotation file; JVN (off) | `db.DB` interface; fetchers |
 | OVAL (`oval` schema) | Definitions by family and release; affected packages; advisories | goval-dictionary v0.15.3 (Apache-2.0) | Distro security feeds: Debian, Canonical, Alpine secdb, Red Hat, Oracle, Amazon, Fedora, SUSE | `db.DB` interface; fetchers; ported command glue |
 | MSRC (`msrc` schema) | Vulnerabilities with products and KBs; KB supersedence | This service (own tables) | windows-vuln-feed `dist/*.json.gz` at a pinned commit (MIT) | windows-vuln-feed `model` package for decoding |
-| Source status (own schema, working name `meta`; never `public`) | One status row per source, feed and release | This service | Ingest outcomes plus each schema's `fetch_meta` | `/v1/sources`, `/readyz` |
+| Source status (own schema `meta`, table `meta.source_status`; never `public`) | One status row per source, feed and release | This service | Ingest outcomes plus each schema's `fetch_meta` | `/v1/sources`, `/readyz` |
 
 ### Why separate schemas
 
@@ -32,7 +32,7 @@ Names are unique across the API, because Huma names schemas after the Go type. F
 | `MsrcVulnerability` | `cveId`, `title`, `description`, `products[]` with `kbs[]`, `revisions[]` | From windows-vuln-feed `Vulnerability` |
 | `KbSupersedence` | `kbId`, `updateId`, `product`, `supersededBy.kbIds[]`, `supersededBy.updateIds[]` | From windows-vuln-feed `Supercedence` (upstream spelling stays internal) |
 | `HealthStatus` | `status` (always `ok`) | Body of `GET /healthz` |
-| `SourceStatus` | `source`, `feed`, `release`, `enabled`, `status`, `lastSuccessAt`, `lastAttemptAt`, `lastError`, `upstreamVersion` | |
+| `SourceStatus` | `source`, `feed`, `release`, `enabled`, `status`, `lastSuccessAt`, `lastAttemptAt`, `lastError`, `upstreamVersion` | Body item of `GET /v1/sources`. An OVAL family is reported in `feed`; `feed` and `release` are absent where they do not apply. `status` is derived when read |
 | `Page[T]` | `items[]`, `nextCursor` | Named `Page<T>` in the spec, for example `PageCve` (spike S2). `items` is required but may be `null` (arrays stay nullable, ADR-004); `nextCursor` is absent on the last page |
 | Errors | RFC 9457 problem+json | Huma's built-in error model, kept under its own names `ErrorModel` and `ErrorDetail` (owner decision, `add-service-foundation` D2) |
 
@@ -40,11 +40,12 @@ Names are unique across the API, because Huma names schemas after the Go type. F
 
 | Command | Input | Event/outcome | Transaction boundary | Failure behavior |
 |---|---|---|---|---|
-| `ingest cve [--feed X]` | Config, feed list | Feed rows replaced; status updated; `fetch_meta` updated | Per feed, as upstream inserts it (NVD: one delete-then-insert transaction) | Feed skipped, old rows kept, status `unavailable`; run continues |
+| `ingest cve [--feed X]` | Config, feed list | Feed rows replaced; status updated; `fetch_meta` updated | Per feed, as upstream inserts it (each feed: one delete-then-insert transaction) | Feed skipped, old rows kept, status `unavailable`; run continues |
 | `ingest cpe [--feed X]` | Config | CPE rows replaced; status updated | Per upstream insert | Same as above |
 | `ingest oval [--family F] [--release R]` | Release matrix | Definitions for that family and release replaced | Per family and release | Same as above, per release |
 | `ingest msrc` | Pinned commit | `msrc` tables replaced | One transaction | Same as above |
-| `serve` request | HTTP | Read-only query | Read transaction | 404 problem+json for unknown or unconfigured items; 503 from `/readyz` when the DB or a schema version is wrong |
+| `ingest all` | Config | Every known source ingested in a fixed order, each as its own run; the database prepared once | Per source, as above | A failed or busy source does not stop the others; exit 3 for partial success, 1 when nothing loaded |
+| `serve` request | HTTP | Read-only query | Read transaction | 404 problem+json for unknown or unconfigured items; 503 from `/readyz` when the DB does not answer (and, from phase 4, when a schema version is wrong) |
 | `spec` | none | Two OpenAPI files written | none | Non-zero exit on write error |
 
 Invariant: an ingest never deletes data for a source, feed or release it failed to fetch (BR-004).
@@ -58,7 +59,7 @@ Source status lifecycle (diagram: `diagrams/source-status.mmd`):
 | (none) | `disabled` | Config turns the item off |
 | (none) | `never-loaded` | Item enabled, never ingested |
 | `never-loaded`, `unavailable`, `stale`, `ok` | `ok` | Ingest succeeds |
-| `ok` | `stale` | Data age passes the threshold, or the upstream file timestamp stops moving |
+| `ok` | `stale` | Data age (since the last successful load) passes `stale_after`. A trigger on an upstream file timestamp that stops moving is not built (Q-008) |
 | `never-loaded`, `ok`, `stale` | `unavailable` | Fetch or parse fails |
 | any | `disabled` | Config turns the item off (data kept) |
 

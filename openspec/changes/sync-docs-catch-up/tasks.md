@@ -67,7 +67,7 @@ Each task is one commit, with a message starting `sync-docs-catch-up:`. Facts co
   Verify:
   - `grep -n 'confirmed for NVD only' docs/architecture/02-REQUIREMENTS.md` returns nothing;
   - the FR-010 wording matches `openspec/specs/ingest-runs` and `openspec/specs/service-cli`.
-- [ ] 3.3 In `04-DOMAIN-MODEL.md`:
+- [x] 3.3 In `04-DOMAIN-MODEL.md`:
   - the `ok` to `stale` trigger is age only, citing Q-008;
   - the status entity is in schema `meta`;
   - the commands table gains `ingest all`;
