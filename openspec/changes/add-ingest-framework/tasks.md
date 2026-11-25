@@ -123,7 +123,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 9. `GET /v1/sources` (spec `source-status`, designs D10, D16)
 
-- [ ] 9.1 Unit tests first in `internal/status`:
+- [x] 9.1 Unit tests first in `internal/status`:
   - `TestListSourcesOperation`: `listSources`, tag `meta`, 200 `SourceList` with nullable `items` of `SourceStatus`, the status enum, and a documented 503 referencing `ErrorModel`;
   - `TestListSourcesNoSources`: 200, `items` empty or null;
   - `TestListSourcesOrderAndStates`: through a fake reader with a fixed clock, items come back in source order, an unloaded item is `never-loaded` with no times, and empty `feed` and `release` are omitted;

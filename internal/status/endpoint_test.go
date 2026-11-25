@@ -1,0 +1,215 @@
+package status_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/status"
+)
+
+var now = time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+
+const week = 7 * 24 * time.Hour
+
+func endpoint(items []status.Item, list func(context.Context) ([]status.Record, error)) status.Endpoint {
+	return status.Endpoint{Items: items, StaleAfter: week, List: list, Now: func() time.Time { return now }}
+}
+
+func newAPI(t *testing.T, e status.Endpoint) *api.API {
+	t.Helper()
+	a, err := api.New(status.Register(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func get(t *testing.T, a *api.API) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+	return rec
+}
+
+func docs(t *testing.T, a *api.API) map[string]map[string]any {
+	t.Helper()
+	v31, err := a.OpenAPI().MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v30, err := a.OpenAPI().Downgrade()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]map[string]any{}
+	for name, b := range map[string][]byte{"3.1": v31, "3.0.3": v30} {
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		out[name] = m
+	}
+	return out
+}
+
+// Spec source-status, "List sources endpoint" (design D10): listSources,
+// tag meta, 200 SourceList with required, nullable items of SourceStatus,
+// the status enum, and a documented 503 problem.
+func TestListSourcesOperation(t *testing.T) {
+	a := newAPI(t, endpoint(nil, nil))
+	for version, doc := range docs(t, a) {
+		op := doc["paths"].(map[string]any)["/v1/sources"].(map[string]any)["get"].(map[string]any)
+		if op["operationId"] != "listSources" {
+			t.Errorf("%s: operationId = %v", version, op["operationId"])
+		}
+		if tags, _ := op["tags"].([]any); len(tags) != 1 || tags[0] != "meta" {
+			t.Errorf("%s: tags = %v, want [meta]", version, op["tags"])
+		}
+		responses := op["responses"].(map[string]any)
+		ref := responses["200"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)["$ref"]
+		if ref != "#/components/schemas/SourceList" {
+			t.Errorf("%s: 200 schema = %v, want SourceList", version, ref)
+		}
+		r503, ok := responses["503"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: no documented 503", version)
+		}
+		if ref := r503["content"].(map[string]any)["application/problem+json"].(map[string]any)["schema"].(map[string]any)["$ref"]; ref != "#/components/schemas/ErrorModel" {
+			t.Errorf("%s: 503 schema = %v, want ErrorModel", version, ref)
+		}
+
+		schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+		list := schemas["SourceList"].(map[string]any)
+		if req, _ := list["required"].([]any); !slices.Contains(req, any("items")) {
+			t.Errorf("%s: SourceList.required = %v", version, list["required"])
+		}
+		items := list["properties"].(map[string]any)["items"].(map[string]any)
+		nullable := items["nullable"] == true
+		if typ, ok := items["type"].([]any); ok {
+			nullable = slices.Contains(typ, any("null"))
+		}
+		if !nullable {
+			t.Errorf("%s: SourceList.items is not nullable: %v", version, items)
+		}
+		if ref := items["items"].(map[string]any)["$ref"]; ref != "#/components/schemas/SourceStatus" {
+			t.Errorf("%s: items reference %v, want SourceStatus", version, ref)
+		}
+
+		ss := schemas["SourceStatus"].(map[string]any)
+		props := ss["properties"].(map[string]any)
+		for _, f := range []string{"source", "feed", "release", "enabled", "status", "lastSuccessAt", "lastAttemptAt", "lastError", "upstreamVersion"} {
+			if _, ok := props[f]; !ok {
+				t.Errorf("%s: SourceStatus has no %s", version, f)
+			}
+		}
+		req, _ := ss["required"].([]any)
+		for _, f := range []string{"source", "enabled", "status"} {
+			if !slices.Contains(req, any(f)) {
+				t.Errorf("%s: SourceStatus.required = %v, missing %s", version, req, f)
+			}
+		}
+		enum, _ := props["status"].(map[string]any)["enum"].([]any)
+		if !slices.Equal(enum, []any{"disabled", "never-loaded", "ok", "stale", "unavailable"}) {
+			t.Errorf("%s: status enum = %v", version, enum)
+		}
+	}
+}
+
+// Spec source-status, scenario "No sources known".
+func TestListSourcesNoSources(t *testing.T) {
+	a := newAPI(t, endpoint(nil, func(context.Context) ([]status.Record, error) { return nil, nil }))
+	rec := get(t, a)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	var body struct{ Items []json.RawMessage }
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Items) != 0 {
+		t.Errorf("body = %s, want items empty or null", rec.Body)
+	}
+}
+
+// Spec source-status, scenario "Configured items listed" and "Reported state
+// is derived when read": source order, states, times, omitted fields.
+func TestListSourcesOrderAndStates(t *testing.T) {
+	loaded := now.Add(-8 * 24 * time.Hour)
+	items := []status.Item{
+		{Source: "s", Feed: "a", Enabled: true},
+		{Source: "s", Feed: "b", Enabled: true},
+		{Source: "o", Feed: "debian", Release: "13", Enabled: true, StaleAfter: 30 * 24 * time.Hour},
+		{Source: "m", Enabled: false},
+	}
+	records := []status.Record{
+		{Source: "s", Feed: "a", LastAttemptAt: loaded, LastSuccessAt: loaded, UpstreamVersion: "v1"},
+		{Source: "o", Feed: "debian", Release: "13", LastAttemptAt: now, LastSuccessAt: loaded, LastError: "404"},
+		{Source: "gone", Feed: "x", LastAttemptAt: now, LastSuccessAt: now},
+	}
+	a := newAPI(t, endpoint(items, func(context.Context) ([]status.Record, error) { return records, nil }))
+	rec := get(t, a)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Items) != 4 {
+		t.Fatalf("items = %v, want 4 (the unconfigured record is not listed)", body.Items)
+	}
+	want := []struct{ source, feed, state string }{
+		{"s", "a", "stale"}, {"s", "b", "never-loaded"}, {"o", "debian", "unavailable"}, {"m", "", "disabled"},
+	}
+	for i, w := range want {
+		got := body.Items[i]
+		if got["source"] != w.source || (w.feed != "" && got["feed"] != w.feed) || got["status"] != w.state {
+			t.Errorf("item %d = %v, want %s/%s %s", i, got, w.source, w.feed, w.state)
+		}
+	}
+	if b := body.Items[1]; b["lastSuccessAt"] != nil || b["lastAttemptAt"] != nil || b["release"] != nil {
+		t.Errorf("never-loaded item has times or release: %v", b)
+	}
+	if m := body.Items[3]; m["feed"] != nil || m["release"] != nil {
+		t.Errorf("empty feed and release are not omitted: %v", m)
+	}
+	if o := body.Items[2]; o["lastError"] != "404" || o["release"] != "13" || o["lastSuccessAt"] == nil {
+		t.Errorf("unavailable item = %v, want its error, release and last success", o)
+	}
+	if s := body.Items[0]; s["upstreamVersion"] != "v1" || s["enabled"] != true {
+		t.Errorf("item a = %v", s)
+	}
+}
+
+// Spec source-status, "Status needs the database": a read error, or no
+// reader at all (spec), gives 503 problem+json without connection details.
+func TestListSourcesReadError(t *testing.T) {
+	for name, list := range map[string]func(context.Context) ([]status.Record, error){
+		"read error": func(context.Context) ([]status.Record, error) {
+			return nil, errors.New("dial tcp 10.0.0.9:5432 user=vulnfeed_serve password=s3cret: refused")
+		},
+		"no reader": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := get(t, newAPI(t, endpoint([]status.Item{{Source: "s", Feed: "a", Enabled: true}}, list)))
+			if rec.Code != http.StatusServiceUnavailable {
+				t.Fatalf("status = %d, want 503", rec.Code)
+			}
+			if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/problem+json") {
+				t.Errorf("content type = %q", ct)
+			}
+			for _, leak := range []string{"10.0.0.9", "vulnfeed_serve", "s3cret"} {
+				if strings.Contains(rec.Body.String(), leak) {
+					t.Errorf("body leaks %q: %s", leak, rec.Body)
+				}
+			}
+		})
+	}
+}

@@ -1,0 +1,109 @@
+package status
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+// SourceStatus is one configured source, feed and release, as
+// GET /v1/sources reports it (04-DOMAIN-MODEL.md SourceStatus).
+type SourceStatus struct {
+	Source  string `json:"source" doc:"Source name, such as cve."`
+	Feed    string `json:"feed,omitempty" doc:"Feed, or OVAL family; absent where it does not apply."`
+	Release string `json:"release,omitempty" doc:"Release; absent where it does not apply."`
+	Enabled bool   `json:"enabled" doc:"Whether configuration enables the item."`
+	Status  State  `json:"status" enum:"disabled,never-loaded,ok,stale,unavailable" doc:"Derived when read: disabled, never-loaded, unavailable (last load failed), stale (last success older than the stale threshold) or ok."`
+
+	LastSuccessAt   *time.Time `json:"lastSuccessAt,omitempty" doc:"When the last successful load finished."`
+	LastAttemptAt   *time.Time `json:"lastAttemptAt,omitempty" doc:"When the last load finished, successfully or not."`
+	LastError       string     `json:"lastError,omitempty" doc:"The last load's error, when it failed."`
+	UpstreamVersion string     `json:"upstreamVersion,omitempty" doc:"Upstream library version of the last load."`
+}
+
+// SourceList is the body of GET /v1/sources: every configured item, in a
+// fixed order, unpaged (design D10).
+type SourceList struct {
+	Items []SourceStatus `json:"items" doc:"One entry per configured item of every known source."`
+}
+
+type sourceListOutput struct {
+	Body SourceList
+}
+
+// Endpoint holds what GET /v1/sources needs.
+type Endpoint struct {
+	// Items lists every configured item of every known source, in order.
+	Items []Item
+	// StaleAfter is the global stale threshold (stale_after).
+	StaleAfter time.Duration
+	// List reads the stored records. Nil, as in `spec`, means no database:
+	// the endpoint answers 503.
+	List func(context.Context) ([]Record, error)
+	// Now returns the current time; nil means time.Now.
+	Now func() time.Time
+}
+
+// Register returns the registration of GET /v1/sources (`listSources`, tag
+// meta; spec source-status). cmd/vulnfeed passes it to internal/api.New.
+// Reading writes nothing (spec ingest-runs, "Only ingest writes").
+func Register(e Endpoint) func(huma.API) {
+	return func(a huma.API) {
+		huma.Register(a, huma.Operation{
+			OperationID: "listSources",
+			Method:      http.MethodGet,
+			Path:        "/v1/sources",
+			Summary:     "List sources",
+			Description: "Returns the status of every configured source, feed and release. " +
+				"States are derived when read; data is refreshed only by running ingest.",
+			Tags:   []string{"meta"},
+			Errors: []int{http.StatusServiceUnavailable},
+		}, func(ctx context.Context, _ *struct{}) (*sourceListOutput, error) {
+			if e.List == nil {
+				return nil, huma.Error503ServiceUnavailable("source status is unavailable: no database configured")
+			}
+			recs, err := e.List(ctx)
+			if err != nil {
+				// The error can name hosts and roles, so it is not returned.
+				return nil, huma.Error503ServiceUnavailable("source status is unavailable: the database cannot be read")
+			}
+			now := time.Now()
+			if e.Now != nil {
+				now = e.Now()
+			}
+			return &sourceListOutput{Body: SourceList{Items: list(e.Items, recs, e.StaleAfter, now)}}, nil
+		})
+	}
+}
+
+// list joins the configured items with their records, in item order.
+// Records of items no longer configured are not reported.
+func list(items []Item, recs []Record, global time.Duration, now time.Time) []SourceStatus {
+	byKey := make(map[Key]*Record, len(recs))
+	for i := range recs {
+		r := &recs[i]
+		byKey[Key{r.Source, r.Feed, r.Release}] = r
+	}
+	out := make([]SourceStatus, 0, len(items))
+	for _, it := range items {
+		rec := byKey[Key{it.Source, it.Feed, it.Release}]
+		s := SourceStatus{
+			Source: it.Source, Feed: it.Feed, Release: it.Release, Enabled: it.Enabled,
+			Status: Derive(it, rec, global, now),
+		}
+		if rec != nil {
+			attempt := rec.LastAttemptAt
+			s.LastAttemptAt = &attempt
+			if !rec.LastSuccessAt.IsZero() {
+				success := rec.LastSuccessAt
+				s.LastSuccessAt = &success
+			}
+			s.LastError = rec.LastError
+			s.UpstreamVersion = rec.UpstreamVersion
+		}
+		out = append(out, s)
+	}
+	return out
+}
