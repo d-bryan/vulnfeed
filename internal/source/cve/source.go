@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	cvedb "github.com/vulsio/go-cve-dictionary/db"
+
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
@@ -31,11 +33,30 @@ const (
 // Source is the cve source for ingest (ingest.Source).
 type Source struct {
 	cfg config.CVESource
+	// steps replaces the default step of the feeds it names.
+	steps map[string]LoadStep
+}
+
+// LoadStep fetches one feed and inserts it through upstream's driver, as
+// the default steps in load.go do.
+type LoadStep = func(drv cvedb.DB) error
+
+// Option configures a Source.
+type Option func(*Source)
+
+// WithLoadSteps replaces the load step of each feed it names. Tests use it
+// to load fixtures without the network; ingest never passes it.
+func WithLoadSteps(steps map[string]LoadStep) Option {
+	return func(s *Source) { s.steps = steps }
 }
 
 // NewSource returns the cve source for the sources.cve settings.
-func NewSource(cfg config.CVESource) *Source {
-	return &Source{cfg: cfg}
+func NewSource(cfg config.CVESource, opts ...Option) *Source {
+	s := &Source{cfg: cfg}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
 
 // Name implements ingest.Source.
@@ -81,5 +102,8 @@ func (s *Source) ApplyUpstreamSettings() { setUpstreamRevision() }
 // Load implements ingest.Source: it loads one feed through sourceDSN, the
 // ingest role's DSN with search_path set to the cve schema.
 func (s *Source) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
+	if step, ok := s.steps[it.Feed]; ok {
+		return loadWith(ctx, sourceDSN, it.Feed, step)
+	}
 	return loadFeed(ctx, sourceDSN, it.Feed)
 }

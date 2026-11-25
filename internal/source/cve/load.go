@@ -86,11 +86,16 @@ const dialect = "postgres"
 //
 // Upstream ignores ctx, so cancelling stops before a feed, not inside one.
 // Errors may carry the DSN; ingest redacts every recorded or logged error.
-func loadFeed(ctx context.Context, sourceDSN, feed string) (err error) {
+func loadFeed(ctx context.Context, sourceDSN, feed string) error {
 	step, ok := feedSteps[feed]
 	if !ok {
 		return fmt.Errorf("cve feed %q has no load step", feed)
 	}
+	return loadWith(ctx, sourceDSN, feed, step)
+}
+
+// loadWith runs the load sequence around step.
+func loadWith(ctx context.Context, sourceDSN, feed string, step feedStep) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
