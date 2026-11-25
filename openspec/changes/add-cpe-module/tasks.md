@@ -83,7 +83,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 8. Cache and the two lists (spec `cpe-source` "List CPE vendor/product pairs", "List the CPEs of a pair", "CPE lists page with cursors", "CPE operations before the first load"; design D6)
 
-- [ ] 8.1 Unit tests first, against fake reads and stamps:
+- [x] 8.1 Unit tests first, against fake reads and stamps:
   - `TestListsRebuildOnNewStamp`, `TestListsSingleflight`, `TestListsErrorsNotCached`, `TestPairListsLRU` (128);
   - `TestListsNeverLoaded`: a missing `fetch_meta` gives empty lists and builds nothing;
   - `TestPairOrder`: byte order by vendor then product, each pair once, deprecated-only pairs included;

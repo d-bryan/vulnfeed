@@ -37,6 +37,8 @@ type Store struct {
 	mu   sync.Mutex
 	drv  cpedb.DB
 	pool *pgxpool.Pool // the narrow reads (rows.go), opened on first use
+
+	lists *lists // the sorted sets the operations read (lists.go)
 }
 
 // NewStore returns a store reading the cpe schema through serveDSN, the
@@ -53,7 +55,9 @@ func NewStore(serveDSN string, feeds config.CPESource, logger *slog.Logger) (*St
 }
 
 func newStore(dsn string, feeds config.CPESource, logger *slog.Logger, open func(string) (cpedb.DB, error)) *Store {
-	return &Store{dsn: dsn, feeds: feeds, logger: logger.With("source", Name), open: open}
+	s := &Store{dsn: dsn, feeds: feeds, logger: logger.With("source", Name), open: open}
+	s.lists = newLists(s.logger, s.listStamp)
+	return s
 }
 
 // openReadOnly builds the driver with upstream's own newDB and opens it.
