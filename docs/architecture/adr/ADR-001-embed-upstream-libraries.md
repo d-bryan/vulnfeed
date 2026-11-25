@@ -33,9 +33,10 @@ Option 1. One binary with `serve`, `ingest` and `spec`. It was chosen explicitly
 ## Consequences
 
 - Positive: one deployable; versions can't drift; upstream fixes in `fetcher/` and `db/` arrive with version bumps.
-- Negative: goval's command glue has to be ported per distro; the global viper keys and each upstream's `config.Revision` are set only in `ingest`; `serve` must skip `MigrateDB()`.
+- Negative: goval's command glue has to be ported per distro, and the CVE module ports the body of each go-cve `commands/fetch<feed>.go` (`add-cve-module` D3); the global viper keys and each upstream's `config.Revision` are set only in `ingest`; `serve` must skip `MigrateDB()`.
+- The upstream fetchers run the `git` binary to unpack GHCR feeds (CON-007), so ingest needs `git` at run time. The compose deployment therefore has a separate ingest image with `git`, while `serve` stays distroless (`06-ARCHITECTURE.md`, "Local deployment"; `add-cve-module` D15).
 - `serve` builds drivers through each upstream's unexported `db.newDB` (go:linkname), then calls `OpenDB()` only (spike S4, decision D1). Upstream's only exported constructor, `NewDB`, always runs `MigrateDB`. The linkname is permanent: the project does not propose upstream changes.
-- New risks: the copied glue drifts from upstream fixes in `commands/`; an upstream bump renames `newDB` or changes its signature (caught at build time and by TEST-021).
+- New risks: the copied glue drifts from upstream fixes in `commands/`; an upstream bump renames `newDB` or changes its signature (caught at build time and by TEST-021); upstream runs `git` on artifacts fetched by tag, so a tampered artifact could make git run a command. The ingest image's git hardening covers fsmonitor and hooks; a filter driver named by the artifact is an accepted residual risk, carried into phase 4's `review-security-pass` (`06-ARCHITECTURE.md`, "Security").
 
 ## Validation and reversal trigger
 
