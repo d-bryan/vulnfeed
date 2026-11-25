@@ -32,7 +32,7 @@ Each task is one commit, `speed-up-cpe-matching: <step>`, written as failing tes
 ## 3. Row-based CPE lists (design D2, D3)
 
 - [x] 3.1 Implement the CPE-row reads: names from upstream's models through `gorm.io/gorm/schema`, one query per enabled CPE-bearing feed on the read-only pool, rows scanned into `models.CpeBase`, the never-migrated and unreachable cases as in `ids.go`. Verify: 2.1 compiles, and a unit test of the generated SQL names all six child tables and their foreign keys.
-- [ ] 3.2 Implement the per-CVE decision (D3) and switch `cpeIDs` to the row path; `CpeDetails` keeps `eachMatch`. Verify: `TestCpeRowsMatchPerCVEPath`, `TestCpeListsOnFixtures` and `TestCursorWalk` pass; `go test ./...` passes.
+- [x] 3.2 Implement the per-CVE decision (D3) and switch `cpeIDs` to the row path; `CpeDetails` keeps `eachMatch`. Verify: `TestCpeRowsMatchPerCVEPath`, `TestCpeListsOnFixtures` and `TestCursorWalk` pass; `go test ./...` passes.
 
 ## 4. Measure after and tidy (design D5)
 

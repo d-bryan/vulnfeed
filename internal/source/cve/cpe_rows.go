@@ -157,19 +157,67 @@ func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowK
 	return nil
 }
 
-// cpeRowIDs returns, in numeric order, the CVEs an enabled feed's CPE rows
-// list for cpe (speed-up-cpe-matching design D2, D3).
+// cpeRowIDs returns, in numeric order, the CVEs that upstream's
+// GetByCpeURI would list for cpe at v0.16.2, with the disabled feeds
+// masked: those with an enabled-feed record that upstream's
+// filterCveDetailByCpeURI keeps (speed-up-cpe-matching design D2, D3).
+//
+// Every row read has cpe's part, vendor and product, so a CVE with any
+// verified row (NVD, Fortinet, Palo Alto, Cisco) is one where upstream's
+// isCpeURIAlsoDefinedInVerifiedDataSource holds for its VulnCheck and JVN
+// rows, which are then ignored. Otherwise a VulnCheck row counts on
+// upstream's match and a JVN row on isSamePartVendorProduct. Verified rows
+// come first, so each row is decided as it arrives; a match error is no
+// match, as upstream logs and goes on. TestCpeRowsMatchPerCVEPath checks
+// this against the per-CVE path.
 func (s *Store) cpeRowIDs(ctx context.Context, cpe string) ([]string, error) {
-	seen := map[string]struct{}{}
-	if err := s.eachCpeRow(ctx, cpe, func(_ cpeRowKind, cveID string, _ *models.CpeBase) {
-		seen[cveID] = struct{}{}
-	}); err != nil {
+	// verified holds the CVEs with a verified row, true once one matches;
+	// weaker holds those kept on a VulnCheck or JVN row.
+	verified := map[string]bool{}
+	weaker := map[string]struct{}{}
+	err := s.eachCpeRow(ctx, cpe, func(kind cpeRowKind, cveID string, row *models.CpeBase) {
+		if kind == verifiedRow {
+			if !verified[cveID] {
+				verified[cveID] = rowMatches(cpe, row)
+			}
+			return
+		}
+		if _, ok := verified[cveID]; ok {
+			return
+		}
+		if _, ok := weaker[cveID]; ok {
+			return
+		}
+		var keep bool
+		if kind == vulncheckRow {
+			keep = rowMatches(cpe, row)
+		} else {
+			same, err := samePVP(cpe, row.URI)
+			keep = err == nil && same
+		}
+		if keep {
+			weaker[cveID] = struct{}{}
+		}
+	})
+	if err != nil {
 		return nil, err
 	}
-	out := make([]string, 0, len(seen))
-	for id := range seen {
+	out := make([]string, 0, len(verified)+len(weaker))
+	for id, matched := range verified {
+		if matched {
+			out = append(out, id)
+		}
+	}
+	for id := range weaker {
 		out = append(out, id)
 	}
 	sortCveIDs(out)
 	return out, nil
+}
+
+// rowMatches reports whether upstream's match keeps row for cpe: an exact,
+// rough or vendor-product match. An error is no match.
+func rowMatches(cpe string, row *models.CpeBase) bool {
+	exact, rough, vendorProduct, err := matchRow(cpe, *row)
+	return err == nil && (exact || rough || vendorProduct)
 }

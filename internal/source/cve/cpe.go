@@ -25,10 +25,11 @@ func validCpe(uri string) bool {
 }
 
 // cpeIDs returns, in numeric order, the CVEs with an enabled-feed record
-// matching cpe, from the list cache (design D1, D4).
+// matching cpe, from the list cache (add-cursor-pagination design D1, D4).
+// The list is built from the CPE rows (speed-up-cpe-matching design D3).
 func (s *Store) cpeIDs(ctx context.Context, cpe string) ([]string, error) {
 	v, err := s.lists.get(ctx, cpeKey(cpe), func(ctx context.Context) (any, int, error) {
-		ids, err := s.matchCpe(ctx, cpe)
+		ids, err := s.cpeRowIDs(ctx, cpe)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -38,40 +39,6 @@ func (s *Store) cpeIDs(ctx context.Context, cpe string) ([]string, error) {
 		return nil, err
 	}
 	return v.([]string), nil
-}
-
-// matchCpe runs upstream's GetByCpeURI rule at v0.16.2 with the reads made
-// concurrently: upstream's candidate query, then for each candidate a Get,
-// the disabled feeds masked, upstream's filter, and the candidate kept when
-// a CPE-bearing feed still has a record (design D4).
-func (s *Store) matchCpe(ctx context.Context, cpe string) ([]string, error) {
-	drv, err := s.driver()
-	if err != nil {
-		return nil, err
-	}
-	rdb, ok := drv.(*cvedb.RDBDriver)
-	if !ok {
-		return nil, fmt.Errorf("the cve driver is a %T, not upstream's RDB driver", drv)
-	}
-	ids, err := candidates(rdb, cpe)
-	if err != nil {
-		return nil, s.classify(ctx, fmt.Errorf("find CVE candidates for %s: %w", cpe, err))
-	}
-	// Only a yes or no per candidate is kept: each detail is dropped as
-	// soon as it is matched, so a large CPE does not hold thousands of full
-	// CVE records at once (task 11.1 measured 5.2 GB when it did).
-	keep := make([]bool, len(ids))
-	if err := s.eachMatch(ctx, drv, cpe, ids, func(i int, _ *models.CveDetail) { keep[i] = true }); err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(ids))
-	for i, id := range ids {
-		if keep[i] {
-			out = append(out, id)
-		}
-	}
-	sortCveIDs(out)
-	return out, nil
 }
 
 // CpeDetails returns the details of ids, in the given order, keeping only
@@ -101,8 +68,11 @@ func (s *Store) CpeDetails(ctx context.Context, cpe string, ids []string) ([]Cve
 
 // eachMatch reads ids at batchConcurrency, masks and CPE-filters each
 // detail, and calls keep with the ID's position and its filtered detail
-// when a CPE-bearing feed still has a matching record. keep runs
-// concurrently, once per position, and must not retain d.
+// when a CPE-bearing feed still has a matching record: upstream's
+// GetByCpeURI rule at v0.16.2, made concurrent. keep runs concurrently,
+// once per position, and must not retain d. It is also the reference that
+// TestCpeRowsMatchPerCVEPath holds cpeRowIDs to (speed-up-cpe-matching
+// design D4).
 func (s *Store) eachMatch(ctx context.Context, drv cvedb.DB, cpe string, ids []string, keep func(i int, d *models.CveDetail)) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(batchConcurrency)
