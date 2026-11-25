@@ -24,7 +24,7 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | `internal/status/` | `meta.source_status` records, state derivation, `GET /v1/sources` |
 | `internal/db/` | Per-source `search_path` DSNs, `Prepare` (schemas, grants and the status table, run by `ingest`), password-free `Describe`; `dbtest/` is the testcontainers harness |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |
-| `Dockerfile`, `deploy/` | Distroless image; `compose.yaml` (project `vulnfeed-local`), `sql/roles.sql` and `initdb/` first-run roles, `e2e.sh` (TEST-018), `README.md` |
+| `Dockerfile`, `deploy/` | Two images from one `Dockerfile`: `serve` (distroless, no shell, no `git`) and `ingest` (`debian:trixie-slim` with pinned `git`, which upstream's GHCR fetchers run, plus git hardening); `compose.yaml` (project `vulnfeed-local`), `sql/roles.sql` and `initdb/` first-run roles, `e2e.sh` (TEST-017 in part, TEST-018), `README.md` |
 | `spikes/` | Phase 0 spike modules and their `RESULT.md` files |
 
 Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/*}`, `api/`, `deploy/`, `third_party/`): `docs/architecture/06-ARCHITECTURE.md`.
