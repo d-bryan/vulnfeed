@@ -67,4 +67,4 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-speed-
 
 ## 5. Final checks
 
-- [ ] 5.1 Grep the edited files for stale text: `candidates` (except ADR-001's removal note), `5 ms per`, and `114 s` (only where compared with 0.42 s). Then run lint (`go tool -modfile=tools/go.mod golangci-lint run`), `go test ./...`, `make hooks-test` and `openspec validate --all --strict`. Verify: all pass, and nothing outside the listed files changed (`git diff --stat master`).
+- [x] 5.1 Grep the edited files for stale text: `candidates` (except ADR-001's removal note), `5 ms per`, and `114 s` (only where compared with 0.42 s). Then run lint (`go tool -modfile=tools/go.mod golangci-lint run`), `go test ./...`, `make hooks-test` and `openspec validate --all --strict`. Verify: all pass, and nothing outside the listed files changed (`git diff --stat master`).
