@@ -1,0 +1,117 @@
+package cve
+
+import (
+	"time"
+
+	"github.com/vulsio/go-cve-dictionary/models"
+)
+
+// Mappers from upstream models to the DTOs in dto.go (design D8). They
+// copy every mapped field as the feed states it and never combine feeds
+// (BR-001). TestFieldCoverage lists which upstream fields each one reads.
+
+// mapAll maps a slice, keeping an empty one nil so it encodes as null.
+func mapAll[T, U any](in []T, f func(T) U) []U {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]U, len(in))
+	for i, v := range in {
+		out[i] = f(v)
+	}
+	return out
+}
+
+// timeOrNil omits a zero time; others are reported in UTC.
+func timeOrNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
+func mapCvss2(c models.Cvss2) CveCvss2 {
+	return CveCvss2{
+		VectorString: c.VectorString, AccessVector: c.AccessVector, AccessComplexity: c.AccessComplexity,
+		Authentication: c.Authentication, ConfidentialityImpact: c.ConfidentialityImpact,
+		IntegrityImpact: c.IntegrityImpact, AvailabilityImpact: c.AvailabilityImpact,
+		BaseScore: c.BaseScore, Severity: c.Severity,
+	}
+}
+
+// mapCvss2Extra maps the NVD-style v2 assessment with its source and extra
+// fields; NVD and VulnCheck share the shape.
+func mapCvss2Extra(source, typ string, c models.Cvss2, exploitability, impact float64, all, user, other, ui bool) CveCvss2 {
+	d := mapCvss2(c)
+	d.Source, d.Type = source, typ
+	d.ExploitabilityScore, d.ImpactScore = &exploitability, &impact
+	d.ObtainAllPrivilege, d.ObtainUserPrivilege, d.ObtainOtherPrivilege = &all, &user, &other
+	d.UserInteractionRequired = &ui
+	return d
+}
+
+func mapCvss3(source, typ string, c models.Cvss3) CveCvss3 {
+	return CveCvss3{
+		Source: source, Type: typ,
+		VectorString: c.VectorString, AttackVector: c.AttackVector, AttackComplexity: c.AttackComplexity,
+		PrivilegesRequired: c.PrivilegesRequired, UserInteraction: c.UserInteraction, Scope: c.Scope,
+		ConfidentialityImpact: c.ConfidentialityImpact, IntegrityImpact: c.IntegrityImpact,
+		AvailabilityImpact: c.AvailabilityImpact, BaseScore: c.BaseScore, BaseSeverity: c.BaseSeverity,
+		ExploitabilityScore: c.ExploitabilityScore, ImpactScore: c.ImpactScore,
+	}
+}
+
+func mapCvss40(source, typ string, c models.Cvss40) CveCvss40 {
+	return CveCvss40{
+		Source: source, Type: typ,
+		VectorString: c.VectorString, BaseScore: c.BaseScore, BaseSeverity: c.BaseSeverity,
+		ThreatScore: c.ThreatScore, ThreatSeverity: c.ThreatSeverity,
+		EnvironmentalScore: c.EnvironmentalScore, EnvironmentalSeverity: c.EnvironmentalSeverity,
+	}
+}
+
+func mapCpe(c models.CpeBase) CveCpe {
+	return CveCpe{
+		URI: c.URI, FormattedString: c.FormattedString, WellFormedName: c.WellFormedName,
+		Part: c.Part, Vendor: c.Vendor, Product: c.Product, Version: c.Version, Update: c.Update,
+		Edition: c.Edition, Language: c.Language, SoftwareEdition: c.SoftwareEdition,
+		TargetSw: c.TargetSW, TargetHw: c.TargetHW, Other: c.Other,
+		VersionStartExcluding: c.VersionStartExcluding, VersionStartIncluding: c.VersionStartIncluding,
+		VersionEndExcluding: c.VersionEndExcluding, VersionEndIncluding: c.VersionEndIncluding,
+	}
+}
+
+func mapReference(r models.Reference) CveReference {
+	return CveReference{Link: r.Link, Source: r.Source, Tags: r.Tags, Name: r.Name}
+}
+
+func mapCert(c models.Cert) CveCert { return CveCert{Title: c.Title, Link: c.Link} }
+
+func mapNvd(n models.Nvd) NvdRecord {
+	return NvdRecord{
+		CveID: n.CveID,
+		Descriptions: mapAll(n.Descriptions, func(d models.NvdDescription) CveDescription {
+			return CveDescription{Lang: d.Lang, Value: d.Value}
+		}),
+		Cvss2: mapAll(n.Cvss2, func(c models.NvdCvss2Extra) CveCvss2 {
+			return mapCvss2Extra(c.Source, c.Type, c.Cvss2, c.ExploitabilityScore, c.ImpactScore,
+				c.ObtainAllPrivilege, c.ObtainUserPrivilege, c.ObtainOtherPrivilege, c.UserInteractionRequired)
+		}),
+		Cvss3:  mapAll(n.Cvss3, func(c models.NvdCvss3) CveCvss3 { return mapCvss3(c.Source, c.Type, c.Cvss3) }),
+		Cvss40: mapAll(n.Cvss40, func(c models.NvdCvss40) CveCvss40 { return mapCvss40(c.Source, c.Type, c.Cvss40) }),
+		Cwes: mapAll(n.Cwes, func(c models.NvdCwe) CveCwe {
+			return CveCwe{Source: c.Source, Type: c.Type, CweID: c.CweID}
+		}),
+		Cpes: mapAll(n.Cpes, func(c models.NvdCpe) NvdCpe {
+			return NvdCpe{
+				CveCpe:  mapCpe(c.CpeBase),
+				EnvCpes: mapAll(c.EnvCpes, func(e models.NvdEnvCpe) CveCpe { return mapCpe(e.CpeBase) }),
+			}
+		}),
+		References:       mapAll(n.References, func(r models.NvdReference) CveReference { return mapReference(r.Reference) }),
+		Certs:            mapAll(n.Certs, func(c models.NvdCert) CveCert { return mapCert(c.Cert) }),
+		PublishedDate:    timeOrNil(n.PublishedDate),
+		LastModifiedDate: timeOrNil(n.LastModifiedDate),
+	}
+}

@@ -1,0 +1,133 @@
+package cve
+
+import "time"
+
+// The API's CVE types (ADR-003; design D8). Each feed's record keeps the
+// fields as that feed states them (BR-001); shapes several feeds share are
+// one type each. Names are unique across the API, because Huma names
+// schemas after the Go type. A list with no entries encodes as null (spike
+// S2 D2); a field with no value is omitted.
+
+// CveCvss2 is a CVSS v2 assessment.
+type CveCvss2 struct {
+	Source                  string   `json:"source,omitempty" doc:"Who made the assessment, where the feed says."`
+	Type                    string   `json:"type,omitempty" doc:"Primary or Secondary, where the feed says."`
+	VectorString            string   `json:"vectorString" doc:"CVSS v2 vector string."`
+	AccessVector            string   `json:"accessVector,omitempty"`
+	AccessComplexity        string   `json:"accessComplexity,omitempty"`
+	Authentication          string   `json:"authentication,omitempty"`
+	ConfidentialityImpact   string   `json:"confidentialityImpact,omitempty"`
+	IntegrityImpact         string   `json:"integrityImpact,omitempty"`
+	AvailabilityImpact      string   `json:"availabilityImpact,omitempty"`
+	BaseScore               float64  `json:"baseScore" doc:"CVSS v2 base score."`
+	Severity                string   `json:"severity,omitempty"`
+	ExploitabilityScore     *float64 `json:"exploitabilityScore,omitempty" doc:"Where the feed gives it."`
+	ImpactScore             *float64 `json:"impactScore,omitempty" doc:"Where the feed gives it."`
+	ObtainAllPrivilege      *bool    `json:"obtainAllPrivilege,omitempty" doc:"Where the feed gives it."`
+	ObtainUserPrivilege     *bool    `json:"obtainUserPrivilege,omitempty" doc:"Where the feed gives it."`
+	ObtainOtherPrivilege    *bool    `json:"obtainOtherPrivilege,omitempty" doc:"Where the feed gives it."`
+	UserInteractionRequired *bool    `json:"userInteractionRequired,omitempty" doc:"Where the feed gives it."`
+}
+
+// CveCvss3 is a CVSS v3.x assessment.
+type CveCvss3 struct {
+	Source                string  `json:"source,omitempty" doc:"Who made the assessment, where the feed says."`
+	Type                  string  `json:"type,omitempty" doc:"Primary or Secondary, where the feed says."`
+	VectorString          string  `json:"vectorString" doc:"CVSS v3.x vector string."`
+	AttackVector          string  `json:"attackVector,omitempty"`
+	AttackComplexity      string  `json:"attackComplexity,omitempty"`
+	PrivilegesRequired    string  `json:"privilegesRequired,omitempty"`
+	UserInteraction       string  `json:"userInteraction,omitempty"`
+	Scope                 string  `json:"scope,omitempty"`
+	ConfidentialityImpact string  `json:"confidentialityImpact,omitempty"`
+	IntegrityImpact       string  `json:"integrityImpact,omitempty"`
+	AvailabilityImpact    string  `json:"availabilityImpact,omitempty"`
+	BaseScore             float64 `json:"baseScore" doc:"CVSS v3.x base score."`
+	BaseSeverity          string  `json:"baseSeverity,omitempty"`
+	ExploitabilityScore   float64 `json:"exploitabilityScore"`
+	ImpactScore           float64 `json:"impactScore"`
+}
+
+// CveCvss40 is a CVSS v4.0 assessment.
+type CveCvss40 struct {
+	Source                string   `json:"source,omitempty" doc:"Who made the assessment, where the feed says."`
+	Type                  string   `json:"type,omitempty" doc:"Primary or Secondary, where the feed says."`
+	VectorString          string   `json:"vectorString" doc:"CVSS v4.0 vector string."`
+	BaseScore             float64  `json:"baseScore" doc:"CVSS v4.0 base score."`
+	BaseSeverity          string   `json:"baseSeverity,omitempty"`
+	ThreatScore           *float64 `json:"threatScore,omitempty"`
+	ThreatSeverity        *string  `json:"threatSeverity,omitempty"`
+	EnvironmentalScore    *float64 `json:"environmentalScore,omitempty"`
+	EnvironmentalSeverity *string  `json:"environmentalSeverity,omitempty"`
+}
+
+// CveCpe is a CPE the feed lists as affected, with any version range.
+type CveCpe struct {
+	URI                   string `json:"uri,omitempty" doc:"CPE 2.2 URI binding (cpe:/...)."`
+	FormattedString       string `json:"formattedString,omitempty" doc:"CPE 2.3 formatted string (cpe:2.3:...)."`
+	WellFormedName        string `json:"wellFormedName,omitempty" doc:"CPE well-formed name."`
+	Part                  string `json:"part,omitempty"`
+	Vendor                string `json:"vendor,omitempty"`
+	Product               string `json:"product,omitempty"`
+	Version               string `json:"version,omitempty"`
+	Update                string `json:"update,omitempty"`
+	Edition               string `json:"edition,omitempty"`
+	Language              string `json:"language,omitempty"`
+	SoftwareEdition       string `json:"softwareEdition,omitempty"`
+	TargetSw              string `json:"targetSw,omitempty"`
+	TargetHw              string `json:"targetHw,omitempty"`
+	Other                 string `json:"other,omitempty"`
+	VersionStartExcluding string `json:"versionStartExcluding,omitempty"`
+	VersionStartIncluding string `json:"versionStartIncluding,omitempty"`
+	VersionEndExcluding   string `json:"versionEndExcluding,omitempty"`
+	VersionEndIncluding   string `json:"versionEndIncluding,omitempty"`
+}
+
+// CveReference is a link the feed gives for the CVE.
+type CveReference struct {
+	Link   string `json:"link" doc:"The URL."`
+	Source string `json:"source,omitempty"`
+	Tags   string `json:"tags,omitempty" doc:"The feed's tags, as one string."`
+	Name   string `json:"name,omitempty"`
+}
+
+// CveCert is a CERT alert the feed links.
+type CveCert struct {
+	Title string `json:"title,omitempty"`
+	Link  string `json:"link" doc:"The URL."`
+}
+
+// CveDescription is a description in one language.
+type CveDescription struct {
+	Lang  string `json:"lang,omitempty" doc:"Language code, such as en."`
+	Value string `json:"value"`
+}
+
+// CveCwe is a weakness (CWE) the feed assigns.
+type CveCwe struct {
+	Source string `json:"source,omitempty" doc:"Who assigned it, where the feed says."`
+	Type   string `json:"type,omitempty" doc:"Primary or Secondary, where the feed says."`
+	CweID  string `json:"cweId" doc:"CWE ID, such as CWE-79."`
+}
+
+// NvdCpe is an NVD CPE match with its environmental CPEs, the
+// configurations it is vulnerable in.
+type NvdCpe struct {
+	CveCpe
+	EnvCpes []CveCpe `json:"envCpes" doc:"Environmental (not vulnerable) CPEs of the same configuration."`
+}
+
+// NvdRecord is one CVE record from the NVD feed.
+type NvdRecord struct {
+	CveID            string           `json:"cveId"`
+	Descriptions     []CveDescription `json:"descriptions"`
+	Cvss2            []CveCvss2       `json:"cvss2"`
+	Cvss3            []CveCvss3       `json:"cvss3"`
+	Cvss40           []CveCvss40      `json:"cvss40"`
+	Cwes             []CveCwe         `json:"cwes"`
+	Cpes             []NvdCpe         `json:"cpes"`
+	References       []CveReference   `json:"references"`
+	Certs            []CveCert        `json:"certs"`
+	PublishedDate    *time.Time       `json:"publishedDate,omitempty"`
+	LastModifiedDate *time.Time       `json:"lastModifiedDate,omitempty"`
+}
