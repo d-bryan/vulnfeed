@@ -63,6 +63,15 @@ Modules never import each other, and `internal/api` imports no module: `cmd/vuln
 | `GET /healthz`, `GET /readyz` | `health`, `ready` | meta | no |
 | `GET /openapi.yaml`, `GET /openapi-3.0.yaml` (and their `.json` forms) | served by Huma | none | no |
 
+**CVE operations** (`add-cve-module`; spec `cve-source`):
+- **IDs:** a CVE ID must match `^CVE-\d{4}-\d{4,}$`, in upper case, as the `getCve` path parameter and as each item of the batch's `cveIds`. Huma checks it before the handler runs and answers 422 problem+json.
+- **`getCve` answers:**
+  - 200 with a `CveDetail` when an enabled feed has the CVE;
+  - 404 when none does, including a CVE whose only records are in disabled feeds (BR-002), and a schema that no ingest has migrated yet (SQLSTATE `42P01`, read as an empty source);
+  - 503 while PostgreSQL cannot be reached;
+  - 500 for any other read error.
+- **`getCvesBatch`:** takes `{"cveIds": [...]}` with 1 to 50 IDs; 0, 51 or a null list is 422. It answers `{"cves": [...]}`: the known CVEs in the order their IDs were first given, unknown IDs left out, a repeated ID once.
+
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.
 - An explicit `OperationID` and `Tags` on every operation.
