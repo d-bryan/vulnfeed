@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
 
@@ -108,6 +109,11 @@ func (s *Store) get(ctx context.Context, drv cvedb.DB, id string) (CveDetail, bo
 		return CveDetail{}, false, err
 	}
 	d, err := drv.Get(id)
+	if isUndefinedTable(err) {
+		// No CVE feed has ever loaded, so upstream never migrated the cve
+		// schema: an empty source (design D5).
+		return CveDetail{}, false, nil
+	}
 	if err != nil {
 		return CveDetail{}, false, fmt.Errorf("read %s: %w", id, err)
 	}
@@ -146,6 +152,19 @@ func (s *Store) mask(d *models.CveDetail) {
 	if !s.feeds.JVN {
 		d.Jvns = nil
 	}
+}
+
+// undefinedTable is PostgreSQL's SQLSTATE for a missing relation.
+const undefinedTable = "42P01"
+
+// isUndefinedTable reports whether err comes from a missing table. Upstream
+// wraps gorm's error with xerrors %w, and gorm returns pgx's *PgError
+// unwrapped (TestNeverLoadedIsUnknown proves the chain at v0.16.2).
+// MigrateDB creates every cve table at once, so one missing table means
+// the schema was never migrated.
+func isUndefinedTable(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == undefinedTable
 }
 
 // hasRecords reports whether any feed has a record. Upstream's Get returns

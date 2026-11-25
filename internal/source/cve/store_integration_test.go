@@ -84,6 +84,24 @@ func TestServeReadsReadOnly(t *testing.T) {
 	}
 }
 
+// Spec cve-source, "CVE endpoints before the first load": scenario "Never
+// loaded" (design D5). The cve schema exists but upstream never migrated
+// it, so its tables are missing; Get answers unknown, not an error.
+func TestNeverLoadedIsUnknown(t *testing.T) {
+	pg := dbtest.Start(t)
+	if err := db.Prepare(context.Background(), pg.IngestDSN, dbtest.ServeRole); err != nil {
+		t.Fatal(err)
+	}
+	s := serveStore(t, pg)
+	_, found, err := s.Get(context.Background(), "CVE-2024-3400")
+	if err != nil || found {
+		t.Fatalf("Get on a never-loaded schema = found %v, err %v; want unknown, no error", found, err)
+	}
+	if tables := cveTables(t, pg); len(tables) != 0 {
+		t.Errorf("serve created tables in cve: %v", tables)
+	}
+}
+
 // Spec cve-source, "Serve reads CVE data without writing": scenario "Empty
 // schema".
 func TestServeEmptySchemaCreatesNothing(t *testing.T) {
