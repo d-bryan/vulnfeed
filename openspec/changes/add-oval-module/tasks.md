@@ -127,7 +127,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 9. Lookups by package and CVE (spec `oval-source` "OVAL definitions by package", "OVAL definitions by CVE"; design D7)
 
-- [ ] 9.1 Integration tests first, over fixture loads of `amazon/2023`, `debian/12` and `suse-enterprise-server/15`:
+- [x] 9.1 Integration tests first, over fixture loads of `amazon/2023`, `debian/12` and `suse-enterprise-server/15`:
   - `TestByPackageDedupAndOrder`: a definition with two matching package rows appears once; results in `definitionId` order;
   - `TestByPackageArch`: `aarch64` narrows Amazon's packages, and the parameter changes nothing for Debian;
   - `TestByPackageServicePack`: `15.7` reads the 15.7 root;

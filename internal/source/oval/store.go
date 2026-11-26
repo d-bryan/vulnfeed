@@ -1,6 +1,7 @@
 package oval
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	ovaldb "github.com/vulsio/goval-dictionary/db"
+	"github.com/vulsio/goval-dictionary/models"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
@@ -183,6 +185,71 @@ func (s *Store) readFailure(ctx context.Context, what string, err error) error {
 		return ErrUnavailable
 	}
 	return fmt.Errorf("read the %s: %w", what, err)
+}
+
+// ByPackage returns the definitions of family's release that affect the
+// package called name, each once, in definitionId order (spec oval-source,
+// "OVAL definitions by package"; design D7). arch narrows the packages for
+// amazon, oracle and fedora, as goval applies it; other families ignore it.
+// An unconfigured family or release is a NotConfiguredError, a never-loaded
+// schema an empty list.
+func (s *Store) ByPackage(ctx context.Context, family, release, name, arch string) ([]OvalDefinition, error) {
+	gfam, rel, err := s.resolve(family, release)
+	if err != nil {
+		return nil, err
+	}
+	var defs []models.Definition
+	if _, err := s.query(ctx, "definitions by package", func(d ovaldb.DB) (err error) {
+		defs, err = d.GetByPackName(gfam, rel, name, arch)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return definitions(defs), nil
+}
+
+// ByCve returns the definitions of family's release whose advisory names
+// cveID, each once, in definitionId order (spec oval-source, "OVAL
+// definitions by CVE"; design D7). arch is applied as for ByPackage.
+func (s *Store) ByCve(ctx context.Context, family, release, cveID, arch string) ([]OvalDefinition, error) {
+	gfam, rel, err := s.resolve(family, release)
+	if err != nil {
+		return nil, err
+	}
+	var defs []models.Definition
+	if _, err := s.query(ctx, "definitions by CVE", func(d ovaldb.DB) (err error) {
+		defs, err = d.GetByCveID(gfam, rel, cveID, arch)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return definitions(defs), nil
+}
+
+// definitions deduplicates goval's rows by the definition's row ID (its
+// joins repeat a definition once per matching package or CVE row for
+// non-SUSE families), orders them by definitionId, then row ID, in byte
+// order, and maps them (design D7). The result is never nil.
+func definitions(defs []models.Definition) []OvalDefinition {
+	seen := make(map[uint]bool, len(defs))
+	unique := defs[:0:0]
+	for _, d := range defs {
+		if !seen[d.ID] {
+			seen[d.ID] = true
+			unique = append(unique, d)
+		}
+	}
+	slices.SortFunc(unique, func(a, b models.Definition) int {
+		if c := strings.Compare(a.DefinitionID, b.DefinitionID); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
+	out := make([]OvalDefinition, len(unique))
+	for i := range unique {
+		out[i] = mapDefinition(&unique[i])
+	}
+	return out
 }
 
 // Close closes the driver and the pool if they were opened.
