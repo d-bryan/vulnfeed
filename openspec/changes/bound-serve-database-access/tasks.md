@@ -124,7 +124,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 9. Project guidance
 
-- [ ] 9.1 `CLAUDE.md` "Design invariants" gains: every upstream driver call in `serve` goes through `LazyDriver.Do` (8 per store), `serve`'s pgx pools are capped at 4, and `serve`'s ceiling of 44 stays under the role limit of 50 in `deploy/sql/roles.sql`. `CLAUDE.md` is not under `docs/`. Verify: `make hooks-test` passes and no file under `docs/` changed (`git diff --stat master -- docs/` is empty).
+- [x] 9.1 `CLAUDE.md` "Design invariants" gains: every upstream driver call in `serve` goes through `LazyDriver.Do` (8 per store), `serve`'s pgx pools are capped at 4, and `serve`'s ceiling of 44 stays under the role limit of 50 in `deploy/sql/roles.sql`. `CLAUDE.md` is not under `docs/`. Verify: `make hooks-test` passes and no file under `docs/` changed (`git diff --stat master -- docs/` is empty).
 
 ## 10. Final checks
 
