@@ -69,7 +69,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
   - the tests pass with `-race`;
   - `internal/db` still imports no `vulsio` or `gorm.io` package;
   - lint passes.
-- [ ] 5.2 Switch `cve` and `cpe` to `LazyDriver` and `LazyPool`.
+- [x] 5.2 Switch `cve` and `cpe` to `LazyDriver` and `LazyPool`.
   - Each `newStore` keeps its `open` parameter, so the `fakeOpener` tests stay.
   - Delete `driver`, `readPool`, `openCause`, `readFailure` and `cve`'s `classify`, plus the inline copies at `cve/store.go:123-129` and `cve/lists.go:139-141`.
 

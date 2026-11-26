@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vulsio/go-cve-dictionary/models"
 	gormschema "gorm.io/gorm/schema"
 
@@ -82,24 +81,6 @@ func (s *Store) enabled(feed string) bool {
 	return false
 }
 
-// readPool returns the pool for the narrow reads, opening it first if
-// needed. pgxpool connects lazily, so opening never fails on an
-// unreachable database; the first query does.
-func (s *Store) readPool(ctx context.Context) (*pgxpool.Pool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pool != nil {
-		return s.pool, nil
-	}
-	pool, err := pgxpool.New(ctx, s.dsn)
-	if err != nil {
-		// The DSN parsed when the store was built; this is not expected.
-		return nil, fmt.Errorf("open the cve read pool: %w", err)
-	}
-	s.pool = pool
-	return pool, nil
-}
-
 // enabledIDs returns, unsorted, the IDs of every CVE that an enabled feed
 // has: one SELECT DISTINCT per enabled feed, as the read-only role. A
 // never-migrated schema gives no IDs; an unreachable database gives
@@ -109,7 +90,7 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	pool, err := s.readPool(ctx)
+	pool, err := s.pool.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +112,7 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 			return nil, nil
 		}
 		if err != nil {
-			return nil, s.readFailure(ctx, c.feed+" CVE IDs", err)
+			return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, c.feed+" CVE IDs")
 		}
 		// Only CVE IDs count. Upstream keeps this rule for EUVD aliases
 		// alone; the other feeds' columns hold CVE IDs only.
@@ -146,17 +127,6 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 		out = append(out, id)
 	}
 	return out, nil
-}
-
-// readFailure classifies a failed narrow read as Get does: an unreachable
-// database is ErrUnavailable (503); anything else is a read error (500).
-// what names what was read, such as "nvd CVE IDs".
-func (s *Store) readFailure(ctx context.Context, what string, err error) error {
-	if db.IsUnreachable(err) {
-		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
-		return ErrUnavailable
-	}
-	return fmt.Errorf("read the %s: %w", what, err)
 }
 
 // ListIDs returns, in numeric order, the IDs of every CVE an enabled feed

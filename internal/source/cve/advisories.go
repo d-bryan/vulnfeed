@@ -10,6 +10,7 @@ import (
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // AdvisoryCves is one advisory of an advisory feed and the CVEs it covers:
@@ -63,13 +64,13 @@ func (s *Store) ListAdvisories(ctx context.Context, feed string) ([]AdvisoryCves
 		return nil, nil
 	}
 	v, err := s.lists.get(ctx, "advisories:"+feed, func(ctx context.Context) (any, int, error) {
-		drv, err := s.driver()
+		drv, err := s.drv.Get()
 		if err != nil {
 			return nil, 0, err
 		}
 		m, err := read(drv)
 		if err != nil {
-			return nil, 0, s.classify(ctx, fmt.Errorf("read the %s advisories: %w", feed, err))
+			return nil, 0, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, feed+" advisories")
 		}
 		list := advisoryList(m)
 		return list, len(list), nil

@@ -17,6 +17,7 @@ import (
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // fakeOpener fails the first fails calls, then returns drv.
@@ -47,11 +48,11 @@ func TestOpenRetries(t *testing.T) {
 	op := &fakeOpener{fails: 1, drv: drv, err: wrapLikeUpstream(errors.New("connect: connection refused"))}
 	s := newStore(secretDSN, defaultCPE, slog.New(slog.DiscardHandler), op.open)
 
-	if _, err := s.driver(); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.drv.Get(); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("first open: err = %v, want ErrUnavailable", err)
 	}
 	for range 3 {
-		got, err := s.driver()
+		got, err := s.drv.Get()
 		if err != nil || got != drv {
 			t.Fatalf("later open: %v, %v; want the driver", got, err)
 		}
@@ -67,7 +68,7 @@ func TestOpenCauseHidesDSN(t *testing.T) {
 	var logs bytes.Buffer
 	op := &fakeOpener{fails: 1, err: wrapLikeUpstream(errors.New("dial tcp 127.0.0.1:1: connect: connection refused"))}
 	s := newStore(secretDSN, defaultCPE, slog.New(slog.NewJSONHandler(&logs, nil)), op.open)
-	if _, err := s.driver(); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.drv.Get(); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
 	}
 	if strings.Contains(logs.String(), "s3cret") || !strings.Contains(logs.String(), "connection refused") {
@@ -92,7 +93,7 @@ func wrapLikeUpstream(cause error) error {
 // never-loaded schema.
 func TestReadUnreachableIsUnavailable(t *testing.T) {
 	refused := &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connect: connection refused")}
-	s := newStore(secretDSN, defaultCPE, slog.New(slog.DiscardHandler), (&fakeOpener{}).open)
+	logger := slog.New(slog.DiscardHandler)
 	for name, tc := range map[string]struct {
 		err         error
 		unavailable bool
@@ -107,9 +108,11 @@ func TestReadUnreachableIsUnavailable(t *testing.T) {
 		"syntax error 42601":       {&pgconn.PgError{Code: "42601"}, false},
 		"plain error":              {errors.New("boom"), false},
 	} {
-		err := s.readFailure(context.Background(), "pairs", tc.err)
+		// The classification every cpe read uses (lift-shared-module-code
+		// design D3), with this module's sentinel.
+		err := db.ReadFailure(context.Background(), logger, tc.err, ErrUnavailable, schema, "pairs")
 		if err == nil {
-			t.Errorf("%s: readFailure = nil", name)
+			t.Errorf("%s: ReadFailure = nil", name)
 			continue
 		}
 		if got := errors.Is(err, ErrUnavailable); got != tc.unavailable {
@@ -122,18 +125,21 @@ func TestReadUnreachableIsUnavailable(t *testing.T) {
 // unreachable database does not fail it, and it is kept until Close.
 func TestReadPoolLazy(t *testing.T) {
 	s := newStore(secretDSN, defaultCPE, slog.New(slog.DiscardHandler), (&fakeOpener{}).open)
-	p1, err := s.readPool(context.Background())
+	p1, err := s.pool.Get(context.Background())
 	if err != nil {
-		t.Fatalf("readPool on an unreachable database: %v, want a lazily connecting pool", err)
+		t.Fatalf("read pool on an unreachable database: %v, want a lazily connecting pool", err)
 	}
-	p2, err := s.readPool(context.Background())
+	p2, err := s.pool.Get(context.Background())
 	if err != nil || p1 != p2 {
-		t.Errorf("second readPool = %p, %v; want the same pool %p", p2, err, p1)
+		t.Errorf("second read pool = %p, %v; want the same pool %p", p2, err, p1)
 	}
 	s.Close()
-	if s.pool != nil {
-		t.Error("Close left the pool open")
+	// Close released the pool: the next use creates a new one.
+	p3, err := s.pool.Get(context.Background())
+	if err != nil || p3 == p1 {
+		t.Errorf("read pool after Close = %p, %v; want a new pool, not %p", p3, err, p1)
 	}
+	s.Close()
 }
 
 // Design D9: the masking snapshot lists the enabled feeds' fetch types.

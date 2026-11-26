@@ -133,7 +133,7 @@ func (l *lists) keep(at time.Time, key string, v any) {
 // read-only role. A missing table means no feed has loaded; an unreachable
 // database is ErrUnavailable (design D6, D9).
 func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
-	drv, err := s.driver()
+	drv, err := s.drv.Get()
 	if err != nil {
 		return time.Time{}, false, err
 	}
@@ -142,7 +142,7 @@ func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
 	case db.IsUndefinedTable(err):
 		return time.Time{}, false, nil
 	case err != nil:
-		return time.Time{}, false, s.readFailure(ctx, "cpe fetch metadata", err)
+		return time.Time{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cpe fetch metadata")
 	}
 	return meta.LastFetchedAt, true, nil
 }

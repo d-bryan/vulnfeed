@@ -3,7 +3,6 @@ package cve
 import (
 	"container/list"
 	"context"
-	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -128,7 +127,7 @@ func isCpeKey(key string) bool { return len(key) > 4 && key[:4] == "cpe:" }
 // read-only role. A missing table means no feed has loaded; an unreachable
 // database is ErrUnavailable (design D1, D7).
 func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
-	drv, err := s.driver()
+	drv, err := s.drv.Get()
 	if err != nil {
 		return time.Time{}, false, err
 	}
@@ -136,11 +135,8 @@ func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
 	switch {
 	case db.IsUndefinedTable(err):
 		return time.Time{}, false, nil
-	case db.IsUnreachable(err):
-		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
-		return time.Time{}, false, ErrUnavailable
 	case err != nil:
-		return time.Time{}, false, fmt.Errorf("read fetch_meta: %w", err)
+		return time.Time{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cve fetch metadata")
 	}
 	return meta.LastFetchedAt, true, nil
 }

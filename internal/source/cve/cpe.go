@@ -2,7 +2,6 @@ package cve
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -48,7 +47,7 @@ func (s *Store) cpeIDs(ctx context.Context, cpe string) ([]string, error) {
 // CPE"). An ID that no longer matches, because a load changed it since its
 // list was built, is left out.
 func (s *Store) CpeDetails(ctx context.Context, cpe string, ids []string) ([]CveDetail, error) {
-	drv, err := s.driver()
+	drv, err := s.drv.Get()
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +87,7 @@ func (s *Store) eachMatch(ctx context.Context, drv cvedb.DB, cpe string, ids []s
 				return nil
 			}
 			if err != nil {
-				return s.classify(gctx, fmt.Errorf("read %s: %w", id, err))
+				return db.ReadFailure(gctx, s.logger, err, ErrUnavailable, schema, id)
 			}
 			s.mask(d)
 			if err := filterByCpe(cpe, d); err != nil {
@@ -101,14 +100,4 @@ func (s *Store) eachMatch(ctx context.Context, drv cvedb.DB, cpe string, ids []s
 		})
 	}
 	return g.Wait()
-}
-
-// classify turns an unreachable database into ErrUnavailable (503), as
-// Get does, and leaves other errors as they are.
-func (s *Store) classify(ctx context.Context, err error) error {
-	if db.IsUnreachable(err) && !errors.Is(err, ErrUnavailable) {
-		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
-		return ErrUnavailable
-	}
-	return err
 }

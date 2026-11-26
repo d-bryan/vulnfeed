@@ -105,7 +105,7 @@ func query[T any](ctx context.Context, s *Store, what, q string, scan pgx.RowToF
 	if len(types) == 0 {
 		return nil, nil
 	}
-	pool, err := s.readPool(ctx)
+	pool, err := s.pool.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func query[T any](ctx context.Context, s *Store, what, q string, scan pgx.RowToF
 		return nil, nil
 	}
 	if err != nil {
-		return nil, s.readFailure(ctx, what, err)
+		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, what)
 	}
 	return out, nil
 }

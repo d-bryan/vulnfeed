@@ -129,7 +129,7 @@ func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowK
 	if err != nil {
 		return err
 	}
-	pool, err := s.readPool(ctx)
+	pool, err := s.pool.Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -154,7 +154,7 @@ func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowK
 			return nil
 		}
 		if err != nil {
-			return s.readFailure(ctx, t.feed+" CPE rows", err)
+			return db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, t.feed+" CPE rows")
 		}
 	}
 	return nil
