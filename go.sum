@@ -120,8 +120,8 @@ github.com/klauspost/compress v1.20.4 h1:dD0v/bvxtjCBqQu6sx1TNWkalEY5lNTIe+HY9w8
 github.com/klauspost/compress v1.20.4/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/knqyf263/go-cpe v0.0.0-20201213041631-54f6ab28673f h1:vZP1dTKPOR7zSAbgqNbnTnYX77+gj3eu0QK+UmANZqE=
 github.com/knqyf263/go-cpe v0.0.0-20201213041631-54f6ab28673f/go.mod h1:4cVhzV/TndScEg4xMtSo3TTz3cMFhEAvhAA4igAyXZY=
-github.com/knqyf263/go-rpm-version v0.0.0-20170716094938-74609b86c936 h1:HDjRqotkViMNcGMGicb7cgxklx8OwnjtCBmyWEqrRvM=
-github.com/knqyf263/go-rpm-version v0.0.0-20170716094938-74609b86c936/go.mod h1:i4sF0l1fFnY1aiw08QQSwVAFxHEm311Me3WsU/X7nL0=
+github.com/knqyf263/go-rpm-version v0.0.0-20220614171824-631e686d1075 h1:aC6MEAs3PE3lWD7lqrJfDxHd6hcced9R4JTZu85cJwU=
+github.com/knqyf263/go-rpm-version v0.0.0-20220614171824-631e686d1075/go.mod h1:i4sF0l1fFnY1aiw08QQSwVAFxHEm311Me3WsU/X7nL0=
 github.com/kr/pretty v0.3.1 h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=
 github.com/kr/pretty v0.3.1/go.mod h1:hoEshYVHaxMs3cyo3Yncou5ZscifuDolrwPKZanG3xk=
 github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
@@ -224,6 +224,8 @@ github.com/vulsio/go-cpe-dictionary v0.10.0 h1:KPRvSe+AjR/g5+Fz4esm5jRfvDhvSUKXl
 github.com/vulsio/go-cpe-dictionary v0.10.0/go.mod h1:J1vJX0WJAT6A2jJsVcf6CCVlS6lrofPKkjqkCzxjjgo=
 github.com/vulsio/go-cve-dictionary v0.16.2 h1:1sWXzHBXV55PoOYKiWxqtR9OHq8vfNf3kg1XeNeT7Mw=
 github.com/vulsio/go-cve-dictionary v0.16.2/go.mod h1:cD+HMRAavPw395gGBIa+TOkhOPGRYXkuw94Y31wetRk=
+github.com/vulsio/goval-dictionary v0.15.3 h1:ts9A+4fKpabGQAJCRXP/T0TEPZwC+jXD7DfTOgBIN14=
+github.com/vulsio/goval-dictionary v0.15.3/go.mod h1:bP3FfVZzn5HkuVt4Ilbn+WhhnFWggu7Clgx6noz9TFQ=
 github.com/vulsio/windows-vuln-feed v0.0.0-20261125090156-eaf98924d2a7 h1:QnysABHNGsTwbIMp3cIVmPrIjq+XwGVcj/ZR38Qwc8c=
 github.com/vulsio/windows-vuln-feed v0.0.0-20261125090156-eaf98924d2a7/go.mod h1:IxJnOXAVHlmkZDzv6ikf/Ud7yG6j+qLf9DlsHYfMvNc=
 github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=

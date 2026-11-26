@@ -14,7 +14,7 @@ Every task is one commit whose message starts with `add-oval-module:`. Within ea
 
 ## 1. Upstream dependency and version (design D2)
 
-- [ ] 1.1 Test first: in `internal/source/oval`, `TestUpstreamVersion` asserts the version read from build info equals the `github.com/vulsio/goval-dictionary` requirement in `go.mod` (`v0.15.3`, CON-003), and `TestUpstreamVersionUnknown` asserts `unknown` without the entry. Add the dependency (`go get github.com/vulsio/goval-dictionary@v0.15.3`, then `go mod tidy`) and `version.go`. Verify:
+- [x] 1.1 Test first: in `internal/source/oval`, `TestUpstreamVersion` asserts the version read from build info equals the `github.com/vulsio/goval-dictionary` requirement in `go.mod` (`v0.15.3`, CON-003), and `TestUpstreamVersionUnknown` asserts `unknown` without the entry. Add the dependency (`go get github.com/vulsio/goval-dictionary@v0.15.3`, then `go mod tidy`) and `version.go`. Verify:
   - the tests pass;
   - `go list -m github.com/vulsio/goval-dictionary gorm.io/gorm gorm.io/driver/postgres` prints v0.15.3, v1.25.7 and v1.5.7. Record any other version minimum version selection raises in the commit message;
   - lint passes, so depguard and `internal/archtest` (TEST-010) accept the package.

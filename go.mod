@@ -16,6 +16,7 @@ require (
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
 	github.com/vulsio/go-cpe-dictionary v0.10.0
 	github.com/vulsio/go-cve-dictionary v0.16.2
+	github.com/vulsio/goval-dictionary v0.15.3
 	github.com/vulsio/windows-vuln-feed v0.0.0-20261125090156-eaf98924d2a7
 	golang.org/x/sync v0.25.0
 	gorm.io/gorm v1.25.7
@@ -67,7 +68,7 @@ require (
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/klauspost/compress v1.20.4 // indirect
-	github.com/knqyf263/go-rpm-version v0.0.0-20170716094938-74609b86c936 // indirect
+	github.com/knqyf263/go-rpm-version v0.0.0-20220614171824-631e686d1075 // indirect
 	github.com/lufia/plan9stats v0.0.0-20260330125221-c963978e514e // indirect
 	github.com/magiconair/properties v1.18.12 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
