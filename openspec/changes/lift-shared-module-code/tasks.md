@@ -55,7 +55,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 5. Lazy handles and the 503 classification in `internal/db` (design D3)
 
-- [ ] 5.1 Add the lazy handles and the classification, test first, in `internal/db`.
+- [x] 5.1 Add the lazy handles and the classification, test first, in `internal/db`.
   - **`LazyDriver[D]`:**
     - one open for concurrent callers;
     - a failed open logs the `OpenCause` without the DSN and returns the sentinel;
