@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"io"
@@ -28,8 +29,12 @@ func IsUndefinedTable(err error) bool {
 // a connection that ended mid-read, or a server that is shutting down or
 // refusing connections (SQLSTATE class 08, and 57P01 to 57P03). Shared by
 // every source module (add-msrc-module design D9).
+//
+// A context that was cancelled or ran out is never "unreachable", although
+// context.DeadlineExceeded implements net.Error: it ended on the caller's
+// side (bound-serve-database-access D6, CR-033).
 func IsUnreachable(err error) bool {
-	if err == nil {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
 	var connErr *pgconn.ConnectError

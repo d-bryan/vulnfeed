@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql/driver"
 	"errors"
 	"fmt"
@@ -28,6 +29,12 @@ func TestIsUnreachable(t *testing.T) {
 		"syntax error 42601":       {&pgconn.PgError{Code: "42601"}, false},
 		"undefined table 42P01":    {&pgconn.PgError{Code: "42P01"}, false},
 		"plain error":              {errors.New("boom"), false},
+		// CR-033: DeadlineExceeded implements net.Error, but a context that
+		// ended is the caller's doing, not an unreachable database.
+		"context canceled":         {context.Canceled, false},
+		"context deadline":         {context.DeadlineExceeded, false},
+		"wrapped context canceled": {fmt.Errorf("query: %w", context.Canceled), false},
+		"wrapped context deadline": {fmt.Errorf("query: %w", context.DeadlineExceeded), false},
 	} {
 		if got := IsUnreachable(tc.err); got != tc.want {
 			t.Errorf("%s: IsUnreachable = %v, want %v", name, got, tc.want)

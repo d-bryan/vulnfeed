@@ -12,7 +12,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 2. Error classification (design D6; specs: each source's "answer 503 while the database is overloaded" and "A cancelled … request is not a read failure")
 
-- [ ] 2.1 `internal/db/pgerr.go`: context errors are never "unreachable" (CR-033).
+- [x] 2.1 `internal/db/pgerr.go`: context errors are never "unreachable" (CR-033).
   - **Test first:** `TestIsUnreachable` gains `context.Canceled`, `context.DeadlineExceeded`, and both wrapped with `%w`, each false; the existing cases stay true.
   - **Code:** return false for both context errors before the `net.Error` branch.
   - **Verify:** `go test ./internal/db/ -run TestIsUnreachable` passes.
