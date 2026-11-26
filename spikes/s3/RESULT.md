@@ -111,6 +111,14 @@ The roadmap's phase 2 rollback is "drop the failing release from config; record 
 
 Recommended default: **option 2**. The diagnostic proves it works, Modular is not coming back, and option 1 drops a whole configured distro stream. Option 1 is the cheaper choice if the owner would rather keep ported code to command glue only.
 
+**Owner decision D1 (2026-11-26): option 2.** `add-oval-module` ports the non-modular half of goval v0.15.3 `fetcher/fedora` (the shape of `fedora_diag.go`, Apache 2.0 attribution) as the Fedora glue, and Fedora 45 and 44 stay in the default `sources.oval`. It brings with it:
+
+- an ADR-001 amendment note: the `oval` module copies one upstream fetcher as well as command glue. This is a note on the accepted ADR, not a superseding ADR; the change's planning words it for the owner's sign-off;
+- a TEST-009 golden test for the ported fetcher (sample `repomd.xml` and `updateinfo` files, with a bugzilla lookup stubbed);
+- a bump check: on every goval bump, compare upstream's `fetcher/fedora` with the port, as for every linknamed helper and narrow read.
+
+OOS-005 does not change. The `sync-docs` follow-up of `add-oval-module` records TEST-003 and A-003 with the Fedora half met by the ported fetcher.
+
 ### Findings for `add-oval-module` planning (not S3's verdict)
 
 - **SUSE release names are per service pack.** One SLES file yields one root per service pack: 15, 15.1 to 15.7 and 12, 12.1 to 12.5, because `models/suse` takes the OS version from each criterion. goval's reads normalise SUSE releases to `major.minor`, so a lookup under the configured name "15" returns only the GA root: 10,214 of 171,653 definitions. FR-007 says "an unconfigured release returns 404". The module must decide whether "15" in config means the SP releases (15.7 and the others) are servable releases, and how `/v1/sources` and the API name them. That is a design decision for the change, with CON-005 and FR-007 in view.
