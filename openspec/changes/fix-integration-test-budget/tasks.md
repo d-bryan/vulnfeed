@@ -57,7 +57,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest`. L
   - `podman ps` shows no PostgreSQL test container left from the run.
 
   Record the per-package times in the archive summary, for the `09-VALIDATION-PLAN.md` note.
-- [ ] 5.2 Final checks, verified by each command exiting 0:
+- [x] 5.2 Final checks, verified by each command exiting 0:
   - `make check` (lint, unit tests, hooks-test, no `api/` diff);
   - `go tool -modfile=tools/go.mod golangci-lint run`;
   - `openspec validate fix-integration-test-budget --strict`.
