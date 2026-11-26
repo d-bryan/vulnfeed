@@ -3,6 +3,7 @@ package oval
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	ovaldb "github.com/vulsio/goval-dictionary/db"
 	"github.com/vulsio/goval-dictionary/models"
+	"gorm.io/gorm"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
@@ -41,9 +43,11 @@ type Store struct {
 	logger *slog.Logger
 	open   func(dsn string) (ovaldb.DB, error)
 
-	mu   sync.Mutex
-	drv  ovaldb.DB
-	pool *pgxpool.Pool // the narrow Debian read, opened on first use
+	mu    sync.Mutex
+	drv   ovaldb.DB
+	pool  *pgxpool.Pool // our own reads (Debian's advisories, package pages), opened on first use
+	sqlDB *sql.DB       // database/sql over pool, for GORM (pages.go)
+	gorm  *gorm.DB      // a page's definitions, with goval's models (pages.go)
 
 	advisories *advisoryCache // the sorted lists listOvalAdvisories pages (lists.go)
 }
@@ -191,30 +195,12 @@ func (s *Store) readFailure(ctx context.Context, what string, err error) error {
 	return fmt.Errorf("read the %s: %w", what, err)
 }
 
-// ByPackage returns the definitions of family's release that affect the
-// package called name, each once, in definitionId order (spec oval-source,
-// "OVAL definitions by package"; design D7). arch narrows the packages for
-// amazon, oracle and fedora, as goval applies it; other families ignore it.
-// An unconfigured family or release is a NotConfiguredError, a never-loaded
-// schema an empty list.
-func (s *Store) ByPackage(ctx context.Context, family, release, name, arch string) ([]OvalDefinition, error) {
-	gfam, rel, err := s.resolve(family, release)
-	if err != nil {
-		return nil, err
-	}
-	var defs []models.Definition
-	if _, err := s.query(ctx, "definitions by package", func(d ovaldb.DB) (err error) {
-		defs, err = d.GetByPackName(gfam, rel, name, arch)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	return definitions(defs), nil
-}
-
 // ByCve returns the definitions of family's release whose advisory names
 // cveID, each once, in definitionId order (spec oval-source, "OVAL
-// definitions by CVE"; design D7). arch is applied as for ByPackage.
+// definitions by CVE"; design D7). arch narrows the packages for amazon,
+// oracle and fedora, as goval applies it; other families ignore it. An
+// unconfigured family or release is a NotConfiguredError, a never-loaded
+// schema an empty list. Package lookups are paged (PackagePage, pages.go).
 func (s *Store) ByCve(ctx context.Context, family, release, cveID, arch string) ([]OvalDefinition, error) {
 	gfam, rel, err := s.resolve(family, release)
 	if err != nil {
@@ -233,7 +219,8 @@ func (s *Store) ByCve(ctx context.Context, family, release, cveID, arch string) 
 // definitions deduplicates goval's rows by the definition's row ID (its
 // joins repeat a definition once per matching package or CVE row for
 // non-SUSE families), orders them by definitionId, then row ID, in byte
-// order, and maps them (design D7). The result is never nil.
+// order, and maps them (design D7). The result is never nil. It is also the
+// unpaged answer TestPackagePagesMatchUpstream compares pages with.
 func definitions(defs []models.Definition) []OvalDefinition {
 	seen := make(map[uint]bool, len(defs))
 	unique := defs[:0:0]
@@ -256,7 +243,7 @@ func definitions(defs []models.Definition) []OvalDefinition {
 	return out
 }
 
-// Close closes the driver and the pool if they were opened.
+// Close closes the driver, GORM's handle and the pool if they were opened.
 func (s *Store) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -266,6 +253,7 @@ func (s *Store) Close() {
 		}
 		s.drv = nil
 	}
+	s.closeGorm()
 	if s.pool != nil {
 		s.pool.Close()
 		s.pool = nil

@@ -14,8 +14,9 @@ import (
 
 // Reader is what the OVAL operations read through: *Store in serve.
 type Reader interface {
-	// ByPackage returns the definitions of a release affecting a package.
-	ByPackage(ctx context.Context, family, release, name, arch string) ([]OvalDefinition, error)
+	// PackagePage returns one page of the definitions of a release affecting
+	// a package (design D16).
+	PackagePage(ctx context.Context, family, release, name, arch, cursor string, limit int) (api.Page[OvalDefinition], error)
 	// ByCve returns the definitions of a release naming a CVE.
 	ByCve(ctx context.Context, family, release, cveID, arch string) ([]OvalDefinition, error)
 	// Advisories returns a release's advisories, sorted for paging.
@@ -33,6 +34,11 @@ type listOvalByPackageInput struct {
 	Release string `path:"release" example:"12" doc:"A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404."`
 	Name    string `path:"name" minLength:"1" maxLength:"256" example:"openssl" doc:"The package name, matched exactly."`
 	Arch    string `query:"arch" example:"x86_64" doc:"Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it."`
+	api.ObjectPageQuery
+}
+
+type listOvalByPackageOutput struct {
+	Body api.Page[OvalDefinition]
 }
 
 type listOvalByCveInput struct {
@@ -77,20 +83,21 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Method:      http.MethodGet,
 			Path:        "/v1/oval/{family}/{release}/packages/{name}",
 			Summary:     "List the OVAL definitions affecting a package",
-			Description: "Returns every definition of the release with an affected package named exactly " +
-				"name, each once, ordered by definitionId in byte order. Not paged. Before the release " +
-				"has loaded, definitions is empty. Version comparison is left to the client.",
+			Description: "Pages the definitions of the release with an affected package named exactly " +
+				"name, each once, by definitionId in byte order. Follow nextCursor until it is absent " +
+				"to list them all. Before the release has loaded, the page is empty. Version " +
+				"comparison is left to the client.",
 			Tags:   []string{"oval"},
 			Errors: errs,
-		}, func(ctx context.Context, in *listOvalByPackageInput) (*listOvalDefinitionsOutput, error) {
+		}, func(ctx context.Context, in *listOvalByPackageInput) (*listOvalByPackageOutput, error) {
 			if r == nil {
 				return nil, unavailable()
 			}
-			defs, err := r.ByPackage(ctx, in.Family, in.Release, in.Name, in.Arch)
+			page, err := r.PackagePage(ctx, in.Family, in.Release, in.Name, in.Arch, in.Cursor, in.Limit)
 			if err != nil {
 				return nil, readError(ctx, logger, err)
 			}
-			return &listOvalDefinitionsOutput{Body: OvalDefinitions{Definitions: defs}}, nil
+			return &listOvalByPackageOutput{Body: page}, nil
 		})
 
 		huma.Register(a, huma.Operation{
@@ -148,12 +155,16 @@ func unavailable() error {
 	return huma.Error503ServiceUnavailable(ErrUnavailable.Error())
 }
 
-// readError maps a read failure: a NotConfiguredError to 404 naming what is
+// readError maps a read failure: an API error (a cursor this operation did
+// not return is a 422) as it is, a NotConfiguredError to 404 naming what is
 // configured, ErrUnavailable to 503, anything else to a 500 whose body hides
 // the cause, which is logged instead.
 func readError(ctx context.Context, logger *slog.Logger, err error) error {
 	var nc *NotConfiguredError
+	var se huma.StatusError
 	switch {
+	case errors.As(err, &se):
+		return err
 	case errors.As(err, &nc):
 		return huma.Error404NotFound(nc.Error())
 	case errors.Is(err, ErrUnavailable):

@@ -116,6 +116,14 @@ func everyRead(t *testing.T, s *Store) (loaded int, err error) {
 	if ok {
 		loaded++
 	}
+	// The paged package read, through the read-only pool and GORM (design D16).
+	page, perr := s.PackagePage(ctx, "debian", "12", "libxml-parser-perl", "", "", 1)
+	if perr != nil && err == nil {
+		err = perr
+	}
+	if len(page.Items) > 0 {
+		loaded++
+	}
 	return loaded, err
 }
 

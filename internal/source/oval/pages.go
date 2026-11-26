@@ -1,0 +1,253 @@
+package oval
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	ovalconfig "github.com/vulsio/goval-dictionary/config"
+	"github.com/vulsio/goval-dictionary/models"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
+
+	"github.com/d-bryan/vulnfeed/internal/api"
+)
+
+// listOvalByPackage's pages (design D16, owner decision O9). goval's
+// GetByPackName preloads every matching definition at once (215.6 MB for
+// SLES 15.7's largest package, measurements.md), so the store reads in two
+// steps, as the read-only role: the matching definitions' IDs, then one
+// page's definitions with goval's models and preloads.
+// TestPackagePagesMatchUpstream holds every page walk to GetByPackName.
+
+// defKey is one matching definition: its row ID and definitionId, the page
+// order's key, unique within a root.
+type defKey struct {
+	rowID        uint
+	definitionID string
+}
+
+// defKeyOrder pages matching definitions by definitionId in byte order; a
+// cursor key is a definitionId.
+var defKeyOrder = api.Order[defKey]{
+	Key:     func(k defKey) string { return k.definitionID },
+	Compare: strings.Compare,
+	Valid:   func(key string) bool { return key != "" },
+}
+
+// archFamilies are the families whose package rows carry an arch, which
+// goval's reads filter on when one is given (db/rdb.go GetByPackName).
+var archFamilies = []string{ovalconfig.Amazon, ovalconfig.Oracle, ovalconfig.Fedora}
+
+// PackagePage returns one page of the definitions of family's release that
+// affect the package called name, by definitionId (spec oval-source, "OVAL
+// definitions by package"). cursor and limit are the page query; a cursor
+// this operation did not return is a 422. An unconfigured family or release
+// is a NotConfiguredError, a never-loaded schema an empty page.
+func (s *Store) PackagePage(ctx context.Context, family, release, name, arch, cursor string, limit int) (api.Page[OvalDefinition], error) {
+	gfam, rel, err := s.resolve(family, release)
+	if err != nil {
+		return api.Page[OvalDefinition]{}, err
+	}
+	rel = normalizeRelease(gfam, rel)
+	if !slices.Contains(archFamilies, gfam) {
+		arch = ""
+	}
+	keys, err := s.matchingDefinitions(ctx, gfam, rel, name, arch)
+	if err != nil {
+		return api.Page[OvalDefinition]{}, err
+	}
+	page, err := api.Paginate(keys, defKeyOrder, cursor, limit)
+	if err != nil {
+		return api.Page[OvalDefinition]{}, err
+	}
+	defs, err := s.loadDefinitions(ctx, gfam, rel, arch, page.Items)
+	if err != nil {
+		return api.Page[OvalDefinition]{}, err
+	}
+	return api.Page[OvalDefinition]{Items: defs, NextCursor: page.NextCursor}, nil
+}
+
+// matchingDefinitions returns, sorted by definitionId, the definitions of
+// the gfam/rel root with a package called name (and arch, when given), as
+// GetByPackName joins them. A never-loaded schema gives none.
+func (s *Store) matchingDefinitions(ctx context.Context, gfam, rel, name, arch string) ([]defKey, error) {
+	n, err := tableNames()
+	if err != nil {
+		return nil, err
+	}
+	pool, err := s.readPool(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id := func(table, column string) string { return pgx.Identifier{table, column}.Sanitize() }
+	q := fmt.Sprintf(`SELECT DISTINCT %s, %s
+		FROM %s
+		JOIN %s ON %s = %s
+		JOIN %s ON %s = %s
+		WHERE %s = $1 AND %s = $2 AND %s = $3`,
+		id(n.definitions, n.definitionRowID), id(n.definitions, n.defID),
+		pgx.Identifier{n.definitions}.Sanitize(),
+		pgx.Identifier{n.roots}.Sanitize(), id(n.roots, n.rootID), id(n.definitions, n.definitionRoot),
+		pgx.Identifier{n.packages}.Sanitize(), id(n.packages, n.packageDefinition), id(n.definitions, n.definitionRowID),
+		id(n.roots, n.family), id(n.roots, n.osVersion), id(n.packages, n.packageName))
+	args := []any{gfam, rel, name}
+	if arch != "" {
+		q += fmt.Sprintf(" AND %s = $4", id(n.packages, n.packageArch))
+		args = append(args, arch)
+	}
+	rows, err := pool.Query(ctx, q, args...)
+	if err != nil {
+		if neverLoaded(err) {
+			return nil, nil
+		}
+		return nil, s.readFailure(ctx, "definition IDs by package", err)
+	}
+	keys, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (defKey, error) {
+		var k defKey
+		var rowID int64
+		err := r.Scan(&rowID, &k.definitionID)
+		k.rowID = uint(rowID) //nolint:gosec // G115: a serial row ID, never negative
+		return k, err
+	})
+	if err != nil {
+		if neverLoaded(err) {
+			return nil, nil
+		}
+		return nil, s.readFailure(ctx, "definition IDs by package", err)
+	}
+	slices.SortFunc(keys, func(a, b defKey) int { return strings.Compare(a.definitionID, b.definitionID) })
+	return keys, nil
+}
+
+// loadDefinitions loads the definitions of keys, with the preloads goval's
+// GetByPackName uses for gfam, and maps them in keys' order. Red Hat's
+// packages go through filterByRedHatMajor, as there.
+func (s *Store) loadDefinitions(ctx context.Context, gfam, rel, arch string, keys []defKey) ([]OvalDefinition, error) {
+	if len(keys) == 0 {
+		return []OvalDefinition{}, nil
+	}
+	gdb, err := s.gormDB(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := gdb.WithContext(ctx).
+		Preload("Advisory").
+		Preload("Advisory.Cves").
+		Preload("Advisory.Bugzillas").
+		Preload("Advisory.AffectedResolution").
+		Preload("Advisory.AffectedResolution.Components").
+		Preload("Advisory.AffectedCPEList").
+		Preload("References")
+	switch {
+	case gfam == ovalconfig.Debian:
+		q = q.Preload("Debian").Preload("AffectedPacks")
+	case arch != "":
+		q = q.Preload("AffectedPacks", "arch = ?", arch)
+	default:
+		q = q.Preload("AffectedPacks")
+	}
+	ids := make([]uint, len(keys))
+	for i, k := range keys {
+		ids[i] = k.rowID
+	}
+	var defs []models.Definition
+	if err := q.Where("id IN ?", ids).Find(&defs).Error; err != nil {
+		if neverLoaded(err) {
+			return []OvalDefinition{}, nil
+		}
+		return nil, s.readFailure(ctx, "definitions by package", err)
+	}
+	byID := make(map[uint]*models.Definition, len(defs))
+	for i := range defs {
+		if gfam == ovalconfig.RedHat {
+			defs[i].AffectedPacks = filterByRedHatMajor(defs[i].AffectedPacks, major(rel))
+		}
+		byID[defs[i].ID] = &defs[i]
+	}
+	out := make([]OvalDefinition, 0, len(keys))
+	for _, k := range keys {
+		if d, ok := byID[k.rowID]; ok { // a definition replaced between the reads is left out
+			out = append(out, mapDefinition(d))
+		}
+	}
+	return out, nil
+}
+
+// gormDB returns GORM over the read pool, opening it first if needed. It
+// does not ping; an unreachable database shows on the first query.
+func (s *Store) gormDB(ctx context.Context) (*gorm.DB, error) {
+	pool, err := s.readPool(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gorm != nil {
+		return s.gorm, nil
+	}
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	gdb, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{
+		Logger:               gormlogger.Discard,
+		DisableAutomaticPing: true,
+	})
+	if err != nil {
+		_ = sqlDB.Close()
+		return nil, fmt.Errorf("open GORM over the oval read pool: %w", err)
+	}
+	s.sqlDB, s.gorm = sqlDB, gdb
+	return gdb, nil
+}
+
+// closeGorm closes the database/sql handle GORM reads through; the pool
+// itself is closed by Close. Callers hold s.mu.
+func (s *Store) closeGorm() {
+	if s.sqlDB != nil {
+		_ = s.sqlDB.Close()
+		s.sqlDB, s.gorm = nil, nil
+	}
+}
+
+// normalizeRelease reduces rel as goval's formatFamilyAndOSVer does before
+// every read (db/db.go at v0.15.3), for our families: the major version for
+// debian, redhat, oracle and fedora; Amazon's 2023, 2022, 2 or 1; anything
+// else as it is (majorDotMinor keeps a release of one or two parts).
+// TestReleaseRulesMatchUpstream holds it to upstream.
+func normalizeRelease(gfam, rel string) string {
+	switch gfam {
+	case ovalconfig.Debian, ovalconfig.RedHat, ovalconfig.Oracle, ovalconfig.Fedora:
+		return major(rel)
+	case ovalconfig.Amazon:
+		switch strings.Fields(rel)[0] {
+		case "2023":
+			return "2023"
+		case "2022":
+			return "2022"
+		case "2":
+			return "2"
+		}
+		return "1"
+	}
+	return rel
+}
+
+// major is goval's major (db/db.go).
+func major(osVer string) string {
+	return strings.Split(osVer, ".")[0]
+}
+
+// filterByRedHatMajor is goval's (db/db.go at v0.15.3): a Red Hat
+// definition keeps its unfixed packages and those built for majorVer.
+func filterByRedHatMajor(packs []models.Package, majorVer string) (filtered []models.Package) {
+	for _, p := range packs {
+		if p.NotFixedYet ||
+			strings.Contains(p.Version, ".el"+majorVer) || strings.Contains(p.Version, ".module+el"+majorVer) {
+			filtered = append(filtered, p)
+		}
+	}
+	return
+}

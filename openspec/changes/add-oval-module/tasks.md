@@ -195,7 +195,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
   Check the four gates. If any fails, stop for the owner with the figures and options. Verify the file holds every figure and the gate verdicts.
 
   Two gates failed; the owner chose O9 (page `listOvalByPackage`) and O10 (gate the advisory caches on their live data), raised at apply (design D13, D16).
-- [ ] 13.2 Page `listOvalByPackage` (O9, design D16). Tests first:
+- [x] 13.2 Page `listOvalByPackage` (O9, design D16). Tests first:
   - `TestReleaseRulesMatchUpstream`: hashes goval's `formatFamilyAndOSVer`, `major`, `majorDotMinor`, `getAmazonLinuxVer` and `filterByRedHatMajor` (`db/db.go`), as 5.2 does;
   - `TestNormalizeRelease`: our release normalisation for each family;
   - integration `TestPackagePagesMatchUpstream`: over fixture loads of every family, walking every page at `limit=1` and at the default gives exactly `definitions(GetByPackName(...))`, with and without `arch`, including SLES service packs; a never-loaded schema gives an empty page;

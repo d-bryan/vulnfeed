@@ -49,7 +49,7 @@ func TestByPackageDedupAndOrder(t *testing.T) {
 	if raw < 2 {
 		t.Fatalf("goval returned the kernel definition %d times; the fixture no longer shows the repeat", raw)
 	}
-	kernel, err := s.ByPackage(ctx, "amazon", "2023", "kernel", "")
+	kernel, err := allPages(t, s, "amazon", "2023", "kernel", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestByPackageDedupAndOrder(t *testing.T) {
 		t.Errorf("amazon/2023 kernel = %v, want def-ALAS2023-2026-1710 once", ids)
 	}
 
-	perl, err := s.ByPackage(ctx, "debian", "12", "libxml-parser-perl", "")
+	perl, err := allPages(t, s, "debian", "12", "libxml-parser-perl", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,9 +70,8 @@ func TestByPackageDedupAndOrder(t *testing.T) {
 // aarch64 narrows Amazon's packages; for Debian, arch changes nothing.
 func TestByPackageArch(t *testing.T) {
 	s := lookupStore(t)
-	ctx := context.Background()
 
-	kernel, err := s.ByPackage(ctx, "amazon", "2023", "kernel", "aarch64")
+	kernel, err := allPages(t, s, "amazon", "2023", "kernel", "aarch64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +83,7 @@ func TestByPackageArch(t *testing.T) {
 			t.Errorf("package %s arch %s, want aarch64 only", p.Name, p.Arch)
 		}
 	}
-	all, err := s.ByPackage(ctx, "amazon", "2023", "kernel", "")
+	all, err := allPages(t, s, "amazon", "2023", "kernel", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,11 +91,11 @@ func TestByPackageArch(t *testing.T) {
 		t.Errorf("without arch %d packages, with aarch64 %d; want more without", len(all[0].AffectedPackages), len(kernel[0].AffectedPackages))
 	}
 
-	plain, err := s.ByPackage(ctx, "debian", "12", "libxml-parser-perl", "")
+	plain, err := allPages(t, s, "debian", "12", "libxml-parser-perl", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	withArch, err := s.ByPackage(ctx, "debian", "12", "libxml-parser-perl", "aarch64")
+	withArch, err := allPages(t, s, "debian", "12", "libxml-parser-perl", "aarch64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,15 +109,14 @@ func TestByPackageArch(t *testing.T) {
 // 15.7 root: stunnel's SP7-only definition is there and not in 15.6.
 func TestByPackageServicePack(t *testing.T) {
 	s := lookupStore(t)
-	ctx := context.Background()
-	sp7, err := s.ByPackage(ctx, "suse-enterprise-server", "15.7", "stunnel", "")
+	sp7, err := allPages(t, s, "suse-enterprise-server", "15.7", "stunnel", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(definitionIDs(sp7), "oval:org.opensuse.security:def:20153644") {
 		t.Errorf("15.7 stunnel = %v, want the SP7 definition", definitionIDs(sp7))
 	}
-	sp6, err := s.ByPackage(ctx, "suse-enterprise-server", "15.6", "stunnel", "")
+	sp6, err := allPages(t, s, "suse-enterprise-server", "15.6", "stunnel", "")
 	if err != nil {
 		t.Fatal(err)
 	}

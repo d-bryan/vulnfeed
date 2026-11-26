@@ -86,7 +86,8 @@ type `docker compose`.
    memory while it loads. A release only `sources.oval` lists is served;
    any other answers 404, even if its rows remain from an earlier
    configuration. A configured SLES release such as `15` also serves its
-   service packs (`15.7`). Then:
+   service packs (`15.7`). Package lookups and advisory lists come 25 at a
+   time; follow `nextCursor` for the rest. Then:
 
    ```sh
    curl http://127.0.0.1:8080/v1/oval/alpine/3.24/packages/openssl

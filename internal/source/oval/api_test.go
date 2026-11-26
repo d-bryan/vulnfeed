@@ -44,8 +44,19 @@ func (f *fakeReader) lookup(family, release, arch string) ([]OvalDefinition, err
 	return f.defs, nil
 }
 
-func (f *fakeReader) ByPackage(_ context.Context, family, release, _, arch string) ([]OvalDefinition, error) {
-	return f.lookup(family, release, arch)
+// definitionOrder pages the fake's definitions as the store pages keys.
+var definitionOrder = api.Order[OvalDefinition]{
+	Key:     func(d OvalDefinition) string { return d.DefinitionID },
+	Compare: strings.Compare,
+	Valid:   func(key string) bool { return key != "" },
+}
+
+func (f *fakeReader) PackagePage(_ context.Context, family, release, _, arch, cursor string, limit int) (api.Page[OvalDefinition], error) {
+	defs, err := f.lookup(family, release, arch)
+	if err != nil {
+		return api.Page[OvalDefinition]{}, err
+	}
+	return api.Paginate(defs, definitionOrder, cursor, limit)
 }
 
 func (f *fakeReader) ByCve(_ context.Context, family, release, _, arch string) ([]OvalDefinition, error) {
@@ -202,15 +213,59 @@ func TestOvalReadErrors(t *testing.T) {
 // and an empty page, as arrays.
 func TestOvalEmptyBeforeLoad(t *testing.T) {
 	a := ovalAPI(t, newFakeReader())
-	for _, path := range []string{"/v1/oval/debian/13/packages/openssl", "/v1/oval/debian/13/cves/CVE-2024-6387"} {
+	if rec := get(t, a, "/v1/oval/debian/13/cves/CVE-2024-6387"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"definitions":[]`) {
+		t.Errorf("by CVE = %d %s, want 200 with an empty definitions array", rec.Code, rec.Body)
+	}
+	for _, path := range []string{"/v1/oval/debian/13/packages/openssl", "/v1/oval/debian/13/advisories"} {
 		rec := get(t, a, path)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"definitions":[]`) {
-			t.Errorf("GET %s = %d %s, want 200 with an empty definitions array", path, rec.Code, rec.Body)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"items":[]`) || strings.Contains(rec.Body.String(), "nextCursor") {
+			t.Errorf("GET %s = %d %s, want 200 with an empty page", path, rec.Code, rec.Body)
 		}
 	}
-	rec := get(t, a, "/v1/oval/debian/13/advisories")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"items":[]`) || strings.Contains(rec.Body.String(), "nextCursor") {
-		t.Errorf("advisories = %d %s, want 200 with an empty page", rec.Code, rec.Body)
+}
+
+// Spec oval-source, "OVAL definitions by package" (owner decision O9):
+// scenarios "Many definitions" and "Cursor walk", and the page query's 422s
+// ("Limit too large", a bad cursor).
+func TestOvalPackagePages(t *testing.T) {
+	f := newFakeReader()
+	for i := range 30 {
+		f.defs = append(f.defs, OvalDefinition{DefinitionID: fmt.Sprintf("oval:test:def:%04d", i)})
+	}
+	a := ovalAPI(t, f)
+
+	first := decode[api.Page[OvalDefinition]](t, get(t, a, "/v1/oval/debian/12/packages/linux"))
+	if len(first.Items) != 25 || first.NextCursor == "" {
+		t.Fatalf("first page: %d items, cursor %q; want 25 and a cursor", len(first.Items), first.NextCursor)
+	}
+	for _, limit := range []int{1, 25} {
+		var got []string
+		cursor := ""
+		for range 100 {
+			path := fmt.Sprintf("/v1/oval/debian/12/packages/linux?limit=%d", limit)
+			if cursor != "" {
+				path += "&cursor=" + cursor
+			}
+			p := decode[api.Page[OvalDefinition]](t, get(t, a, path))
+			for _, d := range p.Items {
+				got = append(got, d.DefinitionID)
+			}
+			if cursor = p.NextCursor; cursor == "" {
+				break
+			}
+		}
+		if len(got) != 30 || !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != 30 {
+			t.Errorf("walk at limit %d returned %d definitions, want each of 30 once, in order", limit, len(got))
+		}
+	}
+	for _, path := range []string{
+		"/v1/oval/debian/12/packages/linux?limit=26",
+		"/v1/oval/debian/12/packages/linux?limit=0",
+		"/v1/oval/debian/12/packages/linux?cursor=!!",
+	} {
+		if rec := get(t, a, path); rec.Code != http.StatusUnprocessableEntity || !isProblem(rec) {
+			t.Errorf("GET %s = %d %s, want 422 problem+json", path, rec.Code, rec.Body)
+		}
 	}
 }
 

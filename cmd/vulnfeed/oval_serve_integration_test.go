@@ -69,16 +69,31 @@ func TestServeOvalOperations(t *testing.T) {
 	}
 	h := ovalHandler(t)
 
-	byPkg := ovalGet[oval.OvalDefinitions](t, h, "/v1/oval/debian/12/packages/libxml-parser-perl")
-	if len(byPkg.Definitions) != 2 {
-		t.Errorf("debian/12 libxml-parser-perl: %d definitions, want 2", len(byPkg.Definitions))
+	// listOvalByPackage is paged (owner decision O9): a walk at limit=1.
+	var perl []string
+	cursor := ""
+	for range 10 {
+		path := "/v1/oval/debian/12/packages/libxml-parser-perl?limit=1"
+		if cursor != "" {
+			path += "&cursor=" + cursor
+		}
+		p := ovalGet[api.Page[oval.OvalDefinition]](t, h, path)
+		for _, d := range p.Items {
+			perl = append(perl, d.DefinitionID)
+		}
+		if cursor = p.NextCursor; cursor == "" {
+			break
+		}
+	}
+	if len(perl) != 2 || perl[0] >= perl[1] {
+		t.Errorf("debian/12 libxml-parser-perl walk = %v, want two definitions in order", perl)
 	}
 	byCve := ovalGet[oval.OvalDefinitions](t, h, "/v1/oval/debian/12/cves/CVE-2006-10003")
 	if len(byCve.Definitions) != 1 || byCve.Definitions[0].Debian == nil || byCve.Definitions[0].Debian.Dsa != "DSA-6182" {
 		t.Errorf("debian/12 CVE-2006-10003 = %+v, want the DSA-6182 definition", byCve.Definitions)
 	}
-	alpine := ovalGet[oval.OvalDefinitions](t, h, "/v1/oval/alpine/3.24/packages/busybox")
-	if len(alpine.Definitions) == 0 {
+	alpine := ovalGet[api.Page[oval.OvalDefinition]](t, h, "/v1/oval/alpine/3.24/packages/busybox")
+	if len(alpine.Items) == 0 {
 		t.Error("alpine/3.24 busybox: no definitions")
 	}
 	if page := ovalGet[api.Page[oval.OvalAdvisoryCves]](t, h, "/v1/oval/alpine/3.24/advisories"); len(page.Items) != 0 {

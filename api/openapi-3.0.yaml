@@ -1451,6 +1451,21 @@ components:
       required:
         - items
       type: object
+    PageOvalDefinition:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/OvalDefinition"
+          nullable: true
+          type: array
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
     PageString:
       additionalProperties: true
       properties:
@@ -2414,7 +2429,7 @@ paths:
         - oval
   /v1/oval/{family}/{release}/packages/{name}:
     get:
-      description: Returns every definition of the release with an affected package named exactly name, each once, ordered by definitionId in byte order. Not paged. Before the release has loaded, definitions is empty. Version comparison is left to the client.
+      description: Pages the definitions of the release with an affected package named exactly name, each once, by definitionId in byte order. Follow nextCursor until it is absent to list them all. Before the release has loaded, the page is empty. Version comparison is left to the client.
       operationId: listOvalByPackage
       parameters:
         - description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
@@ -2451,12 +2466,30 @@ paths:
             description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
             example: x86_64
             type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OvalDefinitions"
+                $ref: "#/components/schemas/PageOvalDefinition"
           description: OK
         "404":
           content:

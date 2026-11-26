@@ -228,8 +228,8 @@ oval_cve=$(psql_one "SELECT c.cve_id FROM oval.cves c JOIN oval.advisories a ON 
 	WHERE r.family = 'alpine' AND r.os_version = '3.24' AND c.cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY c.cve_id LIMIT 1" | tr -d '[:space:]')
 check "oval tables hold an alpine/3.24 package ('${oval_pkg}') and CVE ('${oval_cve}')" \
 	bash -c "[ -n '$oval_pkg' ] && [[ '$oval_cve' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]]"
-check "GET /v1/oval/alpine/3.24/packages/$oval_pkg is 200 with definitions" \
-	bash -c "curl -sf \"$base/v1/oval/alpine/3.24/packages/\$1\" | jq -e '.definitions | length > 0' >/dev/null" \
+check "GET /v1/oval/alpine/3.24/packages/$oval_pkg is 200 with a page of definitions" \
+	bash -c "curl -sf \"$base/v1/oval/alpine/3.24/packages/\$1\" | jq -e '.items | length > 0' >/dev/null" \
 	_ "$(enc "$oval_pkg")"
 check "GET /v1/oval/alpine/3.24/cves/$oval_cve is 200 with definitions" \
 	bash -c "curl -sf '$base/v1/oval/alpine/3.24/cves/$oval_cve' | jq -e '.definitions | length > 0' >/dev/null"

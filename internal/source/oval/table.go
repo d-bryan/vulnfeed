@@ -8,16 +8,19 @@ import (
 	gormschema "gorm.io/gorm/schema"
 )
 
-// names are the tables and columns of goval's models that our one own read,
-// Debian's advisories (debian_advisories.go; design D9, owner decision O4
-// a), uses. They are checked on every goval bump (TestOvalTableNames,
-// TestDebianAdvisoriesMatchUpstream).
+// names are the tables and columns of goval's models that our own reads
+// use: Debian's advisories (debian_advisories.go; design D9, owner decision
+// O4 a) and the matching definitions of listOvalByPackage's pages
+// (pages.go; design D16, O9). They are checked on every goval bump
+// (TestOvalTableNames, TestDebianAdvisoriesMatchUpstream,
+// TestPackagePagesMatchUpstream).
 type names struct {
-	roots, rootID, family, osVersion             string
-	definitions, definitionRowID, definitionRoot string
-	debians, debianDefinition, dsa               string
-	advisories, advisoryID, advisoryDefinition   string
-	cves, cveAdvisory, cveID                     string
+	roots, rootID, family, osVersion                      string
+	definitions, definitionRowID, definitionRoot, defID   string
+	debians, debianDefinition, dsa                        string
+	advisories, advisoryID, advisoryDefinition            string
+	cves, cveAdvisory, cveID                              string
+	packages, packageDefinition, packageName, packageArch string
 }
 
 // tableNames names them from goval's model types, with GORM's default
@@ -31,7 +34,8 @@ var tableNames = sync.OnceValues(func() (names, error) {
 		columns map[string]*string
 	}{
 		{&models.Root{}, &n.roots, map[string]*string{"ID": &n.rootID, "Family": &n.family, "OSVersion": &n.osVersion}},
-		{&models.Definition{}, &n.definitions, map[string]*string{"ID": &n.definitionRowID, "RootID": &n.definitionRoot}},
+		{&models.Definition{}, &n.definitions, map[string]*string{"ID": &n.definitionRowID, "RootID": &n.definitionRoot, "DefinitionID": &n.defID}},
+		{&models.Package{}, &n.packages, map[string]*string{"DefinitionID": &n.packageDefinition, "Name": &n.packageName, "Arch": &n.packageArch}},
 		{&models.Debian{}, &n.debians, map[string]*string{"DefinitionID": &n.debianDefinition, "DSA": &n.dsa}},
 		{&models.Advisory{}, &n.advisories, map[string]*string{"ID": &n.advisoryID, "DefinitionID": &n.advisoryDefinition}},
 		{&models.Cve{}, &n.cves, map[string]*string{"AdvisoryID": &n.cveAdvisory, "CveID": &n.cveID}},
