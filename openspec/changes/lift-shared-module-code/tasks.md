@@ -148,7 +148,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 9. Repository guide
 
-- [ ] 9.1 Update `CLAUDE.md`:
+- [x] 9.1 Update `CLAUDE.md`:
   - the repo map gains `internal/buildinfo`, `internal/cache` and `internal/cveid`;
   - the `internal/api` and `internal/db` rows gain `ReadError`/`Unavailable`/`Mount` and `LazyDriver`/`LazyPool`/`ReadFailure`;
   - the module-boundary invariant names archtest's upstream-import rule and the new depguard rules;
