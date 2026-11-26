@@ -28,6 +28,7 @@ Option 1, chosen explicitly in review. DTOs are camelCase, documented, and uniqu
 - Positive: upstream churn stops at the mapper; the SDKs stay stable; field docs end up in the SDKs.
 - Negative: one mapper per source to maintain.
 - New risks: a mapper silently dropping a new upstream field. Golden tests catch changed fields; new fields need a review on each bump. Mitigation, from the CVE module on (`add-cve-module` D9): a field-coverage test walks each upstream record type and fails on any field that is neither mapped nor omitted with a reason, so a bump that adds or removes a field fails until someone classifies it (`internal/source/cve/coverage_test.go`).
+- Enforcement (2026-11-26, `lift-shared-module-code` D7): upstream types cannot leave their module through an import. `internal/archtest` (TEST-010) and depguard reject any import of `github.com/vulsio/…` or `gorm.io/…` in a non-test file outside `internal/source/<x>`, under `cmd/` and every shared package alike.
 
 ## Validation and reversal trigger
 

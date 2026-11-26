@@ -33,7 +33,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
   - both are marked "amended 2026-11-26, `lift-shared-module-code` D4".
 
   Verify: the Status line is unchanged, and the decision text is unchanged (`git diff` shows only those bullets).
-- [ ] 2.2 ADR-003 Consequences gains one line: archtest and depguard reject any upstream import outside `internal/source/<x>` in non-test files (`lift-shared-module-code` D7). Verify: the Status line is unchanged, and `git diff` shows one added line.
+- [x] 2.2 ADR-003 Consequences gains one line: archtest and depguard reject any upstream import outside `internal/source/<x>` in non-test files (`lift-shared-module-code` D7). Verify: the Status line is unchanged, and `git diff` shows one added line.
 
 ## 3. `07`, `09`, `08` (design D3 to D5)
 
