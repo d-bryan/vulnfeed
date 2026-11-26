@@ -28,7 +28,10 @@ The robustness fixes in `bound-serve-database-access` would each need four hand 
   Each of these imports no upstream package and no module, and is listed with the shared packages in archtest and depguard. Linkname drivers, feed masks, mappers and DTOs stay in their modules.
 - **CR-026:** an archtest rule that only `internal/source/<x>/…` may import `github.com/vulsio/…` or `gorm.io/…`, with the shared-package set derived instead of hand-kept.
 - **CR-025:** the forbidigo rule forbids every package-level `viper.*` call except `viper.New`.
-- **CR-046:** `serve` collects closers as it builds each store and closes them in reverse on error, and reports the real `SourceDSN` error with the module name. Longer term, the module wiring becomes a loop over one list.
+- **CR-046:** a serve-side module interface, the counterpart of `ingest.Source`, covering what each module gives `serve`: register its operations, close its stores, and report readiness where it has any.
+  - `cmd/vulnfeed` wires the modules in a loop over one list, closes what it built in reverse on error, and reports the real `SourceDSN` error with the module name.
+  - The interface lives in a shared package and names no upstream type, so modules still never import each other.
+  - DTOs stay per module (ADR-003).
 
 Behaviour stays the same, except that OVAL's status-error pass-through becomes the common rule. That is listed as an owner decision.
 
@@ -55,5 +58,6 @@ None. This is a refactor with unchanged behaviour; `.openspec.yaml` sets `skip_s
   - Any module importing another.
 - **Owner decisions:**
   - **Decided 2026-11-26:** D16's copy-over-lift is reversed for the pieces listed. This change runs before `bound-serve-database-access`, so those fixes land once.
+  - **Decided 2026-11-26:** the serve-side module interface (CR-046) is in scope.
   - Whether OVAL's status-error pass-through becomes the shared rule (recommended; it is the more correct behaviour).
 - **Planning:** design and tasks are written when this change starts.

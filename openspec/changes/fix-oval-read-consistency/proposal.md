@@ -20,7 +20,7 @@ A daily `ingest oval` that commits while a client reads can therefore:
   - Run each package page (ID query plus GORM load) in one read-only REPEATABLE READ transaction.
   - For `listOvalByCve` and the advisory builds that go through goval's driver, either compare goval's last-modified stamp before and after and retry once, or move the read to our own snapshot read, held equal to goval by a test as the package pages are.
   - Add a read-during-reload integration test.
-- **CR-014:** first confirm with an integration test (load `redhat/9` twice; count components whose resolution is gone). If confirmed, delete the orphans as the ingest role, in the same load.
+- **CR-014:** first confirm with an integration test (load `redhat/9` twice; count components whose resolution is gone). What follows depends on the result, and the owner decides it then: delete the orphans as the ingest role in the same load, or record the growth as a known limit.
 - **CR-044:** check at load that each root's `definitionId`s are unique (fail or warn before the write), or add a tie-breaker to the page key. Add a duplicate to the equivalence fixture.
 
 ## Capabilities
@@ -45,6 +45,6 @@ None.
 - **Code:** `internal/source/oval/{pages.go,store.go,lists.go,load.go}`, `TestPackagePagesMatchUpstream`, new integration tests.
 - **Out of scope:** changes to goval (none sought); SUSE service-pack roots that are never deleted (already a spec scenario).
 - **Owner decisions (raised here, settled in design):**
-  - CR-014: whether the `oval` module may delete orphan rows in goval's tables during `ingest`. Recommended: yes, after the test confirms them, recorded as a new bounded coupling under ADR-001 with a guard test.
+  - CR-014, **decided 2026-11-26:** confirm with an integration test first. Still open until the test result is known: whether `ingest` deletes the orphans in goval's tables (a new bounded coupling under ADR-001, with a guard test) or records the growth as a known limit.
   - CR-012: whether the goval-driver reads get a stamp-compare retry (smaller) or our own snapshot read (stronger, one more upstream-equivalence test). Recommended: snapshot read for `listOvalByCve`, retry for the advisory builds.
 - **Planning:** specs, design and tasks are written when this change starts.
