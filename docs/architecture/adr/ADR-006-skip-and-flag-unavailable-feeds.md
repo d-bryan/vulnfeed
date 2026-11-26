@@ -41,6 +41,7 @@ See `diagrams/ingest-flow.mmd` and `diagrams/source-status.mmd`.
 - Positive: resilient runs; no silent data loss; `/v1/sources` becomes the health view.
 - Negative: users may serve stale data unknowingly if they ignore `/v1/sources`.
 - New risks: none significant.
+- *Note, 2026-11-26 (`harden-ingest-runs` D3):* a panic in a load, on the goroutine that runs it, is handled as that item's failure and skipped and flagged like any other. A panic on a goroutine that upstream starts itself still ends the process. go-cpe's insert commits from a deferred call even during a panic, so a panic inside it can leave partial rows behind the `unavailable` status (`06-ARCHITECTURE.md`, Consistency).
 
 ## Validation and reversal trigger
 

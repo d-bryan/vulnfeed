@@ -34,7 +34,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - each test name exists: `grep -rn 'func TestRunRecoversPanic\|func TestIngestPanicExit3\|func TestRunUnrecordedOutcomeContinues\|func TestLockSurvivesIdleSessionTimeout\|func TestRunStopsWhenSessionLost\|func TestIngestAllSourceStopsOthersRun\|func TestPrepareConcurrent' internal cmd` finds all seven;
   - both rows keep their column count.
 - [x] 3.2 `10-OPEN-QUESTIONS.md` Q-002: append the stopped-source note. Verify that the answer's values (3, 1) and the row's other cells are unchanged in `git diff`.
-- [ ] 3.3 ADR-006 Consequences: add the dated implementation note (panic is an item failure; upstream goroutines stay fatal; the go-cpe partial-commit caveat). Verify that the Status line and the Decision section are unchanged and that `git diff` shows one added line.
+- [x] 3.3 ADR-006 Consequences: add the dated implementation note (panic is an item failure; upstream goroutines stay fatal; the go-cpe partial-commit caveat). Verify that the Status line and the Decision section are unchanged and that `git diff` shows one added line.
 - [ ] 3.4 `08-IMPLEMENTATION-ROADMAP.md`: add "Update 2026-11-26, `harden-ingest-runs`" after the `lift-shared-module-code` note (design D6). Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
 
 ## 4. `CLAUDE.md` (design D7)
