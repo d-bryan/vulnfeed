@@ -43,7 +43,7 @@
 - **THEN** `serve` answers 431 and closes the connection without calling any operation
 
 #### Scenario: Response that cannot be written in time
-- **GIVEN** a response that is still being written 60 seconds after its request's headers were read
-- **WHEN** the 60 seconds pass
-- **THEN** `serve` closes the connection
-- **AND** keeps serving other connections
+- **GIVEN** a request whose response is not fully written 60 seconds after its headers were read
+- **WHEN** the operation finishes
+- **THEN** the client does not receive a complete response and its connection is closed
+- **AND** `serve` keeps serving other connections
