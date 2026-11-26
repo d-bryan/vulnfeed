@@ -1,11 +1,16 @@
 // Package archtest checks the module boundaries of the source tree (TEST-010;
-// add-service-foundation design D11):
+// add-service-foundation design D11; lift-shared-module-code design D7):
 //
 //   - internal/source/<a> never imports internal/source/<b> for another b;
-//   - internal/api, internal/ingest and internal/status import no source
-//     module, because cmd/vulnfeed wires the modules into them.
+//   - the shared packages, every directory under internal/ except
+//     internal/source, import no source module, because cmd/vulnfeed wires
+//     the modules into them;
+//   - only the source modules import upstream packages (github.com/vulsio/...
+//     and gorm.io/...): no non-test file under cmd/ or a shared package
+//     does, so upstream types stay in their module (ADR-003).
 //
-// depguard in .golangci.yml reports the same rules in the editor.
+// Test files are not checked: integration tests read upstream tables. depguard
+// in .golangci.yml reports the same rules in the editor.
 package archtest
 
 import (
@@ -23,12 +28,29 @@ import (
 // Module is this repository's module path.
 const Module = "github.com/d-bryan/vulnfeed"
 
-// SharedPackages are the directories that serve every module and so import
-// none of them.
-var SharedPackages = []string{"internal/api", "internal/ingest", "internal/status"}
+// upstreamPrefixes start the import paths only source modules may use.
+var upstreamPrefixes = []string{"github.com/vulsio/", "gorm.io/"}
 
-// Check parses every non-test Go file under root/internal/source and each of
-// SharedPackages and returns one line per violation, sorted.
+// SharedPackages returns the shared packages under root: every directory
+// directly under root/internal except internal/source, as "internal/<name>".
+// Deriving the set means a new shared package is checked without anyone
+// listing it.
+func SharedPackages(root string) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(root, "internal"))
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() && e.Name() != "source" && e.Name() != "testdata" {
+			out = append(out, "internal/"+e.Name())
+		}
+	}
+	return out, nil
+}
+
+// Check parses every non-test Go file under root/internal and root/cmd and
+// returns one line per violation, sorted.
 func Check(root, module string) ([]string, error) {
 	sourcePrefix := module + "/internal/source/"
 	var violations []string
@@ -72,6 +94,14 @@ func Check(root, module string) ([]string, error) {
 			return nil
 		})
 	}
+	upstream := func(_, imp string) string {
+		for _, p := range upstreamPrefixes {
+			if strings.HasPrefix(imp, p) {
+				return "only source modules import upstream packages (ADR-003)"
+			}
+		}
+		return ""
+	}
 
 	// internal/source/<a>/... may import only internal/source/<a>/...
 	err := visit("internal/source", func(rel, imp string) string {
@@ -89,19 +119,29 @@ func Check(root, module string) ([]string, error) {
 		return nil, err
 	}
 
-	// The shared packages import no source module: cmd/vulnfeed hands each
-	// module to them (add-ingest-framework design D12).
-	for _, dir := range SharedPackages {
+	// The shared packages import no source module, since cmd/vulnfeed hands
+	// each module to them (add-ingest-framework design D12), and no upstream
+	// package.
+	shared, err := SharedPackages(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, dir := range shared {
 		why := dir + " imports no source module"
-		err = visit(dir, func(_, imp string) string {
+		err = visit(dir, func(rel, imp string) string {
 			if strings.HasPrefix(imp, sourcePrefix) {
 				return why
 			}
-			return ""
+			return upstream(rel, imp)
 		})
 		if err != nil {
 			return nil, err
 		}
+	}
+
+	// Commands wire source modules, but import no upstream package.
+	if err := visit("cmd", upstream); err != nil {
+		return nil, err
 	}
 
 	sort.Strings(violations)

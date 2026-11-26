@@ -125,7 +125,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 8. Enforcement (design D7)
 
-- [ ] 8.1 archtest:
+- [x] 8.1 archtest:
   - add the rule that a non-test file outside `internal/source/<x>/` imports no `github.com/vulsio/` or `gorm.io/` package;
   - derive the shared set from the `internal/` directories, not the hand-kept list;
   - add a fixture under `testdata/violation/` that breaks the new rule, and extend the expected-violations list.
