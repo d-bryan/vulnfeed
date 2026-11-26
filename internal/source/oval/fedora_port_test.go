@@ -64,13 +64,13 @@ func upstreamDir(t *testing.T) string {
 	return m.Dir
 }
 
-// upstreamDecls hashes every top-level declaration of the Go files in dir by
-// name.
-func upstreamDecls(t *testing.T, dir string) map[string]string {
+// upstreamDecls hashes every top-level declaration of the named Go files in
+// dir by name.
+func upstreamDecls(t *testing.T, dir string, files ...string) map[string]string {
 	t.Helper()
 	fset := token.NewFileSet()
 	out := map[string]string{}
-	for _, name := range []string{"fedora.go", "types.go"} {
+	for _, name := range files {
 		path := filepath.Join(dir, name)
 		src, err := os.ReadFile(path) //nolint:gosec // G304: goval's source in the module cache
 		if err != nil {
@@ -108,14 +108,20 @@ func upstreamDecls(t *testing.T, dir string) map[string]string {
 // Design D4: the port is held to upstream's fetcher/fedora at the pinned
 // version.
 func TestFedoraPortMatchesUpstream(t *testing.T) {
-	got := upstreamDecls(t, filepath.Join(upstreamDir(t), "fetcher", "fedora"))
-	for name, want := range fedoraPortHashes {
+	checkPort(t, upstreamDecls(t, filepath.Join(upstreamDir(t), "fetcher", "fedora"), "fedora.go", "types.go"), fedoraPortHashes, "fedora.go", "fedoraPortHashes")
+}
+
+// checkPort compares upstream's declaration hashes, got, with a port's
+// committed ones.
+func checkPort(t *testing.T, got, hashes map[string]string, port, table string) {
+	t.Helper()
+	for name, want := range hashes {
 		h, ok := got[name]
 		switch {
 		case !ok:
-			t.Errorf("upstream fetcher/fedora no longer declares %s; review the bump and update fedora.go", name)
+			t.Errorf("upstream no longer declares %s; review the bump and update %s", name, port)
 		case h != want:
-			t.Errorf("upstream %s changed (sha256 %s, want %s); review the diff, carry it into fedora.go, then update fedoraPortHashes", name, h, want)
+			t.Errorf("upstream %s changed (sha256 %s, want %s); review the diff, carry it into %s, then update %s", name, h, want, port, table)
 		}
 	}
 }
