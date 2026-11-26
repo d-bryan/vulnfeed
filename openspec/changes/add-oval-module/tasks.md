@@ -74,7 +74,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
   - one Bugzilla answer for an unreliable title.
 
   It asserts the merged advisories (security only, packages deduplicated across arches, CVE IDs from the title, the description and Bugzilla). `TestFedoraFetchArchive` covers a release below 43 using the archive URL. `TestBuildFedora` is the golden for the build. Port `fedora.go` from `spikes/s3/fedora_diag.go`, with base URLs as package variables, and add `third_party/goval-dictionary/LICENSE` (and NOTICE if upstream has one) with the file-header attribution. Verify the tests pass.
-- [ ] 5.2 Test first: `TestFedoraPortMatchesUpstream` hashes the upstream `fetcher/fedora` functions the port copies, read from the module cache through `go list -m -json github.com/vulsio/goval-dictionary`, and compares them with the committed hashes. Verify it passes at v0.15.3 and fails when one hash is edited (checked once, then reverted).
+- [x] 5.2 Test first: `TestFedoraPortMatchesUpstream` hashes the upstream `fetcher/fedora` functions the port copies, read from the module cache through `go list -m -json github.com/vulsio/goval-dictionary`, and compares them with the committed hashes. Verify it passes at v0.15.3 and fails when one hash is edited (checked once, then reverted).
 
 ## 6. Loads (spec `oval-source` "An OVAL release load replaces …", "An OVAL load that stores nothing fails", "OVAL loads record the upstream version"; designs D3, D6)
 
