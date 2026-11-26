@@ -6,8 +6,9 @@
 # VULNFEED_PUBLISH_PORT from the command, else from deploy/.env, else 8080.
 # PostgreSQL is never published, so 5432 is not checked; `make e2e` is not
 # checked either, because deploy/e2e.sh refuses a busy port itself.
-# A port held by the same compose project already running is fine: `up` is
-# idempotent.
+# A port the same compose project's running containers publish is fine: `up`
+# is idempotent. Another listener on the port blocks, whether or not the
+# project is running.
 set -u
 . "$(dirname "$0")/lib.sh"
 
@@ -33,8 +34,13 @@ holder=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -Fc 2>/dev/null | sed -n 's/^c//p' 
 project=vulnfeed-local
 re='(-p|--project-name)([[:space:]]+|=)([a-z0-9_-]+)'
 if [[ $cmd =~ $re ]]; then project=${BASH_REMATCH[3]}; fi
+# Only the project's own published port is exempt: one of its running
+# containers must publish this host port (Ports reads like
+# 127.0.0.1:8080->8080/tcp). The project merely running is not enough, or
+# any other listener would pass while it is up.
 if command -v podman >/dev/null 2>&1 &&
-	podman ps --filter "label=com.docker.compose.project=$project" --format '{{.Names}}' 2>/dev/null | grep -q .; then
+	podman ps --filter "label=com.docker.compose.project=$project" --format '{{.Ports}}' 2>/dev/null |
+	tr ',' '\n' | grep -qF ":$port->"; then
 	exit 0
 fi
 

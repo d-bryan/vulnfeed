@@ -121,6 +121,27 @@ s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(20)' "$busy" &
 	done
 	pc "compose up, busy port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy podman compose -f deploy/compose.yaml up --build -d"
 	pc "docker compose up, busy port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy docker compose -p vulnfeed-local up"
+
+	# The same project running is an exception only for the port it
+	# publishes itself. A fake podman reports a running vulnfeed-local
+	# container publishing FAKE_PORTS, whatever containers really run.
+	mkdir -p "$tmp/fakebin"
+	cat >"$tmp/fakebin/podman" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = ps ] && printf '%s\n' "$FAKE_PORTS"
+EOF
+	chmod +x "$tmp/fakebin/podman"
+	saved_path=$PATH
+	export PATH="$tmp/fakebin:$PATH"
+	FAKE_PORTS="127.0.0.1:8080->8080/tcp" \
+		pc "busy port, same project running on another port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy podman compose -f deploy/compose.yaml up -d"
+	FAKE_PORTS="127.0.0.1:$busy->8080/tcp" \
+		pc "busy port, held by the same project" 0 - "VULNFEED_PUBLISH_PORT=$busy podman compose -f deploy/compose.yaml up -d"
+	FAKE_PORTS="0.0.0.0:1$busy->8080/tcp" \
+		pc "busy port, same project on a port that only ends the same" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy podman compose -f deploy/compose.yaml up -d"
+	FAKE_PORTS="" \
+		pc "busy port, same project not running" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy podman compose -f deploy/compose.yaml up -d"
+	export PATH=$saved_path
 	kill "$listener" 2>/dev/null
 	wait "$listener" 2>/dev/null
 else
