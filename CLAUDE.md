@@ -128,3 +128,4 @@ Never stop other projects' containers. Check that ports 5432 and 8080 are free f
 
 - The shell is zsh: unquoted `$var` does not word-split (`set -- $r` silently fails). Wrap such loops in `bash -c`.
 - Read upstream code at a pinned version: `gh api "repos/vulsio/<repo>/contents/<path>?ref=<tag-or-sha>" --jq .content | base64 -d`.
+- Navigate Go application code (`cmd/`, `internal/`, and the pinned upstream modules it resolves) with the `LSP` tool (gopls, from the `gopls-lsp` plugin) before grep or sed: `goToDefinition`, `findReferences`, `goToImplementation`, `hover`, `documentSymbol`, `workspaceSymbol` and the call-hierarchy operations. `LSP` is a deferred tool; load it with ToolSearch `select:LSP` first. Grep stays for non-Go files (OpenSpec artifacts, YAML, shell, `.claude/hooks`, docs) and for plain-text searches such as log or error strings.
