@@ -102,3 +102,35 @@ What the 30 advisory lists hold: 368,143 advisories with 3,014,904 CVE IDs and 4
 | Advisory caches in `serve` | ≤ 128 MB | 581 MB of container memory with every list built; about 111 MB of live list data, before rounding | **Fail as measured** (container memory); the lists alone are near the limit |
 
 Two gates fail, so apply stops for the owner (O7). The options are in the stop message; the chosen fallback becomes a design decision and its tasks.
+
+## After O9 and O10 (task 13.4)
+
+The owner chose to page `listOvalByPackage` through narrow reads of our own (O9, design D16) and to gate the advisory caches on their lists' live data (O10). Measured on the same loaded schema, with `serve` rebuilt from `5714127`.
+
+### `listOvalByPackage`, paged (25 per page)
+
+| Package | Pages | Definitions | Largest page | Slowest page, first pass | Warm: first / middle / last page | Whole walk |
+|---|---|---|---|---|---|---|
+| suse-enterprise-server/15.7 `OES-release` | 1,203 | 30,052 | 1.88 MB | 0.18 s | 0.157 / 0.158 / 0.156 s | 238.5 s |
+| ubuntu/22.04 `linux-riscv` | 822 | 20,530 | 0.38 MB | 0.045 s | 0.034 / 0.037 / 0.034 s | 47.4 s |
+| redhat/9 `kernel-rt` | 373 | 9,313 | 0.72 MB | 0.046 s | 0.039 / 0.040 / 0.036 s | 23.3 s |
+
+A page's time is mostly the read of every matching definition ID (30,052 for `OES-release`), which runs for each page. `serve`'s memory after the three walks: 15.4 MB.
+
+### Advisory caches
+
+| What | Value |
+|---|---|
+| Estimated live size of every release's list (30 builds, logged as `cacheBytes`) | **111,427,963 bytes (106.3 MiB)**, equal to the estimate above |
+| `serve` container memory with every list built, after a restart | 637.5 MB (recorded, not gated: O10) |
+
+### Gates, restated (design D13)
+
+| Gate | Limit | Measured | Verdict |
+|---|---|---|---|
+| Peak ingest memory | ≤ 8 GiB | 6.72 GiB | **Pass** |
+| `listOvalByPackage`, per page | ≤ 64 MB and ≤ 5 s warm | 1.88 MB; 0.17 s | **Pass** |
+| `listOvalByCve` | ≤ 1 s warm | ≤ 0.068 s | **Pass** |
+| Advisory caches, live list data | ≤ 128 MB | 111.4 MB | **Pass** |
+
+Not gated, recorded: walking every page of the largest SLES package takes about 4 minutes, and `serve`'s container holds about 640 MB once every advisory list is built.
