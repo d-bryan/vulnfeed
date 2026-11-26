@@ -21,7 +21,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 2. `04` and `02` (design D3)
 
-- [ ] 2.1 `04-DOMAIN-MODEL.md`: the `SourceStatus` note (O2, O1) and the `ingest all` failure cell. Verify:
+- [x] 2.1 `04-DOMAIN-MODEL.md`: the `SourceStatus` note (O2, O1) and the `ingest all` failure cell. Verify:
   - both rows keep their column count;
   - `grep -n 'kept when a load fails, and the upstream library version for the other sources' docs/architecture/04-DOMAIN-MODEL.md` finds nothing.
 - [ ] 2.2 `02-REQUIREMENTS.md`: FR-010 notes (no configured item; stopped source), the NFR-006 measure (panic), and the concurrent-ingest race bullet. Verify:
