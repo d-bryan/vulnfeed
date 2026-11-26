@@ -1,0 +1,699 @@
+<?xml version='1.0' encoding='utf-8'?>
+<oval_definitions xmlns="http://oval.mitre.org/XMLSchema/oval-definitions-5" xmlns:oval="http://oval.mitre.org/XMLSchema/oval-common-5" xmlns:red-def="http://oval.mitre.org/XMLSchema/oval-definitions-5#linux" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://oval.mitre.org/XMLSchema/oval-common-5 oval-common-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5 oval-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5#unix unix-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5#linux linux-definitions-schema.xsd">
+<generator>
+<oval:product_name>Oracle Errata System</oval:product_name>
+<oval:product_version>Oracle Linux</oval:product_version>
+<oval:schema_version>5.11</oval:schema_version>
+<oval:timestamp>2026-04-02T11:27:42</oval:timestamp>
+</generator>
+<definitions>
+<definition id="oval:com.oracle.elsa:def:202523415" version="501" class="patch">
+<metadata>
+<title>
+ELSA-2025-23415:  rsync security update (MODERATE)
+</title>
+<affected family="unix">
+<platform>Oracle Linux 7</platform>
+
+</affected>
+<reference source="elsa" ref_id="ELSA-2025-23415" ref_url="https://linux.oracle.com/errata/ELSA-2025-23415.html" />
+<reference source="CVE" ref_id="CVE-2024-12087" ref_url="https://linux.oracle.com/cve/CVE-2024-12087.html" />
+
+<description>
+[3.1.2-12.0.3]
+- Fix CVE-2024-12087 [Orabug: 38771262]
+
+[3.1.2-12.0.1]
+* Back port fix for CVE-2024-12085 [Orabug: 37524229]
+</description>
+
+<advisory>
+<severity>MODERATE</severity>
+<rights>Copyright 2026 Oracle, Inc.</rights>
+<issued date="2026-01-05" />
+<cve cvss3="6.5/CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N" href="https://linux.oracle.com/cve/CVE-2024-12087.html" public="20250114">CVE-2024-12087</cve>
+
+<affected_cpe_list>
+<cpe>cpe:/a:oracle:linux:7:9:latest_ELS</cpe>
+</affected_cpe_list>
+</advisory>
+</metadata>
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523415001" comment="Oracle Linux 7 is installed" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523415002" comment="Oracle Linux arch is x86_64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523415003" comment="rsync is earlier than 0:3.1.2-12.0.3.el7_9" />
+<criterion test_ref="oval:com.oracle.elsa:tst:202523415004" comment="rsync is signed with the Oracle Linux 7 key" />
+</criteria>
+</criteria>
+</criteria>
+
+</definition>
+<definition id="oval:com.oracle.elsa:def:202523738" version="501" class="patch">
+<metadata>
+<title>
+ELSA-2025-23738:  mod_md security update (IMPORTANT)
+</title>
+<affected family="unix">
+<platform>Oracle Linux 10</platform>
+
+</affected>
+<reference source="elsa" ref_id="ELSA-2025-23738" ref_url="https://linux.oracle.com/errata/ELSA-2025-23738.html" />
+<reference source="CVE" ref_id="CVE-2025-55753" ref_url="https://linux.oracle.com/cve/CVE-2025-55753.html" />
+
+<description>
+[1:2.4.26-4]
+- Resolves: RHEL-134483 - httpd: Apache HTTP Server: mod_md (ACME), unintended
+  retry intervals (CVE-2025-55753)
+</description>
+
+<advisory>
+<severity>IMPORTANT</severity>
+<rights>Copyright 2025 Oracle, Inc.</rights>
+<issued date="2025-12-21" />
+<cve cvss3="7.5/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N" href="https://linux.oracle.com/cve/CVE-2025-55753.html" public="20251205">CVE-2025-55753</cve>
+
+<affected_cpe_list>
+<cpe>cpe:/a:oracle:linux:10::appstream</cpe>
+</affected_cpe_list>
+</advisory>
+</metadata>
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523738001" comment="Oracle Linux 10 is installed" />
+<criteria operator="OR">
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523738002" comment="Oracle Linux arch is aarch64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523738003" comment="mod_md is earlier than 1:2.4.26-4.el10_1" />
+<criterion test_ref="oval:com.oracle.elsa:tst:202523738004" comment="mod_md is signed with the Oracle Linux 10 key" />
+</criteria>
+</criteria>
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523738005" comment="Oracle Linux arch is x86_64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202523738003" comment="mod_md is earlier than 1:2.4.26-4.el10_1" />
+<criterion test_ref="oval:com.oracle.elsa:tst:202523738004" comment="mod_md is signed with the Oracle Linux 10 key" />
+</criteria>
+</criteria>
+</criteria>
+</criteria>
+
+</definition>
+<definition id="oval:com.oracle.elsa:def:20257043" version="501" class="patch">
+<metadata>
+<title>
+ELSA-2025-7043:  microcode_ctl security update (MODERATE)
+</title>
+<affected family="unix">
+<platform>Oracle Linux 9</platform>
+
+</affected>
+<reference source="elsa" ref_id="ELSA-2025-7043" ref_url="https://linux.oracle.com/errata/ELSA-2025-7043.html" />
+<reference source="CVE" ref_id="CVE-2024-39279" ref_url="https://linux.oracle.com/cve/CVE-2024-39279.html" />
+<reference source="CVE" ref_id="CVE-2024-28047" ref_url="https://linux.oracle.com/cve/CVE-2024-28047.html" />
+<reference source="CVE" ref_id="CVE-2024-31157" ref_url="https://linux.oracle.com/cve/CVE-2024-31157.html" />
+
+<description>
+[4:20250211-1.0.1]
+- enable use with ueknext and UEK8 kernels
+- don't bother calling dracut if virtualized [Orabug: 35710094]
+- ensure UEK also rebuilds initramfs [Orabug: 34280058]
+- add support for UEK7 kernels
+- enable early update for 06-4f-01
+- remove no longer appropriate caveats for 06-2d-07 and 06-55-04
+- enable early and late load on RHCK
+
+[4:20250211-1]
+- Update Intel CPU microcode to microcode-20250211 release, addresses
+  CVE-2023-34440, CVE-2023-43758, CVE-2024-24582, CVE-2024-28047,
+  CVE-2024-28127, CVE-2024-29214, CVE-2024-31068, CVE-2024-31157,
+  CVE-2024-37020, CVE-2024-39279, CVE-2024-39355, CVE-2024-36293 (RHEL-79182,
+  RHEL-79186, RHEL-79187, RHEL-79242, RHEL-79243, RHEL-79246, RHEL-79251,
+  RHEL-79252):
+  - Addition of 06-bf-06/0x07 microcode (in intel-ucode/06-97-02) at
+    revision 0x38;
+  - Addition of 06-bf-07/0x07 microcode (in intel-ucode/06-97-02) at
+    revision 0x38;
+  - Addition of 06-bf-06/0x07 microcode (in intel-ucode/06-97-05) at
+    revision 0x38;
+  - Addition of 06-bf-07/0x07 microcode (in intel-ucode/06-97-05) at
+    revision 0x38;
+  - Addition of 06-af-03/0x01 (SRF-SP C0) microcode at revision 0x3000330;
+  - Addition of 06-b7-04/0x32 microcode (in intel-ucode/06-b7-01) at
+    revision 0x12c;
+  - Addition of 06-bf-06/0x07 microcode (in intel-ucode/06-bf-02) at
+    revision 0x38;
+  - Addition of 06-bf-07/0x07 microcode (in intel-ucode/06-bf-02) at
+    revision 0x38;
+  - Addition of 06-bf-06/0x07 microcode (in intel-ucode/06-bf-05) at
+    revision 0x38;
+  - Addition of 06-bf-07/0x07 microcode (in intel-ucode/06-bf-05) at
+    revision 0x38;
+  - Update of 06-9e-0a/0x22 (CFL-H/S/Xeon E U0) microcode (in
+    intel-06-8e-9e-0x-dell/intel-ucode/06-9e-0a) from revision 0xf8 up
+    to 0xfa;
+  - Update of 06-9e-0d/0x22 (CFL-H/S/Xeon E R0) microcode (in
+    intel-06-8e-9e-0x-dell/intel-ucode/06-9e-0d) from revision 0x100 up
+    to 0x102;
+  - Update of 06-6a-06/0x87 (ICX-SP D0) microcode from revision 0xd0003e7
+    up to 0xd0003f5;
+  - Update of 06-6c-01/0x10 (ICL-D B0) microcode from revision 0x10002b0
+    up to 0x10002c0;
+  - Update of 06-8f-04/0x10 microcode (in intel-ucode/06-8f-05) from
+    revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-05/0x10 (SPR-HBM B1) microcode from revision
+    0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode from revision 0x2b000603
+    up to 0x2b000620;
+  - Update of 06-8f-06/0x10 microcode (in intel-ucode/06-8f-05) from
+    revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-08/0x10 (SPR-HBM B3) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-04/0x10 microcode (in intel-ucode/06-8f-06) from
+    revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-05/0x10 (SPR-HBM B1) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-06/0x10 microcode from revision 0x2c000390 up to
+    0x2c0003e0;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode from revision 0x2b000603
+    up to 0x2b000620;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-08/0x10 (SPR-HBM B3) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode from revision
+    0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-04/0x10 microcode (in intel-ucode/06-8f-08) from
+    revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-05/0x10 (SPR-HBM B1) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-06/0x10 microcode (in intel-ucode/06-8f-08) from
+    revision 0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b000603 up to 0x2b000620;
+  - Update of 06-8f-08/0x10 (SPR-HBM B3) microcode from revision
+    0x2c000390 up to 0x2c0003e0;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode from revision
+    0x2b000603 up to 0x2b000620;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode from revision
+    0x37 up to 0x38;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode (in
+    intel-ucode/06-97-02) from revision 0x37 up to 0x38;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode (in intel-ucode/06-97-02)
+    from revision 0x37 up to 0x38;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode (in intel-ucode/06-97-02)
+    from revision 0x37 up to 0x38;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode (in
+    intel-ucode/06-97-05) from revision 0x37 up to 0x38;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode from revision 0x37
+    up to 0x38;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode (in intel-ucode/06-97-05)
+    from revision 0x37 up to 0x38;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode (in intel-ucode/06-97-05)
+    from revision 0x37 up to 0x38;
+  - Update of 06-9a-03/0x80 (ADL-P 6+8/U 9W L0/R0) microcode from revision
+    0x435 up to 0x436;
+  - Update of 06-9a-04/0x80 (ADL-P 2+8 R0) microcode (in
+    intel-ucode/06-9a-03) from revision 0x435 up to 0x436;
+  - Update of 06-9a-03/0x80 (ADL-P 6+8/U 9W L0/R0) microcode (in
+    intel-ucode/06-9a-04) from revision 0x435 up to 0x436;
+  - Update of 06-9a-04/0x40 (AZB A0) microcode from revision 0x7 up
+    to 0x9;
+  - Update of 06-9a-04/0x80 (ADL-P 2+8 R0) microcode from revision 0x435
+    up to 0x436;
+  - Update of 06-a7-01/0x02 (RKL-S B0) microcode from revision 0x62 up
+    to 0x63;
+  - Update of 06-b7-01/0x32 (RPL-S B0) microcode from revision 0x12b up
+    to 0x12c;
+  - Update of 06-ba-02/0xe0 (RPL-H 6+8/P 6+8 J0) microcode from revision
+    0x4123 up to 0x4124;
+  - Update of 06-ba-03/0xe0 (RPL-U 2+8 Q0) microcode (in
+    intel-ucode/06-ba-02) from revision 0x4123 up to 0x4124;
+  - Update of 06-ba-08/0xe0 microcode (in intel-ucode/06-ba-02) from
+    revision 0x4123 up to 0x4124;
+  - Update of 06-ba-02/0xe0 (RPL-H 6+8/P 6+8 J0) microcode (in
+    intel-ucode/06-ba-03) from revision 0x4123 up to 0x4124;
+  - Update of 06-ba-03/0xe0 (RPL-U 2+8 Q0) microcode from revision 0x4123
+    up to 0x4124;
+  - Update of 06-ba-08/0xe0 microcode (in intel-ucode/06-ba-03) from
+    revision 0x4123 up to 0x4124;
+  - Update of 06-ba-02/0xe0 (RPL-H 6+8/P 6+8 J0) microcode (in
+    intel-ucode/06-ba-08) from revision 0x4123 up to 0x4124;
+  - Update of 06-ba-03/0xe0 (RPL-U 2+8 Q0) microcode (in
+    intel-ucode/06-ba-08) from revision 0x4123 up to 0x4124;
+  - Update of 06-ba-08/0xe0 microcode from revision 0x4123 up to 0x4124;
+  - Update of 06-be-00/0x19 (ADL-N A0) microcode from revision 0x1a up
+    to 0x1c;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode (in
+    intel-ucode/06-bf-02) from revision 0x37 up to 0x38;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode (in
+    intel-ucode/06-bf-02) from revision 0x37 up to 0x38;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode from revision 0x37 up
+    to 0x38;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode (in intel-ucode/06-bf-02)
+    from revision 0x37 up to 0x38;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode (in
+    intel-ucode/06-bf-05) from revision 0x37 up to 0x38;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode (in
+    intel-ucode/06-bf-05) from revision 0x37 up to 0x38;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode (in intel-ucode/06-bf-05)
+    from revision 0x37 up to 0x38;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode from revision 0x37 up
+    to 0x38;
+  - Update of 06-cf-01/0x87 (EMR-SP A0) microcode from revision 0x21000283
+    up to 0x21000291;
+  - Update of 06-cf-02/0x87 (EMR-SP A1) microcode (in
+    intel-ucode/06-cf-01) from revision 0x21000283 up to 0x21000291;
+  - Update of 06-cf-01/0x87 (EMR-SP A0) microcode (in
+    intel-ucode/06-cf-02) from revision 0x21000283 up to 0x21000291;
+  - Update of 06-cf-02/0x87 (EMR-SP A1) microcode from revision 0x21000283
+    up to 0x21000291.
+
+[4:20241112-1]
+- Update Intel CPU microcode to microcode-20241112 release, addresses
+  CVE-2024-21820, CVE-2024-21853, CVE-2024-23918, CVE-2024-23984 (RHEL-67336):
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode from revision 0x2b0005c0
+    up to 0x2b000603;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode (in
+    intel-ucode/06-8f-05) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode from revision 0x2b0005c0
+    up to 0x2b000603;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode (in
+    intel-ucode/06-8f-06) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode from revision
+    0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode (in
+    intel-ucode/06-8f-07) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-04/0x87 (SPR-SP E0/S1) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-05/0x87 (SPR-SP E2) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-06/0x87 (SPR-SP E3) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-07/0x87 (SPR-SP E4/S2) microcode (in
+    intel-ucode/06-8f-08) from revision 0x2b0005c0 up to 0x2b000603;
+  - Update of 06-8f-08/0x87 (SPR-SP E5/S3) microcode from revision
+    0x2b0005c0 up to 0x2b000603;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode from revision
+    0x36 up to 0x37;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode (in
+    intel-ucode/06-97-02) from revision 0x36 up to 0x37;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode (in intel-ucode/06-97-02)
+    from revision 0x36 up to 0x37;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode (in intel-ucode/06-97-02)
+    from revision 0x36 up to 0x37;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode (in
+    intel-ucode/06-97-05) from revision 0x36 up to 0x37;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode from revision 0x36
+    up to 0x37;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode (in intel-ucode/06-97-05)
+    from revision 0x36 up to 0x37;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode (in intel-ucode/06-97-05)
+    from revision 0x36 up to 0x37;
+  - Update of 06-9a-03/0x80 (ADL-P 6+8/U 9W L0/R0) microcode from revision
+    0x434 up to 0x435;
+  - Update of 06-9a-04/0x80 (ADL-P 2+8 R0) microcode (in
+    intel-ucode/06-9a-03) from revision 0x434 up to 0x435;
+  - Update of 06-9a-03/0x80 (ADL-P 6+8/U 9W L0/R0) microcode (in
+    intel-ucode/06-9a-04) from revision 0x434 up to 0x435;
+  - Update of 06-9a-04/0x80 (ADL-P 2+8 R0) microcode from revision 0x434
+    up to 0x435;
+  - Update of 06-aa-04/0xe6 (MTL-H/U C0) microcode from revision 0x1f
+    up to 0x20;
+  - Update of 06-b7-01/0x32 (RPL-S B0) microcode from revision 0x129 up
+    to 0x12b;
+  - Update of 06-ba-02/0xe0 (RPL-H 6+8/P 6+8 J0) microcode from revision
+    0x4122 up to 0x4123;
+  - Update of 06-ba-03/0xe0 (RPL-U 2+8 Q0) microcode (in
+    intel-ucode/06-ba-02) from revision 0x4122 up to 0x4123;
+  - Update of 06-ba-08/0xe0 microcode (in intel-ucode/06-ba-02) from
+    revision 0x4122 up to 0x4123;
+  - Update of 06-ba-02/0xe0 (RPL-H 6+8/P 6+8 J0) microcode (in
+    intel-ucode/06-ba-03) from revision 0x4122 up to 0x4123;
+  - Update of 06-ba-03/0xe0 (RPL-U 2+8 Q0) microcode from revision 0x4122
+    up to 0x4123;
+  - Update of 06-ba-08/0xe0 microcode (in intel-ucode/06-ba-03) from
+    revision 0x4122 up to 0x4123;
+  - Update of 06-ba-02/0xe0 (RPL-H 6+8/P 6+8 J0) microcode (in
+    intel-ucode/06-ba-08) from revision 0x4122 up to 0x4123;
+  - Update of 06-ba-03/0xe0 (RPL-U 2+8 Q0) microcode (in
+    intel-ucode/06-ba-08) from revision 0x4122 up to 0x4123;
+  - Update of 06-ba-08/0xe0 microcode from revision 0x4122 up to 0x4123;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode (in
+    intel-ucode/06-bf-02) from revision 0x36 up to 0x37;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode (in
+    intel-ucode/06-bf-02) from revision 0x36 up to 0x37;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode from revision 0x36 up
+    to 0x37;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode (in intel-ucode/06-bf-02)
+    from revision 0x36 up to 0x37;
+  - Update of 06-97-02/0x07 (ADL-HX/S 8+8 C0) microcode (in
+    intel-ucode/06-bf-05) from revision 0x36 up to 0x37;
+  - Update of 06-97-05/0x07 (ADL-S 6+0 K0) microcode (in
+    intel-ucode/06-bf-05) from revision 0x36 up to 0x37;
+  - Update of 06-bf-02/0x07 (ADL C0) microcode (in intel-ucode/06-bf-05)
+    from revision 0x36 up to 0x37;
+  - Update of 06-bf-05/0x07 (ADL C0) microcode from revision 0x36 up
+    to 0x37;
+  - Update of 06-cf-01/0x87 (EMR-SP A0) microcode from revision 0x21000230
+    up to 0x21000283;
+  - Update of 06-cf-02/0x87 (EMR-SP A1) microcode (in
+    intel-ucode/06-cf-01) from revision 0x21000230 up to 0x21000283;
+  - Update of 06-cf-01/0x87 (EMR-SP A0) microcode (in
+    intel-ucode/06-cf-02) from revision 0x21000230 up to 0x21000283;
+  - Update of 06-cf-02/0x87 (EMR-SP A1) microcode from revision 0x21000230
+    up to 0x21000283.
+</description>
+
+<advisory>
+<severity>MODERATE</severity>
+<rights>Copyright 2025 Oracle, Inc.</rights>
+<issued date="2025-05-16" />
+<cve cvss3="6.5/CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:N/I:N/A:H" href="https://linux.oracle.com/cve/CVE-2024-39279.html" public="20250212">CVE-2024-39279</cve>
+<cve cvss3="5.3/CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:C/C:H/I:N/A:N" href="https://linux.oracle.com/cve/CVE-2024-28047.html" public="20250212">CVE-2024-28047</cve>
+<cve cvss3="5.3/CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:C/C:H/I:N/A:N" href="https://linux.oracle.com/cve/CVE-2024-31157.html" public="20250212">CVE-2024-31157</cve>
+
+<affected_cpe_list>
+<cpe>cpe:/o:oracle:linux:9::baseos_latest</cpe>
+<cpe>cpe:/o:oracle:linux:9:6:baseos_base</cpe>
+</affected_cpe_list>
+</advisory>
+</metadata>
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:20257043001" comment="Oracle Linux 9 is installed" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:20257043002" comment="Oracle Linux arch is x86_64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:20257043003" comment="microcode_ctl is earlier than 4:20250211-1.0.1.el9_6" />
+<criterion test_ref="oval:com.oracle.elsa:tst:20257043004" comment="microcode_ctl is signed with the Oracle Linux 9 key" />
+</criteria>
+</criteria>
+</criteria>
+
+</definition>
+<definition id="oval:com.oracle.elsa:def:202531356" version="501" class="patch">
+<metadata>
+<title>
+ELSA-2025-31356: terraform-provider-oci-fips security update (MODERATE)
+</title>
+<affected family="unix">
+<platform>Oracle Linux 8</platform>
+<platform>Oracle Linux 9</platform>
+
+</affected>
+<reference source="elsa" ref_id="ELSA-2025-31356" ref_url="https://linux.oracle.com/errata/ELSA-2025-31356.html" />
+<reference source="CVE" ref_id="CVE-2024-24790" ref_url="https://linux.oracle.com/cve/CVE-2024-24790.html" />
+
+<description>
+[6.25.0-2.el9]
+- Rebuild on golang-boringcrypto 1.22.11 to fix CVE-2024-24790 (Alex Burmashev)
+  {CVE-2024-24790}
+</description>
+
+<advisory>
+<severity>MODERATE</severity>
+<rights>Copyright 2025 Oracle, Inc.</rights>
+<issued date="2025-02-12" />
+<cve cvss3="6.7/CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N" href="https://linux.oracle.com/cve/CVE-2024-24790.html" public="20240605">CVE-2024-24790</cve>
+
+<affected_cpe_list>
+<cpe>cpe:/a:oracle:linux:9::developer</cpe>
+<cpe>cpe:/a:oracle:linux:8::developer</cpe>
+</affected_cpe_list>
+</advisory>
+</metadata>
+<criteria operator="OR">
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356001" comment="Oracle Linux 8 is installed" />
+<criteria operator="OR">
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356002" comment="Oracle Linux arch is aarch64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356003" comment="terraform-provider-oci-fips is earlier than 0:6.25.0-2.el8" />
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356004" comment="terraform-provider-oci-fips is signed with the Oracle Linux 8 key" />
+</criteria>
+</criteria>
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356005" comment="Oracle Linux arch is x86_64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356003" comment="terraform-provider-oci-fips is earlier than 0:6.25.0-2.el8" />
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356004" comment="terraform-provider-oci-fips is signed with the Oracle Linux 8 key" />
+</criteria>
+</criteria>
+</criteria>
+</criteria>
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356006" comment="Oracle Linux 9 is installed" />
+<criteria operator="OR">
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356007" comment="Oracle Linux arch is aarch64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356008" comment="terraform-provider-oci-fips is earlier than 0:6.25.0-2.el9" />
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356009" comment="terraform-provider-oci-fips is signed with the Oracle Linux 9 key" />
+</criteria>
+</criteria>
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356010" comment="Oracle Linux arch is x86_64" />
+<criteria operator="AND">
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356008" comment="terraform-provider-oci-fips is earlier than 0:6.25.0-2.el9" />
+<criterion test_ref="oval:com.oracle.elsa:tst:202531356009" comment="terraform-provider-oci-fips is signed with the Oracle Linux 9 key" />
+</criteria>
+</criteria>
+</criteria>
+</criteria>
+</criteria>
+</definition>
+</definitions>
+<tests>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523415001" version="501" comment="Oracle Linux 7 is installed" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523415001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523415002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523415002" version="501" comment="Oracle Linux arch is x86_64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523415001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523415003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523415003" version="501" comment="rsync is earlier than 0:3.1.2-12.0.3.el7_9" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523415002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523415004" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523415004" version="501" comment="rsync is signed with the Oracle Linux 7 key" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523415002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523415001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523738001" version="501" comment="Oracle Linux 10 is installed" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523738001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523738002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523738002" version="501" comment="Oracle Linux arch is aarch64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523738001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523738003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523738003" version="501" comment="mod_md is earlier than 1:2.4.26-4.el10_1" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523738002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523738004" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523738004" version="501" comment="mod_md is signed with the Oracle Linux 10 key" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523738002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523738001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202523738005" version="501" comment="Oracle Linux arch is x86_64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202523738001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202523738005" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:20257043001" version="501" comment="Oracle Linux 9 is installed" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:20257043001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:20257043002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:20257043002" version="501" comment="Oracle Linux arch is x86_64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:20257043001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:20257043003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:20257043003" version="501" comment="microcode_ctl is earlier than 4:20250211-1.0.1.el9_6" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:20257043002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:20257043004" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:20257043004" version="501" comment="microcode_ctl is signed with the Oracle Linux 9 key" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:20257043002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:20257043001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356001" version="501" comment="Oracle Linux 8 is installed" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356002" version="501" comment="Oracle Linux arch is aarch64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356004" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356003" version="501" comment="terraform-provider-oci-fips is earlier than 0:6.25.0-2.el8" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356005" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356004" version="501" comment="terraform-provider-oci-fips is signed with the Oracle Linux 8 key" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356005" version="501" comment="Oracle Linux arch is x86_64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356006" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356006" version="501" comment="Oracle Linux 9 is installed" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356007" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356007" version="501" comment="Oracle Linux arch is aarch64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356004" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356008" version="501" comment="terraform-provider-oci-fips is earlier than 0:6.25.0-2.el9" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356008" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356009" version="501" comment="terraform-provider-oci-fips is signed with the Oracle Linux 9 key" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356002" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test id="oval:com.oracle.elsa:tst:202531356010" version="501" comment="Oracle Linux arch is x86_64" check="at least one">
+<red-def:object object_ref="oval:com.oracle.elsa:obj:202531356001" />
+<red-def:state state_ref="oval:com.oracle.elsa:ste:202531356006" />
+</red-def:rpminfo_test>
+</tests>
+<objects>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:202523415002" version="501">
+<red-def:name>rsync</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:202523415001" version="501">
+<red-def:name>oraclelinux-release</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:202523738002" version="501">
+<red-def:name>mod_md</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:202523738001" version="501">
+<red-def:name>oraclelinux-release</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:20257043002" version="501">
+<red-def:name>microcode_ctl</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:20257043001" version="501">
+<red-def:name>oraclelinux-release</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:202531356002" version="501">
+<red-def:name>terraform-provider-oci-fips</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.oracle.elsa:obj:202531356001" version="501">
+<red-def:name>oraclelinux-release</red-def:name>
+</red-def:rpminfo_object>
+</objects>
+<states>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523415001" version="501">
+<red-def:signature_keyid operation="equals">72f97b74ec551f03</red-def:signature_keyid>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523415002" version="501">
+<red-def:version operation="pattern match">^7</red-def:version>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523415003" version="501">
+<red-def:arch operation="pattern match">x86_64</red-def:arch>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523415004" version="501">
+<red-def:evr datatype="evr_string" operation="less than">0:3.1.2-12.0.3.el7_9</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523738001" version="501">
+<red-def:signature_keyid operation="equals">bc4d06a08d8b756f</red-def:signature_keyid>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523738002" version="501">
+<red-def:version operation="pattern match">^10</red-def:version>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523738003" version="501">
+<red-def:arch operation="pattern match">aarch64</red-def:arch>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523738004" version="501">
+<red-def:evr datatype="evr_string" operation="less than">1:2.4.26-4.el10_1</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202523738005" version="501">
+<red-def:arch operation="pattern match">x86_64</red-def:arch>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:20257043001" version="501">
+<red-def:signature_keyid operation="equals">bc4d06a08d8b756f</red-def:signature_keyid>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:20257043002" version="501">
+<red-def:version operation="pattern match">^9</red-def:version>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:20257043003" version="501">
+<red-def:arch operation="pattern match">x86_64</red-def:arch>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:20257043004" version="501">
+<red-def:evr datatype="evr_string" operation="less than">4:20250211-1.0.1.el9_6</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356001" version="501">
+<red-def:signature_keyid operation="equals">82562ea9ad986da3</red-def:signature_keyid>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356002" version="501">
+<red-def:signature_keyid operation="equals">bc4d06a08d8b756f</red-def:signature_keyid>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356003" version="501">
+<red-def:version operation="pattern match">^8</red-def:version>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356004" version="501">
+<red-def:arch operation="pattern match">aarch64</red-def:arch>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356005" version="501">
+<red-def:evr datatype="evr_string" operation="less than">0:6.25.0-2.el8</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356006" version="501">
+<red-def:arch operation="pattern match">x86_64</red-def:arch>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356007" version="501">
+<red-def:version operation="pattern match">^9</red-def:version>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.oracle.elsa:ste:202531356008" version="501">
+<red-def:evr datatype="evr_string" operation="less than">0:6.25.0-2.el9</red-def:evr>
+</red-def:rpminfo_state>
+</states>
+</oval_definitions>

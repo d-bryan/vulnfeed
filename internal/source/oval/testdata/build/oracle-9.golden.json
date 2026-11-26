@@ -1,0 +1,40 @@
+[
+  {
+    "family": "oracle",
+    "osVersion": "9",
+    "definitionCount": 2,
+    "definitions": [
+      {
+        "id": "oval:com.oracle.elsa:def:202531356",
+        "title": "ELSA-2025-31356: terraform-provider-oci-fips security update (MODERATE)",
+        "severity": "MODERATE",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2024-24790"
+        ],
+        "packages": [
+          "terraform-provider-oci-fips 0:6.25.0-2.el9 aarch64",
+          "terraform-provider-oci-fips 0:6.25.0-2.el9 x86_64"
+        ],
+        "references": 2
+      },
+      {
+        "id": "oval:com.oracle.elsa:def:20257043",
+        "title": "ELSA-2025-7043:  microcode_ctl security update (MODERATE)",
+        "severity": "MODERATE",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2024-28047",
+          "CVE-2024-31157",
+          "CVE-2024-39279"
+        ],
+        "packages": [
+          "microcode_ctl 4:20250211-1.0.1.el9_6 x86_64"
+        ],
+        "references": 4
+      }
+    ]
+  }
+]

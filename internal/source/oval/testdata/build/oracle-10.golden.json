@@ -1,0 +1,24 @@
+[
+  {
+    "family": "oracle",
+    "osVersion": "10",
+    "definitionCount": 1,
+    "definitions": [
+      {
+        "id": "oval:com.oracle.elsa:def:202523738",
+        "title": "ELSA-2025-23738:  mod_md security update (IMPORTANT)",
+        "severity": "IMPORTANT",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2025-55753"
+        ],
+        "packages": [
+          "mod_md 1:2.4.26-4.el10_1 aarch64",
+          "mod_md 1:2.4.26-4.el10_1 x86_64"
+        ],
+        "references": 2
+      }
+    ]
+  }
+]
