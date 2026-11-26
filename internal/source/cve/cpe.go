@@ -29,7 +29,7 @@ func validCpe(uri string) bool {
 // matching cpe, from the list cache (add-cursor-pagination design D1, D4).
 // The list is built from the CPE rows (speed-up-cpe-matching design D3).
 func (s *Store) cpeIDs(ctx context.Context, cpe string) ([]string, error) {
-	v, err := s.lists.get(ctx, cpeKey(cpe), func(ctx context.Context) (any, int, error) {
+	v, err := s.lists.Get(ctx, cpeKey(cpe), func(ctx context.Context) (any, int, error) {
 		ids, err := s.cpeRowIDs(ctx, cpe)
 		if err != nil {
 			return nil, 0, err

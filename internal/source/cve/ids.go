@@ -138,7 +138,7 @@ func (s *Store) ListIDs(ctx context.Context, cpe string) ([]string, error) {
 	if cpe != "" {
 		return s.cpeIDs(ctx, cpe)
 	}
-	v, err := s.lists.get(ctx, "ids", func(ctx context.Context) (any, int, error) {
+	v, err := s.lists.Get(ctx, "ids", func(ctx context.Context) (any, int, error) {
 		ids, err := s.enabledIDs(ctx)
 		if err != nil {
 			return nil, 0, err

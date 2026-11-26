@@ -86,7 +86,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 6. `internal/cache.Lists` (design D4)
 
-- [ ] 6.1 Lift the stamp-scoped cache.
+- [x] 6.1 Lift the stamp-scoped cache.
   - **Test first:** move the generic `lists` tests from `cve/lists_test.go` and `cpe/lists_test.go` into `internal/cache`:
     - one build per key and stamp;
     - a newer stamp drops every entry;

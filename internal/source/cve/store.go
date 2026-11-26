@@ -9,6 +9,7 @@ import (
 	"github.com/vulsio/go-cve-dictionary/models"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/d-bryan/vulnfeed/internal/cache"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
 )
@@ -30,7 +31,7 @@ type Store struct {
 	drv  *db.LazyDriver[cvedb.DB]
 	pool *db.LazyPool // the narrow ID reads (ids.go)
 
-	lists *lists // the sorted sets the list operations page (lists.go)
+	lists *cache.Lists // the sorted sets the list operations page (lists.go)
 }
 
 // NewStore returns a store reading the cve schema through serveDSN, the

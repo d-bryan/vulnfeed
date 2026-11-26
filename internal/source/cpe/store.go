@@ -6,6 +6,7 @@ import (
 
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 
+	"github.com/d-bryan/vulnfeed/internal/cache"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
 )
@@ -28,7 +29,7 @@ type Store struct {
 	drv  *db.LazyDriver[cpedb.DB]
 	pool *db.LazyPool // the narrow reads (rows.go)
 
-	lists *lists // the sorted sets the operations read (lists.go)
+	lists *cache.Lists // the sorted sets the operations read (lists.go)
 }
 
 // NewStore returns a store reading the cpe schema through serveDSN, the

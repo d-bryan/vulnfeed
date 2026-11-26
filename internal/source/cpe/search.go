@@ -22,7 +22,7 @@ func (s *Store) Search(ctx context.Context, query string, limit int) ([]CpeMatch
 	if len(s.enabledTypes()) == 0 || limit < 1 {
 		return nil, nil
 	}
-	v, err := s.lists.get(ctx, titlesKey, func(ctx context.Context) (any, int, error) {
+	v, err := s.lists.Get(ctx, titlesKey, func(ctx context.Context) (any, int, error) {
 		titles, err := s.titles(ctx)
 		if err != nil {
 			return nil, 0, err
