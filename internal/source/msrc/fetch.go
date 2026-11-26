@@ -1,0 +1,186 @@
+package msrc
+
+import (
+	"compress/gzip"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// repo is the upstream repository that publishes the files (design D2).
+const repo = "vulsio/windows-vuln-feed"
+
+// The two published files, relative to the repository root
+// (pkg/cmd/root.go:64,79 at the pinned commit).
+const (
+	vulnerabilityFile = "dist/vulnerability/vulnerability.json.gz"
+	supersedenceFile  = "dist/supercedence/supercedence.json.gz"
+)
+
+// Limits per file (design D2). They are design choices, not settings: today
+// the vulnerability file is 10.5 MB gzipped and 244 MB as JSON.
+const (
+	maxCompressed   = 64 << 20 // 64 MiB
+	maxDecompressed = 1 << 30  // 1 GiB
+)
+
+// requestTimeout bounds each request, on top of the run's context.
+const requestTimeout = 5 * time.Minute
+
+// errTooLarge means a file passed one of its size limits.
+var errTooLarge = errors.New("file passes its size limit")
+
+// commitSHA is the commits API's answer for application/vnd.github.sha.
+var commitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// fetcher resolves the ref and downloads the files over its own client
+// (design D2).
+type fetcher struct {
+	client           *http.Client
+	apiBase, rawBase string
+}
+
+// newFetcher builds the client: default TLS roots, ingest.http_proxy when it
+// is set and the environment's proxy settings otherwise, as the upstream
+// fetchers do with an empty setting.
+func (s *Source) newFetcher() (*fetcher, error) {
+	proxy := http.ProxyFromEnvironment
+	if s.httpProxy != "" {
+		u, err := url.Parse(s.httpProxy)
+		if err != nil {
+			// config validates it first; never repeat it, it may hold credentials.
+			return nil, errors.New("ingest.http_proxy is not a valid URL")
+		}
+		proxy = http.ProxyURL(u)
+	}
+	tr, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, errors.New("http.DefaultTransport is not an *http.Transport")
+	}
+	tr = tr.Clone()
+	tr.Proxy = proxy
+	return &fetcher{
+		client:  &http.Client{Transport: tr, Timeout: requestTimeout},
+		apiBase: strings.TrimSuffix(s.apiBase, "/"),
+		rawBase: strings.TrimSuffix(s.rawBase, "/"),
+	}, nil
+}
+
+// get sends a GET for rawURL and returns the response if it is 200.
+func (f *fetcher) get(ctx context.Context, rawURL, accept string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	req.Header.Set("User-Agent", "vulnfeed")
+	resp, err := f.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("%s answered %s", req.URL.Redacted(), resp.Status)
+	}
+	return resp, nil
+}
+
+// resolve turns ref into the commit SHA it names, with one call to the
+// commits API (design D2; spec msrc-source, "MSRC data comes from one commit
+// of the configured ref").
+func (f *fetcher) resolve(ctx context.Context, ref string) (string, error) {
+	u := f.apiBase + "/repos/" + repo + "/commits/" + url.PathEscape(ref)
+	resp, err := f.get(ctx, u, "application/vnd.github.sha")
+	if err != nil {
+		return "", fmt.Errorf("resolve ref %q: %w", ref, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 256))
+	if err != nil {
+		return "", fmt.Errorf("resolve ref %q: %w", ref, err)
+	}
+	sha := strings.TrimSpace(string(body))
+	if !commitSHA.MatchString(sha) {
+		return "", fmt.Errorf("resolve ref %q: the answer is not a 40-character lower-case commit SHA", ref)
+	}
+	return sha, nil
+}
+
+// download saves the file at path in commit sha into dir and returns where
+// it saved it. A body over maxCompressed fails with errTooLarge.
+func (f *fetcher) download(ctx context.Context, sha, path, dir string) (string, error) {
+	u := f.rawBase + "/" + repo + "/" + sha + "/" + path
+	resp, err := f.get(ctx, u, "")
+	if err != nil {
+		return "", fmt.Errorf("download %s: %w", path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	out, err := os.CreateTemp(dir, filepath.Base(path)+".*")
+	if err != nil {
+		return "", fmt.Errorf("download %s: %w", path, err)
+	}
+	n, copyErr := io.Copy(out, io.LimitReader(resp.Body, maxCompressed+1))
+	closeErr := out.Close()
+	switch {
+	case copyErr != nil:
+		return "", fmt.Errorf("download %s: %w", path, copyErr)
+	case closeErr != nil:
+		return "", fmt.Errorf("download %s: %w", path, closeErr)
+	case n > maxCompressed:
+		return "", fmt.Errorf("download %s: over %d MiB compressed: %w", path, maxCompressed>>20, errTooLarge)
+	}
+	return out.Name(), nil
+}
+
+// openGzip opens a downloaded file for reading as decompressed JSON. Reading
+// past maxDecompressed fails with errTooLarge instead of truncating.
+func openGzip(path string) (io.ReadCloser, error) {
+	file, err := os.Open(path) //nolint:gosec // a temporary file this module created
+	if err != nil {
+		return nil, err
+	}
+	zr, err := gzip.NewReader(file)
+	if err != nil {
+		_ = file.Close()
+		return nil, fmt.Errorf("not a gzip file: %w", err)
+	}
+	return &cappedReader{r: zr, left: maxDecompressed, closers: []io.Closer{zr, file}}, nil
+}
+
+// cappedReader returns errTooLarge once more than left bytes are read.
+type cappedReader struct {
+	r       io.Reader
+	left    int64
+	closers []io.Closer
+}
+
+func (c *cappedReader) Read(p []byte) (int, error) {
+	if int64(len(p)) > c.left+1 {
+		p = p[:c.left+1]
+	}
+	n, err := c.r.Read(p)
+	c.left -= int64(n)
+	if c.left < 0 {
+		return n, fmt.Errorf("over %d MiB decompressed: %w", maxDecompressed>>20, errTooLarge)
+	}
+	return n, err
+}
+
+func (c *cappedReader) Close() error {
+	var errs []error
+	for _, cl := range c.closers {
+		errs = append(errs, cl.Close())
+	}
+	return errors.Join(errs...)
+}

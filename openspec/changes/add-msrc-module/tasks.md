@@ -55,7 +55,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `TestApplyUpstreamSettingsNoop`.
 
   Add `source.go`. Verify the tests pass, and that `cmd/vulnfeed` `TestIngestMsrcFeedFlag` exits 2 with "does not use --feed".
-- [ ] 4.2 Tests first, against `httptest`:
+- [x] 4.2 Tests first, against `httptest`:
   - `TestResolveRef`: 200 with a SHA → the SHA; 422 → an error naming the ref; a body that is not 40 lower-case hex characters → an error;
   - `TestDownloadLimits`: a compressed body over 64 MiB, and a body decompressing past 1 GiB (a generated gzip stream), each fail without a truncated success;
   - `TestDownloadProxy`: a configured `ingest.http_proxy` is used.
