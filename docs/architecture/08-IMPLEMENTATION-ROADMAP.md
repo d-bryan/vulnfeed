@@ -61,4 +61,11 @@ Update 2026-11-26, `add-msrc-module`:
 - **Shared pieces came with it:** `ingest.LoadedVersioner`, which lets a source record the data revision it loaded, and the `internal/db` error checks that every module now shares.
 - **Next:** OVAL with spike S3 completes phase 2, then phase 4.
 
+Update 2026-11-26, `add-oval-module`:
+- **Phase 2's gate is met.** Every configured release loads or shows `unavailable`: all 18 default releases loaded `ok` in the measured full ingest (`add-oval-module` `measurements.md`). The missing-URL test passes: `TestIngestOvalReleaseFailsExit3` (a release at a 404 URL is `unavailable`, its rows kept, exit 3), and `make e2e`'s alpine `3.99`, a real 404, exits 1 and shows `unavailable` (TEST-011). With it, phases 1 to 3 are complete.
+- **FR-007 and FR-008 are built:** `listOvalByPackage` (paged, 25 per page, O9), `listOvalByCve` and `listOvalAdvisories`, serving configured releases only (BR-003), SUSE service packs under their release (O1). ADR-007 is accepted (O5).
+- **Spike S3 is closed.** SUSE loaded through goval; Fedora loads through a port of goval's non-modular fetcher (S3 D1). Apply found and ported one more piece: goval's Ubuntu converter, which recognised none of Canonical's current status phrases (O8).
+- **TEST-019 for OVAL is measured:** 6 min 29 s, 3,771 MB and a 6.72 GiB peak. Two serve gates failed on the first run and the owner answered them: page `listOvalByPackage` (O9; 215.6 MB unpaged, 1.88 MB per page since) and gate the advisory caches on their live data (O10; 111.4 MB).
+- **Next:** phase 4, `harden-e2e-checks` and `review-security-pass`. The security pass carries two accepted exceptions: the GHCR filter-driver risk (`add-cve-module` D15) and Amazon Linux 2's plain-HTTP extras catalog (`add-oval-module` D5, O6).
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
