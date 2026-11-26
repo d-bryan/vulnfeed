@@ -2,8 +2,10 @@ package ingest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -49,6 +51,13 @@ func (r Result) Add(o Result) Result {
 // failed item is logged, recorded with its error and skipped; its rows stay
 // as they were, because the upstream replaces an item's rows in its own
 // transaction (design D13). Each outcome is recorded after Load returns.
+//
+// A panic inside Load, on the goroutine Run calls it from, is that item's
+// failure: it is recorded as "load panicked: <value>" and logged with its
+// stack (spec ingest-runs, "A panic while loading is an item failure";
+// harden-ingest-runs design D3). A panic on a goroutine that the source or
+// its upstream library starts itself cannot be recovered here and still
+// ends the process.
 //
 // The returned error is for the run itself (no database to record outcomes
 // in), not for a failed item.
@@ -99,12 +108,15 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		}
 		start := time.Now()
 		log.Info("loading item", "item", label)
-		loadErr := src.Load(ctx, sourceDSN, it)
+		loadErr := loadItem(ctx, src, sourceDSN, it)
 		at := o.now()
 		if loadErr != nil {
 			msg := redact(loadErr.Error())
-			log.Error("item failed; skipped and flagged unavailable", "item", label,
-				"duration", time.Since(start).String(), "error", msg)
+			attrs := []any{"item", label, "duration", time.Since(start).String(), "error", msg}
+			if pe, ok := errors.AsType[*panicError](loadErr); ok {
+				attrs = append(attrs, "stack", redact(string(pe.stack)))
+			}
+			log.Error("item failed; skipped and flagged unavailable", attrs...)
 			if err := status.RecordFailure(ctx, conn, key, at, failVersion, msg); err != nil {
 				return res, err
 			}
@@ -124,6 +136,27 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		res.Succeeded++
 	}
 	return res, nil
+}
+
+// panicError is a panic recovered from Source.Load, with the stack of the
+// goroutine that panicked.
+type panicError struct {
+	value any
+	stack []byte
+}
+
+func (e *panicError) Error() string { return fmt.Sprintf("load panicked: %v", e.value) }
+
+// loadItem calls src.Load and turns a panic in it into a *panicError
+// (design D3). The source's own deferred calls, such as closing its
+// upstream driver, run while the panic unwinds, before the recover.
+func loadItem(ctx context.Context, src Source, sourceDSN string, it Item) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = &panicError{value: r, stack: debug.Stack()}
+		}
+	}()
+	return src.Load(ctx, sourceDSN, it)
 }
 
 // StatusKey is the status record key of an item: the status feed column

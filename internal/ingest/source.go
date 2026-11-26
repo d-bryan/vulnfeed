@@ -61,7 +61,10 @@ type Source interface {
 	// with no such settings does nothing.
 	ApplyUpstreamSettings()
 	// Load fetches and loads one item through sourceDSN, whose search_path
-	// is the source's schema. A returned error is the item's failure.
+	// is the source's schema. A returned error is the item's failure, and
+	// so is a panic on the calling goroutine, which Run recovers. A panic
+	// on a goroutine that Load or its upstream library starts ends the
+	// process (harden-ingest-runs design D3).
 	Load(ctx context.Context, sourceDSN string, it Item) error
 }
 

@@ -27,7 +27,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
   - the ERROR line has `item=b` and a `stack` attribute.
 
   Verify that it fails, because the test process crashes, before the code exists.
-- [ ] 3.2 Add `loadItem` and `panicError` to `internal/ingest/run.go`, log the stack under `stack` and call `Run` through it. Update the godoc of `Source.Load` and `Run` to say that panics on goroutines that upstream starts stay fatal. Verify with `TestRunRecoversPanic`.
+- [x] 3.2 Add `loadItem` and `panicError` to `internal/ingest/run.go`, log the stack under `stack` and call `Run` through it. Update the godoc of `Source.Load` and `Run` to say that panics on goroutines that upstream starts stay fatal. Verify with `TestRunRecoversPanic`.
 - [ ] 3.3 Add `TestIngestPanicExit3` to `cmd/vulnfeed/ingest_integration_test.go`: a fake with `a` loading and `b` panicking exits 3, not 2. Verify with `go test -tags integration -run TestIngestPanicExit3 ./cmd/vulnfeed/`.
 
 ## 4. CR-005 and CR-027: stopped sources, unrecorded outcomes, idle sessions (D2, D4, D5)
