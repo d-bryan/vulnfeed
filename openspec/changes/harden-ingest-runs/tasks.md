@@ -20,7 +20,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 
 ## 3. CR-004: a panic in `Load` is the item's failure (D3)
 
-- [ ] 3.1 Add `TestRunRecoversPanic` to `internal/ingest/run_integration_test.go` for "An item panics":
+- [x] 3.1 Add `TestRunRecoversPanic` to `internal/ingest/run_integration_test.go` for "An item panics":
   - items `a`, `b` and `c`, with `b` panicking;
   - `a` and `c` succeed;
   - `b` is recorded with `load panicked`, and its earlier rows are kept;

@@ -323,3 +323,41 @@ func TestRunLabelsUnnamedItem(t *testing.T) {
 		}
 	}
 }
+
+// Spec ingest-runs, "A panic while loading is an item failure": scenario
+// "An item panics" (CR-004; TEST-011). The panic is recorded as b's
+// failure, its rows are kept, the log line carries the stack, and the run
+// goes on with c.
+func TestRunRecoversPanic(t *testing.T) {
+	e := setup(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b", "c"))
+	e.run(t, f, e.opts())
+
+	f.Panic("b", "index out of range")
+	e.logs.Reset()
+	res := e.run(t, f, e.opts())
+	if res != (ingest.Result{Succeeded: 2, Failed: 1}) {
+		t.Errorf("result = %+v, want 2 succeeded, 1 failed", res)
+	}
+	recs := e.records(t)
+	if b := recs["b"]; !strings.Contains(b.LastError, "load panicked") || !strings.Contains(b.LastError, "index out of range") {
+		t.Errorf("record b = %+v, want an error saying the load panicked", b)
+	}
+	if recs["a"].LastError != "" || recs["c"].LastError != "" {
+		t.Errorf("a or c recorded an error: %+v", recs)
+	}
+	rows, err := ingesttest.Rows(context.Background(), e.pg.IngestDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows["b"] != ingesttest.RowsPerLoad {
+		t.Errorf("b rows = %d, want the %d it held before", rows["b"], ingesttest.RowsPerLoad)
+	}
+	if !slices.ContainsFunc(e.logLines(t), func(l map[string]any) bool {
+		stack, _ := l["stack"].(string)
+		return l["level"] == "ERROR" && l["source"] == "fake" && l["item"] == "b" &&
+			strings.Contains(l["error"].(string), "load panicked") && strings.Contains(stack, "ingesttest")
+	}) {
+		t.Errorf("no ERROR line naming b, the panic and its stack: %v", e.logLines(t))
+	}
+}
