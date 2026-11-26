@@ -8,7 +8,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest`. L
 
 ## 1. Branch
 
-- [ ] 1.1 Start a branch `fix-integration-test-budget` off `master`, and bring this change's planning commits onto it from `hardening-proposals` with `git cherry-pick`, so the rest of the hardening branch stays where it is. The owner may choose another base when starting apply. Verify:
+- [x] 1.1 Start a branch `fix-integration-test-budget` off `master`, and bring this change's planning commits onto it from `hardening-proposals` with `git cherry-pick`, so the rest of the hardening branch stays where it is. The owner may choose another base when starting apply. Verify:
   - `openspec status --change fix-integration-test-budget` shows proposal, design and tasks;
   - `make check` passes before any code of this change.
 
