@@ -78,7 +78,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
 
 ## 3. Requirements and quality attributes (design D3, D6)
 
-- [ ] 3.1 `02-REQUIREMENTS.md`:
+- [x] 3.1 `02-REQUIREMENTS.md`:
   - **FR-009 acceptance:**
     - both operations return 200 for ingested data;
     - 404 for an unknown ID, a disabled source, or before the first load; the KB 404 says no supersedence is recorded (O4);
