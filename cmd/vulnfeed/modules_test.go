@@ -56,8 +56,8 @@ func TestSourcesListsCpeFeeds(t *testing.T) {
 			t.Errorf("cpe/%s enabled = %v, want %v", it.Feed, it.Enabled, want)
 		}
 	}
-	if !slices.Equal(sources, []string{"cve", "cpe", "msrc"}) {
-		t.Errorf("sources in order %v, want [cve cpe msrc]", sources)
+	if !slices.Equal(sources, []string{"cve", "cpe", "oval", "msrc"}) {
+		t.Errorf("sources in order %v, want [cve cpe oval msrc]", sources)
 	}
 	if want := []string{"nvd", "vuls", "jvn"}; !slices.Equal(cpeFeeds, want) {
 		t.Errorf("cpe feeds = %v, want %v", cpeFeeds, want)
@@ -83,5 +83,40 @@ func TestSourcesListsMsrc(t *testing.T) {
 	}
 	if last := items[len(items)-1]; last.Source != "msrc" {
 		t.Errorf("last item is %s, want msrc", last.Source)
+	}
+}
+
+// Spec oval-source, "OVAL release items": scenario "Listed in source
+// status". One entry per configured release, the family as feed, in the
+// fixed order, after cpe and before msrc.
+func TestSourcesListsOvalReleases(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := statusEndpoint(cfg, nil).Items
+	var got []string
+	first, last := -1, -1
+	for i, it := range items {
+		if it.Source != "oval" {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		last = i
+		got = append(got, it.Feed+"/"+it.Release)
+		if !it.Enabled {
+			t.Errorf("oval %s/%s is disabled, want enabled", it.Feed, it.Release)
+		}
+	}
+	if len(got) != 18 || got[0] != "debian/13" || got[17] != "opensuse-leap/15.6" {
+		t.Errorf("oval entries = %v, want 18 from debian/13 to opensuse-leap/15.6", got)
+	}
+	if first < 1 || items[first-1].Source != "cpe" || last+1 >= len(items) || items[last+1].Source != "msrc" {
+		t.Errorf("oval entries at %d..%d are not between cpe and msrc", first, last)
+	}
+	if last-first+1 != len(got) {
+		t.Errorf("oval entries are not contiguous")
 	}
 }

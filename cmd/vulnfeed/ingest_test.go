@@ -85,8 +85,8 @@ func TestIngestCpeAccepted(t *testing.T) {
 }
 
 // Spec service-cli, scenario "All is accepted": the run includes cve, then
-// cpe.
-func TestIngestAllIncludesCpe(t *testing.T) {
+// cpe, then oval, then msrc.
+func TestIngestAllOrder(t *testing.T) {
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -99,8 +99,69 @@ func TestIngestAllIncludesCpe(t *testing.T) {
 	for _, tg := range targets {
 		names = append(names, tg.src.Name())
 	}
-	if !slices.Equal(names, []string{"cve", "cpe", "msrc"}) {
-		t.Errorf("ingest all plans %v, want [cve cpe msrc]", names)
+	if !slices.Equal(names, []string{"cve", "cpe", "oval", "msrc"}) {
+		t.Errorf("ingest all plans %v, want [cve cpe oval msrc]", names)
+	}
+}
+
+// Spec service-cli, "Ingest accepts a known source": scenario "Unknown
+// source" lists every known source.
+func TestIngestUnknownSourceListsAll(t *testing.T) {
+	code, _, stderr := runCLI(t, "ingest", "nope")
+	if code != 2 || !strings.Contains(stderr, `"nope"`) || !strings.Contains(stderr, "known sources: cve, cpe, oval, msrc") {
+		t.Fatalf("exit code = %d, want 2 naming nope and listing cve, cpe, oval, msrc; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec service-cli, "Ingest accepts a known source": scenario "OVAL is
+// accepted"; and spec oval-source, "OVAL release items": scenarios "One
+// family" and "One release".
+func TestIngestOvalSelection(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		sel  ingest.Selection
+		want []string
+	}{
+		{ingest.Selection{Family: "debian", Release: "12"}, []string{"debian/12"}},
+		{ingest.Selection{Family: "alpine"}, []string{"alpine/3.24", "alpine/3.23"}},
+		{ingest.Selection{Family: "redhat", Release: "9"}, []string{"redhat/9"}},
+	} {
+		targets, err := plan(newSources(cfg), "oval", tc.sel)
+		if err != nil {
+			t.Fatalf("%+v: %v", tc.sel, err)
+		}
+		if len(targets) != 1 || targets[0].src.Name() != "oval" {
+			t.Fatalf("%+v: planned %d targets, want oval only", tc.sel, len(targets))
+		}
+		var got []string
+		for _, it := range targets[0].items {
+			got = append(got, it.String())
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%+v: items %v, want %v", tc.sel, got, tc.want)
+		}
+	}
+
+	// Spec oval-source, "OVAL release items": scenario "Default run".
+	targets, err := plan(newSources(cfg), "oval", ingest.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(targets[0].items); n != 18 {
+		t.Errorf("ingest oval plans %d items, want 18", n)
+	}
+}
+
+// Spec service-cli, "Ingest accepts a known source": scenario "OVAL release
+// of another family".
+func TestIngestOvalReleaseOfAnotherFamily(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "oval", "--family", "debian", "--release", "24.04")
+	if code != 2 || !strings.Contains(stderr, "no item of source oval matches the selection") {
+		t.Fatalf("exit code = %d, want 2 saying no item of source oval matches; stderr:\n%s", code, stderr)
 	}
 }
 

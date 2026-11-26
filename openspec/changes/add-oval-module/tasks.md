@@ -45,7 +45,7 @@ Every task is one commit whose message starts with `add-oval-module:`. Within ea
   - `TestApplyUpstreamSettings`: goval's `config.Revision` equals `UpstreamVersion()`.
 
   Add `source.go` and `families.go` (`NewSource`, `Name` `oval`, `Schema` `oval`, `WithFetchSteps`). Verify the tests pass.
-- [ ] 3.2 Tests first in `cmd/vulnfeed`:
+- [x] 3.2 Tests first in `cmd/vulnfeed`:
   - `TestIngestUnknownSourceListsAll`: `nope` names `cve`, `cpe`, `oval` and `msrc`;
   - `TestIngestOvalSelection`: `--family debian --release 12` plans `debian/12` only;
   - `TestIngestOvalReleaseOfAnotherFamily`: exit 2;

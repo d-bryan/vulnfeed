@@ -12,6 +12,7 @@ import (
 
 	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 	cveconfig "github.com/vulsio/go-cve-dictionary/config"
+	ovalconfig "github.com/vulsio/goval-dictionary/config"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
@@ -46,16 +47,17 @@ func TestServeSettingsHelper(t *testing.T) {
 }
 
 // printRevision reports each upstream's config.Revision, which only ingest
-// may set, after the named command: go-cve's, then go-cpe's.
+// may set, after the named command: go-cve's, go-cpe's, then goval's.
 func printRevision(after string) {
-	b, _ := json.Marshal([]string{cveconfig.Revision, cpeconfig.Revision})
+	b, _ := json.Marshal([]string{cveconfig.Revision, cpeconfig.Revision, ovalconfig.Revision})
 	_, _ = os.Stdout.WriteString("REVISION " + after + " " + string(b) + "\n")
 }
 
 // Spec ingest-runs, "Upstream library settings are set by ingest only":
 // scenario "Serve leaves them unset" (and spec, too); and "Source upstream
 // settings are set by ingest only": scenarios "Serve leaves them unset" and
-// "Spec leaves them unset", for go-cve's and go-cpe's config.Revision.
+// "Spec leaves them unset", for go-cve's, go-cpe's and goval's
+// config.Revision.
 func TestServeLeavesUpstreamSettingsUnset(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestServeSettingsHelper$", "-test.v") //nolint:gosec // re-runs this test binary
 	cmd.Env = append(os.Environ(), settingsHelperEnv+"=1")
@@ -69,8 +71,8 @@ func TestServeLeavesUpstreamSettingsUnset(t *testing.T) {
 		if rest, ok := strings.CutPrefix(sc.Text(), "REVISION "); ok {
 			after, value, _ := strings.Cut(rest, " ")
 			revisions[after] = true
-			if value != `["",""]` {
-				t.Errorf("go-cve and go-cpe config.Revision = %s after %s, want both empty", value, after)
+			if value != `["","",""]` {
+				t.Errorf("go-cve, go-cpe and goval config.Revision = %s after %s, want all empty", value, after)
 			}
 			continue
 		}

@@ -10,18 +10,19 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 	"github.com/d-bryan/vulnfeed/internal/source/cve"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc"
+	"github.com/d-bryan/vulnfeed/internal/source/oval"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 // newSources builds every source module's ingest.Source from the
 // configuration, in a fixed order: the order `ingest all` runs them and
-// /v1/sources lists them. Source modules add themselves here as they
-// arrive. Tests replace it with fakes.
+// /v1/sources lists them, matching db.SourceSchemas. Tests replace it with
+// fakes.
 var newSources = func(cfg config.Config) []ingest.Source {
 	return []ingest.Source{
 		cve.NewSource(cfg.Sources.CVE),
 		cpe.NewSource(cfg.Sources.CPE),
-		// oval goes before msrc when it arrives, matching db.SourceSchemas.
+		oval.NewSource(cfg.Sources.OVAL),
 		msrc.NewSource(cfg.Sources.MSRC, cfg.Ingest.HTTPProxy),
 	}
 }
