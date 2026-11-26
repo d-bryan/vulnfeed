@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -407,5 +408,51 @@ func TestRunUnrecordedOutcomeContinues(t *testing.T) {
 		return l["level"] == "ERROR" && l["source"] == "fake" && l["item"] == "b" && strings.Contains(msg, "refuse_b")
 	}) {
 		t.Errorf("no ERROR line naming b and the write error: %v", e.logLines(t))
+	}
+}
+
+// terminateLockHolder ends the session that holds source's ingest lock,
+// as an admin's pg_terminate_backend or a dropped connection would. The
+// ingest role may end its own role's sessions.
+func terminateLockHolder(ctx context.Context, dsn, source string) error {
+	k1, k2 := ingest.LockKeys(source)
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	var n int
+	err = conn.QueryRow(ctx, `SELECT count(pg_terminate_backend(pid)) FROM pg_locks
+		WHERE locktype = 'advisory' AND objsubid = 2 AND classid::bigint = $1 AND objid::bigint = $2 AND granted`,
+		int64(uint32(k1)), int64(uint32(k2))).Scan(&n) //nolint:gosec // int4 keys shown as oid, reinterpreted on purpose
+	if err == nil && n != 1 {
+		err = fmt.Errorf("terminated %d lock holders, want 1", n)
+	}
+	return err
+}
+
+// Spec ingest-runs, "A lost hold stops the source": scenario "Hold lost"
+// (CR-005, CR-027; design D4, D5). The session holding the lock ends while
+// a loads, so a's outcome cannot be written, b is never loaded, and the
+// source counts as stopped.
+func TestRunStopsWhenSessionLost(t *testing.T) {
+	e := setup(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b"))
+	f.AfterLoad("a", func(ctx context.Context, sourceDSN string) error {
+		return terminateLockHolder(ctx, sourceDSN, "fake")
+	})
+	items, err := ingest.Select(f, ingest.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ingest.Run(context.Background(), f, items, e.opts())
+	if err == nil || !strings.Contains(err.Error(), "stopped") {
+		t.Errorf("Run error = %v, want one saying the run stopped", err)
+	}
+	if res != (ingest.Result{Failed: 1, Stopped: 1}) {
+		t.Errorf("result = %+v, want a failed and the source stopped", res)
+	}
+	if got := f.Loaded(); !slices.Equal(got, []string{"a"}) {
+		t.Errorf("loaded %v, want only a", got)
 	}
 }
