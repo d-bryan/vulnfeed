@@ -195,7 +195,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 
 ## 8. Final checks
 
-- [ ] 8.1 Stale-text sweep over `docs/architecture/`:
+- [x] 8.1 Stale-text sweep over `docs/architecture/`:
   - for `Package fields TBD`, `will show \`stale\``, `data unverified`, `12 unverified`, `goval is unverified`, `remains Proposed`, `will go before`, `30 checks`, `waits for phase 2` and `OVAL: TBD`, each must be gone or have a reason to stay.
 
   Then run, each on its own:
