@@ -2,7 +2,7 @@
 
 Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
 
-Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest framework, the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) and its paged lists (`listCveIds`, `listCvesByCpe`, `listCveAdvisories`, `add-cursor-pagination`) are built and archived, and `speed-up-cpe-matching` builds CPE lists from the CPE rows (0.42 s instead of 114 s for the largest; Q-010 answered). Phase 2's CPE half is built and archived: `add-cpe-module` adds CPE ingest and FR-006 (`listCpeVendorProducts`, `listCpes`, `searchCpes`), and compose now reads a mounted settings file (Q-009 answered). Phase 3's gate is met: `add-msrc-module` adds the MSRC source and FR-009 (`getMsrcVulnerability`, `getKbSupersedence`, and `ingest msrc` at the commit `sources.msrc.ref` resolves to), built and archived. OVAL with spike S3 (phase 2) is next. The CI checks (TEST-005, TEST-006, TEST-007, TEST-020) first run with the first push in phase 4. Spikes S1, S2 and S4 ran on 2026-11-24 (results in `spikes/<id>/RESULT.md`); S3 belongs to phase 2. These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-26.
+Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest framework, the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) and its paged lists (`listCveIds`, `listCvesByCpe`, `listCveAdvisories`, `add-cursor-pagination`) are built and archived, and `speed-up-cpe-matching` builds CPE lists from the CPE rows (0.42 s instead of 114 s for the largest; Q-010 answered). Phase 2's gate is met: `add-cpe-module` adds CPE ingest and FR-006 (`listCpeVendorProducts`, `listCpes`, `searchCpes`), and compose now reads a mounted settings file (Q-009 answered); `add-oval-module` adds the OVAL source for the 18 default releases and FR-007 and FR-008 (`listOvalByPackage`, paged, `listOvalByCve` and `listOvalAdvisories`), and ADR-007 is accepted. Phase 3's gate is met: `add-msrc-module` adds the MSRC source and FR-009 (`getMsrcVulnerability`, `getKbSupersedence`, and `ingest msrc` at the commit `sources.msrc.ref` resolves to). All are built and archived. Phase 4 is next; the CI checks (TEST-005, TEST-006, TEST-007, TEST-020) first run with the first push in phase 4. Spikes S1, S2 and S4 ran on 2026-11-24 and S3 on 2026-11-26 (results in `spikes/<id>/RESULT.md`). These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-26.
 
 | File | Contents |
 |---|---|
@@ -30,7 +30,7 @@ Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest fr
 | ADR-004 | Server emits OpenAPI 3.1 and 3.0.3 | Accepted |
 | ADR-005 | Cursor pagination over cached sorted sets | Accepted |
 | ADR-006 | Skip and flag unavailable feeds | Accepted |
-| ADR-007 | Pinned upstream versions; release scope in config | Proposed |
+| ADR-007 | Pinned upstream versions; release scope in config | Accepted (`add-oval-module` O5) |
 | ADR-008 | No auth in the MVP; loopback by default, configurable | Accepted |
 
 ## Checks run on this package

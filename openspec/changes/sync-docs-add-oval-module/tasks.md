@@ -175,7 +175,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   - Q-008: a dated note that Leap 15.6 and AL2 stay in the defaults and show `ok` while they load (O6); it stays open.
 
   Check: `grep -n "Q-006\|sources.oval.stale_after\|Leap 15.6" 10-OPEN-QUESTIONS.md`.
-- [ ] 6.4 `README.md`:
+- [x] 6.4 `README.md`:
   - the Status line says phase 2's gate is met: `add-oval-module` built FR-007 and FR-008 (`listOvalByPackage` paged), and spike S3 ran; phase 4 is next. That replaces "OVAL with spike S3 (phase 2) is next";
   - the ADR-007 row reads Accepted (D1).
 
