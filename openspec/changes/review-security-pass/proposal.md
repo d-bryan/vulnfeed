@@ -11,7 +11,10 @@ Running it once at the end catches problems that only show across changes. Fixin
 
 ## What Changes
 
-- **Code review** of the full diff since the repository's first commit, with the `/code-review` skill. The owner picks the level when this step starts: the skill's max and ultra levels are used only on explicit request.
+- **Code review:**
+  - The full review of 2026-11-26 ([report](../../../docs/reviews/2026-11-26-full-code-review.md), 57 findings over `master` @ `d2caf74`) covers the code, structure and design up to phase 3. Its findings are split into the hardening changes that come before this step.
+  - This step confirms that each finding is fixed, recorded as "no action", or deferred with a reason, and reviews the diff of those hardening changes.
+  - Whether a second whole-codebase `/code-review` pass is still wanted is an owner decision taken when this step starts. If so, the owner picks the level: the skill's max and ultra levels are used only on explicit request.
 - **Security review** with the `/security-review` skill, covering:
   - the trust boundaries in `06-ARCHITECTURE.md`;
   - SQL built in code (`internal/db.Prepare`);
@@ -24,6 +27,9 @@ Running it once at the end catches problems that only show across changes. Fixin
 - **Open verification findings**, each decided and either fixed or recorded:
   - the "no authentication" warning that fires on every compose start (`add-local-deployment` verification, warning 1). Needs an owner decision: pass the effective publish address to `serve`, or document the warning as expected under compose;
   - the `service-cli` spec wording for usage errors (plain text, not JSON log lines) and the stale design text for D9's loopback check (`add-service-foundation` verification, suggestions 1 and 2).
+- **Residual risks to record** from the 2026-11-26 review, after the hardening changes have run:
+  - the accepted exceptions, re-checked with the new mitigations in place: the GHCR filter driver (`add-cve-module` D15, now with tar-path and git-environment hardening) and Amazon Linux plain HTTP (`add-oval-module` D5, widened by CR-043);
+  - the HTTPS vendor feeds that goval and go-cve read whole into memory with no size cap (out of scope for `harden-ingest-fetch`).
 - Fixes for whatever the review finds, each as its own commit. A finding that changes behaviour becomes a spec delta in this change, and `skip_specs` is removed if so.
 
 ## Capabilities
@@ -39,7 +45,7 @@ None expected. If a finding changes specified behaviour, its delta is added here
 ## Impact
 
 - **Design IDs:** NFR-001 (contract stability), NFR-005 (secure default), NFR-007 (logs), ADR-008, CON-004 (licences, as far as the dependency audit reaches); every ADR the review touches.
-- **Roadmap:** phase 4, the final pre-push step, after `harden-e2e-checks` and before the first push. Its `docs/architecture/` updates go through its own `sync-docs-review-security-pass` follow-up, which the archive hook scaffolds.
+- **Roadmap:** phase 4, the final pre-push step, after the hardening changes from the 2026-11-26 review and `harden-e2e-checks`, and before the first push. Its `docs/architecture/` updates go through its own `sync-docs-review-security-pass` follow-up, which the archive hook scaffolds.
 - **OpenAPI output:** none expected. A fix that changes the contract regenerates `api/` and states its SDK impact.
 - **Code:** unknown until the review runs; probably `tools/` (scanner pins), `.github/workflows/ci.yml` (a scan job), and small fixes anywhere.
 - **Out of scope:**
