@@ -81,7 +81,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
 
 ## 5. Agent instructions (design D6)
 
-- [ ] 5.1 `openspec/config.yaml`: the `serve` invariant in `context` adds that the `cpe` module reads go-cpe's `categorized_cpes` itself (serve's narrow reads and ingest's commit check), each pinned by a test. Check: `grep -n categorized_cpes openspec/config.yaml`, and `openspec validate --all --strict` passes.
+- [x] 5.1 `openspec/config.yaml`: the `serve` invariant in `context` adds that the `cpe` module reads go-cpe's `categorized_cpes` itself (serve's narrow reads and ingest's commit check), each pinned by a test. Check: `grep -n categorized_cpes openspec/config.yaml`, and `openspec validate --all --strict` passes.
 - [ ] 5.2 `CLAUDE.md`: no edit. Check that each name it gives for the `cpe` module exists: `ls internal/source/cpe/{table,rows,load}.go`, and `grep -rn "func TestReadsMatchUpstream\|func TestCpeTableName\|func TestLoadDetectsUncommittedInsert\|func TestFieldCoverage" internal/source/cpe`. Record the result in the commit message; edit `CLAUDE.md` only if a name is wrong.
 
 ## 6. Final checks
