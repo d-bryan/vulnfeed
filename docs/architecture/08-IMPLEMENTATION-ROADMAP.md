@@ -101,4 +101,16 @@ Update 2026-11-26, `lift-shared-module-code`:
 - **Next:** `bound-serve-database-access`, which the owner ordered after this change so its fixes land once, in the shared handles.
 - **No gate moves.**
 
+Update 2026-11-26, `harden-ingest-runs`:
+- **The run-edge findings are fixed** (review CR-001, CR-004 ingest half, CR-005, CR-006, CR-023, CR-027, CR-054; ADR-006, FR-010, NFR-006):
+  - a source with no configured item has nothing to ingest;
+  - a panic in a load is that item's failure;
+  - a source whose run stops is counted, and `ingest all` goes on;
+  - an outcome that cannot be recorded fails only its item;
+  - the lock connection survives `idle_session_timeout`;
+  - concurrent preparations are serialized.
+- **The owner's decisions:** `lastError` names no database location, while logs keep it (O1). A failure keeps the stored upstream version, for every source (O2).
+- **CR-006 and CR-027 were reproduced** by their tests before the fix (`09-VALIDATION-PLAN.md`, TEST-016). No OpenAPI change.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
