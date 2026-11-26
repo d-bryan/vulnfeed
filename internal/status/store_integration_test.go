@@ -56,7 +56,7 @@ var (
 func TestRecordSuccess(t *testing.T) {
 	ingest, serve := pools(t)
 	ctx := context.Background()
-	if err := status.RecordFailure(ctx, ingest, nvd, t0, "v0.16.1", "fetch failed"); err != nil {
+	if err := status.RecordFailure(ctx, ingest, nvd, t0, "fetch failed"); err != nil {
 		t.Fatal(err)
 	}
 	if err := status.RecordSuccess(ctx, ingest, nvd, t1, "v0.16.2"); err != nil {
@@ -82,7 +82,7 @@ func TestRecordFailureKeepsSuccess(t *testing.T) {
 	if err := status.RecordSuccess(ctx, ingest, nvd, t0, "v0.16.2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := status.RecordFailure(ctx, ingest, nvd, t1, "v0.16.2", "fetch failed"); err != nil {
+	if err := status.RecordFailure(ctx, ingest, nvd, t1, "fetch failed"); err != nil {
 		t.Fatal(err)
 	}
 	recs, err := status.List(ctx, serve)
@@ -134,45 +134,49 @@ func TestListRows(t *testing.T) {
 	}
 }
 
-// Spec source-status, "Revision on failure" (add-msrc-module design D7): an
-// empty version keeps the stored one, because the old data is still what is
-// served; a non-empty version overwrites it.
+// Spec source-status, "Ingest records each item's outcome": scenarios
+// "Revision on failure", "Library version on failure" and "First load
+// fails" (harden-ingest-runs design D8, owner decision O2). A failure never
+// changes the stored version, for a data revision and a library version
+// alike, because the old data is still what is served; an item that never
+// loaded has none.
 func TestRecordFailureKeepsVersion(t *testing.T) {
 	ingest, serve := pools(t)
 	ctx := context.Background()
-	msrc := status.Key{Source: "msrc"}
-	version := func() string {
+	version := func(k status.Key) string {
 		t.Helper()
 		recs, err := status.List(ctx, serve)
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := find(recs, msrc)
+		r := find(recs, k)
 		if r == nil {
-			t.Fatal("no record")
+			t.Fatalf("no record for %s", k)
 		}
 		return r.UpstreamVersion
 	}
 
-	if err := status.RecordFailure(ctx, ingest, msrc, t0, "", "first failure"); err != nil {
-		t.Fatal(err)
-	}
-	if got := version(); got != "" {
-		t.Errorf("first-ever failure: version = %q, want empty", got)
-	}
-	if err := status.RecordSuccess(ctx, ingest, msrc, t0, "sha-a"); err != nil {
-		t.Fatal(err)
-	}
-	if err := status.RecordFailure(ctx, ingest, msrc, t1, "", "fetch failed"); err != nil {
-		t.Fatal(err)
-	}
-	if got := version(); got != "sha-a" {
-		t.Errorf("after an empty-version failure: version = %q, want sha-a kept", got)
-	}
-	if err := status.RecordFailure(ctx, ingest, msrc, t1, "v2", "fetch failed"); err != nil {
-		t.Fatal(err)
-	}
-	if got := version(); got != "v2" {
-		t.Errorf("after a versioned failure: version = %q, want v2", got)
+	for _, tc := range []struct {
+		key     status.Key
+		version string
+	}{
+		{status.Key{Source: "msrc"}, "sha-a"},
+		{nvd, "v0.16.1"},
+	} {
+		if err := status.RecordFailure(ctx, ingest, tc.key, t0, "first failure"); err != nil {
+			t.Fatal(err)
+		}
+		if got := version(tc.key); got != "" {
+			t.Errorf("%s first-ever failure: version = %q, want empty", tc.key, got)
+		}
+		if err := status.RecordSuccess(ctx, ingest, tc.key, t0, tc.version); err != nil {
+			t.Fatal(err)
+		}
+		if err := status.RecordFailure(ctx, ingest, tc.key, t1, "fetch failed"); err != nil {
+			t.Fatal(err)
+		}
+		if got := version(tc.key); got != tc.version {
+			t.Errorf("%s after a failure: version = %q, want %s kept", tc.key, got, tc.version)
+		}
 	}
 }

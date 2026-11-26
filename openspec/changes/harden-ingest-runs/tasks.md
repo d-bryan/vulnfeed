@@ -91,7 +91,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 
 ## 7. CR-054: a failure keeps the stored version (D8, O2)
 
-- [ ] 7.1 Rewrite `TestRecordFailureKeepsVersion` (`internal/status/store_integration_test.go`) for the new `RecordFailure(ctx, d, k, at, errText)`, adding a library-versioned key:
+- [x] 7.1 Rewrite `TestRecordFailureKeepsVersion` (`internal/status/store_integration_test.go`) for the new `RecordFailure(ctx, d, k, at, errText)`, adding a library-versioned key:
   - a success with `v0.16.1`, then a failure, still shows `v0.16.1`;
   - a first-ever failure shows `""`.
 
