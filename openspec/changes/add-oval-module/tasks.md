@@ -150,7 +150,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 11. API and wiring (spec `oval-source` operations; `api-contract`; designs D7 to D12)
 
-- [ ] 11.1 Tests first in `internal/source/oval` (`api_test.go`, with a fake reader):
+- [x] 11.1 Tests first in `internal/source/oval` (`api_test.go`, with a fake reader):
   - operation IDs, tags and paths as in 06-ARCHITECTURE.md;
   - 404 problem+json for an unconfigured release and an unknown family;
   - 422 for a malformed `cveId`, an empty or 257-character `name`, and `limit=26`;
