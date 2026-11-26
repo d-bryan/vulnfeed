@@ -5,12 +5,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 
@@ -280,5 +282,83 @@ func TestIngestPanicExit3(t *testing.T) {
 	withSources(t, f)
 	if code, _, stderr := runCLI(t, "ingest", "fake"); code != 3 || !strings.Contains(stderr, "load panicked") {
 		t.Fatalf("exit code = %d, want 3 with the panic logged; stderr:\n%s", code, stderr)
+	}
+}
+
+// terminateLockHolder ends the session that holds source's ingest lock,
+// as an admin's pg_terminate_backend or a dropped connection would. The
+// ingest role may end its own role's sessions.
+func terminateLockHolder(ctx context.Context, dsn, source string) error {
+	k1, k2 := ingest.LockKeys(source)
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	var n int
+	err = conn.QueryRow(ctx, `SELECT count(pg_terminate_backend(pid)) FROM pg_locks
+		WHERE locktype = 'advisory' AND objsubid = 2 AND classid::bigint = $1 AND objid::bigint = $2 AND granted`,
+		int64(uint32(k1)), int64(uint32(k2))).Scan(&n) //nolint:gosec // int4 keys shown as oid, reinterpreted on purpose
+	if err == nil && n != 1 {
+		err = fmt.Errorf("terminated %d lock holders, want 1", n)
+	}
+	return err
+}
+
+// stoppedLine reports whether stderr has the ERROR line that names source
+// as stopped (spec ingest-runs, "A stopped source counts against the exit
+// code").
+func stoppedLine(stderr, source string) bool {
+	for line := range strings.SplitSeq(stderr, "\n") {
+		if strings.Contains(line, `"level":"ERROR"`) && strings.Contains(line, "source run stopped") &&
+			strings.Contains(line, `"source":"`+source+`"`) && strings.Contains(line, `"error":`) {
+			return true
+		}
+	}
+	return false
+}
+
+// Spec ingest-runs, "Ingest all": scenario "A source whose run stops does
+// not stop the others" (CR-005). s loads a, then loses its session while b
+// loads; t still runs, and the run exits 3.
+func TestIngestAllSourceStopsOthersRun(t *testing.T) {
+	ingestDB(t)
+	s := ingesttest.New("s", ingesttest.Feeds("a", "b"))
+	s.AfterLoad("b", func(ctx context.Context, sourceDSN string) error {
+		return terminateLockHolder(ctx, sourceDSN, "s")
+	})
+	u := ingesttest.New("u", ingesttest.Feeds("a"))
+	withSources(t, s, u)
+	code, _, stderr := runCLI(t, "ingest", "all")
+	if code != 3 {
+		t.Fatalf("exit code = %d, want 3 (s stopped after a loaded, u loaded); stderr:\n%s", code, stderr)
+	}
+	if !stoppedLine(stderr, "s") {
+		t.Errorf("no ERROR line naming s as stopped:\n%s", stderr)
+	}
+	if !slices.Equal(u.Loaded(), []string{"a"}) {
+		t.Errorf("u loaded %v after s stopped, want [a]", u.Loaded())
+	}
+}
+
+// Spec ingest-runs, "A stopped source counts against the exit code":
+// scenario "Only a stopped source". s loses its session before any item is
+// recorded, so nothing loaded and the run exits 1.
+func TestIngestStoppedSourceExit1(t *testing.T) {
+	ingestDB(t)
+	s := ingesttest.New("s", ingesttest.Feeds("a", "b"))
+	s.AfterLoad("a", func(ctx context.Context, sourceDSN string) error {
+		return terminateLockHolder(ctx, sourceDSN, "s")
+	})
+	withSources(t, s)
+	code, _, stderr := runCLI(t, "ingest", "s")
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1; stderr:\n%s", code, stderr)
+	}
+	if !stoppedLine(stderr, "s") {
+		t.Errorf("no ERROR line naming s as stopped:\n%s", stderr)
+	}
+	if !slices.Equal(s.Loaded(), []string{"a"}) {
+		t.Errorf("s loaded %v, want only a", s.Loaded())
 	}
 }
