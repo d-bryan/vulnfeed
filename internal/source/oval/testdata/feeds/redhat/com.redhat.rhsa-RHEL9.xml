@@ -1,0 +1,1084 @@
+<?xml version='1.0' encoding='utf-8'?>
+<oval_definitions xmlns="http://oval.mitre.org/XMLSchema/oval-definitions-5" xmlns:oval="http://oval.mitre.org/XMLSchema/oval-common-5" xmlns:red-def="http://oval.mitre.org/XMLSchema/oval-definitions-5#linux" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://oval.mitre.org/XMLSchema/oval-common-5 oval-common-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5 oval-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5#unix unix-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5#linux linux-definitions-schema.xsd">
+<generator>
+<oval:product_name>Red Hat OVAL Patch Definition Merger</oval:product_name>
+<oval:product_version>3</oval:product_version>
+<oval:schema_version>5.10</oval:schema_version>
+<oval:timestamp>2023-04-05T15:46:46</oval:timestamp>
+<oval:content_version>1680709606</oval:content_version>
+</generator>
+<definitions>
+<definition class="patch" id="oval:com.redhat.rhba:def:20225749" version="635">
+ <metadata>
+  <title>RHBA-2022:5749: .NET 6.0 bugfix update (Moderate)</title>
+  <affected family="unix">
+   <platform>Red Hat Enterprise Linux 9</platform>
+  </affected>
+  <reference ref_id="RHBA-2022:5749" ref_url="https://access.redhat.com/errata/RHBA-2022:5749" source="RHSA" />
+  <reference ref_id="CVE-2022-1650" ref_url="https://access.redhat.com/security/cve/CVE-2022-1650" source="CVE" />
+  <description>.NET Core is a managed-software framework. It implements a subset of the .NET
+framework APIs and several new APIs, and it includes a CLR implementation.
+
+Bug Fix(es) and Enhancement(s):
+
+* Update .NET 6.0 to SDK 6.0.107 and Runtime 6.0.7 [rhel-9.0.0.z] (BZ#2105398)</description>
+  <advisory from="secalert@redhat.com">
+   <severity>Moderate</severity>
+   <rights>Copyright 2022 Red Hat, Inc.</rights>
+   <issued date="2022-07-28" />
+   <updated date="2022-07-28" />
+   <cve cvss3="9.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:N" cwe="CWE-359" href="https://access.redhat.com/security/cve/CVE-2022-1650" impact="moderate" public="20220512">CVE-2022-1650</cve>
+   <bugzilla href="https://bugzilla.redhat.com/2085307" id="2085307">CVE-2022-1650 eventsource: Exposure of Sensitive Information</bugzilla>
+   <affected_cpe_list>
+    <cpe>cpe:/a:redhat:enterprise_linux:9</cpe>
+    <cpe>cpe:/a:redhat:enterprise_linux:9::appstream</cpe>
+    <cpe>cpe:/a:redhat:enterprise_linux:9::crb</cpe>
+   </affected_cpe_list>
+  </advisory>
+ </metadata>
+ <criteria operator="OR">
+  <criterion comment="Red Hat Enterprise Linux must be installed" test_ref="oval:com.redhat.rhba:tst:20225749024" />
+  <criteria operator="AND">
+   <criterion comment="Red Hat Enterprise Linux 9 is installed" test_ref="oval:com.redhat.rhba:tst:20225749023" />
+   <criteria operator="OR">
+    <criteria operator="AND">
+     <criterion comment="aspnetcore-runtime-6.0 is earlier than 0:6.0.7-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749001" />
+     <criterion comment="aspnetcore-runtime-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749002" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="aspnetcore-targeting-pack-6.0 is earlier than 0:6.0.7-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749003" />
+     <criterion comment="aspnetcore-targeting-pack-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749004" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-apphost-pack-6.0 is earlier than 0:6.0.7-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749005" />
+     <criterion comment="dotnet-apphost-pack-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749006" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-host is earlier than 0:6.0.7-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749007" />
+     <criterion comment="dotnet-host is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749008" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-hostfxr-6.0 is earlier than 0:6.0.7-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749009" />
+     <criterion comment="dotnet-hostfxr-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749010" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-runtime-6.0 is earlier than 0:6.0.7-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749011" />
+     <criterion comment="dotnet-runtime-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749012" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-sdk-6.0 is earlier than 0:6.0.107-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749013" />
+     <criterion comment="dotnet-sdk-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749014" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-sdk-6.0-source-built-artifacts is earlier than 0:6.0.107-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749015" />
+     <criterion comment="dotnet-sdk-6.0-source-built-artifacts is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749016" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-targeting-pack-6.0 is earlier than 0:6.0.7-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749017" />
+     <criterion comment="dotnet-targeting-pack-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749018" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="dotnet-templates-6.0 is earlier than 0:6.0.107-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749019" />
+     <criterion comment="dotnet-templates-6.0 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749020" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="netstandard-targeting-pack-2.1 is earlier than 0:6.0.107-1.el9_0" test_ref="oval:com.redhat.rhba:tst:20225749021" />
+     <criterion comment="netstandard-targeting-pack-2.1 is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhba:tst:20225749022" />
+    </criteria>
+   </criteria>
+  </criteria>
+ </criteria>
+</definition>
+<definition class="patch" id="oval:com.redhat.rhsa:def:20221728" version="635">
+ <metadata>
+  <title>RHSA-2022:1728: java-11-openjdk security update (Important)</title>
+  <affected family="unix">
+   <platform>Red Hat Enterprise Linux 9</platform>
+  </affected>
+  <reference ref_id="RHSA-2022:1728" ref_url="https://access.redhat.com/errata/RHSA-2022:1728" source="RHSA" />
+  <reference ref_id="CVE-2022-21426" ref_url="https://access.redhat.com/security/cve/CVE-2022-21426" source="CVE" />
+  <reference ref_id="CVE-2022-21434" ref_url="https://access.redhat.com/security/cve/CVE-2022-21434" source="CVE" />
+  <reference ref_id="CVE-2022-21443" ref_url="https://access.redhat.com/security/cve/CVE-2022-21443" source="CVE" />
+  <reference ref_id="CVE-2022-21476" ref_url="https://access.redhat.com/security/cve/CVE-2022-21476" source="CVE" />
+  <reference ref_id="CVE-2022-21496" ref_url="https://access.redhat.com/security/cve/CVE-2022-21496" source="CVE" />
+  <description>The java-11-openjdk packages provide the OpenJDK 11 Java Runtime Environment and the OpenJDK 11 Java Software Development Kit.
+
+Security Fix(es):
+
+* OpenJDK: Defective secure validation in Apache Santuario (Libraries, 8278008) (CVE-2022-21476)
+
+* OpenJDK: Unbounded memory allocation when compiling crafted XPath expressions (JAXP, 8270504) (CVE-2022-21426)
+
+* OpenJDK: Improper object-to-string conversion in AnnotationInvocationHandler (Libraries, 8277672) (CVE-2022-21434)
+
+* OpenJDK: Missing check for negative ObjectIdentifier (Libraries, 8275151) (CVE-2022-21443)
+
+* OpenJDK: URI parsing inconsistencies (JNDI, 8278972) (CVE-2022-21496)
+
+For more details about the security issue(s), including the impact, a CVSS score, acknowledgments, and other related information, refer to the CVE page(s) listed in the References section.</description>
+  <advisory from="secalert@redhat.com">
+   <severity>Important</severity>
+   <rights>Copyright 2022 Red Hat, Inc.</rights>
+   <issued date="2022-05-17" />
+   <updated date="2022-05-17" />
+   <cve cvss3="5.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L" cwe="CWE-400-&gt;CWE-770" href="https://access.redhat.com/security/cve/CVE-2022-21426" impact="moderate" public="20220419:2000">CVE-2022-21426</cve>
+   <cve cvss3="5.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N" cwe="CWE-470" href="https://access.redhat.com/security/cve/CVE-2022-21434" impact="moderate" public="20220419:2000">CVE-2022-21434</cve>
+   <cve cvss3="3.7/CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L" cwe="CWE-191-&gt;CWE-770" href="https://access.redhat.com/security/cve/CVE-2022-21443" impact="moderate" public="20220419:2000">CVE-2022-21443</cve>
+   <cve cvss3="7.5/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N" cwe="CWE-179" href="https://access.redhat.com/security/cve/CVE-2022-21476" impact="important" public="20220419:2000">CVE-2022-21476</cve>
+   <cve cvss3="5.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N" cwe="CWE-1173" href="https://access.redhat.com/security/cve/CVE-2022-21496" impact="moderate" public="20220419:2000">CVE-2022-21496</cve>
+   <bugzilla href="https://bugzilla.redhat.com/2075788" id="2075788">CVE-2022-21426 OpenJDK: Unbounded memory allocation when compiling crafted XPath expressions (JAXP, 8270504)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075793" id="2075793">CVE-2022-21443 OpenJDK: Missing check for negative ObjectIdentifier (Libraries, 8275151)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075836" id="2075836">CVE-2022-21434 OpenJDK: Improper object-to-string conversion in AnnotationInvocationHandler (Libraries, 8277672)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075842" id="2075842">CVE-2022-21476 OpenJDK: Defective secure validation in Apache Santuario (Libraries, 8278008)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075849" id="2075849">CVE-2022-21496 OpenJDK: URI parsing inconsistencies (JNDI, 8278972)</bugzilla>
+   <affected_cpe_list>
+    <cpe>cpe:/a:redhat:enterprise_linux:9</cpe>
+    <cpe>cpe:/a:redhat:enterprise_linux:9::appstream</cpe>
+    <cpe>cpe:/a:redhat:enterprise_linux:9::crb</cpe>
+   </affected_cpe_list>
+  </advisory>
+ </metadata>
+ <criteria operator="OR">
+  <criterion comment="Red Hat Enterprise Linux must be installed" test_ref="oval:com.redhat.rhba:tst:20225749024" />
+  <criteria operator="AND">
+   <criterion comment="Red Hat Enterprise Linux 9 is installed" test_ref="oval:com.redhat.rhba:tst:20225749023" />
+   <criteria operator="OR">
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728001" />
+     <criterion comment="java-11-openjdk is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728002" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-demo is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728003" />
+     <criterion comment="java-11-openjdk-demo is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728004" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-demo-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728005" />
+     <criterion comment="java-11-openjdk-demo-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728006" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-demo-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728007" />
+     <criterion comment="java-11-openjdk-demo-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728008" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-devel is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728009" />
+     <criterion comment="java-11-openjdk-devel is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728010" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-devel-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728011" />
+     <criterion comment="java-11-openjdk-devel-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728012" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-devel-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728013" />
+     <criterion comment="java-11-openjdk-devel-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728014" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728015" />
+     <criterion comment="java-11-openjdk-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728016" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-headless is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728017" />
+     <criterion comment="java-11-openjdk-headless is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728018" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-headless-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728019" />
+     <criterion comment="java-11-openjdk-headless-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728020" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-headless-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728021" />
+     <criterion comment="java-11-openjdk-headless-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728022" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-javadoc is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728023" />
+     <criterion comment="java-11-openjdk-javadoc is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728024" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-javadoc-zip is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728025" />
+     <criterion comment="java-11-openjdk-javadoc-zip is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728026" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-jmods is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728027" />
+     <criterion comment="java-11-openjdk-jmods is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728028" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-jmods-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728029" />
+     <criterion comment="java-11-openjdk-jmods-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728030" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-jmods-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728031" />
+     <criterion comment="java-11-openjdk-jmods-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728032" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728033" />
+     <criterion comment="java-11-openjdk-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728034" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-src is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728035" />
+     <criterion comment="java-11-openjdk-src is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728036" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-src-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728037" />
+     <criterion comment="java-11-openjdk-src-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728038" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-src-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728039" />
+     <criterion comment="java-11-openjdk-src-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728040" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-static-libs is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728041" />
+     <criterion comment="java-11-openjdk-static-libs is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728042" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-static-libs-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728043" />
+     <criterion comment="java-11-openjdk-static-libs-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728044" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-11-openjdk-static-libs-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221728045" />
+     <criterion comment="java-11-openjdk-static-libs-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221728046" />
+    </criteria>
+   </criteria>
+  </criteria>
+ </criteria>
+</definition>
+<definition class="patch" id="oval:com.redhat.rhsa:def:20221729" version="635">
+ <metadata>
+  <title>RHSA-2022:1729: java-17-openjdk security update (Important)</title>
+  <affected family="unix">
+   <platform>Red Hat Enterprise Linux 9</platform>
+  </affected>
+  <reference ref_id="RHSA-2022:1729" ref_url="https://access.redhat.com/errata/RHSA-2022:1729" source="RHSA" />
+  <reference ref_id="CVE-2022-21426" ref_url="https://access.redhat.com/security/cve/CVE-2022-21426" source="CVE" />
+  <reference ref_id="CVE-2022-21434" ref_url="https://access.redhat.com/security/cve/CVE-2022-21434" source="CVE" />
+  <reference ref_id="CVE-2022-21443" ref_url="https://access.redhat.com/security/cve/CVE-2022-21443" source="CVE" />
+  <reference ref_id="CVE-2022-21449" ref_url="https://access.redhat.com/security/cve/CVE-2022-21449" source="CVE" />
+  <reference ref_id="CVE-2022-21476" ref_url="https://access.redhat.com/security/cve/CVE-2022-21476" source="CVE" />
+  <reference ref_id="CVE-2022-21496" ref_url="https://access.redhat.com/security/cve/CVE-2022-21496" source="CVE" />
+  <description>The java-17-openjdk packages provide the OpenJDK 17 Java Runtime Environment and the OpenJDK 17 Java Software Development Kit.
+
+Security Fix(es):
+
+* OpenJDK: Improper ECDSA signature verification (Libraries, 8277233) (CVE-2022-21449)
+
+* OpenJDK: Defective secure validation in Apache Santuario (Libraries, 8278008) (CVE-2022-21476)
+
+* OpenJDK: Unbounded memory allocation when compiling crafted XPath expressions (JAXP, 8270504) (CVE-2022-21426)
+
+* OpenJDK: Improper object-to-string conversion in AnnotationInvocationHandler (Libraries, 8277672) (CVE-2022-21434)
+
+* OpenJDK: Missing check for negative ObjectIdentifier (Libraries, 8275151) (CVE-2022-21443)
+
+* OpenJDK: URI parsing inconsistencies (JNDI, 8278972) (CVE-2022-21496)
+
+For more details about the security issue(s), including the impact, a CVSS score, acknowledgments, and other related information, refer to the CVE page(s) listed in the References section.</description>
+  <advisory from="secalert@redhat.com">
+   <severity>Important</severity>
+   <rights>Copyright 2022 Red Hat, Inc.</rights>
+   <issued date="2022-05-17" />
+   <updated date="2022-05-17" />
+   <cve cvss3="5.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L" cwe="CWE-400-&gt;CWE-770" href="https://access.redhat.com/security/cve/CVE-2022-21426" impact="moderate" public="20220419:2000">CVE-2022-21426</cve>
+   <cve cvss3="5.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N" cwe="CWE-470" href="https://access.redhat.com/security/cve/CVE-2022-21434" impact="moderate" public="20220419:2000">CVE-2022-21434</cve>
+   <cve cvss3="3.7/CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L" cwe="CWE-191-&gt;CWE-770" href="https://access.redhat.com/security/cve/CVE-2022-21443" impact="moderate" public="20220419:2000">CVE-2022-21443</cve>
+   <cve cvss3="7.5/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N" cwe="CWE-347" href="https://access.redhat.com/security/cve/CVE-2022-21449" impact="important" public="20220419:2000">CVE-2022-21449</cve>
+   <cve cvss3="7.5/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N" cwe="CWE-179" href="https://access.redhat.com/security/cve/CVE-2022-21476" impact="important" public="20220419:2000">CVE-2022-21476</cve>
+   <cve cvss3="5.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N" cwe="CWE-1173" href="https://access.redhat.com/security/cve/CVE-2022-21496" impact="moderate" public="20220419:2000">CVE-2022-21496</cve>
+   <bugzilla href="https://bugzilla.redhat.com/2075788" id="2075788">CVE-2022-21426 OpenJDK: Unbounded memory allocation when compiling crafted XPath expressions (JAXP, 8270504)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075793" id="2075793">CVE-2022-21443 OpenJDK: Missing check for negative ObjectIdentifier (Libraries, 8275151)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075821" id="2075821">CVE-2022-21449 OpenJDK: Improper ECDSA signature verification (Libraries, 8277233)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075836" id="2075836">CVE-2022-21434 OpenJDK: Improper object-to-string conversion in AnnotationInvocationHandler (Libraries, 8277672)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075842" id="2075842">CVE-2022-21476 OpenJDK: Defective secure validation in Apache Santuario (Libraries, 8278008)</bugzilla>
+   <bugzilla href="https://bugzilla.redhat.com/2075849" id="2075849">CVE-2022-21496 OpenJDK: URI parsing inconsistencies (JNDI, 8278972)</bugzilla>
+   <affected_cpe_list>
+    <cpe>cpe:/a:redhat:enterprise_linux:9</cpe>
+    <cpe>cpe:/a:redhat:enterprise_linux:9::appstream</cpe>
+    <cpe>cpe:/a:redhat:enterprise_linux:9::crb</cpe>
+   </affected_cpe_list>
+  </advisory>
+ </metadata>
+ <criteria operator="OR">
+  <criterion comment="Red Hat Enterprise Linux must be installed" test_ref="oval:com.redhat.rhba:tst:20225749024" />
+  <criteria operator="AND">
+   <criterion comment="Red Hat Enterprise Linux 9 is installed" test_ref="oval:com.redhat.rhba:tst:20225749023" />
+   <criteria operator="OR">
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729001" />
+     <criterion comment="java-17-openjdk is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729002" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-demo is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729003" />
+     <criterion comment="java-17-openjdk-demo is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729004" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-demo-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729005" />
+     <criterion comment="java-17-openjdk-demo-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729006" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-demo-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729007" />
+     <criterion comment="java-17-openjdk-demo-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729008" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-devel is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729009" />
+     <criterion comment="java-17-openjdk-devel is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729010" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-devel-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729011" />
+     <criterion comment="java-17-openjdk-devel-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729012" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-devel-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729013" />
+     <criterion comment="java-17-openjdk-devel-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729014" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729015" />
+     <criterion comment="java-17-openjdk-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729016" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-headless is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729017" />
+     <criterion comment="java-17-openjdk-headless is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729018" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-headless-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729019" />
+     <criterion comment="java-17-openjdk-headless-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729020" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-headless-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729021" />
+     <criterion comment="java-17-openjdk-headless-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729022" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-javadoc is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729023" />
+     <criterion comment="java-17-openjdk-javadoc is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729024" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-javadoc-zip is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729025" />
+     <criterion comment="java-17-openjdk-javadoc-zip is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729026" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-jmods is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729027" />
+     <criterion comment="java-17-openjdk-jmods is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729028" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-jmods-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729029" />
+     <criterion comment="java-17-openjdk-jmods-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729030" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-jmods-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729031" />
+     <criterion comment="java-17-openjdk-jmods-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729032" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729033" />
+     <criterion comment="java-17-openjdk-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729034" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-src is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729035" />
+     <criterion comment="java-17-openjdk-src is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729036" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-src-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729037" />
+     <criterion comment="java-17-openjdk-src-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729038" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-src-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729039" />
+     <criterion comment="java-17-openjdk-src-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729040" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-static-libs is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729041" />
+     <criterion comment="java-17-openjdk-static-libs is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729042" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-static-libs-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729043" />
+     <criterion comment="java-17-openjdk-static-libs-fastdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729044" />
+    </criteria>
+    <criteria operator="AND">
+     <criterion comment="java-17-openjdk-static-libs-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" test_ref="oval:com.redhat.rhsa:tst:20221729045" />
+     <criterion comment="java-17-openjdk-static-libs-slowdebug is signed with Red Hat redhatrelease2 key" test_ref="oval:com.redhat.rhsa:tst:20221729046" />
+    </criteria>
+   </criteria>
+  </criteria>
+ </criteria>
+</definition>
+</definitions>
+<tests>
+<red-def:rpminfo_test check="at least one" comment="aspnetcore-runtime-6.0 is earlier than 0:6.0.7-1.el9_0" id="oval:com.redhat.rhba:tst:20225749001" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749001" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="aspnetcore-runtime-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749002" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749001" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="aspnetcore-targeting-pack-6.0 is earlier than 0:6.0.7-1.el9_0" id="oval:com.redhat.rhba:tst:20225749003" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749002" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="aspnetcore-targeting-pack-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749004" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749002" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-apphost-pack-6.0 is earlier than 0:6.0.7-1.el9_0" id="oval:com.redhat.rhba:tst:20225749005" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749003" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-apphost-pack-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749006" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749003" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-host is earlier than 0:6.0.7-1.el9_0" id="oval:com.redhat.rhba:tst:20225749007" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749004" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-host is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749008" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749004" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-hostfxr-6.0 is earlier than 0:6.0.7-1.el9_0" id="oval:com.redhat.rhba:tst:20225749009" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749005" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-hostfxr-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749010" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749005" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-runtime-6.0 is earlier than 0:6.0.7-1.el9_0" id="oval:com.redhat.rhba:tst:20225749011" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749006" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-runtime-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749012" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749006" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-sdk-6.0 is earlier than 0:6.0.107-1.el9_0" id="oval:com.redhat.rhba:tst:20225749013" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749007" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-sdk-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749014" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749007" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-sdk-6.0-source-built-artifacts is earlier than 0:6.0.107-1.el9_0" id="oval:com.redhat.rhba:tst:20225749015" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749008" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-sdk-6.0-source-built-artifacts is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749016" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749008" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-targeting-pack-6.0 is earlier than 0:6.0.7-1.el9_0" id="oval:com.redhat.rhba:tst:20225749017" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749009" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-targeting-pack-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749018" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749009" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-templates-6.0 is earlier than 0:6.0.107-1.el9_0" id="oval:com.redhat.rhba:tst:20225749019" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749010" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="dotnet-templates-6.0 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749020" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749010" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="netstandard-targeting-pack-2.1 is earlier than 0:6.0.107-1.el9_0" id="oval:com.redhat.rhba:tst:20225749021" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749011" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="netstandard-targeting-pack-2.1 is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhba:tst:20225749022" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749011" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpmverifyfile_test check="at least one" comment="Red Hat Enterprise Linux 9 is installed" id="oval:com.redhat.rhba:tst:20225749023" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749012" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749004" />
+</red-def:rpmverifyfile_test>
+<red-def:rpmverifyfile_test check="none satisfy" comment="Red Hat Enterprise Linux must be installed" id="oval:com.redhat.rhba:tst:20225749024" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhba:obj:20225749012" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749005" />
+</red-def:rpmverifyfile_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728001" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728001" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728002" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728001" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-demo is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728003" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728002" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-demo is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728004" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728002" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-demo-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728005" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728003" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-demo-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728006" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728003" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-demo-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728007" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728004" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-demo-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728008" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728004" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-devel is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728009" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728005" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-devel is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728010" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728005" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-devel-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728011" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728006" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-devel-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728012" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728006" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-devel-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728013" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728007" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-devel-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728014" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728007" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728015" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728008" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728016" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728008" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-headless is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728017" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728009" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-headless is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728018" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728009" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-headless-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728019" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728010" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-headless-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728020" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728010" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-headless-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728021" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728011" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-headless-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728022" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728011" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-javadoc is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728023" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728012" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-javadoc is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728024" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728012" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-javadoc-zip is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728025" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728013" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-javadoc-zip is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728026" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728013" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-jmods is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728027" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728014" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-jmods is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728028" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728014" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-jmods-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728029" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728015" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-jmods-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728030" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728015" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-jmods-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728031" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728016" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-jmods-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728032" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728016" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728033" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728017" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728034" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728017" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-src is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728035" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728018" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-src is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728036" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728018" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-src-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728037" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728019" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-src-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728038" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728019" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-src-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728039" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728020" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-src-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728040" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728020" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-static-libs is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728041" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728021" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-static-libs is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728042" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728021" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-static-libs-fastdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728043" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728022" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-static-libs-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728044" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728022" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-static-libs-slowdebug is earlier than 1:11.0.15.0.10-1.el9_0" id="oval:com.redhat.rhsa:tst:20221728045" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728023" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221728001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-11-openjdk-static-libs-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221728046" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221728023" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729001" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729001" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729002" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729001" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-demo is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729003" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729002" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-demo is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729004" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729002" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-demo-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729005" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729003" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-demo-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729006" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729003" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-demo-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729007" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729004" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-demo-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729008" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729004" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-devel is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729009" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729005" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-devel is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729010" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729005" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-devel-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729011" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729006" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-devel-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729012" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729006" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-devel-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729013" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729007" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-devel-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729014" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729007" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729015" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729008" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729016" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729008" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-headless is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729017" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729009" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-headless is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729018" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729009" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-headless-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729019" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729010" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-headless-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729020" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729010" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-headless-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729021" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729011" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-headless-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729022" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729011" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-javadoc is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729023" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729012" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-javadoc is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729024" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729012" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-javadoc-zip is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729025" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729013" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-javadoc-zip is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729026" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729013" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-jmods is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729027" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729014" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-jmods is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729028" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729014" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-jmods-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729029" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729015" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-jmods-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729030" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729015" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-jmods-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729031" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729016" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-jmods-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729032" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729016" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729033" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729017" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729034" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729017" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-src is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729035" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729018" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-src is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729036" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729018" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-src-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729037" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729019" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-src-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729038" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729019" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-src-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729039" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729020" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-src-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729040" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729020" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-static-libs is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729041" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729021" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-static-libs is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729042" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729021" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-static-libs-fastdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729043" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729022" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729003" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-static-libs-fastdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729044" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729022" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-static-libs-slowdebug is earlier than 1:17.0.3.0.7-1.el9_0" id="oval:com.redhat.rhsa:tst:20221729045" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729023" />
+ <red-def:state state_ref="oval:com.redhat.rhsa:ste:20221729001" />
+</red-def:rpminfo_test>
+<red-def:rpminfo_test check="at least one" comment="java-17-openjdk-static-libs-slowdebug is signed with Red Hat redhatrelease2 key" id="oval:com.redhat.rhsa:tst:20221729046" version="635">
+ <red-def:object object_ref="oval:com.redhat.rhsa:obj:20221729023" />
+ <red-def:state state_ref="oval:com.redhat.rhba:ste:20225749002" />
+</red-def:rpminfo_test>
+</tests>
+<objects>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749001" version="635">
+ <red-def:name>aspnetcore-runtime-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749002" version="635">
+ <red-def:name>aspnetcore-targeting-pack-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749003" version="635">
+ <red-def:name>dotnet-apphost-pack-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749004" version="635">
+ <red-def:name>dotnet-host</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749005" version="635">
+ <red-def:name>dotnet-hostfxr-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749006" version="635">
+ <red-def:name>dotnet-runtime-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749007" version="635">
+ <red-def:name>dotnet-sdk-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749008" version="635">
+ <red-def:name>dotnet-sdk-6.0-source-built-artifacts</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749009" version="635">
+ <red-def:name>dotnet-targeting-pack-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749010" version="635">
+ <red-def:name>dotnet-templates-6.0</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhba:obj:20225749011" version="635">
+ <red-def:name>netstandard-targeting-pack-2.1</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpmverifyfile_object id="oval:com.redhat.rhba:obj:20225749012" version="635">
+ <red-def:behaviors noconfigfiles="true" noghostfiles="true" nogroup="true" nolinkto="true" nomd5="true" nomode="true" nomtime="true" nordev="true" nosize="true" nouser="true" />
+ <red-def:name operation="pattern match" />
+ <red-def:epoch operation="pattern match" />
+ <red-def:version operation="pattern match" />
+ <red-def:release operation="pattern match" />
+ <red-def:arch operation="pattern match" />
+ <red-def:filepath>/etc/redhat-release</red-def:filepath>
+</red-def:rpmverifyfile_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728001" version="635">
+ <red-def:name>java-11-openjdk</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728002" version="635">
+ <red-def:name>java-11-openjdk-demo</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728003" version="635">
+ <red-def:name>java-11-openjdk-demo-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728004" version="635">
+ <red-def:name>java-11-openjdk-demo-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728005" version="635">
+ <red-def:name>java-11-openjdk-devel</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728006" version="635">
+ <red-def:name>java-11-openjdk-devel-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728007" version="635">
+ <red-def:name>java-11-openjdk-devel-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728008" version="635">
+ <red-def:name>java-11-openjdk-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728009" version="635">
+ <red-def:name>java-11-openjdk-headless</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728010" version="635">
+ <red-def:name>java-11-openjdk-headless-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728011" version="635">
+ <red-def:name>java-11-openjdk-headless-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728012" version="635">
+ <red-def:name>java-11-openjdk-javadoc</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728013" version="635">
+ <red-def:name>java-11-openjdk-javadoc-zip</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728014" version="635">
+ <red-def:name>java-11-openjdk-jmods</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728015" version="635">
+ <red-def:name>java-11-openjdk-jmods-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728016" version="635">
+ <red-def:name>java-11-openjdk-jmods-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728017" version="635">
+ <red-def:name>java-11-openjdk-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728018" version="635">
+ <red-def:name>java-11-openjdk-src</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728019" version="635">
+ <red-def:name>java-11-openjdk-src-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728020" version="635">
+ <red-def:name>java-11-openjdk-src-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728021" version="635">
+ <red-def:name>java-11-openjdk-static-libs</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728022" version="635">
+ <red-def:name>java-11-openjdk-static-libs-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221728023" version="635">
+ <red-def:name>java-11-openjdk-static-libs-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729001" version="635">
+ <red-def:name>java-17-openjdk</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729002" version="635">
+ <red-def:name>java-17-openjdk-demo</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729003" version="635">
+ <red-def:name>java-17-openjdk-demo-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729004" version="635">
+ <red-def:name>java-17-openjdk-demo-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729005" version="635">
+ <red-def:name>java-17-openjdk-devel</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729006" version="635">
+ <red-def:name>java-17-openjdk-devel-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729007" version="635">
+ <red-def:name>java-17-openjdk-devel-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729008" version="635">
+ <red-def:name>java-17-openjdk-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729009" version="635">
+ <red-def:name>java-17-openjdk-headless</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729010" version="635">
+ <red-def:name>java-17-openjdk-headless-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729011" version="635">
+ <red-def:name>java-17-openjdk-headless-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729012" version="635">
+ <red-def:name>java-17-openjdk-javadoc</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729013" version="635">
+ <red-def:name>java-17-openjdk-javadoc-zip</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729014" version="635">
+ <red-def:name>java-17-openjdk-jmods</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729015" version="635">
+ <red-def:name>java-17-openjdk-jmods-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729016" version="635">
+ <red-def:name>java-17-openjdk-jmods-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729017" version="635">
+ <red-def:name>java-17-openjdk-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729018" version="635">
+ <red-def:name>java-17-openjdk-src</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729019" version="635">
+ <red-def:name>java-17-openjdk-src-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729020" version="635">
+ <red-def:name>java-17-openjdk-src-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729021" version="635">
+ <red-def:name>java-17-openjdk-static-libs</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729022" version="635">
+ <red-def:name>java-17-openjdk-static-libs-fastdebug</red-def:name>
+</red-def:rpminfo_object>
+<red-def:rpminfo_object id="oval:com.redhat.rhsa:obj:20221729023" version="635">
+ <red-def:name>java-17-openjdk-static-libs-slowdebug</red-def:name>
+</red-def:rpminfo_object>
+</objects>
+<states>
+<red-def:rpminfo_state id="oval:com.redhat.rhba:ste:20225749001" version="635">
+ <red-def:arch datatype="string" operation="pattern match">aarch64|s390x|x86_64</red-def:arch>
+ <red-def:evr datatype="evr_string" operation="less than">0:6.0.7-1.el9_0</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.redhat.rhba:ste:20225749002" version="635">
+ <red-def:signature_keyid operation="equals">199e2f91fd431d51</red-def:signature_keyid>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.redhat.rhba:ste:20225749003" version="635">
+ <red-def:arch datatype="string" operation="pattern match">aarch64|s390x|x86_64</red-def:arch>
+ <red-def:evr datatype="evr_string" operation="less than">0:6.0.107-1.el9_0</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpmverifyfile_state id="oval:com.redhat.rhba:ste:20225749004" version="635">
+ <red-def:name operation="pattern match">^redhat-release</red-def:name>
+ <red-def:version operation="pattern match">^9[^\d]</red-def:version>
+</red-def:rpmverifyfile_state>
+<red-def:rpmverifyfile_state id="oval:com.redhat.rhba:ste:20225749005" version="635">
+ <red-def:name operation="pattern match">^redhat-release</red-def:name>
+</red-def:rpmverifyfile_state>
+<red-def:rpminfo_state id="oval:com.redhat.rhsa:ste:20221728001" version="635">
+ <red-def:arch datatype="string" operation="pattern match">aarch64|ppc64le|s390x|x86_64</red-def:arch>
+ <red-def:evr datatype="evr_string" operation="less than">1:11.0.15.0.10-1.el9_0</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.redhat.rhsa:ste:20221728003" version="635">
+ <red-def:arch datatype="string" operation="pattern match">aarch64|ppc64le|x86_64</red-def:arch>
+ <red-def:evr datatype="evr_string" operation="less than">1:11.0.15.0.10-1.el9_0</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.redhat.rhsa:ste:20221729001" version="635">
+ <red-def:arch datatype="string" operation="pattern match">aarch64|ppc64le|s390x|x86_64</red-def:arch>
+ <red-def:evr datatype="evr_string" operation="less than">1:17.0.3.0.7-1.el9_0</red-def:evr>
+</red-def:rpminfo_state>
+<red-def:rpminfo_state id="oval:com.redhat.rhsa:ste:20221729003" version="635">
+ <red-def:arch datatype="string" operation="pattern match">aarch64|ppc64le|x86_64</red-def:arch>
+ <red-def:evr datatype="evr_string" operation="less than">1:17.0.3.0.7-1.el9_0</red-def:evr>
+</red-def:rpminfo_state>
+</states>
+<variables>
+</variables>
+</oval_definitions>

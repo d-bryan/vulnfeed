@@ -1,0 +1,173 @@
+[
+  {
+    "family": "redhat",
+    "osVersion": "9",
+    "definitionCount": 5,
+    "definitions": [
+      {
+        "id": "oval:com.redhat.cve:def:20052541",
+        "title": "tar: does not properly warn the user when extracting setuid or setgid files (moderate)",
+        "severity": "Moderate",
+        "issued": "1000-01-01",
+        "updated": "2026-03-16",
+        "cves": [
+          "CVE-2005-2541"
+        ],
+        "cpes": 26,
+        "resolutions": [
+          "Will not fix: tar"
+        ],
+        "packages": [
+          "tar notFixedYet"
+        ],
+        "references": 1
+      },
+      {
+        "id": "oval:com.redhat.cve:def:20179411",
+        "title": "lame: Multiple vulnerabilities (low)",
+        "severity": "Low",
+        "issued": "1000-01-01",
+        "updated": "2025-06-03",
+        "cves": [
+          "CVE-2017-9411"
+        ],
+        "cpes": 26,
+        "resolutions": [
+          "Affected: lame,lame-devel,lame-libs"
+        ],
+        "packages": [
+          "lame notFixedYet",
+          "lame-devel notFixedYet",
+          "lame-libs notFixedYet"
+        ],
+        "references": 1
+      },
+      {
+        "id": "oval:com.redhat.rhba:def:20225749",
+        "title": "RHBA-2022:5749: .NET 6.0 bugfix update (Moderate)",
+        "severity": "Moderate",
+        "issued": "2022-07-28",
+        "updated": "2022-07-28",
+        "cves": [
+          "CVE-2022-1650"
+        ],
+        "bugzillas": [
+          "2085307"
+        ],
+        "cpes": 3,
+        "packages": [
+          "aspnetcore-runtime-6.0 0:6.0.7-1.el9_0",
+          "aspnetcore-targeting-pack-6.0 0:6.0.7-1.el9_0",
+          "dotnet-apphost-pack-6.0 0:6.0.7-1.el9_0",
+          "dotnet-host 0:6.0.7-1.el9_0",
+          "dotnet-hostfxr-6.0 0:6.0.7-1.el9_0",
+          "dotnet-runtime-6.0 0:6.0.7-1.el9_0",
+          "dotnet-sdk-6.0 0:6.0.107-1.el9_0",
+          "dotnet-sdk-6.0-source-built-artifacts 0:6.0.107-1.el9_0",
+          "dotnet-targeting-pack-6.0 0:6.0.7-1.el9_0",
+          "dotnet-templates-6.0 0:6.0.107-1.el9_0",
+          "netstandard-targeting-pack-2.1 0:6.0.107-1.el9_0"
+        ],
+        "references": 2
+      },
+      {
+        "id": "oval:com.redhat.rhsa:def:20221728",
+        "title": "RHSA-2022:1728: java-11-openjdk security update (Important)",
+        "severity": "Important",
+        "issued": "2022-05-17",
+        "updated": "2022-05-17",
+        "cves": [
+          "CVE-2022-21426",
+          "CVE-2022-21434",
+          "CVE-2022-21443",
+          "CVE-2022-21476",
+          "CVE-2022-21496"
+        ],
+        "bugzillas": [
+          "2075788",
+          "2075793",
+          "2075836",
+          "2075842",
+          "2075849"
+        ],
+        "cpes": 26,
+        "packages": [
+          "java-11-openjdk 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-demo 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-demo-fastdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-demo-slowdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-devel 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-devel-fastdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-devel-slowdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-fastdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-headless 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-headless-fastdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-headless-slowdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-javadoc 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-javadoc-zip 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-jmods 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-jmods-fastdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-jmods-slowdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-slowdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-src 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-src-fastdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-src-slowdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-static-libs 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-static-libs-fastdebug 1:11.0.15.0.10-1.el9_0",
+          "java-11-openjdk-static-libs-slowdebug 1:11.0.15.0.10-1.el9_0"
+        ],
+        "references": 6
+      },
+      {
+        "id": "oval:com.redhat.rhsa:def:20221729",
+        "title": "RHSA-2022:1729: java-17-openjdk security update (Important)",
+        "severity": "Important",
+        "issued": "2022-05-17",
+        "updated": "2022-05-17",
+        "cves": [
+          "CVE-2022-21426",
+          "CVE-2022-21434",
+          "CVE-2022-21443",
+          "CVE-2022-21449",
+          "CVE-2022-21476",
+          "CVE-2022-21496"
+        ],
+        "bugzillas": [
+          "2075788",
+          "2075793",
+          "2075821",
+          "2075836",
+          "2075842",
+          "2075849"
+        ],
+        "cpes": 3,
+        "packages": [
+          "java-17-openjdk 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-demo 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-demo-fastdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-demo-slowdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-devel 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-devel-fastdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-devel-slowdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-fastdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-headless 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-headless-fastdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-headless-slowdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-javadoc 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-javadoc-zip 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-jmods 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-jmods-fastdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-jmods-slowdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-slowdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-src 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-src-fastdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-src-slowdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-static-libs 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-static-libs-fastdebug 1:17.0.3.0.7-1.el9_0",
+          "java-17-openjdk-static-libs-slowdebug 1:17.0.3.0.7-1.el9_0"
+        ],
+        "references": 7
+      }
+    ]
+  }
+]
