@@ -10,7 +10,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
   - **Status:** unchanged, Proposed.
 
   Check: `grep -n "sources.msrc.ref\|TestMsrcFieldCoverage\|Status: Proposed" adr/ADR-007*`.
-- [ ] 1.2 `adr/ADR-005-cursor-pagination.md`: the MSRC bullet becomes "**MSRC:** no paged endpoint. Both MSRC operations are single-key lookups (`add-msrc-module` O2)." The Status line is unchanged.
+- [x] 1.2 `adr/ADR-005-cursor-pagination.md`: the MSRC bullet becomes "**MSRC:** no paged endpoint. Both MSRC operations are single-key lookups (`add-msrc-module` O2)." The Status line is unchanged.
 
   Check: `grep -n "paginates in SQL" adr/ADR-005*` finds nothing; `grep -n "add-msrc-module" adr/ADR-005*` finds the bullet.
 - [ ] 1.3 `adr/ADR-001-embed-upstream-libraries.md`, Consequences: one bullet. The `msrc` module imports only windows-vuln-feed's `pkg/vulnerability/model` and `pkg/supercedence/model`, so it has no upstream driver, no linkname and no upstream globals (`ApplyUpstreamSettings` is a no-op). It owns its tables and migrations, which only `ingest` applies (`add-msrc-module` D1, D5).

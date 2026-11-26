@@ -39,7 +39,7 @@ Option 1:
   - **Cursor keys:** join the parts with `\x00`, which PostgreSQL text cannot hold, so key order is tuple order.
   - **Reads:** the sets come from the `cpe` module's narrow reads of go-cpe's `categorized_cpes`, filtered by the enabled feeds' `fetch_type` and matched with `=`. Upstream's own reads do not filter by feed, and match with `LIKE`, where `%`, `_` and `\` are special.
 - **Defaults:** 50 for ID lists and 25 for full objects, and the default is also the maximum.
-- **MSRC:** uses its own tables, so it paginates in SQL.
+- **MSRC:** no paged endpoint. Both MSRC operations are single-key lookups (`add-msrc-module` O2).
 
 Offset pages shift during a re-ingest. Option 3 would couple us to upstream table layouts, which ADR-003 is meant to avoid.
 
