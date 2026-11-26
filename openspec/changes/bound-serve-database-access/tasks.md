@@ -111,7 +111,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 8. Serve role limits (design D8; spec `local-deployment`, "First run creates the roles")
 
-- [ ] 8.1 `deploy/sql/roles.sql`: two separate, idempotent statements after the `vulnfeed_serve` block: `ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;` and `ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';`.
+- [x] 8.1 `deploy/sql/roles.sql`: two separate, idempotent statements after the `vulnfeed_serve` block: `ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;` and `ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';`.
   - **Test first:** `TestRolesScript` (`internal/db/roles_integration_test.go`) asserts that `pg_roles.rolconnlimit` is 50 for `vulnfeed_serve` and -1 for `vulnfeed_ingest`, and that `SELECT setting FROM pg_settings WHERE name = 'statement_timeout'`, in a serve session, is `60000`.
   - **Verify:** `go test -tags integration ./internal/db/ -run TestRolesScript` passes.
 - [ ] 8.2 Integration: the limit protects `ingest`, and overload is a 503.

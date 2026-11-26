@@ -21,6 +21,30 @@ func connect(t *testing.T, dsn string) *pgx.Conn {
 	return conn
 }
 
+// checkServeLimits asserts the serve role's connection limit, that the ingest
+// role has none, and the statement_timeout (in milliseconds) that serve, a
+// session of the serve role, sees.
+func checkServeLimits(t *testing.T, su, serve *pgx.Conn, limit int, timeout string) {
+	t.Helper()
+	ctx := context.Background()
+	var serveLimit, ingestLimit int
+	if err := su.QueryRow(ctx, `SELECT
+		(SELECT rolconnlimit FROM pg_roles WHERE rolname = 'vulnfeed_serve'),
+		(SELECT rolconnlimit FROM pg_roles WHERE rolname = 'vulnfeed_ingest')`).Scan(&serveLimit, &ingestLimit); err != nil {
+		t.Fatal(err)
+	}
+	if serveLimit != limit || ingestLimit != -1 {
+		t.Errorf("rolconnlimit: serve %d, ingest %d; want %d and -1", serveLimit, ingestLimit, limit)
+	}
+	var setting string
+	if err := serve.QueryRow(ctx, `SELECT setting FROM pg_settings WHERE name = 'statement_timeout'`).Scan(&setting); err != nil {
+		t.Fatal(err)
+	}
+	if setting != timeout {
+		t.Errorf("serve statement_timeout = %s ms, want %s", setting, timeout)
+	}
+}
+
 // Spec local-deployment, "First run creates the roles"; S4 role recipe.
 func TestRolesScript(t *testing.T) {
 	pg := dbtest.Start(t)
@@ -53,6 +77,11 @@ func TestRolesScript(t *testing.T) {
 	if readOnly != "on" {
 		t.Errorf("serve default_transaction_read_only = %q, want on", readOnly)
 	}
+
+	// bound-serve-database-access design D8: serve can never take the
+	// connections ingest or an administrator needs, and no statement of
+	// serve's runs past 60 s.
+	checkServeLimits(t, su, serve, 50, "60000")
 
 	var publicTables int
 	if err := su.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'`).Scan(&publicTables); err != nil {
