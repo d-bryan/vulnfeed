@@ -135,7 +135,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 10. Measurement (TEST-019, NFR-003; design D15)
 
-- [ ] 10.1 On local compose (`vulnfeed-local`), run `ingest msrc` twice and record design D15's figures, with the data commit and the date, in `openspec/changes/add-msrc-module/measurements.md`. Verify the file holds every figure, or `UNVERIFIED` with the reason.
+- [x] 10.1 On local compose (`vulnfeed-local`), run `ingest msrc` twice and record design D15's figures, with the data commit and the date, in `openspec/changes/add-msrc-module/measurements.md`. Verify the file holds every figure, or `UNVERIFIED` with the reason.
 
 ## 11. Final checks
 
