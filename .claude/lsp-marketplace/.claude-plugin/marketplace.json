@@ -1,0 +1,5 @@
+{
+  "name": "vulnfeed-dev",
+  "owner": { "name": "vulnfeed" },
+  "plugins": [{ "name": "vulnfeed-gopls", "source": "./plugins/vulnfeed-gopls" }]
+}

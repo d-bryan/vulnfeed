@@ -16,7 +16,8 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | `.claude/skills/spike/` | `/spike <id>`; user-invoked only (`disable-model-invocation`) |
 | `.claude/settings.json` | `permissions.deny` for `git push`, `git tag`, `gh pr create`, `gh release`. Hooks, all scripts in `.claude/hooks/` (shared helpers in `lib.sh`, bash 3.2): **SessionStart** `session-start.sh` (exports the testcontainers variables, prints branch, changes in flight, locked worktrees); **PreToolUse** `protected-paths.sh` (Write/Edit: generated `api/` spec, frozen snapshot, `machine-readable/`, `docs/architecture/` off a `sync-docs-*` branch), `bash-guard.sh` (the earlier project's compose project and volumes, pruning, other projects' containers, removing `hardening-proposals`, shell writes to protected paths), `port-check.sh` (publish port before `compose up`); **PostToolUse** `go-fmt.sh` (pinned `golangci-lint fmt`, this project only), `pin-check.sh` (digests, action SHAs, no `latest`), `openspec-validate.sh` (strict validation once a change's planning is complete), `docs-sync-after-archive.sh` (after an archive commit). Tests: `make hooks-test` (`.claude/hooks/test/run.sh`) |
 | `.golangci.yml` | Linters and formatters, including depguard module boundaries and the forbidigo ban on global viper |
-| `go.mod`, `tools/go.mod` | Module `github.com/d-bryan/vulnfeed`; golangci-lint pinned as the only tool |
+| `.claude/lsp-marketplace/` | Directory marketplace `vulnfeed-dev` with one plugin, `vulnfeed-gopls`, whose `.lsp.json` runs the pinned gopls (`go tool -modfile=${CLAUDE_PROJECT_DIR}/tools/gopls/go.mod gopls`) with `buildFlags: ["-tags=integration"]`, so the integration tests are indexed. Enabled per machine: `claude plugin marketplace add <absolute path to it>`, `claude plugin install vulnfeed-gopls@vulnfeed-dev`, then in `.claude/settings.local.json` `enabledPlugins` set it `true` and `gopls-lsp@claude-plugins-official` `false` (two servers claiming `.go` leaves only the first registered in use) |
+| `go.mod`, `tools/go.mod`, `tools/gopls/go.mod` | Module `github.com/d-bryan/vulnfeed`; golangci-lint pinned in `tools/go.mod`; gopls v0.24.0 in its own `tools/gopls/go.mod`, because gopls needs a different `golang.org/x/tools` than golangci-lint and one module graph would build one of them against a version it was not released with |
 | `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`; `modules.go` wires source modules into `internal/api` and `internal/ingest` (`newSources`); `upstreamlog.go` routes upstream log15 lines into the JSON logger |
 | `internal/api/`, `internal/config/`, `internal/archtest/` | Huma API builder with `Page[T]`, `Paginate` and the page queries (`page.go`), configuration, module-boundary check (TEST-010) |
 | `internal/ingest/` | Ingest runs: `Source`/`Item`, selection, per-source advisory lock, skip-and-flag, redaction; the optional `LoadedVersioner` hook, through which a source records the data revision it loaded instead of its library version and keeps it on failure (`msrc`); `upstream.go` is the only file that sets global viper; `ingesttest/` is the fake source |
@@ -75,6 +76,7 @@ make test-integration                   # adds the PostgreSQL tests (testcontain
 make e2e                                # compose up, TEST-018 checks, down -v (project vulnfeed-e2e)
 go tool -modfile=tools/go.mod golangci-lint run   # lint with the pinned version
 go tool -modfile=tools/go.mod golangci-lint fmt <file>   # gofumpt + goimports, not gofmt; the go-fmt hook runs it on .go edits
+go tool -modfile=tools/gopls/go.mod gopls version   # the pinned gopls the LSP tool runs
 go run ./cmd/vulnfeed spec              # regenerate api/; commit the result
 ```
 
@@ -83,7 +85,7 @@ golangci-lint keeps one issue per line, so a finding can hide behind another on 
 ## Hard rules
 
 - **Never contradict an accepted ADR.** If work shows one is wrong, stop and propose a superseding ADR. Proposed ADRs (005 mechanism, 007) need the owner's sign-off.
-- **Pin everything.** Upstream modules at the versions in CON-003, tools through `tools/go.mod` and `go tool -modfile=tools/go.mod`, GitHub Actions by SHA, images by digest. No `latest`.
+- **Pin everything.** Upstream modules at the versions in CON-003, tools through `tools/go.mod` (gopls through `tools/gopls/go.mod`) and `go tool -modfile=<that file>`, GitHub Actions by SHA, images by digest. No `latest`.
 - **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything unverifiable `UNVERIFIED`.
 - **Only a `sync-docs-<name>` change edits `docs/`.** Every other change lists the doc updates it implies (its design, and the archive summary) and leaves `docs/` alone; that change's `sync-docs-<name>` follow-up applies them to `docs/architecture/` after the owner reviews its planning (`openspec/config.yaml`, apply guidance). The frozen package snapshot in `docs/` is never edited.
 - Default branch is `master`; CI triggers on it.
@@ -132,3 +134,4 @@ Never stop other projects' containers. Check that ports 5432 and 8080 are free f
 
 - The shell is zsh: unquoted `$var` does not word-split (`set -- $r` silently fails). Wrap such loops in `bash -c`.
 - Read upstream code at a pinned version: `gh api "repos/vulsio/<repo>/contents/<path>?ref=<tag-or-sha>" --jq .content | base64 -d`.
+- Navigate Go application code (`cmd/`, `internal/`, and the pinned upstream modules it resolves) with the `LSP` tool before grep or sed. It is the project's `vulnfeed-gopls` plugin (repo map, `.claude/lsp-marketplace/`): gopls v0.24.0 from `tools/gopls/go.mod`, built with the `integration` tag so `*_integration_test.go` files resolve. Use `goToDefinition`, `findReferences`, `goToImplementation`, `hover`, `documentSymbol`, `workspaceSymbol` and the call-hierarchy operations. `LSP` is a deferred tool; load it with ToolSearch `select:LSP` first. Grep stays for non-Go files (OpenSpec artifacts, YAML, shell, `.claude/hooks`, docs) and for plain-text searches such as log or error strings.
