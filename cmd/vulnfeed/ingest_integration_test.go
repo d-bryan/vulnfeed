@@ -269,3 +269,16 @@ func TestIngestOvalNoReleaseIsNothing(t *testing.T) {
 		t.Errorf("no INFO line with source oval saying nothing to ingest:\n%s", stderr)
 	}
 }
+
+// Spec ingest-runs, "A panic while loading is an item failure": scenario
+// "An item panics" (CR-004). The panic no longer ends the process with
+// Go's exit status 2: a loads, b is flagged, and the run exits 3.
+func TestIngestPanicExit3(t *testing.T) {
+	ingestDB(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b"))
+	f.Panic("b", "nil map write")
+	withSources(t, f)
+	if code, _, stderr := runCLI(t, "ingest", "fake"); code != 3 || !strings.Contains(stderr, "load panicked") {
+		t.Fatalf("exit code = %d, want 3 with the panic logged; stderr:\n%s", code, stderr)
+	}
+}
