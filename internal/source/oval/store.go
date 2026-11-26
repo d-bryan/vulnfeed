@@ -120,7 +120,7 @@ func (s *Store) resolve(family, release string) (gfam, rel string, err error) {
 // unreachable database is ErrUnavailable; any other failure is a read error
 // naming what.
 func (s *Store) query(ctx context.Context, what string, read func(ovaldb.DB) error) (loaded bool, err error) {
-	drv, err := s.drv.Get()
+	drv, err := s.drv.Get(ctx)
 	if err != nil {
 		return false, err
 	}

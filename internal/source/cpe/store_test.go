@@ -48,11 +48,11 @@ func TestOpenRetries(t *testing.T) {
 	op := &fakeOpener{fails: 1, drv: drv, err: wrapLikeUpstream(errors.New("connect: connection refused"))}
 	s := newStore(secretDSN, defaultCPE, slog.New(slog.DiscardHandler), op.open)
 
-	if _, err := s.drv.Get(); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.drv.Get(t.Context()); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("first open: err = %v, want ErrUnavailable", err)
 	}
 	for range 3 {
-		got, err := s.drv.Get()
+		got, err := s.drv.Get(t.Context())
 		if err != nil || got != drv {
 			t.Fatalf("later open: %v, %v; want the driver", got, err)
 		}
@@ -68,7 +68,7 @@ func TestOpenCauseHidesDSN(t *testing.T) {
 	var logs bytes.Buffer
 	op := &fakeOpener{fails: 1, err: wrapLikeUpstream(errors.New("dial tcp 127.0.0.1:1: connect: connection refused"))}
 	s := newStore(secretDSN, defaultCPE, slog.New(slog.NewJSONHandler(&logs, nil)), op.open)
-	if _, err := s.drv.Get(); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.drv.Get(t.Context()); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
 	}
 	if strings.Contains(logs.String(), "s3cret") || !strings.Contains(logs.String(), "connection refused") {

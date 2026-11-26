@@ -74,7 +74,7 @@ func openReadOnly(dsn string) (cvedb.DB, error) {
 // look empty"; design D6). A database that cannot be reached gives
 // ErrUnavailable.
 func (s *Store) Get(ctx context.Context, id string) (detail CveDetail, found bool, err error) {
-	drv, err := s.drv.Get()
+	drv, err := s.drv.Get(ctx)
 	if err != nil {
 		return CveDetail{}, false, err
 	}
@@ -114,7 +114,7 @@ const batchConcurrency = 8
 // "Get CVEs in a batch"; design D7). Masking and the unknown rule are Get's.
 // A read error other than a never-migrated schema fails the whole batch.
 func (s *Store) Batch(ctx context.Context, ids []string) ([]CveDetail, error) {
-	drv, err := s.drv.Get()
+	drv, err := s.drv.Get(ctx)
 	if err != nil {
 		return nil, err
 	}

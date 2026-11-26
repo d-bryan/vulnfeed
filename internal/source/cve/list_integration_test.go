@@ -111,7 +111,7 @@ func TestFeedIDReadsMatchUpstream(t *testing.T) {
 	pg := loadEveryFeed(t)
 	all := config.CVESource{NVD: true, VulnCheck: true, EUVD: true, Cisco: true, PaloAlto: true, Mitre: true, Fortinet: true, JVN: true}
 
-	upstream, err := serveStore(t, pg).drv.Get()
+	upstream, err := serveStore(t, pg).drv.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

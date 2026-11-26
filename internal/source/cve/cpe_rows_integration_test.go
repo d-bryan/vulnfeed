@@ -82,7 +82,7 @@ func loadCpeRowRecords(t *testing.T) *dbtest.Postgres {
 // left, in numeric order (speed-up-cpe-matching design D4).
 func perCVEPath(t *testing.T, s *Store, cpe string) []string {
 	t.Helper()
-	drv, err := s.drv.Get()
+	drv, err := s.drv.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

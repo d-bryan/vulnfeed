@@ -64,7 +64,7 @@ func (s *Store) ListAdvisories(ctx context.Context, feed string) ([]AdvisoryCves
 		return nil, nil
 	}
 	v, err := s.lists.Get(ctx, "advisories:"+feed, func(ctx context.Context) (any, int, error) {
-		drv, err := s.drv.Get()
+		drv, err := s.drv.Get(ctx)
 		if err != nil {
 			return nil, 0, err
 		}

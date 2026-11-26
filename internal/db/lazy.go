@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/singleflight"
 )
 
 // The lazy handles serve's source stores share (lift-shared-module-code
@@ -28,9 +31,18 @@ type LazyDriver[D interface{ CloseDB() error }] struct {
 	unavailable error
 	logger      *slog.Logger
 
+	// opens joins concurrent callers onto one open per generation, run
+	// outside mu (bound-serve-database-access design D3).
+	opens singleflight.Group
+
+	// mu guards the fields below; it is held only for the fast-path read,
+	// storing a finished open, and Close.
 	mu     sync.Mutex
 	drv    D
 	opened bool
+	// gen counts Closes. An open started in an earlier generation finished
+	// after a Close, so it closes what it opened instead of keeping it.
+	gen uint64
 }
 
 // NewLazyDriver returns a driver handle for dsn that opens nothing yet.
@@ -41,30 +53,86 @@ func NewLazyDriver[D interface{ CloseDB() error }](dsn string, open func(string)
 }
 
 // Get returns the open driver, opening it first if needed. A failed open
-// logs its cause, returns the sentinel, and is retried on the next call; a
-// successful one is kept. The open, which pings, runs under the handle's
-// lock, so concurrent first callers share it.
-func (l *LazyDriver[D]) Get() (D, error) {
+// logs its cause once, returns the sentinel, and is retried on the next
+// call; a successful one is kept. The open, which pings and takes no
+// context, runs outside the handle's lock through singleflight, so
+// concurrent first callers share it, and a caller whose ctx ends stops
+// waiting with ctx's error while the open finishes in its own goroutine
+// (bound-serve-database-access design D3).
+func (l *LazyDriver[D]) Get(ctx context.Context) (D, error) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	if l.opened {
-		return l.drv, nil
+		drv := l.drv
+		l.mu.Unlock()
+		return drv, nil
 	}
-	drv, err := l.open(l.dsn)
+	gen := l.gen
+	l.mu.Unlock()
+
+	ch := l.opens.DoChan(strconv.FormatUint(gen, 10), func() (any, error) { return l.openGen(gen) })
+	var zero D
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return zero, r.Err
+		}
+		return r.Val.(D), nil //nolint:forcetypeassert // openGen returns a D whenever its error is nil
+	case <-ctx.Done():
+		return zero, ctx.Err()
+	}
+}
+
+// openGen opens the driver for generation gen and keeps it, unless a Close
+// has started a later generation meanwhile: then it closes what it opened
+// and returns the sentinel. A panic in the open is recovered here, because
+// singleflight's DoChan re-panics it on a goroutine nothing can recover.
+func (l *LazyDriver[D]) openGen(gen uint64) (drv D, err error) {
+	var zero D
+	defer func() {
+		if r := recover(); r != nil {
+			// The panic value is not logged: it may repeat the DSN, password
+			// included, as upstream's open errors do.
+			l.logger.Error("opening the "+l.name+" database panicked; "+strings.ToUpper(l.name)+" requests answer 503 until it opens",
+				"panic", fmt.Sprintf("%T", r), "stack", string(debug.Stack()))
+			drv, err = zero, l.unavailable
+		}
+	}()
+
+	l.mu.Lock()
+	if l.opened && l.gen == gen {
+		// An open of this generation finished between Get's check and this
+		// flight starting.
+		drv = l.drv
+		l.mu.Unlock()
+		return drv, nil
+	}
+	l.mu.Unlock()
+
+	opened, err := l.open(l.dsn)
 	if err != nil {
 		l.logger.Error("cannot open the "+l.name+" database; "+strings.ToUpper(l.name)+" requests answer 503 until it opens",
 			"error", OpenCause(err))
-		var zero D
 		return zero, l.unavailable
 	}
-	l.drv, l.opened = drv, true
-	return drv, nil
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.gen != gen {
+		if cerr := opened.CloseDB(); cerr != nil {
+			l.logger.Warn("close the "+l.name+" database", "error", OpenCause(cerr))
+		}
+		return zero, l.unavailable
+	}
+	l.drv, l.opened = opened, true
+	return opened, nil
 }
 
-// Close closes the driver if it was opened; the next Get opens it again.
+// Close closes the driver if it was opened, and makes an open still running
+// close what it opens; the next Get opens it again.
 func (l *LazyDriver[D]) Close() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.gen++
 	if !l.opened {
 		return
 	}

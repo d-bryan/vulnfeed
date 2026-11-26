@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -47,7 +48,7 @@ func TestLazyDriverOpensOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			got, err := l.Get()
+			got, err := l.Get(t.Context())
 			if err != nil || got != drv {
 				t.Errorf("Get = %v, %v; want the driver", got, err)
 			}
@@ -73,7 +74,7 @@ func TestLazyDriverOpenFailureRetries(t *testing.T) {
 		return drv, nil
 	}, "test", errTestUnavailable, logger)
 
-	if _, err := l.Get(); !errors.Is(err, errTestUnavailable) {
+	if _, err := l.Get(t.Context()); !errors.Is(err, errTestUnavailable) {
 		t.Fatalf("Get on a failed open = %v, want the sentinel", err)
 	}
 	line := logs.String()
@@ -90,7 +91,7 @@ func TestLazyDriverOpenFailureRetries(t *testing.T) {
 	}
 
 	fail = false
-	if got, err := l.Get(); err != nil || got != drv {
+	if got, err := l.Get(t.Context()); err != nil || got != drv {
 		t.Errorf("Get after the database came back = %v, %v; want the driver", got, err)
 	}
 }
@@ -110,7 +111,7 @@ func TestLazyDriverClose(t *testing.T) {
 	if drv.closed.Load() != 0 {
 		t.Fatal("Close of a never-opened driver called CloseDB")
 	}
-	if _, err := l.Get(); err != nil {
+	if _, err := l.Get(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	l.Close()
@@ -123,8 +124,167 @@ func TestLazyDriverClose(t *testing.T) {
 			t.Errorf("log %s lacks %s", logs.String(), want)
 		}
 	}
-	if _, err := l.Get(); err != nil || opens.Load() != 2 {
+	if _, err := l.Get(t.Context()); err != nil || opens.Load() != 2 {
 		t.Errorf("Get after Close = %v with %d opens, want a second open", err, opens.Load())
+	}
+}
+
+// blockingOpen returns an open function that counts its calls and blocks
+// until release is closed, then returns drv, or err when err is set.
+func blockingOpen(opens *atomic.Int32, release <-chan struct{}, drv *fakeDriver, err error) func(string) (*fakeDriver, error) {
+	return func(string) (*fakeDriver, error) {
+		opens.Add(1)
+		<-release
+		if err != nil {
+			return nil, err
+		}
+		return drv, nil
+	}
+}
+
+// waitFor polls cond for up to 5 seconds.
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// bound-serve-database-access design D3: callers that arrive during an open
+// share it, outside the handle's lock.
+func TestLazyDriverSharesOneOpen(t *testing.T) {
+	logger, _ := newTestLogger()
+	var opens atomic.Int32
+	release := make(chan struct{})
+	drv := &fakeDriver{}
+	l := NewLazyDriver("postgres://x/vulnfeed", blockingOpen(&opens, release, drv, nil), "test", errTestUnavailable, logger)
+
+	var wg sync.WaitGroup
+	var started atomic.Int32
+	for range 20 {
+		wg.Go(func() {
+			started.Add(1)
+			got, err := l.Get(t.Context())
+			if err != nil || got != drv {
+				t.Errorf("Get = %v, %v; want the driver", got, err)
+			}
+		})
+	}
+	waitFor(t, "the open to start", func() bool { return opens.Load() == 1 && started.Load() == 20 })
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	if n := opens.Load(); n != 1 {
+		t.Errorf("opened %d times for 20 callers, want 1", n)
+	}
+}
+
+// A caller whose context ends while the open blocks returns at once; the open
+// finishes in its own goroutine and is kept.
+func TestLazyDriverWaiterLeaves(t *testing.T) {
+	logger, _ := newTestLogger()
+	var opens atomic.Int32
+	release := make(chan struct{})
+	drv := &fakeDriver{}
+	l := NewLazyDriver("postgres://x/vulnfeed", blockingOpen(&opens, release, drv, nil), "test", errTestUnavailable, logger)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		_, err := l.Get(ctx)
+		done <- err
+	}()
+	waitFor(t, "the open to start", func() bool { return opens.Load() == 1 })
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("Get after its context was cancelled = %v, want context.Canceled", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Get did not return within 1 s of its context being cancelled")
+	}
+
+	close(release)
+	waitFor(t, "the open to be kept", func() bool {
+		got, err := l.Get(t.Context())
+		return err == nil && got == drv
+	})
+	if n := opens.Load(); n != 1 {
+		t.Errorf("opened %d times, want the first open kept", n)
+	}
+}
+
+// Close during an open: the late open closes what it opened and answers the
+// sentinel; the next Get opens again.
+func TestLazyDriverCloseDuringOpen(t *testing.T) {
+	logger, _ := newTestLogger()
+	var opens atomic.Int32
+	release := make(chan struct{})
+	drv := &fakeDriver{}
+	l := NewLazyDriver("postgres://x/vulnfeed", blockingOpen(&opens, release, drv, nil), "test", errTestUnavailable, logger)
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := l.Get(t.Context())
+		done <- err
+	}()
+	waitFor(t, "the open to start", func() bool { return opens.Load() == 1 })
+	l.Close()
+	close(release)
+	if err := <-done; !errors.Is(err, errTestUnavailable) {
+		t.Errorf("Get whose open finished after Close = %v, want the sentinel", err)
+	}
+	if n := drv.closed.Load(); n != 1 {
+		t.Errorf("the late open's driver was closed %d times, want 1", n)
+	}
+	if _, err := l.Get(t.Context()); err != nil || opens.Load() != 2 {
+		t.Errorf("Get after Close = %v with %d opens, want a second open", err, opens.Load())
+	}
+}
+
+// An open that panics answers the sentinel, and the process lives: a panic in
+// singleflight's DoChan would otherwise re-panic where nothing can recover it.
+func TestLazyDriverOpenPanics(t *testing.T) {
+	logger, logs := newTestLogger()
+	l := NewLazyDriver("postgres://u:secret@x/vulnfeed", func(string) (*fakeDriver, error) {
+		panic("upstream open blew up")
+	}, "test", errTestUnavailable, logger)
+	if _, err := l.Get(t.Context()); !errors.Is(err, errTestUnavailable) {
+		t.Errorf("Get on a panicking open = %v, want the sentinel", err)
+	}
+	if !strings.Contains(logs.String(), `"level":"ERROR"`) || strings.Contains(logs.String(), "secret") {
+		t.Errorf("log %s, want an ERROR line naming no password", logs.String())
+	}
+}
+
+// The failed-open line is logged once per attempt, not once per caller.
+func TestLazyDriverFailedOpenLogsOnce(t *testing.T) {
+	logger, logs := newTestLogger()
+	var opens atomic.Int32
+	release := make(chan struct{})
+	l := NewLazyDriver("postgres://x/vulnfeed", blockingOpen(&opens, release, nil, fmt.Errorf("open: %w", errors.New("connection refused"))), "test", errTestUnavailable, logger)
+
+	var wg sync.WaitGroup
+	var started atomic.Int32
+	for range 5 {
+		wg.Go(func() {
+			started.Add(1)
+			if _, err := l.Get(t.Context()); !errors.Is(err, errTestUnavailable) {
+				t.Errorf("Get = %v, want the sentinel", err)
+			}
+		})
+	}
+	waitFor(t, "the open to start", func() bool { return opens.Load() == 1 && started.Load() == 5 })
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	if n := strings.Count(logs.String(), "cannot open the test database"); n != int(opens.Load()) {
+		t.Errorf("%d failed-open lines for %d attempts, want one per attempt", n, opens.Load())
 	}
 }
 

@@ -47,7 +47,7 @@ func (s *Store) cpeIDs(ctx context.Context, cpe string) ([]string, error) {
 // CPE"). An ID that no longer matches, because a load changed it since its
 // list was built, is left out.
 func (s *Store) CpeDetails(ctx context.Context, cpe string, ids []string) ([]CveDetail, error) {
-	drv, err := s.drv.Get()
+	drv, err := s.drv.Get(ctx)
 	if err != nil {
 		return nil, err
 	}

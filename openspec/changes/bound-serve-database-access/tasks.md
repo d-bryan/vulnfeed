@@ -35,13 +35,13 @@ Every task keeps `make check` green, including its spec diff, which proves the O
   - **Test first:** `TestSourceDSN` gains rows for a URL and a keyword string without `connect_timeout` (the result parses with `ConnectTimeout == 5s`), with `connect_timeout=15` (kept at 15 s), with `PGCONNECT_TIMEOUT=15` set through `t.Setenv` (kept, no parameter added), and with an explicit `connect_timeout=0` (gets 5 s; design D2). Existing rows that compare exact strings are updated. A new test covers the serve helper the same way, and `Describe` still names no password.
   - **Code:** the shared helper (name chosen at apply; design D2), used by `SourceDSN` and by `newServeHandler` (`cmd/vulnfeed/serve.go:79`) before `pgxpool.ParseConfig`.
   - **Verify:** `go test ./internal/db/ ./cmd/vulnfeed/` passes.
-- [ ] 3.2 Integration: a host that never answers gives 503 within about 5 s.
+- [x] 3.2 Integration: a host that never answers gives 503 within about 5 s.
   - **Test first, `cmd/vulnfeed` (integration tag):** start a TCP listener that accepts and never writes. Point `database.serve_dsn` at it, build the serve handler, and call `GET /v1/cves/CVE-2024-3400`. Assert 503 problem+json naming no host, role or password, in under 8 s. A second request, made at the same time with a context cancelled after 1 s, returns within about 1 s (spec scenario "Other requests do not queue behind a stalled connect"; it passes only after 4.1).
   - **Verify:** `go test -tags integration ./cmd/vulnfeed/ -run <name>` passes once 4.1 is in. Commit the test with 4.1 if it cannot pass alone.
 
 ## 4. Lazy driver: open outside the lock, bounded calls (design D3, D4)
 
-- [ ] 4.1 `LazyDriver.Get(ctx)` opens through singleflight, outside the mutex.
+- [x] 4.1 `LazyDriver.Get(ctx)` opens through singleflight, outside the mutex.
   - **Test first, `internal/db/lazy_test.go`:**
     - with an open that blocks on a channel, 20 concurrent `Get` calls trigger exactly one open;
     - a caller whose context is cancelled while the open blocks returns `context.Canceled` promptly, and the open still completes and is kept;

@@ -40,14 +40,14 @@ func TestOpenRetries(t *testing.T) {
 	s := newStore("postgres://vulnfeed_serve:s3cret@127.0.0.1:1/vulnfeed?search_path=cve", defaultCVE,
 		slog.New(slog.NewJSONHandler(&logs, nil)), op.open)
 
-	if _, err := s.drv.Get(); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.drv.Get(t.Context()); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("first open: err = %v, want ErrUnavailable", err)
 	}
 	if strings.Contains(logs.String(), "s3cret") || !strings.Contains(logs.String(), "connection refused") {
 		t.Errorf("log should carry the cause without the password:\n%s", logs.String())
 	}
 	for range 3 {
-		got, err := s.drv.Get()
+		got, err := s.drv.Get(t.Context())
 		if err != nil || got != drv {
 			t.Fatalf("later open: %v, %v; want the driver", got, err)
 		}

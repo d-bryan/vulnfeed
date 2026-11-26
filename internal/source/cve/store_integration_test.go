@@ -66,7 +66,7 @@ func TestServeReadsReadOnly(t *testing.T) {
 	}
 	before := cveTables(t, pg)
 
-	drv, err := serveStore(t, pg).drv.Get()
+	drv, err := serveStore(t, pg).drv.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestServeEmptySchemaCreatesNothing(t *testing.T) {
 	if err := db.Prepare(context.Background(), pg.IngestDSN, dbtest.ServeRole); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := serveStore(t, pg).drv.Get(); err != nil {
+	if _, err := serveStore(t, pg).drv.Get(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if tables := cveTables(t, pg); len(tables) != 0 {

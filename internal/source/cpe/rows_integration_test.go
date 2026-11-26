@@ -114,7 +114,7 @@ func sortedSet(v []string) []string {
 func TestReadsMatchUpstream(t *testing.T) {
 	pg := loadFixtures(t)
 	s := serveStore(t, pg, everyFeed)
-	drv, err := s.drv.Get()
+	drv, err := s.drv.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func readAll(t *testing.T, s *Store) {
 	mustPairs(t, s)
 	mustEntries(t, s, "golang", "go")
 	mustTitleCPEs(t, s, mustTitles(t, s))
-	drv, err := s.drv.Get()
+	drv, err := s.drv.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
