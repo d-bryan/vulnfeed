@@ -47,7 +47,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 
   Verify that it fails first.
 - [x] 4.4 Add `TestRunStopsWhenSessionLost` for "Hold lost": the `AfterLoad` hook on `a` calls `pg_terminate_backend` on the backend holding `LockKeys("fake")`, found through `pg_locks`. `b` is not loaded, `Run` returns an error, and the result has `Stopped: 1`. Verify that it fails first, because today's result has no `Stopped`.
-- [ ] 4.5 In `Run`, on a failed status write: count the item `Failed`, then continue when `!conn.IsClosed() && ctx.Err() == nil`, otherwise return the error with `Stopped: 1`. Also set `Stopped: 1` on the connect and lock errors. Verify with `TestRunUnrecordedOutcomeContinues`, `TestRunStopsWhenSessionLost` and the existing `run_integration_test.go`.
+- [x] 4.5 In `Run`, on a failed status write: count the item `Failed`, then continue when `!conn.IsClosed() && ctx.Err() == nil`, otherwise return the error with `Stopped: 1`. Also set `Stopped: 1` on the connect and lock errors. Verify with `TestRunUnrecordedOutcomeContinues`, `TestRunStopsWhenSessionLost` and the existing `run_integration_test.go`.
 - [ ] 4.6 Add `TestLockSurvivesIdleSessionTimeout` to `internal/ingest/lock_integration_test.go` for "Hold survives an idle-session timeout":
   - the container's superuser sets `ALTER ROLE <ingest> SET idle_session_timeout = '1s'`;
   - the first run holds item `a` for 2 s;

@@ -60,8 +60,15 @@ func (r Result) Add(o Result) Result {
 // its upstream library starts itself cannot be recovered here and still
 // ends the process.
 //
-// The returned error is for the run itself (no database to record outcomes
-// in), not for a failed item.
+// An outcome that cannot be recorded fails its item, and the run goes on
+// while its connection is usable (spec ingest-runs, "An unrecorded outcome
+// fails the item"). When the connection is closed, the source's lock went
+// with it, so Run loads no further item (spec ingest-runs, "A lost hold
+// stops the source"; design D4).
+//
+// The returned error is for the run itself: it cannot connect, take or keep
+// its lock, or record outcomes. The Result returned with it counts the
+// source as Stopped (design D2), plus any items already loaded or failed.
 func Run(ctx context.Context, src Source, items []Item, o Options) (Result, error) {
 	log := o.Logger.With("source", src.Name())
 	if len(items) == 0 {
@@ -70,11 +77,11 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 	}
 	sourceDSN, err := db.SourceDSN(o.IngestDSN, src.Schema())
 	if err != nil {
-		return Result{}, err
+		return Result{Stopped: 1}, err
 	}
 	conn, err := pgx.Connect(ctx, o.IngestDSN)
 	if err != nil {
-		return Result{}, fmt.Errorf("connect to %s: %w", db.Describe(o.IngestDSN), err)
+		return Result{Stopped: 1}, fmt.Errorf("connect to %s: %w", db.Describe(o.IngestDSN), err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 
@@ -82,7 +89,7 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 	// writes the outcomes.
 	locked, err := tryLock(ctx, conn, src.Name())
 	if err != nil {
-		return Result{}, err
+		return Result{Stopped: 1}, err
 	}
 	if !locked {
 		log.Error("source is already being ingested by another run; nothing loaded")
@@ -118,10 +125,15 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 				attrs = append(attrs, "stack", redact(string(pe.stack)))
 			}
 			log.Error("item failed; skipped and flagged unavailable", attrs...)
-			if err := status.RecordFailure(ctx, conn, key, at, failVersion, msg); err != nil {
-				return res, err
-			}
 			res.Failed++
+			if err := status.RecordFailure(ctx, conn, key, at, failVersion, msg); err != nil {
+				if stop := runStopped(ctx, conn, src.Name(), label, err); stop != nil {
+					res.Stopped = 1
+					return res, stop
+				}
+				log.Error("item outcome could not be recorded; counted as failed", "item", label,
+					"error", redact(err.Error()))
+			}
 			continue
 		}
 		loaded := version
@@ -131,12 +143,31 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 			}
 		}
 		if err := status.RecordSuccess(ctx, conn, key, at, loaded); err != nil {
-			return res, err
+			res.Failed++
+			if stop := runStopped(ctx, conn, src.Name(), label, err); stop != nil {
+				res.Stopped = 1
+				return res, stop
+			}
+			log.Error("item loaded but its outcome could not be recorded; counted as failed", "item", label,
+				"duration", time.Since(start).String(), "error", redact(err.Error()))
+			continue
 		}
 		log.Info("item loaded", "item", label, "duration", time.Since(start).String())
 		res.Succeeded++
 	}
 	return res, nil
+}
+
+// runStopped returns the error that stops a run after a failed status write
+// of item, or nil when the run can go on: its connection is still open,
+// which means it still holds the source's lock, and ctx has not ended
+// (design D4). pgx closes a connection itself after a network error or a
+// FATAL server error, such as a terminated session.
+func runStopped(ctx context.Context, conn *pgx.Conn, source, item string, err error) error {
+	if conn.IsClosed() || ctx.Err() != nil {
+		return fmt.Errorf("source %s: run stopped after item %s: %w", source, item, err)
+	}
+	return nil
 }
 
 // panicError is a panic recovered from Source.Load, with the stack of the
