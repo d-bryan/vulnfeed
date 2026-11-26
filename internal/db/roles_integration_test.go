@@ -83,6 +83,30 @@ func TestRolesScript(t *testing.T) {
 	// serve's runs past 60 s.
 	checkServeLimits(t, su, serve, 50, "60000")
 
+	// The statements deploy/README.md documents, "Serve's connection limit
+	// and statement timeout": undo, then apply twice, since they must be
+	// safe to run again. Role settings apply to new sessions only.
+	for _, s := range []string{
+		"ALTER ROLE vulnfeed_serve CONNECTION LIMIT -1;",
+		"ALTER ROLE vulnfeed_serve RESET statement_timeout;",
+	} {
+		if _, err := su.Exec(ctx, s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	checkServeLimits(t, su, connect(t, pg.ServeDSN), -1, "0")
+	for range 2 {
+		for _, s := range []string{
+			"ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;",
+			"ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';",
+		} {
+			if _, err := su.Exec(ctx, s); err != nil {
+				t.Fatalf("%s: %v", s, err)
+			}
+		}
+	}
+	checkServeLimits(t, su, connect(t, pg.ServeDSN), 50, "60000")
+
 	var publicTables int
 	if err := su.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'`).Scan(&publicTables); err != nil {
 		t.Fatal(err)

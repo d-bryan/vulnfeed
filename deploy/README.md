@@ -187,6 +187,47 @@ podman compose -f deploy/compose.yaml down -v
 podman compose -f deploy/compose.yaml up --build -d
 ```
 
+### Serve's connection limit and statement timeout
+
+`deploy/sql/roles.sql` gives `vulnfeed_serve` two limits:
+
+```sql
+ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;
+ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';
+```
+
+`serve` holds at most 44 connections itself, so the limit only matters if
+something goes wrong. It keeps the rest of PostgreSQL's connections for
+`ingest` and administrators. A serve statement that runs past 60 seconds is
+cancelled and its request answers 503; the slowest normal read takes about
+2 seconds.
+
+The init script runs once, on an empty volume. A volume created before these
+limits were added, or roles you created by hand on your own PostgreSQL,
+need the two statements once, run as a superuser. Each one is safe to run
+again:
+
+```sh
+podman compose -f deploy/compose.yaml exec postgres psql -U postgres -d vulnfeed \
+  -c "ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;" \
+  -c "ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';"
+```
+
+On your own PostgreSQL, run the same two `-c` statements with
+`psql --dbname vulnfeed`. Both take effect for new sessions, so restart
+`serve` afterwards.
+
+To undo them:
+
+```sh
+podman compose -f deploy/compose.yaml exec postgres psql -U postgres -d vulnfeed \
+  -c "ALTER ROLE vulnfeed_serve CONNECTION LIMIT -1;" \
+  -c "ALTER ROLE vulnfeed_serve RESET statement_timeout;"
+```
+
+Two `serve` processes using the same role share the limit. If a restart
+overlaps the old process, the new one can answer 503 until the old one exits.
+
 ## With your own PostgreSQL 18
 
 1. As a superuser, create the database and the roles once:
@@ -199,7 +240,9 @@ podman compose -f deploy/compose.yaml up --build -d
    ```
 
    The script stops on the first error and is not meant to be rerun: it
-   fails if the roles already exist.
+   fails if the roles already exist. It also sets serve's connection limit
+   and statement timeout; for roles created before those were added, see
+   [Serve's connection limit and statement timeout](#serves-connection-limit-and-statement-timeout).
 
 2. Build and point the binary at it, one connection string per role
    (`internal/config`; a config file works too, see `--config`):

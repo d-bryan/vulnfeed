@@ -120,7 +120,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
     - with every serve slot held, one request per source that needs a new connection answers 503 problem+json naming no host, role or password, and the log line says "overloaded": `getCvesBatch`, `listCpeVendorProducts`, `listOvalByCve`, `getMsrcVulnerability`;
     - with the serve role's `statement_timeout` lowered for the test (`ALTER ROLE … SET statement_timeout = '1ms'`, restored after), a CVE list build and an OVAL read answer 503.
   - **Verify:** `go test -tags integration ./cmd/vulnfeed/ -run <names>` passes.
-- [ ] 8.3 `deploy/README.md`: the two statements for users with their own PostgreSQL, for existing volumes (the init script runs once), and how to undo them; note that two overlapping `serve` processes share the limit. Verify by running the documented statements against a `dbtest` container in 8.1's test, or by hand once against `podman compose` project `vulnfeed-local`, and record which in the commit message.
+- [x] 8.3 `deploy/README.md`: the two statements for users with their own PostgreSQL, for existing volumes (the init script runs once), and how to undo them; note that two overlapping `serve` processes share the limit. Verify by running the documented statements against a `dbtest` container in 8.1's test, or by hand once against `podman compose` project `vulnfeed-local`, and record which in the commit message.
 
 ## 9. Project guidance
 
