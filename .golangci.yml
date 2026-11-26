@@ -104,12 +104,14 @@ linters:
     forbidigo:
       # The pinned upstreams read the global viper instance, and only ingest
       # may set it (CLAUDE.md invariant). Our own configuration uses a private
-      # viper.New() instance, so package-level viper calls are banned
-      # (add-service-foundation design D8). The one file that sets the
-      # upstream globals, internal/ingest/upstream.go, is excluded below.
+      # viper.New() instance, so every package-level viper identifier is
+      # banned (add-service-foundation design D8; lift-shared-module-code
+      # design D7), except viper.New itself, excluded below by its issue
+      # text. The one file that sets the upstream globals,
+      # internal/ingest/upstream.go, is excluded below too.
       analyze-types: true
       forbid:
-        - pattern: ^viper\.(Get\w*|Set\w*|Bind\w*|AutomaticEnv|AllowEmptyEnv|AddConfigPath|ReadInConfig|ReadConfig|MergeInConfig|MergeConfig\w*|Unmarshal\w*|IsSet|InConfig|AllSettings|AllKeys|Reset|Sub|RegisterAlias|WatchConfig|OnConfigChange|WriteConfig\w*|SafeWriteConfig\w*|Debug)$
+        - pattern: ^viper\.\w+$
           pkg: ^github\.com/spf13/viper$
           msg: use a private viper.New() instance; the global viper belongs to the upstreams and is set only by ingest
   exclusions:
@@ -117,6 +119,12 @@ linters:
       # The only file allowed to set the upstream globals
       # (add-ingest-framework design D7).
       - path: ^internal/ingest/upstream\.go$
+        linters:
+          - forbidigo
+      # viper.New is the private instance every other file must use. The
+      # match is anchored on the start of forbidigo's issue text, because
+      # the ban's own message also names viper.New().
+      - text: "^use of `viper\\.New` forbidden"
         linters:
           - forbidigo
 

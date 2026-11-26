@@ -139,7 +139,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
   - a deliberate `gorm.io` import in an `internal/cache` file, and one in a `cmd/vulnfeed` non-test file, each fail lint (not committed);
   - the same import in a `cmd/vulnfeed` `_test.go` file passes;
   - the depguard version and the glob and negation syntax are recorded in the commit message, which turns design D7's UNVERIFIED into verified.
-- [ ] 8.3 forbidigo: the pattern becomes `^viper\.\w+$` (with `pkg: ^github\.com/spf13/viper$`), plus an exclusion for the `viper.New` issue text. The `upstream.go` exclusion stays. Verify:
+- [x] 8.3 forbidigo: the pattern becomes `^viper\.\w+$` (with `pkg: ^github\.com/spf13/viper$`), plus an exclusion for the `viper.New` issue text. The `upstream.go` exclusion stays. Verify:
   - lint passes on the repository;
   - a deliberate `viper.MustBindEnv(...)` in `internal/config`, not committed, fails lint;
   - `viper.New()` passes.

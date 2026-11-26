@@ -212,7 +212,7 @@ Alternative: an interface `type ServeModule interface { Register(huma.API); Clos
 
 **forbidigo:**
 - The pattern becomes `^viper\.\w+$` with `pkg: ^github\.com/spf13/viper$`, plus an exclusion for the text `viper.New`, the one package-level call `internal/config` needs. The existing `upstream.go` exclusion stays.
-- The issue text the exclusion matches is checked by a deliberate violation (task). UNVERIFIED until then.
+- The issue text is verified (task 8.3) at golangci-lint v2.15.0: ``use of `viper.New` forbidden because "<msg>"``. The ban's own message also names `viper.New()`, so the exclusion is anchored on the start of the text: ``^use of `viper\.New` forbidden``. The repository lints clean, and a deliberate `viper.MustBindEnv` failed lint, so the fallback was not needed.
 - Fallback if the text match proves brittle: list the missing names (`MustBindEnv`, `AddRemoteProvider`, `AddSecureRemoteProvider`, `ReadRemoteConfig`, `WatchRemoteConfig`, `DebugTo`) in the existing pattern.
 
 ### ADR and invariant check
@@ -229,7 +229,7 @@ Alternative: an interface `type ServeModule interface { Register(huma.API); Clos
 - `internal/db/dsn.go:33-56` (`SourceDSN`'s errors).
 - `.golangci.yml:34-113`.
 - The archtest code.
-- depguard v2.2.1 `settings.go` (`compile`, `fileMatch`), verified in task 8.2. The forbidigo issue text is UNVERIFIED until task 8.3.
+- depguard v2.2.1 `settings.go` (`compile`, `fileMatch`), verified in task 8.2. The forbidigo issue text was observed from golangci-lint v2.15.0 in task 8.3.
 
 ## Risks / Trade-offs
 
