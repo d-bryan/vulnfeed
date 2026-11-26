@@ -1,15 +1,26 @@
 flowchart TD
-  Start["ingest SOURCE [--feed] [--release]"] --> Lock{"Advisory lock<br/>for source free?"}
-  Lock -->|no| Busy["Exit: source already ingesting"]
+  Start["ingest SOURCE [--feed] [--release]"] --> Items{"Any configured item?"}
+  Items -->|no| Nothing["Log: nothing to ingest"]
+  Items -->|yes| Lock{"Advisory lock<br/>for source free?"}
+  Lock -->|no| Busy["Report source busy"]
   Lock -->|yes| Next["Next enabled feed or release"]
   Next --> Fetch["Fetch from upstream"]
-  Fetch --> Ok{"Fetch and parse OK?"}
-  Ok -->|no| Flag["Keep old rows<br/>status = unavailable, log error"]
+  Fetch --> Ok{"Fetch, parse and load OK?"}
+  Ok -->|"no, or the load panicked"| Flag["Keep old rows<br/>status = unavailable, log error"]
   Ok -->|yes| Insert["Replace rows in upstream transaction<br/>status = ok, update fetch_meta"]
-  Flag --> More{"More items?"}
-  Insert --> More
+  Flag --> Recorded{"Status recorded?"}
+  Insert --> Recorded
+  Recorded -->|yes| More{"More items?"}
+  Recorded -->|"no, connection open"| CountFailed["Count item failed, log error"]
+  CountFailed --> More
+  Recorded -->|"no, connection closed"| Stopped["Stop source, log error<br/>count it stopped"]
   More -->|yes| Next
-  More -->|no| Done{"Any item failed?"}
+  More -->|no| NextSource{"Another source (all)?"}
+  Nothing --> NextSource
+  Busy --> NextSource
+  Stopped --> NextSource
+  NextSource -->|yes| Start
+  NextSource -->|no| Done{"Any item failed,<br/>or a source busy or stopped?"}
   Done -->|no| Exit0["Exit success"]
-  Done -->|yes, some| ExitP["Exit partial-success code"]
-  Done -->|yes, all| Exit1["Exit failure"]
+  Done -->|yes, something loaded| ExitP["Exit partial-success code"]
+  Done -->|yes, nothing loaded| Exit1["Exit failure"]

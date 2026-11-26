@@ -17,7 +17,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - the `stack` attribute and the stopped-source ERROR line to Observability.
 
   Verify that the cited upstream lines match the pinned module source: `sed -n '296,304p'` of go-cpe-dictionary v0.10.0 `db/rdb.go` and `sed -n '421p'` of goval-dictionary v0.15.3 `db/rdb.go` in the module cache.
-- [ ] 1.4 Update `diagrams/ingest-flow.mmd` as design D2 describes. Verify that it parses as Mermaid `flowchart TD`: every node id is defined once and every edge names defined nodes. Check by eye, or with `npx -y @mermaid-js/mermaid-cli@11.4.2 -i docs/architecture/diagrams/ingest-flow.mmd -o /tmp/ingest-flow.svg` if that runs locally (11.4.2 is published on npm, checked with `npm view` on 2026-11-26).
+- [x] 1.4 Update `diagrams/ingest-flow.mmd` as design D2 describes. Verify that it parses as Mermaid `flowchart TD`: every node id is defined once and every edge names defined nodes. Check by eye, or with `npx -y @mermaid-js/mermaid-cli@11.4.2 -i docs/architecture/diagrams/ingest-flow.mmd -o /tmp/ingest-flow.svg` if that runs locally (11.4.2 is published on npm, checked with `npm view` on 2026-11-26).
 
 ## 2. `04` and `02` (design D3)
 
