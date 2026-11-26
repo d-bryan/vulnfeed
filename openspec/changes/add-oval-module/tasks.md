@@ -165,7 +165,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
   - `TestSpecIgnoresOvalConfig` (TEST-014, OVAL case).
 
   Wire `moduleDeps.OVAL`, `modules` and the store in `serve.go` and `newServeHandler`. Verify the tests pass.
-- [ ] 11.3 Regenerate the contract: `go run ./cmd/vulnfeed spec`. Commit `api/openapi.yaml` and `api/openapi-3.0.yaml`. Verify:
+- [x] 11.3 Regenerate the contract: `go run ./cmd/vulnfeed spec`. Commit `api/openapi.yaml` and `api/openapi-3.0.yaml`. Verify:
   - the diff only adds the three operations, the `oval` tag and the `Oval*` and `PageOvalAdvisoryCves` schemas;
   - every new object schema has `additionalProperties: true`;
   - `info.version` stays `0.1.0`;
