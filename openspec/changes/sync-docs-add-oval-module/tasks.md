@@ -99,7 +99,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 
 ## 4. Domain model (design D2 context; archived D10, O3)
 
-- [ ] 4.1 `04-DOMAIN-MODEL.md`:
+- [x] 4.1 `04-DOMAIN-MODEL.md`:
   - **OVAL context:** integrations gain the ported Fedora fetcher and Ubuntu converter.
   - **"Field lists marked TBD are settled when each mapper is written":** no TBD remains; reword it to say the lists are final for v0.1.0.
   - **`OvalDefinition`:** gains `debian` (Debian only), and "Package fields TBD" goes.
