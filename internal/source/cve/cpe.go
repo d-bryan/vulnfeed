@@ -83,9 +83,9 @@ func (s *Store) eachMatch(ctx context.Context, cpe string, ids []string, keep fu
 				d, err = drv.Get(id)
 				return err
 			})
-			if db.IsUndefinedTable(err) {
-				return nil
-			}
+			// ids come from a list built after the stamp said a feed loaded,
+			// so a missing table is a read failure, not "never loaded"
+			// (bound-serve-database-access design D7, CR-032).
 			if err != nil {
 				return db.ReadFailure(gctx, s.logger, err, ErrUnavailable, schema, id)
 			}

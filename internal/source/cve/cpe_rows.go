@@ -111,11 +111,11 @@ var cpeTables = sync.OnceValues(func() ([]cpeTable, error) {
 // eachCpeRow reads, as the read-only role, the CPE rows of every enabled
 // CPE-bearing feed with cpe's part, vendor and product, verified feeds
 // first, and calls fn with each row's kind, CVE ID and CpeBase. Rows are
-// streamed; fn must not retain row. Disabled feeds are never read. A
-// never-migrated schema (no feed has loaded) gives no rows and no error, as
-// in enabledIDs; upstream creates every table at once, so no rows were
-// given before. An unreachable database gives ErrUnavailable
-// (speed-up-cpe-matching design D2).
+// streamed; fn must not retain row. Disabled feeds are never read. It runs
+// only inside a list build, once the stamp said a feed loaded, so a missing
+// table is a read failure (a 500), as in enabledIDs
+// (bound-serve-database-access design D7). An unreachable database gives
+// ErrUnavailable (speed-up-cpe-matching design D2).
 func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowKind, cveID string, row *models.CpeBase)) error {
 	wfn, err := naming.UnbindURI(cpe)
 	if err != nil {
@@ -150,9 +150,9 @@ func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowK
 				return nil
 			})
 		}
-		if db.IsUndefinedTable(err) {
-			return nil
-		}
+		// A missing table is a read failure: this runs only inside a list
+		// build, after the stamp said a feed loaded
+		// (bound-serve-database-access design D7, CR-032).
 		if err != nil {
 			return db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, t.feed+" CPE rows")
 		}

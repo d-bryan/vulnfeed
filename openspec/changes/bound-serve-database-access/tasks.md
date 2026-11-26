@@ -94,7 +94,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 7. "Never migrated" is decided by the stamp (design D7; specs `cve-source` and `cpe-source`, "A missing … table after the first load is a read failure")
 
-- [ ] 7.1 `cve`: a 42P01 inside a list build is an error.
+- [x] 7.1 `cve`: a 42P01 inside a list build is an error.
   - **Test first (integration tag):**
     - after loading a fixture feed, drop one enabled feed's table as the superuser: `listCveIds` answers 500 problem+json;
     - recreate the table with its rows (inside a transaction that the test rolls back on the drop, or by reloading the fixture), and the same call answers 200 with the IDs, which shows the failure was not cached;

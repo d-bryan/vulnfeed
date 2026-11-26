@@ -82,9 +82,11 @@ func (s *Store) enabled(feed string) bool {
 }
 
 // enabledIDs returns, unsorted, the IDs of every CVE that an enabled feed
-// has: one SELECT DISTINCT per enabled feed, as the read-only role. A
-// never-migrated schema gives no IDs; an unreachable database gives
-// ErrUnavailable (design D3, D7).
+// has: one SELECT DISTINCT per enabled feed, as the read-only role. It runs
+// only inside a list build, once the stamp said a feed loaded, so a missing
+// table is a read failure (a 500), never an empty source; an unreachable
+// database gives ErrUnavailable (design D3, D7; bound-serve-database-access
+// design D7).
 func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 	cols, err := idColumns()
 	if err != nil {
@@ -106,11 +108,9 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 		if err == nil {
 			ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		}
-		if db.IsUndefinedTable(err) {
-			// No feed has loaded, so upstream never migrated the schema:
-			// an empty source, as for Get (design D7).
-			return nil, nil
-		}
+		// A missing table is a read failure too: this runs only inside a list
+		// build, after the stamp said a feed loaded, so never migrated is
+		// already decided (bound-serve-database-access design D7, CR-032).
 		if err != nil {
 			return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, c.feed+" CVE IDs")
 		}
