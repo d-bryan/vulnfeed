@@ -1,0 +1,30 @@
+[
+  {
+    "family": "opensuse.leap",
+    "osVersion": "16.0",
+    "definitionCount": 1,
+    "definitions": [
+      {
+        "id": "oval:org.opensuse.security:def:200610002",
+        "title": "CVE-2006-10002",
+        "severity": "Important",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2006-10002",
+          "CVE-2006-10002"
+        ],
+        "bugzillas": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "packages": [
+          "perl-XML-Parser 0:2.470.0-160000.3.1"
+        ],
+        "references": 10
+      }
+    ]
+  }
+]

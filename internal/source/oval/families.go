@@ -40,10 +40,12 @@ var families = []family{
 	{
 		name: "suse-enterprise-server", key: "suse.suse-enterprise-server", goval: ovalconfig.SUSEEnterpriseServer, servicePacks: true,
 		releases: func(c config.OVALSource) []string { return c.SUSE.SUSEEnterpriseServer },
+		build:    buildSUSE(ovalconfig.SUSEEnterpriseServer),
 	},
 	{
 		name: "opensuse-leap", key: "suse.opensuse-leap", goval: ovalconfig.OpenSUSELeap, servicePacks: true,
 		releases: func(c config.OVALSource) []string { return c.SUSE.OpenSUSELeap },
+		build:    buildSUSE(ovalconfig.OpenSUSELeap),
 	},
 }
 

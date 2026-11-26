@@ -1,0 +1,355 @@
+<?xml version='1.0' encoding='utf-8'?>
+<oval_definitions xmlns="http://oval.mitre.org/XMLSchema/oval-definitions-5" xmlns:ns3="http://oval.mitre.org/XMLSchema/oval-definitions-5#linux" xmlns:oval="http://oval.mitre.org/XMLSchema/oval-common-5" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://oval.mitre.org/XMLSchema/oval-definitions-5#linux linux-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5#unix unix-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5 oval-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-common-5 oval-common-schema.xsd">
+	  <generator>
+	      <oval:product_name>Marcus Updateinfo to OVAL Converter</oval:product_name>
+	      <oval:schema_version>5.5</oval:schema_version>
+	      <oval:timestamp>2026-11-26T05:04:06</oval:timestamp>
+	  </generator>
+<definitions>
+<definition id="oval:org.opensuse.security:def:20112513" version="1" class="vulnerability">
+ <metadata>
+ <title>CVE-2011-2513</title>
+    <affected family="unix">
+            <platform>SUSE Linux Enterprise Desktop 15</platform>
+            <platform>SUSE Linux Enterprise Server 15</platform>
+            <platform>SUSE Linux Enterprise Server for SAP Applications 15</platform>
+            <platform>SUSE Linux Enterprise Workstation Extension 15</platform>
+    </affected>
+    <reference ref_id="Mitre CVE-2011-2513" ref_url="https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2011-2513" source="CVE" />
+    <reference ref_id="SUSE CVE-2011-2513" ref_url="https://www.suse.com/security/cve/CVE-2011-2513" source="SUSE CVE" />
+    <description>
+    The Java Network Launching Protocol (JNLP) implementation in IcedTea6 1.9.x before 1.9.9 and before 1.8.9, and IcedTea-Web 1.1.x before 1.1.1 and before 1.0.4, allows remote attackers to obtain the username and full path of the home and cache directories by accessing properties of the ClassLoader.
+    </description>
+<advisory from="security@suse.de">
+	<issued date="2021-04-30" />
+	<updated date="2024-09-01" />
+	<severity>Moderate</severity>
+	<cve href="https://www.suse.com/security/cve/CVE-2011-2513/">CVE-2011-2513 at SUSE</cve>
+	<cve href="https://nvd.nist.gov/vuln/detail/CVE-2011-2513">CVE-2011-2513 at NVD</cve>
+	<bugzilla href="https://bugzilla.suse.com/704309">SUSE bug 704309</bugzilla>
+	<affected_cpe_list>
+		<cpe>cpe:/o:suse:sle-we:15</cpe>
+		<cpe>cpe:/o:suse:sled:15</cpe>
+		<cpe>cpe:/o:suse:sles:15</cpe>
+		<cpe>cpe:/o:suse:sles_sap:15</cpe>
+	</affected_cpe_list>
+</advisory>
+ </metadata>
+		<criteria operator="AND">
+			<criteria operator="OR">
+				<criterion test_ref="oval:org.opensuse.security:tst:2009669873" comment="SUSE Linux Enterprise Desktop 15 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009242640" comment="SUSE Linux Enterprise Server 15 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009276218" comment="SUSE Linux Enterprise Server for SAP Applications 15 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009229064" comment="SUSE Linux Enterprise Workstation Extension 15 is installed" />
+			</criteria>
+				<criterion test_ref="oval:org.opensuse.security:tst:2009899260" comment="icedtea-web-1.7.1-1.48 is installed" />
+		</criteria>
+</definition>
+<definition id="oval:org.opensuse.security:def:20121095" version="1" class="vulnerability">
+ <metadata>
+ <title>CVE-2012-1095</title>
+    <affected family="unix">
+            <platform>Open Enterprise Server 25.4</platform>
+            <platform>SUSE Linux Enterprise Desktop 15 SP7</platform>
+            <platform>SUSE Linux Enterprise High Performance Computing 15</platform>
+            <platform>SUSE Linux Enterprise Module for Development Tools 15 SP7</platform>
+            <platform>SUSE Linux Enterprise Module for Legacy 15</platform>
+            <platform>SUSE Linux Enterprise Server 15</platform>
+            <platform>SUSE Linux Enterprise Server 15 SP7</platform>
+            <platform>SUSE Linux Enterprise Server for SAP Applications 15</platform>
+            <platform>SUSE Linux Enterprise Server for SAP Applications 15 SP7</platform>
+    </affected>
+    <reference ref_id="Mitre CVE-2012-1095" ref_url="https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2012-1095" source="CVE" />
+    <reference ref_id="SUSE CVE-2012-1095" ref_url="https://www.suse.com/security/cve/CVE-2012-1095" source="SUSE CVE" />
+		<reference ref_id="SUSE-RU-2012:0468-1" ref_url="https://lists.suse.com/pipermail/sle-updates/2012-April/000201.html" source="SUSE-SU" />
+    <description>
+    osc before 0.134 might allow remote OBS repository servers or package maintainers to execute arbitrary commands via a crafted (1) build log or (2) build status that contains an escape sequence for a terminal emulator.
+    </description>
+<advisory from="security@suse.de">
+	<issued date="2021-04-30" />
+	<updated date="2026-08-29" />
+	<severity>Low</severity>
+	<cve href="https://www.suse.com/security/cve/CVE-2012-1095/">CVE-2012-1095 at SUSE</cve>
+	<cve href="https://nvd.nist.gov/vuln/detail/CVE-2012-1095">CVE-2012-1095 at NVD</cve>
+	<bugzilla href="https://bugzilla.suse.com/749335">SUSE bug 749335</bugzilla>
+	<affected_cpe_list>
+		<cpe>cpe:/o:novell,inc:OES:25.4</cpe>
+		<cpe>cpe:/o:suse:sle-module-development-tools:15:sp7</cpe>
+		<cpe>cpe:/o:suse:sle-module-legacy:15</cpe>
+		<cpe>cpe:/o:suse:sle_hpc:15</cpe>
+		<cpe>cpe:/o:suse:sled:15:sp7</cpe>
+		<cpe>cpe:/o:suse:sles:15</cpe>
+		<cpe>cpe:/o:suse:sles:15:sp7</cpe>
+		<cpe>cpe:/o:suse:sles_sap:15</cpe>
+		<cpe>cpe:/o:suse:sles_sap:15:sp7</cpe>
+	</affected_cpe_list>
+</advisory>
+ </metadata>
+	<criteria operator="OR">
+		<criteria operator="AND">
+			<criteria operator="OR">
+				<criterion test_ref="oval:org.opensuse.security:tst:2009669871" comment="SUSE Linux Enterprise High Performance Computing 15 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009228764" comment="SUSE Linux Enterprise Module for Legacy 15 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009242640" comment="SUSE Linux Enterprise Server 15 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009276218" comment="SUSE Linux Enterprise Server for SAP Applications 15 is installed" />
+			</criteria>
+				<criterion test_ref="oval:org.opensuse.security:tst:2009898748" comment="osc-0.162.1-1.30 is installed" />
+		</criteria>
+		<criteria operator="AND">
+			<criteria operator="OR">
+				<criterion test_ref="oval:org.opensuse.security:tst:2010037039" comment="Open Enterprise Server 25.4 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009970739" comment="SUSE Linux Enterprise Desktop 15 SP7 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009971068" comment="SUSE Linux Enterprise Module for Development Tools 15 SP7 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009970742" comment="SUSE Linux Enterprise Server 15 SP7 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009970743" comment="SUSE Linux Enterprise Server for SAP Applications 15 SP7 is installed" />
+			</criteria>
+				<criterion test_ref="oval:org.opensuse.security:tst:2010007438" comment="osc-1.9.0-150400.10.9.1 is installed" />
+		</criteria>
+	</criteria>
+</definition>
+<definition id="oval:org.opensuse.security:def:20153644" version="1" class="vulnerability">
+ <metadata>
+ <title>CVE-2015-3644</title>
+    <affected family="unix">
+            <platform>Open Enterprise Server 25.4</platform>
+            <platform>SUSE Linux Enterprise Module for Server Applications 15 SP7</platform>
+            <platform>SUSE Linux Enterprise Server 15 SP7</platform>
+            <platform>SUSE Linux Enterprise Server for SAP Applications 15 SP7</platform>
+    </affected>
+    <reference ref_id="Mitre CVE-2015-3644" ref_url="https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2015-3644" source="CVE" />
+    <reference ref_id="SUSE CVE-2015-3644" ref_url="https://www.suse.com/security/cve/CVE-2015-3644" source="SUSE CVE" />
+		<reference ref_id="SUSE-SU-2015:1062-1" ref_url="https://lists.suse.com/pipermail/sle-security-updates/2015-June/001439.html" source="SUSE-SU" />
+    <description>
+    Stunnel 5.00 through 5.13, when using the redirect option, does not redirect client connections to the expected server after the initial connection, which allows remote attackers to bypass authentication.
+    </description>
+<advisory from="security@suse.de">
+	<issued date="2025-07-16" />
+	<updated date="2026-08-29" />
+	<severity>Moderate</severity>
+	<cve href="https://www.suse.com/security/cve/CVE-2015-3644/">CVE-2015-3644 at SUSE</cve>
+	<cve href="https://nvd.nist.gov/vuln/detail/CVE-2015-3644">CVE-2015-3644 at NVD</cve>
+	<bugzilla href="https://bugzilla.suse.com/1177580">SUSE bug 1177580</bugzilla>
+	<bugzilla href="https://bugzilla.suse.com/931517">SUSE bug 931517</bugzilla>
+	<affected_cpe_list>
+		<cpe>cpe:/o:novell,inc:OES:25.4</cpe>
+		<cpe>cpe:/o:suse:sle-module-server-applications:15:sp7</cpe>
+		<cpe>cpe:/o:suse:sles:15:sp7</cpe>
+		<cpe>cpe:/o:suse:sles_sap:15:sp7</cpe>
+	</affected_cpe_list>
+</advisory>
+ </metadata>
+		<criteria operator="AND">
+			<criteria operator="OR">
+				<criterion test_ref="oval:org.opensuse.security:tst:2010037039" comment="Open Enterprise Server 25.4 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009971312" comment="SUSE Linux Enterprise Module for Server Applications 15 SP7 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009970742" comment="SUSE Linux Enterprise Server 15 SP7 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009970743" comment="SUSE Linux Enterprise Server for SAP Applications 15 SP7 is installed" />
+			</criteria>
+				<criterion test_ref="oval:org.opensuse.security:tst:2010007448" comment="stunnel-5.70-150600.3.3.1 is installed" />
+		</criteria>
+</definition>
+<definition id="oval:org.opensuse.security:def:201715612" version="1" class="vulnerability">
+ <metadata>
+ <title>CVE-2017-15612</title>
+    <affected family="unix">
+            <platform>SUSE Linux Enterprise Desktop 15 SP6</platform>
+            <platform>SUSE Linux Enterprise Module for Python 3 15 SP6</platform>
+            <platform>SUSE Linux Enterprise Server 15 SP6</platform>
+            <platform>SUSE Linux Enterprise Server for SAP Applications 15 SP6</platform>
+    </affected>
+    <reference ref_id="Mitre CVE-2017-15612" ref_url="https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2017-15612" source="CVE" />
+    <reference ref_id="SUSE CVE-2017-15612" ref_url="https://www.suse.com/security/cve/CVE-2017-15612" source="SUSE CVE" />
+    <description>
+    mistune.py in Mistune 0.7.4 allows XSS via an unexpected newline (such as in java\nscript:) or a crafted email address, related to the escape and autolink functions.
+    </description>
+<advisory from="security@suse.de">
+	<issued date="2024-10-31" />
+	<updated date="2026-08-29" />
+	<severity>Moderate</severity>
+	<cve href="https://www.suse.com/security/cve/CVE-2017-15612/">CVE-2017-15612 at SUSE</cve>
+	<cve impact="medium" cvss3="6.1/CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N" href="https://nvd.nist.gov/vuln/detail/CVE-2017-15612">CVE-2017-15612 at NVD</cve>
+	<bugzilla href="https://bugzilla.suse.com/1064640">SUSE bug 1064640</bugzilla>
+	<affected_cpe_list>
+		<cpe>cpe:/o:suse:sle-module-python3:15:sp6</cpe>
+		<cpe>cpe:/o:suse:sled:15:sp6</cpe>
+		<cpe>cpe:/o:suse:sles:15:sp6</cpe>
+		<cpe>cpe:/o:suse:sles_sap:15:sp6</cpe>
+	</affected_cpe_list>
+</advisory>
+ </metadata>
+		<criteria operator="AND">
+			<criteria operator="OR">
+				<criterion test_ref="oval:org.opensuse.security:tst:2009856171" comment="SUSE Linux Enterprise Desktop 15 SP6 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009856323" comment="SUSE Linux Enterprise Module for Python 3 15 SP6 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009856174" comment="SUSE Linux Enterprise Server 15 SP6 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009856175" comment="SUSE Linux Enterprise Server for SAP Applications 15 SP6 is installed" />
+			</criteria>
+				<criterion test_ref="oval:org.opensuse.security:tst:2009950064" comment="python311-mistune-2.0.5-150400.11.5.9 is installed" />
+		</criteria>
+</definition>
+</definitions>
+<tests>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009669871" version="1" comment="SLE_HPC-release is ==15" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009051714" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009061809" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009242640" version="1" comment="sles-release is ==15" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009030884" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009061809" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009276218" version="1" comment="SLES_SAP-release is ==15" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009047546" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009061809" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009669873" version="1" comment="sled-release is ==15" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009031917" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009061809" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009856174" version="1" comment="sles-release is ==15.6" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009030884" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009202136" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009856175" version="1" comment="SLES_SAP-release is ==15.6" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009047546" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009202136" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2010037039" version="1" comment="OES-release is ==25.4" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009068611" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009246246" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009856171" version="1" comment="sled-release is ==15.6" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009031917" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009202136" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009970739" version="1" comment="sled-release is ==15.7" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009031917" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009232000" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009971068" version="1" comment="sle-module-development-tools-release is ==15.7" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009046397" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009232000" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009970742" version="1" comment="sles-release is ==15.7" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009030884" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009232000" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009970743" version="1" comment="SLES_SAP-release is ==15.7" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009047546" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009232000" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009971312" version="1" comment="sle-module-server-applications-release is ==15.7" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009046430" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009232000" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009229064" version="1" comment="sle-we-release is ==15" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009039405" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009061809" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009228764" version="1" comment="sle-module-legacy-release is ==15" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009039402" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009061809" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009856323" version="1" comment="sle-module-python3-release is ==15.6" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009059575" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009202136" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009899260" version="1" comment="icedtea-web is &lt;1.7.1-1.48 for aarch64,ppc64le,s390x,x86_64" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009034587" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009216027" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2010007438" version="1" comment="osc is &lt;1.9.0-150400.10.9.1 for aarch64,ppc64le,s390x,x86_64" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009034837" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009240019" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009898748" version="1" comment="osc is &lt;0.162.1-1.30 for aarch64,ppc64le,s390x,x86_64" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009034837" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009215954" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2010007448" version="1" comment="stunnel is &lt;5.70-150600.3.3.1 for aarch64,ppc64le,s390x,x86_64" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009035138" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009240020" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009950064" version="1" comment="python311-mistune is &lt;2.0.5-150400.11.5.9 for aarch64,ppc64le,s390x,x86_64" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009067914" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009227044" />
+	</ns3:rpminfo_test>
+	</tests>
+<objects>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009068611" version="1">
+		<ns3:name>OES-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009051714" version="1">
+		<ns3:name>SLE_HPC-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009030884" version="1">
+		<ns3:name>sles-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009047546" version="1">
+		<ns3:name>SLES_SAP-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009031917" version="1">
+		<ns3:name>sled-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009046397" version="1">
+		<ns3:name>sle-module-development-tools-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009039402" version="1">
+		<ns3:name>sle-module-legacy-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009039405" version="1">
+		<ns3:name>sle-we-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009046430" version="1">
+		<ns3:name>sle-module-server-applications-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009059575" version="1">
+		<ns3:name>sle-module-python3-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009035138" version="1">
+		<ns3:name>stunnel</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009034587" version="1">
+		<ns3:name>icedtea-web</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009034837" version="1">
+		<ns3:name>osc</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009067914" version="1">
+		<ns3:name>python311-mistune</ns3:name>
+	</ns3:rpminfo_object>
+	</objects>
+<states>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009061809" version="1">
+   <ns3:version operation="equals">15</ns3:version>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009202136" version="1">
+   <ns3:version operation="equals">15.6</ns3:version>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009246246" version="1">
+   <ns3:version operation="equals">25.4</ns3:version>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009232000" version="1">
+   <ns3:version operation="equals">15.7</ns3:version>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009216027" version="1">
+   <ns3:arch datatype="string" operation="pattern match">(aarch64|ppc64le|s390x|x86_64)</ns3:arch>
+   <ns3:evr datatype="evr_string" operation="less than">0:1.7.1-1.48</ns3:evr>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009240019" version="1">
+   <ns3:arch datatype="string" operation="pattern match">(aarch64|ppc64le|s390x|x86_64)</ns3:arch>
+   <ns3:evr datatype="evr_string" operation="less than">0:1.9.0-150400.10.9.1</ns3:evr>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009215954" version="1">
+   <ns3:arch datatype="string" operation="pattern match">(aarch64|ppc64le|s390x|x86_64)</ns3:arch>
+   <ns3:evr datatype="evr_string" operation="less than">0:0.162.1-1.30</ns3:evr>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009240020" version="1">
+   <ns3:arch datatype="string" operation="pattern match">(aarch64|ppc64le|s390x|x86_64)</ns3:arch>
+   <ns3:evr datatype="evr_string" operation="less than">0:5.70-150600.3.3.1</ns3:evr>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009227044" version="1">
+   <ns3:arch datatype="string" operation="pattern match">(aarch64|ppc64le|s390x|x86_64)</ns3:arch>
+   <ns3:evr datatype="evr_string" operation="less than">0:2.0.5-150400.11.5.9</ns3:evr>
+  </ns3:rpminfo_state>
+  </states>
+</oval_definitions>

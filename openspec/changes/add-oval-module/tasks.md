@@ -64,7 +64,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 - [x] 4.3 Red Hat: `TestBuildRedHat`: a v2 and a v1 sample, deduplicated by definition ID in upstream's file order, unaffected and `** REJECT **` definitions skipped. Verify the test passes.
 - [x] 4.4 Oracle: `TestBuildOracle`: a sample naming Oracle Linux 9 and 10 yields only the requested release's root. A release the sample lacks yields no root (TEST-009, "Oracle filter by release correct"). Verify the test passes.
 - [x] 4.5 Amazon: `TestBuildAmazon`: updateinfo samples for 2023 (core and livepatch) and 2 (core and one extras topic) give roots `amazon`/`2023` and `amazon`/`2` with arch-bearing packages. Verify the test passes.
-- [ ] 4.6 SUSE: `TestBuildSUSE`: a trimmed SLES 15 sample yields roots `15`, `15.6`, `15.7` under `suse.linux.enterprise.server`. A Leap 16.0 sample yields one root `16.0`. The `1000-01-01` advisory dates are kept in the model. Verify the test passes.
+- [x] 4.6 SUSE: `TestBuildSUSE`: a trimmed SLES 15 sample yields roots `15`, `15.6`, `15.7` under `suse.linux.enterprise.server`. A Leap 16.0 sample yields one root `16.0`. The `1000-01-01` advisory dates are kept in the model. Verify the test passes.
 
 ## 5. The ported Fedora fetcher (spec `oval-source` "Fedora releases load without the Modular repository"; design D4; owner decision S3 D1)
 

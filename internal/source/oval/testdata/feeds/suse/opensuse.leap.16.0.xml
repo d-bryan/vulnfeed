@@ -1,0 +1,120 @@
+<?xml version='1.0' encoding='utf-8'?>
+<oval_definitions xmlns="http://oval.mitre.org/XMLSchema/oval-definitions-5" xmlns:ns3="http://oval.mitre.org/XMLSchema/oval-definitions-5#linux" xmlns:oval="http://oval.mitre.org/XMLSchema/oval-common-5" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://oval.mitre.org/XMLSchema/oval-definitions-5#linux linux-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5#unix unix-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-definitions-5 oval-definitions-schema.xsd http://oval.mitre.org/XMLSchema/oval-common-5 oval-common-schema.xsd">
+	  <generator>
+	      <oval:product_name>Marcus Updateinfo to OVAL Converter</oval:product_name>
+	      <oval:schema_version>5.5</oval:schema_version>
+	      <oval:timestamp>2026-11-26T05:17:50</oval:timestamp>
+	  </generator>
+<definitions>
+<definition id="oval:org.opensuse.security:def:20054886" version="1" class="vulnerability">
+ <metadata>
+ <title>CVE-2005-4886</title>
+    <affected family="unix">
+            <platform>openSUSE Leap 16.0</platform>
+    </affected>
+    <reference ref_id="Mitre CVE-2005-4886" ref_url="https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2005-4886" source="CVE" />
+    <reference ref_id="SUSE CVE-2005-4886" ref_url="https://www.suse.com/security/cve/CVE-2005-4886" source="SUSE CVE" />
+    <description>
+    The selinux_parse_skb_ipv6 function in security/selinux/hooks.c in the Linux kernel before 2.6.12-rc4 allows remote attackers to cause a denial of service (OOPS) via vectors associated with an incorrect call to the ipv6_skip_exthdr function.
+    </description>
+<advisory from="security@suse.de">
+	<issued date="2026-07-22" />
+	<updated date="2026-11-17" />
+	<severity>Moderate</severity>
+	<cve href="https://www.suse.com/security/cve/CVE-2005-4886/">CVE-2005-4886 at SUSE</cve>
+	<cve href="https://nvd.nist.gov/vuln/detail/CVE-2005-4886">CVE-2005-4886 at NVD</cve>
+	<bugzilla href="https://bugzilla.suse.com/1272143">SUSE bug 1272143</bugzilla>
+</advisory>
+ </metadata>
+		<criteria operator="AND">
+			<criterion test_ref="oval:org.opensuse.security:tst:2010179950" comment="openSUSE Leap 16.0 is installed" />
+				<criterion test_ref="oval:org.opensuse.security:tst:2009333928" comment="kernel-source is not affected" />
+		</criteria>
+</definition>
+<definition id="oval:org.opensuse.security:def:200610002" version="1" class="vulnerability">
+ <metadata>
+ <title>CVE-2006-10002</title>
+    <affected family="unix">
+            <platform>openSUSE Leap 16.0</platform>
+    </affected>
+    <reference ref_id="Mitre CVE-2006-10002" ref_url="https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2006-10002" source="CVE" />
+    <reference ref_id="SUSE CVE-2006-10002" ref_url="https://www.suse.com/security/cve/CVE-2006-10002" source="SUSE CVE" />
+		<reference ref_id="RHSA-2026:7679" ref_url="https://lists.suse.com/pipermail/suse-liberty-linux-updates/2026-April/003300.html" source="SUSE-SU" />
+		<reference ref_id="RHSA-2026:7680" ref_url="https://lists.suse.com/pipermail/suse-liberty-linux-updates/2026-April/005148.html" source="SUSE-SU" />
+		<reference ref_id="RHSA-2026:7681" ref_url="https://lists.suse.com/pipermail/suse-liberty-linux-updates/2026-April/003296.html" source="SUSE-SU" />
+		<reference ref_id="RHSA-2026:8578" ref_url="https://lists.suse.com/pipermail/suse-liberty-linux-updates/2026-August/007282.html" source="SUSE-SU" />
+		<reference ref_id="RHSA-2026:9605" ref_url="https://lists.suse.com/pipermail/suse-liberty-linux-updates/2026-July/007146.html" source="SUSE-SU" />
+		<reference ref_id="SUSE-SU-2026:1152-1" ref_url="https://lists.suse.com/pipermail/sle-updates/2026-March/045201.html" source="SUSE-SU" />
+		<reference ref_id="SUSE-SU-2026:1153-1" ref_url="https://lists.suse.com/pipermail/sle-updates/2026-March/045200.html" source="SUSE-SU" />
+		<reference ref_id="SUSE-SU-2026:20993-1" ref_url="https://lists.suse.com/pipermail/sle-updates/2026-April/045338.html" source="SUSE-SU" />
+    <description>
+    XML::Parser versions through 2.45 for Perl could overflow the pre-allocated buffer size cause a heap corruption (double free or corruption) and crashes.
+
+A :utf8 PerlIO layer, parse_stream() in Expat.xs could overflow the XML input buffer because Perl's read() returns decoded characters while SvPV() gives back multi-byte UTF-8 bytes that can exceed the pre-allocated buffer size. This can cause heap corruption (double free or corruption) and crashes.
+    </description>
+<advisory from="security@suse.de">
+	<issued date="2026-04-05" />
+	<updated date="2026-11-17" />
+	<severity>Important</severity>
+	<cve impact="high" cvss3="8.6/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:H" cvss4="8.8/CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:H/SC:N/SI:N/SA:N" href="https://www.suse.com/security/cve/CVE-2006-10002/">CVE-2006-10002 at SUSE</cve>
+	<cve impact="high" cvss3="7.5/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H" href="https://nvd.nist.gov/vuln/detail/CVE-2006-10002">CVE-2006-10002 at NVD</cve>
+	<bugzilla href="https://bugzilla.suse.com/1259901">SUSE bug 1259901</bugzilla>
+	<bugzilla href="https://bugzilla.suse.com/1262588">SUSE bug 1262588</bugzilla>
+	<bugzilla href="https://bugzilla.suse.com/1271653">SUSE bug 1271653</bugzilla>
+	<bugzilla href="https://bugzilla.suse.com/1275554">SUSE bug 1275554</bugzilla>
+</advisory>
+ </metadata>
+		<criteria operator="AND">
+			<criterion test_ref="oval:org.opensuse.security:tst:2010179950" comment="openSUSE Leap 16.0 is installed" />
+				<criteria operator="AND">
+	<criterion test_ref="oval:org.opensuse.security:tst:2010052811" comment="perl-XML-Parser-2.470.0-160000.3.1 is installed" />
+	<criterion test_ref="oval:org.opensuse.security:tst:2010052337" comment="perl-XML-Parser is signed with openSUSE key" />
+</criteria>
+		</criteria>
+</definition>
+</definitions>
+<tests>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2009333928" version="1" comment="kernel-source is ==0" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009030418" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009079458" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2010179950" version="1" comment="Leap-release is ==16.0+leap" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009072405" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009276839" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2010052811" version="1" comment="perl-XML-Parser is &lt;2.470.0-160000.3.1 for aarch64,ppc64le,s390x,x86_64" check="at least one">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009071961" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009249624" />
+	</ns3:rpminfo_test>
+	<ns3:rpminfo_test id="oval:org.opensuse.security:tst:2010052337" version="1" comment="perl-XML-Parser is signed with openSUSE key" check="all">
+		<ns3:object object_ref="oval:org.opensuse.security:obj:2009071961" />
+		<ns3:state state_ref="oval:org.opensuse.security:ste:2009051526" />
+	</ns3:rpminfo_test>
+	</tests>
+<objects>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009030418" version="1">
+		<ns3:name>kernel-source</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009072405" version="1">
+		<ns3:name>Leap-release</ns3:name>
+	</ns3:rpminfo_object>
+	<ns3:rpminfo_object id="oval:org.opensuse.security:obj:2009071961" version="1">
+		<ns3:name>perl-XML-Parser</ns3:name>
+	</ns3:rpminfo_object>
+	</objects>
+<states>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009079458" version="1">
+   <ns3:version operation="equals">0</ns3:version>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009276839" version="1">
+   <ns3:version operation="equals">16.0+leap</ns3:version>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009249624" version="1">
+   <ns3:arch datatype="string" operation="pattern match">(aarch64|ppc64le|s390x|x86_64)</ns3:arch>
+   <ns3:evr datatype="evr_string" operation="less than">0:2.470.0-160000.3.1</ns3:evr>
+  </ns3:rpminfo_state>
+  <ns3:rpminfo_state id="oval:org.opensuse.security:ste:2009051526" version="1">
+   <ns3:signature_keyid operation="equals">b88b2fd43dbdc284</ns3:signature_keyid>
+  </ns3:rpminfo_state>
+  </states>
+</oval_definitions>

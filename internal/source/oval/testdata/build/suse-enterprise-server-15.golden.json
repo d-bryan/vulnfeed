@@ -1,0 +1,140 @@
+[
+  {
+    "family": "suse.linux.enterprise.server",
+    "osVersion": "15",
+    "definitionCount": 2,
+    "definitions": [
+      {
+        "id": "oval:org.opensuse.security:def:20112513",
+        "title": "CVE-2011-2513",
+        "severity": "Moderate",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2011-2513",
+          "CVE-2011-2513"
+        ],
+        "bugzillas": [
+          ""
+        ],
+        "cpes": 4,
+        "packages": [
+          "icedtea-web 0:1.7.1-1.48",
+          "icedtea-web 0:1.7.1-1.48",
+          "icedtea-web 0:1.7.1-1.48",
+          "icedtea-web 0:1.7.1-1.48"
+        ],
+        "references": 2
+      },
+      {
+        "id": "oval:org.opensuse.security:def:20121095",
+        "title": "CVE-2012-1095",
+        "severity": "Low",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2012-1095",
+          "CVE-2012-1095"
+        ],
+        "bugzillas": [
+          ""
+        ],
+        "cpes": 9,
+        "packages": [
+          "osc 0:0.162.1-1.30",
+          "osc 0:0.162.1-1.30",
+          "osc 0:0.162.1-1.30",
+          "osc 0:0.162.1-1.30"
+        ],
+        "references": 3
+      }
+    ]
+  },
+  {
+    "family": "suse.linux.enterprise.server",
+    "osVersion": "15.6",
+    "definitionCount": 1,
+    "definitions": [
+      {
+        "id": "oval:org.opensuse.security:def:201715612",
+        "title": "CVE-2017-15612",
+        "severity": "Moderate",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2017-15612",
+          "CVE-2017-15612"
+        ],
+        "bugzillas": [
+          ""
+        ],
+        "cpes": 4,
+        "packages": [
+          "python311-mistune 0:2.0.5-150400.11.5.9",
+          "python311-mistune 0:2.0.5-150400.11.5.9",
+          "python311-mistune 0:2.0.5-150400.11.5.9",
+          "python311-mistune 0:2.0.5-150400.11.5.9"
+        ],
+        "references": 2
+      }
+    ]
+  },
+  {
+    "family": "suse.linux.enterprise.server",
+    "osVersion": "15.7",
+    "definitionCount": 2,
+    "definitions": [
+      {
+        "id": "oval:org.opensuse.security:def:20121095",
+        "title": "CVE-2012-1095",
+        "severity": "Low",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2012-1095",
+          "CVE-2012-1095"
+        ],
+        "bugzillas": [
+          ""
+        ],
+        "cpes": 9,
+        "packages": [
+          "OES-release",
+          "OES-release",
+          "OES-release",
+          "OES-release",
+          "osc 0:1.9.0-150400.10.9.1",
+          "osc 0:1.9.0-150400.10.9.1",
+          "osc 0:1.9.0-150400.10.9.1",
+          "osc 0:1.9.0-150400.10.9.1"
+        ],
+        "references": 3
+      },
+      {
+        "id": "oval:org.opensuse.security:def:20153644",
+        "title": "CVE-2015-3644",
+        "severity": "Moderate",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2015-3644",
+          "CVE-2015-3644"
+        ],
+        "bugzillas": [
+          "",
+          ""
+        ],
+        "cpes": 4,
+        "packages": [
+          "OES-release",
+          "OES-release",
+          "OES-release",
+          "stunnel 0:5.70-150600.3.3.1",
+          "stunnel 0:5.70-150600.3.3.1",
+          "stunnel 0:5.70-150600.3.3.1"
+        ],
+        "references": 3
+      }
+    ]
+  }
+]
