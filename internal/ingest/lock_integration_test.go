@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 )
@@ -159,5 +162,37 @@ func TestLockReleasedOnKill(t *testing.T) {
 	}
 	if got := s.Loaded(); !slices.Contains(got, "a") {
 		t.Errorf("loaded %v", got)
+	}
+}
+
+// Spec ingest-runs, "The hold outlasts an idle session": scenario "Hold
+// survives an idle-session timeout" (CR-027; design D5; TEST-016). The
+// ingest role's sessions time out after 1 s idle, the held item takes 2 s,
+// and the lock connection must survive it.
+func TestLockSurvivesIdleSessionTimeout(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, e.pg.SuperuserDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admin.Close(ctx) }()
+	if _, err := admin.Exec(ctx, `ALTER ROLE `+dbtest.IngestRole+` SET idle_session_timeout = '1s'`); err != nil {
+		t.Fatal(err)
+	}
+
+	first := ingesttest.New("s", ingesttest.Feeds("a"))
+	finish := holdRun(t, e, first, "a")
+	time.Sleep(2 * time.Second)
+
+	second := ingesttest.New("s", ingesttest.Feeds("a"))
+	if res := e.run(t, second, e.opts()); res != (ingest.Result{Busy: 1}) {
+		t.Errorf("second run = %+v, want busy: the first run's lock was lost to the idle timeout", res)
+	}
+	if res := finish(); res != (ingest.Result{Succeeded: 1}) {
+		t.Errorf("first run = %+v, want 1 succeeded and recorded", res)
+	}
+	if r := e.records(t)["a"]; r.LastSuccessAt.IsZero() {
+		t.Errorf("record a = %+v, want the first run's success", r)
 	}
 }
