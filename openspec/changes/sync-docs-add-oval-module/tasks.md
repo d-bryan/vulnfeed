@@ -42,7 +42,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 
 ## 3. `06-ARCHITECTURE.md` (design D1, D4, D7, D8, D10)
 
-- [ ] 3.1 Status, components, wiring and trust:
+- [x] 3.1 Status, components, wiring and trust:
   - **Status line:** drop "ADR-007 remains Proposed until the owner signs it off" (D1).
   - **`internal/source/oval` row:**
     - holds: the family table, per-distro build steps, the ported non-modular Fedora fetcher (S3 D1) and Ubuntu converter (O8), the shared load with the empty-load check (D6), the linknamed read driver, the store with the configured-release check (D8), the Debian read and the paged package reads, the advisory cache, the mappers and the Huma ops;

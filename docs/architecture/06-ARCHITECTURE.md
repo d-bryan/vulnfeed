@@ -1,6 +1,6 @@
 # Architecture: vulnerability-feed
 
-Status: Approved (owner, 2026-11-25); implementation builds on it. Each ADR's own Status line still governs that decision: ADR-007 remains Proposed until the owner signs it off. Approval does not freeze the details. When building shows one must change, the change goes through a superseding ADR or the owner's review rather than drifting from this design.
+Status: Approved (owner, 2026-11-25); implementation builds on it. Each ADR's own Status line still governs that decision. Approval does not freeze the details. When building shows one must change, the change goes through a superseding ADR or the owner's review rather than drifting from this design.
 
 ## Context and selected deployment style
 
@@ -27,23 +27,23 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | `internal/db` | Per-source `search_path` DSNs from the `database.*` settings; `Prepare` (schemas, the serve role's default privileges, the status table), run by `ingest`; password-free `Describe` for logs; `IsUndefinedTable` and `IsUnreachable`, the PostgreSQL error checks every source module shares (`add-msrc-module` D9) | pgx v5 | none | Preparation runs in one transaction |
 | `internal/source/cve` | Store wrapping go-cve `db.DB`; mapper; Huma ops; ingest glue | go-cve-dictionary v0.16.2 | `cve` schema (upstream migrations) | Mapper errors return 500 problem+json and are logged |
 | `internal/source/cpe` | Store wrapping go-cpe `db.DB`; narrow reads of `categorized_cpes`; title search; mapper; Huma ops; ingest glue with the commit check (`add-cpe-module` D1, D3, D5) | go-cpe-dictionary v0.10.0 | `cpe` schema (upstream migrations) | Per-feed skip and flag; a lost commit is a failed load |
-| `internal/source/oval` | Same pattern for goval, plus ported fetch glue per distro | goval-dictionary v0.15.3 | `oval` schema | Per-release skip and flag |
+| `internal/source/oval` | The family table and one item per configured family and release; per-distro build steps ported from goval's `commands/fetch-*.go`; the ported non-modular Fedora fetcher (S3 D1) and Ubuntu converter (O8); the shared load with the empty-load check; the linknamed read driver; a lazy read-only store that serves configured releases only; the Debian advisory read and the paged package reads; the advisory cache; mapper; Huma ops (`add-oval-module` D1 to D16) | goval-dictionary v0.15.3 (`db`, `fetcher/*`, `models/*`) | `oval` schema (upstream migrations) | Per-release skip and flag; one transaction per root, so a SUSE release is several (a part-failed release keeps its earlier service packs); an empty load fails before any write. Port and model drift is caught at a bump by `TestFedoraPortMatchesUpstream`, `TestUbuntuPortMatchesUpstream` and `TestOvalFieldCoverage` |
 | `internal/source/msrc` | Own tables and migrations, applied by `ingest` only; fetching at the commit `sources.msrc.ref` resolves to; a streaming JSON decoder with record checks; a one-transaction replace; a lazy read-only store; mapper; Huma ops (`add-msrc-module` D1 to D8) | windows-vuln-feed `pkg/vulnerability/model` and `pkg/supercedence/model` (no driver) | `msrc` schema (own migrations) | Whole-feed skip and flag; a failed load keeps the rows |
 | `api/` | Committed `openapi.yaml` and `openapi-3.0.yaml` | `spec` | spec files | CI fails on any diff |
 | `deploy/` | `compose.yaml` (see "Local deployment (compose)"), `initdb/10-roles.sh` and `sql/roles.sql` (first-run roles), `e2e.sh` (TEST-017 in part, TEST-018), `README.md`; the `serve` and `ingest` images are built from the root `Dockerfile` | none | none | none |
-| `third_party/` | Upstream LICENSE and NOTICE files | none | none | none |
+| `third_party/` | Upstream LICENSE and NOTICE files, including `goval-dictionary/` for the code the `oval` module copies (Apache-2.0) | none | none | none |
 
 Modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`. `internal/archtest` (TEST-010) and depguard enforce both. The Go module path is `github.com/d-bryan/vulnfeed`.
 
 Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
-- `newSources` returns each source module's `ingest.Source`, in the fixed order `ingest all` runs them and `/v1/sources` lists them: `cve`, `cpe`, `msrc`. `oval` will go before `msrc`, matching `db.SourceSchemas`.
-- `modules(moduleDeps{Ready, Sources, CVE, CPE, MSRC, Logger})` returns every module's registration. `serve` fills the struct: its read-only pool, the status endpoint, the CVE, CPE and MSRC stores built from the serve DSN and their `sources.*` settings read at startup, and its logger. `spec` passes the zero value, which registers the same operations without a database. Each later module adds a field.
-- `newServeHandler` takes the logger, and closes the three stores with the pool.
+- `newSources` returns each source module's `ingest.Source`, in the fixed order `ingest all` runs them and `/v1/sources` lists them: `cve`, `cpe`, `oval`, `msrc`, matching `db.SourceSchemas`.
+- `modules(moduleDeps{Ready, Sources, CVE, CPE, OVAL, MSRC, Logger})` returns every module's registration. `serve` fills the struct: its read-only pool, the status endpoint, the CVE, CPE, OVAL and MSRC stores built from the serve DSN and their `sources.*` settings read at startup, and its logger. `spec` passes the zero value, which registers the same operations without a database. Each later module adds a field.
+- `newServeHandler` takes the logger, and closes the four stores with the pool.
 
 ## Trust boundaries, APIs, events and data flow
 
 **Trust boundaries:**
-1. Upstream data hosts to `ingest`: external data is parsed as untrusted input. Fetches use TLS. windows-vuln-feed's code is pinned by commit; its data commit is resolved from `sources.msrc.ref` and recorded with each load (`add-msrc-module` O1).
+1. Upstream data hosts to `ingest`: external data is parsed as untrusted input. Fetches use TLS, with one exception: goval fetches Amazon Linux 2's extras catalog from `http://amazonlinux.default.amazonaws.com/2/extras-catalog.json`, which has no HTTPS endpoint (checked 2026-11-26). The catalog's topic names become path segments of HTTPS URLs on the fixed host `cdn.amazonlinux.com`, so an on-path attacker could hide extras topics, dropping their advisories, or steer which paths on that host are read, but could not change the host or the TLS-fetched advisory data. The exception is carried into phase 4's `review-security-pass` (`add-oval-module` D5, O6). windows-vuln-feed's code is pinned by commit; its data commit is resolved from `sources.msrc.ref` and recorded with each load (`add-msrc-module` O1).
 2. Client to `serve`: no auth in the MVP (ADR-008). Exposure is limited by the default bind address, 127.0.0.1. The address is configurable; changing it exposes an API with no auth, a deliberate choice by the user.
 3. `serve` to PostgreSQL: a read-only role.
 
