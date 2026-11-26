@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -299,5 +301,63 @@ func TestIngestHelpListsFlags(t *testing.T) {
 		if !strings.Contains(stdout, f) {
 			t.Errorf("ingest --help does not mention %s:\n%s", f, stdout)
 		}
+	}
+}
+
+// noOvalReleases writes a config file that empties all nine OVAL release
+// lists, which turns oval off (BR-003), and returns its path.
+func noOvalReleases(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	body := `sources:
+  oval:
+    debian: []
+    ubuntu: []
+    alpine: []
+    redhat: []
+    oracle: []
+    amazon: []
+    fedora: []
+    suse:
+      suse-enterprise-server: []
+      opensuse-leap: []
+`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// Spec ingest-runs, "Ingest all": scenario "A source with no configured
+// item does not stop the others" (CR-001): with every OVAL list empty,
+// `ingest all` plans oval with no item and the other sources as usual.
+func TestIngestAllOvalWithoutReleases(t *testing.T) {
+	cfg, err := config.Load(noOvalReleases(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := plan(newSources(cfg), ingest.All, ingest.Selection{})
+	if err != nil {
+		t.Fatalf("plan(all) = %v, want no error", err)
+	}
+	var names []string
+	for _, tg := range targets {
+		names = append(names, tg.src.Name())
+		if n := len(tg.items); (tg.src.Name() == "oval") != (n == 0) {
+			t.Errorf("%s plans %d items", tg.src.Name(), n)
+		}
+	}
+	if !slices.Equal(names, []string{"cve", "cpe", "oval", "msrc"}) {
+		t.Errorf("ingest all plans %v, want [cve cpe oval msrc]", names)
+	}
+}
+
+// Spec ingest-runs, "A source with no configured item has nothing to
+// ingest": scenario "Selection flag for a source with no configured item".
+func TestIngestOvalFlagWithoutReleases(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "--config", noOvalReleases(t), "ingest", "oval", "--family", "debian")
+	if code != 2 || !strings.Contains(stderr, "source oval has no configured item") {
+		t.Fatalf("exit code = %d, want 2 saying source oval has no configured item; stderr:\n%s", code, stderr)
 	}
 }
