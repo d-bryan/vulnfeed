@@ -76,7 +76,13 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 // in reverse (lift-shared-module-code design D6). The returned func closes
 // every module in reverse, then the pool.
 func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
-	poolCfg, err := pgxpool.ParseConfig(cfg.Database.ServeDSN)
+	// ServeDSN adds the default connect_timeout (bound-serve-database-access
+	// design D2); its errors never repeat the DSN.
+	serveDSN, err := db.ServeDSN(cfg.Database.ServeDSN)
+	if err != nil {
+		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	}
+	poolCfg, err := pgxpool.ParseConfig(serveDSN)
 	if err != nil {
 		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
 	}

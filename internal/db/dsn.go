@@ -27,9 +27,16 @@ const StatusSchema = "meta"
 // Schemas lists every schema preparation creates.
 func Schemas() []string { return append(slices.Clone(SourceSchemas), StatusSchema) }
 
-// SourceDSN returns base with search_path set to schema, keeping every other
-// parameter. base may be a URL or a keyword/value connection string; schema
-// must be one of SourceSchemas.
+// defaultConnectTimeout is the connect_timeout, in seconds, of a serve or
+// per-source connection string that sets none (bound-serve-database-access
+// design D2, O1). pgconn applies it to the whole connection process, DNS,
+// TCP and startup, so a host that never answers fails within it.
+const defaultConnectTimeout = "5"
+
+// SourceDSN returns base with search_path set to schema, and connect_timeout
+// set to 5 seconds when neither base nor PGCONNECT_TIMEOUT sets one, keeping
+// every other parameter. base may be a URL or a keyword/value connection
+// string; schema must be one of SourceSchemas.
 func SourceDSN(base, schema string) (string, error) {
 	if !slices.Contains(SourceSchemas, schema) {
 		return "", fmt.Errorf("unknown source schema %q", schema)
@@ -41,18 +48,52 @@ func SourceDSN(base, schema string) (string, error) {
 	if _, ok := cfg.ConnConfig.RuntimeParams["search_path"]; ok {
 		return "", errors.New("connection string already sets search_path")
 	}
+	return withParams(base, cfg, "search_path", schema)
+}
 
+// ServeDSN returns base, serve's own connection string, with connect_timeout
+// set to 5 seconds when neither base nor PGCONNECT_TIMEOUT sets one
+// (bound-serve-database-access design D2). An explicit connect_timeout=0
+// cannot be told from an unset one through the parsed configuration, and
+// gets 5 seconds as well: waiting forever is what this default removes.
+func ServeDSN(base string) (string, error) {
+	cfg, err := pgxpool.ParseConfig(base)
+	if err != nil {
+		return "", errors.New("not a valid PostgreSQL connection string")
+	}
+	return withParams(base, cfg)
+}
+
+// withParams returns base with each key/value pair of kv set, plus the
+// default connect_timeout when cfg, parsed from base, has none. cfg reflects
+// both the string and PGCONNECT_TIMEOUT, so an operator's value from either
+// place is kept. A URL gets query parameters; a keyword/value string gets
+// pairs appended, which pgconn reads after any earlier pair of the same key.
+func withParams(base string, cfg *pgxpool.Config, kv ...string) (string, error) {
+	if cfg.ConnConfig.ConnectTimeout == 0 {
+		kv = append(kv, "connect_timeout", defaultConnectTimeout)
+	}
+	if len(kv) == 0 {
+		return base, nil
+	}
 	if isURL(base) {
 		u, err := url.Parse(base)
 		if err != nil {
 			return "", errors.New("not a valid PostgreSQL connection URL")
 		}
 		q := u.Query()
-		q.Set("search_path", schema)
+		for i := 0; i < len(kv); i += 2 {
+			q.Set(kv[i], kv[i+1])
+		}
 		u.RawQuery = q.Encode()
 		return u.String(), nil
 	}
-	return strings.TrimSpace(base) + " search_path=" + schema, nil
+	var b strings.Builder
+	b.WriteString(strings.TrimSpace(base))
+	for i := 0; i < len(kv); i += 2 {
+		b.WriteString(" " + kv[i] + "=" + kv[i+1])
+	}
+	return b.String(), nil
 }
 
 // Describe returns a description of a connection string for logs and

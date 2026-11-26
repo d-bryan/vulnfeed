@@ -31,7 +31,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 3. Connect timeout default (design D2; spec `service-config`, "Connection attempts time out by default")
 
-- [ ] 3.1 `internal/db/dsn.go`: `SourceDSN` adds `connect_timeout=5` when none is set, and a helper does the same for the serve DSN.
+- [x] 3.1 `internal/db/dsn.go`: `SourceDSN` adds `connect_timeout=5` when none is set, and a helper does the same for the serve DSN.
   - **Test first:** `TestSourceDSN` gains rows for a URL and a keyword string without `connect_timeout` (the result parses with `ConnectTimeout == 5s`), with `connect_timeout=15` (kept at 15 s), with `PGCONNECT_TIMEOUT=15` set through `t.Setenv` (kept, no parameter added), and with an explicit `connect_timeout=0` (gets 5 s; design D2). Existing rows that compare exact strings are updated. A new test covers the serve helper the same way, and `Describe` still names no password.
   - **Code:** the shared helper (name chosen at apply; design D2), used by `SourceDSN` and by `newServeHandler` (`cmd/vulnfeed/serve.go:79`) before `pgxpool.ParseConfig`.
   - **Verify:** `go test ./internal/db/ ./cmd/vulnfeed/` passes.

@@ -3,6 +3,7 @@ package db
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -39,6 +40,64 @@ func TestSourceDSN(t *testing.T) {
 	}
 	if _, err := SourceDSN("postgres://[bad", "cve"); err == nil {
 		t.Error("SourceDSN accepted an unparseable connection string")
+	}
+}
+
+// Spec service-config, "Connection attempts time out by default"
+// (bound-serve-database-access design D2): SourceDSN and ServeDSN add
+// connect_timeout=5 unless the string or PGCONNECT_TIMEOUT sets one; an
+// explicit 0 (wait forever) gets 5 too.
+func TestConnectTimeoutDefault(t *testing.T) {
+	const (
+		url = "postgres://vulnfeed_serve:pw@db.example:6543/vulnfeed?sslmode=disable" //nolint:gosec // G101: a fake password the test checks never leaks
+		kw  = "host=db.example port=6543 user=vulnfeed_serve password=pw dbname=vulnfeed sslmode=disable"
+	)
+	builders := map[string]func(string) (string, error){
+		"SourceDSN": func(base string) (string, error) { return SourceDSN(base, "cve") },
+		"ServeDSN":  ServeDSN,
+	}
+	for bname, build := range builders {
+		for name, tc := range map[string]struct {
+			base string
+			env  string
+			want time.Duration
+		}{
+			"url, none":           {url, "", 5 * time.Second},
+			"keyword, none":       {kw, "", 5 * time.Second},
+			"url, own 15":         {url + "&connect_timeout=15", "", 15 * time.Second},
+			"keyword, own 15":     {kw + " connect_timeout=15", "", 15 * time.Second},
+			"url, explicit 0":     {url + "&connect_timeout=0", "", 5 * time.Second},
+			"keyword, explicit 0": {kw + " connect_timeout=0", "", 5 * time.Second},
+			"url, env 15":         {url, "15", 15 * time.Second},
+			"keyword, env 15":     {kw, "15", 15 * time.Second},
+		} {
+			t.Run(bname+"/"+name, func(t *testing.T) {
+				if tc.env != "" {
+					t.Setenv("PGCONNECT_TIMEOUT", tc.env)
+				}
+				got, err := build(tc.base)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cfg, err := pgxpool.ParseConfig(got)
+				if err != nil {
+					t.Fatalf("output does not parse: %v", err)
+				}
+				if ct := cfg.ConnConfig.ConnectTimeout; ct != tc.want {
+					t.Errorf("ConnectTimeout = %v, want %v", ct, tc.want)
+				}
+				if tc.env != "" && strings.Contains(got, "connect_timeout") {
+					t.Errorf("PGCONNECT_TIMEOUT is set, yet a parameter was added: %s", got)
+				}
+				if d := Describe(got); strings.Contains(d, "pw") {
+					t.Errorf("Describe leaks the password: %s", d)
+				}
+			})
+		}
+	}
+
+	if _, err := ServeDSN("postgres://u:s3cret@[bad"); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("ServeDSN of an unparseable string = %v, want an error naming no password", err)
 	}
 }
 
