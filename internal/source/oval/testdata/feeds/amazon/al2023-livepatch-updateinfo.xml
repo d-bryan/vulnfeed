@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<updates>
+  <update status="final" version="1.4" author="linux-security@amazon.com" type="security" from="linux-security@amazon.com">
+    <id>ALAS2023LIVEPATCH-2025-065</id>
+    <title>Amazon Linux 2023 - Kernel Livepatch - ALAS2023LIVEPATCH-2025-065: Important priority package update for kernel-livepatch-6.1.141-155.222</title>
+    <issued date="2025-08-25 23:08:00" />
+    <updated date="2025-09-08 11:04:00" />
+    <severity>Important</severity>
+    <description>Package updates are available for Amazon Linux 2023 - Kernel Livepatch that fix the following vulnerabilities:
+CVE-2025-38248:
+	In the Linux kernel, the following vulnerability has been resolved:
+
+bridge: mcast: Fix use-after-free during router port configuration
+</description>
+    <references>
+      <reference href="http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-38248" id="CVE-2025-38248" title="" type="cve" />
+    </references>
+    <pkglist>
+      <collection short="amazon-linux-2023---kernel-livepatch">
+        <name>Amazon Linux 2023 - Kernel Livepatch</name>
+        <package name="kernel-livepatch-6.1.141-155.222" version="1.0" release="1.amzn2023" epoch="0" arch="aarch64">
+          <filename>Packages/kernel-livepatch-6.1.141-155.222-1.0-1.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-livepatch-6.1.141-155.222" version="1.0" release="1.amzn2023" epoch="0" arch="x86_64">
+          <filename>Packages/kernel-livepatch-6.1.141-155.222-1.0-1.amzn2023.x86_64.rpm</filename>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+  </updates>

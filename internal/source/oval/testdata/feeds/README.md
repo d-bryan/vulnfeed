@@ -11,6 +11,10 @@ decompresses before the build step too.
 
 | File | Source | Fetched | Kept |
 |---|---|---|---|
+| `amazon/al2023-core-updateinfo.xml` | `repodata/updateinfo.xml.gz` of the first mirror in https://cdn.amazonlinux.com/al2023/core/mirrors/latest/x86_64/mirror.list | 2026-11-26 | 2 updates: ALAS2023-2026-1710 (kernel, x86_64 and aarch64), ALAS2023-2026-2126 (criu) |
+| `amazon/al2023-livepatch-updateinfo.xml` | as above, from https://cdn.amazonlinux.com/al2023/kernel-livepatch/mirrors/latest/x86_64/mirror.list | 2026-11-26 | 1 update: ALAS2023LIVEPATCH-2025-065 |
+| `amazon/al2-core-updateinfo.xml` | as above, from https://cdn.amazonlinux.com/2/core/latest/x86_64/mirror.list | 2026-11-26 | 1 update: ALAS2-2018-1004 (openssl) |
+| `amazon/al2-extras-nginx1-updateinfo.xml` | as above, from https://cdn.amazonlinux.com/2/extras/nginx1/latest/x86_64/mirror.list (topic `nginx1` of the plain-HTTP extras catalog) | 2026-11-26 | 1 update: ALAS2NGINX1-2023-002 |
 | `debian/oval-definitions-bookworm.xml` | https://www.debian.org/security/oval/oval-definitions-bookworm.xml.bz2 | 2026-11-26 | 5 of 64,132 definitions: CVE-2001-1534 apache2 (fixed version `0`), CVE-2006-10002 and CVE-2006-10003 libxml-parser-perl (DSA-6182), and the two definitions carrying DSA-5936 and DSA-5527 |
 | `alpine/v3.24-main.yaml` | https://secdb.alpinelinux.org/v3.24/main.yaml | 2026-11-26 | the header and 3 package blocks: 7zip, ack, busybox (whose secfixes include a `"0"` version and the non-CVE ID ALPINE-13661) |
 | `alpine/v3.24-community.yaml` | https://secdb.alpinelinux.org/v3.24/community.yaml | 2026-11-26 | the header and 3 package blocks: comrak (only a GHSA ID), connman, zziplib |

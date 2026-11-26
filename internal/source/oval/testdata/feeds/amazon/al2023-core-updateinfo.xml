@@ -1,0 +1,207 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<updates>
+  <update status="final" version="1.4" author="linux-security@amazon.com" type="security" from="linux-security@amazon.com">
+    <id>ALAS2023-2026-2126</id>
+    <title>Amazon Linux 2023 - ALAS2023-2026-2126: Important priority package update for criu</title>
+    <issued date="2026-08-31 09:00:00" />
+    <updated date="2026-08-31 11:58:00" />
+    <severity>Important</severity>
+    <description>Package updates are available for Amazon Linux 2023 that fix the following vulnerabilities:
+CVE-2026-18107:
+	A flaw was found in CRIU's handling of restartable sequences (rseq) during checkpoint/restore. A malicious process inside a container can register an rseq critical section that hijacks CRIU's parasite code injection during checkpoint, allowing it to spoof the process credentials saved in the checkpoint image. On restore, the container process gains elevated capabilities and zeroed UIDs/GIDs.
+
+The practical impact on Red Hat products is limited by several factors: checkpoint/restore requires root privileges (podman) or cluster-admin RBAC (OpenShift) to trigger and cannot be initiated from within the container itself; on OpenShift prior to 4.17 the feature required explicit opt-in, and on 4.17+ the kubelet checkpoint API RBAC is not configured by default; OpenShift enforces user namespaces by default for regular workloads (hostUsers is gated behind admin-only SCCs), which makes the spoofed capabilities namespace-scoped and ineffective for privilege escalation; SELinux type enforcement (container_t) blocks privilege transitions independently of capabilities; seccomp filters persist through checkpoint/restore and cannot be corrupted via the parasite; and kernel mount namespace ownership checks on RHEL 9/10 kernels prevent mount-based container escape even with spoofed capabilities.
+</description>
+    <references>
+      <reference href="http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-18107" id="CVE-2026-18107" title="" type="cve" />
+    </references>
+    <pkglist>
+      <collection short="amazon-linux-2023">
+        <name>Amazon Linux 2023</name>
+        <package name="crit" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/crit-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="crit" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/crit-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="criu" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/criu-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="criu" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/criu-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="criu-debuginfo" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/criu-debuginfo-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="criu-debuginfo" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/criu-debuginfo-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="criu-debugsource" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/criu-debugsource-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="criu-debugsource" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/criu-debugsource-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="criu-devel" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/criu-devel-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="criu-devel" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/criu-devel-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="criu-libs" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/criu-libs-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="criu-libs" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/criu-libs-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="criu-libs-debuginfo" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/criu-libs-debuginfo-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="criu-libs-debuginfo" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/criu-libs-debuginfo-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="criu-ns" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/criu-ns-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="criu-ns" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/criu-ns-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+        <package name="python3-criu" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="aarch64">
+          <filename>Packages/python3-criu-3.17.1-1.amzn2023.0.4.aarch64.rpm</filename>
+        </package>
+        <package name="python3-criu" version="3.17.1" release="1.amzn2023.0.4" epoch="0" arch="x86_64">
+          <filename>Packages/python3-criu-3.17.1-1.amzn2023.0.4.x86_64.rpm</filename>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+  <update status="final" version="1.4" author="linux-security@amazon.com" type="security" from="linux-security@amazon.com">
+    <id>ALAS2023-2026-1710</id>
+    <title>Amazon Linux 2023 - ALAS2023-2026-1710: Important priority package update for kernel</title>
+    <issued date="2026-05-14 19:00:00" />
+    <updated date="2026-06-16 23:09:00" />
+    <severity>Important</severity>
+    <description>Package updates are available for Amazon Linux 2023 that fix the following vulnerabilities:
+CVE-2026-46300:
+	In the Linux kernel, the following vulnerability has been resolved:
+
+net: skbuff: propagate shared-frag marker through pskb_copy()
+
+CVE-2026-43503:
+	In the Linux kernel, the following vulnerability has been resolved:
+
+net: skbuff: propagate shared-frag marker through frag-transfer helpers
+</description>
+    <references>
+      <reference href="http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-43503" id="CVE-2026-43503" title="" type="cve" />
+      <reference href="http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-46300" id="CVE-2026-46300" title="" type="cve" />
+    </references>
+    <pkglist>
+      <collection short="amazon-linux-2023">
+        <name>Amazon Linux 2023</name>
+        <package name="bpftool" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/bpftool-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="bpftool" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/bpftool-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="bpftool-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/bpftool-debuginfo-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="bpftool-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/bpftool-debuginfo-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-debuginfo-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-debuginfo-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-debuginfo-common-aarch64" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-debuginfo-common-aarch64-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-debuginfo-common-x86_64" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-debuginfo-common-x86_64-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-devel" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-devel-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-devel" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-devel-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-headers" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-headers-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-headers" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-headers-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-livepatch-6.1.170-213.321" version="1.0" release="0.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-livepatch-6.1.170-213.321-1.0-0.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-livepatch-6.1.170-213.321" version="1.0" release="0.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-livepatch-6.1.170-213.321-1.0-0.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-modules-extra" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-modules-extra-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-modules-extra" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-modules-extra-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-modules-extra-common" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-modules-extra-common-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-modules-extra-common" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-modules-extra-common-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-tools" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-tools-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-tools" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-tools-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-tools-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-tools-debuginfo-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-tools-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-tools-debuginfo-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="kernel-tools-devel" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/kernel-tools-devel-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="kernel-tools-devel" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/kernel-tools-devel-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="perf" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/perf-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="perf" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/perf-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="perf-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/perf-debuginfo-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="perf-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/perf-debuginfo-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="python3-perf" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/python3-perf-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="python3-perf" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/python3-perf-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+        <package name="python3-perf-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="aarch64">
+          <filename>Packages/python3-perf-debuginfo-6.1.170-213.321.amzn2023.aarch64.rpm</filename>
+        </package>
+        <package name="python3-perf-debuginfo" version="6.1.170" release="213.321.amzn2023" epoch="1" arch="x86_64">
+          <filename>Packages/python3-perf-debuginfo-6.1.170-213.321.amzn2023.x86_64.rpm</filename>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+  </updates>

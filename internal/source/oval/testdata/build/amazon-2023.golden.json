@@ -1,0 +1,104 @@
+[
+  {
+    "family": "amazon",
+    "osVersion": "2023",
+    "definitionCount": 3,
+    "definitions": [
+      {
+        "id": "def-ALAS2023-2026-1710",
+        "title": "ALAS2023-2026-1710",
+        "severity": "Important",
+        "issued": "2026-05-14",
+        "updated": "2026-06-16",
+        "cves": [
+          "CVE-2026-43503",
+          "CVE-2026-46300"
+        ],
+        "packages": [
+          "bpftool 1:6.1.170-213.321.amzn2023 aarch64",
+          "bpftool 1:6.1.170-213.321.amzn2023 x86_64",
+          "bpftool-debuginfo 1:6.1.170-213.321.amzn2023 aarch64",
+          "bpftool-debuginfo 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-debuginfo 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-debuginfo 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-debuginfo-common-aarch64 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-debuginfo-common-x86_64 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-devel 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-devel 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-headers 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-headers 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-livepatch-6.1.170-213.321 1:1.0-0.amzn2023 aarch64",
+          "kernel-livepatch-6.1.170-213.321 1:1.0-0.amzn2023 x86_64",
+          "kernel-modules-extra 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-modules-extra 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-modules-extra-common 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-modules-extra-common 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-tools 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-tools 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-tools-debuginfo 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-tools-debuginfo 1:6.1.170-213.321.amzn2023 x86_64",
+          "kernel-tools-devel 1:6.1.170-213.321.amzn2023 aarch64",
+          "kernel-tools-devel 1:6.1.170-213.321.amzn2023 x86_64",
+          "perf 1:6.1.170-213.321.amzn2023 aarch64",
+          "perf 1:6.1.170-213.321.amzn2023 x86_64",
+          "perf-debuginfo 1:6.1.170-213.321.amzn2023 aarch64",
+          "perf-debuginfo 1:6.1.170-213.321.amzn2023 x86_64",
+          "python3-perf 1:6.1.170-213.321.amzn2023 aarch64",
+          "python3-perf 1:6.1.170-213.321.amzn2023 x86_64",
+          "python3-perf-debuginfo 1:6.1.170-213.321.amzn2023 aarch64",
+          "python3-perf-debuginfo 1:6.1.170-213.321.amzn2023 x86_64"
+        ],
+        "references": 2
+      },
+      {
+        "id": "def-ALAS2023-2026-2126",
+        "title": "ALAS2023-2026-2126",
+        "severity": "Important",
+        "issued": "2026-08-31",
+        "updated": "2026-08-31",
+        "cves": [
+          "CVE-2026-18107"
+        ],
+        "packages": [
+          "crit 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "crit 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "criu 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "criu 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "criu-debuginfo 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "criu-debuginfo 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "criu-debugsource 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "criu-debugsource 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "criu-devel 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "criu-devel 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "criu-libs 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "criu-libs 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "criu-libs-debuginfo 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "criu-libs-debuginfo 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "criu-ns 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "criu-ns 0:3.17.1-1.amzn2023.0.4 x86_64",
+          "python3-criu 0:3.17.1-1.amzn2023.0.4 aarch64",
+          "python3-criu 0:3.17.1-1.amzn2023.0.4 x86_64"
+        ],
+        "references": 1
+      },
+      {
+        "id": "def-ALAS2023LIVEPATCH-2025-065",
+        "title": "ALAS2023LIVEPATCH-2025-065",
+        "severity": "Important",
+        "issued": "2025-08-25",
+        "updated": "2025-09-08",
+        "cves": [
+          "CVE-2025-38248"
+        ],
+        "affectedRepository": "kernel-livepatch",
+        "packages": [
+          "kernel-livepatch-6.1.141-155.222 0:1.0-1.amzn2023 aarch64",
+          "kernel-livepatch-6.1.141-155.222 0:1.0-1.amzn2023 x86_64"
+        ],
+        "references": 1
+      }
+    ]
+  }
+]

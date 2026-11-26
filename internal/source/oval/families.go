@@ -35,7 +35,7 @@ var families = []family{
 	{name: "alpine", key: "alpine", goval: ovalconfig.Alpine, releases: func(c config.OVALSource) []string { return c.Alpine }, build: buildAlpine},
 	{name: "redhat", key: "redhat", goval: ovalconfig.RedHat, releases: func(c config.OVALSource) []string { return c.RedHat }, build: buildRedHat},
 	{name: "oracle", key: "oracle", goval: ovalconfig.Oracle, releases: func(c config.OVALSource) []string { return c.Oracle }, build: buildOracle},
-	{name: "amazon", key: "amazon", goval: ovalconfig.Amazon, releases: func(c config.OVALSource) []string { return c.Amazon }},
+	{name: "amazon", key: "amazon", goval: ovalconfig.Amazon, releases: func(c config.OVALSource) []string { return c.Amazon }, build: buildAmazon},
 	{name: "fedora", key: "fedora", goval: ovalconfig.Fedora, releases: func(c config.OVALSource) []string { return c.Fedora }},
 	{
 		name: "suse-enterprise-server", key: "suse.suse-enterprise-server", goval: ovalconfig.SUSEEnterpriseServer, servicePacks: true,

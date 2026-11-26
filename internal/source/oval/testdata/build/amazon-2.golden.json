@@ -1,0 +1,63 @@
+[
+  {
+    "family": "amazon",
+    "osVersion": "2",
+    "definitionCount": 2,
+    "definitions": [
+      {
+        "id": "def-ALAS2-2018-1004",
+        "title": "ALAS2-2018-1004",
+        "severity": "medium",
+        "issued": "2018-04-26",
+        "updated": "2018-04-26",
+        "cves": [
+          "CVE-2017-3736",
+          "CVE-2017-3737",
+          "CVE-2017-3738",
+          "CVE-2018-0737"
+        ],
+        "packages": [
+          "openssl 1:1.0.2k-12.amzn2.0.1 x86_64",
+          "openssl-debuginfo 1:1.0.2k-12.amzn2.0.1 x86_64",
+          "openssl-devel 1:1.0.2k-12.amzn2.0.1 x86_64",
+          "openssl-libs 1:1.0.2k-12.amzn2.0.1 x86_64",
+          "openssl-perl 1:1.0.2k-12.amzn2.0.1 x86_64",
+          "openssl-static 1:1.0.2k-12.amzn2.0.1 x86_64"
+        ],
+        "references": 4
+      },
+      {
+        "id": "def-ALAS2NGINX1-2023-002",
+        "title": "ALAS2NGINX1-2023-002",
+        "severity": "medium",
+        "issued": "2023-08-07",
+        "updated": "2023-09-25",
+        "cves": [
+          "CVE-2021-3618"
+        ],
+        "affectedRepository": "amzn2extra-nginx1",
+        "packages": [
+          "nginx 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx 1:1.20.0-2.amzn2.0.4 x86_64",
+          "nginx-all-modules 1:1.20.0-2.amzn2.0.4 noarch",
+          "nginx-debuginfo 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx-debuginfo 1:1.20.0-2.amzn2.0.4 x86_64",
+          "nginx-filesystem 1:1.20.0-2.amzn2.0.4 noarch",
+          "nginx-mod-http-geoip 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx-mod-http-geoip 1:1.20.0-2.amzn2.0.4 x86_64",
+          "nginx-mod-http-image-filter 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx-mod-http-image-filter 1:1.20.0-2.amzn2.0.4 x86_64",
+          "nginx-mod-http-perl 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx-mod-http-perl 1:1.20.0-2.amzn2.0.4 x86_64",
+          "nginx-mod-http-xslt-filter 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx-mod-http-xslt-filter 1:1.20.0-2.amzn2.0.4 x86_64",
+          "nginx-mod-mail 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx-mod-mail 1:1.20.0-2.amzn2.0.4 x86_64",
+          "nginx-mod-stream 1:1.20.0-2.amzn2.0.4 aarch64",
+          "nginx-mod-stream 1:1.20.0-2.amzn2.0.4 x86_64"
+        ],
+        "references": 1
+      }
+    ]
+  }
+]
