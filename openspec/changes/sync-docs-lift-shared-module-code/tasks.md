@@ -37,7 +37,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
 
 ## 3. `07`, `09`, `08` (design D3 to D5)
 
-- [ ] 3.1 `07-DESIGN-PATTERNS.md`, modular-monolith row:
+- [x] 3.1 `07-DESIGN-PATTERNS.md`, modular-monolith row:
   - the placement cell adds where shared code lives (outside `internal/source`, importing no upstream and no module) and what stays per module;
   - the validation cell names archtest's three rules.
 
