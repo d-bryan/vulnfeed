@@ -37,7 +37,7 @@ Every task is one commit whose message starts with `add-oval-module:`. Within ea
 
 ## 3. The OVAL source and its items (spec `oval-source` "OVAL release items", `service-cli`, `ingest-runs`; designs D1, D2, D3, D12)
 
-- [ ] 3.1 Tests first in `internal/source/oval`:
+- [x] 3.1 Tests first in `internal/source/oval`:
   - `TestItemsOrder`: 18 items under defaults, families in spec order and releases in configured order, each `Switch` `sources.oval.<key>` (SUSE ones under `sources.oval.suse.`);
   - `TestItemsEmptyFamily`: an emptied family has no items;
   - `TestFamilyTable`: each of the nine names maps to its goval family constant (`config.Debian` … `config.SUSEEnterpriseServer`, `config.OpenSUSELeap`), and only the two SUSE families allow service packs;
