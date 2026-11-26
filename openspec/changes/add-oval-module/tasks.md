@@ -107,7 +107,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
   - an emptied family is 404.
 
   Add `store.go`: `NewStore`, the lazy driver and read pool, the snapshot, `ErrUnavailable`, `openCause` and the classification through `db.IsUndefinedTable`/`db.IsUnreachable`. Verify the tests pass.
-- [ ] 7.3 Integration tests first:
+- [x] 7.3 Integration tests first:
   - `TestServeReadsReadOnly` (TEST-004, OVAL): after a fixture load, every store read as the serve role leaves the table list and row counts unchanged;
   - `TestServeEmptySchemaCreatesNothing`;
   - `TestStoreNeverLoaded`: `42P01` gives empty answers;

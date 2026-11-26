@@ -148,6 +148,25 @@ func openCause(err error) string {
 	return fmt.Sprintf("%T", err)
 }
 
+// query runs read through the driver, the way every store read reaches
+// goval (design D7, D11). It reports loaded false, and no error, when the
+// oval schema has no tables yet (never loaded: the answer is empty); an
+// unreachable database is ErrUnavailable; any other failure is a read error
+// naming what.
+func (s *Store) query(ctx context.Context, what string, read func(ovaldb.DB) error) (loaded bool, err error) {
+	drv, err := s.driver()
+	if err != nil {
+		return false, err
+	}
+	if err := read(drv); err != nil {
+		if neverLoaded(err) {
+			return false, nil
+		}
+		return false, s.readFailure(ctx, what, err)
+	}
+	return true, nil
+}
+
 // neverLoaded reports whether err means the oval schema has no tables yet:
 // no ingest has migrated it, so the answer is empty (design D11).
 func neverLoaded(err error) bool {
