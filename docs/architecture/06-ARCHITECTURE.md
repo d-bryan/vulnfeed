@@ -112,11 +112,11 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 - Every operation ID is unique and lower camel case (`getCve`), with exactly one tag; the builder rejects anything else.
 
 **Pagination (ADR-005):**
-- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageString`, `PageCveDetail`, `PageAdvisoryCves`).
+- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageString`, `PageCveDetail`, `PageAdvisoryCves`, `PageCpeVendorProduct`, `PageCpeEntry`).
 - `limit` runs from 1 to the operation's page size, which is also its default: 50 for IDs, 25 for full objects. Huma answers anything else with 422 before the handler runs.
 - The cursor is the last sort key, base64url-encoded without padding. The next page starts at the first item whose key sorts strictly after it, so a cursor resumes after a re-ingest even when its key is gone. A cursor that does not decode to a key the operation can read is 422 at `query.cursor`.
-- Order: CVE IDs numerically, by year and then number; advisory IDs in byte order, since their formats differ per feed.
-- Cache (`internal/source/cve/lists.go`): each sorted set (all CVE IDs, each advisory feed, each requested CPE) is built on its first request; concurrent first requests share one build (singleflight). Every paged request reads `fetch_meta.LastFetchedAt` through upstream's `GetFetchMeta`; when it changes, the whole cache is dropped. Nothing refreshes on a timer. Per-CPE lists live in an LRU of 128 and hold IDs only. Failed builds are not kept.
+- Order: CVE IDs numerically, by year and then number; advisory IDs in byte order, since their formats differ per feed. CPE pairs by vendor, then product, and CPE entries by `uri`, current before deprecated, all in byte order. Their cursor keys join the parts with `\x00`, which PostgreSQL text cannot hold, so key order is tuple order (`add-cpe-module` D6). Sets are sorted in Go, so the order does not depend on the database's collation.
+- Cache (`internal/source/cve/lists.go`): each sorted set (all CVE IDs, each advisory feed, each requested CPE) is built on its first request; concurrent first requests share one build (singleflight). Every paged request reads `fetch_meta.LastFetchedAt` through upstream's `GetFetchMeta`; when it changes, the whole cache is dropped. Nothing refreshes on a timer. Per-CPE lists live in an LRU of 128 and hold IDs only. Failed builds are not kept. The `cpe` module keeps its own cache of the same shape (`internal/source/cpe/lists.go`, copied rather than shared, `add-cpe-module` D16), dropped when `cpe.fetch_meta.LastFetchedAt` changes. Its fixed entries are the pair set and the title set; per-pair CPE lists live in an LRU of 128.
 - CPE lists (`internal/source/cve/cpe_rows.go`, `speed-up-cpe-matching` D2, D3, D7) give the result of `GetByCpeURI`'s rule at v0.16.2, without reading whole CVEs:
   - **Reads:** one joined `SELECT` per enabled CPE-bearing feed fetches the CPE rows with the requested part, vendor and product, with their CVE IDs: `nvd_cpes`, `fortinet_cpes`, `paloalto_products` and `cisco_products` first, then `vulncheck_cpes` and `jvn_cpes`.
   - **Decision:** each row is decided as it arrives:
@@ -130,6 +130,10 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - **Full lists:** about 2 s to build the ID and EUVD lists.
   - **CPE lists:** 0.42 s for `cpe:/o:linux:linux_kernel` (22,230 CVEs; 114 s on the earlier per-CVE path), 0.89 s for a versioned `linux_kernel` request, and 20 to 40 ms for products with a few hundred CVEs.
   - **Pages:** warm in 1 to 3 ms; a `listCvesByCpe` page takes 0.18 to 0.19 s.
+- Measured 2026-11-25 and 2026-11-26 for the `cpe` module (`add-cpe-module` `measurements.md`), after a full `ingest cpe` with 204,421 pairs and 2,093,696 distinct titles:
+  - **Lists:** `listCpeVendorProducts` 0.42 s on its first request, about 1 ms warm; `listCpes` 33 ms first for `linux/linux_kernel` and 111 ms for `vim/vim`, about 1 ms warm.
+  - **Search:** `searchCpes` with `limit=50` takes 1.42 to 1.44 s on its first request after a load, which builds the title set. Warm, it takes 0.18 to 0.22 s for typical titles and at most 0.84 s at 128 characters. Time grows linearly with `title`'s length, which is why `title` is capped at 128 characters (O7; 1.28 to 1.35 s at the earlier 256).
+  - **Memory:** `serve` holds 379 to 424 MB with every CPE cache built (7.9 MB fresh), mostly the title set. That is within the owner's 512 MB budget for the CPE caches (O6).
 - MSRC paginates in SQL.
 
 **Ingest flow (ADR-006):** see `diagrams/ingest-flow.mmd`.
@@ -165,9 +169,10 @@ sources:
     jvn: false
     stale_after: ""    # optional; unset uses the global stale_after (Q-001)
   cpe:
-    nvd: true
-    vuls: true
-    jvn: false
+    nvd: true          # GHCR vuls-data-raw-nvd-api-cpe and -cpematch
+    vuls: true         # raw.githubusercontent.com vulsio/go-cpe-dictionary annotation/vuls.json
+    jvn: false         # jvndb.jvn.jp RSS
+    stale_after: ""    # optional; unset uses the global stale_after (Q-001)
   oval:
     debian: ["13", "12"]
     ubuntu: ["24.04", "22.04"]
@@ -254,7 +259,20 @@ Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` 
 
 **Narrow reads.** To mask disabled feeds in `listCveIds`, the `cve` module reads each enabled feed's CVE-ID column with `SELECT DISTINCT`, the eight columns upstream's `GetCveIDs` reads, through a lazily opened read-only `pgxpool` on the same `search_path=cve` DSN (`internal/source/cve/ids.go`). Table and column names come from upstream's model types through `gorm.io/gorm/schema` with GORM's default naming, as upstream's `OpenDB` uses. Only values starting `CVE-` count, for every feed; upstream applies that rule to EUVD aliases only. `TestFeedIDReadsMatchUpstream` compares the union with `GetCveIDs` (`add-cursor-pagination` O2, D3). For CPE lists, the same pool reads the six CPE-bearing child tables, each joined to its parent for the CVE ID. The `SELECT` fetches only the URI and the four version bounds upstream's `match` uses, with names from upstream's models (`internal/source/cve/cpe_rows.go`; `TestCpeTableQueries`; `speed-up-cpe-matching` D2).
 
-The `cve` store (`internal/source/cve/store.go`) opens its driver lazily, on the first CVE request, because upstream's `gorm.Open` pings and `serve` must start while PostgreSQL is down. A failed open is retried on the next request; a successful one is kept, and upstream's gorm pool reconnects by itself (`add-cve-module` D4). While PostgreSQL cannot be reached, before or after the open, CVE requests answer 503 problem+json naming no host, role or password. A failed connection attempt, a network error, a connection cut mid-read, a bad connection, or SQLSTATE class 08 or 57P01 to 57P03 all count as unreachable. Any other read error is a 500 whose body hides the cause. Upstream's gorm pool has no connection limit; a batch reads with at most 8 concurrent `Get`s, because each upstream `Get` issues about 60 queries in sequence (`add-cve-module` D7; 0.22 s for 50 IDs, `measurements.md`).
+The `cpe` module reads go-cpe's `categorized_cpes` itself, through its own lazily opened read-only `pgxpool` on the `search_path=cpe` DSN (`internal/source/cpe/rows.go`; `add-cpe-module` O1, D5). Its four `SELECT DISTINCT`s read:
+- the pairs;
+- the CPEs of one exact pair;
+- the non-empty titles;
+- the CPEs of chosen titles.
+
+Each is filtered by `fetch_type = ANY(<enabled feeds>)` and matches with `=`. Upstream's reads do neither:
+- none filters by `fetch_type`, so a disabled feed's old rows would show;
+- `GetCpesByVendorProduct` matches with `LIKE` (`db/rdb.go:246` at v0.10.0), so `%` and `_` act as wildcards;
+- `\` is `LIKE`'s escape character, so a WFN-escaped name such as `multi\-tool` never matches itself.
+
+Names come from `models.CategorizedCpe` (`table.go`; `TestCpeTableName`), and `TestReadsMatchUpstream` holds the results equal to upstream's reads, with every feed enabled and `LIKE`'s special characters escaped. On the ingest side, the `cpe` module's load reads `max(id)` before each feed's insert. After it, the load fails ("the new CPEs were not committed") when a row of that fetch type still has an ID at or below it, or when none exists although the fetch returned CPEs. Go-cpe ignores its transaction's `Commit` result (`db/rdb.go:304`), and this check catches a lost commit (`internal/source/cpe/load.go`; `TestLoadDetectsUncommittedInsert`; `add-cpe-module` D3, O5).
+
+The `cve` store (`internal/source/cve/store.go`) opens its driver lazily, on the first CVE request, because upstream's `gorm.Open` pings and `serve` must start while PostgreSQL is down. A failed open is retried on the next request; a successful one is kept, and upstream's gorm pool reconnects by itself (`add-cve-module` D4). While PostgreSQL cannot be reached, before or after the open, CVE requests answer 503 problem+json naming no host, role or password. A failed connection attempt, a network error, a connection cut mid-read, a bad connection, or SQLSTATE class 08 or 57P01 to 57P03 all count as unreachable. Any other read error is a 500 whose body hides the cause. Upstream's gorm pool has no connection limit; a batch reads with at most 8 concurrent `Get`s, because each upstream `Get` issues about 60 queries in sequence (`add-cve-module` D7; 0.22 s for 50 IDs, `measurements.md`). The `cpe` store (`internal/source/cpe/store.go`) follows the same rules for its driver, its pool and its errors (`add-cpe-module` D4, D9; `TestServeCpeDatabaseDown`).
 
 ### Local deployment (compose)
 
@@ -263,10 +281,16 @@ The `cve` store (`internal/source/cve/store.go`) opens its driver lazily, on the
 | Service | Runs | Holds | Published |
 |---|---|---|---|
 | `postgres` | PostgreSQL 18.7 (see "Server"); its first-run script creates the two roles | the admin and both role passwords | no |
-| `vulnfeed` | `serve`, listening on `0.0.0.0:8080` inside the container | the serve role's DSN only | on `${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}` (ADR-008) |
-| `ingest` | one-shot `ingest` in its own image, `localhost/vulnfeed-ingest:local`, under profile `ingest` so `up` does not start it (`compose run --rm ingest <source>`); it needs outbound network access (CON-007) | the ingest role's DSN only | no |
+| `vulnfeed` | `serve --config=/etc/vulnfeed/config.yaml`, listening on `0.0.0.0:8080` inside the container | the serve role's DSN only; the settings file, read-only | on `${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}` (ADR-008) |
+| `ingest` | one-shot `ingest --config=/etc/vulnfeed/config.yaml` in its own image, `localhost/vulnfeed-ingest:local`, under profile `ingest` so `up` does not start it (`compose run --rm ingest <source>`); it needs outbound network access (CON-007) | the ingest role's DSN only; the settings file, read-only | no |
 
-All three passwords are required; compose refuses to start without them (`deploy/.env.example`). Compose passes only the variables `deploy/compose.yaml` names, so the `sources.*` settings (such as `VULNFEED_SOURCES_CVE_JVN`) keep their defaults under compose for now (Q-009).
+All three passwords are required; compose refuses to start without them (`deploy/.env.example`).
+
+**Settings file** (Q-009, answered by the owner; `add-cpe-module` D13). Compose mounts one YAML file read-only at `/etc/vulnfeed/config.yaml` in `vulnfeed` and `ingest`, and passes it to both with `--config`, so both read the same settings, `sources.*` included:
+- **Which file:** `${VULNFEED_CONFIG_FILE:-./config.yaml}`, relative to `deploy/`. The committed `deploy/config.yaml` lists the `sources.*` switches with their defaults, all commented out, so by default it changes nothing.
+- **Precedence:** environment variables still win. Compose sets the connection strings and `server.listen` from `deploy/.env`, so the file never needs a password and cannot move `serve` off `0.0.0.0:8080` inside the container (ADR-008 is unaffected).
+- **Credentials:** none in the file, since both containers read it.
+- **Reloading:** `serve` reads the file at start, so a change needs `compose up -d --force-recreate vulnfeed`; `ingest` reads it on every run.
 
 **Images** (`add-cve-module` D15). The root `Dockerfile` builds two images from one `golang:1.27.4-trixie` build stage, every base pinned by digest:
 - **`serve`** (`localhost/vulnfeed:local`, the last stage and the default target): `distroless/static-debian13:nonroot`, with the binary, CA certificates and tzdata. It has no shell and no `git`.
@@ -275,7 +299,11 @@ All three passwords are required; compose refuses to start without them (`deploy
   - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_ATTR_NOSYSTEM`, so git ignores system and global configuration;
   - `GIT_CONFIG_COUNT`/`KEY`/`VALUE`, which force `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the unpacked repository's own config (see "Security").
 
-`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end: the image checks above, loopback publishing, and ingesting the Palo Alto feed from GHCR and reading it back through `getCve` and `getCvesBatch`.
+`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 22 checks in all:
+- the image checks above, and loopback publishing;
+- ingesting the Palo Alto feed from GHCR and reading it back through `getCve` and `getCvesBatch`;
+- ingesting the CPE `vuls` feed (one JSON file from GitHub) and reading it back through `listCpeVendorProducts`, `listCpes` and `searchCpes` (`add-cpe-module` D14);
+- the settings file: with its own file, `/v1/sources` shows `serve` honours it, `ingest cve --feed cisco` exiting 2 shows `ingest` does, and `/healthz` on the published port shows the environment's listen address wins.
 
 ## Consistency, recovery, security and observability
 

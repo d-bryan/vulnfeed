@@ -31,7 +31,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
     - disabled feeds are masked; a never-loaded schema answers empty; an unreachable database answers 503.
 
   Check: `grep -n "CPE operations\|1 to 128" 06-ARCHITECTURE.md`.
-- [ ] 2.2 `06-ARCHITECTURE.md`, pagination, reads, configuration and deployment:
+- [x] 2.2 `06-ARCHITECTURE.md`, pagination, reads, configuration and deployment:
   - **"Pagination (ADR-005)":** the page schemas gain `PageCpeVendorProduct` and `PageCpeEntry`; the Order bullet gains pairs and CPE entries (byte order, current before deprecated, `\x00`-joined keys); the cache bullet names the `cpe` module's cache; a "Measured" bullet for CPE (D2): list latencies, search 1.42 s first and at most 0.84 s warm, `serve` 379 to 424 MB against the 512 MB budget (O6).
   - **"Narrow reads":** a paragraph on the `cpe` module's reads of `categorized_cpes`, as the read-only role, and the ingest-role commit check, with their tests (D3, D5). Name the upstream `LIKE` finding as the reason the reads match with `=`.
   - **Configuration block:** `sources.cpe.stale_after` under `cpe`.
