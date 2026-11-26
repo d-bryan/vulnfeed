@@ -90,4 +90,15 @@ Update 2026-11-26, phase 4 starts (full code review, `fix-integration-test-budge
   - The SDK-build change (TEST-007), the `/readyz` schema-version check and the README are not among the review's changes and remain to be proposed.
 - **No gate moves.**
 
+Update 2026-11-26, `lift-shared-module-code`:
+- **The code the source modules shared is lifted** (review CR-022, CR-025, CR-026, CR-046). It now lives outside `internal/source`, in packages that import no upstream and no module:
+  - `internal/buildinfo`, `internal/cache` and `internal/cveid`;
+  - `ReadError`, `Unavailable` and `Mount` in `internal/api`;
+  - the lazy store handles in `internal/db`.
+
+  This reverses `add-cpe-module` D16 ("copy, not lift") at the owner's decision. `serve` mounts the modules from one table, which `spec` also builds from.
+- **The boundaries are enforced in full** (ADR-003, TEST-010): only modules import upstream packages. archtest, depguard and a widened forbidigo viper ban check it. No OpenAPI change.
+- **Next:** `bound-serve-database-access`, which the owner ordered after this change so its fixes land once, in the shared handles.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
