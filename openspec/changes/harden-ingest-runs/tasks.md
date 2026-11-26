@@ -4,7 +4,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 
 ## 1. Fake source hooks (test support)
 
-- [ ] 1.1 Add three hooks to `internal/ingest/ingesttest/fake.go` (design D3, D4, D5, D8):
+- [x] 1.1 Add three hooks to `internal/ingest/ingesttest/fake.go` (design D3, D4, D5, D8):
   - `Panic(label string, v any)`: the next load of `label` panics before it writes;
   - `AfterLoad(label string, fn func(ctx context.Context, sourceDSN string) error)`: runs after a successful load of `label`;
   - `SetUpstreamVersion(v string)`.

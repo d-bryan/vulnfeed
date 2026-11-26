@@ -40,9 +40,13 @@ type Fake struct {
 
 	mu     sync.Mutex
 	fail   map[string]error
+	panics map[string]any
+	after  map[string]func(ctx context.Context, sourceDSN string) error
 	holds  map[string]chan struct{}
 	starts map[string]chan struct{}
 	loaded []string
+	// version is what UpstreamVersion returns; "" means "fake-v1".
+	version string
 	// applied counts ApplyUpstreamSettings calls; loadsBeforeApply counts
 	// loads that started before the first one.
 	applied, loadsBeforeApply int
@@ -59,7 +63,9 @@ func New(name string, items []ingest.Item) *Fake {
 	}
 	return &Fake{
 		name: name, items: items,
-		fail: map[string]error{}, holds: map[string]chan struct{}{}, starts: map[string]chan struct{}{},
+		fail: map[string]error{}, panics: map[string]any{},
+		after: map[string]func(context.Context, string) error{},
+		holds: map[string]chan struct{}{}, starts: map[string]chan struct{}{},
 	}
 }
 
@@ -78,8 +84,24 @@ func (f *Fake) StaleAfter() time.Duration { return f.staleAfter }
 // SetStaleAfter sets the source's own stale threshold.
 func (f *Fake) SetStaleAfter(d time.Duration) { f.staleAfter = d }
 
-// UpstreamVersion implements ingest.Source.
-func (f *Fake) UpstreamVersion() string { return "fake-v1" }
+// UpstreamVersion implements ingest.Source: "fake-v1" unless
+// SetUpstreamVersion changed it.
+func (f *Fake) UpstreamVersion() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.version == "" {
+		return "fake-v1"
+	}
+	return f.version
+}
+
+// SetUpstreamVersion sets what UpstreamVersion returns, as a binary built
+// with another upstream version would.
+func (f *Fake) SetUpstreamVersion(v string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.version = v
+}
 
 // ApplyUpstreamSettings implements ingest.Source. It only counts the call.
 func (f *Fake) ApplyUpstreamSettings() {
@@ -120,6 +142,23 @@ func (f *Fake) Fail(label string, err error) {
 	f.fail[label] = err
 }
 
+// Panic makes the next load of the item named label panic with v before it
+// writes anything.
+func (f *Fake) Panic(label string, v any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.panics[label] = v
+}
+
+// AfterLoad makes fn run after every later successful load of the item
+// named label, with the load's context and source DSN. An error from fn is
+// the load's error.
+func (f *Fake) AfterLoad(label string, fn func(ctx context.Context, sourceDSN string) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.after[label] = fn
+}
+
 // Hold makes the next load of the item named label wait until release is
 // called or its context ends. started is closed when that load begins.
 func (f *Fake) Hold(label string) (started <-chan struct{}, release func()) {
@@ -147,6 +186,9 @@ func (f *Fake) Load(ctx context.Context, sourceDSN string, it ingest.Item) error
 		f.loadsBeforeApply++
 	}
 	failErr := f.fail[label]
+	panicValue, panics := f.panics[label]
+	delete(f.panics, label)
+	after := f.after[label]
 	hold, start := f.holds[label], f.starts[label]
 	delete(f.holds, label)
 	delete(f.starts, label)
@@ -160,10 +202,23 @@ func (f *Fake) Load(ctx context.Context, sourceDSN string, it ingest.Item) error
 			return ctx.Err()
 		}
 	}
+	if panics {
+		panic(panicValue)
+	}
 	if failErr != nil {
 		return failErr
 	}
+	if err := f.write(ctx, sourceDSN, label); err != nil {
+		return err
+	}
+	if after != nil {
+		return after(ctx, sourceDSN)
+	}
+	return nil
+}
 
+// write replaces the item's rows in one transaction, like the upstreams do.
+func (f *Fake) write(ctx context.Context, sourceDSN, label string) error {
 	conn, err := pgx.Connect(ctx, sourceDSN)
 	if err != nil {
 		return err
