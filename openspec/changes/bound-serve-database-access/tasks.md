@@ -101,7 +101,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
     - on a never-loaded schema, `listCveIds` and `listCvesByCpe` still answer 200 with no items (the existing never-loaded tests keep passing).
   - **Code:** `enabledIDs` (`ids.go:109-113`), `eachCpeRow` (`cpe_rows.go:153-155`) and `eachMatch` (`cpe.go:86-88`) return a read failure for 42P01; update their doc comments.
   - **Verify:** `go test -tags integration ./internal/source/cve/` passes.
-- [ ] 7.2 `cpe`: a 42P01 inside a list build is an error (owner scope addition).
+- [x] 7.2 `cpe`: a 42P01 inside a list build is an error (owner scope addition).
   - **Test first (integration tag):**
     - after loading the `vuls` fixture, drop `categorized_cpes`: `listCpeVendorProducts`, `listCpes` and `searchCpes` answer 500 problem+json;
     - restore it, and `listCpeVendorProducts` answers 200 with the pairs;

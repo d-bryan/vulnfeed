@@ -99,7 +99,8 @@ func scanCpe(r pgx.CollectableRow) (cpeRow, error) {
 }
 
 // query runs q with the enabled fetch types as $1 and args after them, and
-// collects its rows. what names what is read, for errors.
+// collects its rows. what names what is read, for errors. A missing table is
+// a read failure (a 500), not an empty source.
 func query[T any](ctx context.Context, s *Store, what, q string, scan pgx.RowToFunc[T], args ...any) ([]T, error) {
 	types := s.enabledTypes()
 	if len(types) == 0 {
@@ -114,11 +115,10 @@ func query[T any](ctx context.Context, s *Store, what, q string, scan pgx.RowToF
 	if err == nil {
 		out, err = pgx.CollectRows(rows, scan)
 	}
-	if db.IsUndefinedTable(err) {
-		// No feed has loaded, so upstream never migrated the schema: an
-		// empty source (design D9).
-		return nil, nil
-	}
+	// A missing table is a read failure: every caller runs inside a list
+	// build or after one returned, so the stamp has already said a feed
+	// loaded, and a failed build is not cached (bound-serve-database-access
+	// design D7, CR-032). Never loaded is decided by the stamp alone.
 	if err != nil {
 		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, what)
 	}

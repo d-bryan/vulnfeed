@@ -291,30 +291,59 @@ func TestServeReadsReadOnly(t *testing.T) {
 	}
 }
 
+// readOperations runs the three CPE operations' reads, which decide never
+// loaded from the stamp before any narrow read, opens the driver, and
+// returns how many results they gave in all.
+func readOperations(t *testing.T, s *Store) int {
+	t.Helper()
+	ctx := t.Context()
+	pairs, err := s.ListPairs(ctx)
+	if err != nil {
+		t.Fatalf("ListPairs = %v", err)
+	}
+	entries, err := s.ListEntries(ctx, "golang", "go")
+	if err != nil {
+		t.Fatalf("ListEntries = %v", err)
+	}
+	matches, err := s.Search(ctx, "Go 1.4", 10)
+	if err != nil {
+		t.Fatalf("Search = %v", err)
+	}
+	drv, err := s.drv.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := drv.GetFetchMeta(); err != nil && !db.IsUndefinedTable(err) {
+		t.Fatal(err)
+	}
+	return len(pairs) + len(entries) + len(matches)
+}
+
 // Spec cpe-source, "Serve reads CPE data without writing": scenario "Empty
-// schema"; "CPE operations before the first load" at the read level.
+// schema". The reads go through the operations: the narrow reads run only
+// after the stamp said a feed loaded, and read a missing table as a failure
+// (bound-serve-database-access design D7).
 func TestServeEmptySchemaCreatesNothing(t *testing.T) {
 	pg := dbtest.Start(t)
 	if err := db.Prepare(context.Background(), pg.IngestDSN, dbtest.ServeRole); err != nil {
 		t.Fatal(err)
 	}
-	readAll(t, serveStore(t, pg, everyFeed))
+	readOperations(t, serveStore(t, pg, everyFeed))
 	if got := cpeTables(t, pg); len(got) != 0 {
 		t.Errorf("serve created tables in the cpe schema: %v", got)
 	}
 }
 
-// Spec cpe-source, "CPE operations before the first load": every read of a
-// never-loaded schema answers nothing, not an error (design D9).
+// Spec cpe-source, "CPE operations before the first load": every operation
+// on a never-loaded schema answers nothing, not an error (design D9). Never
+// loaded is decided by the stamp (bound-serve-database-access design D7).
 func TestReadsNeverLoaded(t *testing.T) {
 	pg := dbtest.Start(t)
 	if err := db.Prepare(context.Background(), pg.IngestDSN, dbtest.ServeRole); err != nil {
 		t.Fatal(err)
 	}
-	s := serveStore(t, pg, everyFeed)
-	if len(mustPairs(t, s)) != 0 || len(mustEntries(t, s, "golang", "go")) != 0 ||
-		len(mustTitles(t, s)) != 0 || len(mustTitleCPEs(t, s, []string{"Go 1.4"})) != 0 {
-		t.Error("a read of a never-loaded schema returned rows")
+	if n := readOperations(t, serveStore(t, pg, everyFeed)); n != 0 {
+		t.Errorf("the operations on a never-loaded schema returned %d results, want none", n)
 	}
 }
 
