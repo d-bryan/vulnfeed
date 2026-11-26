@@ -63,7 +63,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
   - the run exits 3, or 1 when nothing loaded.
 
   Verify that they fail first.
-- [ ] 4.9 Change the target loop in `cmd/vulnfeed/ingest.go`: log `source run stopped; continuing with the next source` with `source` and `error`, keep going, and return `ingestOutcome(total)`. Verify with the 4.8 tests, `TestIngestBusyExit1`, `TestIngestPartialExit3` and `TestIngestAllRunsEverySource`.
+- [x] 4.9 Change the target loop in `cmd/vulnfeed/ingest.go`: log `source run stopped; continuing with the next source` with `source` and `error`, keep going, and return `ingestOutcome(total)`. Verify with the 4.8 tests, `TestIngestBusyExit1`, `TestIngestPartialExit3` and `TestIngestAllRunsEverySource`.
 
 ## 5. CR-006: serialized preparation (D7)
 

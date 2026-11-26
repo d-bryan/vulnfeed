@@ -59,12 +59,17 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 			}
 
 			opts := ingest.Options{IngestDSN: cfg.Database.IngestDSN, HTTPProxy: cfg.Ingest.HTTPProxy, Logger: logger}
+			// A source whose run stops with an error of its own is logged,
+			// counted (Run returns it as Stopped) and does not stop the
+			// sources after it (spec ingest-runs, "Ingest all";
+			// harden-ingest-runs design D2).
 			var total ingest.Result
 			for _, t := range targets {
 				res, err := ingest.Run(cmd.Context(), t.src, t.items, opts)
 				total = total.Add(res)
 				if err != nil {
-					return err
+					logger.Error("source run stopped; continuing with the next source",
+						"source", t.src.Name(), "error", err.Error())
 				}
 			}
 			return ingestOutcome(total)
