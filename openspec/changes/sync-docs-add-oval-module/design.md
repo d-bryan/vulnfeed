@@ -125,7 +125,7 @@ These are corrections of fact in paragraphs this change edits anyway:
 - **`06`, Configuration:** "`sources.cve` exist today; the other `sources` sections arrive with their modules" becomes "every source has its section".
 - **`06`, upstream globals:** "`cve` sets go-cve's in `internal/source/cve/version.go`" names `cpe` and `oval` too (D2 of the archived design).
 - **`03`, NFR-008's AL2 row; Q-001's "Frozen feeds (Amazon Linux 2) will always show `stale`":** both contradict O6. `stale` is measured from `lastSuccessAt` (`internal/status/status.go`), so AL2 stays `ok` while it loads. They are reworded to say so, and Q-008 stays open.
-- **`01`, A-003's row:** it matches `02`'s new A-003 status. `01` is approved but open to change, and `sync-docs-catch-up` edited it before (`3bc4072`).
+- **`01`, A-003's row:** it matches `02`'s new A-003 status. `01` is approved but open to change, and `sync-docs-catch-up` edited it before (`3bc4072`). *Corrected at apply:* `01` has no A-003 row. Its "Evidence and uncertainties" table is a ledger from when the problem statement was written, and its S1 and S2 rows still name their spikes as the planned confirmation, although both ran. The outcomes are recorded in `02`'s assumptions, so `01` is left unchanged.
 - **`09`, TEST-015 (BR-003):** it gains its OVAL coverage: `TestOvalNotConfigured`, `TestServeOvalRemovedRelease`, and the e2e `debian/11` → 404 check. D14 omitted it.
 
 *Alternative:* leave them for a separate change. Rejected: each sits in a paragraph this change edits, and leaving it would keep the file wrong.

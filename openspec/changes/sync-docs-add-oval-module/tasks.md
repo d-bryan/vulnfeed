@@ -138,9 +138,11 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   Check: `grep -n "OVAL: TBD\|shows \`stale\` for AL2" 03-QUALITY-ATTRIBUTES.md` finds nothing; `grep -n "6 min 29 s\|111.4" 03-QUALITY-ATTRIBUTES.md`.
 
   Corrected at apply: EXP-003's row is left as it is. The experiments table records hypotheses and methods, not outcomes, and EXP-001, EXP-002 and EXP-004 carry none either; S3's result is recorded in `02`'s A-003 (task 5.1) and `09`'s TEST-003 (task 6.2). The NFR-008 row was rewritten more generally than planned: its stimulus "AL2 data stops changing" could not be kept, because no status reacts to that (O6).
-- [ ] 5.3 `01-PROBLEM-STATEMENT.md`: A-003's row matches `02`'s new status (D7).
+- [x] 5.3 `01-PROBLEM-STATEMENT.md`: A-003's row matches `02`'s new status (D7).
 
   Check: `grep -n "A-003" 01-PROBLEM-STATEMENT.md`.
+
+  Corrected at apply (design D7): `01` has no A-003 row, only a claims ledger whose S1, S2 and S3 rows all still name their spike as the planned confirmation. Changing the S3 row alone would break that ledger, and `02`'s A-003 carries the outcome (task 5.1), so `01` is left unchanged. Check: `git diff 1fc6c36 -- docs/architecture/01-PROBLEM-STATEMENT.md` is empty.
 
 ## 6. Roadmap, validation, questions and README (design D1, D5, D7)
 
