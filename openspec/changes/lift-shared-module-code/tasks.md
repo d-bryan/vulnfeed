@@ -8,7 +8,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 1. Baseline
 
-- [ ] 1.1 On branch `lift-shared-module-code`, which is off `master` and already carries the planning commits, record the baseline before any code. Verify:
+- [x] 1.1 On branch `lift-shared-module-code`, which is off `master` and already carries the planning commits, record the baseline before any code. Verify:
   - `make check` passes;
   - `make test-integration` passes.
 
