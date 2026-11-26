@@ -64,7 +64,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
   - **"Observability":** a source's single unnamed item, such as `msrc`'s, is logged under the source's name.
 
   Check: `grep -n "schema_migrations\|30 checks\|DELETE\` then \`COPY\|unnamed item" 06-ARCHITECTURE.md`.
-- [ ] 2.4 `04-DOMAIN-MODEL.md`:
+- [x] 2.4 `04-DOMAIN-MODEL.md`:
   - **MSRC source row:** the data is windows-vuln-feed's `dist/*.json.gz` at the commit `sources.msrc.ref` resolves to (O1); decoding uses `pkg/vulnerability/model` and `pkg/supercedence/model`.
   - **`MsrcVulnerability` row:**
     - its fields: `cveId`, `title`, `description`, `faqs[]`, `tag`, `cna`, `exploitStatus`, `mitigation`, `workaround`, `products[]`, `url`, `acknowledgments[]`, `revisions[]`;
