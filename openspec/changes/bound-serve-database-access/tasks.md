@@ -16,7 +16,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
   - **Test first:** `TestIsUnreachable` gains `context.Canceled`, `context.DeadlineExceeded`, and both wrapped with `%w`, each false; the existing cases stay true.
   - **Code:** return false for both context errors before the `net.Error` branch.
   - **Verify:** `go test ./internal/db/ -run TestIsUnreachable` passes.
-- [ ] 2.2 `internal/db/pgerr.go`: add `IsOverloaded` (class 53 and 57014, O3).
+- [x] 2.2 `internal/db/pgerr.go`: add `IsOverloaded` (class 53 and 57014, O3).
   - **Test first:** `TestIsOverloaded` covers a bare `*pgconn.PgError` for 53000, 53100, 53200, 53300, 53400 and 57014 (true); a `pgconn.ConnectError` wrapping a 53300 `*PgError` (true); 08006, 57P01 and 42P01 (false); nil (false).
   - **Code:** `IsOverloaded(err error) bool` with `errors.As` on `*pgconn.PgError`.
   - **Verify:** `go test ./internal/db/ -run 'TestIsOverloaded|TestIsUnreachable'` passes.

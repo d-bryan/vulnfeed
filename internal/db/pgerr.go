@@ -24,6 +24,25 @@ func IsUndefinedTable(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == undefinedTable
 }
 
+// queryCanceled is the SQLSTATE of a statement PostgreSQL cancelled. On a
+// serve connection it comes from the role's statement_timeout or an
+// administrator: pgx cancels a client's own context by a socket deadline,
+// never a cancel request (bound-serve-database-access design, Context).
+const queryCanceled = "57014"
+
+// IsOverloaded reports whether err means PostgreSQL refused work for lack of
+// resources (SQLSTATE class 53, such as 53300 "too many connections") or
+// cancelled a statement (57014), anywhere in its chain. A connect-time 53300
+// arrives inside a *pgconn.ConnectError and is still overload, not
+// unreachable (bound-serve-database-access design D6, O3).
+func IsOverloaded(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	return strings.HasPrefix(pgErr.Code, "53") || pgErr.Code == queryCanceled
+}
+
 // IsUnreachable reports whether err means PostgreSQL cannot be reached, as
 // opposed to a failed query: a failed connection attempt, a network error,
 // a connection that ended mid-read, or a server that is shutting down or
