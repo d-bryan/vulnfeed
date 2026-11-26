@@ -158,7 +158,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 10. Final checks
 
-- [ ] 10.1 Final checks, each verified by the command exiting 0:
+- [x] 10.1 Final checks, each verified by the command exiting 0:
   - `make check`;
   - `make test-integration`, with per-package times compared with 1.1;
   - `make e2e`, because the serve wiring changed;
