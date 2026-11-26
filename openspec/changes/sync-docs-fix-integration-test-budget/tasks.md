@@ -15,7 +15,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-integratio
   - `grep -c 'test-budget defect' docs/architecture/09-VALIDATION-PLAN.md` prints 0;
   - the new sentence names `fix-integration-test-budget` and `-timeout 15m`;
   - the CI-typed-tests sentence is byte-identical to before (`git diff` shows it only as context).
-- [ ] 1.2 In the TEST-011 row, after the MSRC clause that ends "(`internal/source/msrc` `TestLoadFailureKeepsRows`)", add that the oversized case runs at a 1 MiB test cap and that `TestDownloadLimits` still drives the 1 GiB production cap (design D2). Verify:
+- [x] 1.2 In the TEST-011 row, after the MSRC clause that ends "(`internal/source/msrc` `TestLoadFailureKeepsRows`)", add that the oversized case runs at a 1 MiB test cap and that `TestDownloadLimits` still drives the 1 GiB production cap (design D2). Verify:
   - the row's status cell is unchanged;
   - `git diff` shows only that clause added in the row;
   - the trust-boundary line ("64 MiB compressed, 1 GiB decompressed") is untouched.
