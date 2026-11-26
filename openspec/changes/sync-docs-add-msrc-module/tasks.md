@@ -91,7 +91,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
   - **NFR-003:** "MSRC, measured 2026-11-26 (`add-msrc-module` `measurements.md`): 3.1 s, 80 MB in the `msrc` schema, 30.8 MB peak in the ingest container (cgroup `memory.peak`); an unchanged commit takes 0.2 s and downloads nothing." OVAL stays `TBD`.
 
   Check: `grep -n "5 to 8 digits\|sources.msrc.ref\|Held for MSRC\|30.8 MB" 02-REQUIREMENTS.md`; `grep -n "goval and MSRC are unverified" 02-REQUIREMENTS.md` finds nothing.
-- [ ] 3.2 `03-QUALITY-ATTRIBUTES.md`:
+- [x] 3.2 `03-QUALITY-ATTRIBUTES.md`:
   - the NFR-003/NFR-004 row adds the MSRC figures;
   - the "measured" line reads "CVE, CPE and MSRC are measured", and adds `add-msrc-module` `measurements.md`;
   - the open item stays OVAL's.
