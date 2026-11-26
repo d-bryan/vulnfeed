@@ -31,7 +31,13 @@ context: |
     categorized_cpes itself, named from its model (table.go): serve's narrow reads,
     filtered by fetch_type and matched with = (rows.go; TestReadsMatchUpstream), and
     ingest's commit check after each insert, since upstream ignores Commit's result
-    (load.go; TestLoadDetectsUncommittedInsert). The msrc module imports only
+    (load.go; TestLoadDetectsUncommittedInsert). The oval module linknames goval's newDB
+    (TestNewDBName) and reads goval's tables itself in two places, as the read-only role,
+    named from its models (table.go): Debian advisories, since goval's dsa != "" fails on
+    PostgreSQL (debian_advisories.go; TestDebianAdvisoriesMatchUpstream), and the paged
+    package reads (pages.go; TestPackagePagesMatchUpstream). Its ported Fedora fetcher and
+    Ubuntu converter are held to upstream by TestFedoraPortMatchesUpstream and
+    TestUbuntuPortMatchesUpstream. The msrc module imports only
     windows-vuln-feed's model packages: no driver, no linkname. Its own tables are
     migrated by ingest only and read by serve as the read-only role.
   - Upstream package globals (every viper key the libraries read, and each upstream's

@@ -183,7 +183,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 
 ## 7. Outside `docs/architecture/` (design D9)
 
-- [ ] 7.1 `openspec/config.yaml`, `context`, the first `serve` invariant: add design D9's `oval` sentence. Then run `openspec validate --all --strict`.
+- [x] 7.1 `openspec/config.yaml`, `context`, the first `serve` invariant: add design D9's `oval` sentence. Then run `openspec validate --all --strict`.
 
   Check: `grep -n "oval" openspec/config.yaml`.
 - [ ] 7.2 `CLAUDE.md`:
