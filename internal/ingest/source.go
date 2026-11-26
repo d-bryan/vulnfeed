@@ -80,11 +80,14 @@ type LoadedVersioner interface {
 }
 
 // CheckSources rejects a source list that ingest cannot run: an empty,
-// reserved or duplicate name, or a schema that is not a source schema.
+// reserved or duplicate name, a schema that is not a source schema, or a
+// name whose lock keys are the ones db.Prepare reserves.
 func CheckSources(srcs []Source) error {
 	seen := map[string]bool{}
+	r1, r2 := reservedLockKeys()
 	for _, s := range srcs {
 		name := s.Name()
+		k1, k2 := LockKeys(name)
 		switch {
 		case name == "":
 			return errors.New("a source has no name")
@@ -94,6 +97,8 @@ func CheckSources(srcs []Source) error {
 			return fmt.Errorf("source %q is registered twice", name)
 		case !slices.Contains(db.SourceSchemas, s.Schema()):
 			return fmt.Errorf("source %q uses schema %q, want one of %s", name, s.Schema(), strings.Join(db.SourceSchemas, ", "))
+		case k1 == r1 && k2 == r2:
+			return fmt.Errorf("source %q has the lock key that database preparation reserves; rename it", name)
 		}
 		seen[name] = true
 	}

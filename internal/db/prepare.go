@@ -24,6 +24,21 @@ const statusTableDDL = `CREATE TABLE IF NOT EXISTS ` + StatusTable + ` (
   PRIMARY KEY (source, feed, release)
 )`
 
+// AdvisoryLockNamespace is the first key of every vulnfeed advisory lock:
+// ASCII "vfed" (add-ingest-framework design D3). The ingest lock of each
+// source uses it with the CRC-32 of the source name as the second key.
+const AdvisoryLockNamespace int32 = 0x76666564
+
+// prepareLockKey is the second key of Prepare's lock, reserved: no source
+// may use it (ingest.CheckSources; harden-ingest-runs design D7).
+const prepareLockKey int32 = 0
+
+// PrepareLockKeys returns the two advisory-lock keys that serialize
+// concurrent preparations.
+func PrepareLockKeys() (namespace, key int32) {
+	return AdvisoryLockNamespace, prepareLockKey
+}
+
 // Prepare readies the database for ingest, as the ingest role, in one
 // transaction (spec database-setup; add-local-deployment design D7):
 //

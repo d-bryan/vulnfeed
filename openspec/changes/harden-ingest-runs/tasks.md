@@ -68,7 +68,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 ## 5. CR-006: serialized preparation (D7)
 
 - [x] 5.1 Extend `TestLockKeysDistinct` (`internal/ingest/lock_test.go`) so that no known source's `LockKeys` equal `db.PrepareLockKeys()`. Add a `CheckSources` case in `select_test.go` that rejects a colliding source. Verify that both fail first, since the symbols are missing.
-- [ ] 5.2 Add `db.AdvisoryLockNamespace` (`0x76666564`, moved from `internal/ingest/lock.go`) and `db.PrepareLockKeys()` (namespace, `0`) in `internal/db/prepare.go`. Make `ingest.LockKeys` use the namespace and `CheckSources` reject a collision. Verify with 5.1's tests and `go test ./internal/...`.
+- [x] 5.2 Add `db.AdvisoryLockNamespace` (`0x76666564`, moved from `internal/ingest/lock.go`) and `db.PrepareLockKeys()` (namespace, `0`) in `internal/db/prepare.go`. Make `ingest.LockKeys` use the namespace and `CheckSources` reject a collision. Verify with 5.1's tests and `go test ./internal/...`.
 - [ ] 5.3 Add `TestPrepareConcurrent` to `internal/db/prepare_integration_test.go` for "Concurrent preparations on a fresh database" and "… on a prepared database":
   - 8 goroutines on a fresh database;
   - then 20 rounds on a prepared one with a status row;

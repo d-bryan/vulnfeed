@@ -6,16 +6,18 @@ import (
 	"hash/crc32"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
-// lockNamespace is the first advisory-lock key of every vulnfeed ingest
-// lock: ASCII "vfed" (design D3).
-const lockNamespace int32 = 0x76666564
+// reservedLockKeys returns the advisory-lock keys that db.Prepare reserves;
+// a variable so tests can force a collision.
+var reservedLockKeys = db.PrepareLockKeys
 
 // LockKeys returns the two advisory-lock keys of source: the vulnfeed
-// namespace and the CRC-32 of the source name.
+// namespace (db.AdvisoryLockNamespace) and the CRC-32 of the source name.
 func LockKeys(source string) (namespace, key int32) {
-	return lockNamespace, int32(crc32.ChecksumIEEE([]byte(source))) //nolint:gosec // a hash, wrapped into int4 on purpose
+	return db.AdvisoryLockNamespace, int32(crc32.ChecksumIEEE([]byte(source))) //nolint:gosec // a hash, wrapped into int4 on purpose
 }
 
 // tryLock takes source's session-level advisory lock on conn without
