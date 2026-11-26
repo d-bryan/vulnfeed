@@ -68,4 +68,26 @@ Update 2026-11-26, `add-oval-module`:
 - **TEST-019 for OVAL is measured:** 6 min 29 s, 3,771 MB and a 6.72 GiB peak. Two serve gates failed on the first run and the owner answered them: page `listOvalByPackage` (O9; 215.6 MB unpaged, 1.88 MB per page since) and gate the advisory caches on their live data (O10; 111.4 MB).
 - **Next:** phase 4, `harden-e2e-checks` and `review-security-pass`. The security pass carries two accepted exceptions: the GHCR filter-driver risk (`add-cve-module` D15) and Amazon Linux 2's plain-HTTP extras catalog (`add-oval-module` D5, O6).
 
+Update 2026-11-26, phase 4 starts (full code review, `fix-integration-test-budget`):
+- **Phase 4 began with a full code review** of `master` at `d2caf74` (`docs/reviews/2026-11-26-full-code-review.md`). It recorded 57 findings: 2 high, 20 medium, 30 low and 5 info. No accepted ADR is contradicted.
+- **Its findings are split into eleven changes** that run before the final pre-push step:
+  - `fix-integration-test-budget`;
+  - `lift-shared-module-code`;
+  - `harden-ingest-runs`;
+  - `guard-empty-loads`;
+  - `bound-serve-database-access`;
+  - `harden-serve-http`;
+  - `harden-ingest-fetch`;
+  - `fix-oval-read-consistency`;
+  - `fix-api-data-edge-cases`;
+  - `harden-deployment-config`;
+  - `strengthen-test-suite`.
+- **The final pre-push step is unchanged.** `harden-e2e-checks` gained the review's e2e findings, and `review-security-pass` now cites the review for its code-review part. They remain that step, in that order.
+- **Order set by the owner:** `fix-integration-test-budget` first, then `lift-shared-module-code` before `bound-serve-database-access`.
+- **`fix-integration-test-budget` is done.** A full `make test-integration` passes again, in 55 s with an explicit `-timeout 15m`. Its MSRC oversized-file case no longer exceeds the 10-minute default (review CR-011; `09-VALIDATION-PLAN.md`).
+- **Overlap with the phase 4 row:**
+  - `harden-deployment-config` covers the row's "bundled LICENSE and NOTICE" (CR-045, CON-004).
+  - The SDK-build change (TEST-007), the `/readyz` schema-version check and the README are not among the review's changes and remain to be proposed.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

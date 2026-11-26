@@ -22,7 +22,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-integratio
 
 ## 2. `08-IMPLEMENTATION-ROADMAP.md`
 
-- [ ] 2.1 After the `add-oval-module` update note, add "Update 2026-11-26, phase 4 starts (full code review, `fix-integration-test-budget`):", with the bullets of design D3:
+- [x] 2.1 After the `add-oval-module` update note, add "Update 2026-11-26, phase 4 starts (full code review, `fix-integration-test-budget`):", with the bullets of design D3:
   - the review and its counts;
   - the eleven changes, with the extended `harden-e2e-checks` and `review-security-pass` still the final step, in that order;
   - the owner's order;
