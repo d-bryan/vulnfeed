@@ -71,7 +71,7 @@ The row takes the answered form used for Q-001, Q-002, Q-003 and Q-010: **Answer
 
 ### D4. Where O6 and O7 go
 
-- **O7** (`title` 1 to 128 characters) goes into FR-006's acceptance, the 06 "CPE operations" section and `04-DOMAIN-MODEL.md`'s `CpeMatch` note on search input.
+- **O7** (`title` 1 to 128 characters) goes into FR-006's acceptance, the 06 "CPE operations" section and `04-DOMAIN-MODEL.md`'s `CpeSearchResult` row, which describes the search input (applied there rather than in the `CpeMatch` row, verify 2026-11-26).
 - **O6** (512 MB) goes into ADR-005's New risks, the 06 "Pagination" measured bullet, and TEST-019.
 - Both cite `add-cpe-module` O6 and O7.
 
