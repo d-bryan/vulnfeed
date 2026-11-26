@@ -186,7 +186,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 - [x] 7.1 `openspec/config.yaml`, `context`, the first `serve` invariant: add design D9's `oval` sentence. Then run `openspec validate --all --strict`.
 
   Check: `grep -n "oval" openspec/config.yaml`.
-- [ ] 7.2 `CLAUDE.md`:
+- [x] 7.2 `CLAUDE.md`:
   - the `internal/source/oval/` repo-map row gains `pages.go`;
   - the invariant's "reads goval's tables itself in one place" becomes two places (Debian advisories; the paged package reads), and its bump list gains `TestPackagePagesMatchUpstream` and `TestReleaseRulesMatchUpstream`;
   - "`cve` and `cpe` set it in their `version.go`" names `oval`.
