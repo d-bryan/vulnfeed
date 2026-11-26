@@ -8,7 +8,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - `grep -n 'keeps the stored one when a load fails' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - every name added (`Result.Stopped`, `PrepareLockKeys`, `AdvisoryLockNamespace`, `idle_session_timeout`, `newRedactors`) exists in the code at `ba0b67d` (`grep`);
   - each table row keeps its column count.
-- [ ] 1.2 In "Database setup", add the preparation lock to the `Prepare` paragraph. Rewrite the status-table paragraph: the version is kept on every failure and absent before the first success (O2), and the last error is stored without the database location (O1). Verify:
+- [x] 1.2 In "Database setup", add the preparation lock to the `Prepare` paragraph. Rewrite the status-table paragraph: the version is kept on every failure and absent before the first success (O2), and the last error is stored without the database location (O1). Verify:
   - `grep -n 'for `msrc`, the data commit it loaded, kept when a load fails' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - the SQL block is unchanged.
 - [ ] 1.3 In "Consistency, recovery, security and observability" (design D1), add:

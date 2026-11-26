@@ -263,7 +263,7 @@ GRANT CONNECT ON DATABASE vulnfeed TO vulnfeed_serve;
 ALTER ROLE vulnfeed_serve SET default_transaction_read_only = on;
 ```
 
-Every `ingest` run then prepares the database before any `NewDB`: `internal/db.Prepare` runs as the ingest role, in one transaction, and is idempotent. It grants `serve` (the `database.serve_role` setting) read access to everything `ingest` creates, creates the schemas, and creates the status table `meta.source_status`:
+Every `ingest` run then prepares the database before any `NewDB`: `internal/db.Prepare` runs as the ingest role, in one transaction, and is idempotent. The transaction first takes the preparation lock, `pg_advisory_xact_lock` on `PrepareLockKeys()`. The lock waits and ends with the transaction, so concurrent `ingest` processes prepare one after another. Without it, two processes starting together failed on catalog rows: `TestPrepareConcurrent` reproduced a duplicate key in `pg_default_acl` before the fix (review CR-006; `harden-ingest-runs` D7). It grants `serve` (the `database.serve_role` setting) read access to everything `ingest` creates, creates the schemas, and creates the status table `meta.source_status`:
 
 ```sql
 ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO vulnfeed_serve;
@@ -274,7 +274,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA cve TO vulnfeed_serve;  -- the default priv
 CREATE TABLE IF NOT EXISTS meta.source_status (...);   -- one row per (source, feed, release)
 ```
 
-The status schema is `meta` (ADR-002). Its table keeps, per item, the last attempt and last success times, the last error and the upstream version: for `msrc`, the data commit it loaded, kept when a load fails because the old data is still what is served; for the other sources, the upstream library version (`add-msrc-module` D7, O6). `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` reads it, never stored.
+The status schema is `meta` (ADR-002). Its table keeps, per item, the last attempt and last success times, the last error and the upstream version: for `msrc`, the data commit it loaded; for the other sources, the upstream library version (`add-msrc-module` D7, O6). The version is recorded on success and kept when a load fails, for every source, because the old data is still what is served. An item that has never loaded has none (`harden-ingest-runs` D8, O2). The last error is stored without the database's host, port, database or role, because `/v1/sources` serves it without authentication; log lines keep them (D6, O1). `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` reads it, never stored.
 
 - Every schema and table `ingest` creates later is readable by `serve` with no further admin step.
 - Two layers stop `serve` from writing: `default_transaction_read_only` and the missing privileges.
