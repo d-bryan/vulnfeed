@@ -248,3 +248,24 @@ func TestIngestSetsUpstreamSettings(t *testing.T) {
 		t.Errorf("stderr leaks the proxy credentials:\n%s", stderr)
 	}
 }
+
+// Spec ingest-runs, "A source with no configured item has nothing to
+// ingest": scenario "Source with no configured item" (CR-001). The real
+// oval source with every release list empty loads nothing and exits 0.
+func TestIngestOvalNoReleaseIsNothing(t *testing.T) {
+	ingestDB(t)
+	code, _, stderr := runCLI(t, "--config", noOvalReleases(t), "ingest", "oval")
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr:\n%s", code, stderr)
+	}
+	var found bool
+	for line := range strings.SplitSeq(stderr, "\n") {
+		if strings.Contains(line, `"msg":"nothing to ingest"`) && strings.Contains(line, `"source":"oval"`) &&
+			strings.Contains(line, `"level":"INFO"`) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no INFO line with source oval saying nothing to ingest:\n%s", stderr)
+	}
+}
