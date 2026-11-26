@@ -1,0 +1,37 @@
+{
+  "definitions": [
+    {
+      "definitionId": "FEDORA-2026-9ff6e78b75",
+      "title": "asahi-installer-0.7.9-12.fc45",
+      "description": "Update to fix CVEs in vendored Python.",
+      "advisory": {
+        "severity": "Moderate",
+        "cves": [
+          {
+            "cveId": "CVE-2026-2297"
+          }
+        ],
+        "bugzillas": [
+          {
+            "bugzillaId": "2444701",
+            "url": "https://bugzilla.redhat.com/show_bug.cgi?id=2444701",
+            "title": "CVE-2026-2297 asahi-installer: CPython: Logging Bypass [fedora-all]"
+          }
+        ],
+        "affectedResolutions": [],
+        "affectedCpes": [],
+        "issued": "2026-11-04T00:00:00Z",
+        "updated": "2026-11-13T00:00:00Z"
+      },
+      "affectedPackages": [
+        {
+          "name": "asahi-installer",
+          "version": "0.7.9-12.fc45",
+          "arch": "noarch",
+          "notFixedYet": false
+        }
+      ],
+      "references": []
+    }
+  ]
+}

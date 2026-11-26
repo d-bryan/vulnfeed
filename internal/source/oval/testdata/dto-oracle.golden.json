@@ -1,0 +1,36 @@
+{
+  "definitions": [
+    {
+      "definitionId": "oval:com.oracle.elsa:def:20257043",
+      "title": "ELSA-2025-7043:  microcode_ctl security update (MODERATE)",
+      "description": "[4:20250211-1.0.1]",
+      "advisory": {
+        "severity": "MODERATE",
+        "cves": [
+          {
+            "cveId": "CVE-2024-28047",
+            "href": "https://linux.oracle.com/cve/CVE-2024-28047.html"
+          }
+        ],
+        "bugzillas": [],
+        "affectedResolutions": [],
+        "affectedCpes": []
+      },
+      "affectedPackages": [
+        {
+          "name": "microcode_ctl",
+          "version": "4:20250211-1.0.1.el9_6",
+          "arch": "x86_64",
+          "notFixedYet": false
+        }
+      ],
+      "references": [
+        {
+          "source": "elsa",
+          "refId": "ELSA-2025-7043",
+          "refUrl": "https://linux.oracle.com/errata/ELSA-2025-7043.html"
+        }
+      ]
+    }
+  ]
+}

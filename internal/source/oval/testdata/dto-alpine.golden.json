@@ -1,0 +1,33 @@
+{
+  "definitions": [
+    {
+      "definitionId": "def-main-v3.24-CVE-2026-48092",
+      "title": "CVE-2026-48092",
+      "advisory": {
+        "cves": [
+          {
+            "cveId": "CVE-2026-48092",
+            "href": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-48092"
+          }
+        ],
+        "bugzillas": [],
+        "affectedResolutions": [],
+        "affectedCpes": []
+      },
+      "affectedPackages": [
+        {
+          "name": "7zip",
+          "version": "26.01-r0",
+          "notFixedYet": false
+        }
+      ],
+      "references": [
+        {
+          "source": "CVE",
+          "refId": "CVE-2026-48092",
+          "refUrl": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-48092"
+        }
+      ]
+    }
+  ]
+}

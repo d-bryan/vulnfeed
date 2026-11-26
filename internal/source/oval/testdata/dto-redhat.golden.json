@@ -1,0 +1,61 @@
+{
+  "definitions": [
+    {
+      "definitionId": "oval:com.redhat.cve:def:20052541",
+      "title": "tar: does not properly warn the user when extracting setuid or setgid files (moderate)",
+      "description": "Tar 1.15.1 does not properly warn the user when extracting setuid or setgid files.",
+      "advisory": {
+        "severity": "Moderate",
+        "cves": [
+          {
+            "cveId": "CVE-2005-2541",
+            "cvss2": "10.0/AV:N/AC:L/Au:N/C:C/I:C/A:C",
+            "cvss3": "7.0/CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H",
+            "cwe": "CWE-732",
+            "impact": "moderate",
+            "href": "https://access.redhat.com/security/cve/CVE-2005-2541",
+            "public": "20050810"
+          }
+        ],
+        "bugzillas": [
+          {
+            "bugzillaId": "2208447",
+            "url": "https://bugzilla.redhat.com/2208447",
+            "title": "CVE-2005-2541 tar: does not properly warn the user"
+          }
+        ],
+        "affectedResolutions": [
+          {
+            "state": "Will not fix",
+            "components": [
+              "tar"
+            ]
+          }
+        ],
+        "affectedCpes": [
+          "cpe:/o:redhat:enterprise_linux:9"
+        ],
+        "updated": "2026-03-16T00:00:00Z"
+      },
+      "affectedPackages": [
+        {
+          "name": "tar",
+          "notFixedYet": true
+        },
+        {
+          "name": "nodejs",
+          "version": "1:20.11.1-1.module+el9.3.0+21304+5a44a1e8",
+          "notFixedYet": false,
+          "modularityLabel": "nodejs:20"
+        }
+      ],
+      "references": [
+        {
+          "source": "RHSA",
+          "refId": "RHSA-2022:1728",
+          "refUrl": "https://access.redhat.com/errata/RHSA-2022:1728"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "definitions": [
+    {
+      "definitionId": "def-ALAS2NGINX1-2023-002",
+      "title": "ALAS2NGINX1-2023-002",
+      "description": "Package updates are available for Amazon Linux 2 that fix the following vulnerabilities.",
+      "advisory": {
+        "severity": "medium",
+        "cves": [
+          {
+            "cveId": "CVE-2021-3618"
+          }
+        ],
+        "bugzillas": [],
+        "affectedResolutions": [],
+        "affectedCpes": [],
+        "affectedRepository": "amzn2extra-nginx1",
+        "issued": "2023-08-07T00:00:00Z",
+        "updated": "2023-09-25T00:00:00Z"
+      },
+      "affectedPackages": [
+        {
+          "name": "nginx",
+          "version": "1:1.20.0-2.amzn2.0.4",
+          "arch": "aarch64",
+          "notFixedYet": false
+        },
+        {
+          "name": "nginx",
+          "version": "1:1.20.0-2.amzn2.0.4",
+          "arch": "x86_64",
+          "notFixedYet": false
+        }
+      ],
+      "references": [
+        {
+          "source": "cve",
+          "refId": "CVE-2021-3618",
+          "refUrl": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2021-3618"
+        }
+      ]
+    }
+  ]
+}

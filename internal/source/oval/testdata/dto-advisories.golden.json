@@ -1,0 +1,15 @@
+[
+  {
+    "advisoryId": "DSA-5527",
+    "cveIds": [
+      "CVE-2014-1745"
+    ]
+  },
+  {
+    "advisoryId": "DSA-6182",
+    "cveIds": [
+      "CVE-2006-10002",
+      "CVE-2006-10003"
+    ]
+  }
+]

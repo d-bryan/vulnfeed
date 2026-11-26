@@ -118,7 +118,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 8. DTOs and mappers (spec `oval-source` "OVAL definition fields"; design D10; owner decision O3)
 
-- [ ] 8.1 Tests first:
+- [x] 8.1 Tests first:
   - golden files in `testdata/*.golden.json` for one definition of each family, built in test code, including Debian's record, Red Hat's resolutions and Amazon's repository;
   - `TestDatePlaceholdersOmitted`: zero and `1000-01-01` dates are absent;
   - `TestOvalFieldCoverage`, over the ten goval model structs, each field mapped or omitted with a reason.

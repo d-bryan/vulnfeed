@@ -1,0 +1,39 @@
+{
+  "definitions": [
+    {
+      "definitionId": "oval:org.debian:def:308403140093947596691164943818862535379",
+      "title": "CVE-2006-10003 libxml-parser-perl",
+      "description": "security update",
+      "advisory": {
+        "cves": [
+          {
+            "cveId": "CVE-2006-10003",
+            "href": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2006-10003"
+          }
+        ],
+        "bugzillas": [],
+        "affectedResolutions": [],
+        "affectedCpes": []
+      },
+      "debian": {
+        "dsa": "DSA-6182",
+        "moreInfo": "no info",
+        "date": "2026-03-20T00:00:00Z"
+      },
+      "affectedPackages": [
+        {
+          "name": "libxml-parser-perl",
+          "version": "2.46-4+deb12u1",
+          "notFixedYet": false
+        }
+      ],
+      "references": [
+        {
+          "source": "CVE",
+          "refId": "CVE-2006-10003",
+          "refUrl": "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2006-10003"
+        }
+      ]
+    }
+  ]
+}

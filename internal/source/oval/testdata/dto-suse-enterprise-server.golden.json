@@ -1,0 +1,44 @@
+{
+  "definitions": [
+    {
+      "definitionId": "oval:org.opensuse.security:def:20153644",
+      "title": "CVE-2015-3644",
+      "description": "stunnel 5.00 through 5.13, when using the redirect option, does not redirect client connections.",
+      "advisory": {
+        "severity": "Moderate",
+        "cves": [
+          {
+            "cveId": "CVE-2015-3644",
+            "cvss3": "5.3/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+            "impact": "moderate",
+            "href": "https://www.suse.com/security/cve/CVE-2015-3644/"
+          }
+        ],
+        "bugzillas": [
+          {
+            "url": "https://bugzilla.suse.com/931517",
+            "title": "VUL-0: CVE-2015-3644: stunnel"
+          }
+        ],
+        "affectedResolutions": [],
+        "affectedCpes": [
+          "cpe:/o:suse:sles:15:sp7"
+        ]
+      },
+      "affectedPackages": [
+        {
+          "name": "stunnel",
+          "version": "0:5.62-150000.3.6.1",
+          "notFixedYet": false
+        }
+      ],
+      "references": [
+        {
+          "source": "SUSE CVE",
+          "refId": "CVE-2015-3644",
+          "refUrl": "https://www.suse.com/security/cve/CVE-2015-3644/"
+        }
+      ]
+    }
+  ]
+}

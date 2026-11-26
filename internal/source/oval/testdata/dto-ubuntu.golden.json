@@ -1,0 +1,40 @@
+{
+  "definitions": [
+    {
+      "definitionId": "oval:com.ubuntu.noble:def:200224390000000",
+      "title": "CVE-2002-2439 on Ubuntu 24.04 LTS (noble) - low",
+      "description": "operator new[] sometimes returns pointers to heap blocks which are too small.",
+      "advisory": {
+        "severity": "Low",
+        "cves": [
+          {
+            "cveId": "CVE-2002-2439",
+            "href": "https://www.cve.org/CVERecord?id=CVE-2002-2439"
+          }
+        ],
+        "bugzillas": [],
+        "affectedResolutions": [],
+        "affectedCpes": [],
+        "issued": "2019-10-23T00:00:00Z",
+        "updated": "2019-10-23T00:00:00Z"
+      },
+      "affectedPackages": [
+        {
+          "name": "gcc-mingw-w64",
+          "notFixedYet": true
+        }
+      ],
+      "references": [
+        {
+          "source": "CVE",
+          "refId": "CVE-2002-2439",
+          "refUrl": "https://www.cve.org/CVERecord?id=CVE-2002-2439"
+        },
+        {
+          "source": "Ref",
+          "refUrl": "https://ubuntu.com/security/CVE-2002-2439"
+        }
+      ]
+    }
+  ]
+}
