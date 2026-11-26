@@ -152,3 +152,60 @@ func TestByCve(t *testing.T) {
 		t.Errorf("unknown CVE = %v, %v; want an empty, non-nil list", none, err)
 	}
 }
+
+// Spec oval-source, "List OVAL advisories" (design D9): over fixture loads,
+// Alpine names no advisories; Amazon's upstream map repeats a CVE, which
+// the list holds once; Debian's come from our read and SUSE's from
+// upstream's, each sorted.
+func TestAdvisoriesPerFamily(t *testing.T) {
+	pg, ingestDSN := loadDB(t)
+	loadFixtures(t, ingestDSN)
+	mustLoadItem(t, ingestDSN, "alpine", "3.24", filesStep(alpineSamples(t).Files...))
+	s := serveStore(t, pg.ServeDSN)
+	ctx := context.Background()
+
+	alpine, err := s.Advisories(ctx, "alpine", "3.24")
+	if err != nil || len(alpine) != 0 {
+		t.Errorf("alpine/3.24 = %v, %v; want an empty list", alpine, err)
+	}
+
+	var raw map[string][]string
+	if _, err := s.query(ctx, "raw", func(d ovaldb.DB) (err error) {
+		raw, err = d.GetAdvisories(ovalconfig.Amazon, "2023")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	repeated := false
+	for _, cves := range raw {
+		repeated = repeated || len(slices.Compact(slices.Sorted(slices.Values(cves)))) < len(cves)
+	}
+	if !repeated {
+		t.Fatal("upstream's amazon/2023 advisories repeat no CVE; the fixture no longer shows the repeat")
+	}
+	amazon, err := s.Advisories(ctx, "amazon", "2023")
+	if err != nil || len(amazon) == 0 {
+		t.Fatalf("amazon/2023 = %v, %v", amazon, err)
+	}
+	for _, a := range amazon {
+		if len(slices.Compact(slices.Clone(a.CveIDs))) != len(a.CveIDs) {
+			t.Errorf("%s lists a CVE twice: %v", a.AdvisoryID, a.CveIDs)
+		}
+	}
+
+	debian, err := s.Advisories(ctx, "debian", "12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dsas []string
+	for _, a := range debian {
+		dsas = append(dsas, a.AdvisoryID)
+	}
+	if want := []string{"DSA-5527", "DSA-5936", "DSA-6182"}; !slices.Equal(dsas, want) {
+		t.Errorf("debian/12 advisories = %v, want %v", dsas, want)
+	}
+
+	if _, err := s.Advisories(ctx, "suse-enterprise-server", "15.7"); err != nil {
+		t.Errorf("suse-enterprise-server/15.7: %v", err)
+	}
+}

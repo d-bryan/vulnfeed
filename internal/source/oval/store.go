@@ -44,6 +44,8 @@ type Store struct {
 	mu   sync.Mutex
 	drv  ovaldb.DB
 	pool *pgxpool.Pool // the narrow Debian read, opened on first use
+
+	advisories *advisoryCache // the sorted lists listOvalAdvisories pages (lists.go)
 }
 
 // NewStore returns a store reading the oval schema through serveDSN, the
@@ -60,7 +62,9 @@ func NewStore(serveDSN string, cfg config.OVALSource, logger *slog.Logger) (*Sto
 }
 
 func newStore(dsn string, cfg config.OVALSource, logger *slog.Logger, open func(string) (ovaldb.DB, error)) *Store {
-	return &Store{dsn: dsn, cfg: cfg, logger: logger.With("source", Name), open: open}
+	s := &Store{dsn: dsn, cfg: cfg, logger: logger.With("source", Name), open: open}
+	s.advisories = newAdvisoryCache(s.logger)
+	return s
 }
 
 // openReadOnly builds the driver with goval's own newDB and opens it.
