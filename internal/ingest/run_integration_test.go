@@ -456,3 +456,39 @@ func TestRunStopsWhenSessionLost(t *testing.T) {
 		t.Errorf("loaded %v, want only a", got)
 	}
 }
+
+// Spec source-status, "Recorded errors name no database location":
+// scenario "Connection string in a failure" (CR-023; design D6, owner
+// decision O1). The stored error loses the host, port, database and role
+// of the ingest connection; the ERROR log line keeps the host.
+func TestRunRecordsNoLocation(t *testing.T) {
+	e := setup(t)
+	cfg, err := pgconn.ParseConfig(e.pg.IngestDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := db.SourceDSN(e.pg.IngestDSN, ingesttest.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := ingesttest.New("fake", ingesttest.Feeds("a"))
+	f.Fail("a", fmt.Errorf("Failed to open DB. dbtype: postgres, dbpath: %s, err: migration failed", src)) //nolint:staticcheck // upstream's capitalised text, copied
+	e.run(t, f, e.opts())
+
+	stored := e.records(t)["a"].LastError
+	port := fmt.Sprint(cfg.Port)
+	for _, gone := range []string{cfg.Host, ":" + port, cfg.User, "/" + cfg.Database} {
+		if strings.Contains(stored, gone) {
+			t.Errorf("stored error %q names %q", stored, gone)
+		}
+	}
+	if !strings.Contains(stored, "migration failed") {
+		t.Errorf("stored error %q lost the cause", stored)
+	}
+	if !slices.ContainsFunc(e.logLines(t), func(l map[string]any) bool {
+		msg, _ := l["error"].(string)
+		return l["level"] == "ERROR" && l["item"] == "a" && strings.Contains(msg, cfg.Host)
+	}) {
+		t.Errorf("the ERROR log line lost the host %q: %v", cfg.Host, e.logLines(t))
+	}
+}
