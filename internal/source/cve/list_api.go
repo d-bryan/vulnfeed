@@ -57,11 +57,11 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 			return nil, badCpe(in.Cpe)
 		}
 		if r == nil {
-			return nil, unavailable()
+			return nil, api.Unavailable(ErrUnavailable)
 		}
 		ids, err := r.ListIDs(ctx, in.Cpe)
 		if err != nil {
-			return nil, readError(ctx, logger, err)
+			return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CVE")
 		}
 		page, err := api.Paginate(ids, cveOrder, in.Cursor, in.Limit)
 		if err != nil {
@@ -84,11 +84,11 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 			return nil, badCpe(in.Cpe)
 		}
 		if r == nil {
-			return nil, unavailable()
+			return nil, api.Unavailable(ErrUnavailable)
 		}
 		ids, err := r.ListIDs(ctx, in.Cpe)
 		if err != nil {
-			return nil, readError(ctx, logger, err)
+			return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CVE")
 		}
 		page, err := api.Paginate(ids, cveOrder, in.Cursor, in.Limit)
 		if err != nil {
@@ -96,7 +96,7 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 		}
 		details, err := r.CpeDetails(ctx, in.Cpe, page.Items)
 		if err != nil {
-			return nil, readError(ctx, logger, err)
+			return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CVE")
 		}
 		return &listCvesByCpeOutput{Body: api.Page[CveDetail]{Items: details, NextCursor: page.NextCursor}}, nil
 	})
@@ -117,11 +117,11 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 			return nil, huma.Error404NotFound(in.Feed + " is not an advisory feed; use euvd, fortinet, paloalto or cisco")
 		}
 		if r == nil {
-			return nil, unavailable()
+			return nil, api.Unavailable(ErrUnavailable)
 		}
 		advs, err := r.ListAdvisories(ctx, in.Feed)
 		if err != nil {
-			return nil, readError(ctx, logger, err)
+			return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CVE")
 		}
 		page, err := api.Paginate(advs, advisoryOrder, in.Cursor, in.Limit)
 		if err != nil {

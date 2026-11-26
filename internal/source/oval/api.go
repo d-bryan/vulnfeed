@@ -91,7 +91,7 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: errs,
 		}, func(ctx context.Context, in *listOvalByPackageInput) (*listOvalByPackageOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			page, err := r.PackagePage(ctx, in.Family, in.Release, in.Name, in.Arch, in.Cursor, in.Limit)
 			if err != nil {
@@ -112,7 +112,7 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: errs,
 		}, func(ctx context.Context, in *listOvalByCveInput) (*listOvalDefinitionsOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			defs, err := r.ByCve(ctx, in.Family, in.Release, in.CveID, in.Arch)
 			if err != nil {
@@ -134,7 +134,7 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: errs,
 		}, func(ctx context.Context, in *listOvalAdvisoriesInput) (*listOvalAdvisoriesOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			list, err := r.Advisories(ctx, in.Family, in.Release)
 			if err != nil {
@@ -149,27 +149,12 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 	}
 }
 
-// unavailable is the 503 for an unreachable database. It names no host,
-// role or password.
-func unavailable() error {
-	return huma.Error503ServiceUnavailable(ErrUnavailable.Error())
-}
-
-// readError maps a read failure: an API error (a cursor this operation did
-// not return is a 422) as it is, a NotConfiguredError to 404 naming what is
-// configured, ErrUnavailable to 503, anything else to a 500 whose body hides
-// the cause, which is logged instead.
+// readError maps a read failure: a NotConfiguredError to 404 naming what is
+// configured, then the shared mapping (an API error as it is, ErrUnavailable
+// to 503, anything else to a logged 500; lift-shared-module-code design D2).
 func readError(ctx context.Context, logger *slog.Logger, err error) error {
-	var nc *NotConfiguredError
-	var se huma.StatusError
-	switch {
-	case errors.As(err, &se):
-		return err
-	case errors.As(err, &nc):
+	if nc, ok := errors.AsType[*NotConfiguredError](err); ok {
 		return huma.Error404NotFound(nc.Error())
-	case errors.Is(err, ErrUnavailable):
-		return unavailable()
 	}
-	logger.ErrorContext(ctx, "reading OVAL data failed", "error", err)
-	return huma.Error500InternalServerError("reading OVAL data failed")
+	return api.ReadError(ctx, logger, err, ErrUnavailable, "OVAL")
 }

@@ -42,7 +42,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 4. `api.ReadError` and `api.Unavailable` (design D2, O1)
 
-- [ ] 4.1 Lift the error helpers.
+- [x] 4.1 Lift the error helpers.
   - **Test first:** `internal/api` `TestReadError`. A `huma.StatusError` (a 422) is returned as is (O1); an error wrapping the given sentinel answers 503 with the sentinel's text; any other error is logged at ERROR with the label, and answers `500 "reading <label> data failed"`. `TestUnavailable` checks the 503 body.
   - **Code:**
     - switch `cve`, `cpe` and `msrc` to `api.ReadError`/`api.Unavailable` with their own `ErrUnavailable` and label;

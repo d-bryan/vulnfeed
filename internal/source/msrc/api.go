@@ -2,7 +2,6 @@ package msrc
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -58,11 +57,11 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		}, func(ctx context.Context, in *getMsrcVulnerabilityInput) (*getMsrcVulnerabilityOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			v, found, err := r.Vulnerability(ctx, in.CveID)
 			if err != nil {
-				return nil, readError(ctx, logger, err)
+				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "MSRC")
 			}
 			if !found {
 				return nil, huma.Error404NotFound("no MSRC vulnerability recorded for " + in.CveID)
@@ -81,11 +80,11 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		}, func(ctx context.Context, in *getKbSupersedenceInput) (*getKbSupersedenceOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			k, found, err := r.Supersedence(ctx, in.KbID)
 			if err != nil {
-				return nil, readError(ctx, logger, err)
+				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "MSRC")
 			}
 			if !found {
 				return nil, huma.Error404NotFound("no supersedence recorded for KB " + in.KbID)
@@ -93,20 +92,4 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			return &getKbSupersedenceOutput{Body: k}, nil
 		})
 	}
-}
-
-// unavailable is the 503 for an unreachable database. It names no host,
-// role or password (spec msrc-source, "MSRC endpoints need the database").
-func unavailable() error {
-	return huma.Error503ServiceUnavailable(ErrUnavailable.Error())
-}
-
-// readError maps a read failure: ErrUnavailable to 503, anything else to a
-// 500 whose body hides the cause, which is logged instead.
-func readError(ctx context.Context, logger *slog.Logger, err error) error {
-	if errors.Is(err, ErrUnavailable) {
-		return unavailable()
-	}
-	logger.ErrorContext(ctx, "reading MSRC data failed", "error", err)
-	return huma.Error500InternalServerError("reading MSRC data failed")
 }

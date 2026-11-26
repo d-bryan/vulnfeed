@@ -2,7 +2,6 @@ package cpe
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -71,11 +70,11 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		}, func(ctx context.Context, in *listCpeVendorProductsInput) (*listCpeVendorProductsOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			pairs, err := r.ListPairs(ctx)
 			if err != nil {
-				return nil, readError(ctx, logger, err)
+				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CPE")
 			}
 			page, err := api.Paginate(pairs, pairOrder, in.Cursor, in.Limit)
 			if err != nil {
@@ -96,11 +95,11 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		}, func(ctx context.Context, in *listCpesInput) (*listCpesOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			entries, err := r.ListEntries(ctx, in.Vendor, in.Product)
 			if err != nil {
-				return nil, readError(ctx, logger, err)
+				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CPE")
 			}
 			page, err := api.Paginate(entries, entryOrder, in.Cursor, in.Limit)
 			if err != nil {
@@ -121,29 +120,13 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		}, func(ctx context.Context, in *searchCpesInput) (*searchCpesOutput, error) {
 			if r == nil {
-				return nil, unavailable()
+				return nil, api.Unavailable(ErrUnavailable)
 			}
 			matches, err := r.Search(ctx, in.Title, in.Limit)
 			if err != nil {
-				return nil, readError(ctx, logger, err)
+				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CPE")
 			}
 			return &searchCpesOutput{Body: CpeSearchResult{Matches: matches}}, nil
 		})
 	}
-}
-
-// unavailable is the 503 for an unreachable database. It names no host,
-// role or password (spec cpe-source, "CPE operations need the database").
-func unavailable() error {
-	return huma.Error503ServiceUnavailable(ErrUnavailable.Error())
-}
-
-// readError maps a read failure: ErrUnavailable to 503, anything else to a
-// 500 whose body hides the cause, which is logged instead.
-func readError(ctx context.Context, logger *slog.Logger, err error) error {
-	if errors.Is(err, ErrUnavailable) {
-		return unavailable()
-	}
-	logger.ErrorContext(ctx, "reading CPE data failed", "error", err)
-	return huma.Error500InternalServerError("reading CPE data failed")
 }
