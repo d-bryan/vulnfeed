@@ -1161,6 +1161,221 @@ components:
         - references
         - certs
       type: object
+    OvalAdvisory:
+      additionalProperties: true
+      properties:
+        affectedCpes:
+          description: CPEs of the affected products.
+          items:
+            type: string
+          nullable: true
+          type: array
+        affectedRepository:
+          description: The repository the fix is in, for Amazon Linux's extras and livepatch, such as amzn2extra-nginx1.
+          type: string
+        affectedResolutions:
+          description: Red Hat's resolution states, such as Will not fix, with their components.
+          items:
+            $ref: "#/components/schemas/OvalResolution"
+          nullable: true
+          type: array
+        bugzillas:
+          description: Bug reports the advisory names.
+          items:
+            $ref: "#/components/schemas/OvalBugzilla"
+          nullable: true
+          type: array
+        cves:
+          description: The CVEs the advisory names. A feed may list one more than once.
+          items:
+            $ref: "#/components/schemas/OvalCve"
+          nullable: true
+          type: array
+        issued:
+          description: When the advisory was issued, in RFC 3339; absent when the feed gives no date.
+          format: date-time
+          type: string
+        severity:
+          description: Severity as the feed states it, such as Important or MODERATE.
+          type: string
+        updated:
+          description: When the advisory was last updated, in RFC 3339; absent when the feed gives no date.
+          format: date-time
+          type: string
+      required:
+        - cves
+        - bugzillas
+        - affectedResolutions
+        - affectedCpes
+      type: object
+    OvalAdvisoryCves:
+      additionalProperties: true
+      properties:
+        advisoryId:
+          description: The advisory's ID, such as DSA-6182, USN-8174-1 or RHSA-2022:1728.
+          type: string
+        cveIds:
+          description: The CVEs it fixes, each once, in numeric order (year, then number).
+          items:
+            type: string
+          nullable: true
+          type: array
+      required:
+        - advisoryId
+        - cveIds
+      type: object
+    OvalBugzilla:
+      additionalProperties: true
+      properties:
+        bugzillaId:
+          description: The bug's ID.
+          type: string
+        title:
+          description: The bug's title.
+          type: string
+        url:
+          description: The bug's page.
+          type: string
+      type: object
+    OvalCve:
+      additionalProperties: true
+      properties:
+        cveId:
+          description: The CVE ID.
+          type: string
+        cvss2:
+          description: CVSS v2 score and vector as the feed gives them.
+          type: string
+        cvss3:
+          description: CVSS v3 score and vector as the feed gives them.
+          type: string
+        cwe:
+          description: CWE ID as the feed gives it.
+          type: string
+        href:
+          description: A link for the CVE.
+          type: string
+        impact:
+          description: Impact as the feed gives it.
+          type: string
+        public:
+          description: When the CVE was made public, as the feed gives it.
+          type: string
+      required:
+        - cveId
+      type: object
+    OvalDebian:
+      additionalProperties: true
+      properties:
+        date:
+          description: The DSA's date, in RFC 3339; absent when the feed gives none.
+          format: date-time
+          type: string
+        dsa:
+          description: The Debian Security Advisory, such as DSA-6182.
+          type: string
+        moreInfo:
+          description: Debian's further information.
+          type: string
+      type: object
+    OvalDefinition:
+      additionalProperties: true
+      properties:
+        advisory:
+          $ref: "#/components/schemas/OvalAdvisory"
+          description: "The advisory: severity, CVEs, bugzillas, affected CPEs and dates."
+        affectedPackages:
+          description: The packages the definition affects. Version comparison is left to the client (OOS-001).
+          items:
+            $ref: "#/components/schemas/OvalPackage"
+          nullable: true
+          type: array
+        debian:
+          $ref: "#/components/schemas/OvalDebian"
+          description: Debian's DSA record; only Debian definitions have one.
+        definitionId:
+          description: The definition's ID in its feed, such as oval:org.debian:def:1234 or ALAS2023-2026-1710.
+          type: string
+        description:
+          description: The definition's description as published.
+          type: string
+        references:
+          description: The definition's references.
+          items:
+            $ref: "#/components/schemas/OvalReference"
+          nullable: true
+          type: array
+        title:
+          description: The definition's title.
+          type: string
+      required:
+        - definitionId
+        - advisory
+        - affectedPackages
+        - references
+      type: object
+    OvalDefinitions:
+      additionalProperties: true
+      properties:
+        definitions:
+          description: The matching definitions of the release, each once, ordered by definitionId in byte order.
+          items:
+            $ref: "#/components/schemas/OvalDefinition"
+          nullable: true
+          type: array
+      required:
+        - definitions
+      type: object
+    OvalPackage:
+      additionalProperties: true
+      properties:
+        arch:
+          description: The architecture, for Amazon Linux, Oracle Linux and Fedora.
+          type: string
+        modularityLabel:
+          description: The module stream, for Red Hat 8 and later.
+          type: string
+        name:
+          description: The package name.
+          type: string
+        notFixedYet:
+          description: True when no fix is released. For Ubuntu this includes packages Canonical says might be affected.
+          type: boolean
+        version:
+          description: "The version that fixes the definition: versions earlier than it are affected. Absent when no fix exists."
+          type: string
+      required:
+        - name
+        - notFixedYet
+      type: object
+    OvalReference:
+      additionalProperties: true
+      properties:
+        refId:
+          description: The ID at that source.
+          type: string
+        refUrl:
+          description: A link for the reference.
+          type: string
+        source:
+          description: The reference's source, such as CVE, RHSA or USN.
+          type: string
+      type: object
+    OvalResolution:
+      additionalProperties: true
+      properties:
+        components:
+          description: The packages in that state.
+          items:
+            type: string
+          nullable: true
+          type: array
+        state:
+          description: The resolution state, such as Affected or Will not fix.
+          type: string
+      required:
+        - components
+      type: object
     PageAdvisoryCves:
       additionalProperties: true
       properties:
@@ -1213,6 +1428,21 @@ components:
           description: Items on this page, in sort-key order.
           items:
             $ref: "#/components/schemas/CveDetail"
+          nullable: true
+          type: array
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageOvalAdvisoryCves:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/OvalAdvisoryCves"
           nullable: true
           type: array
         nextCursor:
@@ -2037,6 +2267,224 @@ paths:
       summary: Get a Microsoft vulnerability
       tags:
         - msrc
+  /v1/oval/{family}/{release}/advisories:
+    get:
+      description: Pages the release's advisories, such as DSA-6182, USN-8174-1 or RHSA-2022:1728, each with the CVEs it fixes, by advisoryId in byte order. alpine names no advisories and answers an empty page, as does a release not yet loaded. Follow nextCursor until it is absent to list them all.
+      operationId: listOvalAdvisories
+      parameters:
+        - description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+          in: path
+          name: family
+          required: true
+          schema:
+            description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+            example: debian
+            type: string
+        - description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+          in: path
+          name: release
+          required: true
+          schema:
+            description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+            example: "12"
+            type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageOvalAdvisoryCves"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List a release's OVAL advisories with their CVEs
+      tags:
+        - oval
+  /v1/oval/{family}/{release}/cves/{cveId}:
+    get:
+      description: Returns every definition of the release whose advisory names the CVE, each once, ordered by definitionId in byte order. Not paged. Before the release has loaded, definitions is empty.
+      operationId: listOvalByCve
+      parameters:
+        - description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+          in: path
+          name: family
+          required: true
+          schema:
+            description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+            example: debian
+            type: string
+        - description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+          in: path
+          name: release
+          required: true
+          schema:
+            description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+            example: "12"
+            type: string
+        - description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+          in: path
+          name: cveId
+          required: true
+          schema:
+            description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+            example: CVE-2024-6387
+            pattern: ^CVE-\d{4}-\d{4,}$
+            type: string
+        - description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+          explode: false
+          in: query
+          name: arch
+          schema:
+            description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+            example: x86_64
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OvalDefinitions"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List the OVAL definitions naming a CVE
+      tags:
+        - oval
+  /v1/oval/{family}/{release}/packages/{name}:
+    get:
+      description: Returns every definition of the release with an affected package named exactly name, each once, ordered by definitionId in byte order. Not paged. Before the release has loaded, definitions is empty. Version comparison is left to the client.
+      operationId: listOvalByPackage
+      parameters:
+        - description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+          in: path
+          name: family
+          required: true
+          schema:
+            description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+            example: debian
+            type: string
+        - description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+          in: path
+          name: release
+          required: true
+          schema:
+            description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+            example: "12"
+            type: string
+        - description: The package name, matched exactly.
+          in: path
+          name: name
+          required: true
+          schema:
+            description: The package name, matched exactly.
+            example: openssl
+            maxLength: 256
+            minLength: 1
+            type: string
+        - description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+          explode: false
+          in: query
+          name: arch
+          schema:
+            description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+            example: x86_64
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OvalDefinitions"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List the OVAL definitions affecting a package
+      tags:
+        - oval
   /v1/sources:
     get:
       description: Returns the status of every configured source, feed and release. States are derived when read; data is refreshed only by running ingest.
