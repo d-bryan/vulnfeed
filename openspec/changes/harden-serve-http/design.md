@@ -49,22 +49,20 @@ See `proposal.md` (Why; review CR-007, CR-017, CR-018, CR-024, CR-047, CR-048). 
 
 ### Owner decisions
 
-Already decided (2026-11-26, recorded in `proposal.md`): the OpenAPI change gets a minor `info.version` bump. That conflicts with an earlier owner decision, so it is raised again as O4.
+Raised here and decided by the owner on 2026-11-26, all as recommended. The proposal's earlier "minor bump" note conflicted with `add-service-foundation` D6, so it was raised again as O4; `proposal.md` now records the answers.
 
-Raised here. The delta specs are written with the recommended default for each; nothing is decided yet:
-
-- **O1. Shape of the Host check.** PENDING — recommended: **c**.
+- **O1. Shape of the Host check.** Decided: **c**.
   - a. A fixed list (`localhost`, `127.0.0.1`, `[::1]`, any port), applied only when the bound listener is loopback. This was the proposal's default. Under compose the listener is `0.0.0.0`, so the documented deployment stays open to DNS rebinding (Context, Host header).
   - b. One fixed rule on every listener: accept `localhost` and any IP literal, refuse every other name. DNS rebinding always needs an attacker-controlled name. A browser only sends an IP-literal `Host` when the page's own origin is that IP, so accepting literals is safe and keeps LAN access by IP working. A deliberately exposed `serve` reached by name (mDNS `box.local`, or a reverse proxy that does not rewrite `Host`) is refused with no override.
   - c. Rule b plus a new key, `server.allowed_hosts`: extra DNS names, default empty, comma-separated from the environment. It covers compose with no compose change, and gives a named deployment a way in. Cost: one key (the `service-config` delta, the 06 "Configuration" doc update), its validation, and a commented line in `deploy/config.yaml`.
   - d. Only `server.allowed_hosts`, with a derived default: the loopback names when the listener is loopback, and no check otherwise. Compose would then set the list itself (`deploy/compose.yaml`, a file `harden-deployment-config` also edits), and an operator who changes `VULNFEED_PUBLISH_ADDR` has two settings to keep in step.
   - Why c: it is the only option that protects the compose default without coupling two settings. Pre-v0.1.0, nobody depends on reaching `serve` by an unlisted name.
-- **O2. Outcome of a shutdown that does not finish cleanly.** PENDING — recommended: **a**.
+- **O2. Outcome of a shutdown that does not finish cleanly.** Decided: **a**.
   - a. An overrun and a second signal both log WARN, close the remaining connections (`srv.Close()`) and exit 0. This matches the `service-cli` scenario "Graceful shutdown" ("receives SIGTERM … exits with code 0"), and an orchestrator's stop reads as a stop.
   - b. Both exit 1, as a runtime failure (`Exit codes`: "1 on a runtime failure"), on the grounds that in-flight requests were cut. This keeps today's overrun code.
   - c. Overrun as in a. On the second signal, `serve` restores Go's default signal action (`stop()` right after the first signal, as CR-047 suggested). The process then dies by the signal: no further log, a shell status of 130 or 143, and neither 0 nor 1. That is outside the `Exit codes` requirement's codes.
   - The `service-cli` requirement says "finish in-flight requests and exit with code 0", which does not cover a shutdown where they don't finish. Hence this decision.
-- **O3. The fixed values.** PENDING — recommended: idle 120 s, write 60 s, header block 64 KiB; 2 searches at once, a 2 s wait for a slot, `Retry-After: 1`.
+- **O3. The fixed values.** Decided, as listed: idle 120 s, write 60 s, header block 64 KiB; 2 searches at once, a 2 s wait for a slot, `Retry-After: 1`.
   - **`IdleTimeout` 120 s:**
     - Go's `http.DefaultTransport` keeps idle connections for 90 s (`net/http/transport.go:55`). A server limit above the client's avoids the race where the server closes a connection the client is about to reuse.
     - Alternatives: 60 s, which is below Go clients' 90 s and draws occasional reset-on-reuse errors; 300 s, which holds idle descriptors longer.
@@ -80,15 +78,15 @@ Raised here. The delta specs are written with the recommended default for each; 
     - Alternatives: 1, which serialises and leaves an idle core while one request fetches its CPEs; `GOMAXPROCS/4`, which grows with the host.
   - **Slot wait 2 s:** about two maximal searches' time. Alternatives: no wait (fail fast, which turns small bursts into 503s); 5 s.
   - **`Retry-After` 1 s:** shorter than one maximal search.
-- **O4. `info.version`.** PENDING — recommended: **b**.
+- **O4. `info.version`.** Decided: **b**. The change is recorded as minor-class and `info.version` stays `0.1.0` until the v0.1.0 tag.
   - a. Bump to `0.2.0` now, as the proposal records ("Decided 2026-11-26: … a minor bump").
   - b. Record the change as minor-class and leave `0.1.0`, under `add-service-foundation` D6, an owner decision of 2026-11-24: "`0.1.0`, unchanged until the v0.1.0 tag … Bump rules (minor for additive, major for breaking) apply from the tag on". 06 "Huma settings" repeats it ("It is `0.1.0` until the v0.1.0 tag"), and so do `internal/api/api.go:21-24`.
   - Option a would ship the v0.1.0 tag with `info.version: 0.2.0`, unless D6 is revised too. `fix-api-data-edge-cases` meets the same question (it recommends a patch bump).
   - The proposal's answer most likely settled "minor, not major" (whether `maxLength` is breaking), not whether D6 still holds. If a is chosen, the tasks add the bump with the regenerated `api/` and its doc updates.
-- **O5. Which body errors `getCvesBatch` declares.** PENDING — recommended: **b**.
+- **O5. Which body errors `getCvesBatch` declares.** Decided: **b** (400, 408, 413 and 415).
   - a. 400 and 413, as the proposal and CR-048 say.
   - b. Also 415 and 408, which Huma answers for the same operation by the same mechanism (Context, Request bodies). CR-048's reasoning ("declare what Huma already answers") applies to them unchanged. Adding them later would mean a second regeneration and a second contract change.
-  - b widens the proposal's scope, which is why it is raised. The `api-contract` delta is written for a; choosing b adds 408 and 415 to its "Declared responses" scenario.
+  - b widens the proposal's scope, which is why it was raised. The `api-contract` delta and `proposal.md` now list all four.
 
 ### D1. Server limits are `http.Server` fields, fixed constants in `serve.go`
 
@@ -109,7 +107,7 @@ Raised here. The delta specs are written with the recommended default for each; 
 
 ### D3. The Host check is middleware in `internal/api`, wired in `newServeHandler`
 
-`api.CheckHost(next http.Handler, allowed []string) http.Handler` (new file `internal/api/host.go`) runs before `problemFallback`. Under O1 c:
+`api.CheckHost(next http.Handler, allowed []string) http.Handler` (new file `internal/api/host.go`) runs before `problemFallback` (O1 c):
 
 - It splits the port off `r.Host` (`net.SplitHostPort`, or the value as-is when there is no port) and strips IPv6 brackets.
 - It accepts the value when it is `localhost` (ASCII case-insensitive), when it parses as an IP literal (`netip.ParseAddr`, which also takes zoned IPv6), or when it equals an `allowed` entry case-insensitively.
@@ -120,7 +118,7 @@ Choices settled by the design or by convention:
 
 - **421, not 403:** RFC 9110 §15.5.20 defines 421 for a request the server "is unable or unwilling to produce an authoritative response for the target URI", which is exactly a `Host` the server does not serve. 403 says the resource exists and access is denied.
 - **Not declared per operation:** the check runs before routing, like `problemFallback`'s 404 and 405, which are not declared either. A client with a valid host never sees it. Declaring 421 on all 16 operations would change the contract for a transport-level refusal. `spec` does not wrap the handler, so the spec files never depend on the setting (`service-config` "Spec ignores configuration").
-- **Wired in `newServeHandler`:** wrapping there, around `a.Handler()`, means the serve integration tests exercise the check. Under O1 a, it would move into `serve()`, which knows the bound listener.
+- **Wired in `newServeHandler`:** wrapping there, around `a.Handler()`, means the serve integration tests exercise the check.
 - **Where it applies:** to every path, including `/healthz`, `/readyz` and the OpenAPI documents. Compose has no healthcheck on `vulnfeed`, and `deploy/e2e.sh` calls `http://127.0.0.1:<port>`, which passes.
 - **ADR-008:** this adds a mitigation and changes no bind default. Its "one route registration function" for future auth is untouched.
 
@@ -163,12 +161,12 @@ A local Jaro must return exactly go-edlib's `float32` for every pair, or tie ord
 
 ### D7. `getCvesBatch` declares the body errors
 
-`Errors` becomes `400, 413, 422, 503` (O5 a; with 408 and 415 under O5 b). Huma renders each with the shared `ErrorModel`, and `api/` is regenerated with `go run ./cmd/vulnfeed spec`. No other operation takes a body.
+`Errors` becomes `400, 408, 413, 415, 422, 503` (O5 b). Huma renders each with the shared `ErrorModel`, and `api/` is regenerated with `go run ./cmd/vulnfeed spec`. No other operation takes a body.
 
 ### ADR and invariant check
 
 - **ADR-008:** the bind defaults are unchanged. The Host check adds a mitigation to the loopback default and covers compose's in-container `0.0.0.0` (O1 c). It does not supersede the ADR. Its "one route registration function" stays.
-- **ADR-004:** both spec files are regenerated by `spec`, never edited. The changes are additive: `maxLength` on two parameters, and two (or four, O5) declared responses. TEST-006's breaking-change differ may flag the request-side `maxLength`. No stored value is longer than 255, so no valid request changes its answer.
+- **ADR-004:** both spec files are regenerated by `spec`, never edited. The changes are additive: `maxLength` on two parameters, and four declared responses (O5). TEST-006's breaking-change differ may flag the request-side `maxLength`. No stored value is longer than 255, so no valid request changes its answer.
 - **ADR-005:** an unknown or impossible pair still answers an empty page with no `nextCursor`.
 - **ADR-001, ADR-003, the read-only role:** no upstream function or GORM type is added or moved. go-edlib is not a vulsio upstream. `serve` reads less: the D4 short-circuit skips a read. Upstream functions called are unchanged (`edlib.StringsSimilarity` at go-edlib v1.7.0).
 - **Module boundaries:** `internal/api/host.go` imports no module. The gate and the input checks stay in the `cpe` and `cve` modules.
@@ -190,7 +188,7 @@ A local Jaro must return exactly go-edlib's `float32` for every pair, or tie ord
 
   → This change stays out of `store.go` and `internal/cache`, and each edit is small and local. Whichever change lands second rebases.
 - **[A cancelled search logs at ERROR until CR-033 lands]** → Acceptable for the interval. `bound-serve-database-access` fixes `ReadError` once for every module.
-- **[A deliberately exposed `serve` reached by a DNS name starts answering 421]** (O1 b, c) → The 421 detail names `server.allowed_hosts`, the deploy README and 06 say so, and nothing has been released yet.
+- **[A deliberately exposed `serve` reached by a DNS name starts answering 421]** (O1 c) → The 421 detail names `server.allowed_hosts`, the deploy README and 06 say so, and nothing has been released yet.
 - **[`WriteTimeout` cuts a very slow reader of a large OVAL page]** → 60 s at 1.88 MB needs 32 KB/s. Paging already bounds every response.
 - **[The search gate makes a third concurrent search wait up to 2 s, or answer 503]** → `Retry-After` tells SDK clients when to retry, and the 503 is already in the contract.
 - **[TEST-006 may report `maxLength` as breaking]** → Recorded here and in the archive summary as intended. No valid value is refused.
@@ -201,6 +199,7 @@ None beyond deploying the binary. Rollback is reverting the change's commits and
 
 ## Open Questions
 
+- **Owner decisions:** O1 to O5 were answered on 2026-11-26.
 - **Q IDs touched:** Q-010 (answered) is the evidence that `WriteTimeout` is safe now. No open Q is touched.
 - **New, deferrable:** OVAL `{name}`/`arch` and CVE `cpe` may also turn NUL or invalid UTF-8 into a 500. They are outside CR-017's scope, unchecked here, and a candidate for `fix-api-data-edge-cases` or a follow-up. Owner's call; this change does not touch them.
 
@@ -208,10 +207,10 @@ Doc updates this change implies, for `sync-docs-harden-serve-http` (never edited
 - **`06-ARCHITECTURE.md`:**
   - **Trust boundaries, item 2:** the Host check and its rule (O1).
   - **"API surface", CPE operations:** `listCpes` values are at most 255 characters, and NUL or invalid UTF-8 gives an empty page; `searchCpes` runs at most 2 at a time, and a busy search is 503 with `Retry-After`.
-  - **"API surface", CVE operations:** `getCvesBatch` declares 400 and 413 (and 408/415 under O5 b).
-  - **"Huma settings":** the `info.version` line, under O4 a.
+  - **"API surface", CVE operations:** `getCvesBatch` declares 400, 408, 413 and 415.
+  - **"Huma settings":** none; `info.version` stays `0.1.0` (O4 b).
   - **"Configuration":** `server.allowed_hosts` (O1 c).
   - **"Consistency, recovery, security and observability", Security:** the server limits, the Host check and the shutdown behaviour.
 - **ADR-008:** the mitigation recorded in Consequences.
-- **`02-REQUIREMENTS.md`:** FR-006's acceptance text (the 255 limit, the busy 503) and FR-002's (400 and 413).
+- **`02-REQUIREMENTS.md`:** FR-006's acceptance text (the 255 limit, the busy 503) and FR-002's (400, 408, 413 and 415).
 - **`09-VALIDATION-PLAN.md`:** TEST-005 and TEST-006 rows, noting the intended additive contract change.

@@ -32,11 +32,11 @@
 - **THEN** no operation declares a 421 response, and both spec files are the same whatever `server.allowed_hosts` holds
 
 ### Requirement: Body-reading operations declare the framework's body errors
-An operation that takes a request body SHALL declare, besides its own error responses, 400 for a body that is not valid JSON and 413 for a body above the framework's 1 MiB limit, both as problem+json. Today that is `getCvesBatch` (`POST /v1/cves/batch`). This is new behaviour. (FR-002, NFR-001)
+An operation that takes a request body SHALL declare, besides its own error responses, 400 for a body that is not valid JSON or is missing, 408 for a body not received within the framework's 5-second read limit, 413 for a body above its 1 MiB limit and 415 for a `Content-Type` it cannot decode, all as problem+json. Today that is `getCvesBatch` (`POST /v1/cves/batch`). This is new behaviour. (FR-002, NFR-001)
 
 #### Scenario: Declared responses
 - **WHEN** the spec is generated
-- **THEN** `getCvesBatch` declares 400, 413, 422, 500 and 503, each referencing the shared problem schema, in both spec files (TEST-005)
+- **THEN** `getCvesBatch` declares 400, 408, 413, 415, 422, 500 and 503, each referencing the shared problem schema, in both spec files (TEST-005)
 
 #### Scenario: Malformed JSON
 - **WHEN** a client posts `{"cveIds": [` to `POST /v1/cves/batch`
@@ -45,3 +45,11 @@ An operation that takes a request body SHALL declare, besides its own error resp
 #### Scenario: Body too large
 - **WHEN** a client posts a body larger than 1 MiB to `POST /v1/cves/batch`
 - **THEN** the response is 413 problem+json
+
+#### Scenario: Unsupported content type
+- **WHEN** a client posts a body with `Content-Type: text/plain` to `POST /v1/cves/batch`
+- **THEN** the response is 415 problem+json
+
+#### Scenario: Body sent too slowly
+- **WHEN** a client sends the headers of `POST /v1/cves/batch` and does not finish the body within 5 seconds
+- **THEN** the response is 408 problem+json
