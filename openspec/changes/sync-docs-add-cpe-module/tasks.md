@@ -70,7 +70,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
   - OVAL with S3 and the MSRC module are next.
 
   Check: the note is present.
-- [ ] 4.2 `09-VALIDATION-PLAN.md`:
+- [x] 4.2 `09-VALIDATION-PLAN.md`:
   - the intro adds `add-cpe-module`'s runs: `make test-integration`, `make e2e` (22 checks), and the measurement;
   - the CPE results: TEST-004 (`TestServeReadsReadOnly`), TEST-008 (CPE goldens, `TestFieldCoverage`), TEST-011 (`TestIngestCpeFeedFailsExit3`), TEST-012 (`TestServeCpeOperations` walks), TEST-014 (`TestServeCpeDisabledFeedWithOldRows`, `TestSpecIgnoresCpeConfig`), TEST-017 (the CPE part and the settings file), TEST-019 (the D2 figures), TEST-021 (pass for `cpe`);
   - "Claims that are not verified": drop CPE from the full-ingest line and go-cpe from the delete-then-insert line.
