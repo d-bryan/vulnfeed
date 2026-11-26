@@ -27,7 +27,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
 
 ## 2. ADRs (design D2)
 
-- [ ] 2.1 ADR-005:
+- [x] 2.1 ADR-005:
   - the cache bullet's "Built as `internal/source/cve/lists.go`" names `internal/cache.Lists`, configured by the `cve` module;
   - the CPE module bullet names the same shared type, configured by `cpe`;
   - both are marked "amended 2026-11-26, `lift-shared-module-code` D4".
