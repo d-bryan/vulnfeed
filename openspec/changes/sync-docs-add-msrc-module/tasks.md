@@ -134,7 +134,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
   - **Q-008:** add the note from design Open Questions. `/v1/sources` records `msrc`'s loaded data commit, so a frozen upstream shows as an unchanged commit while the item stays `ok`. The question stays open.
 
   Check: `grep -n "sources.msrc.stale_after\|unchanged commit" 10-OPEN-QUESTIONS.md`.
-- [ ] 4.4 `README.md`: the status line says phase 3's gate is met. The MSRC module (`add-msrc-module`: `getMsrcVulnerability`, `getKbSupersedence`, `ingest msrc` at `sources.msrc.ref`) is built and archived, and OVAL with spike S3 (phase 2) is next. That replaces "and the MSRC module (phase 3) are next". The date stays 2026-11-26 or moves to the edit date.
+- [x] 4.4 `README.md`: the status line says phase 3's gate is met. The MSRC module (`add-msrc-module`: `getMsrcVulnerability`, `getKbSupersedence`, `ingest msrc` at `sources.msrc.ref`) is built and archived, and OVAL with spike S3 (phase 2) is next. That replaces "and the MSRC module (phase 3) are next". The date stays 2026-11-26 or moves to the edit date.
 
   Check: `grep -n "phase 3" README.md`.
 
