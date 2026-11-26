@@ -96,6 +96,23 @@ func TestSelectDisabledOnly(t *testing.T) {
 	}
 }
 
+// Spec ingest-runs, "A source with no configured item has nothing to
+// ingest": with no flag a source without items selects nothing and is no
+// error; a flag stays a usage error that says the source has no item
+// (harden-ingest-runs design D1).
+func TestSelectNoItems(t *testing.T) {
+	empty := stubSource{name: "oval", schema: "oval"}
+	got, err := Select(empty, Selection{})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("Select = %q, %v; want nothing and no error", labels(got), err)
+	}
+	_, err = Select(empty, Selection{Family: "debian"})
+	var se *SelectionError
+	if !errors.As(err, &se) || !strings.Contains(err.Error(), "has no configured item") {
+		t.Fatalf("err = %v, want a SelectionError saying source oval has no configured item", err)
+	}
+}
+
 // Design D8: "all" is reserved, and source names and schemas are checked
 // once when the sources are wired.
 func TestSourceNameAllReserved(t *testing.T) {
