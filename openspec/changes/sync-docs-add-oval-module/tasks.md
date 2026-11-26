@@ -121,7 +121,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 
 ## 5. Requirements and quality (design D4, D6, D7)
 
-- [ ] 5.1 `02-REQUIREMENTS.md`:
+- [x] 5.1 `02-REQUIREMENTS.md`:
   - **FR-007 acceptance:** packages paged 25 by `definitionId`; CVE lookups unpaged as `OvalDefinitions`; unknown family or unconfigured release 404; SUSE service packs (O1); `arch` for amazon, oracle and fedora; 422 inputs; empty before the first load; 503. The status column stays Draft (D6).
   - **FR-008 acceptance:** items `OvalAdvisoryCves`, `advisoryId` byte order, Alpine an empty page, empty before the first load, 503.
   - **NFR-003 OVAL:** 6 min 29 s for 18 releases; 3,771 MB `oval` schema; 6.72 GiB sampled peak during SLES 15; `serve` advisory lists 111.4 MB.
