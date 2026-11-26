@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-integratio
 
 ## 1. `09-VALIDATION-PLAN.md`
 
-- [ ] 1.1 In the intro paragraph, replace the sentence that begins "A full `make test-integration` stops at `internal/source/msrc`", together with the "Nothing else here has been run yet." that follows it, as design D1 says. Name:
+- [x] 1.1 In the intro paragraph, replace the sentence that begins "A full `make test-integration` stops at `internal/source/msrc`", together with the "Nothing else here has been run yet." that follows it, as design D1 says. Name:
   - `fix-integration-test-budget` (2026-11-26; review CR-011, CR-028);
   - the explicit `-timeout 15m`;
   - the 55 s pass;
