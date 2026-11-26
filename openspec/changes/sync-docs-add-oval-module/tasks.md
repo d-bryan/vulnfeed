@@ -85,7 +85,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
     - the `batch-size` sentence gains "OVAL measured at 25: 6 min 29 s" (D4).
 
   Check: `grep -n "arrive with their modules\|will show \`stale\`\|data unverified\|12 unverified" 06-ARCHITECTURE.md` finds nothing; `grep -n "OPENSUSE_LEAP\|ported converter\|15.7\|6 min 29 s" 06-ARCHITECTURE.md` finds the new text.
-- [ ] 3.4 Narrow reads, stores, local deployment, consistency and security:
+- [x] 3.4 Narrow reads, stores, local deployment, consistency and security:
   - **"Narrow reads":** an `oval` paragraph (D8):
     - the Debian advisory read (`debian_advisories.go`, because upstream's `dsa != ""` fails on PostgreSQL; `TestDebianAdvisoriesMatchUpstream`, `TestOvalTableNames`; O4);
     - the paged package reads (`pages.go`: matching IDs by `SELECT DISTINCT`, then one page through GORM with goval's preloads; `TestPackagePagesMatchUpstream`; the release rules and `filterByRedHatMajor` port held by `TestReleaseRulesMatchUpstream`; O9);
