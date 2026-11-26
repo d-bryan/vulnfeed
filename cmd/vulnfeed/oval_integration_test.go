@@ -37,6 +37,8 @@ func withOvalSteps(t *testing.T, keep []string, steps map[string]oval.FetchStep)
 				o.Debian = cfg.Sources.OVAL.Debian
 			case "alpine":
 				o.Alpine = cfg.Sources.OVAL.Alpine
+			case "ubuntu":
+				o.Ubuntu = cfg.Sources.OVAL.Ubuntu
 			default:
 				t.Fatalf("withOvalSteps does not know family %s", f)
 			}

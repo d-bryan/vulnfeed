@@ -210,6 +210,37 @@ func TestSpecIgnoresMsrcConfig(t *testing.T) {
 	}
 }
 
+// Spec oval-source, "Only configured releases are served": scenario
+// "Contract does not depend on configuration" (TEST-014, OVAL case). Other
+// sources.oval release lists change neither spec file, and both carry the
+// OVAL operations.
+func TestSpecIgnoresOvalConfig(t *testing.T) {
+	plain := t.TempDir()
+	if code, _, stderr := runCLI(t, "spec", "--out", plain); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	cfgFile := filepath.Join(t.TempDir(), "vulnfeed.yaml")
+	if err := os.WriteFile(cfgFile, []byte("sources:\n  oval:\n    debian: [\"11\"]\n    fedora: []\n    suse:\n      opensuse-leap: []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VULNFEED_SOURCES_OVAL_UBUNTU", "20.04")
+	configured := t.TempDir()
+	if code, _, stderr := runCLI(t, "--config", cfgFile, "spec", "--out", configured); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	for _, f := range specFiles {
+		got := readFile(t, filepath.Join(configured, f))
+		if !bytes.Equal(readFile(t, filepath.Join(plain, f)), got) {
+			t.Errorf("%s differs when sources.oval changes", f)
+		}
+		for _, op := range []string{"listOvalByPackage", "listOvalByCve", "listOvalAdvisories"} {
+			if !bytes.Contains(got, []byte(op)) {
+				t.Errorf("%s has no %s operation", f, op)
+			}
+		}
+	}
+}
+
 // Spec api-contract, "Served spec equals the committed spec".
 func TestServedSpecEqualsWritten(t *testing.T) {
 	out := t.TempDir()

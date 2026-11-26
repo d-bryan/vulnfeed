@@ -159,7 +159,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
   - an empty `definitions` list and an empty page before a load.
 
   Add `api.go` (`Register`). Verify the tests pass.
-- [ ] 11.2 Integration tests first in `cmd/vulnfeed`:
+- [x] 11.2 Integration tests first in `cmd/vulnfeed`:
   - `TestServeOvalOperations`: after fixture loads, all three operations answer 200, and a cursor walk of `listOvalAdvisories` at `limit=1` and at the default returns each item once (TEST-012, OVAL case);
   - `TestServeOvalRemovedRelease` (scenario "Release removed from configuration");
   - `TestSpecIgnoresOvalConfig` (TEST-014, OVAL case).
