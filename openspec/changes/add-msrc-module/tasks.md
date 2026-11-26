@@ -139,7 +139,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 11. Final checks
 
-- [ ] 11.1 Run, in order, each on its own:
+- [x] 11.1 Run, in order, each on its own:
   - `go tool -modfile=tools/go.mod golangci-lint run`;
   - `go test ./...`;
   - `go test -tags integration ./...` (Podman);
