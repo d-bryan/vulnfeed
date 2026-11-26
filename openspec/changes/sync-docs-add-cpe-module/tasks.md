@@ -62,7 +62,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
 
 ## 4. Roadmap, validation, questions, index (design D2, D3)
 
-- [ ] 4.1 `08-IMPLEMENTATION-ROADMAP.md`: an "Update 2026-11-26, `add-cpe-module`" note after the `speed-up-cpe-matching` one:
+- [x] 4.1 `08-IMPLEMENTATION-ROADMAP.md`: an "Update 2026-11-26, `add-cpe-module`" note after the `speed-up-cpe-matching` one:
   - phase 2's CPE half is built: CPE ingest and FR-006;
   - Q-009 is answered (the settings file);
   - TEST-019 for CPE is measured, with O6 and O7;

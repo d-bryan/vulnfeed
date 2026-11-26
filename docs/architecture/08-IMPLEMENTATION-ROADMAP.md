@@ -48,4 +48,10 @@ Update 2026-11-25, `speed-up-cpe-matching`:
 - **Fixed on the way:** CPE lists no longer include advisory IDs that upstream stores in place of CVE IDs. Before the fix, a walk of `pan-os` stopped with 422 (FR-004).
 - **No gate moves.** Phase 1 is complete; phases 2 and 3 are next.
 
+Update 2026-11-26, `add-cpe-module`:
+- **Phase 2's CPE half is built.** CPE ingest for `nvd`, `vuls` and `jvn` (off by default) and FR-006 (`listCpeVendorProducts`, `listCpes`, `searchCpes`), with the read-only linknamed driver and the `cpe` module's own reads of `categorized_cpes` (ADR-005, amended). The load also checks that each insert committed, since go-cpe ignores the result (`add-cpe-module` D3).
+- **Q-009 is answered.** Compose mounts one settings file into `serve` and `ingest` (`deploy/config.yaml`, `VULNFEED_CONFIG_FILE`), so later modules need no compose edit.
+- **TEST-019 for CPE is measured:** 392 s, 913 MB and a 4.79 GiB peak. Two gates failed on 2,093,696 titles, and the owner answered them: a 512 MB budget for the CPE caches (O6) and a 128-character search `title` (O7) (`add-cpe-module` `measurements.md`).
+- **No gate moves.** Phase 2's gate items are OVAL's: every configured release loads or shows `unavailable`, and the missing-URL test. OVAL with spike S3 is next in phase 2. The MSRC module (phase 3) is planned as `add-msrc-module` and builds on the settings file.
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
