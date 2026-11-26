@@ -238,11 +238,18 @@ GRANT SELECT ON ALL TABLES IN SCHEMA cve TO vulnfeed_serve;  -- the default priv
 CREATE TABLE IF NOT EXISTS meta.source_status (...);   -- one row per (source, feed, release)
 ```
 
-The status schema is `meta` (ADR-002). Its table keeps, per item, the last attempt and last success times, the last error and the upstream version; `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` reads it, never stored.
+The status schema is `meta` (ADR-002). Its table keeps, per item, the last attempt and last success times, the last error and the upstream version: for `msrc`, the data commit it loaded, kept when a load fails because the old data is still what is served; for the other sources, the upstream library version (`add-msrc-module` D7, O6). `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` reads it, never stored.
 
 - Every schema and table `ingest` creates later is readable by `serve` with no further admin step.
 - Two layers stop `serve` from writing: `default_transaction_read_only` and the missing privileges.
 - A missing schema makes upstream migrations fail with SQLSTATE 3F000. A table in `public` before `cve` or `cpe` has migrated makes their `NewDB` refuse with a misleading "SchemaVersion is incompatible" error, so the service keeps nothing in `public`.
+
+**MSRC migrations** (`add-msrc-module` D4, D5). The `msrc` module has no upstream driver and owns its tables. `Load` applies its migrations first, in one transaction, as the ingest role, on the `search_path=msrc` DSN, so the tables land in `msrc` only.
+- `schema_migrations` records each version applied.
+- Version 1 creates `vulnerabilities (cve_id, record jsonb)`, `kb_supersedence (kb_id, superseded_by text[])` and `load_meta`, which holds the commit loaded.
+- `Prepare` runs before `Load`, so the default privileges above give `serve` `SELECT` on them.
+- A database at a newer version than the binary knows fails the load, naming both versions.
+- `serve` never migrates. Before the first `ingest msrc`, the missing tables read as an empty source.
 
 **Upstream globals, set once at `ingest` startup and never in `serve`.** These are the viper keys library code reads at the pinned tags, plus each upstream's revision. `internal/ingest/upstream.go` is the only file that sets the viper keys (forbidigo bans package-level viper calls everywhere else). Each source module sets its own upstream's revision through `ingest.Source.ApplyUpstreamSettings()`:
 
@@ -309,15 +316,16 @@ All three passwords are required; compose refuses to start without them (`deploy
   - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_ATTR_NOSYSTEM`, so git ignores system and global configuration;
   - `GIT_CONFIG_COUNT`/`KEY`/`VALUE`, which force `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the unpacked repository's own config (see "Security").
 
-`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 22 checks in all:
+`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 30 checks in all:
 - the image checks above, and loopback publishing;
 - ingesting the Palo Alto feed from GHCR and reading it back through `getCve` and `getCvesBatch`;
 - ingesting the CPE `vuls` feed (one JSON file from GitHub) and reading it back through `listCpeVendorProducts`, `listCpes` and `searchCpes` (`add-cpe-module` D14);
+- ingesting `msrc` from live GitHub data. `/v1/sources` then shows `msrc` `ok` with a 40-character commit. `getMsrcVulnerability` and `getKbSupersedence` answer 200 for IDs taken from the loaded rows, and 404 for well-formed unknown IDs (`add-msrc-module` D14);
 - the settings file: with its own file, `/v1/sources` shows `serve` honours it, `ingest cve --feed cisco` exiting 2 shows `ingest` does, and `/healthz` on the published port shows the environment's listen address wins.
 
 ## Consistency, recovery, security and observability
 
-- **Consistency:** per-feed replacement inside upstream transactions. The read caches are invalidated by `fetch_meta` changes.
+- **Consistency:** per-feed replacement inside upstream transactions. The read caches are invalidated by `fetch_meta` changes. MSRC replaces both of its tables in one transaction of its own: `DELETE`, then `COPY` from the streaming decoders, which check each record as it streams. A reader sees the old rows until the commit (`TestLoadReadsDuringLoad`), and a failed check rolls everything back. A load whose resolved commit is already loaded changes nothing (`add-msrc-module` D6, O8).
 - **Recovery:** data is re-derivable from upstream, so recovery is a re-ingest. No backup is needed for the MVP; the user can `pg_dump` if they want one.
 - **Security:**
   - Loopback bind by default (configurable, ADR-008) and a read-only `serve` role (recipe under "Database setup").
@@ -326,7 +334,7 @@ All three passwords are required; compose refuses to start without them (`deploy
   - Licences are bundled.
   - The upstream fetchers run `git restore` on a `.git` directory unpacked from a GHCR artifact fetched by tag, never by digest. A tampered artifact could ship a `.git/config` that makes git run a command. The ingest image ignores system and global git configuration and forces `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the repository's own config ("Local deployment"); an e2e check proves the override. **Accepted residual risk:** a filter driver whose name the artifact chooses cannot be disabled from the environment. It would run in the one-shot ingest container, as non-root, with the ingest role's credentials. The owner accepted this on 2026-11-25, and it is carried into phase 4's `review-security-pass` (`add-cve-module` D15, security note).
   - Only the ingest image carries `git` and a shell; the network-facing `serve` image has neither.
-- **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`. The upstreams log through log15's root logger, which every subcommand routes into the same JSON log: each line carries `logger: upstream`, the upstream key `err` becomes `error`, and log15 levels map onto the JSON log's levels (`add-ingest-framework` D6).
+- **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`. A source's single unnamed item, such as `msrc`'s, is logged under the source's name. The upstreams log through log15's root logger, which every subcommand routes into the same JSON log: each line carries `logger: upstream`, the upstream key `err` becomes `error`, and log15 levels map onto the JSON log's levels (`add-ingest-framework` D6).
 
 ## Links to diagram sources and ADRs
 

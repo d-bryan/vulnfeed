@@ -55,7 +55,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
     It replaces `ref: <pinned windows-vuln-feed commit>`.
 
   Check: `grep -n "MSRC operations\|5 to 8 digits\|ref: main" 06-ARCHITECTURE.md`; `grep -n "paginates in SQL\|pinned windows-vuln-feed commit" 06-ARCHITECTURE.md` finds nothing.
-- [ ] 2.3 `06-ARCHITECTURE.md`, database, deployment, consistency and observability:
+- [x] 2.3 `06-ARCHITECTURE.md`, database, deployment, consistency and observability:
   - **"Database setup":**
     - one paragraph: the `msrc` module's own migrations (`schema_migrations`, then version 1: `vulnerabilities`, `kb_supersedence`, `load_meta`) run in `Load`, as the ingest role, on the `search_path=msrc` DSN, after `Prepare`, so the default privileges give `serve` `SELECT`; a newer database version fails the load (D5);
     - the status table's version column: "the upstream version" becomes "the upstream version: the data commit for `msrc`, kept when a load fails; the library version for the others" (D7, O6).
