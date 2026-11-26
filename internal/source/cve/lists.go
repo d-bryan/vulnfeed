@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"golang.org/x/sync/singleflight"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // cpeListsMax bounds the per-CPE ID lists kept at once; the least recently
@@ -132,9 +134,9 @@ func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
 	}
 	meta, err := drv.GetFetchMeta()
 	switch {
-	case isUndefinedTable(err):
+	case db.IsUndefinedTable(err):
 		return time.Time{}, false, nil
-	case isUnreachable(err):
+	case db.IsUnreachable(err):
 		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
 		return time.Time{}, false, ErrUnavailable
 	case err != nil:

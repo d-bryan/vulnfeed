@@ -11,6 +11,8 @@ import (
 	"github.com/knqyf263/go-cpe/naming"
 	"github.com/vulsio/go-cve-dictionary/models"
 	gormschema "gorm.io/gorm/schema"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // cpeRowKind is how upstream's CPE filter treats a feed's CPE rows at
@@ -147,7 +149,7 @@ func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowK
 				return nil
 			})
 		}
-		if isUndefinedTable(err) {
+		if db.IsUndefinedTable(err) {
 			return nil
 		}
 		if err != nil {

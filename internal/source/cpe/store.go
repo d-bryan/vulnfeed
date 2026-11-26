@@ -2,16 +2,11 @@ package cpe
 
 import (
 	"context"
-	"database/sql/driver"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"net"
-	"strings"
 	"sync"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 
@@ -145,48 +140,12 @@ func (s *Store) enabledTypes() []string {
 // the API logs but does not show. what names what was read, such as
 // "vendor/product pairs".
 func (s *Store) readFailure(ctx context.Context, what string, err error) error {
-	if isUnreachable(err) {
+	if db.IsUnreachable(err) {
 		// pgx's messages name host and user, never a password.
 		s.logger.ErrorContext(ctx, "the cpe database cannot be reached; CPE requests answer 503", "error", err)
 		return ErrUnavailable
 	}
 	return fmt.Errorf("read the %s: %w", what, err)
-}
-
-// undefinedTable is PostgreSQL's SQLSTATE for a missing relation.
-const undefinedTable = "42P01"
-
-// isUndefinedTable reports whether err comes from a missing table. Upstream
-// migrates the cpe schema on the first load, so before it the tables do not
-// exist: an empty source, never a 5xx (design D9).
-func isUndefinedTable(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == undefinedTable
-}
-
-// isUnreachable reports whether err means PostgreSQL cannot be reached, as
-// opposed to a failed query: a failed connection attempt, a network error,
-// a connection that ended mid-read, or a server that is shutting down or
-// refusing connections (SQLSTATE class 08, and 57P01 to 57P03).
-func isUnreachable(err error) bool {
-	if err == nil {
-		return false
-	}
-	var connErr *pgconn.ConnectError
-	if errors.As(err, &connErr) {
-		return true
-	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch {
-		case strings.HasPrefix(pgErr.Code, "08"),
-			pgErr.Code == "57P01", pgErr.Code == "57P02", pgErr.Code == "57P03":
-			return true
-		}
-		return false
-	}
-	var netErr net.Error
-	return errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, driver.ErrBadConn)
 }
 
 // Close closes the driver and the pool if they were opened.

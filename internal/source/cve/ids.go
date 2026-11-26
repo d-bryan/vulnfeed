@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vulsio/go-cve-dictionary/models"
 	gormschema "gorm.io/gorm/schema"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // idColumn is where one feed keeps the CVE IDs it has: a table and column
@@ -122,7 +124,7 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 		if err == nil {
 			ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		}
-		if isUndefinedTable(err) {
+		if db.IsUndefinedTable(err) {
 			// No feed has loaded, so upstream never migrated the schema:
 			// an empty source, as for Get (design D7).
 			return nil, nil
@@ -149,7 +151,7 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 // database is ErrUnavailable (503); anything else is a read error (500).
 // what names what was read, such as "nvd CVE IDs".
 func (s *Store) readFailure(ctx context.Context, what string, err error) error {
-	if isUnreachable(err) {
+	if db.IsUnreachable(err) {
 		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
 		return ErrUnavailable
 	}

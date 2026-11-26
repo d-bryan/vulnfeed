@@ -116,9 +116,6 @@ func TestReadUnreachableIsUnavailable(t *testing.T) {
 			t.Errorf("%s: errors.Is(err, ErrUnavailable) = %v, want %v (err %v)", name, got, tc.unavailable, err)
 		}
 	}
-	if !isUndefinedTable(fmt.Errorf("x: %w", &pgconn.PgError{Code: "42P01"})) || isUndefinedTable(errors.New("42P01")) {
-		t.Error("isUndefinedTable should match SQLSTATE 42P01 only")
-	}
 }
 
 // Design D4: the read pool opens on first use without connecting, so an

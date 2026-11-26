@@ -10,6 +10,8 @@ import (
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // validCpe reports whether uri is a CPE 2.2 URI (cpe:/<part>:<vendor>:…),
@@ -82,7 +84,7 @@ func (s *Store) eachMatch(ctx context.Context, drv cvedb.DB, cpe string, ids []s
 				return err
 			}
 			d, err := drv.Get(id)
-			if isUndefinedTable(err) {
+			if db.IsUndefinedTable(err) {
 				return nil
 			}
 			if err != nil {
@@ -104,7 +106,7 @@ func (s *Store) eachMatch(ctx context.Context, drv cvedb.DB, cpe string, ids []s
 // classify turns an unreachable database into ErrUnavailable (503), as
 // Get does, and leaves other errors as they are.
 func (s *Store) classify(ctx context.Context, err error) error {
-	if isUnreachable(err) && !errors.Is(err, ErrUnavailable) {
+	if db.IsUnreachable(err) && !errors.Is(err, ErrUnavailable) {
 		s.logger.ErrorContext(ctx, "the cve database cannot be reached; CVE requests answer 503", "error", err)
 		return ErrUnavailable
 	}

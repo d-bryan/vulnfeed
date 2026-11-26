@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"golang.org/x/sync/singleflight"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // The cache keys: two fixed entries, and one per pair.
@@ -137,7 +139,7 @@ func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
 	}
 	meta, err := drv.GetFetchMeta()
 	switch {
-	case isUndefinedTable(err):
+	case db.IsUndefinedTable(err):
 		return time.Time{}, false, nil
 	case err != nil:
 		return time.Time{}, false, s.readFailure(ctx, "cpe fetch metadata", err)

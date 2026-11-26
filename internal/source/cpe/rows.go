@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // pairRow is one distinct vendor/product pair, as upstream stores the
@@ -112,7 +114,7 @@ func query[T any](ctx context.Context, s *Store, what, q string, scan pgx.RowToF
 	if err == nil {
 		out, err = pgx.CollectRows(rows, scan)
 	}
-	if isUndefinedTable(err) {
+	if db.IsUndefinedTable(err) {
 		// No feed has loaded, so upstream never migrated the schema: an
 		// empty source (design D9).
 		return nil, nil

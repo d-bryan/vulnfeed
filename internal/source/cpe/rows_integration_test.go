@@ -272,7 +272,7 @@ func readAll(t *testing.T, s *Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := drv.GetFetchMeta(); err != nil && !isUndefinedTable(err) {
+	if _, err := drv.GetFetchMeta(); err != nil && !db.IsUndefinedTable(err) {
 		t.Fatal(err)
 	}
 }
