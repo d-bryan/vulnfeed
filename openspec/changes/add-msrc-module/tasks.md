@@ -94,7 +94,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 6. DTOs, mapping and golden tests (spec `msrc-source` "MSRC records are returned as upstream states them"; design D10, D11)
 
-- [ ] 6.1 Tests first:
+- [x] 6.1 Tests first:
   - `TestGoldenMsrcVulnerability` and `TestGoldenKbSupersedence` (TEST-008), from fixtures covering the cases in design D11;
   - `TestMsrcFieldCoverage`: fails on any upstream field neither mapped nor omitted with a reason; `UpdateID`, `Product` and `UpdateIDs` are omitted, citing O3.
 
