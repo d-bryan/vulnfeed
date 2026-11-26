@@ -76,7 +76,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
   - "Claims that are not verified": drop CPE from the full-ingest line and go-cpe from the delete-then-insert line.
 
   Check: `grep -n "cpe. and .oval. come with their modules\|CPE, OVAL and MSRC wait" 09-VALIDATION-PLAN.md` is empty.
-- [ ] 4.3 `10-OPEN-QUESTIONS.md`: Q-009 in the answered form (design D3), citing `add-cpe-module` D13. Check: its decision cell starts with "**Answered 2026-11-25**".
+- [x] 4.3 `10-OPEN-QUESTIONS.md`: Q-009 in the answered form (design D3), citing `add-cpe-module` D13. Check: its decision cell starts with "**Answered 2026-11-25**".
 - [ ] 4.4 `README.md`: the status line says `add-cpe-module` is built and archived: phase 2's CPE half, Q-009 answered; OVAL with S3, and MSRC, next. The date becomes 2026-11-26. Check: `grep -n "Phases 2 and 3 are next" README.md` is empty.
 
 ## 5. Agent instructions (design D6)
