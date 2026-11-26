@@ -75,7 +75,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
   - every `Prepare` succeeds, and the row is kept.
 
   Verify that it fails, or flakes, against today's `Prepare`. If it cannot be made to fail, record that in the commit message: the review rated CR-006 PLAUSIBLE.
-- [ ] 5.4 Make `SELECT pg_advisory_xact_lock($1, $2)` with `PrepareLockKeys()` the first statement of `Prepare`'s transaction. Verify with `TestPrepareConcurrent` and the existing `prepare_integration_test.go`.
+- [x] 5.4 Make `SELECT pg_advisory_xact_lock($1, $2)` with `PrepareLockKeys()` the first statement of `Prepare`'s transaction. Verify with `TestPrepareConcurrent` and the existing `prepare_integration_test.go`.
 
 ## 6. CR-023: no database location in `lastError` (D6, O1)
 

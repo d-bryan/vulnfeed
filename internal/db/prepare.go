@@ -40,7 +40,8 @@ func PrepareLockKeys() (namespace, key int32) {
 }
 
 // Prepare readies the database for ingest, as the ingest role, in one
-// transaction (spec database-setup; add-local-deployment design D7):
+// transaction (spec database-setup; add-local-deployment design D7), under
+// an advisory lock that serializes concurrent preparations:
 //
 //   - default privileges, so serveRole can use every schema and read every
 //     table the ingest role creates from now on;
@@ -76,6 +77,15 @@ func Prepare(ctx context.Context, ingestDSN, serveRole string) error {
 	stmts = append(stmts, statusTableDDL)
 
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		// Concurrent preparations run one after another: two ingest
+		// processes starting together would otherwise race on the same
+		// catalog rows (spec database-setup, "Concurrent preparations are
+		// serialized"; harden-ingest-runs design D7). The lock waits, and
+		// ends with the transaction.
+		k1, k2 := PrepareLockKeys()
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, $2)`, k1, k2); err != nil {
+			return fmt.Errorf("take the preparation lock: %w", err)
+		}
 		for _, stmt := range stmts {
 			if _, err := tx.Exec(ctx, stmt); err != nil {
 				return fmt.Errorf("%s: %w", stmt, err)
