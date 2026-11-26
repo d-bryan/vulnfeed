@@ -68,7 +68,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 5. The ported Fedora fetcher (spec `oval-source` "Fedora releases load without the Modular repository"; design D4; owner decision S3 D1)
 
-- [ ] 5.1 Tests first: `TestFedoraFetch` serves, from `httptest`:
+- [x] 5.1 Tests first: `TestFedoraFetch` serves, from `httptest`:
   - `updates/45/Everything/{x86_64,aarch64}/repodata/repomd.xml` and their zstd and gzip updateinfo;
   - no `Modular` path;
   - one Bugzilla answer for an unreliable title.
