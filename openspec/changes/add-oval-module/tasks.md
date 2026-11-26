@@ -18,7 +18,7 @@ Every task is one commit whose message starts with `add-oval-module:`. Within ea
   - the tests pass;
   - `go list -m github.com/vulsio/goval-dictionary gorm.io/gorm gorm.io/driver/postgres` prints v0.15.3, v1.25.7 and v1.5.7. Record any other version minimum version selection raises in the commit message;
   - lint passes, so depguard and `internal/archtest` (TEST-010) accept the package.
-- [ ] 1.2 Re-check the other modules against the new module graph: `go test ./...` and `go test -tags integration ./internal/source/... ./cmd/vulnfeed/...`. Verify both pass unchanged. `make e2e` runs again in task 12.2.
+- [x] 1.2 Re-check the other modules against the new module graph: `go test ./...` and `go test -tags integration ./internal/source/... ./cmd/vulnfeed/...`. Verify both pass unchanged. `make e2e` runs again in task 12.2.
 
 ## 2. Configuration (spec `service-config` "OVAL release lists", "OVAL stale threshold setting", "Environment variable names"; design D12)
 
