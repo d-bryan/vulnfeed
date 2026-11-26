@@ -100,7 +100,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
 
 ## 4. Roadmap, validation, open questions and status (design D3, D4)
 
-- [ ] 4.1 `08-IMPLEMENTATION-ROADMAP.md`:
+- [x] 4.1 `08-IMPLEMENTATION-ROADMAP.md`:
   - **The phase 3 row:**
     - "at the pinned commit" becomes "at the commit `sources.msrc.ref` resolves to";
     - drop "SQL keyset pagination" (O2);
