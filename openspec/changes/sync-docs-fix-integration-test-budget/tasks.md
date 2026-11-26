@@ -37,7 +37,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-integratio
 
 ## 3. Final checks
 
-- [ ] 3.1 Final checks, verified by each command exiting 0:
+- [x] 3.1 Final checks, verified by each command exiting 0:
   - `make check` (the `protected-paths` hook allows `docs/architecture/` on this `sync-docs-*` branch);
   - `openspec validate sync-docs-fix-integration-test-budget --strict`.
 
