@@ -282,22 +282,33 @@ func TestRunRecordsLoadedVersion(t *testing.T) {
 	}
 }
 
-// Spec source-status, "Library version": a source without the hook records
-// its library version on success and on failure, as before.
-func TestRunWithoutLoadedVersioner(t *testing.T) {
+// Spec source-status, "Ingest records each item's outcome": scenarios
+// "Library version", "Library version on failure" and "First load fails"
+// (harden-ingest-runs design D8, owner decision O2). A source without the
+// hook records its library version on success; a later failure by a binary
+// with another version keeps the version of the data served; an item that
+// never loaded has none.
+func TestRunFailureKeepsLibraryVersion(t *testing.T) {
 	e := setup(t)
-	f := ingesttest.New("fake", ingesttest.Feeds("a"))
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b"))
 	if _, ok := any(f).(ingest.LoadedVersioner); ok {
 		t.Fatal("ingesttest.Fake should not implement LoadedVersioner")
 	}
+	f.Fail("b", errors.New("first load fails"))
 	e.run(t, f, e.opts())
-	if r := e.records(t)["a"]; r.UpstreamVersion != "fake-v1" {
+	recs := e.records(t)
+	if r := recs["a"]; r.UpstreamVersion != "fake-v1" {
 		t.Errorf("success: version = %q, want fake-v1", r.UpstreamVersion)
 	}
+	if r := recs["b"]; r.UpstreamVersion != "" || r.LastError != "first load fails" {
+		t.Errorf("first-ever failure: record = %+v, want no version", r)
+	}
+
+	f.SetUpstreamVersion("fake-v2")
 	f.Fail("a", errors.New("boom"))
 	e.run(t, f, e.opts())
 	if r := e.records(t)["a"]; r.UpstreamVersion != "fake-v1" || r.LastError != "boom" {
-		t.Errorf("failure: record = %+v, want version fake-v1", r)
+		t.Errorf("failure by fake-v2: record = %+v, want version fake-v1 kept", r)
 	}
 }
 
