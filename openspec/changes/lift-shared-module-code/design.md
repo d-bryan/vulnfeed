@@ -148,6 +148,10 @@ func OpenCause(err error) string
 
 Alternative: one generic store type holding both handles plus an extra-handle hook. Rejected: `msrc` has no driver, and OVAL's third handle would need a callback into the shared type.
 
+As built:
+- The `label` parameter is the schema `name`, such as `"cve"`. The messages derive both "the cve database" and "CVE requests" from it, keeping today's texts exactly.
+- `LazyPool` also has `Opened() bool`. It keeps two existing test assertions that a store opened nothing: a disabled `msrc` store, and OVAL's `NewStore`.
+
 ### D4. `internal/cache.Lists` for `cve` and `cpe`; OVAL's cache stays
 
 ```go
@@ -186,12 +190,13 @@ type Mount struct {
 
 - Each module gains `func Mount(serveDSN string, cfg config.XSource, logger *slog.Logger) (api.Mount, error)`, which builds the store and returns `{Register(store, logger), store.Close}`.
 - `Register` stays for `spec`, which passes a nil reader.
-- `cmd/vulnfeed/modules.go` holds one ordered list of `{name, mount func(config.Config, *slog.Logger) (api.Mount, error)}` for `cve`, `cpe`, `oval` and `msrc`.
+- `cmd/vulnfeed/modules.go` holds one ordered table, `sourceModules`, of `{name, mount func(config.Config, *slog.Logger) (api.Mount, error), spec func(*slog.Logger) api.Module}` for `cve`, `cpe`, `oval` and `msrc`.
+  - As built, each entry also carries the module's `spec` registration (`Register(nil, logger)`), so `serve` and `spec` build from the same table (FR-012).
 - `newServeHandler` loops over it:
   - It mounts each module, collecting the closers.
   - On a failure it closes what it built, in reverse, and returns `usage(fmt.Errorf("database.serve_dsn (%s): %w", name, err))`. The real `SourceDSN` text, which never holds the DSN, replaces today's fixed message.
-  - `closeAll` closes in reverse.
-- `moduleDeps` keeps its fields for `spec`, the status endpoint and readiness.
+  - `closeAll` closes the modules in reverse, then the pool.
+- `moduleDeps` keeps `Ready`, `Sources` and `Logger`. As built, its four reader fields (`CVE`, `CPE`, `OVAL`, `MSRC`) became one `Mounted []api.Module`: `serve` fills it, and when it is nil (`spec`), `modules` takes each entry's `spec` registration. Only zero-value `moduleDeps{}` was used outside `serve`.
 
 **Readiness:** no module has its own today; `serve`'s shared pool is the `Pinger`. So `Mount` has no readiness field. The proposal's "where it has any" is none, and adding one now would be unused. The phase 4 `/readyz` schema-version check will add it if it needs one.
 
