@@ -59,7 +59,7 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 | `GET /v1/cpes/vendor-products` | `listCpeVendorProducts` | cpe | 50 |
 | `GET /v1/cpes/{vendor}/{product}` | `listCpes` | cpe | 50 |
 | `GET /v1/cpes/search?title=&limit=` | `searchCpes` | cpe | max 50 |
-| `GET /v1/oval/{family}/{release}/packages/{name}?arch=` | `listOvalByPackage` | oval | no |
+| `GET /v1/oval/{family}/{release}/packages/{name}?arch=` | `listOvalByPackage` | oval | 25 |
 | `GET /v1/oval/{family}/{release}/cves/{cveId}?arch=` | `listOvalByCve` | oval | no |
 | `GET /v1/oval/{family}/{release}/advisories` | `listOvalAdvisories` | oval | 25 |
 | `GET /v1/msrc/vulnerabilities/{cveId}` | `getMsrcVulnerability` | msrc | no |
@@ -109,6 +109,18 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - 503 while PostgreSQL cannot be reached, naming no host, role or password, and normal answers again once it is back, without a restart;
   - any other read error, including a stored record that fails to decode, is a 500 that hides its cause.
 
+**OVAL operations** (`add-oval-module` D7 to D9, D11, D16, O1, O9; spec `oval-source`):
+- **Configured releases only (BR-003):** `{family}` is one of `debian`, `ubuntu`, `alpine`, `redhat`, `oracle`, `amazon`, `fedora`, `suse-enterprise-server` and `opensuse-leap` (the configuration keys, O2) with at least one configured release, and `{release}` is a release configured for it. Anything else answers 404 problem+json naming what is configured, without reading, even when rows from an earlier configuration remain. The store takes its snapshot of `sources.oval` when `serve` starts.
+- **SUSE service packs (O1):** a SUSE family's configured release with no dot (`15`) also serves `<rel>.<n>` (`15.7`), because one SLES file stores one root per service pack. Leap's releases already carry a dot and get none.
+- **`listOvalByPackage`:** pages, 25 at a time and by `definitionId` in byte order, every definition of the release with an affected package named exactly `{name}`, each once (O9). Walking every page gives what goval's unpaged `GetByPackName` gives.
+- **`listOvalByCve`:** returns `OvalDefinitions {definitions}`, not paged: every definition whose advisory names the CVE, each once, by `definitionId`. Its largest measured answer was 87 KB.
+- **`listOvalAdvisories`:** pages, 25 at a time, the release's `OvalAdvisoryCves {advisoryId, cveIds}` by `advisoryId` in byte order. Alpine's feed names no advisories, so it answers an empty page.
+- **Inputs:** `arch` narrows `affectedPackages` for amazon, oracle and fedora, whose feeds give one, and has no effect for the others. `cveId` must match `^CVE-\d{4}-\d{4,}$`, `{name}` is 1 to 256 characters, and `limit` is 1 to 25. Huma answers anything else with 422 before a read. `{family}`, `{release}` and `{name}` are plain path strings, so the contract does not depend on configuration (TEST-014).
+- **Every OVAL operation:**
+  - before the release or the `oval` schema was ever loaded, empty results: an empty page or an empty `definitions` list;
+  - while PostgreSQL cannot be reached, 503 naming no host, role or password, and normal answers once it is back, without a restart;
+  - any other read error is a 500 that hides its cause.
+
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.
 - An explicit `OperationID` and `Tags` on every operation.
@@ -122,11 +134,12 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 - Every operation ID is unique and lower camel case (`getCve`), with exactly one tag; the builder rejects anything else.
 
 **Pagination (ADR-005):**
-- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageString`, `PageCveDetail`, `PageAdvisoryCves`, `PageCpeVendorProduct`, `PageCpeEntry`).
+- Requests take `limit` and `cursor`; responses return `{ "items": [...], "nextCursor": "..." }`. `items` may be `null`; `nextCursor` is absent on the last page. `Page[T]` is named `Page<T>` in the spec (`PageString`, `PageCveDetail`, `PageAdvisoryCves`, `PageCpeVendorProduct`, `PageCpeEntry`, `PageOvalDefinition`, `PageOvalAdvisoryCves`).
 - `limit` runs from 1 to the operation's page size, which is also its default: 50 for IDs, 25 for full objects. Huma answers anything else with 422 before the handler runs.
 - The cursor is the last sort key, base64url-encoded without padding. The next page starts at the first item whose key sorts strictly after it, so a cursor resumes after a re-ingest even when its key is gone. A cursor that does not decode to a key the operation can read is 422 at `query.cursor`.
-- Order: CVE IDs numerically, by year and then number; advisory IDs in byte order, since their formats differ per feed. CPE pairs by vendor, then product, and CPE entries by `uri`, current before deprecated, all in byte order. Their cursor keys join the parts with `\x00`, which PostgreSQL text cannot hold, so key order is tuple order (`add-cpe-module` D6). Sets are sorted in Go, so the order does not depend on the database's collation.
+- Order: CVE IDs numerically, by year and then number; advisory IDs in byte order, since their formats differ per feed. CPE pairs by vendor, then product, and CPE entries by `uri`, current before deprecated, all in byte order. Their cursor keys join the parts with `\x00`, which PostgreSQL text cannot hold, so key order is tuple order (`add-cpe-module` D6). OVAL definitions by `definitionId` and OVAL advisories by `advisoryId`, both in byte order, with each advisory's `cveIds` in numeric order (`add-oval-module` D9, D16). Sets are sorted in Go, so the order does not depend on the database's collation.
 - Cache (`internal/source/cve/lists.go`): each sorted set (all CVE IDs, each advisory feed, each requested CPE) is built on its first request; concurrent first requests share one build (singleflight). Every paged request reads `fetch_meta.LastFetchedAt` through upstream's `GetFetchMeta`; when it changes, the whole cache is dropped. Nothing refreshes on a timer. Per-CPE lists live in an LRU of 128 and hold IDs only. Failed builds are not kept. The `cpe` module keeps its own cache of the same shape (`internal/source/cpe/lists.go`, copied rather than shared, `add-cpe-module` D16), dropped when `cpe.fetch_meta.LastFetchedAt` changes. Its fixed entries are the pair set and the title set; per-pair CPE lists live in an LRU of 128.
+- OVAL (`internal/source/oval/lists.go`, `add-oval-module` D9, D16): one advisory list per (family, release), built on its first request, one build per key at a time, failed builds not kept, in an LRU of 64 for the service-pack keys. Its stamp is the root's load time (`GetLastModified`); a changed stamp drops that key only. A stamp before 1970 is goval's answer for a root that does not exist yet, so it counts as never loaded and nothing is cached. `listOvalByPackage` caches nothing: each request reads the matching definition IDs and loads only its page (O9).
 - CPE lists (`internal/source/cve/cpe_rows.go`, `speed-up-cpe-matching` D2, D3, D7) give the result of `GetByCpeURI`'s rule at v0.16.2, without reading whole CVEs:
   - **Reads:** one joined `SELECT` per enabled CPE-bearing feed fetches the CPE rows with the requested part, vendor and product, with their CVE IDs: `nvd_cpes`, `fortinet_cpes`, `paloalto_products` and `cisco_products` first, then `vulncheck_cpes` and `jvn_cpes`.
   - **Decision:** each row is decided as it arrives:
@@ -144,6 +157,11 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - **Lists:** `listCpeVendorProducts` 0.42 s on its first request, about 1 ms warm; `listCpes` 33 ms first for `linux/linux_kernel` and 111 ms for `vim/vim`, about 1 ms warm.
   - **Search:** `searchCpes` with `limit=50` takes 1.42 to 1.44 s on its first request after a load, which builds the title set. Warm, it takes 0.18 to 0.22 s for typical titles and at most 0.84 s at 128 characters. Time grows linearly with `title`'s length, which is why `title` is capped at 128 characters (O7; 1.28 to 1.35 s at the earlier 256).
   - **Memory:** `serve` holds 379 to 424 MB with every CPE cache built (7.9 MB fresh), mostly the title set. That is within the owner's 512 MB budget for the CPE caches (O6).
+- Measured 2026-11-26 for the `oval` module (`add-oval-module` `measurements.md`, after O9 and O10), against a full default `ingest oval`:
+  - **Package pages:** the worst page is 1.88 MB at 0.157 s warm (SLES 15.7 `OES-release`, 30,052 definitions, 1,203 pages). A page's time is mostly the read of every matching ID, which runs for each page, so a full walk of that package takes 238.5 s. Unpaged, the same answer was 215.6 MB in about 5.2 s, which is why the operation pages (O9).
+  - **CVE lookups:** at most 0.068 s warm.
+  - **Advisories:** 0.62 s on the first request for SLES 15.7 (32,355 advisories), 0.07 s for Debian 12, 0.8 to 1.2 ms warm.
+  - **Memory:** the 30 advisory lists hold about 111.4 MB of live data, under the 128 MB gate (O10). `serve`'s container reaches about 640 MB once every list is built; that figure is recorded, not gated.
 
 **Ingest flow (ADR-006):** see `diagrams/ingest-flow.mmd`.
 

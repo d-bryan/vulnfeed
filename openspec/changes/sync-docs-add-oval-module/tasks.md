@@ -56,7 +56,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   - **Trust boundaries:** after "Fetches use TLS.", the exception. Amazon Linux 2's extras catalog (`http://amazonlinux.default.amazonaws.com/2/extras-catalog.json`) is plain HTTP, with no HTTPS endpoint; an on-path attacker could hide extras topics or steer which `cdn.amazonlinux.com` paths are read, not the host or the TLS-fetched data. It is carried into phase 4's `review-security-pass` (archived D5, O6).
 
   Check: `grep -n "remains Proposed\|will go before\|three stores" 06-ARCHITECTURE.md` finds nothing; `grep -n "extras-catalog\|OVAL, MSRC\|four stores" 06-ARCHITECTURE.md` finds the new text.
-- [ ] 3.2 API, OVAL operations, pagination and performance:
+- [x] 3.2 API, OVAL operations, pagination and performance:
   - **API table:** `listOvalByPackage` paged, 25 (O9).
   - **An "OVAL operations" section** after "MSRC operations" (archived D7, D8, D9, D11, D16; spec `oval-source`):
     - 404 problem+json for an unknown family or an unconfigured release, without reading (BR-003);
