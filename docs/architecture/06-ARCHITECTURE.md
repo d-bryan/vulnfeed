@@ -36,12 +36,22 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | `deploy/` | `compose.yaml` (see "Local deployment (compose)"), `initdb/10-roles.sh` and `sql/roles.sql` (first-run roles), `e2e.sh` (TEST-017 in part, TEST-018), `README.md`; the `serve` and `ingest` images are built from the root `Dockerfile` | none | none | none |
 | `third_party/` | Upstream LICENSE and NOTICE files, including `goval-dictionary/` for the code the `oval` module copies (Apache-2.0) | none | none | none |
 
-Modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`. `internal/archtest` (TEST-010) and depguard enforce both. The Go module path is `github.com/d-bryan/vulnfeed`.
+The boundaries (`lift-shared-module-code` D7):
+- Modules never import each other.
+- No shared package imports a module; `cmd/vulnfeed` wires each module into `internal/api.New`. The shared packages are every directory under `internal/` except `internal/source`.
+- Only the modules import upstream packages (`github.com/vulsio/…`, `gorm.io/…`); no non-test file under `cmd/` or a shared package does (ADR-003).
+
+`internal/archtest` (TEST-010) and depguard enforce all three. Code the modules share lives in those shared packages (`internal/buildinfo`, `internal/cache`, `internal/cveid`, and parts of `internal/api` and `internal/db`). Each module keeps what must name its upstream: the linkname driver, masks, mappers and DTOs. The Go module path is `github.com/d-bryan/vulnfeed`.
 
 Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 - `newSources` returns each source module's `ingest.Source`, in the fixed order `ingest all` runs them and `/v1/sources` lists them: `cve`, `cpe`, `oval`, `msrc`, matching `db.SourceSchemas`.
-- `modules(moduleDeps{Ready, Sources, CVE, CPE, OVAL, MSRC, Logger})` returns every module's registration. `serve` fills the struct: its read-only pool, the status endpoint, the CVE, CPE, OVAL and MSRC stores built from the serve DSN and their `sources.*` settings read at startup, and its logger. `spec` passes the zero value, which registers the same operations without a database. Each later module adds a field.
-- `newServeHandler` takes the logger, and closes the four stores with the pool.
+- `sourceModules` lists the source modules in the same order (`lift-shared-module-code` D6). Each entry holds:
+  - `mount`, for `serve`: the module's `Mount` builds its store from the serve DSN and its `sources.*` settings read at startup, and returns an `api.Mount` with its operations and the store's `Close`;
+  - `spec`, for `spec`: its `Register` with no store.
+- `modules(moduleDeps{Ready, Sources, Mounted, Logger})` returns readiness, the status endpoint, then the source modules. `serve` passes the mounted modules; `spec` passes the zero value, and the table's `spec` registrations give the same operations without a database. Both build from one table, so the served and the written contract match (FR-012).
+- `newServeHandler` takes the logger and mounts each module in order:
+  - a module that fails to mount is a usage error naming the module and its error (never the DSN), and the modules mounted before it are closed in reverse;
+  - shutdown closes every module in reverse, then the pool.
 
 ## Trust boundaries, APIs, events and data flow
 

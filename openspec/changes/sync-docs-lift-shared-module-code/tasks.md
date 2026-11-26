@@ -13,7 +13,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
   Verify:
   - each name added exists in the code at `16132e2` (`grep`);
   - the table still renders, with the same column count on every row.
-- [ ] 1.2 Rewrite the boundary paragraph and the wiring bullets (design D1).
+- [x] 1.2 Rewrite the boundary paragraph and the wiring bullets (design D1).
   - **Boundary paragraph:** shared packages, every `internal/` directory except `internal/source`, import no module; only modules import upstream; archtest and depguard enforce all three.
   - **Wiring bullets:**
     - `sourceModules`;
