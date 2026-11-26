@@ -99,9 +99,9 @@ A session lost anyway, for example to a middlebox or an admin's `pg_terminate_ba
 
 The same hook also drives D2's CLI test, with source `s` stopped and `t` loaded.
 
-### D6. CR-023: two redactors, and the recorded one also removes the database location (O1, pending)
+### D6. CR-023: two redactors, and the recorded one also removes the database location (O1)
 
-This follows O1's recommended option (a); see Owner decisions. `newRedactor` becomes `newRedactors(ingestDSN, httpProxy) (forLog, forRecord func(string) string)`:
+This implements the owner's decision O1 (a), 2026-11-26; see Owner decisions. `newRedactor` becomes `newRedactors(ingestDSN, httpProxy) (forLog, forRecord func(string) string)`:
 - **`forLog`** is today's function, unchanged: secrets only. Logs keep the host, as `database-setup` "Passwords never appear in logs or errors" expects ("contains the host, port, database and role").
 - **`forRecord`** is `forLog`, then location removal:
   - **by structure:**
@@ -135,9 +135,9 @@ The first statement in `Prepare`'s transaction is `SELECT pg_advisory_xact_lock(
 
 *Test:* `TestPrepareConcurrent` (`prepare_integration_test.go`): 8 goroutines run `Prepare` at once, first on a fresh database, then 20 rounds on a prepared one with a status row present. Every call succeeds and the row is kept.
 
-### D8. CR-054: a failure keeps the stored version for every source (O2, pending)
+### D8. CR-054: a failure keeps the stored version for every source (O2)
 
-This follows O2's recommended option (a); see Owner decisions.
+This implements the owner's decision O2 (a), 2026-11-26; see Owner decisions.
 - **`status.RecordFailure`** loses its `version` parameter. On insert it writes `upstream_version = ''`, and on conflict it never touches `upstream_version`.
 - **`Run`** drops `failVersion` (`run.go:84-91`).
 - **`LoadedVersioner`** keeps its job, the version recorded on success. Its godoc no longer claims a failure difference.
@@ -183,7 +183,7 @@ No data migration. `meta.source_status` keeps its shape. Existing rows whose `up
 Never edited here.
 - **`06-ARCHITECTURE.md`:**
   - Subcommand table, `ingest` row: preparation is serialized with a transaction advisory lock; the lock connection sets `idle_session_timeout=0`; a source with no item has nothing to ingest; a stopped source does not stop `all`.
-  - Component table, `internal/ingest` row: panic in `Load` = item failure (with the upstream-goroutine limit); a failure keeps the stored version for every source (D8, if O2 = a); `lastError` redaction of the database location (D6, if O1 = a).
+  - Component table, `internal/ingest` row: panic in `Load` = item failure (with the upstream-goroutine limit); a failure keeps the stored version for every source (D8, O2); `lastError` redaction of the database location (D6, O1).
 - **`04-DOMAIN-MODEL.md`:** `SourceStatus`: `upstreamVersion` is kept on any failure (O2); `lastError` names no database host, port, database or role (O1).
 - **`02-REQUIREMENTS.md`:** FR-010 notes: a source with no configured item; a stopped source counts against the exit code (3 or 1).
 - **`09-VALIDATION-PLAN.md`:**
@@ -195,10 +195,10 @@ Never edited here.
 
 ## Owner decisions
 
-The proposal raised two decisions. Neither is settled by `docs/architecture/`, an accepted ADR or a convention, and both are open:
+The proposal raised two decisions. Neither is settled by `docs/architecture/`, an accepted ADR or a convention. The owner decided both on 2026-11-26:
 
-- **O1 (CR-023), PENDING. Recommended: (a).** Redact the database location from `lastError` only; logs keep it.
-  - **Why open:**
+- **O1 (CR-023), decided 2026-11-26: (a).** Redact the database location from `lastError` only; logs keep it.
+  - **Why it needed the owner:**
     - `ingest-runs` "Recorded errors carry no secrets" covers passwords and proxy credentials only;
     - `database-setup` wants the host in logs;
     - the 503 path of `/v1/sources` hides hosts and roles on purpose (`source-status` "Status needs the database").
@@ -208,8 +208,8 @@ The proposal raised two decisions. Neither is settled by `docs/architecture/`, a
     - (a) redact from `lastError` only (D6);
     - (b) redact from `lastError` and the logs, which loses the host for operators and conflicts in spirit with `database-setup`'s log scenario;
     - (c) accept: state in `source-status` that `lastError` may name the host, database and role, and change no code.
-- **O2 (CR-054), PENDING. Recommended: (a).** Keep the stored `upstream_version` on every failure.
-  - **Why open:** the code contradicts itself. `run.go:84-91` deliberately records the binary's version on failure, while the API's own description says "Upstream version of the data served" (`internal/status/endpoint.go:23`). `04-DOMAIN-MODEL.md` says "kept when a load fails" only for `msrc`.
+- **O2 (CR-054), decided 2026-11-26: (a).** Keep the stored `upstream_version` on every failure.
+  - **Why it needed the owner:** the code contradicts itself. `run.go:84-91` deliberately records the binary's version on failure, while the API's own description says "Upstream version of the data served" (`internal/status/endpoint.go:23`). `04-DOMAIN-MODEL.md` says "kept when a load fails" only for `msrc`.
   - **Options:**
     - (a) keep the stored version for every source (D8), with no API change;
     - (b) keep today's behaviour and reword `source-status` to say that a failed load of a library-versioned source records the attempting version;
