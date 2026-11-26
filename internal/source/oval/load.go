@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	ovaldb "github.com/vulsio/goval-dictionary/db"
@@ -69,6 +70,12 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 	if err != nil {
 		return fmt.Errorf("build oval %s %s: %w", f.name, rel, err)
 	}
+	// Upstream skips a release it does not know without error (Oracle's
+	// filter, Amazon's "Skip unknown amazon"); fail it before any write
+	// instead (design D6).
+	if definitionsFor(f, rel, roots) == 0 {
+		return fmt.Errorf("no definitions loaded for %s %s", f.name, rel)
+	}
 
 	for i := range roots {
 		if err := drv.InsertOval(&roots[i]); err != nil {
@@ -81,4 +88,35 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 		return fmt.Errorf("write oval fetch metadata: %w", err)
 	}
 	return nil
+}
+
+// definitionsFor counts the definitions roots hold for release rel of f: the
+// root whose release is rel and, for a family with service packs and a rel
+// with no dot, its <rel>.<n> roots too (design D6, D8).
+func definitionsFor(f *family, rel string, roots []models.Root) int {
+	n := 0
+	for _, r := range roots {
+		if r.OSVersion == rel || (f.servicePacks && isServicePackOf(r.OSVersion, rel)) {
+			n += len(r.Definitions)
+		}
+	}
+	return n
+}
+
+// isServicePackOf reports whether release is base's service pack: base has
+// no dot, and release is base, a dot and digits (owner decision O1 a).
+func isServicePackOf(release, base string) bool {
+	if strings.Contains(base, ".") {
+		return false
+	}
+	sp, ok := strings.CutPrefix(release, base+".")
+	if !ok || sp == "" {
+		return false
+	}
+	for _, c := range sp {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }

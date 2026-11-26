@@ -228,3 +228,23 @@ func fedoraFetch(rel string) (Fetched, error) {
 	}
 	return Fetched{Fedora: m[rel]}, nil
 }
+
+// Spec oval-source, "An OVAL load that stores nothing fails": scenario
+// "Release the feed does not hold" (design D6). Oracle's file holds no 8.9,
+// so the load fails before writing: oracle/9's rows, and every other
+// root's, stay as they were.
+func TestLoadEmptyFailsBeforeWrite(t *testing.T) {
+	_, dsn := loadDB(t)
+	step := filesStep(oracleSamples(t).Files...)
+	mustLoadItem(t, dsn, "oracle", "9", step)
+	mustLoadItem(t, dsn, "debian", "12", filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)))
+	before := stored(t, dsn)
+
+	err := loadItem(t, dsn, "oracle", "8.9", step)
+	if err == nil || !strings.Contains(err.Error(), "no definitions loaded for oracle 8.9") {
+		t.Fatalf("error = %v, want \"no definitions loaded for oracle 8.9\"", err)
+	}
+	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
+		t.Error("an empty load changed the stored definitions")
+	}
+}

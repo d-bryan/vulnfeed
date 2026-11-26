@@ -88,7 +88,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
   - `TestLoadSUSEPartialFailure`: the same failure in service pack `15.4` leaves `15` to `15.3` new and `15.4` onward old (scenario "SUSE service pack fails part way").
 
   Write `load.go` (the shared body, deferred `CloseDB`). Verify with `go test -tags integration ./internal/source/oval/...`.
-- [ ] 6.2 Test first: `TestLoadEmptyFailsBeforeWrite`. An Oracle sample without release `8.9` fails with `no definitions loaded for oracle 8.9` (scenario "Release the feed does not hold"). An earlier `oracle/9` load's rows and every other root are untouched. Implement the check (design D6). Verify the test passes.
+- [x] 6.2 Test first: `TestLoadEmptyFailsBeforeWrite`. An Oracle sample without release `8.9` fails with `no definitions loaded for oracle 8.9` (scenario "Release the feed does not hold"). An earlier `oracle/9` load's rows and every other root are untouched. Implement the check (design D6). Verify the test passes.
 - [ ] 6.3 Test first: `TestEveryFamilyHasAStep`. Every family in `families.go` has a fetch step that calls the upstream fetcher design D3 names, or the ported Fedora fetcher. Fill in the steps. Verify the test and lint pass; real downloads are proven in groups 12 and 13.
 - [ ] 6.4 Integration test in `cmd/vulnfeed`: `TestIngestOvalReleaseFailsExit3` (TEST-011, OVAL case; phase 2 gate). After a first load of every alpine and debian item, a step for `debian/12` answering with goval's 404 error and fixture steps for the rest give:
   - exit 3;
