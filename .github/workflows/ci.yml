@@ -49,7 +49,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: go test -race -tags integration ./...
+      # Same budget as `make test-integration` (fix-integration-test-budget D3).
+      - run: go test -race -tags integration -timeout 15m ./...
 
   e2e:
     # TEST-018: compose comes up, serves on loopback only, PostgreSQL unpublished.

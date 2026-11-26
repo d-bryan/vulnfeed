@@ -45,7 +45,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest`. L
 
 ## 4. Explicit timeout (design D3)
 
-- [ ] 4.1 Add `-timeout 15m` to `make test-integration` and to the CI `integration` job's `go test` step. Verify:
+- [x] 4.1 Add `-timeout 15m` to `make test-integration` and to the CI `integration` job's `go test` step. Verify:
   - `make -n test-integration` prints the flag;
   - `.github/workflows/ci.yml` carries the same flag;
   - `make hooks-test` passes (the pin-check hook sees no unpinned action).
