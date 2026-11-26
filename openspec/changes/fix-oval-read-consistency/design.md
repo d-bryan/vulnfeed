@@ -43,24 +43,26 @@ See `proposal.md` (Why, What Changes) for the motivation and scope, and `specs/o
 - **Detect missing rows and retry.** This catches a short page, but not a `Find` that ran before the commit with preloads after it: the old row IDs are gone after the commit, so the preloads come back empty with nothing to count against.
 - **One SQL statement with JSON aggregation in place of GORM's preloads.** It rewrites goval's model loading and couples us to every child table. Rejected.
 
-### D2. `listOvalByCve`'s read: **PENDING owner decision O1**, written here with the recommended default (a)
+### D2. `listOvalByCve` gets our own snapshot read (owner decision O1 a, 2026-11-26)
 
-**(a), recommended: our own snapshot read.** `ByCve` reads the IDs of the release's definitions whose advisory names the CVE. The query joins `roots` (family, release), `definitions`, `advisories` and `cves` (`cves.cve_id = $3`), as `GetByCveID` does (`db/rdb.go:255-259`). It then loads them with the same `loadDefinitions` as D1, inside the same kind of transaction.
+**(a), chosen: our own snapshot read.** `ByCve` reads the IDs of the release's definitions whose advisory names the CVE. The query joins `roots` (family, release), `definitions`, `advisories` and `cves` (`cves.cve_id = $3`), as `GetByCveID` does (`db/rdb.go:255-259`). It then loads them with the same `loadDefinitions` as D1, inside the same kind of transaction.
 - Release normalised with `normalizeRelease`; `arch` cleared outside amazon, oracle and fedora; Red Hat's packages filtered. The result goes through `definitions()`.
 - Names come from `table.go`, which already has every column needed.
 - `TestCveLookupMatchesUpstream` holds every CVE of every fixture root, with and without each arch, equal to `definitions(GetByCveID(...))` (spec scenario "Same as upstream").
 - This adds a sixth kind of read of upstream tables, which ADR-001 and ADR-005 record as bounded couplings (doc updates below).
 - goval deduplicates SUSE answers by `DefinitionID` and we deduplicate by row ID. These agree because D4 makes `definitionId` unique per root.
 
-**(b): a stamp check around goval's read.** Read `GetLastModified` before and after `GetByCveID`, and retry once when the two differ, as D3 does for the advisory builds. No new coupling, and less code. It is sound for the reasons in D3. Its test can only commit a reload between goval's call and the second stamp read: it cannot reach inside `GetByCveID`, whose `*gorm.DB` is unexported. So the test shows that the retry works, not that a torn read is caught.
+**(b), not chosen: a stamp check around goval's read.** Read `GetLastModified` before and after `GetByCveID`, and retry once when the two differ, as D3 does for the advisory builds. No new coupling, and less code. It is sound for the reasons in D3. Its test can only commit a reload between goval's call and the second stamp read: it cannot reach inside `GetByCveID`, whose `*gorm.DB` is unexported. So the test shows that the retry works, not that a torn read is caught.
 
 **(c): rejected under both.** Our own snapshot read for the advisory builds too. It would port the per-family rules of `GetAdvisories` (`db/rdb.go:303-407`, about 100 lines) and add one more coupling.
 
-Why (a) is the recommendation:
+Why (a) was recommended and chosen:
 - It is the stronger guarantee: no reliance on stamps and no retry path.
 - It reuses D1's machinery.
 - Its read-during-reload test commits a reload between the ID query and the GORM load, exactly where a tear happens.
 - The proposal recommended the same.
+
+With (a), `ByCve` gets the D5 hook and `TestCveLookupDuringReload`, and the doc updates below include the CVE read.
 
 ### D3. Advisory builds check the stamp and retry once (CR-012; part of O1)
 
@@ -98,14 +100,14 @@ This is settled by an accepted ADR and by project convention, so it is not raise
 ### D5. Read-during-reload tests use a test hook on the store
 
 The precedent is `msrc`'s `beforeCommit` (`internal/source/msrc/source.go:42-45`, `load.go:130-131`). `Store` gets two package-private hook fields, both nil in production:
-- `betweenReads`, run after the ID query and before the GORM load, in pages and, under (a), in `ByCve`;
+- `betweenReads`, run after the ID query and before the GORM load, in pages and in `ByCve`;
 - `afterAdvisoryBuild`, run between a build and the stamp check.
 
 The tests set a hook that reloads the same release synchronously through `mustLoadItem`. The reload commits on its own connection while the request is in flight.
 - `TestPackagePageDuringReload` and `TestCveLookupDuringReload` assert the answer equals the one taken before the reload.
 - `TestAdvisoriesDuringReload` asserts the answer equals one load's list, and that the next request answers from the new load.
 
-The tests are written first and run red against today's code: empty `affectedPackages`, or a short page with a cursor. Under (b), `TestCveLookupDuringReload` commits after `GetByCveID` and asserts the retried answer comes from the new load.
+The tests are written first and run red against today's code: empty `affectedPackages`, or a short page with a cursor. (Under the unchosen (b), the CVE test could only have committed after `GetByCveID`.)
 
 ### D6. CR-014: confirm by test, then the owner decides (owner decision 2026-11-26)
 
@@ -134,8 +136,7 @@ Until the owner decides, the test fails when any orphan exists and logs the coun
 |---|---|---|---|
 | Package pages (D1) | none at run time; held to `GetByPackName` (`db/rdb.go:191`) | `oval`, `pages.go` | `serve`, read-only |
 | CVE lookup (D2 a) | none at run time; held to `GetByCveID` (`db/rdb.go:248`) | `oval`, `store.go`/`pages.go` | `serve`, read-only |
-| CVE lookup (D2 b) | `GetByCveID`, `GetLastModified` (`db/rdb.go:546`) | `oval`, `store.go` | `serve`, read-only |
-| Advisory builds (D3) | `GetLastModified`, `GetAdvisories` (`db/rdb.go:303`) | `oval`, `lists.go` | `serve`, read-only |
+| Advisory builds (D3) | `GetLastModified` (`db/rdb.go:546`), `GetAdvisories` (`db/rdb.go:303`) | `oval`, `lists.go` | `serve`, read-only |
 | ID check (D4) | none; runs before `InsertOval` (`db/rdb.go:409`) | `oval`, `load.go` | none (no database access) |
 | Orphan delete (D6 A only) | none; runs after `InsertOval` | `oval`, `load.go`, `table.go` | `ingest`, migrating |
 | Transactions | gorm `(*DB).Begin` (v1.25.7); `database/sql` `TxOptions`, `LevelRepeatableRead`; pgx stdlib `BeginTx` (v5.13.0) | `oval` | `serve`, read-only |
@@ -154,7 +155,7 @@ No version, flag or configuration key is added. Nothing here is `UNVERIFIED`; th
 
 - **[A page or CVE read now holds one pool connection for all its statements]** (D1, D2 a). Before, they could spread over connections. The worst measured page is 0.157 s warm. → Shared with `bound-serve-database-access`, which sizes the pool and sets `statement_timeout`. If it adds `idle_in_transaction_session_timeout`, the transaction never idles between statements, so the two do not conflict. Whichever change lands second checks this.
 - **[A REPEATABLE READ snapshot keeps old row versions for the length of a request]** → It lasts milliseconds. Vacuum is only delayed.
-- **[The stamp check relies on a new `Timestamp` per load]** (D3, D2 b) → `TestLoadStampsEachReload`. The glue sets `time.Now()`, and a goval bump that ported glue differently would fail the test.
+- **[The stamp check relies on a new `Timestamp` per load]** (D3) → `TestLoadStampsEachReload`. The glue sets `time.Now()`, and a goval bump that ported glue differently would fail the test.
 - **[A future feed repeats a definition ID, and that release stops loading]** (D4) → It keeps its earlier rows and shows `unavailable` with the ID in `/v1/sources`. To reverse, switch D4 to keep-first.
 - **[`TestCveLookupMatchesUpstream` and SUSE]** (D2 a) → Equality for SUSE depends on D4. Rows loaded before this change were measured unique (D16).
 - **[Shared files with sibling changes]:**
@@ -172,32 +173,31 @@ No schema, configuration or OpenAPI change: `go run ./cmd/vulnfeed spec` leaves 
 ## Doc updates this change implies (for `sync-docs-fix-oval-read-consistency`; never edited here)
 
 - **`02-REQUIREMENTS.md`, "Exceptions, data ownership and race cases"** (line 65, "Concurrent ingest and serve"): replace "Readers see a root either old or new" with how it is made true:
-  - one REPEATABLE READ snapshot per package page (and per CVE lookup under O1 a);
-  - the stamp check on advisory builds;
-  - under O1 b, the stamp check on CVE lookups.
+  - one REPEATABLE READ snapshot per package page and per CVE lookup (O1 a);
+  - the stamp check on advisory builds.
 
   Add the repeated-definition-ID load failure.
 - **`06-ARCHITECTURE.md`:**
-  - the `oval` reads list (around line 327): the snapshot transaction, and the CVE read under O1 a;
+  - the `oval` reads list (around line 327): the snapshot transaction, and the CVE read (O1 a);
   - "Consistency" (line 369): the same, plus the advisory stamp check.
 - **ADR-001, "Our code also reads upstream tables directly":**
-  - under O1 a, an "OVAL CVE lookup" read and `TestCveLookupMatchesUpstream` in the risks and validation lists;
+  - an "OVAL CVE lookup" read (O1 a) and `TestCveLookupMatchesUpstream` in the risks and validation lists;
   - under D6 A, an "orphan cleanup" entry (`ingest`, migrating role) and its guard tests.
-- **ADR-005, OVAL bullet:** "`definitionId` is unique within a root" becomes "enforced at load (`fix-oval-read-consistency` D4)". Under O1 a, the Consequences count of read kinds rises from five to six. Add the new tests to the validation line, and amend the Status line.
+- **ADR-005, OVAL bullet:** "`definitionId` is unique within a root" becomes "enforced at load (`fix-oval-read-consistency` D4)". The Consequences count of read kinds rises from five to six. Add the new tests to the validation line, and amend the Status line.
 - **`09-VALIDATION-PLAN.md`:**
   - TEST-011, OVAL case: the repeated-ID load failure;
   - TEST-012, OVAL case: `TestPackagePageDuringReload`, and `TestCveLookupMatchesUpstream` where relevant;
   - the CR-014 outcome, if D6 B records a limit.
 - **`CLAUDE.md` and `openspec/config.yaml` OVAL invariants and bump checklist:**
   - the snapshot reads;
-  - under O1 a, the CVE read and its test;
+  - the CVE read and its test (O1 a);
   - the stamp-check premise and `TestLoadStampsEachReload`;
   - the definition-ID check;
   - under D6 A, the cleanup write and its tests.
 
 ## Owner decisions
 
-- **O1, CR-012 read strategy for goval-driver reads: PENDING. Recommended: (a)**, our own snapshot read for `listOvalByCve` (D2) and a stamp check with one retry for the advisory builds (D3). The alternative is (b), stamp check and retry for both. Option (c), our own reads for the advisory builds too, is rejected. Raised because it adds a bounded coupling under ADR-001/ADR-005, which no document settles; every earlier read of goval's tables was an owner decision (O4, O9).
+- **O1, CR-012 read strategy for goval-driver reads: decided 2026-11-26, (a) "Snapshot + stamp"**: our own snapshot read for `listOvalByCve` (D2) and a stamp check with one retry for the advisory builds, then 503 (D3). Not chosen: (b), stamp check and retry for both; (c), our own reads for the advisory builds too. Raised because it adds a bounded coupling under ADR-001/ADR-005, which no document settles; every earlier read of goval's tables was an owner decision (O4, O9).
 - **O2, CR-014 orphan rows: decided 2026-11-26: confirm with a test first.** The choice between deleting the orphans (D6 A, a new ADR-001 coupling) and recording a known limit (D6 B) is **deferred to apply**, where the test result decides whether it arises; apply pauses there.
 - **CR-044: not raised.** Settled by ADR-005's premise, `add-oval-module` D6 and `msrc`'s duplicate-ID precedent (D4).
 
