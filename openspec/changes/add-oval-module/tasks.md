@@ -207,7 +207,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 14. Final checks
 
-- [ ] 14.1 Run:
+- [x] 14.1 Run:
   - `go tool -modfile=tools/go.mod golangci-lint run`;
   - `go test ./...`;
   - `go test -tags integration ./...`;
