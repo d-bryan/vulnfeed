@@ -301,6 +301,7 @@ Under O3 a, every stored field is mapped, with values as stored (BR-001):
 - `walkCriterion` also maps "is affected and has been fixed" to a package with the state's fixed version (as goval's "was vulnerable but has been fixed"), and "might be affected and may need fixing" to a `notFixedYet` package (as goval's "is affected and needs fixing"). Every older phrase keeps upstream's meaning, so a feed in the old form converts as before.
 - `public_date` is also parsed as RFC 3339.
 - The `no-details` branch is dropped: forbidigo bans package-level viper outside `internal/ingest/upstream.go`, and `ingest` sets `no-details` false, so the branch never runs.
+- `parseObjects` skips an object whose comment names no package, where upstream indexes a nil match and panics, which would end the whole `ingest` run instead of failing one item.
 
 **Consequence:** "might be affected" covers every status that is not released, which goval's older phrases split (needed, deferred, pending, ignored → `notFixedYet`; needs-triage → skipped). A package Canonical still triages is now listed `notFixedYet`. Clients see the same field either way; the API documents it.
 

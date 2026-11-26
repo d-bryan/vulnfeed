@@ -12,7 +12,8 @@ import (
 )
 
 // buildUbuntu is the build half of commands/fetch-ubuntu.go fetchUbuntu: one
-// root per fetched file, its release the file's target.
+// root per fetched file, its release the file's target. It converts with the
+// ported converter (design D15).
 func buildUbuntu(_ string, f Fetched) ([]models.Root, error) {
 	roots := make([]models.Root, 0, len(f.Files))
 	for _, r := range f.Files {
@@ -28,7 +29,9 @@ func buildUbuntu(_ string, f Fetched) ([]models.Root, error) {
 		}
 		warnIfOld(r.URL, ovalroot.Generator.Timestamp, ts)
 
-		defs, err := ubuntu.ConvertToModel(&ovalroot)
+		// The ported converter (ubuntu.go; owner decision O8), not
+		// ubuntu.ConvertToModel, which reads no package from current feeds.
+		defs, err := ubuntuConvertToModel(&ovalroot)
 		if err != nil {
 			return nil, fmt.Errorf("Failed to convert from OVAL to goval-dictionary model. err: %w", err) //nolint:staticcheck // ST1005: upstream's wording
 		}

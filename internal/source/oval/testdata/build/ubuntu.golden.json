@@ -8,36 +8,44 @@
         "id": "oval:com.ubuntu.noble:def:200224390000000",
         "title": "CVE-2002-2439 on Ubuntu 24.04 LTS (noble) - low",
         "severity": "Low",
-        "issued": "1000-01-01",
-        "updated": "1000-01-01",
+        "issued": "2019-10-23",
+        "updated": "2019-10-23",
         "cves": [
           "CVE-2002-2439"
         ],
-        "packages": [],
+        "packages": [
+          "gcc-arm-none-eabi notFixedYet",
+          "gcc-h8300-hms notFixedYet",
+          "gcc-mingw-w64 notFixedYet"
+        ],
         "references": 1
       },
       {
         "id": "oval:com.ubuntu.noble:def:2006100020000000",
         "title": "CVE-2006-10002 on Ubuntu 24.04 LTS (noble) - medium",
         "severity": "Medium",
-        "issued": "1000-01-01",
-        "updated": "1000-01-01",
+        "issued": "2026-03-19",
+        "updated": "2026-03-19",
         "cves": [
           "CVE-2006-10002"
         ],
-        "packages": [],
+        "packages": [
+          "libxml-parser-perl 2.47-1ubuntu0.24.04.1"
+        ],
         "references": 2
       },
       {
         "id": "oval:com.ubuntu.noble:def:2006100030000000",
         "title": "CVE-2006-10003 on Ubuntu 24.04 LTS (noble) - medium",
         "severity": "Medium",
-        "issued": "1000-01-01",
-        "updated": "1000-01-01",
+        "issued": "2026-03-19",
+        "updated": "2026-03-19",
         "cves": [
           "CVE-2006-10003"
         ],
-        "packages": [],
+        "packages": [
+          "libxml-parser-perl 2.47-1ubuntu0.24.04.1"
+        ],
         "references": 2
       }
     ]
