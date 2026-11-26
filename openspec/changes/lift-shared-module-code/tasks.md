@@ -36,7 +36,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
   - **Verify:**
     - OVAL's existing order tests pass for well-formed IDs, and any malformed-ID expectation is updated to the shared rule (O2) and named in the commit;
     - `make check` passes.
-- [ ] 3.2 Add `TestCveIDTagMatchesPattern` in `cve`, `oval` and `msrc`. It reads each `pattern:` struct tag on a CVE-ID field through `reflect` and compares it with `cveid.Pattern` (four tags: `cve/api.go` ×2, `oval/api.go`, `msrc/api.go`). Verify:
+- [x] 3.2 Add `TestCveIDTagMatchesPattern` in `cve`, `oval` and `msrc`. It reads each `pattern:` struct tag on a CVE-ID field through `reflect` and compares it with `cveid.Pattern` (four tags: `cve/api.go` ×2, `oval/api.go`, `msrc/api.go`). Verify:
   - the tests pass;
   - a deliberate one-character change to one tag, not committed, makes its module's test fail.
 
