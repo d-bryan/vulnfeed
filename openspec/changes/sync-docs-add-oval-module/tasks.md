@@ -151,7 +151,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   - an "Update 2026-11-26, `add-oval-module`" note says phase 2's gate is met: all 18 releases loaded `ok`; TEST-011's OVAL case passes (`TestIngestOvalReleaseFailsExit3`; e2e alpine 3.99 `unavailable`); FR-007 and FR-008 are built; O8 to O10 were taken at apply. Phase 4 is next (`harden-e2e-checks`, `review-security-pass` with the AL2 exception) (D5).
 
   Check: `grep -n "add-oval-module\|phase 4" 08-IMPLEMENTATION-ROADMAP.md`.
-- [ ] 6.2 `09-VALIDATION-PLAN.md`:
+- [x] 6.2 `09-VALIDATION-PLAN.md`:
   - **Intro:** `add-oval-module`'s runs, and `make e2e` at 38 checks with task 1.1's result.
   - **Per test:**
     - TEST-003: SUSE passed (S3); Fedora passes through the port; the full ingest loaded all six releases;
