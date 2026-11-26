@@ -20,7 +20,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
   - **Test first:** `TestIsOverloaded` covers a bare `*pgconn.PgError` for 53000, 53100, 53200, 53300, 53400 and 57014 (true); a `pgconn.ConnectError` wrapping a 53300 `*PgError` (true); 08006, 57P01 and 42P01 (false); nil (false).
   - **Code:** `IsOverloaded(err error) bool` with `errors.As` on `*pgconn.PgError`.
   - **Verify:** `go test ./internal/db/ -run 'TestIsOverloaded|TestIsUnreachable'` passes.
-- [ ] 2.3 `db.ReadFailure` (`internal/db/lazy.go`) applies the order in design D6.
+- [x] 2.3 `db.ReadFailure` (`internal/db/lazy.go`) applies the order in design D6.
   - **Test first:** `TestReadFailure` gains rows: a context error comes back unchanged and logs nothing; a 53300 inside a `ConnectError` gives the sentinel and one WARN line saying "overloaded", not "cannot be reached"; a 57014 gives the sentinel and a WARN line; an unreachable error keeps its ERROR line; any other error stays wrapped.
   - **Code:** context error → as is; sentinel → as is; overloaded → WARN plus sentinel; unreachable → ERROR plus sentinel; else wrap.
   - **Verify:** `go test ./internal/db/` passes.

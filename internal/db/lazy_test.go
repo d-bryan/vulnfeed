@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var errTestUnavailable = errors.New("the TEST database is unavailable")
@@ -187,6 +189,52 @@ func TestReadFailure(t *testing.T) {
 	err := ReadFailure(ctx, logger, boom, errTestUnavailable, "test", "nvd CVE IDs")
 	if err == nil || err.Error() != "read the nvd CVE IDs: syntax error" || !errors.Is(err, boom) {
 		t.Errorf("another error = %v, want it wrapped as a read of nvd CVE IDs", err)
+	}
+}
+
+// bound-serve-database-access design D6: a context error passes unchanged and
+// unlogged, and overload (class 53, 57014) is a WARN and the sentinel, checked
+// before unreachable, so a connect-time 53300 inside a ConnectError is
+// "overloaded", not "cannot be reached".
+func TestReadFailureOrder(t *testing.T) {
+	ctx := context.Background()
+	const overloaded = `"msg":"the test database is overloaded; TEST requests answer 503"`
+	const unreachableMsg = "cannot be reached"
+
+	for _, cerr := range []error{context.Canceled, context.DeadlineExceeded, fmt.Errorf("query: %w", context.Canceled)} {
+		logger, logs := newTestLogger()
+		if err := ReadFailure(ctx, logger, cerr, errTestUnavailable, "test", "x"); !errors.Is(err, cerr) || err.Error() != cerr.Error() {
+			t.Errorf("context error %v came back as %v, want it unchanged", cerr, err)
+		}
+		if logs.Len() != 0 {
+			t.Errorf("context error %v logged: %s", cerr, logs.String())
+		}
+	}
+
+	for name, oerr := range map[string]error{
+		"53300 inside a ConnectError": connectErrorWrapping(t, &pgconn.PgError{Code: "53300"}),
+		"57014 statement timeout":     fmt.Errorf("query: %w", &pgconn.PgError{Code: "57014"}),
+	} {
+		logger, logs := newTestLogger()
+		if err := ReadFailure(ctx, logger, oerr, errTestUnavailable, "test", "x"); !errors.Is(err, errTestUnavailable) {
+			t.Errorf("%s = %v, want the sentinel", name, err)
+		}
+		line := logs.String()
+		if strings.Count(line, "\n") != 1 || !strings.Contains(line, `"level":"WARN"`) || !strings.Contains(line, overloaded) {
+			t.Errorf("%s: log %s, want one WARN line saying overloaded", name, line)
+		}
+		if strings.Contains(line, unreachableMsg) {
+			t.Errorf("%s: log says the database cannot be reached: %s", name, line)
+		}
+	}
+
+	logger, logs := newTestLogger()
+	unreachable := fmt.Errorf("query: %w", &net.OpError{Op: "dial", Err: errors.New("connection refused")})
+	if err := ReadFailure(ctx, logger, unreachable, errTestUnavailable, "test", "x"); !errors.Is(err, errTestUnavailable) {
+		t.Errorf("unreachable = %v, want the sentinel", err)
+	}
+	if !strings.Contains(logs.String(), `"level":"ERROR"`) || !strings.Contains(logs.String(), unreachableMsg) {
+		t.Errorf("unreachable: log %s, want its ERROR line", logs.String())
 	}
 }
 

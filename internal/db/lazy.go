@@ -125,17 +125,28 @@ func (p *LazyPool) Close() {
 	}
 }
 
-// ReadFailure classifies a failed read the same way in every module:
+// ReadFailure classifies a failed read the same way in every module, in this
+// order (bound-serve-database-access design D6):
+//   - a context error passes unchanged and unlogged: the caller went away,
+//     and api.ReadError decides what that answers;
 //   - an error that already is the module's sentinel passes as it is;
-//   - an unreachable database is logged and becomes the sentinel (a 503);
+//   - an overloaded database (IsOverloaded) is logged at WARN and becomes the
+//     sentinel (a 503), also for a connect-time 53300, which is checked here
+//     before it could count as unreachable;
+//   - an unreachable database is logged at ERROR and becomes the sentinel;
 //   - anything else is wrapped as a failed read of what, such as "nvd CVE
 //     IDs" (a 500 whose body hides it).
 //
 // pgx's messages name host and user, never a password.
 func ReadFailure(ctx context.Context, logger *slog.Logger, err, unavailable error, name, what string) error {
 	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return err
 	case errors.Is(err, unavailable):
 		return err
+	case IsOverloaded(err):
+		logger.WarnContext(ctx, "the "+name+" database is overloaded; "+strings.ToUpper(name)+" requests answer 503", "error", err)
+		return unavailable
 	case IsUnreachable(err):
 		logger.ErrorContext(ctx, "the "+name+" database cannot be reached; "+strings.ToUpper(name)+" requests answer 503", "error", err)
 		return unavailable
