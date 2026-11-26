@@ -131,11 +131,11 @@ func (s *Store) Batch(ctx context.Context, ids []string) ([]CveDetail, error) {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(batchConcurrency)
 	for i, id := range unique {
-		g.Go(func() error {
+		g.Go(s.recovered(func() error {
 			d, found, err := s.get(gctx, id)
 			results[i] = result{d, found}
 			return err
-		})
+		}))
 	}
 	if err := g.Wait(); err != nil {
 		return nil, err

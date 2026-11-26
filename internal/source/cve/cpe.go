@@ -76,7 +76,7 @@ func (s *Store) eachMatch(ctx context.Context, cpe string, ids []string, keep fu
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(batchConcurrency)
 	for i, id := range ids {
-		g.Go(func() error {
+		g.Go(s.recovered(func() error {
 			var d *models.CveDetail
 			err := s.drv.Do(gctx, func(drv cvedb.DB) error {
 				var err error
@@ -97,7 +97,7 @@ func (s *Store) eachMatch(ctx context.Context, cpe string, ids []string, keep fu
 				keep(i, d)
 			}
 			return nil
-		})
+		}))
 	}
 	return g.Wait()
 }

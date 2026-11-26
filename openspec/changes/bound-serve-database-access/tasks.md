@@ -87,7 +87,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 6. Panic recovery in the CVE workers (design D9; spec `cve-source`, "A CVE read that panics fails only its request")
 
-- [ ] 6.1 Recover inside each `g.Go` body in `cve`.
+- [x] 6.1 Recover inside each `g.Go` body in `cve`.
   - **Test first:** with a fake driver that panics on one ID, `Batch` and `CpeDetails` return an error naming the panic, the test process survives, and the captured log holds one ERROR line with a stack. Through the API with that fake store, `getCvesBatch` answers 500 problem+json whose body does not contain the panic value, and a following `getCve` answers normally.
   - **Code:** a small helper in `internal/source/cve` used by `store.go` and `cpe.go`.
   - **Verify:** `go test -race ./internal/source/cve/` passes.
