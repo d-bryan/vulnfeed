@@ -55,7 +55,7 @@ Documentation only. Each item names its design ID. The evidence is the archived 
   - the AL2 trust-boundary exception;
   - "Claims that are not verified" drops the SUSE/Fedora load line, the OVAL timing line and goval's transaction line.
 - **`10-OPEN-QUESTIONS.md`:** Q-006 answered (S3, S3 D1). Q-001 gains `sources.oval.stale_after`, and its AL2 sentence is corrected (O6). Q-008 gains the end-of-life note (O6) and stays open. Q-005 and Q-007 are unchanged.
-- **`01-PROBLEM-STATEMENT.md`:** A-003's row matches `02`'s (split by S3).
+- **`01-PROBLEM-STATEMENT.md`:** A-003's row matches `02`'s (split by S3). *Corrected at apply:* left unchanged, because `01` has no A-003 row, only a claims ledger that keeps each spike as the planned confirmation (design D7, task 5.3).
 - **`README.md`:** the Status line (phase 2 done, phase 4 next) and ADR-007's row.
 - **`openspec/config.yaml`:** the `serve` invariants in `context` gain `oval`: the linknamed `newDB`, the Debian read, the paged package reads and the two ports.
 - **`CLAUDE.md`:**
@@ -84,7 +84,7 @@ None. `.openspec.yaml` sets `skip_specs: true`. The archive commit already synce
 - **Roadmap:** phase 2, "CPE and OVAL modules". Its gate is met: every configured release loads or shows `unavailable`, and TEST-011's missing-URL test passes. That completes phases 1 to 3, so phase 4 (`harden-e2e-checks`, `review-security-pass`) is next.
 - **OpenAPI output:** none. No code changes.
 - **Files:**
-  - in `docs/architecture/`: `01`, `02`, `03`, `04`, `06`, `08`, `09`, `10`, `README.md`, ADR-001, ADR-005 and ADR-007;
+  - in `docs/architecture/`: `02`, `03`, `04`, `06`, `08`, `09`, `10`, `README.md`, ADR-001, ADR-005 and ADR-007;
   - outside it: `openspec/config.yaml` and `CLAUDE.md`.
 - **Out of scope:**
   - The frozen package snapshot in `docs/` and `machine-readable/*.json`, which are never edited.
