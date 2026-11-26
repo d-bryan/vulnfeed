@@ -8,7 +8,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 1. Baseline
 
-- [ ] 1.1 On branch `bound-serve-database-access` (off `master`, carrying the planning commits), record the baseline. Verify: `make check` and `make test-integration` pass; record the per-package times in the commit message for comparison in 10.1.
+- [x] 1.1 On branch `bound-serve-database-access` (off `master`, carrying the planning commits), record the baseline. Verify: `make check` and `make test-integration` pass; record the per-package times in the commit message for comparison in 10.1.
 
 ## 2. Error classification (design D6; specs: each source's "answer 503 while the database is overloaded" and "A cancelled … request is not a read failure")
 
