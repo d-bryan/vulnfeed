@@ -143,7 +143,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
 - [x] 5.1 `openspec/config.yaml`, `context`, the first invariant: add design D7's `msrc` sentence. Then run `openspec validate --all --strict`.
 
   Check: `grep -n "msrc module" openspec/config.yaml`.
-- [ ] 5.2 `CLAUDE.md`: check, without editing, that the repo-map rows (`internal/ingest` with `LoadedVersioner`, `internal/source/msrc` with `msrctest/`, `internal/db` with `pgerr.go`) and the MSRC invariant paragraph match the code at d358e87. Record "no change" in the commit message, or fix a mismatch found.
+- [x] 5.2 `CLAUDE.md`: check, without editing, that the repo-map rows (`internal/ingest` with `LoadedVersioner`, `internal/source/msrc` with `msrctest/`, `internal/db` with `pgerr.go`) and the MSRC invariant paragraph match the code at d358e87. Record "no change" in the commit message, or fix a mismatch found.
 
 ## 6. Final checks
 
