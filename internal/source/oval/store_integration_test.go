@@ -75,8 +75,10 @@ func loadFixtures(t *testing.T, ingestDSN string) {
 	mustLoadItem(t, ingestDSN, "suse-enterprise-server", "15", filesStep(slesSamples(t).Files...))
 }
 
-// everyRead runs, through s, each goval read the store makes, for each
-// fixture release, and returns how many found data.
+// everyRead runs, through s, each read the store makes, for each fixture
+// release, and returns how many found data and the first error. It runs
+// every read even after one fails, as requests during an outage would, so
+// each connection path meets the outage.
 func everyRead(t *testing.T, s *Store) (loaded int, err error) {
 	t.Helper()
 	ctx := context.Background()
@@ -97,16 +99,24 @@ func everyRead(t *testing.T, s *Store) (loaded int, err error) {
 			delete(reads, "advisories")
 		}
 		for what, read := range reads {
-			ok, err := s.query(ctx, what, read)
-			if err != nil {
-				return loaded, err
+			ok, rerr := s.query(ctx, what, read)
+			if rerr != nil && err == nil {
+				err = rerr
 			}
 			if ok {
 				loaded++
 			}
 		}
 	}
-	return loaded, nil
+	// The one read of our own, through the read-only pool (design D9).
+	_, ok, rerr := s.debianAdvisories(ctx, "12")
+	if rerr != nil && err == nil {
+		err = rerr
+	}
+	if ok {
+		loaded++
+	}
+	return loaded, err
 }
 
 // Spec oval-source, "Serve reads OVAL data without writing": scenario
