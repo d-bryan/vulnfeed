@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
 
 ## 1. `06-ARCHITECTURE.md` (design D1)
 
-- [ ] 1.1 Components table:
+- [x] 1.1 Components table:
   - the `cmd/vulnfeed` row names the `sourceModules` table (`Mount` for `serve`, `Register` for `spec`);
   - the `internal/api` row gains `ReadError`/`Unavailable` and `Mount`;
   - the `internal/db` row gains `LazyDriver`, `LazyPool`, `ReadFailure` and `OpenCause`;
