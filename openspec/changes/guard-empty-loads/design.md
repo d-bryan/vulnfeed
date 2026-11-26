@@ -25,7 +25,7 @@ See `proposal.md` (Why; review findings CR-002, CR-013, CR-030, CR-035). The cod
 - `TestUbuntuPortMatchesUpstream` (`ubuntu_port_test.go:32`) hashes goval's declarations, not ours, so changing the port does not break it. The port's header (`ubuntu.go:7-25`) lists every change from upstream.
 - **Build goldens** (`testdata/build/*.golden.json`): every release of every family has packages. Debian 12 has one definition without packages among five, so a per-definition rule would be wrong.
 
-**MSRC loads** (`internal/source/msrc/load.go`, `decode.go`), which the proposal does not name (see O3)
+**MSRC loads** (`internal/source/msrc/load.go`, `decode.go`), added to the scope by O3
 - `replace` (`load.go:102-135`) deletes both tables, then streams each file through `CopyFrom` inside one `pgx.BeginFunc` transaction, and ignores the row counts that `CopyFrom` returns (`:140-163`, `:165-185`).
 - `newRecords` accepts any JSON array (`decode.go:28-39`), including `[]`. `newSupersedences` skips entries that have no successor (`:109-111`).
 - An empty vulnerability array therefore commits an empty source, recorded `ok`: the same gap as CR-002. Measured on 2026-11-26: 40,496 vulnerabilities and 8,086 supersedence entries (`add-msrc-module` `measurements.md`).
@@ -35,7 +35,7 @@ See `proposal.md` (Why; review findings CR-002, CR-013, CR-030, CR-035). The cod
 ## Goals / Non-Goals
 
 **Goals:**
-- A fetch that yields nothing never replaces a CVE, CPE, OVAL or (under O3) MSRC feed's data, wherever our code sees the fetch before the write.
+- A fetch that yields nothing never replaces a CVE, CPE, OVAL or MSRC feed's data, wherever our code sees the fetch before the write.
 - Where upstream fetches inside its own transaction, the status is truthful: a feed left empty is `unavailable`.
 - A CPE insert that stores fewer rows than were fetched is reported, with both counts.
 - The record of upstream's rollback behaviour is correct (CR-030).
@@ -53,28 +53,28 @@ See `proposal.md` (Why; review findings CR-002, CR-013, CR-030, CR-035). The cod
 Already decided (2026-11-26, recorded in `proposal.md`):
 - "Empty loads fail" is adopted for `cve` and `cpe`, as `add-oval-module` D6 did for `oval`. The `cpe-source` wording "replace … with the feed's current content" changes accordingly (delta spec, and the same wording in `cve-source`).
 
-Raised here, pending the owner:
+Raised here and decided by the owner on 2026-11-26, all three as recommended:
 
-- **O1. CR-013: how the OVAL check catches a Canonical phrase change.** PENDING. Recommended: (a).
+- **O1. CR-013: how the OVAL check catches a Canonical phrase change.** Decided: (a), a package floor per release plus a counted unrecognised-phrase warning once per file (D7, D8).
   - **(a) Package floor plus a counted warning.** A release whose definitions name no affected package fails before any write (D7). Unrecognised phrases are counted, and one warning per file gives the count and examples (D8). This catches the O8 failure, where 0 of 947,580 criteria matched. A partial change, such as only the "fixed" phrase changing, still loads; the warning shows it, but the status stays `ok`.
   - **(b) Threshold on the share of unrecognised criteria**, counted in the converter. For example, fail when more than X % of a file's criteria are unrecognised. This catches partial changes too. X has no evidence behind it: how many criteria the current feeds leave unrecognised after the O8 port was not measured (UNVERIFIED). It is also the kind of heuristic the proposal lists as out of scope.
   - **(c) Both** (a) and (b).
   - **Why (a):** it extends D6's zero rule with no tuning value, and it matches the proposal's scope line. The count in the warning makes a partial change visible in the ingest log, and TEST-009's Ubuntu goldens also show a phrasing change at a goval bump. (b) can be added later on top of the same counter, once a real share has been measured.
-- **O2. `nvd`, `mitre` and `jvn`: confirm "truthful status only".** PENDING. Recommended: (a).
+- **O2. `nvd`, `mitre` and `jvn`: confirm "truthful status only".** Decided: (a). `CountNvd`, `CountMitre` and `CountJvn` run after the load, and zero fails the item; the rows are lost (D5).
   - The proposal keeps their data loss out of scope because saving it "would need an upstream change". That premise is not quite right: two routes exist without one.
   - **(a) As proposed:** count after the load (D5). The status is truthful, the rows are lost.
   - **(b) Pre-flight fetch:** call the exported `fetcher/nvd.Fetch` and `Convert` (`fetcher/nvd/nvd.go:24`, `:33`), `fetcher/mitre.Fetch` and `Convert` (`fetcher/mitre/mitre.go:28`, `:97`) or `fetcher/jvn.FetchConvert` (`fetcher/jvn/jvn.go:75`) first, and skip the insert when they yield nothing. Every load then downloads twice: the five GHCR artifacts are about 2.7 GB compressed plus 209 MiB for MITRE (`add-cve-module` `measurements.md`), and NVD's insert already takes 4 min 51 s. It is also not a guarantee, because the second download inside `Insert*` can differ from the first.
   - **(c) Port the three insert bodies** so the fetch runs before the transaction, as `oval` ports goval's command glue. Our code would then delete and insert upstream's tables itself: a new write coupling beyond ADR-001's bounded read couplings, with port hash tests to maintain. That deserves its own change.
   - **Why (a):** it is the scope the owner approved. The status becomes truthful at no cost. (b) doubles the largest downloads for a partial guard, and (c) is a separate design decision. Either can follow in a later change.
-- **O3. MSRC has the same gap; include it here?** PENDING. Recommended: (a).
+- **O3. MSRC has the same gap; include it here?** Decided: (a). The load fails when either file stores 0 records, inside MSRC's own transaction (D10). `proposal.md` now lists `msrc-source` and `internal/source/msrc/load.go`.
   - The proposal names `cve`, `cpe` and `oval` only, and the review did not report MSRC. But an empty array in either MSRC file commits an empty source and records `ok` (Context).
   - **(a) Include it:** the fourth capability, `msrc-source`, gains "An empty MSRC file fails the load" (delta spec written on this default), and D10 below. The check runs inside MSRC's own transaction, so the rows are fully kept. It is about ten lines plus one integration test.
   - **(b) Leave it to a follow-up change.** This change keeps the proposal's three capabilities. The MSRC delta spec and D10 are then dropped.
-  - **Why (a):** it is the same rule the owner adopted on 2026-11-26, with the full keep-the-rows guarantee and no upstream involved, and it closes the rule across all four sources. The cost is one more file shared with siblings: `msrc/load.go` with `fix-api-data-edge-cases` (CR-036, which changes `Load`'s skip rule, not `replace`). If (a) is chosen, `proposal.md` gains `msrc-source` under Modified Capabilities and `internal/source/msrc/load.go` under Code, through `openspec-update-change`.
+  - **Why (a):** it is the same rule the owner adopted on 2026-11-26, with the full keep-the-rows guarantee and no upstream involved, and it closes the rule across all four sources. The cost is one more file shared with siblings: `msrc/load.go` with `fix-api-data-edge-cases` (CR-036, which changes `Load`'s skip rule, not `replace`). `proposal.md` was updated accordingly on 2026-11-26.
 
 ### D1. One rule: a load must leave the feed non-empty, checked as early as our code can see it
 
-- **Before the write, where our code holds the fetch result:** CPE (D2), the CVE iterator and slice feeds (D4) and OVAL (D7). The feed keeps its rows, and the item is `unavailable` (ADR-006, BR-004). Under O3, MSRC checks inside its own transaction (D10), with the same result.
+- **Before the write, where our code holds the fetch result:** CPE (D2), the CVE iterator and slice feeds (D4) and OVAL (D7). The feed keeps its rows, and the item is `unavailable` (ADR-006, BR-004). MSRC checks inside its own transaction (D10, O3), with the same result.
 - **After the write, where upstream fetches inside its insert:** the CVE count (D5). The status is truthful, but the rows are lost (O2).
 - The rule also fails a first load whose fetch is empty. A feed that has never loaded and then loads nothing gets an error instead of an `ok` with no data. This follows from "empty loads fail". `oval` already does this today (D6 fails `oracle/8.9` whether or not it loaded before).
 - **Error texts** name the feed (or the family and release) and never the DSN. `ingest` redacts recorded errors as before (`add-ingest-framework` D12, "Errors"; `internal/ingest/redact.go`).
@@ -202,7 +202,7 @@ When the data has changed but the item fails, `loadWith` stamps `fetch_meta.Last
 - **[Shared files with sibling changes planned in parallel]:**
   - `internal/source/cpe/load.go` with `fix-api-data-edge-cases` (CR-034, the stamp, same `loadWith`/`checkCommitted` region; see D6);
   - `internal/source/cve/load.go` and `internal/source/{cpe,oval}/load.go` with `harden-ingest-runs` (CR-004's recover wraps `Source.Load`; CR-054's version-on-failure applies to the new failure kinds too) and `harden-ingest-fetch` (its watchdog fails items the same way);
-  - under O3, `internal/source/msrc/load.go` with `fix-api-data-edge-cases` (CR-036 changes `Load`'s skip rule and `load_meta`; D10 changes `copyVulnerabilities` and `copySupersedence`), and `msrc` with `harden-ingest-fetch` (CR-010's per-record budget in `decode.go`).
+  - `internal/source/msrc/load.go` with `fix-api-data-edge-cases` (CR-036 changes `Load`'s skip rule and `load_meta`; D10 changes `copyVulnerabilities` and `copySupersedence`), and `msrc` with `harden-ingest-fetch` (CR-010's per-record budget in `decode.go`).
 
   → Each change stays in its own functions. Whichever lands second rebases, and `make test-integration` covers the merged result.
 - **[`TestLoadDetectsUncommittedInsert` changes expectations (D3).]** → The change is listed in tasks and follows from the specs.
@@ -214,7 +214,7 @@ None. The next `ingest` applies the new checks, and no data or schema changes. R
 ## Open Questions
 
 - No Q ID is touched (Q-002's exit codes are unchanged: an empty load is one more failed item).
-- O1, O2 and O3 are pending with the owner (Owner decisions).
+- O1, O2 and O3 were decided by the owner on 2026-11-26 (Owner decisions).
 
 Doc updates this change implies, for `sync-docs-guard-empty-loads`:
 - **`02-REQUIREMENTS.md`, "Concurrent ingest and serve":** go-cve's `Insert*` delete and insert in one transaction, but four do not roll back on a mid-stream error (CR-030). An empty fetch fails before any write for the iterator and slice feeds and for CPE. `nvd`, `mitre` and `jvn` are checked after the load.
@@ -222,6 +222,6 @@ Doc updates this change implies, for `sync-docs-guard-empty-loads`:
   - the `internal/source/cve` row gains the empty-fetch and post-load checks ("an empty load fails; for `nvd`, `mitre` and `jvn` after the write");
   - the `internal/source/cpe` row: "an empty fetch fails before any write; a short insert is a failed load";
   - the `internal/source/oval` row: the empty-load check includes the package floor.
-- **`06`, "Consistency":** the same three points, and that a failed check after a commit still moves `fetch_meta.LastFetchedAt`. Under O3, the MSRC sentence gains "an empty file fails the load and rolls back".
-- **`09-VALIDATION-PLAN.md` TEST-011:** the new CVE, CPE, OVAL (and, under O3, MSRC) cases with their test names, once run.
+- **`06`, "Consistency":** the same three points, and that a failed check after a commit still moves `fetch_meta.LastFetchedAt`. The MSRC sentence gains "an empty file fails the load and rolls back".
+- **`09-VALIDATION-PLAN.md` TEST-011:** the new CVE, CPE, OVAL and MSRC cases with their test names, once run.
 - **`add-cve-module` design line 90:** an archived change, so it is not edited. `02` and `06` carry the correction.

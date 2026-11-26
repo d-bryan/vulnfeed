@@ -29,17 +29,18 @@ None.
 - `cve-source`: an empty fetch fails the feed and keeps its rows. For feeds that fetch inside upstream's insert, it fails the feed with a truthful status.
 - `cpe-source`: an empty fetch fails the feed and keeps its rows; a partial insert is reported.
 - `oval-source`: a release with definitions but no packages fails before any write.
+- `msrc-source`: a load in which either file stores no record fails inside MSRC's own transaction and keeps the rows (added by owner decision O3, 2026-11-26).
 
 ## Impact
 
 - **Design IDs:** ADR-006, BR-004, NFR-006, FR-010; `add-oval-module` D6 (the precedent), D15 (Ubuntu phrases), O8; `add-cpe-module` D3 and its Risks entry "vuls titles repeated"; `add-cve-module` design (the rollback claim); TEST-011.
 - **Roadmap:** phase 4 ("Hardening and v0.1.0"), ahead of the final pre-push step. It moves toward "All CI checks green". Its `docs/architecture/` updates go through `sync-docs-guard-empty-loads`.
 - **OpenAPI output:** none.
-- **Code:** `internal/source/cve/load.go`, `internal/source/cpe/load.go`, `internal/source/oval/{load.go,ubuntu.go}`, their integration tests, and `CLAUDE.md` (the bump checklist).
+- **Code:** `internal/source/cve/load.go`, `internal/source/cpe/load.go`, `internal/source/oval/{load.go,ubuntu.go}`, `internal/source/msrc/load.go`, their integration tests, and `CLAUDE.md` (the bump checklist).
 - **Out of scope:**
   - Saving data for feeds whose fetch happens inside upstream's own insert (nvd, mitre, jvn): this would need an upstream change, which the project does not seek. The status becomes truthful instead.
   - A per-feed minimum-size heuristic beyond "zero" and "fewer than fetched".
 - **Owner decisions:**
   - **Decided 2026-11-26:** "empty loads fail" is adopted for `cve` and `cpe`, as D6 did for `oval`. The `cpe-source` wording "replace with the feed's current content" changes accordingly.
-  - CR-013: a package floor of "at least one package per release" (recommended), or a threshold on the share of unrecognised phrases.
+  - **Decided 2026-11-26 (design O1 to O3, all as recommended):** CR-013 uses a package floor of "at least one package per release" plus a counted warning, with no threshold. nvd, mitre and jvn get a truthful status only. MSRC is included.
 - **Planning:** specs, design and tasks are written when this change starts.
