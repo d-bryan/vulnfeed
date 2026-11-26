@@ -177,3 +177,40 @@ func TestAdvisoryCacheLRU(t *testing.T) {
 		t.Errorf("%d rebuilds, want 1 (the evicted 15.0 only)", n)
 	}
 }
+
+// Design D13, owner decision O10: a list's live size is estimated from its
+// entries (40 bytes per advisory, a 16-byte header per string, plus the
+// strings' bytes), and the cache's total follows builds, rebuilds and
+// evictions.
+func TestAdvisoryListBytes(t *testing.T) {
+	list := []OvalAdvisoryCves{
+		{AdvisoryID: "DSA-6182", CveIDs: []string{"CVE-2006-10002", "CVE-2006-10003"}},
+		{AdvisoryID: "USN-8174-1", CveIDs: []string{}},
+	}
+	// 2 advisories x 40 (their ID's string header included), 2 CVE ID
+	// string headers x 16, and the bytes 8 + 14 + 14 + 10.
+	if got, want := advisoryListBytes(list), 2*40+2*16+8+14+14+10; got != want {
+		t.Errorf("advisoryListBytes = %d, want %d", got, want)
+	}
+	if got := advisoryListBytes(nil); got != 0 {
+		t.Errorf("advisoryListBytes(nil) = %d, want 0", got)
+	}
+
+	c := newAdvisoryCache(slog.New(slog.DiscardHandler))
+	t1 := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
+	c.keep("a", t1, list)
+	c.keep("b", t1, list[:1])
+	if got, want := c.bytes(), advisoryListBytes(list)+advisoryListBytes(list[:1]); got != want {
+		t.Errorf("after two builds: %d bytes, want %d", got, want)
+	}
+	c.keep("a", t1.Add(time.Hour), list[1:]) // a rebuild replaces
+	if got, want := c.bytes(), advisoryListBytes(list[1:])+advisoryListBytes(list[:1]); got != want {
+		t.Errorf("after a rebuild: %d bytes, want %d", got, want)
+	}
+	for i := range advisoryListsMax {
+		c.keep(fmt.Sprintf("k%d", i), t1, nil) // evicts a and b
+	}
+	if got := c.bytes(); got != 0 {
+		t.Errorf("after evicting every sized list: %d bytes, want 0", got)
+	}
+}

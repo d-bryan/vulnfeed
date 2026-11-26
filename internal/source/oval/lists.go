@@ -34,12 +34,31 @@ type advisoryCache struct {
 	mu      sync.Mutex
 	entries map[string]*list.Element // values *advisoryEntry
 	order   *list.List               // most recently used first
+	total   int                      // the entries' advisoryListBytes, summed
 }
 
 type advisoryEntry struct {
 	key   string
 	stamp time.Time
 	items []OvalAdvisoryCves
+	size  int // advisoryListBytes(items)
+}
+
+// advisoryListBytes estimates the live size of a cached list from its
+// entries: 40 bytes per OvalAdvisoryCves (a 16-byte string header and a
+// 24-byte slice header), a 16-byte header per CVE ID string, and every
+// string's bytes; Go's allocation rounding is not counted. TEST-019 gates
+// the caches on it (design D13, owner decision O10): about 111 MB for every
+// default release.
+func advisoryListBytes(items []OvalAdvisoryCves) int {
+	n := 0
+	for _, a := range items {
+		n += 40 + len(a.AdvisoryID)
+		for _, c := range a.CveIDs {
+			n += 16 + len(c)
+		}
+	}
+	return n
 }
 
 func newAdvisoryCache(logger *slog.Logger) *advisoryCache {
@@ -62,8 +81,9 @@ func (c *advisoryCache) get(ctx context.Context, key string, stamp time.Time, bu
 		if err != nil {
 			return nil, err
 		}
-		c.logger.InfoContext(ctx, "built an OVAL advisory list", "release", key, "count", len(items), "duration", time.Since(start))
-		c.keep(key, stamp, items)
+		total := c.keep(key, stamp, items)
+		c.logger.InfoContext(ctx, "built an OVAL advisory list", "release", key, "count", len(items),
+			"bytes", advisoryListBytes(items), "cacheBytes", total, "duration", time.Since(start))
 		return items, nil
 	})
 	if err != nil {
@@ -88,22 +108,36 @@ func (c *advisoryCache) lookup(key string, stamp time.Time) ([]OvalAdvisoryCves,
 	return entry.items, true
 }
 
-// keep stores key's list for stamp, replacing an older one, and evicts the
-// least recently used entries beyond advisoryListsMax.
-func (c *advisoryCache) keep(key string, stamp time.Time, items []OvalAdvisoryCves) {
+// keep stores key's list for stamp, replacing an older one, evicts the
+// least recently used entries beyond advisoryListsMax, and returns the
+// cache's estimated size.
+func (c *advisoryCache) keep(key string, stamp time.Time, items []OvalAdvisoryCves) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	entry := &advisoryEntry{key: key, stamp: stamp, items: items, size: advisoryListBytes(items)}
 	if e, ok := c.entries[key]; ok {
-		e.Value = &advisoryEntry{key: key, stamp: stamp, items: items}
+		c.total -= e.Value.(*advisoryEntry).size
+		e.Value = entry
 		c.order.MoveToFront(e)
 	} else {
-		c.entries[key] = c.order.PushFront(&advisoryEntry{key: key, stamp: stamp, items: items})
+		c.entries[key] = c.order.PushFront(entry)
 	}
+	c.total += entry.size
 	for c.order.Len() > advisoryListsMax {
 		oldest := c.order.Back()
 		c.order.Remove(oldest)
-		delete(c.entries, oldest.Value.(*advisoryEntry).key)
+		gone := oldest.Value.(*advisoryEntry)
+		delete(c.entries, gone.key)
+		c.total -= gone.size
 	}
+	return c.total
+}
+
+// bytes is the cache's estimated size, advisoryListBytes over its lists.
+func (c *advisoryCache) bytes() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.total
 }
 
 // len is the number of cached lists.
