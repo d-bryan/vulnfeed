@@ -69,6 +69,11 @@ func TestInvalidIngestSettingsExit2(t *testing.T) {
 		// Spec service-config, "CPE feed switches" and "CPE stale threshold setting".
 		{"VULNFEED_SOURCES_CPE_VULS", "maybe", "sources.cpe.vuls"},
 		{"VULNFEED_SOURCES_CPE_STALE_AFTER", "0s", "sources.cpe.stale_after"},
+		// Spec service-config, "MSRC source switch", "MSRC data ref setting"
+		// and "MSRC stale threshold setting".
+		{"VULNFEED_SOURCES_MSRC_ENABLED", "maybe", "sources.msrc.enabled"},
+		{"VULNFEED_SOURCES_MSRC_REF", "../main", "sources.msrc.ref"},
+		{"VULNFEED_SOURCES_MSRC_STALE_AFTER", "0s", "sources.msrc.stale_after"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(tc.env, tc.value)

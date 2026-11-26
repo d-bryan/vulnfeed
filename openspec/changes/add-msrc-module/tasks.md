@@ -28,7 +28,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 2. Configuration (spec `service-config`, design D12)
 
-- [ ] 2.1 Tests first in `internal/config`:
+- [x] 2.1 Tests first in `internal/config`:
   - `TestMSRCDefaults`: enabled true, ref `main`, `stale_after` zero;
   - `TestMSRCEnv`: `VULNFEED_SOURCES_MSRC_ENABLED=false`, `VULNFEED_SOURCES_MSRC_REF=<40-hex SHA>`;
   - `TestMSRCInvalid`: `maybe` for `enabled`, `../main`, `main?x=1`, `-x`, an empty ref and a 101-character ref, and `0s` for `stale_after`, each rejected and naming its key.

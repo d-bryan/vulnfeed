@@ -34,8 +34,9 @@ type Config struct {
 
 // Sources holds each source module's settings.
 type Sources struct {
-	CVE CVESource `mapstructure:"cve"`
-	CPE CPESource `mapstructure:"cpe"`
+	CVE  CVESource  `mapstructure:"cve"`
+	CPE  CPESource  `mapstructure:"cpe"`
+	MSRC MSRCSource `mapstructure:"msrc"`
 }
 
 // CVESource holds the cve source's settings (spec service-config, "CVE feed
@@ -63,6 +64,20 @@ type CPESource struct {
 	Vuls bool `mapstructure:"vuls"`
 	JVN  bool `mapstructure:"jvn"`
 	// StaleAfter is the cpe source's own stale threshold; zero means the
+	// global stale_after.
+	StaleAfter time.Duration `mapstructure:"stale_after"`
+}
+
+// MSRCSource holds the msrc source's settings (spec service-config, "MSRC
+// source switch", "MSRC data ref setting" and "MSRC stale threshold
+// setting"; add-msrc-module design D12).
+type MSRCSource struct {
+	// Enabled turns the single MSRC item on or off. Default true.
+	Enabled bool `mapstructure:"enabled"`
+	// Ref is the windows-vuln-feed branch, tag or commit SHA the data is
+	// fetched from; a SHA pins the data (owner decision O1). Default main.
+	Ref string `mapstructure:"ref"`
+	// StaleAfter is the msrc source's own stale threshold; zero means the
 	// global stale_after.
 	StaleAfter time.Duration `mapstructure:"stale_after"`
 }
@@ -95,6 +110,9 @@ var sourceSettings = []struct {
 		{"nvd", true},
 		{"vuls", true},
 		{"jvn", false},
+	}},
+	{"msrc", []feedSwitch{
+		{"enabled", true},
 	}},
 }
 
@@ -132,7 +150,18 @@ const (
 	DefaultServeRole = "vulnfeed_serve"
 	// DefaultStaleAfter is 7 days (owner decision, add-ingest-framework D5).
 	DefaultStaleAfter = "168h"
+	// DefaultMSRCRef is the windows-vuln-feed ref MSRC data follows by
+	// default (owner decision O1, add-msrc-module).
+	DefaultMSRCRef = "main"
 )
+
+// msrcRefKey is the MSRC data ref setting.
+const msrcRefKey = "sources.msrc.ref"
+
+// gitRef is the character set and length a sources.msrc.ref may use: enough
+// for branch names, tags and commit SHAs, and nothing that changes a URL
+// (add-msrc-module design D12).
+var gitRef = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,100}$`)
 
 // roleName is a lower-case PostgreSQL identifier of at most 63 bytes.
 var roleName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
@@ -152,6 +181,7 @@ func Load(path string) (Config, error) {
 	v.SetDefault("database.serve_role", DefaultServeRole)
 	v.SetDefault("stale_after", DefaultStaleAfter)
 	v.SetDefault("ingest.http_proxy", "")
+	v.SetDefault(msrcRefKey, DefaultMSRCRef)
 	for _, s := range sourceSettings {
 		for _, sw := range s.switches {
 			v.SetDefault("sources."+s.source+"."+sw.key, sw.on)
@@ -198,6 +228,9 @@ func Load(path string) (Config, error) {
 				return Config{}, fmt.Errorf("%s: %w", key, err)
 			}
 		}
+	}
+	if err := validateRef(v.GetString(msrcRefKey)); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", msrcRefKey, err)
 	}
 
 	var cfg Config
@@ -247,6 +280,17 @@ func validateStaleAfter(s string) error {
 	}
 	if d <= 0 {
 		return fmt.Errorf("%q must be greater than zero, such as 168h (7 days)", s)
+	}
+	return nil
+}
+
+// validateRef accepts a git branch, tag or commit SHA of 1 to 100 letters,
+// digits, '.', '_', '-' or '/' that does not start with '-' or '/' and does
+// not contain "..", so it cannot change the URL it is placed in
+// (add-msrc-module design D12).
+func validateRef(s string) error {
+	if !gitRef.MatchString(s) || strings.HasPrefix(s, "-") || strings.HasPrefix(s, "/") || strings.Contains(s, "..") {
+		return fmt.Errorf("%q: want a branch, tag or commit SHA of 1 to 100 letters, digits, '.', '_', '-' or '/', not starting with '-' or '/', without '..'", s)
 	}
 	return nil
 }
