@@ -88,6 +88,12 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | O6 | End-of-life releases in the default matrix: Leap 15.6 (EOL 2026-04-30, file frozen since 2026-06-25) and Amazon Linux 2 (end of support 2026-06-30). AL2's extras catalog is plain HTTP only (D5) | a. Keep both; correct 06-ARCHITECTURE.md's "will show `stale`" (it stays `ok` while it loads); record AL2's plain-HTTP catalog as a trust-boundary exception for phase 4's `review-security-pass`; Q-008 stays open. b. Drop both from the defaults (OOS-005 gains them); users can list them. c. Keep both and answer Q-008 now: `stale` also fires on an unchanged upstream timestamp | **a** |
 | O7 | TEST-019 gates for OVAL (D13) | As written in D13, or other thresholds. A failed gate stops apply for the owner, as O6 and O7 did in `add-cpe-module` | **As written** |
 
+**Raised at apply, answered by the owner (2026-11-26):**
+
+| # | Question | Options | Chosen |
+|---|---|---|---|
+| O8 | goval v0.15.3's Ubuntu converter recognises none of the phrases in Canonical's current OVAL feeds, so every Ubuntu definition loads with no packages (D15) | a. Port `models/ubuntu`'s converter into the module and add the generator v2 phrases: "is affected and has been fixed" gives a package with its fixed version, "might be affected and may need fixing" gives a `notFixedYet` package; parse RFC 3339 dates; hold the port to upstream with a hash test; extend the ADR-001 amendment note. b. As a, but skip "might be affected" as goval skips its closest old phrase (needs-triage). c. Accept upstream as pinned: no Ubuntu packages, documented. d. Drop Ubuntu from the default matrix | **a** (recommended) |
+
 **Defaults set without asking** (choices the design or a convention already settles):
 - One item per family and release (`04-DOMAIN-MODEL.md`: "Per family and release"), so Oracle's 288 MB `elsa-all` and Red Hat's v1 archive download once per release (D3).
 - A load that stores no definition for its release fails (D6). It is checked before anything is written, so the old rows stay.
@@ -108,6 +114,7 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | `load.go` | `Load`: the shared command body (D3), the empty-load check (D6) | ingest DSN, `search_path=oval`, migrating through `NewDB` |
 | `glue_<distro>.go` | The ported fetch-and-build body of each `commands/fetch-<distro>.go`, without cobra or `SetLogger` (D3) | none |
 | `fedora.go` | The ported non-modular `fetcher/fedora` (D4) | none |
+| `ubuntu.go` | The ported `models/ubuntu` converter with Canonical's generator v2 phrases (D15, O8) | none |
 | `driver.go`, `driver.s` | `//go:linkname newDB github.com/vulsio/goval-dictionary/db.newDB` (D7) | none |
 | `store.go` | Lazy driver and read pool, `ErrUnavailable`, error classification, the configuration snapshot (D7, D8, D11) | serve DSN, `search_path=oval`, read-only, `OpenDB` only |
 | `debian_advisories.go`, `table.go` | The one narrow read (O4 a) and its table and column names from goval's models (D9) | serve, read-only pool |
@@ -131,7 +138,7 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | Our name (O2 a) | Configuration key | goval family | Fetch (ported command body) |
 |---|---|---|---|
 | `debian` | `sources.oval.debian` | `debian` | `fetcher/debian.FetchFiles([]string{rel})`, `models/debian.ConvertToModel` |
-| `ubuntu` | `sources.oval.ubuntu` | `ubuntu` | `fetcher/ubuntu.FetchFiles`, `models/ubuntu.ConvertToModel` |
+| `ubuntu` | `sources.oval.ubuntu` | `ubuntu` | `fetcher/ubuntu.FetchFiles`, the ported converter (D15) in place of `models/ubuntu.ConvertToModel` |
 | `alpine` | `sources.oval.alpine` | `alpine` | `fetcher/alpine.FetchFiles`, `models/alpine.ConvertToModel` per file, merged |
 | `redhat` | `sources.oval.redhat` | `redhat` | `fetcher/redhat.FetchFiles`, `models/redhat.ConvertToModel(v, roots)` in upstream's file order |
 | `oracle` | `sources.oval.oracle` | `oracle` | `fetcher/oracle.FetchFiles()`, `models/oracle.ConvertToModel`, keep `rel` only |
@@ -167,7 +174,7 @@ meta.LastFetchedAt = time.Now(); drv.UpsertFetchMeta(meta)    // Fedora too, unl
 - **What:** `fedora.go` ports `fetcher/fedora` at v0.15.3 (Apache-2.0, attribution in the file header and `third_party/goval-dictionary/LICENSE`). It keeps `FetchUpdateInfosFedora` minus `fetchModulesFedora` and the merge, plus the unexported helpers it needs: request building with the archive and current URLs, `repomd.xml` parsing, updateinfo decoding and security filtering, the Bugzilla CVE lookup, and package deduplication. The shape is `spikes/s3/fedora_diag.go`, which loaded Fedora 45 (290 definitions) and 44 (546).
 - **Change against upstream:** only the Modular request and merge are dropped. The base URLs become package variables, so tests serve `repomd.xml`, updateinfo and Bugzilla answers from `httptest`.
 - **Tests:** TEST-009 golden for the build, and the fetch against `httptest`, including one Bugzilla lookup. A bump check, `TestFedoraPortMatchesUpstream`, holds the port to upstream's `fetcher/fedora` source at the pinned version: it hashes the upstream functions we copied, read from the module cache through `go list -m -json`, and fails when a goval bump changes them. The hash list is updated by hand after reviewing the diff.
-- **ADR-001 amendment note** (wording for O5, applied by `sync-docs-add-oval-module`): "*Note, 2026-11-26 (owner, spike S3 D1; `add-oval-module`):* the `oval` module also ports the non-modular half of goval's `fetcher/fedora`, because goval's fetcher requires Fedora's retired Modular repository. That is fetcher code, not command glue; `TestFedoraPortMatchesUpstream` flags any upstream change to it on a bump. The decision is unchanged."
+- **ADR-001 amendment note** (wording for O5 and O8, applied by `sync-docs-add-oval-module`): "*Note, 2026-11-26 (owner, spike S3 D1 and `add-oval-module` O8):* the `oval` module also ports two pieces of goval beyond command glue, each because upstream as pinned cannot read a vendor's current feed: the non-modular half of `fetcher/fedora` (goval's fetcher requires Fedora's retired Modular repository) and the `models/ubuntu` converter (goval's recognises none of the phrases Canonical's OVAL generator v2 writes, so it loads no Ubuntu packages). `TestFedoraPortMatchesUpstream` and `TestUbuntuPortMatchesUpstream` flag any upstream change to them on a bump. The decision is unchanged."
 
 ### D5. Trust boundary: Amazon Linux 2's extras catalog (O6)
 
@@ -286,13 +293,26 @@ Under O3 a, every stored field is mapped, with values as stored (BR-001):
 - **`listOvalByCve` at most 1 s warm.** There is no index on `cves.cve_id`, and adding one would write goval's schema. Fallback options are the owner's.
 - **Advisory caches in `serve` at most 128 MB.**
 
+### D15. The Ubuntu converter (owner decision O8, raised at apply)
+
+**Finding (2026-11-26, task 4.1).** Canonical's current feeds (`oci.com.ubuntu.<codename>.cve.oval.xml.bz2`, "Canonical OVAL Generator" product version 2) write each package's status in one of two phrases: "`<pkg>` source package in `<codename>`, is affected and has been fixed (note: '`<version>`')." and "…, might be affected and may need fixing.". goval v0.15.3's `walkCriterion` (`models/ubuntu/ubuntu.go`) knows only the older phrases ("was vulnerable but has been fixed", "is affected and needs fixing", …): 0 of 562,284 noble criteria and 0 of 947,580 jammy criteria matched. Every definition therefore loaded with no affected packages (each criterion logs "Failed to detect patch status"), and `public_date` (`2019-10-23T18:15:00Z`) matched none of its date layouts, giving 1000-01-01. v0.15.3 is goval's newest tag; the converter is unchanged since 2023-04.
+
+**What (O8 a):** `ubuntu.go` ports goval v0.15.3's `models/ubuntu` converter (`ConvertToModel` and the helpers it calls, Apache-2.0, attribution in the header and `third_party/goval-dictionary`). `glue_ubuntu.go` calls it instead of `ubuntu.ConvertToModel`; goval's `ubuntu.Root` XML types are still used. Changes against upstream, and only these:
+- `walkCriterion` also maps "is affected and has been fixed" to a package with the state's fixed version (as goval's "was vulnerable but has been fixed"), and "might be affected and may need fixing" to a `notFixedYet` package (as goval's "is affected and needs fixing"). Every older phrase keeps upstream's meaning, so a feed in the old form converts as before.
+- `public_date` is also parsed as RFC 3339.
+- The `no-details` branch is dropped: forbidigo bans package-level viper outside `internal/ingest/upstream.go`, and `ingest` sets `no-details` false, so the branch never runs.
+
+**Consequence:** "might be affected" covers every status that is not released, which goval's older phrases split (needed, deferred, pending, ignored → `notFixedYet`; needs-triage → skipped). A package Canonical still triages is now listed `notFixedYet`. Clients see the same field either way; the API documents it.
+
+**Tests:** TEST-009 golden over the noble sample (fixed versions, `notFixedYet`, dates); a sample in goval's older phrasing still converts as goval does; `TestUbuntuPortMatchesUpstream` hashes the upstream declarations the port copies, as `TestFedoraPortMatchesUpstream` does (D4).
+
 ### D14. ADRs and doc updates this change implies
 
 **ADR check:**
 
 | ADR | Status | This design |
 |---|---|---|
-| ADR-001 embed upstream libraries | Accepted | Embeds goval; `serve` never calls `NewDB`/`MigrateDB` (D7). The Fedora fetcher port needs an amendment note (D4; O5) |
+| ADR-001 embed upstream libraries | Accepted | Embeds goval; `serve` never calls `NewDB`/`MigrateDB` (D7). The Fedora fetcher port and the Ubuntu converter port need an amendment note (D4, D15; O5, O8) |
 | ADR-002 schema per source | Accepted | `search_path=oval` for both roles |
 | ADR-003 own versioned DTOs | Accepted | D10 |
 | ADR-004 server emits 3.0 | Accepted | Additive operations and schemas only; unpaged answers are objects |
@@ -306,10 +326,10 @@ No conflict with an accepted ADR, so no superseding ADR is needed.
 **Doc updates** (applied by `sync-docs-add-oval-module`, not here):
 - **`06-ARCHITECTURE.md`:**
   - an "OVAL operations" section (D7 to D9, D11);
-  - the `internal/source/oval` row (ported fetcher included);
+  - the `internal/source/oval` row (ported Fedora fetcher and Ubuntu converter included);
   - `sources.oval.stale_after` and the release-value rule in Configuration;
   - the `-` to `_` environment rule;
-  - the release-matrix evidence: Fedora via the ported fetcher; SLES 12 verified; service packs (O1); the AL2 and Leap 15.6 rows corrected (O6);
+  - the release-matrix evidence: Fedora via the ported fetcher; Ubuntu via the ported converter (O8); SLES 12 verified; service packs (O1); the AL2 and Leap 15.6 rows corrected (O6);
   - the trust-boundary exception (D5);
   - `oval` under "`serve` drivers" and the Debian read under "Narrow reads";
   - `make e2e`'s OVAL checks;
@@ -326,6 +346,7 @@ No conflict with an accepted ADR, so no superseding ADR is needed.
 **Check on every goval bump** (CLAUDE.md and 06-ARCHITECTURE.md gain these):
 - the linknamed `db.newDB` (`TestNewDBName`, TEST-021);
 - the ported Fedora fetcher (`TestFedoraPortMatchesUpstream`);
+- the ported Ubuntu converter (`TestUbuntuPortMatchesUpstream`), and whether Canonical's feed phrasing changed again (the Ubuntu TEST-009 golden);
 - the Debian advisory read (`TestDebianAdvisoriesMatchUpstream`, `TestOvalTableNames`);
 - the goval model fields (the field-coverage test);
 - the ported command bodies (TEST-009 goldens);
@@ -341,6 +362,8 @@ No conflict with an accepted ADR, so no superseding ADR is needed.
 - **[`cves.cve_id` has no index]** → `listOvalByCve` latency gated (D13).
 - **[Plain-HTTP AL2 extras catalog]** (D5) → O6.
 - **[Fedora port drift]** → `TestFedoraPortMatchesUpstream` and TEST-009.
+- **[Ubuntu port drift, or Canonical changes its phrasing again]** → `TestUbuntuPortMatchesUpstream` and TEST-009. A new phrase converts to no package and logs "Failed to detect patch status"; the TEST-019 run counts Ubuntu packages per root.
+- **[Ubuntu `notFixedYet` for packages still in triage]** (D15, O8) → Accepted by the owner: listing a package Canonical might not consider affected is preferred to hiding unfixed ones.
 - **[Bugzilla lookups]** Fedora advisories with unreliable titles query `bugzilla.redhat.com` per reference; rate limiting would fail the release. → Skip and flag; measured in D13.
 - **[Debian upstream read fails on PostgreSQL]** → O4.
 - **[Plain path strings]** A family or release the client misspells is 404, not 422. → Same as `listCveAdvisories`' `{feed}`; the 404 detail names what is configured.
@@ -356,5 +379,5 @@ Nothing to migrate. The `oval` schema exists (`db.Prepare`), and goval creates i
 - **Q-006:** answered by S3 and S3 D1; recorded by `sync-docs-add-oval-module`.
 - **Q-007:** touched. Ubuntu 26.04, SLES 16 and RHEL 10 stay out (OOS-005). Each is a configuration change once goval or the vendor supports it, as D6 then lets a load prove.
 - **Q-008:** touched by O6; stays open under O6 a.
-- **Owner decisions O1 to O7:** answered on 2026-11-26, each with the recommended option (table above). None are pending.
+- **Owner decisions O1 to O8:** answered on 2026-11-26, each with the recommended option (tables above); O8 was raised at apply. None are pending.
 - **New, deferrable:** the worst-case answer size and latency, the OVAL schema size, and the full-ingest memory and time, all recorded by TEST-019 (D13).

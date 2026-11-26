@@ -10,6 +10,7 @@ FR-007 (OVAL definitions by family, release and package, or by CVE) and FR-008 (
   - **Ingest:** an `ingest.Source` with one item per configured family and release, in a fixed order. There are 18 items under the default matrix: Debian 13 and 12, Ubuntu 24.04 and 22.04, Alpine 3.24 and 3.23, RHEL 9 and 8, Oracle 10 and 9, Amazon 2023 and 2, Fedora 45 and 44, SLES 15 and 12, and openSUSE Leap 16.0 and 15.6 (CON-005, 06-ARCHITECTURE.md Configuration).
     - Each load ports the body of upstream's `commands/fetch-<distro>.go`: open with `NewDB`, which migrates the `oval` schema; check and upsert `fetch_meta`; fetch; one `InsertOval` per root; stamp `LastFetchedAt`.
     - Fedora's load also ports the non-modular half of goval's `fetcher/fedora` (S3 D1), because goval's own fetcher fails on the Modular repository that Fedora retired.
+    - Ubuntu's load also ports goval's `models/ubuntu` converter (owner decision O8, raised at apply), because goval's recognises none of the status phrases in Canonical's current feeds and would load every Ubuntu definition without packages. The port adds those phrases: fixed packages carry their fixed version, every other status is `notFixedYet`.
     - A failed release is skipped and flagged (ADR-006, BR-004).
     - New: a load that stores no definitions for its release also fails. Upstream skips an unknown Oracle, Amazon, Debian or Ubuntu release without error, so a typo would otherwise be recorded `ok`.
   - **Upstream revision:** goval's `config.Revision`, set from build info through `ApplyUpstreamSettings` (S1 D2; `add-cve-module` D2).
@@ -43,9 +44,9 @@ New behaviour not in `docs/architecture/`: the empty-load check, release validat
 ## Impact
 
 - **Design IDs:**
-  - Implemented: FR-007, FR-008; FR-010, FR-011, BR-003 and BR-004 for `oval`; ADR-003 (OVAL mapper); S4 D1 and S1 D2 for goval; S3 D1 (the Fedora fetcher port).
+  - Implemented: FR-007, FR-008; FR-010, FR-011, BR-003 and BR-004 for `oval`; ADR-003 (OVAL mapper); S4 D1 and S1 D2 for goval; S3 D1 (the Fedora fetcher port); O8 (the Ubuntu converter port).
   - Touched:
-    - ADR-001: amendment note for the ported fetcher, S3 D1;
+    - ADR-001: amendment note for the ported Fedora fetcher (S3 D1) and Ubuntu converter (O8);
     - ADR-002: the `oval` schema under `search_path`;
     - ADR-005: one more cached list;
     - ADR-006;

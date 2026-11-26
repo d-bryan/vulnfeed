@@ -71,6 +71,24 @@ A Fedora release load SHALL read the release's `Everything` updates repository f
 - **WHEN** the user runs `vulnfeed ingest oval --family fedora --release 45`
 - **THEN** the load succeeds with the release's security advisories as definitions (TEST-003, Fedora half; TEST-009)
 
+### Requirement: Ubuntu releases load the packages Canonical's feed names
+An Ubuntu release load SHALL give each definition the packages its criteria name in the phrasing of Canonical's current OVAL feeds as well as in the older phrasing: a package that "is affected and has been fixed" with its fixed version, and a package that "might be affected and may need fixing" as not fixed yet. Advisory dates in RFC 3339 form SHALL be kept. This is new behaviour: upstream as pinned recognises only the older phrasing. (FR-007, CON-005, owner decision O8)
+
+#### Scenario: Fixed package
+- **GIVEN** an Ubuntu 24.04 definition whose criterion says `libxml-parser-perl` "is affected and has been fixed" with fixed version `2.47-1ubuntu0.24.04.1`
+- **WHEN** the release loads
+- **THEN** the definition affects `libxml-parser-perl` version `2.47-1ubuntu0.24.04.1`, not marked not fixed yet
+
+#### Scenario: Package that might be affected
+- **GIVEN** an Ubuntu 24.04 definition whose criterion says `gcc-mingw-w64` "might be affected and may need fixing"
+- **WHEN** the release loads
+- **THEN** the definition affects `gcc-mingw-w64` with no version, marked not fixed yet
+
+#### Scenario: Older phrasing
+- **GIVEN** an Ubuntu definition whose criterion says a package "was vulnerable but has been fixed"
+- **WHEN** the release loads
+- **THEN** the package is converted as upstream converts it
+
 ### Requirement: OVAL loads record the upstream version
 Each successful OVAL release load SHALL record the pinned goval-dictionary version both in the item's status and in the upstream's own fetch metadata in the `oval` schema. (S1 decision D2, FR-011)
 
