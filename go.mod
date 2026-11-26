@@ -16,6 +16,7 @@ require (
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
 	github.com/vulsio/go-cpe-dictionary v0.10.0
 	github.com/vulsio/go-cve-dictionary v0.16.2
+	github.com/vulsio/windows-vuln-feed v0.0.0-20261125090156-eaf98924d2a7
 	golang.org/x/sync v0.25.0
 	gorm.io/gorm v1.25.7
 )

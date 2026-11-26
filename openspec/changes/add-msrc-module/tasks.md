@@ -20,7 +20,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `make check` passes.
 
   The helper question this task used to carry is settled: `add-cpe-module` copied the helpers, and task 3.1 removes both copies (design D9).
-- [ ] 1.3 Test first: `TestUpstreamVersion` in `internal/source/msrc` asserts that the build-info version equals the `github.com/vulsio/windows-vuln-feed` requirement in `go.mod`, and `unknown` without build info. Add the dependency at `v0.0.0-20261125090156-eaf98924d2a7` (`go get`, then `go mod tidy`). Verify:
+- [x] 1.3 Test first: `TestUpstreamVersion` in `internal/source/msrc` asserts that the build-info version equals the `github.com/vulsio/windows-vuln-feed` requirement in `go.mod`, and `unknown` without build info. Add the dependency at `v0.0.0-20261125090156-eaf98924d2a7` (`go get`, then `go mod tidy`). Verify:
   - the test passes;
   - `go list -m github.com/vulsio/windows-vuln-feed` prints that version;
   - `go mod tidy` adds no other module to `go.mod`'s direct requirements and upgrades no existing one (diff reviewed);
