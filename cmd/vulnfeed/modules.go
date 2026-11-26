@@ -9,6 +9,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 	"github.com/d-bryan/vulnfeed/internal/source/cve"
+	"github.com/d-bryan/vulnfeed/internal/source/msrc"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
@@ -20,6 +21,8 @@ var newSources = func(cfg config.Config) []ingest.Source {
 	return []ingest.Source{
 		cve.NewSource(cfg.Sources.CVE),
 		cpe.NewSource(cfg.Sources.CPE),
+		// oval goes before msrc when it arrives, matching db.SourceSchemas.
+		msrc.NewSource(cfg.Sources.MSRC, cfg.Ingest.HTTPProxy),
 	}
 }
 

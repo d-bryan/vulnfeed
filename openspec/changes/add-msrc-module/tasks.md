@@ -49,7 +49,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 4. The source, fetch and decode (spec `msrc-source` "MSRC item", "MSRC data comes from one commit of the configured ref", "MSRC input is checked before it is stored"; design D1 to D3)
 
-- [ ] 4.1 Tests first in `internal/source/msrc`:
+- [x] 4.1 Tests first in `internal/source/msrc`:
   - `TestItems`: one item with no feed, enabled by `sources.msrc.enabled`, switch `sources.msrc.enabled`;
   - `TestStaleAfter`;
   - `TestApplyUpstreamSettingsNoop`.

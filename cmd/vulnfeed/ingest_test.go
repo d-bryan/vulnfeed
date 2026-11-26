@@ -99,8 +99,8 @@ func TestIngestAllIncludesCpe(t *testing.T) {
 	for _, tg := range targets {
 		names = append(names, tg.src.Name())
 	}
-	if !slices.Equal(names, []string{"cve", "cpe"}) {
-		t.Errorf("ingest all plans %v, want [cve cpe]", names)
+	if !slices.Equal(names, []string{"cve", "cpe", "msrc"}) {
+		t.Errorf("ingest all plans %v, want [cve cpe msrc]", names)
 	}
 }
 
@@ -201,6 +201,30 @@ func TestIngestDisabledFeed(t *testing.T) {
 	code, _, stderr := runCLI(t, "ingest", "fake", "--feed", "c")
 	if code != 2 || !strings.Contains(stderr, "disabled") || !strings.Contains(stderr, "sources.fake.c") {
 		t.Fatalf("exit code = %d, want 2 naming sources.fake.c as disabled; stderr:\n%s", code, stderr)
+	}
+}
+
+// Spec msrc-source, "MSRC item": scenario "Selection flag". msrc has one
+// item, so every selection flag is a usage error, checked before the
+// database is touched.
+func TestIngestMsrcFeedFlag(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	for _, flag := range []string{"--feed", "--family", "--release"} {
+		code, _, stderr := runCLI(t, "ingest", "msrc", flag, "vulnerability")
+		if code != 2 || !strings.Contains(stderr, "source msrc does not use "+flag) {
+			t.Errorf("%s: exit code = %d, want 2 saying msrc does not use %s; stderr:\n%s", flag, code, flag, stderr)
+		}
+	}
+}
+
+// Spec msrc-source, "MSRC item": scenario "Ingest MSRC". The argument passes
+// validation and ingest goes on to prepare the database (unreachable here,
+// so exit 1, not the usage code 2).
+func TestIngestMsrcAccepted(t *testing.T) {
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	code, _, stderr := runCLI(t, "ingest", "msrc")
+	if code != 1 || !strings.Contains(stderr, "prepare database") {
+		t.Fatalf("exit code = %d, want 1 from preparation; stderr:\n%s", code, stderr)
 	}
 }
 

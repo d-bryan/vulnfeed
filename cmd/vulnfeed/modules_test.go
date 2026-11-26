@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 // Spec cve-source, "CVE feeds": scenario "Listed in source status".
@@ -55,10 +56,32 @@ func TestSourcesListsCpeFeeds(t *testing.T) {
 			t.Errorf("cpe/%s enabled = %v, want %v", it.Feed, it.Enabled, want)
 		}
 	}
-	if !slices.Equal(sources, []string{"cve", "cpe"}) {
-		t.Errorf("sources in order %v, want [cve cpe]", sources)
+	if !slices.Equal(sources, []string{"cve", "cpe", "msrc"}) {
+		t.Errorf("sources in order %v, want [cve cpe msrc]", sources)
 	}
 	if want := []string{"nvd", "vuls", "jvn"}; !slices.Equal(cpeFeeds, want) {
 		t.Errorf("cpe feeds = %v, want %v", cpeFeeds, want)
+	}
+}
+
+// Spec msrc-source, "MSRC item": scenario "Listed in source status". One
+// entry with no feed or release, enabled by default, after cpe.
+func TestSourcesListsMsrc(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := statusEndpoint(cfg, nil).Items
+	var msrcItems []status.Item
+	for _, it := range items {
+		if it.Source == "msrc" {
+			msrcItems = append(msrcItems, it)
+		}
+	}
+	if len(msrcItems) != 1 || msrcItems[0].Feed != "" || msrcItems[0].Release != "" || !msrcItems[0].Enabled {
+		t.Fatalf("msrc items = %+v, want one enabled entry with no feed or release", msrcItems)
+	}
+	if last := items[len(items)-1]; last.Source != "msrc" {
+		t.Errorf("last item is %s, want msrc", last.Source)
 	}
 }
