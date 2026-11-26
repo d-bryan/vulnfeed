@@ -23,7 +23,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   - the windows-vuln-feed note loses "…the rest of this ADR, which stays Proposed" and keeps the rest.
 
   Check: `grep -n "Status" adr/ADR-007*` shows Accepted; `grep -n "stays Proposed" adr/ADR-007*` finds nothing.
-- [ ] 2.2 `adr/ADR-001-embed-upstream-libraries.md`:
+- [x] 2.2 `adr/ADR-001-embed-upstream-libraries.md`:
   - **Consequences:** the dated amendment note, in archived design D4's wording (the non-modular `fetcher/fedora` and the `models/ubuntu` converter; `TestFedoraPortMatchesUpstream`, `TestUbuntuPortMatchesUpstream`; the decision is unchanged).
   - **Linkname sentence:** "The `cve` and `cpe` modules each linkname…" gains `oval` (TEST-021, `TestNewDBName`).
   - **Direct table reads:** the Debian advisory read (O4; `TestDebianAdvisoriesMatchUpstream`, `TestOvalTableNames`) and the paged package reads (O9; `TestPackagePagesMatchUpstream`, `TestReleaseRulesMatchUpstream`).
