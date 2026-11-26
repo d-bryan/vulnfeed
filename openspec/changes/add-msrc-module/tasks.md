@@ -76,7 +76,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `TestMigrateNewerSchemaFails`.
 
   Add `migrate.go`. Verify the tests pass.
-- [ ] 5.2 Tests first (integration, with `httptest` serving two commits A and B):
+- [x] 5.2 Tests first (integration, with `httptest` serving two commits A and B):
   - `TestLoadReplaces`: B's rows exactly, after A;
   - `TestLoadReadsDuringLoad`: a concurrent reader sees A's record until B commits, never an empty table;
   - `TestLoadSkipsUnchangedCommit`: no file request, no row change, `LoadedVersion` A;

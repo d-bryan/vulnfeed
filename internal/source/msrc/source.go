@@ -1,8 +1,6 @@
 package msrc
 
 import (
-	"context"
-	"errors"
 	"sync"
 	"time"
 
@@ -36,6 +34,11 @@ type Source struct {
 	mu sync.Mutex
 	// loaded is the commit SHA the last successful Load loaded (design D7).
 	loaded string
+
+	// beforeCommit, when set, runs inside the load's transaction just before
+	// it commits. Only this package's tests set it, to read while a load is
+	// in progress.
+	beforeCommit func()
 }
 
 // Option configures a Source.
@@ -92,9 +95,3 @@ func (s *Source) LoadedVersion(ingest.Item) string {
 	defer s.mu.Unlock()
 	return s.loaded
 }
-
-// errNotImplemented stands in until the loader exists (task 5.2).
-var errNotImplemented = errors.New("msrc: loading is not implemented yet")
-
-// Load implements ingest.Source. Replaced by the loader in task 5.2.
-func (s *Source) Load(context.Context, string, ingest.Item) error { return errNotImplemented }
