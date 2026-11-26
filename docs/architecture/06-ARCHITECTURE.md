@@ -26,7 +26,7 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit; `upstream.go` is the only file that sets the upstream globals | modules, `internal/status`, `internal/db` | none | Per item: skip, log, flag (ADR-006) |
 | `internal/db` | Per-source `search_path` DSNs from the `database.*` settings; `Prepare` (schemas, the serve role's default privileges, the status table), run by `ingest`; password-free `Describe` for logs | pgx v5 | none | Preparation runs in one transaction |
 | `internal/source/cve` | Store wrapping go-cve `db.DB`; mapper; Huma ops; ingest glue | go-cve-dictionary v0.16.2 | `cve` schema (upstream migrations) | Mapper errors return 500 problem+json and are logged |
-| `internal/source/cpe` | Same pattern for go-cpe | go-cpe-dictionary v0.10.0 | `cpe` schema | same |
+| `internal/source/cpe` | Store wrapping go-cpe `db.DB`; narrow reads of `categorized_cpes`; title search; mapper; Huma ops; ingest glue with the commit check (`add-cpe-module` D1, D3, D5) | go-cpe-dictionary v0.10.0 | `cpe` schema (upstream migrations) | Per-feed skip and flag; a lost commit is a failed load |
 | `internal/source/oval` | Same pattern for goval, plus ported fetch glue per distro | goval-dictionary v0.15.3 | `oval` schema | Per-release skip and flag |
 | `internal/source/msrc` | Own repository and migrations, JSON loader, mapper, Huma ops | windows-vuln-feed `model` package | `msrc` schema | Whole-feed skip and flag |
 | `api/` | Committed `openapi.yaml` and `openapi-3.0.yaml` | `spec` | spec files | CI fails on any diff |
@@ -82,6 +82,22 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - `cpe` must be a CPE 2.2 URI (`cpe:/<part>:<vendor>:<product>…`, parsed with go-cpe's `naming.UnbindURI`); anything else is 422.
   - `listCveAdvisories` pages, 25 at a time and ordered by advisory ID (byte order), the `AdvisoryCves` of `euvd`, `fortinet`, `paloalto` or `cisco`. `{feed}` is a plain string: `jvn` and any other value are 404, whatever the configuration (Q-003). A disabled feed answers an empty page without reading.
   - Before the first load every list answers an empty page; while PostgreSQL cannot be reached, 503, as `getCve` does.
+
+**CPE operations** (`add-cpe-module` D6 to D9; spec `cpe-source`):
+- **`listCpeVendorProducts`:** pages, 50 at a time, every vendor/product pair with a CPE, current or deprecated, in an enabled CPE feed, once each, by vendor and then product in byte order.
+- **`listCpes`:** pages, 50 at a time, the CPEs of enabled feeds whose vendor and product equal the path values exactly. `%` and `_` are literal. Each `CpeEntry` carries `uri` (2.2), `formattedString` (2.3) and `deprecated` (O2), sorted by `uri`, current before deprecated. A CPE that one feed marks deprecated and another lists as current appears twice. A pair with no such CPE answers an empty page, not 404.
+- **Values:** vendor and product are the WFN values upstream stores, with special characters escaped by a backslash (`multi\-tool`), as `listCpeVendorProducts` returns them.
+- **`searchCpes`:** returns `CpeSearchResult {matches}`, not paged:
+  - the CPEs of the enabled-feed titles most similar to `title` by Jaro similarity;
+  - each title's CPEs together, by score descending, then title, then `uri`;
+  - scores of 0 are left out.
+
+  `title` is required, 1 to 128 characters (O7); `limit` is 1 to 50 items, default 50. Huma rejects anything else with 422 before a read.
+- **Every CPE operation:**
+  - a disabled feed contributes nothing, even with rows left from an earlier load (BR-002); with no feed enabled, nothing is read;
+  - before the first load, the lists answer empty pages and search no matches;
+  - while PostgreSQL cannot be reached, 503 naming no host, role or password;
+  - any other read error is a 500 that hides its cause.
 
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.

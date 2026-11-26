@@ -21,7 +21,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
 
 ## 2. Architecture and domain model (design D2, D4, D5)
 
-- [ ] 2.1 `06-ARCHITECTURE.md`, components and operations:
+- [x] 2.1 `06-ARCHITECTURE.md`, components and operations:
   - the `internal/source/cpe` row: "Store wrapping go-cpe `db.DB`; narrow reads of `categorized_cpes`; mapper; Huma ops; ingest glue with the commit check" (D1, D3, D5);
   - a **"CPE operations"** section after "CVE operations", from D6, D8 and D9:
     - `listCpes` matches vendor and product exactly; `%` and `_` are literal;
