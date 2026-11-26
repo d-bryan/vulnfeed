@@ -24,7 +24,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
   - **Test first:** `TestReadFailure` gains rows: a context error comes back unchanged and logs nothing; a 53300 inside a `ConnectError` gives the sentinel and one WARN line saying "overloaded", not "cannot be reached"; a 57014 gives the sentinel and a WARN line; an unreachable error keeps its ERROR line; any other error stays wrapped.
   - **Code:** context error → as is; sentinel → as is; overloaded → WARN plus sentinel; unreachable → ERROR plus sentinel; else wrap.
   - **Verify:** `go test ./internal/db/` passes.
-- [ ] 2.4 `api.ReadError` (`internal/api/readerror.go`) answers a cancelled request 499 (O4).
+- [x] 2.4 `api.ReadError` (`internal/api/readerror.go`) answers a cancelled request 499 (O4).
   - **Test first:** `TestReadError` gains rows: with a cancelled request context and `context.Canceled` (and an error wrapping it), the result is a `huma.StatusError` with status 499, and the captured logger holds no ERROR line, only one DEBUG line; with a live context and `context.DeadlineExceeded`, the result is a 500 and one ERROR line; the existing rows (StatusError passes, sentinel 503, other 500) are unchanged.
   - **Code:** after the `StatusError` case, when `ctx.Err() != nil` and `errors.Is(err, ctx.Err())`, log at DEBUG and return `huma.NewError(499, "the request was cancelled")`.
   - **Verify:** `go test ./internal/api/` passes; `make check`'s spec diff is empty.
