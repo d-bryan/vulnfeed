@@ -57,14 +57,14 @@ Everything here runs in `ingest`, as the migrating ingest role. `serve` makes no
   Everything else stays as Go sets it: the 30 s dial timeout, the 10 s TLS handshake timeout, the 90 s idle-connection timeout and HTTP/2.
 - **The replacement stays an `*http.Transport`.** go-cve type-asserts `http.DefaultTransport.(*http.Transport)` in its proxy branch (`fetcher/fetcher.go:128`), and so does our MSRC fetcher (`fetch.go:64`). A wrapper type would panic there. The MSRC fetcher's clone therefore inherits both limits, on top of its own 5-minute request timeout.
 - **What inherits it:** goval without a proxy, go-cve's `fetchFile` and JVN cert links without a proxy, go-cve's GHCR fetch with or without one (the proxy branch clones it), go-cpe's `fetchFile` without a proxy, go-cpe's GHCR fetch, and the MSRC fetcher. D2 deals with the bare transports.
-- **Values (O2, pending):** a 2-minute idle timeout and a 60 s response-header timeout. They are constants in `upstream.go`, not settings: the proposal adds no configuration key. Tests lower them through unexported package variables.
+- **Values (O2 a, owner, 2026-11-26):** a 2-minute idle timeout and a 60 s response-header timeout. They are constants in `upstream.go`, not settings: the proposal adds no configuration key. Tests lower them through unexported package variables.
 - **Why here:** this sits with "upstream globals are set once at ingest startup, never in serve" (CLAUDE.md). `serve` and `spec` never call `SetUpstreamSettings`, and the serve settings test (TEST helper in `cmd/vulnfeed/upstream_settings_test.go`) gains an assertion that `http.DefaultTransport` is still Go's own.
 - **Alternatives:**
   - A wrapper `RoundTripper` that sets per-request deadlines: it breaks the type assertions above.
   - `Client.Timeout`: the upstreams build their own clients, so we cannot set one.
   - Changing the fields of the existing default transport in place: it works for oras too, since oras resolves the transport per round trip, but it mutates a value Go owns and is harder to restore in tests. Rejected for the clone.
 
-### D2. The bare-transport branches (O1, pending)
+### D2. The bare-transport branches (O1: b, owner, 2026-11-26)
 
 With `http-proxy` set, goval and go-cve's JVN cert fetch build `&http.Transport{Proxy: ...}` themselves, so D1 does not reach them. go-cve and go-cpe's `fetchFile` do the same, but have `Timeout: 180s`.
 
@@ -74,7 +74,7 @@ With `http-proxy` set, goval and go-cve's JVN cert fetch build `&http.Transport{
 | **b. Route everything through D1's transport (recommended)** | `http-proxy` is set to empty. D1's transport carries the proxy (`Proxy: http.ProxyURL`). Every upstream path then takes its no-proxy branch, which uses `http.DefaultTransport` (table in Context). No watchdog, no environment export | No goroutine is abandoned and no transaction is left open: a stall becomes an I/O error inside upstream's own code, which rolls back as usual. One mechanism covers CR-008 and CR-009. The proxy semantics are the same as upstream's (`ProxyURL` applies to every scheme and host). **Cost:** it changes a documented value: the `ingest-runs` spec, the 06 key table ("`http-proxy` … `ingest.http_proxy` … all three fetchers") and CLAUDE.md. On an upstream bump, a new client path that ignores `http.DefaultTransport` would bypass the proxy and the limits; D8's bump guard flags it |
 | c. Hybrid | `http-proxy` keeps `ingest.http_proxy`; D1's transport carries the proxy for go-cpe's GHCR fetch (no environment export); the watchdog of a covers the bare branches | Keeps the documented key value, avoids the environment export, but keeps a's abandoned goroutine and its unmeasured budget |
 
-**Recommended: b.** It is the only option where every stall ends inside upstream's own error path. The delta specs are written for b: `ingest-runs` MODIFIED "Upstream library settings are set by ingest only" (`http-proxy` empty) and ADDED "The default HTTP transport is set by ingest only". Under a or c, that MODIFIED block is dropped (the requirement stays as it is), and design and tasks gain the watchdog and its budget, which then needs a measurement task.
+**Chosen: b** (owner, 2026-11-26). It is the only option where every stall ends inside upstream's own error path. The delta specs follow it: `ingest-runs` MODIFIED "Upstream library settings are set by ingest only" (`http-proxy` empty) and ADDED "The default HTTP transport is set by ingest only". `proposal.md` was updated to drop the watchdog and the environment export.
 
 ### D3. The proxy reaches every fetch (CR-009)
 
@@ -85,7 +85,7 @@ Setting `Transport.Proxy` beats exporting the environment because:
 - `ProxyFromEnvironment` caches its first reading, so a late export is silently ignored;
 - `NO_PROXY` and Go's loopback exception would make the proxy's coverage differ from upstream's `ProxyURL`.
 
-`git restore` is local and needs no proxy. With no `ingest.http_proxy`, the environment's proxy settings still apply, as they do today. The owner sees this in the return under O1, since a and b differ on it.
+`git restore` is local and needs no proxy. With no `ingest.http_proxy`, the environment's proxy settings still apply, as they do today. The owner accepted this with O1 b, and `proposal.md` now says so.
 
 ### D4. Archive names: `//go:debug tarinsecurepath=0` and `zipinsecurepath=0` (CR-038)
 
@@ -107,12 +107,12 @@ It sets them unconditionally, so a user's own `GIT_CONFIG_COUNT` entries are rep
 - `XDG_CACHE_HOME` is not part of this; it is a container path fix.
 - **Unchanged:** the e2e image check, and D15's residual (filter drivers).
 
-### D6. MSRC per-record budget (CR-010; value O3, pending)
+### D6. MSRC per-record budget (CR-010; O3: a, owner, 2026-11-26)
 
 - **What:** `newRecords` puts a budget reader between the capped gzip reader and the decoder. The reader counts the bytes it has passed and refuses to pass any beyond a limit, returning `errRecordTooLarge`. Before each `More`, `Decode` and the final `end`, `records` sets the limit to `dec.InputOffset()` plus the budget. The budget therefore covers one record, with the whitespace before it, plus the decoder's read-ahead.
 - **Errors:** `Next` and `end` report `errors.Is(err, errRecordTooLarge)` as `<file>: record <n>: record too large (over 16 MiB)`. The load fails through its existing path, and the transaction rolls back.
 - **Checked on 2026-11-26 in a scratch module (go1.27.4):** the reader's error surfaces from `Decode` with `errors.Is` true, both for a long value and for a whitespace run between records.
-- **Value:** 16 MiB, as recommended. The largest MSRC response measured is 67,972 bytes (`add-msrc-module` `measurements.md`, CVE-2013-3129). That is a DTO, not the raw record; a task measures the largest raw record in the current file before the constant is fixed.
+- **Value:** 16 MiB (O3 a). The largest MSRC response measured is 67,972 bytes (`add-msrc-module` `measurements.md`, CVE-2013-3129). That is a DTO, not the raw record; a task measures the largest raw record in the current file before the constant is fixed.
 - **Tests:** a unit test drives the real 16 MiB budget with a 17 MiB string. The integration failure case uses an unexported `withRecordBudget` option, as `withMaxDecompressed` does, so it stays fast under `-race` (`fix-integration-test-budget` D1).
 - **Alternative:** check the record size after decoding. Rejected: the memory is already spent by then.
 
@@ -132,14 +132,14 @@ D1 and D2 b rely on every upstream fetch path using `http.DefaultTransport` when
 
 It also scans each upstream module's non-test sources for `http.Client`, `http.Transport` and `"http-proxy"`, and fails on any site not in its list. CLAUDE.md's upstream-bump checklist gains these tests. The guard keeps a module's knowledge of its upstream inside that module (TEST-010).
 
-### D9. Amazon Linux 1 refused at configuration load (CR-043; O4, pending)
+### D9. Amazon Linux 1 refused at configuration load (CR-043; O4: a, owner, 2026-11-26)
 
 `ovalReleaseLists` (`config.go:99-108`) gains a per-family refusal map. `amazon` refuses `"1"` with the reason "fetched over plain HTTP end to end (mirror list, mirrors, repomd and updateinfo)". `releaseList` checks it after the format check, so the error is `sources.oval.amazon: "1" is refused: …`, and the process exits 2.
 - **Why refuse:** under AL2's accepted exception (D5 of `add-oval-module`), an on-path attacker could only drop topics or steer paths on a fixed HTTPS host. With AL1 the attacker picks the mirror hosts, so the advisory data itself.
 - **ADR-007 is not contradicted:** releases stay configuration; one value is refused for a trust-boundary reason, as `releaseValue` already refuses path characters.
 - **Not refused:** `2022`, whose mirror list is HTTPS (`amazon.go:35-37`).
-- **The other option (O4 b):** accept `1` and record it as a further D5 exception for `review-security-pass`.
-- **AL2's uncapped catalog** is added to the D5 record (a doc update, below) under either option.
+- **The option not taken (O4 b):** accept `1` and record it as a further D5 exception for `review-security-pass`.
+- **AL2's uncapped catalog** is added to the D5 record (a doc update, below), as the owner decided with O4.
 
 ### D10. Where the code lives
 
@@ -200,7 +200,7 @@ No ADR conflicts.
 
 This change leaves `docs/` alone. The follow-up applies:
 - **`06-ARCHITECTURE.md`, "Database setup":**
-  - The `http-proxy` row. Under D2 b, the value becomes "empty; `ingest.http_proxy` is applied to `http.DefaultTransport`, which every upstream fetch path uses when the key is empty". Under a or c, it becomes "`ingest.http_proxy`; also on the default transport for go-cpe's GHCR fetch, which reads no key".
+  - The `http-proxy` row: the value becomes "empty; `ingest.http_proxy` is applied to `http.DefaultTransport`, which every upstream fetch path uses when the key is empty" (O1 b).
   - The owner-decisions sentence after the table.
   - A new row or note for the default transport's limits (2 min idle, 60 s headers) and the git environment.
 - **`06-ARCHITECTURE.md`, "Configuration":**
@@ -226,10 +226,10 @@ This change leaves `docs/` alone. The follow-up applies:
 
 ## Owner decisions
 
-- **O1 (D2), PENDING. Recommended: b.** Bound the bare proxy transports by routing every fetch through the bounded default transport, with `http-proxy` empty. The alternatives are a, the proposal's watchdog plus an environment export, and c, a hybrid.
-- **O2 (D1), PENDING. Recommended: a 2-minute idle timeout and a 60 s response-header timeout, as constants.**
-- **O3 (D6), PENDING. Recommended: a 16 MiB per-record budget.**
-- **O4 (D9), PENDING. Recommended: refuse amazon `1` at configuration load.** The alternative is to accept it as a further D5 exception.
+- **O1 (D2): b**, decided by the owner on 2026-11-26. One bounded default transport for every fetch. Upstream's `http-proxy` key is empty and `ingest.http_proxy` goes on the transport. No watchdog, no environment export, and the D8 bump guard is included. `proposal.md` was updated to match.
+- **O2 (D1): a**, decided by the owner on 2026-11-26. A 2-minute idle timeout and a 60 s response-header timeout, as constants.
+- **O3 (D6): a**, decided by the owner on 2026-11-26. A 16 MiB per-record budget, after a task measures the largest raw record.
+- **O4 (D9): a**, decided by the owner on 2026-11-26. Amazon `1` is refused at configuration load (exit 2), and AL2's uncapped plain-HTTP catalog is added to the D5 exception record as a doc update.
 
 Settled without the owner, by the docs or the proposal:
 - the transport is a clone that stays an `*http.Transport` (D1);
@@ -241,4 +241,4 @@ Settled without the owner, by the docs or the proposal:
 
 ## Open Questions
 
-No Q-ID is touched. Q-008 (stale on an unchanged upstream) is unaffected by the Amazon refusal. No new open questions; the four pending decisions are above.
+No Q-ID is touched. Q-008 (stale on an unchanged upstream) is unaffected by the Amazon refusal. No new open questions.

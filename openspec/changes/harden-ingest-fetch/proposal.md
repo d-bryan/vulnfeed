@@ -14,8 +14,8 @@ All of this can be fixed on our side, at `ingest` startup or in our own fetch co
 
 - **CR-008:**
   - At `ingest` startup, next to the other upstream globals, install an HTTP transport with an idle read deadline and a response-header timeout. goval, oras and go-cve's proxy path inherit it.
-  - The proxy branches that build their own bare transport (goval, go-cve JVN) get a per-item watchdog that fails the item.
-- **CR-009:** when `ingest.http_proxy` is set, `ingest` also exports it as `HTTPS_PROXY`/`HTTP_PROXY` before the first request, so the oras-based fetch uses it.
+  - The proxy branches that build their own bare transport (goval, go-cve JVN) are not taken: upstream's `http-proxy` key is set to empty and `ingest.http_proxy` goes on the bounded default transport instead, so every upstream path uses it (owner decision O1 b, 2026-11-26; design D2). No watchdog.
+- **CR-009:** the bounded default transport carries `ingest.http_proxy`, so the oras-based fetch uses it too. Nothing is exported to the environment (O1 b; design D3).
 - **CR-010:** MSRC enforces a per-record byte budget (whitespace included) beside the 1 GiB file cap, and fails the load with "record too large".
 - **CR-038:**
   - The binary sets `tarinsecurepath=0` and `zipinsecurepath=0`, after one real ingest confirms that the GHCR artifacts use only local names.
@@ -45,13 +45,14 @@ None.
   - TEST-011, TEST-017.
 - **Roadmap:** phase 4 ("Hardening and v0.1.0"), ahead of the final pre-push step. `review-security-pass` then re-checks the accepted exceptions with these mitigations in place. The `docs/architecture/` updates (06's `http-proxy` row, the trust boundaries) go through `sync-docs-harden-ingest-fetch`.
 - **OpenAPI output:** none.
-- **Code:** `internal/ingest/upstream.go` (transport, proxy environment, git environment), `cmd/vulnfeed/main.go` (`//go:debug`), `internal/source/msrc/{decode.go,fetch.go}`, `internal/config` (amazon releases), tests.
+- **Code:** `internal/ingest/upstream.go` (transport and proxy, git environment), `cmd/vulnfeed/main.go` (`//go:debug`), `internal/source/msrc/{decode.go,fetch.go}`, `internal/config` (amazon releases), tests.
 - **Out of scope:**
   - Any upstream change.
   - Body-size caps on the HTTPS vendor feeds (goval and go-cve read whole files into memory; recorded as a residual risk for `review-security-pass`).
   - A container `mem_limit` (`harden-deployment-config`).
-- **Owner decisions (raised here, settled in design):**
-  - The timeout values (recommended: 2-minute idle read deadline, 60 s response-header timeout) and the watchdog budget per item.
-  - CR-043: reject amazon `1` at configuration load (recommended; it is end-of-life, and its whole chain is plain HTTP), or record it as a further exception.
-  - The MSRC per-record budget (recommended 16 MiB; the largest record today is about 68 KB).
+- **Owner decisions (settled in design, 2026-11-26):**
+  - **Decided 2026-11-26 (O1 b):** one bounded default transport for every fetch, with `http-proxy` empty; no watchdog, no environment export; a bump guard on the upstream HTTP paths.
+  - **Decided 2026-11-26 (O2 a):** a 2-minute idle timeout and a 60 s response-header timeout, as constants.
+  - **Decided 2026-11-26 (O4 a):** CR-043: amazon `1` is refused at configuration load (exit 2); AL2's uncapped plain-HTTP catalog is added to the D5 record.
+  - **Decided 2026-11-26 (O3 a):** a 16 MiB MSRC per-record budget, after measuring the largest raw record.
 - **Planning:** specs, design and tasks are written when this change starts.
