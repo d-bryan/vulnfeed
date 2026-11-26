@@ -1,0 +1,205 @@
+# Spec Delta
+
+## Purpose
+
+Defines the OVAL source: which family and release items it loads and how, how `serve` reads them without writing, and how the three OVAL operations answer, including for unconfigured releases, before the first load and while the database is away.
+
+## ADDED Requirements
+
+### Requirement: OVAL release items
+The source `oval` SHALL have one item per configured family and release, in a fixed order: families in the order debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server, opensuse-leap, and within a family the releases in their configured order. Every item is enabled; a family with no configured release has no items. (FR-007, FR-010, CON-005)
+
+#### Scenario: Default run
+- **GIVEN** the default configuration
+- **WHEN** the user runs `vulnfeed ingest oval`
+- **THEN** the run loads 18 items, starting with `debian/13`, `debian/12`, `ubuntu/24.04`, and ending with `opensuse-leap/16.0`, `opensuse-leap/15.6`
+
+#### Scenario: One family
+- **WHEN** the user runs `vulnfeed ingest oval --family alpine`
+- **THEN** only `alpine/3.24` and `alpine/3.23` load
+
+#### Scenario: One release
+- **WHEN** the user runs `vulnfeed ingest oval --family redhat --release 9`
+- **THEN** only `redhat/9` loads
+
+#### Scenario: Listed in source status
+- **WHEN** a client calls `GET /v1/sources` (`listSources`)
+- **THEN** the list holds one entry per configured release with source `oval`, the family as `feed` and the release as `release`, in the fixed order, after the `cpe` entries and before `msrc`
+
+### Requirement: An OVAL release load replaces that release's definitions
+Loading an OVAL release SHALL replace that release's definitions with the upstream feed's current content and leave every other release unchanged. A release that fails to fetch or load SHALL keep its earlier definitions and be recorded `unavailable`, and the run SHALL continue with the next release. A SUSE release's service packs are each replaced on their own. (FR-010, ADR-006, BR-004, NFR-006)
+
+#### Scenario: Reload
+- **GIVEN** `alpine/3.24` was loaded before
+- **WHEN** `vulnfeed ingest oval --family alpine --release 3.24` succeeds
+- **THEN** the `alpine/3.24` definitions match the feed's current content
+- **AND** the `alpine/3.23` definitions are unchanged
+
+#### Scenario: Missing URL
+- **GIVEN** a loaded release whose feed URL now answers 404
+- **WHEN** the user runs `vulnfeed ingest oval`
+- **THEN** that release's definitions are unchanged and its status is `unavailable` with the error
+- **AND** the other releases load
+- **AND** the process exits with code 3 (TEST-011, OVAL case; phase 2 gate)
+
+#### Scenario: Insert fails part way
+- **GIVEN** a loaded `debian/12`
+- **WHEN** a reload of it fails after some of its new definitions were written
+- **THEN** its definitions are those of the earlier load
+- **AND** its status is `unavailable` with the error
+
+#### Scenario: SUSE service pack fails part way
+- **GIVEN** a loaded `suse-enterprise-server/15`
+- **WHEN** a reload stores service packs 15 to 15.3 and then fails on 15.4
+- **THEN** 15 to 15.3 hold the new definitions and 15.4 to 15.7 the earlier ones
+- **AND** the item's status is `unavailable` with the error
+
+### Requirement: An OVAL load that stores nothing fails
+A release load that finishes without storing any definition for its configured release SHALL fail with an error naming the family and release, and SHALL keep that release's earlier definitions. This is new behaviour: upstream skips an unknown Debian, Ubuntu, Oracle or Amazon release without error. (BR-004, ADR-006)
+
+#### Scenario: Release the feed does not hold
+- **GIVEN** `sources.oval.oracle` lists `8.9`, which the Oracle feed does not split out
+- **WHEN** the user runs `vulnfeed ingest oval --family oracle --release 8.9`
+- **THEN** the item is recorded `unavailable` with an error saying no definitions were loaded for `oracle` `8.9`
+- **AND** the process exits with code 1
+
+### Requirement: Fedora releases load without the Modular repository
+A Fedora release load SHALL read the release's `Everything` updates repository for x86_64 and aarch64, and SHALL NOT require Fedora's retired `Modular` repository. (FR-007, CON-005, spike S3, owner decision S3 D1)
+
+#### Scenario: Current Fedora release
+- **GIVEN** the Fedora mirror publishes `updates/45/Everything` and no `updates/45/Modular`
+- **WHEN** the user runs `vulnfeed ingest oval --family fedora --release 45`
+- **THEN** the load succeeds with the release's security advisories as definitions (TEST-003, Fedora half; TEST-009)
+
+### Requirement: OVAL loads record the upstream version
+Each successful OVAL release load SHALL record the pinned goval-dictionary version both in the item's status and in the upstream's own fetch metadata in the `oval` schema. (S1 decision D2, FR-011)
+
+#### Scenario: Version recorded
+- **WHEN** an OVAL release load succeeds
+- **THEN** `GET /v1/sources` shows the item's `upstreamVersion` as the pinned goval-dictionary version
+- **AND** the upstream fetch metadata in the `oval` schema records the same version as its revision
+
+### Requirement: Serve reads OVAL data without writing
+`serve` SHALL read OVAL data through the read-only connection and SHALL neither create, migrate nor change anything in the `oval` schema, whatever state that schema is in. (NFR-005, A-004, ADR-001)
+
+#### Scenario: Reads succeed read-only
+- **GIVEN** a loaded `oval` schema and `serve` connected as the read-only role
+- **WHEN** a client calls each of the three OVAL operations
+- **THEN** each response is 200
+- **AND** no write, DDL or migration is attempted (TEST-004, TEST-021)
+
+#### Scenario: Empty schema
+- **GIVEN** the `oval` schema exists but no OVAL release has ever loaded
+- **WHEN** `serve` starts
+- **THEN** it starts normally and creates no table
+
+### Requirement: Only configured releases are served
+The three OVAL operations SHALL answer 404 problem+json for a family that is not a known OVAL family or a release that is not configured for it, without reading, even when rows from an earlier configuration remain. A SUSE family's configured release with no dot also serves its service-pack releases, its value followed by a dot and a number. (BR-003, FR-007)
+
+#### Scenario: Unconfigured release
+- **GIVEN** the default configuration
+- **WHEN** a client calls `GET /v1/oval/debian/11/packages/openssl`
+- **THEN** the response is 404 problem+json
+
+#### Scenario: Unknown family
+- **WHEN** a client calls `GET /v1/oval/gentoo/1/advisories`
+- **THEN** the response is 404 problem+json
+
+#### Scenario: Release removed from configuration
+- **GIVEN** `ubuntu/22.04` was loaded and is then removed from `sources.oval.ubuntu`
+- **WHEN** `serve` restarts and a client calls `GET /v1/oval/ubuntu/22.04/cves/CVE-2024-6387`
+- **THEN** the response is 404 problem+json
+
+#### Scenario: SUSE service pack
+- **GIVEN** `sources.oval.suse.suse-enterprise-server` lists `15` and `15` was loaded
+- **WHEN** a client calls `GET /v1/oval/suse-enterprise-server/15.7/packages/openssl-3`
+- **THEN** the response is 200 with the definitions the SLES 15 feed holds for service pack 7
+
+#### Scenario: Contract does not depend on configuration
+- **GIVEN** two configurations with different `sources.oval` release lists
+- **WHEN** `vulnfeed spec` runs under each
+- **THEN** both spec files are byte-identical (TEST-014, OVAL case)
+
+### Requirement: OVAL definitions by package
+`GET /v1/oval/{family}/{release}/packages/{name}` (`listOvalByPackage`, tag `oval`) SHALL return an `OvalDefinitions` object whose `definitions` hold every definition of that release with an affected package named exactly `name`, each once, ordered by `definitionId` in byte order. It is not paged. `arch` narrows the answer to packages of that architecture for the families whose feeds give one: amazon, oracle and fedora. (FR-007)
+
+#### Scenario: Known package
+- **GIVEN** a loaded `alpine/3.24` with definitions affecting `openssl`
+- **WHEN** a client calls `GET /v1/oval/alpine/3.24/packages/openssl`
+- **THEN** the response is 200 with those definitions in `definitionId` order, each listed once
+
+#### Scenario: Arch filter
+- **GIVEN** a loaded `amazon/2023` whose definitions for `kernel` list x86_64 and aarch64 packages
+- **WHEN** a client calls `GET /v1/oval/amazon/2023/packages/kernel?arch=aarch64`
+- **THEN** each definition's `affectedPackages` hold only aarch64 packages
+
+#### Scenario: Unknown package
+- **WHEN** a client asks a loaded, configured release for a package no definition affects
+- **THEN** the response is 200 with an empty `definitions` list
+
+### Requirement: OVAL definitions by CVE
+`GET /v1/oval/{family}/{release}/cves/{cveId}` (`listOvalByCve`, tag `oval`) SHALL return an `OvalDefinitions` object whose `definitions` hold every definition of that release whose advisory names the CVE, each once, ordered by `definitionId`. It is not paged; `arch` narrows packages as for `listOvalByPackage`. `cveId` SHALL match `^CVE-\d{4}-\d{4,}$`, else 422 before a read. (FR-007)
+
+#### Scenario: Known CVE
+- **GIVEN** a loaded `redhat/9` with a definition naming `CVE-2024-6387`
+- **WHEN** a client calls `GET /v1/oval/redhat/9/cves/CVE-2024-6387`
+- **THEN** the response is 200 with that definition, whose advisory lists `CVE-2024-6387`
+
+#### Scenario: Malformed CVE ID
+- **WHEN** a client calls `GET /v1/oval/redhat/9/cves/cve-2024-6387`
+- **THEN** the response is 422 problem+json
+
+#### Scenario: Unknown CVE
+- **WHEN** a client asks a loaded, configured release for a CVE no definition names
+- **THEN** the response is 200 with an empty `definitions` list
+
+### Requirement: OVAL definition fields
+Each `OvalDefinition` SHALL carry the definition's `definitionId`, `title`, `description`, an `advisory` (severity, CVEs with their scores, bugzillas, affected CPEs, resolutions, affected repository, issued and updated dates), `affectedPackages` (name, version, arch, `notFixedYet`, modularity label), `references` (`OvalReference`: source, ID, URL), and, for Debian, its DSA record. Values are as the feed states them; nothing is merged across releases or sources. (FR-007, ADR-003, BR-001)
+
+#### Scenario: Golden output
+- **WHEN** the mapper converts fixture definitions of every family
+- **THEN** the JSON equals the committed golden files (TEST-008)
+
+#### Scenario: Debian record
+- **GIVEN** a Debian definition with a DSA
+- **WHEN** a client receives it
+- **THEN** it carries `debian` with the DSA, and definitions of other families carry no `debian`
+
+### Requirement: List OVAL advisories
+`GET /v1/oval/{family}/{release}/advisories` (`listOvalAdvisories`, tag `oval`) SHALL page, at most 25 at a time, the release's advisories, each an `OvalAdvisoryCves` with `advisoryId` and `cveIds` (each once, in numeric order), sorted by `advisoryId` in byte order. A family whose feed names no advisories (alpine) SHALL answer an empty page. (FR-008, ADR-005)
+
+#### Scenario: First page
+- **GIVEN** a loaded `debian/12` with more than 25 DSAs
+- **WHEN** a client calls `GET /v1/oval/debian/12/advisories`
+- **THEN** the response is 200 with 25 items in `advisoryId` order and a `nextCursor`
+
+#### Scenario: Cursor walk
+- **WHEN** a client walks `listOvalAdvisories` for a loaded release at `limit=1` and at the default
+- **THEN** every advisory is returned exactly once, in order (TEST-012, OVAL case)
+
+#### Scenario: Limit too large
+- **WHEN** a client calls `listOvalAdvisories` with `limit=26`
+- **THEN** the response is 422 problem+json
+
+#### Scenario: Alpine
+- **WHEN** a client calls `GET /v1/oval/alpine/3.24/advisories`
+- **THEN** the response is 200 with an empty page
+
+#### Scenario: Cache follows a reload
+- **GIVEN** a client has read a release's advisories
+- **WHEN** that release is reloaded with different advisories
+- **THEN** the next request answers from the new load
+
+### Requirement: OVAL answers before the first load and while the database is away
+For a configured release, the OVAL operations SHALL answer empty results, never 5xx, before that release or the `oval` schema has ever been loaded. While PostgreSQL cannot be reached they SHALL answer 503 problem+json naming no host, role or password, and answer normally once it is back, without a restart. Any other read error SHALL be a 500 that hides its cause. (NFR-006, ADR-006)
+
+#### Scenario: Never loaded
+- **GIVEN** the default configuration and an `oval` schema no ingest has migrated
+- **WHEN** a client calls `GET /v1/oval/debian/13/packages/openssl` and `GET /v1/oval/debian/13/advisories`
+- **THEN** both responses are 200, with an empty `definitions` list and an empty page
+
+#### Scenario: Database unreachable
+- **GIVEN** `serve` is running and PostgreSQL stops
+- **WHEN** a client calls any OVAL operation
+- **THEN** the response is 503 problem+json that names no host, role or password
+- **AND** after PostgreSQL is back, the same call answers normally
