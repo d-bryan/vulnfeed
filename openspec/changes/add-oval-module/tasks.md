@@ -80,7 +80,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 6. Loads (spec `oval-source` "An OVAL release load replaces …", "An OVAL load that stores nothing fails", "OVAL loads record the upstream version"; designs D3, D6)
 
-- [ ] 6.1 Integration tests first in `internal/source/oval`, with fetch steps replaced through `WithFetchSteps` by sample bodies:
+- [x] 6.1 Integration tests first in `internal/source/oval`, with fetch steps replaced through `WithFetchSteps` by sample bodies:
   - `TestLoadMigratesAndStampsFetchMeta`: an empty schema is migrated; `fetch_meta` holds revision `v0.15.3` and a recent `LastFetchedAt`, also for `fedora`;
   - `TestLoadReplacesOnlyItsRelease`: reloading `alpine/3.24` leaves `alpine/3.23` untouched (scenario "Reload");
   - `TestLoadFetchFailureKeepsRows` (scenario "Missing URL", store level);

@@ -2,7 +2,7 @@ package oval
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"time"
 
 	fetchutil "github.com/vulsio/goval-dictionary/fetcher/util"
@@ -95,10 +95,19 @@ func (s *Source) UpstreamVersion() string { return upstreamVersion() }
 // config.Revision, which fetch_meta records (design D2).
 func (s *Source) ApplyUpstreamSettings() { setUpstreamRevision() }
 
-// errNotBuilt is returned until load.go exists (add-oval-module task 6.1).
-var errNotBuilt = errors.New("oval loads are not built yet")
-
-// Load implements ingest.Source.
-func (s *Source) Load(_ context.Context, _ string, _ ingest.Item) error {
-	return errNotBuilt
+// Load implements ingest.Source: it loads one family and release through
+// sourceDSN, the ingest role's DSN with search_path set to the oval schema.
+func (s *Source) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
+	f := familyByName(it.Family)
+	if f == nil {
+		return fmt.Errorf("oval family %q is unknown", it.Family)
+	}
+	fetch, ok := s.steps[f.name]
+	if !ok {
+		fetch = f.fetch
+	}
+	if fetch == nil {
+		return fmt.Errorf("oval family %s has no fetch step", f.name)
+	}
+	return load(ctx, sourceDSN, f, it.Release, fetch)
 }

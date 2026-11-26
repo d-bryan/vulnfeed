@@ -23,6 +23,9 @@ type family struct {
 	servicePacks bool
 	// releases reads the family's configured releases.
 	releases func(config.OVALSource) []string
+	// fetch is the family's default fetch step, upstream's fetcher or the
+	// ported one (fetch.go); WithFetchSteps replaces it in tests.
+	fetch FetchStep
 	// build turns one release's fetched files into roots (glue_<distro>.go).
 	build buildStep
 }
