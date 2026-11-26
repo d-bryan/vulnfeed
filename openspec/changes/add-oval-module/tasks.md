@@ -137,7 +137,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 10. Advisories (spec `oval-source` "List OVAL advisories"; design D9; owner decision O4)
 
-- [ ] 10.1 Test first: `TestOvalTableNames`. `debians.dsa`, `definitions`, `roots(family, os_version)`, `advisories(definition_id)` and `cves(advisory_id, cve_id)` resolve from goval's models through `gorm.io/gorm/schema`. Add `table.go`. Verify the test passes.
+- [x] 10.1 Test first: `TestOvalTableNames`. `debians.dsa`, `definitions`, `roots(family, os_version)`, `advisories(definition_id)` and `cves(advisory_id, cve_id)` resolve from goval's models through `gorm.io/gorm/schema`. Add `table.go`. Verify the test passes.
 - [ ] 10.2 Integration test first: `TestDebianAdvisoriesMatchUpstream`. The same Debian fixture is loaded into a SQLite goval database (`NewDB("sqlite3", <temp file>, …)`) and into PostgreSQL; our narrow read equals upstream's `GetAdvisories` on SQLite. Also assert that upstream's `GetAdvisories` for Debian fails on PostgreSQL, so the workaround's reason is pinned. Add `debian_advisories.go`. Verify the test passes.
 - [ ] 10.3 Tests first:
   - `TestAdvisoryOrder`: byte order, with `cveIds` deduplicated and numeric;

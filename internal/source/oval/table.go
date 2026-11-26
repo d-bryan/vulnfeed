@@ -1,0 +1,53 @@
+package oval
+
+import (
+	"fmt"
+	"sync"
+
+	"github.com/vulsio/goval-dictionary/models"
+	gormschema "gorm.io/gorm/schema"
+)
+
+// names are the tables and columns of goval's models that our one own read,
+// Debian's advisories (debian_advisories.go; design D9, owner decision O4
+// a), uses. They are checked on every goval bump (TestOvalTableNames,
+// TestDebianAdvisoriesMatchUpstream).
+type names struct {
+	roots, rootID, family, osVersion             string
+	definitions, definitionRowID, definitionRoot string
+	debians, debianDefinition, dsa               string
+	advisories, advisoryID, advisoryDefinition   string
+	cves, cveAdvisory, cveID                     string
+}
+
+// tableNames names them from goval's model types, with GORM's default
+// naming strategy, the one goval's OpenDB uses at v0.15.3.
+var tableNames = sync.OnceValues(func() (names, error) {
+	cache := &sync.Map{}
+	var n names
+	for _, m := range []struct {
+		model   any
+		table   *string
+		columns map[string]*string
+	}{
+		{&models.Root{}, &n.roots, map[string]*string{"ID": &n.rootID, "Family": &n.family, "OSVersion": &n.osVersion}},
+		{&models.Definition{}, &n.definitions, map[string]*string{"ID": &n.definitionRowID, "RootID": &n.definitionRoot}},
+		{&models.Debian{}, &n.debians, map[string]*string{"DefinitionID": &n.debianDefinition, "DSA": &n.dsa}},
+		{&models.Advisory{}, &n.advisories, map[string]*string{"ID": &n.advisoryID, "DefinitionID": &n.advisoryDefinition}},
+		{&models.Cve{}, &n.cves, map[string]*string{"AdvisoryID": &n.cveAdvisory, "CveID": &n.cveID}},
+	} {
+		s, err := gormschema.Parse(m.model, cache, gormschema.NamingStrategy{})
+		if err != nil {
+			return names{}, fmt.Errorf("name goval's %T table: %w", m.model, err)
+		}
+		*m.table = s.Table
+		for field, dst := range m.columns {
+			f := s.LookUpField(field)
+			if f == nil || f.DBName == "" {
+				return names{}, fmt.Errorf("goval's %T has no column for %s", m.model, field)
+			}
+			*dst = f.DBName
+		}
+	}
+	return n, nil
+})
