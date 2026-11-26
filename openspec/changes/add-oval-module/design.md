@@ -76,9 +76,9 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 |---|---|---|
 | S3 D1 (2026-11-26) | Fedora 45/44 fail in goval's `fetcher/fedora` | Port its non-modular half into this module; keep Fedora in the default matrix (D4) |
 
-**Raised by this design, for the owner** (recommended option first; each is linked to the decision that uses it):
+**Raised by this design, answered by the owner (2026-11-26).** The owner chose the recommended option for every one; each is linked to the decision that uses it:
 
-| # | Question | Options | Recommended |
+| # | Question | Options | Chosen |
 |---|---|---|---|
 | O1 | How SUSE service-pack releases are served (D8) | a. A configured SUSE release with no dot (`15`) also serves `15.<n>`; a request for `15.7` reads the 15.7 root. b. Serve only the configured name: `15` returns the GA root, and the service packs (161,439 of SLES 15's 171,653 definitions) are unreachable. c. List service packs in configuration (`15.7`, `15.6`, …) and map each to its file | **a** |
 | O2 | Family names in configuration keys, `--family`, `/v1/sources` and the API path (D3) | a. The configuration keys: `debian` … `fedora`, `suse-enterprise-server`, `opensuse-leap` (SUSE nested under `suse:` in configuration, as 06-ARCHITECTURE.md shows). b. goval's family strings: `suse.linux.enterprise.server`, `opensuse.leap` | **a** |
@@ -355,5 +355,5 @@ Nothing to migrate. The `oval` schema exists (`db.Prepare`), and goval creates i
 - **Q-006:** answered by S3 and S3 D1; recorded by `sync-docs-add-oval-module`.
 - **Q-007:** touched. Ubuntu 26.04, SLES 16 and RHEL 10 stay out (OOS-005). Each is a configuration change once goval or the vendor supports it, as D6 then lets a load prove.
 - **Q-008:** touched by O6; stays open under O6 a.
-- **Owner decisions O1 to O7:** pending.
+- **Owner decisions O1 to O7:** answered on 2026-11-26, each with the recommended option (table above). None are pending.
 - **New, deferrable:** the worst-case answer size and latency, the OVAL schema size, and the full-ingest memory and time, all recorded by TEST-019 (D13).
