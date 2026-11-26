@@ -4,7 +4,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
 
 ## 1. ADRs (design D1, D4)
 
-- [ ] 1.1 `adr/ADR-005-cursor-pagination.md`:
+- [x] 1.1 `adr/ADR-005-cursor-pagination.md`:
   - **Status:** append "CPE module reads amended 2026-11-26, `add-cpe-module` O1".
   - **Decision:** a "CPE module lists" point: `listCpeVendorProducts` and `listCpes` page over cached sorted sets (the pair set, and per-pair CPE lists in an LRU of 128), sorted in Go in byte order, with `\x00`-joined cursor keys; the cache drops when `cpe.fetch_meta.LastFetchedAt` changes (`add-cpe-module` D6).
   - **Consequences, Positive:** the coupling to upstream tables covers three kinds of read. The third is the `cpe` module's narrow reads of `categorized_cpes`, filtered by `fetch_type` and matched with `=`, named from `models.CategorizedCpe` (`TestReadsMatchUpstream`, `TestCpeTableName`; O1).

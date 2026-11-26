@@ -1,6 +1,6 @@
 # ADR-005: Cursor pagination over cached sorted sets
 
-- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1; CPE matching amended 2026-11-25, `speed-up-cpe-matching` O1)
+- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1; CPE matching amended 2026-11-25, `speed-up-cpe-matching` O1; CPE module reads amended 2026-11-26, `add-cpe-module` O1)
 - Date: 2026-11-24
 - Requirement IDs: FR-003, FR-004, FR-005, FR-006, FR-008, NFR-003
 - Supersedes: none
@@ -33,6 +33,11 @@ Option 1:
   - **Decision per CVE:** verified feeds (NVD, Fortinet, Palo Alto, Cisco) decide first. VulnCheck and JVN rows count only where the CVE has no verified row. Each row is decided with upstream's own `match` and `isSamePartVendorProduct` (go:linkname).
   - **IDs:** only `CVE-` IDs are kept, because upstream's Palo Alto and Cisco tables hold an advisory's own ID where it has no CVE.
   - **Unchanged:** the result is a sorted set like the others, cached, invalidated and paged as above.
+- **CPE module lists** (amended 2026-11-26, `add-cpe-module` O1, D5, D6): `listCpeVendorProducts` and `listCpes` page the same way over the `cpe` module's own cache (`internal/source/cpe/lists.go`):
+  - **Entries:** the pair set as a fixed entry, and per-pair CPE lists in an LRU of 128. The cache is dropped when `cpe.fetch_meta.LastFetchedAt` changes.
+  - **Order:** sorted in Go in byte order: pairs by vendor, then product; CPE entries by `uri`, current before deprecated.
+  - **Cursor keys:** join the parts with `\x00`, which PostgreSQL text cannot hold, so key order is tuple order.
+  - **Reads:** the sets come from the `cpe` module's narrow reads of go-cpe's `categorized_cpes`, filtered by the enabled feeds' `fetch_type` and matched with `=`. Upstream's own reads do not filter by feed, and match with `LIKE`, where `%`, `_` and `\` are special.
 - **Defaults:** 50 for ID lists and 25 for full objects, and the default is also the maximum.
 - **MSRC:** uses its own tables, so it paginates in SQL.
 
@@ -44,11 +49,14 @@ Option 3's SQL is now used for matching only, not for paging. Matching a large C
 
 ## Consequences
 
-- Positive: stable pages. Coupling to upstream tables is limited to two kinds of read, each named from upstream's models and each pinned by a test:
+- Positive: stable pages. Coupling to upstream tables is limited to three kinds of read, each named from upstream's models and each pinned by a test:
   - the eight CVE-ID columns of the masking reads, tested against upstream's own read;
-  - the six CPE tables of the CPE lists (`TestCpeTableQueries`, `TestCpeRowsMatchPerCVEPath`).
+  - the six CPE tables of the CPE lists (`TestCpeTableQueries`, `TestCpeRowsMatchPerCVEPath`);
+  - the `cpe` module's reads of go-cpe's `categorized_cpes`: the pairs, the CPEs of one pair, the titles and the CPEs of chosen titles (`TestReadsMatchUpstream`, `TestCpeTableName`; `add-cpe-module` O1).
 - Negative: memory grows with the largest set (all CVE IDs); the first request after an ingest pays the sort cost.
 - New risks: memory on small machines. Measured 2026-11-25 (`speed-up-cpe-matching` `measurements.md`): about 156 MB in `serve` with every CVE list and seven CPE lists cached, against 6.3 GiB for the ingest itself. First-page latency of large CPE lists is no longer open (Q-010, answered).
+
+  The `cpe` module's caches hold more (`add-cpe-module` `measurements.md`, 2026-11-25): `serve` reaches 379 to 424 MB with every CPE cache built, mostly the 2,093,696 distinct titles that `searchCpes` scores. That is within the owner's 512 MB budget for the CPE caches (`add-cpe-module` O6).
 
 ## Validation and reversal trigger
 
@@ -60,5 +68,8 @@ Option 3's SQL is now used for matching only, not for paging. Matching a large C
     - 0.42 s for `cpe:/o:linux:linux_kernel` (22,230 CVEs), which took 114 s on the old per-CVE path;
     - 0.89 s for `cpe:/o:linux:linux_kernel:6.1.10`;
     - 20 to 40 ms for products with a few hundred CVEs.
+- The `cpe` module's lists after a full `ingest cpe` (TEST-019, `add-cpe-module` `measurements.md`), 204,421 pairs:
+  - `listCpeVendorProducts`: 0.42 s on its first request after a load, about 1 ms warm;
+  - `listCpes`: 33 ms first for `linux/linux_kernel`, 111 ms for `vim/vim`, about 1 ms warm.
 - Status of the trigger: met neither on memory nor on first-page latency. Q-010 is answered.
 - Switch hot endpoints to option 3 if memory or first-page latency is unacceptable on a laptop.
