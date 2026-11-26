@@ -86,7 +86,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
   - each wrapped in upstream's `"Failed to open DB. dbtype: %s, dbpath: %s, err: %w"`.
 
   The recorded text contains no host, port, user or database, and keeps `search_path=cve`, `dbtype` and the cause. The log text keeps the host, and the proxy host stays in both. Keep `TestRedact`'s cases for the log redactor. Verify that it fails first.
-- [ ] 6.2 Split `newRedactor` into `newRedactors` (`forLog`, `forRecord`) with the structural and by-value location patterns of D6, and use `forLog` for log lines and `forRecord` for `RecordFailure` in `run.go`. Verify with `TestRedactForRecord`, `TestRedact` and `TestRunRedactsSecrets`.
+- [x] 6.2 Split `newRedactor` into `newRedactors` (`forLog`, `forRecord`) with the structural and by-value location patterns of D6, and use `forLog` for log lines and `forRecord` for `RecordFailure` in `run.go`. Verify with `TestRedactForRecord`, `TestRedact` and `TestRunRedactsSecrets`.
 - [ ] 6.3 Add `TestRunRecordsNoLocation` to `internal/ingest/run_integration_test.go`: an item fails with an error quoting the source DSN. The stored `last_error` has no host, port, user or database, and the ERROR log line still names the host. Verify with `go test -tags integration ./internal/ingest/`.
 
 ## 7. CR-054: a failure keeps the stored version (D8, O2)

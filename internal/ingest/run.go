@@ -97,7 +97,9 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 	}
 	defer unlock(context.WithoutCancel(ctx), conn, src.Name())
 
-	redact := newRedactor(o.IngestDSN, o.HTTPProxy)
+	// Logs keep the database location; the recorded error, which
+	// /v1/sources serves, does not (design D6).
+	redact, redactRecorded := newRedactors(o.IngestDSN, o.HTTPProxy)
 	version := src.UpstreamVersion()
 	lv, reportsLoaded := src.(LoadedVersioner)
 	// A source that reports what it loaded records nothing on failure, so
@@ -119,14 +121,13 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		loadErr := loadItem(ctx, src, sourceDSN, it)
 		at := o.now()
 		if loadErr != nil {
-			msg := redact(loadErr.Error())
-			attrs := []any{"item", label, "duration", time.Since(start).String(), "error", msg}
+			attrs := []any{"item", label, "duration", time.Since(start).String(), "error", redact(loadErr.Error())}
 			if pe, ok := errors.AsType[*panicError](loadErr); ok {
 				attrs = append(attrs, "stack", redact(string(pe.stack)))
 			}
 			log.Error("item failed; skipped and flagged unavailable", attrs...)
 			res.Failed++
-			if err := status.RecordFailure(ctx, conn, key, at, failVersion, msg); err != nil {
+			if err := status.RecordFailure(ctx, conn, key, at, failVersion, redactRecorded(loadErr.Error())); err != nil {
 				if stop := runStopped(ctx, conn, src.Name(), label, err); stop != nil {
 					res.Stopped = 1
 					return res, stop

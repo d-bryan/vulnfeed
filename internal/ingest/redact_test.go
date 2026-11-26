@@ -98,7 +98,13 @@ func openDBError(sourceDSN string, err error) string {
 // role in every form, and keeps the rest; the log text keeps the host; the
 // proxy's host stays in both.
 func TestRedactForRecord(t *testing.T) {
-	const proxy = "http://user:secret@proxy.internal:3128"
+	// Fake credentials the test checks never leak.
+	const (
+		proxy      = "http://user:secret@proxy.internal:3128"                                   //nolint:gosec // G101: a fake password
+		refusedDSN = "postgres://vulnfeed_ingest:pw@127.0.0.1:1/vulnfeed?connect_timeout=2"     //nolint:gosec // G101: a fake password
+		invalidDSN = "postgres://vulnfeed_ingest:pw@db.invalid:5432/vulnfeed?connect_timeout=2" //nolint:gosec // G101: a fake password
+		urlDSN     = "postgres://vulnfeed_ingest:pw@db.internal:5432/vulnfeed"                  //nolint:gosec // G101: a fake password
+	)
 	for _, tc := range []struct {
 		name, ingestDSN string
 		msg             func(t *testing.T, ingestDSN string) string
@@ -108,7 +114,7 @@ func TestRedactForRecord(t *testing.T) {
 	}{
 		{
 			name:      "refused, wrapped by upstream",
-			ingestDSN: "postgres://vulnfeed_ingest:pw@127.0.0.1:1/vulnfeed?connect_timeout=2", //nolint:gosec // G101: a fake password
+			ingestDSN: refusedDSN,
 			msg: func(t *testing.T, dsn string) string {
 				src, err := db.SourceDSN(dsn, "cve")
 				if err != nil {
@@ -122,7 +128,7 @@ func TestRedactForRecord(t *testing.T) {
 		},
 		{
 			name:      "unresolvable host",
-			ingestDSN: "postgres://vulnfeed_ingest:pw@db.invalid:5432/vulnfeed?connect_timeout=2", //nolint:gosec // G101: a fake password
+			ingestDSN: invalidDSN,
 			msg: func(t *testing.T, dsn string) string {
 				return connectError(t, dsn).Error()
 			},
@@ -132,7 +138,7 @@ func TestRedactForRecord(t *testing.T) {
 		},
 		{
 			name:      "URL DSN in text",
-			ingestDSN: "postgres://vulnfeed_ingest:pw@db.internal:5432/vulnfeed", //nolint:gosec // G101: a fake password
+			ingestDSN: urlDSN,
 			msg: func(*testing.T, string) string {
 				return "migrate: postgres://vulnfeed_ingest:pw@db.internal:5432/vulnfeed?search_path=cve: relation exists via " + proxy
 			},
@@ -142,7 +148,7 @@ func TestRedactForRecord(t *testing.T) {
 		},
 		{
 			name:      "keyword DSN in text",
-			ingestDSN: "host=db.internal port=6543 dbname=feeds user=ingester password=pw", //nolint:gosec // G101: a fake password
+			ingestDSN: "host=db.internal port=6543 dbname=feeds user=ingester password=pw",
 			msg: func(*testing.T, string) string {
 				return "open host=db.internal port=6543 dbname=feeds user=ingester password=pw search_path=cve: timeout"
 			},
