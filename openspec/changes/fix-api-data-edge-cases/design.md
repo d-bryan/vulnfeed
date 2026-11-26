@@ -59,20 +59,20 @@ See `proposal.md` (Why) and the review findings it cites (CR-015, CR-016, CR-031
 
 ### Owner decisions
 
-The proposal raised three decisions to settle here (CR-015, CR-036, CR-037). This design adds a fourth (CR-034's mechanism), because both options change an accepted ADR's text or leave the proposal's promise partly unmet. All four are **PENDING**. The specs and the decisions below are written with the recommended default.
+The proposal raised three decisions to settle here (CR-015, CR-036, CR-037). This design adds a fourth (CR-034's mechanism), because both options change an accepted ADR's text or leave the proposal's promise partly unmet. The owner decided all four on 2026-11-26, each as recommended, and confirmed that `info.version` stays `0.1.0`. The specs and the decisions below follow these answers.
 
-- **O1. CVE-less advisories in `listCveAdvisories` (CR-015). PENDING — recommended: (a) drop them.**
+- **O1. CVE-less advisories in `listCveAdvisories` (CR-015). Decided 2026-11-26: (a) drop them.**
   - (a) Leave out an advisory with no CVE ID left after D1's filter. All four feeds then behave alike, because upstream's EUVD read (`db/rdb.go:855-873`) and Fortinet converter (`fortinet.go:68-70`) already leave such advisories out. The operation exists to map advisories to CVEs (FR-005, "advisory-to-CVE mappings"). About 267 Cisco and 111 Palo Alto advisories disappear from the lists, and nothing else about them is lost: `getCve` never served them (422).
   - (b) List them with `cveIds: []`. This keeps a complete catalogue for Cisco and Palo Alto only, since EUVD and Fortinet cannot list theirs, and clients must handle empty mappings. The OVAL module does this for goval's advisories (`internal/source/oval/order.go:22-24`), but goval stores no fake CVE IDs, and modules share no rules on this.
-- **O2. The MSRC skip rule (CR-036; amends `add-msrc-module` O8). PENDING — recommended: (a) extend it to the code pin and the schema version.**
+- **O2. The MSRC skip rule (CR-036; amends `add-msrc-module` O8). Decided 2026-11-26: (a) extend it to the code pin and the schema version (migration 2).**
   - (a) Record the windows-vuln-feed code pin and the MSRC schema version with the commit, and skip only when all three match (D5). A bump reloads once. An unchanged run stays at the measured 0.2 s with no download (NFR-003, `add-msrc-module` `measurements.md`).
   - (b) Keep O8 as built, and document that a bump needs a new commit or a manual `DELETE FROM msrc.load_meta`. There is no flag for it, and with `ref` pinned to a SHA, the stored records never gain a new field (CR-036's failure scenario).
   - (c) Drop the skip and always reload: 3.1 s, 80 MB, two downloads per run. This reverses O8 outright, for a saving of 2.9 s per run.
-- **O3. `kbIds` order (CR-037). PENDING — recommended: (a) sort numerically.**
+- **O3. `kbIds` order (CR-037). Decided 2026-11-26: (a) sort numerically in the mapper.**
   - (a) Sort at read time in the mapper: digit strings by length, then by text, so no size overflows; any non-digit ID after them, in byte order. This is the shape of `cveid.Compare` (`lift-shared-module-code` O2). It makes the existing documentation ("ascending", `04:60`, `06:119`, `dto.go:74`) true for the KB numbers it describes. It needs no reload and no stored-data change. Only the order inside the array changes.
   - (b) Keep upstream's byte order and reword the description to "in the publisher's order (byte order of the digit strings)". This needs no code change, but `04` and `06` must be reworded, and clients must sort KB numbers themselves.
   - Either way, the KB itself is removed from its own list (D6). The proposal states that rule, so it is not part of this decision.
-- **O4. How the CPE stamp follows every committed insert (CR-034). PENDING — recommended: (a) add `MAX(id)` to the stamp.**
+- **O4. How the CPE stamp follows every committed insert (CR-034). Decided 2026-11-26: (a) add `MAX(id)` to the stamp; the ADR-005 and ADR-001 text is amended through `sync-docs-fix-api-data-edge-cases`.**
   - (a) The CPE stamp becomes `(LastFetchedAt, MAX(categorized_cpes.id))`, read by `serve` as the read-only role (D4). Every insert that commits rows takes new sequence IDs, so the stamp changes at the insert's own commit. That covers a failed check, a failed metadata write and a crash in between. The cost is one primary-key index read per CPE list request. ADR-005's cache text ("dropped when `cpe.fetch_meta.LastFetchedAt` changes", ADR-005 lines 29 and 37) and ADR-001's "CPE operations" coupling (`categorized_cpes` read by `serve`) are **amended**, not superseded: the ADR's decision, a stamp-scoped cache of sorted sets, stands. That follows the precedent of the earlier ADR-005 amendments (`add-cpe-module` O1, `add-oval-module` O9 and O10).
   - (b) `ingest` writes `LastFetchedAt` right after the insert returns, before the commit check. No `serve` change and no ADR text change. But a crash, or a failed metadata write, between the insert's commit and that write still leaves the cache on replaced CPEs. An uncommitted insert also drops the cache for nothing. Under (b), the `cpe-source` scenario "Insert committed, load failed" would be narrowed to a failed commit check.
 
@@ -232,4 +232,4 @@ These are for the follow-up only. This change does not edit `docs/`.
 ## Open Questions
 
 - No Q ID is touched. Q-008, the `stale` trigger, is unaffected: the MSRC skip still records the same commit.
-- O1 to O4 are pending for the owner (Owner decisions).
+- O1 to O4 were decided by the owner on 2026-11-26 (Owner decisions). No new question.
