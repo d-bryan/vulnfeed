@@ -188,7 +188,7 @@ func TestMsrcDisabled(t *testing.T) {
 			t.Errorf("%s: status %d, body %s; want 404 problem+json", path, rec.Code, rec.Body)
 		}
 	}
-	if s.pool != nil {
+	if s.pool.Opened() {
 		t.Error("a disabled store opened its pool")
 	}
 }

@@ -129,6 +129,9 @@ func TestLazyDriverClose(t *testing.T) {
 // The pool is created on first use and kept; Close is idempotent.
 func TestLazyPool(t *testing.T) {
 	p := NewLazyPool("postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed", "test")
+	if p.Opened() {
+		t.Fatal("a new handle reports an opened pool")
+	}
 	ctx := context.Background()
 	a, err := p.Get(ctx)
 	if err != nil {
@@ -138,8 +141,14 @@ func TestLazyPool(t *testing.T) {
 	if err != nil || a != b {
 		t.Errorf("second Get = %p, %v; want the same pool %p", b, err, a)
 	}
+	if !p.Opened() {
+		t.Error("Opened after Get = false")
+	}
 	p.Close()
 	p.Close()
+	if p.Opened() {
+		t.Error("Opened after Close = true")
+	}
 }
 
 // An unparsable DSN fails Get with the source named and no DSN repeated.

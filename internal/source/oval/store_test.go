@@ -14,6 +14,7 @@ import (
 	ovaldb "github.com/vulsio/goval-dictionary/db"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 type fakeOpener struct {
@@ -92,11 +93,11 @@ func TestOpenRetries(t *testing.T) {
 	}
 	op := &fakeOpener{fails: 1, drv: drv, err: wrapLikeUpstream(errors.New("connect: connection refused"))}
 	s := testStore(defaultOVAL, op.open, nil)
-	if _, err := s.driver(); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.drv.Get(); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("first open: err = %v, want ErrUnavailable", err)
 	}
 	for range 3 {
-		got, err := s.driver()
+		got, err := s.drv.Get()
 		if err != nil || got != drv {
 			t.Fatalf("later open: %v, %v; want the driver", got, err)
 		}
@@ -112,7 +113,7 @@ func TestOpenCauseHidesDSN(t *testing.T) {
 	var logs bytes.Buffer
 	op := &fakeOpener{fails: 1, err: wrapLikeUpstream(errors.New("dial tcp 127.0.0.1:1: connect: connection refused"))}
 	s := testStore(defaultOVAL, op.open, &logs)
-	if _, err := s.driver(); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.drv.Get(); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
 	}
 	if strings.Contains(logs.String(), "s3cret") || !strings.Contains(logs.String(), "connection refused") {
@@ -136,7 +137,6 @@ func wrapLikeUpstream(cause error) error {
 // else is a read error (500).
 func TestReadFailure(t *testing.T) {
 	refused := &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connect: connection refused")}
-	s := testStore(defaultOVAL, (&fakeOpener{}).open, nil)
 	for name, tc := range map[string]struct {
 		err                      error
 		unavailable, neverLoaded bool
@@ -148,7 +148,7 @@ func TestReadFailure(t *testing.T) {
 		if got := neverLoaded(tc.err); got != tc.neverLoaded {
 			t.Errorf("%s: neverLoaded = %v, want %v", name, got, tc.neverLoaded)
 		}
-		err := s.readFailure(t.Context(), "definitions", tc.err)
+		err := db.ReadFailure(t.Context(), slog.New(slog.DiscardHandler), tc.err, ErrUnavailable, schema, "definitions")
 		if got := errors.Is(err, ErrUnavailable); got != tc.unavailable {
 			t.Errorf("%s: unavailable = %v, want %v (err %v)", name, got, tc.unavailable, err)
 		}
@@ -159,14 +159,14 @@ func TestReadFailure(t *testing.T) {
 func TestReadPoolLazy(t *testing.T) {
 	s := testStore(defaultOVAL, (&fakeOpener{}).open, nil)
 	defer s.Close()
-	if s.pool != nil {
+	if s.pool.Opened() {
 		t.Fatal("NewStore opened the pool")
 	}
-	p1, err := s.readPool(t.Context())
+	p1, err := s.pool.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	p2, err := s.readPool(t.Context())
+	p2, err := s.pool.Get(t.Context())
 	if err != nil || p1 != p2 {
 		t.Errorf("second readPool = %p, %v; want the same pool %p", p2, err, p1)
 	}

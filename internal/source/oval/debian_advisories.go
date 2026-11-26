@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // debianAdvisories maps each DSA of Debian release rel to its CVE IDs, as
@@ -25,7 +27,7 @@ func (s *Store) debianAdvisories(ctx context.Context, rel string) (m map[string]
 	if err != nil {
 		return nil, false, err
 	}
-	pool, err := s.readPool(ctx)
+	pool, err := s.pool.Get(ctx)
 	if err != nil {
 		return nil, false, err
 	}
@@ -51,14 +53,14 @@ func (s *Store) debianAdvisories(ctx context.Context, rel string) (m map[string]
 		if neverLoaded(err) {
 			return nil, false, nil
 		}
-		return nil, false, s.readFailure(ctx, "Debian advisories", err)
+		return nil, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "Debian advisories")
 	}
 	defer rows.Close()
 	m = map[string][]string{}
 	for rows.Next() {
 		var dsa, cve string
 		if err := rows.Scan(&dsa, &cve); err != nil {
-			return nil, false, s.readFailure(ctx, "Debian advisories", err)
+			return nil, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "Debian advisories")
 		}
 		m[dsa] = append(m[dsa], cve)
 	}
@@ -66,7 +68,7 @@ func (s *Store) debianAdvisories(ctx context.Context, rel string) (m map[string]
 		if neverLoaded(err) {
 			return nil, false, nil
 		}
-		return nil, false, s.readFailure(ctx, "Debian advisories", err)
+		return nil, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "Debian advisories")
 	}
 	return m, true, nil
 }

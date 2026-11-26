@@ -63,7 +63,7 @@ func TestDebianAdvisoriesMatchUpstream(t *testing.T) {
 		t.Errorf("our read = %v\nupstream on SQLite = %v", got, want)
 	}
 
-	drv, err := s.driver()
+	drv, err := s.drv.Get()
 	if err != nil {
 		t.Fatal(err)
 	}

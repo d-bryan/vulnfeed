@@ -107,6 +107,14 @@ func (p *LazyPool) Get(ctx context.Context) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
+// Opened reports whether the pool has been created and not closed since:
+// tests use it to show that a store opened nothing.
+func (p *LazyPool) Opened() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.pool != nil
+}
+
 // Close closes the pool if it was created.
 func (p *LazyPool) Close() {
 	p.mu.Lock()

@@ -77,7 +77,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
   - the unit tests pass;
   - `go test -race -tags integration ./internal/source/cve/... ./internal/source/cpe/... ./cmd/vulnfeed/...` passes, including the outage and recovery tests;
   - `make check` passes.
-- [ ] 5.3 Switch `oval` (`LazyDriver` plus `LazyPool`) and `msrc` (`LazyPool`, and `ReadFailure` replacing its inline classification).
+- [x] 5.3 Switch `oval` (`LazyDriver` plus `LazyPool`) and `msrc` (`LazyPool`, and `ReadFailure` replacing its inline classification).
   - OVAL's `sqlDB`/`gorm` move under their own mutex. `Close` keeps the order driver, gorm, pool.
 
   Verify:

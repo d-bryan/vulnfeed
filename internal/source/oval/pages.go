@@ -15,6 +15,7 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // listOvalByPackage's pages (design D16, owner decision O9). goval's
@@ -80,7 +81,7 @@ func (s *Store) matchingDefinitions(ctx context.Context, gfam, rel, name, arch s
 	if err != nil {
 		return nil, err
 	}
-	pool, err := s.readPool(ctx)
+	pool, err := s.pool.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +106,7 @@ func (s *Store) matchingDefinitions(ctx context.Context, gfam, rel, name, arch s
 		if neverLoaded(err) {
 			return nil, nil
 		}
-		return nil, s.readFailure(ctx, "definition IDs by package", err)
+		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "definition IDs by package")
 	}
 	keys, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (defKey, error) {
 		var k defKey
@@ -118,7 +119,7 @@ func (s *Store) matchingDefinitions(ctx context.Context, gfam, rel, name, arch s
 		if neverLoaded(err) {
 			return nil, nil
 		}
-		return nil, s.readFailure(ctx, "definition IDs by package", err)
+		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "definition IDs by package")
 	}
 	slices.SortFunc(keys, func(a, b defKey) int { return strings.Compare(a.definitionID, b.definitionID) })
 	return keys, nil
@@ -160,7 +161,7 @@ func (s *Store) loadDefinitions(ctx context.Context, gfam, rel, arch string, key
 		if neverLoaded(err) {
 			return []OvalDefinition{}, nil
 		}
-		return nil, s.readFailure(ctx, "definitions by package", err)
+		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "definitions by package")
 	}
 	byID := make(map[uint]*models.Definition, len(defs))
 	for i := range defs {
@@ -181,12 +182,12 @@ func (s *Store) loadDefinitions(ctx context.Context, gfam, rel, arch string, key
 // gormDB returns GORM over the read pool, opening it first if needed. It
 // does not ping; an unreachable database shows on the first query.
 func (s *Store) gormDB(ctx context.Context) (*gorm.DB, error) {
-	pool, err := s.readPool(ctx)
+	pool, err := s.pool.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.gormMu.Lock()
+	defer s.gormMu.Unlock()
 	if s.gorm != nil {
 		return s.gorm, nil
 	}
@@ -204,7 +205,7 @@ func (s *Store) gormDB(ctx context.Context) (*gorm.DB, error) {
 }
 
 // closeGorm closes the database/sql handle GORM reads through; the pool
-// itself is closed by Close. Callers hold s.mu.
+// itself is closed by Close. Callers hold s.gormMu.
 func (s *Store) closeGorm() {
 	if s.sqlDB != nil {
 		_ = s.sqlDB.Close()

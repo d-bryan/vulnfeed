@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	ovaldb "github.com/vulsio/goval-dictionary/db"
 	"github.com/vulsio/goval-dictionary/models"
 	"gorm.io/gorm"
@@ -38,16 +37,17 @@ func (e *NotConfiguredError) Error() string { return e.msg }
 // (ADR-001; spike S4 decision D1; design D7), and reads Debian's advisories
 // through a read-only pool (design D9).
 type Store struct {
-	dsn    string
 	cfg    config.OVALSource
 	logger *slog.Logger
-	open   func(dsn string) (ovaldb.DB, error)
 
-	mu    sync.Mutex
-	drv   ovaldb.DB
-	pool  *pgxpool.Pool // our own reads (Debian's advisories, package pages), opened on first use
-	sqlDB *sql.DB       // database/sql over pool, for GORM (pages.go)
-	gorm  *gorm.DB      // a page's definitions, with goval's models (pages.go)
+	// drv and pool open on first use and retry after a failure
+	// (lift-shared-module-code design D3).
+	drv  *db.LazyDriver[ovaldb.DB]
+	pool *db.LazyPool // our own reads (Debian's advisories, package pages)
+
+	gormMu sync.Mutex // guards sqlDB and gorm
+	sqlDB  *sql.DB    // database/sql over pool, for GORM (pages.go)
+	gorm   *gorm.DB   // a page's definitions, with goval's models (pages.go)
 
 	advisories *advisoryCache // the sorted lists listOvalAdvisories pages (lists.go)
 }
@@ -66,7 +66,9 @@ func NewStore(serveDSN string, cfg config.OVALSource, logger *slog.Logger) (*Sto
 }
 
 func newStore(dsn string, cfg config.OVALSource, logger *slog.Logger, open func(string) (ovaldb.DB, error)) *Store {
-	s := &Store{dsn: dsn, cfg: cfg, logger: logger.With("source", Name), open: open}
+	s := &Store{cfg: cfg, logger: logger.With("source", Name)}
+	s.drv = db.NewLazyDriver(dsn, open, schema, ErrUnavailable, s.logger)
+	s.pool = db.NewLazyPool(dsn, schema)
 	s.advisories = newAdvisoryCache(s.logger)
 	return s
 }
@@ -112,59 +114,13 @@ func (s *Store) resolve(family, release string) (gfam, rel string, err error) {
 	return "", "", &NotConfiguredError{fmt.Sprintf("release %q of %s is not configured; configured: %s", release, f.name, strings.Join(configured, ", "))}
 }
 
-// driver returns the open driver, opening it first if needed. A failed
-// open returns ErrUnavailable and is retried on the next call; a successful
-// one is kept (design D7).
-func (s *Store) driver() (ovaldb.DB, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.drv != nil {
-		return s.drv, nil
-	}
-	drv, err := s.open(s.dsn)
-	if err != nil {
-		s.logger.Error("cannot open the oval database; OVAL requests answer 503 until it opens", "error", openCause(err))
-		return nil, ErrUnavailable
-	}
-	s.drv = drv
-	return drv, nil
-}
-
-// readPool returns the pool for the narrow read, opening it first if
-// needed. pgxpool connects lazily, so opening never fails on an unreachable
-// database; the first query does.
-func (s *Store) readPool(ctx context.Context) (*pgxpool.Pool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pool != nil {
-		return s.pool, nil
-	}
-	pool, err := pgxpool.New(ctx, s.dsn)
-	if err != nil {
-		// The DSN parsed when the store was built; this is not expected.
-		return nil, fmt.Errorf("open the oval read pool: %w", err)
-	}
-	s.pool = pool
-	return pool, nil
-}
-
-// openCause drops goval's outer message, which repeats the DSN with its
-// password ("Failed to open DB. dbtype: %s, dbpath: %s, err: %w" at
-// v0.15.3, db/rdb.go), and keeps the driver's cause, which names neither.
-func openCause(err error) string {
-	if cause := errors.Unwrap(err); cause != nil {
-		return cause.Error()
-	}
-	return fmt.Sprintf("%T", err)
-}
-
 // query runs read through the driver, the way every store read reaches
 // goval (design D7, D11). It reports loaded false, and no error, when the
 // oval schema has no tables yet (never loaded: the answer is empty); an
 // unreachable database is ErrUnavailable; any other failure is a read error
 // naming what.
 func (s *Store) query(ctx context.Context, what string, read func(ovaldb.DB) error) (loaded bool, err error) {
-	drv, err := s.driver()
+	drv, err := s.drv.Get()
 	if err != nil {
 		return false, err
 	}
@@ -172,7 +128,7 @@ func (s *Store) query(ctx context.Context, what string, read func(ovaldb.DB) err
 		if neverLoaded(err) {
 			return false, nil
 		}
-		return false, s.readFailure(ctx, what, err)
+		return false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, what)
 	}
 	return true, nil
 }
@@ -181,18 +137,6 @@ func (s *Store) query(ctx context.Context, what string, read func(ovaldb.DB) err
 // no ingest has migrated it, so the answer is empty (design D11).
 func neverLoaded(err error) bool {
 	return db.IsUndefinedTable(err)
-}
-
-// readFailure classifies a failed read: an unreachable database is
-// ErrUnavailable (503); anything else is a read error (500), whose cause
-// the API logs but does not show. what names what was read.
-func (s *Store) readFailure(ctx context.Context, what string, err error) error {
-	if db.IsUnreachable(err) {
-		// pgx's messages name host and user, never a password.
-		s.logger.ErrorContext(ctx, "the oval database cannot be reached; OVAL requests answer 503", "error", err)
-		return ErrUnavailable
-	}
-	return fmt.Errorf("read the %s: %w", what, err)
 }
 
 // ByCve returns the definitions of family's release whose advisory names
@@ -243,19 +187,12 @@ func definitions(defs []models.Definition) []OvalDefinition {
 	return out
 }
 
-// Close closes the driver, GORM's handle and the pool if they were opened.
+// Close closes the driver, GORM's handle and the pool if they were opened,
+// in that order.
 func (s *Store) Close() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.drv != nil {
-		if err := s.drv.CloseDB(); err != nil {
-			s.logger.Warn("close the oval database", "error", openCause(err))
-		}
-		s.drv = nil
-	}
+	s.drv.Close()
+	s.gormMu.Lock()
 	s.closeGorm()
-	if s.pool != nil {
-		s.pool.Close()
-		s.pool = nil
-	}
+	s.gormMu.Unlock()
+	s.pool.Close()
 }
