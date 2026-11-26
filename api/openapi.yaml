@@ -690,6 +690,32 @@ components:
         - references
         - certs
       type: object
+    KbSupersededBy:
+      additionalProperties: true
+      properties:
+        kbIds:
+          description: Every KB that supersedes this one, directly or through others, in ascending order.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - kbIds
+      type: object
+    KbSupersedence:
+      additionalProperties: true
+      properties:
+        kbId:
+          description: The superseded KB, digits only, such as 4503327.
+          type: string
+        supersededBy:
+          $ref: "#/components/schemas/KbSupersededBy"
+          description: The updates that supersede it.
+      required:
+        - kbId
+        - supersededBy
+      type: object
     MitreContainer:
       additionalProperties: true
       properties:
@@ -914,6 +940,160 @@ components:
           type: string
         version:
           type: string
+      type: object
+    MsrcAcknowledgment:
+      additionalProperties: true
+      properties:
+        name:
+          description: Who is credited, as published. May hold HTML; do not render it unsanitized.
+          type: string
+        url:
+          description: A link for the credit.
+          type: string
+      type: object
+    MsrcKb:
+      additionalProperties: true
+      properties:
+        article:
+          description: The KB article number, such as 5040442, or a label such as Release Notes.
+          type: string
+        articleUrl:
+          description: The KB article's page.
+          type: string
+        downloadUrl:
+          description: Where to download the update.
+          type: string
+        fixedBuild:
+          description: The first build that has the fix.
+          type: string
+        restartRequired:
+          description: Whether installing it needs a restart, as published.
+          type: string
+        subType:
+          description: The kind of update, such as Security Update.
+          type: string
+      required:
+        - article
+      type: object
+    MsrcProduct:
+      additionalProperties: true
+      properties:
+        impact:
+          description: The impact on this product, such as Remote Code Execution.
+          type: string
+        kbs:
+          description: The updates that fix the vulnerability for this product.
+          items:
+            $ref: "#/components/schemas/MsrcKb"
+          type:
+            - array
+            - "null"
+        name:
+          description: The product's name.
+          type: string
+        productId:
+          description: Microsoft's product ID.
+          type: string
+        scoreSet:
+          $ref: "#/components/schemas/MsrcScoreSet"
+          description: CVSS scores for this product, where published.
+        severity:
+          description: The severity for this product, such as Critical.
+          type: string
+      required:
+        - name
+        - kbs
+      type: object
+    MsrcRevision:
+      additionalProperties: true
+      properties:
+        date:
+          description: The revision date as published, with or without a trailing Z.
+          type: string
+        description:
+          description: What changed. May hold HTML; do not render it unsanitized.
+          type: string
+        number:
+          description: The revision number, such as 1.0.
+          type: string
+      type: object
+    MsrcScoreSet:
+      additionalProperties: true
+      properties:
+        baseScore:
+          description: CVSS base score as published, such as "9.8".
+          type: string
+        temporalScore:
+          description: CVSS temporal score as published.
+          type: string
+        vector:
+          description: CVSS vector string.
+          type: string
+      type: object
+    MsrcVulnerability:
+      additionalProperties: true
+      properties:
+        acknowledgments:
+          description: Who reported the vulnerability.
+          items:
+            $ref: "#/components/schemas/MsrcAcknowledgment"
+          type:
+            - array
+            - "null"
+        cna:
+          description: The CVE Numbering Authority that assigned the ID.
+          type: string
+        cveId:
+          description: The CVE ID, such as CVE-2024-38063.
+          type: string
+        description:
+          description: Description as published. May hold HTML; do not render it unsanitized.
+          type: string
+        exploitStatus:
+          description: Exploitability as published, a semicolon-separated list such as Publicly Disclosed:No;Exploited:No.
+          type: string
+        faqs:
+          description: Frequently asked questions as published. May hold HTML; do not render it unsanitized.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        mitigation:
+          description: Mitigations as published. May hold HTML; do not render it unsanitized.
+          type: string
+        products:
+          description: Affected products, each with its fixing KBs.
+          items:
+            $ref: "#/components/schemas/MsrcProduct"
+          type:
+            - array
+            - "null"
+        revisions:
+          description: The record's revision history.
+          items:
+            $ref: "#/components/schemas/MsrcRevision"
+          type:
+            - array
+            - "null"
+        tag:
+          description: The affected component, such as Windows TCP/IP.
+          type: string
+        title:
+          description: The vulnerability's title.
+          type: string
+        url:
+          description: The vulnerability's page in the Security Update Guide.
+          type: string
+        workaround:
+          description: Workarounds as published. May hold HTML; do not render it unsanitized.
+          type: string
+      required:
+        - cveId
+        - faqs
+        - products
+        - acknowledgments
+        - revisions
       type: object
     NvdCpe:
       additionalProperties: true
@@ -1847,6 +2027,104 @@ paths:
       summary: Get a CVE
       tags:
         - cve
+  /v1/msrc/kbs/{kbId}/supersedence:
+    get:
+      description: Returns every KB that supersedes kbId, directly or through others. A KB with no supersedence entry, such as a current update, answers 404.
+      operationId: getKbSupersedence
+      parameters:
+        - description: The KB number, 5 to 8 digits, without a KB prefix.
+          in: path
+          name: kbId
+          required: true
+          schema:
+            description: The KB number, 5 to 8 digits, without a KB prefix.
+            examples:
+              - "4503327"
+            pattern: ^\d{5,8}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KbSupersedence"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Get the updates that supersede a KB
+      tags:
+        - msrc
+  /v1/msrc/vulnerabilities/{cveId}:
+    get:
+      description: "Returns Microsoft's record of a CVE from the Security Update Guide, through windows-vuln-feed: its products, each with the KBs that fix it, and its revisions. Values are as published; text fields may hold HTML."
+      operationId: getMsrcVulnerability
+      parameters:
+        - description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+          in: path
+          name: cveId
+          required: true
+          schema:
+            description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+            examples:
+              - CVE-2024-38063
+            pattern: ^CVE-\d{4}-\d{4,}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsrcVulnerability"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Get a Microsoft vulnerability
+      tags:
+        - msrc
   /v1/sources:
     get:
       description: Returns the status of every configured source, feed and release. States are derived when read; data is refreshed only by running ingest.

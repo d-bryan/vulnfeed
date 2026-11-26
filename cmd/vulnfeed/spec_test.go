@@ -183,6 +183,33 @@ func TestSpecIgnoresCpeConfig(t *testing.T) {
 	}
 }
 
+// Spec msrc-source, "Disabled MSRC source looks empty": scenario "Contract
+// unchanged" (TEST-014). The sources.msrc settings change neither spec
+// file, and both carry the MSRC operations.
+func TestSpecIgnoresMsrcConfig(t *testing.T) {
+	plain := t.TempDir()
+	if code, _, stderr := runCLI(t, "spec", "--out", plain); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	t.Setenv("VULNFEED_SOURCES_MSRC_ENABLED", "false")
+	t.Setenv("VULNFEED_SOURCES_MSRC_REF", "eaf98924d2a791efbf172a16fdf88bf20919e413")
+	configured := t.TempDir()
+	if code, _, stderr := runCLI(t, "spec", "--out", configured); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	for _, f := range specFiles {
+		got := readFile(t, filepath.Join(configured, f))
+		if !bytes.Equal(readFile(t, filepath.Join(plain, f)), got) {
+			t.Errorf("%s differs when the MSRC source is disabled", f)
+		}
+		for _, op := range []string{"getMsrcVulnerability", "getKbSupersedence"} {
+			if !bytes.Contains(got, []byte(op)) {
+				t.Errorf("%s has no %s operation", f, op)
+			}
+		}
+	}
+}
+
 // Spec api-contract, "Served spec equals the committed spec".
 func TestServedSpecEqualsWritten(t *testing.T) {
 	out := t.TempDir()
