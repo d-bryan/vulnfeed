@@ -10,12 +10,16 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 1. Base and dependency
 
-- [ ] 1.1 Rebase `add-msrc-module` on `master` once `add-cpe-module` has merged (owner merge order). Verify:
+- [x] 1.1 Rebase `add-msrc-module` on `master` once `add-cpe-module` has merged (owner merge order). Verify:
   - `git log` shows `add-cpe-module`'s commits under this branch;
   - `make check` passes before any code of this change.
-- [ ] 1.2 Rebase-time follow-ups, each verified by `go test ./...`:
-  - If `add-cpe-module` moved `isUndefinedTable`/`isUnreachable` to a shared package, use that package and skip task 3.1's move (design D9). As planned, `add-cpe-module` copies them into `internal/source/cpe` instead (its design: code like `cve`'s is copied, not shared), so task 3.1 also covers that copy.
-  - Add commented `sources.msrc` example lines (`enabled`, `ref`, `stale_after`) to `deploy/config.yaml`, which `add-cpe-module` D13 created (Q-009). Change nothing in `compose.yaml`.
+
+  Done 2026-11-26, before apply: rebased onto `master` 8dad650 without conflicts. `make check` passed: lint, unit tests, hooks-test 77/77, no `api/` diff. The planning commits were fast-forwarded to `master`. Design "Rebase review" records the re-check of O1 to O8.
+- [ ] 1.2 Add a commented `#  msrc:` block to `deploy/config.yaml` after the `cpe` block, in that block's form (design D12): `enabled: true`, `ref: main` (commented: a branch, tag or commit SHA; a SHA pins the data), `stale_after: 168h` (commented: unset means the global stale_after). Change nothing in `compose.yaml`. Verify:
+  - every added line is a comment, so the file still changes no setting;
+  - `make check` passes.
+
+  The helper question this task used to carry is settled: `add-cpe-module` copied the helpers, and task 3.1 removes both copies (design D9).
 - [ ] 1.3 Test first: `TestUpstreamVersion` in `internal/source/msrc` asserts that the build-info version equals the `github.com/vulsio/windows-vuln-feed` requirement in `go.mod`, and `unknown` without build info. Add the dependency at `v0.0.0-20261125090156-eaf98924d2a7` (`go get`, then `go mod tidy`). Verify:
   - the test passes;
   - `go list -m github.com/vulsio/windows-vuln-feed` prints that version;
@@ -33,13 +37,13 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 3. Shared error helpers and the ingest version hook (spec `source-status`, design D7, D9)
 
-- [ ] 3.1 Move `isUndefinedTable` and `isUnreachable` to `internal/db` as `IsUndefinedTable` and `IsUnreachable`, with their unit cases moved to `internal/db` (`TestIsUnreachable`: network error, 57P01, 08006, unexpected EOF and bad connection give true; a syntax error does not). `cve` calls them, and so does `cpe`: delete the copies `add-cpe-module` made in `internal/source/cpe`, so one implementation remains. Verify `go test ./internal/db/... ./internal/source/cve/... ./internal/source/cpe/...`, and the `cve` and `cpe` integration tests, pass unchanged.
+- [ ] 3.1 Move `isUndefinedTable` and `isUnreachable` to `internal/db` as `IsUndefinedTable` and `IsUnreachable`, with their unit cases moved to `internal/db` (`TestIsUnreachable`: network error, 57P01, 08006, unexpected EOF and bad connection give true; a syntax error does not). `cve` and `cpe` call them. Delete both copies, `internal/source/cve/store.go:234-262` and `internal/source/cpe/store.go:162-190`, so one implementation remains. Move `cpe`'s `isUndefinedTable` case from `store_test.go` into `internal/db`, and switch the call in `cpe`'s `rows_integration_test.go` to `db.IsUndefinedTable`. Leave each module's `ErrUnavailable`/`readError` in place (design D8, D9). Verify `go test ./internal/db/... ./internal/source/cve/... ./internal/source/cpe/...`, and the `cve` and `cpe` integration tests, pass unchanged.
 - [ ] 3.2 Tests first, for the `source-status` scenarios "Library version", "Data revision" and "Revision on failure":
   - `TestRunRecordsLoadedVersion` (integration, `internal/ingest`): a fake implementing `LoadedVersioner` records its loaded version on success, and keeps the earlier version on a later failure;
   - `TestRunWithoutLoadedVersioner`: `ingesttest.Fake` still records `UpstreamVersion()` on success and failure;
   - `TestRecordFailureKeepsVersion` (`internal/status`): an empty version keeps the stored one, and a non-empty version overwrites it.
 
-  Add `LoadedVersioner` to `internal/ingest/source.go`, use it in `Run`, and change `RecordFailure`'s upsert. Verify the tests pass and the existing `cve` ingest tests are unchanged.
+  Add `LoadedVersioner` to `internal/ingest/source.go`, use it in `Run`, and change `RecordFailure`'s upsert. Verify the tests pass and the existing `cve` and `cpe` ingest tests are unchanged.
 
 ## 4. The source, fetch and decode (spec `msrc-source` "MSRC item", "MSRC data comes from one commit of the configured ref", "MSRC input is checked before it is stored"; design D1 to D3)
 

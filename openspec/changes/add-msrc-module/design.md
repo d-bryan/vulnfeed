@@ -4,7 +4,7 @@
 
 See `proposal.md` (Why, What Changes) for motivation and scope, and `specs/` for the required behaviour. This section covers only the state that shapes the approach.
 
-- **Upstream, windows-vuln-feed (MIT).** Read with `gh api` at `eaf98924d2a791efbf172a16fdf88bf20919e413` (2026-11-25):
+- **Upstream, windows-vuln-feed (MIT).** Read with `gh api` at `eaf98924d2a791efbf172a16fdf88bf20919e413` (2026-11-25). Re-checked on 2026-11-26: that commit is still upstream's HEAD, both `model` files are unchanged since `d496fd7d1c19`, and proxy.golang.org still answers 200 for the pinned version's `.info`.
   - **Types:** `pkg/vulnerability/model/types.go` defines `Vulnerability`, `Product`, `ScoreSet`, `KB`, `Acknowledgment` and `Revision`. `pkg/supercedence/model/types.go` defines `Supercedence` and `Supersededby`. Neither file has changed since `d496fd7d1c19` (2023-01-12), and neither imports anything but `fmt`. There is no top-level `model` package, despite 06-ARCHITECTURE.md:31.
   - **Writer:** `pkg/cmd/root.go:64,79` writes each file as one gzipped JSON array, sorted by CVE ID and by KB ID (`root.go:50`, `:75-77`).
   - **Supersedence entries:** the build keeps only `KBID` and `Supersededby.KBIDs` (`pkg/supercedence/builder/builder.go:49-55`). Successors are the transitive closure (`builder.go:66-70`). An entry exists only when it has successors.
@@ -22,9 +22,11 @@ See `proposal.md` (Why, What Changes) for motivation and scope, and `specs/` for
   - `ingest.Source` (`internal/ingest/source.go`). `ingest.Run` (`internal/ingest/run.go`) reads `src.UpstreamVersion()` once, before the loads, and passes it to `status.RecordSuccess` and `status.RecordFailure`. Both overwrite `upstream_version` (`internal/status/store.go:30-59`).
   - `cmd/vulnfeed/modules.go`: `newSources`, `moduleDeps`, `modules`.
   - `serve`'s pools connect lazily: `pgxpool.NewWithConfig` returns no connection error, and `MinConns` defaults to 0 (pgx v5.13.0).
-  - The CVE module's error helpers `isUndefinedTable` and `isUnreachable` are unexported in `internal/source/cve/store.go:227-258`.
+  - The error helpers `isUndefinedTable` and `isUnreachable` are unexported, in two identical copies: `internal/source/cve/store.go:234-262` and `internal/source/cpe/store.go:162-190` (bodies compared at the rebase).
+  - Each module also keeps its own `ErrUnavailable`, `unavailable()` and `readError()` (`internal/source/cve/api.go:123`, `internal/source/cpe/api.go:137`). They differ only in the source name in their messages, and `add-cpe-module` copies them rather than sharing them.
+  - `ingest.http_proxy` is `config.Ingest.HTTPProxy` (`internal/config/config.go`).
   - depguard already has a `source-msrc` rule (`.golangci.yml`).
-- **Compose (Q-009):** `add-cpe-module` design D13 commits `deploy/config.yaml`, with every setting commented out. Compose mounts `${VULNFEED_CONFIG_FILE:-./config.yaml}` read-only into both services and passes `--config`. This change depends on that and adds no environment pass-through.
+- **Compose (Q-009):** `deploy/config.yaml` (`add-cpe-module` design D13, on `master`) has every setting commented out, with one block per source (`#  cve:`, `#  cpe:`). Compose mounts `${VULNFEED_CONFIG_FILE:-./config.yaml}` read-only into both services and passes `--config`. This change depends on that and adds no environment pass-through.
 
 ## Goals / Non-Goals
 
@@ -47,17 +49,32 @@ See `proposal.md` (Why, What Changes) for motivation and scope, and `specs/` for
 | ID | Question | Options | Chosen |
 |---|---|---|---|
 | O1 | Which commit the data comes from | (a) code pinned in `go.mod`; data at `sources.msrc.ref` (default `main`), resolved once per run to a SHA and recorded; a SHA in `ref` is the rollback. (b) Data commit compiled in and bumped weekly. (c) Always `main`, no setting | **(a).** The owner signs off ADR-007's windows-vuln-feed pin read as a code pin, and CON-003 is reworded (doc updates, D16). Whether ADR-007 as a whole becomes Accepted, OVAL release scope included, is not decided here |
-| O2 | Paging for MSRC | None; or a list endpoint plus a new FR | **None.** The doc updates drop "MSRC paginates in SQL" (06:117) and "SQL keyset pagination" (08, phase 3) |
-| O3 | `KbSupersedence` shape | (a) 04:48, with fields that are never filled; (b) `kbId` plus `supersededBy.kbIds` | **(b).** The other fields can be added later as an additive change |
+| O2 | Paging for MSRC | None; or a list endpoint plus a new FR | **None.** The doc updates drop "MSRC paginates in SQL" (06:137) and "SQL keyset pagination" (08, phase 3) |
+| O3 | `KbSupersedence` shape | (a) 04:49, with fields that are never filled; (b) `kbId` plus `supersededBy.kbIds` | **(b).** The other fields can be added later as an additive change |
 | O4 | A KB with no supersedence entry | (a) 404; (b) 200 with empty `kbIds` when the vulnerability file names the KB | **(a).** The 404 detail says no supersedence is recorded |
 | O5 | Path parameter formats | `cveId` CVE-only or also `ADV`/`CAN`; `kbId` digits only or with a `KB` prefix | **As recommended:** `cveId` `^CVE-\d{4}-\d{4,}$`; `kbId` 5 to 8 digits |
 | O6 | `upstreamVersion` for `msrc` | (a) the module pseudo-version; (b) the data SHA, through an optional `internal/ingest` hook | **(b).** The hook is additive: `cve` and the fake source need no behaviour change (D7) |
 | O7 | Storage layout | One row per record holding the upstream JSON, plus a supersedence table with a `text[]` of successors; or normalized tables | **One row per record** (D4) |
 | O8 | Skip a reload when the resolved SHA equals the loaded one | Yes; no | **Yes** (D6) |
 
-Correction from the owner on the same day: `info.version` stays `0.1.0` until the v0.1.0 tag (`add-service-foundation` design D6), whatever `add-cpe-module` does.
+Correction from the owner on the same day: `info.version` stays `0.1.0` until the v0.1.0 tag (`add-service-foundation` design D6), whatever `add-cpe-module` does. `add-cpe-module` kept it at `0.1.0`.
 
 No other decision came up while writing this design. D1 to D15 below follow from the owner decisions, from 04 and 06, or from the CVE module's conventions.
+
+### Rebase review (2026-11-26)
+
+After `add-cpe-module` and `sync-docs-add-cpe-module` merged, this change was rebased onto `master` 8dad650. `make check` passes. O1 to O8 were checked again against `master` and upstream:
+
+| ID | Still holds? | Evidence |
+|---|---|---|
+| O1 | Yes | Upstream still publishes daily to `main`; the pin `eaf98924d2a7` is HEAD and served by the proxy; ADR-007 is still Proposed, so the sign-off remains a doc note |
+| O2 | Yes | ADR-005:42 and 06:137 still say "MSRC paginates in SQL"; the cpe docs follow-up did not touch them |
+| O3, O4 | Yes | `model` and `builder.go` unchanged; 04:49 still lists the never-filled fields |
+| O5 | Yes | No `cpe` change touches CVE or KB ID formats |
+| O6 | Yes | `ingest.Run` still reads `UpstreamVersion()` once (`run.go:84`), and `RecordFailure` still overwrites `upstream_version`; `cpe` added no version hook |
+| O7, O8 | Yes | `cpe` added no shared storage or reload pattern that applies to two single-key lookups |
+
+No decision changed and no new one came up. The rebase settled one conditional: `add-cpe-module` copied the two PostgreSQL helpers instead of sharing them, so D9 removes both copies. The rest was wording: rebase steps now done, and doc line numbers shifted by the cpe docs follow-up.
 
 ### D1. Module layout and roles
 
@@ -203,14 +220,18 @@ CREATE TABLE msrc.load_meta        (singleton bool PRIMARY KEY DEFAULT true CHEC
   | Any other error | 500, the cause logged but not returned |
 
   A stored `record` that fails to decode is a 500 and is logged.
+- **Error mapping:** `msrc` keeps its own `ErrUnavailable` ("the MSRC database is unavailable"), `unavailable()` and `readError()`, worded for MSRC. This follows `cve` and `cpe`, whose copies differ only in the source name (Context).
 - **404 details:** "no MSRC vulnerability recorded for CVE-…", and "no supersedence recorded for KB …" (O4).
 - **Switch:** read once at `serve` start, as `cve` reads its switches.
 
 ### D9. Shared PostgreSQL error helpers
 
-- `isUndefinedTable` and `isUnreachable` move from `internal/source/cve/store.go` to `internal/db`, as `db.IsUndefinedTable` and `db.IsUnreachable`, and `cve` calls them. Copying them into `msrc` would leave two copies to keep in step.
-- If `add-cpe-module`, which merges first, has already moved them, this change uses its version at rebase (task 1.2).
-- The move is behaviour-neutral: `cve`'s existing tests cover it.
+- `isUndefinedTable` and `isUnreachable` move to `internal/db` as `db.IsUndefinedTable` and `db.IsUnreachable`. `cve`, `cpe` and `msrc` call them. A copy in `msrc` would make three copies to keep in step.
+- `add-cpe-module` copied them unchanged into `internal/source/cpe/store.go` (Context), so both copies are deleted:
+  - `cpe`'s unit case in `store_test.go` moves to `internal/db`;
+  - the call in `cpe`'s `rows_integration_test.go` switches to `db.IsUndefinedTable`.
+- The move is behaviour-neutral. The existing `cve` and `cpe` tests, unit and integration, cover it.
+- Only these two helpers move. The source-named `ErrUnavailable`/`readError` stay per module (D8).
 
 ### D10. DTOs and mapping (ADR-003, BR-001)
 
@@ -249,7 +270,7 @@ CREATE TABLE msrc.load_meta        (singleton bool PRIMARY KEY DEFAULT true CHEC
   - `StaleAfter time.Duration`, unset by default.
 - `Ref` is checked against `^[A-Za-z0-9._/-]{1,100}$`, must not start with `-` or `/`, and must not contain `..`. That accepts branch names, tags and SHAs, and rejects anything that could change the URL (spec service-config).
 - Environment variables bind as for `sources.cve`.
-- `deploy/config.yaml` from `add-cpe-module` gets commented `sources.msrc` example lines at rebase (task 1.2).
+- `deploy/config.yaml` gets a commented `#  msrc:` block after `cpe`'s, in the same form: `enabled: true`, `ref: main` (with a comment that a SHA pins the data), and `stale_after: 168h` with the "unset: the global stale_after" comment (task 1.2).
 
 ### D13. Wiring in `cmd/vulnfeed`
 
@@ -293,7 +314,7 @@ These are for `sync-docs-add-msrc-module`; no `docs/` edit happens here.
 - **06-ARCHITECTURE.md:**
   - Components row `internal/source/msrc`: the packages, own tables and migrations run by ingest.
   - API notes for the MSRC operations.
-  - Remove "MSRC paginates in SQL" (:117, O2).
+  - Remove "MSRC paginates in SQL" (:137, O2).
   - Config block: `enabled`, `ref: main`, `stale_after`.
   - Trust boundary 1: "windows-vuln-feed is pinned by commit" becomes "code pinned by commit; the data commit is recorded with each load".
   - Wiring: `newSources` order, and the `MSRC` field.
@@ -354,7 +375,7 @@ No conflict, so no superseding ADR is needed.
 - **Deploy:** nothing to migrate. Schema `msrc` exists (`db.Prepare`), and the first `ingest msrc` creates the tables (D5).
 - **Rollback of data:** set `sources.msrc.ref` to an earlier SHA and re-ingest.
 - **Rollback of code:** revert the change. The `msrc` tables stay and are inert, and the status row stays (spec source-status, "Status history is never erased").
-- **Merge:** rebase on `add-cpe-module`, then regenerate `api/` with `spec`. `info.version` stays `0.1.0`.
+- **Merge:** rebased on `add-cpe-module` (2026-11-26). Regenerate `api/` with `spec` in task 7.3. `info.version` stays `0.1.0`.
 
 ## Open Questions
 
