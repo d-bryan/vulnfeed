@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -359,5 +360,52 @@ func TestRunRecoversPanic(t *testing.T) {
 			strings.Contains(l["error"].(string), "load panicked") && strings.Contains(stack, "ingesttest")
 	}) {
 		t.Errorf("no ERROR line naming b, the panic and its stack: %v", e.logLines(t))
+	}
+}
+
+// execAs runs one statement through dsn, for test hooks.
+func execAs(ctx context.Context, dsn, sql string) error {
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	_, err = conn.Exec(ctx, sql)
+	return err
+}
+
+// Spec ingest-runs, "An unrecorded outcome fails the item": scenario "An
+// outcome cannot be recorded" (CR-005; design D4). b loads, but a check
+// constraint added by its hook refuses b's status row. The connection is
+// still usable, so b counts as failed and c still loads and is recorded.
+func TestRunUnrecordedOutcomeContinues(t *testing.T) {
+	e := setup(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a", "b", "c"))
+	f.AfterLoad("b", func(ctx context.Context, sourceDSN string) error {
+		return execAs(ctx, sourceDSN, `ALTER TABLE `+db.StatusTable+` ADD CONSTRAINT refuse_b CHECK (feed <> 'b')`)
+	})
+	items, err := ingest.Select(f, ingest.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ingest.Run(context.Background(), f, items, e.opts())
+	if err != nil || res != (ingest.Result{Succeeded: 2, Failed: 1}) {
+		t.Fatalf("Run = %+v, %v; want 2 succeeded, 1 failed and no error", res, err)
+	}
+	if got := f.Loaded(); !slices.Equal(got, []string{"a", "b", "c"}) {
+		t.Errorf("loaded %v, want [a b c]", got)
+	}
+	recs := e.records(t)
+	if _, ok := recs["b"]; ok {
+		t.Errorf("b has a record: %+v", recs["b"])
+	}
+	if c := recs["c"]; c.LastSuccessAt.IsZero() {
+		t.Errorf("record c = %+v, want a success", c)
+	}
+	if !slices.ContainsFunc(e.logLines(t), func(l map[string]any) bool {
+		msg, _ := l["error"].(string)
+		return l["level"] == "ERROR" && l["source"] == "fake" && l["item"] == "b" && strings.Contains(msg, "refuse_b")
+	}) {
+		t.Errorf("no ERROR line naming b and the write error: %v", e.logLines(t))
 	}
 }

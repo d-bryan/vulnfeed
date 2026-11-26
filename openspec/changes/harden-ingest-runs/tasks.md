@@ -39,7 +39,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 
   Verify that they fail first.
 - [x] 4.2 Add `Result.Stopped` (summed by `Add`) in `internal/ingest/run.go`, and count it in `ingestOutcome` and `partialError` (`cmd/vulnfeed/errors.go`). Verify with `TestExitCodes`.
-- [ ] 4.3 Add `TestRunUnrecordedOutcomeContinues` to `internal/ingest/run_integration_test.go` for "An outcome cannot be recorded":
+- [x] 4.3 Add `TestRunUnrecordedOutcomeContinues` to `internal/ingest/run_integration_test.go` for "An outcome cannot be recorded":
   - the `AfterLoad` hook on `b` adds `CHECK (feed <> 'b')` to `meta.source_status`;
   - the result is `{Succeeded: 2, Failed: 1}` with no error;
   - `c` is recorded;
