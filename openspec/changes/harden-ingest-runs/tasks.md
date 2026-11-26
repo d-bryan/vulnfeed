@@ -79,7 +79,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 
 ## 6. CR-023: no database location in `lastError` (D6, O1)
 
-- [ ] 6.1 Add `TestRedactForRecord` to `internal/ingest/redact_test.go` for "Connection string in a failure" and "Connection error in a failure":
+- [x] 6.1 Add `TestRedactForRecord` to `internal/ingest/redact_test.go` for "Connection string in a failure" and "Connection error in a failure":
   - real errors from `pgx.Connect` to `127.0.0.1:1` and to `db.invalid`;
   - a keyword DSN;
   - a URL DSN with `?search_path=cve`;
