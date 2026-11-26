@@ -63,13 +63,13 @@ No accepted ADR is touched. Every change is in tests, hooks, the Makefile, CI an
 
 ### Owner decisions
 
-The proposal expected none. Two came up while checking the code; both are PENDING, and this design is written with the recommended default for each:
+The proposal expected none. Two came up while checking the code. The owner decided both on 2026-11-26, both as recommended:
 
-- **O1. What `make check` validates with OpenSpec.** PENDING. Recommended: (B).
+- **O1. What `make check` validates with OpenSpec.** Decided: (B). `make check` uses the hook's rule, CI keeps `--all --strict`, and `CLAUDE.md` is reworded to match.
   - (A) `openspec validate --all --strict`, as the proposal says and CI runs. Today it exits 1, because the 8 proposal-only hardening changes have no deltas. Every sibling's apply ends with `make check`, so `make check` would stay red until the last of those changes is planned.
   - (B) Do what the `openspec-validate` hook already does (`.claude/hooks/openspec-validate.sh`): `openspec validate --specs --strict`, plus `openspec validate <name> --type change --strict` for each active change whose `openspec status` reports `isPlanningComplete`. It is green today. `make check` then differs from CI only on half-planned changes, and the reworded `CLAUDE.md` line says so. CI keeps `--all --strict`, which is right at push time (phase 4), when nothing is half-planned.
   - (C) Leave OpenSpec out of `make check`. That does not deliver the CR-042 recommendation.
-- **O2. How `TestListsBuildOnce` proves the requests overlap.** PENDING. Recommended: (B).
+- **O2. How `TestListsBuildOnce` proves the requests overlap.** Decided: (B), `testing/synctest`.
   - (A) The proposal's "entered" counter. Each goroutine increments it before calling `Get`, and the test waits for 10 before releasing the build. A goroutine can still be between the increment and `singleflight.Group.Do` when the build is released. It then finds the cached value, and the test passes without proving sharing: the vacuous pass CR-049 names.
   - (B) `testing/synctest`, in the standard library since Go 1.25 (`go doc testing/synctest` on the pinned 1.27.4). Start the 10 goroutines inside `synctest.Test`, then call `synctest.Wait()`. It returns only when every goroutine is durably blocked: one in the build's `<-release` (a channel made in the bubble) and nine in singleflight's `c.wg.Wait()`. That counts as durable because the `Add` ran in the bubble (`golang.org/x/sync` v0.25.0 `singleflight.go:99,109`). Then assert one build has started, release it, and assert `n == 1`. No sleep, no dependency, and the overlap is guaranteed.
 
@@ -189,7 +189,7 @@ The new tests:
 
 - **Makefile:**
   - a `tidy` target runs `go mod tidy -diff`;
-  - an `openspec` target, written for O1 (B): if `openspec` is on `PATH`, it validates the specs and each planning-complete change, otherwise it prints `skip openspec validate: openspec CLI missing`;
+  - an `openspec` target, as decided in O1: if `openspec` is on `PATH`, it validates the specs and each planning-complete change, otherwise it prints `skip openspec validate: openspec CLI missing`;
   - `check: lint test hooks-test spec tidy openspec`;
   - the header comment ("CI … runs the same commands") is reworded.
 - **CI's lint job** adds `go mod tidy -diff` and `go mod verify` after golangci-lint. No new action is introduced, so nothing new needs pinning.
@@ -232,7 +232,7 @@ The proposal's `go mod tidy -diff` is read as the root module's check. Running i
   - `guard-empty-loads` changes OVAL's empty-load check (CR-013 package floor) and may reword "no definitions loaded for …", which D6's CLI test asserts. Assert the family and release, and rebase the substring on whichever lands first.
   - `guard-empty-loads` also edits the go-cve bump checklist in `CLAUDE.md`, beside D8's edit.
   - `bound-serve-database-access` reworks the lazy openers. D6's recovery tests guard that rework, and its apply should run them.
-- [`synctest` bubble rules (O2 B)] A bubble forbids goroutines started outside it and real network I/O. `cache.Lists` with a discard logger and in-memory stamps uses neither. → If a future `Lists` change brings in I/O, this test says so at once instead of passing vacuously.
+- [`synctest` bubble rules (O2)] A bubble forbids goroutines started outside it and real network I/O. `cache.Lists` with a discard logger and in-memory stamps uses neither. → If a future `Lists` change brings in I/O, this test says so at once instead of passing vacuously.
 - [Walker fix surfaces fields] If an upstream type today embeds an unexported struct, the coverage tests start failing. The review calls the gap latent, because upstream embeds exported types only. → Map or omit any surfaced field, with a reason, in the same task.
 - [`go list` inside tests] `linkcheck` and oval's port tests run the `go` command. This already holds in CI and locally, as oval does today. → When the module isn't downloaded, the test fails with "run go mod download" instead of passing.
 - [OpenSpec version drift] Local 2.2.0 against CI's 2.1.1. → Recorded here; `review-security-pass`/phase 4 can align them. Pinning the local CLI is out of scope.
@@ -260,4 +260,4 @@ Not applicable: tests and tooling only, nothing deployed. Revert by reverting th
   - Q-001 (one global `stale_after` with per-source overrides, `add-ingest-framework` D5) is what D3's tests pin;
   - Q-002 (exit 3 when some items load and others fail or are busy, `add-ingest-framework` D2) is what D2's test asserts.
 - No new question.
-- O1 and O2 above are owner decisions, not open questions. Planning is paused on them.
+- O1 and O2 above were owner decisions, decided 2026-11-26.
