@@ -79,7 +79,7 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 	if err != nil {
 		return Result{Stopped: 1}, err
 	}
-	conn, err := pgx.Connect(ctx, o.IngestDSN)
+	conn, err := connectLock(ctx, o.IngestDSN)
 	if err != nil {
 		return Result{Stopped: 1}, fmt.Errorf("connect to %s: %w", db.Describe(o.IngestDSN), err)
 	}
@@ -156,6 +156,24 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		res.Succeeded++
 	}
 	return res, nil
+}
+
+// connectLock opens the connection that holds the source's lock and writes
+// its outcomes. It turns idle_session_timeout off for that session, so a
+// database or role setting cannot end it, and release the lock, while an
+// item loads and the connection sits idle (spec ingest-runs, "The hold
+// outlasts an idle session"; design D5). The setting is user-settable, and
+// 0 disables it.
+func connectLock(ctx context.Context, ingestDSN string) (*pgx.Conn, error) {
+	cfg, err := pgx.ParseConfig(ingestDSN)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.RuntimeParams == nil {
+		cfg.RuntimeParams = map[string]string{}
+	}
+	cfg.RuntimeParams["idle_session_timeout"] = "0"
+	return pgx.ConnectConfig(ctx, cfg)
 }
 
 // runStopped returns the error that stops a run after a failed status write

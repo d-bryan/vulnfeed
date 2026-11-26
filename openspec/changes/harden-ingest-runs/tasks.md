@@ -55,7 +55,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
   - the first run records `a`.
 
   Verify that it fails first.
-- [ ] 4.7 Build the lock connection with `pgx.ParseConfig`, `RuntimeParams["idle_session_timeout"] = "0"` and `pgx.ConnectConfig` (`run.go`). Verify with `TestLockSurvivesIdleSessionTimeout` and the existing lock tests.
+- [x] 4.7 Build the lock connection with `pgx.ParseConfig`, `RuntimeParams["idle_session_timeout"] = "0"` and `pgx.ConnectConfig` (`run.go`). Verify with `TestLockSurvivesIdleSessionTimeout` and the existing lock tests.
 - [ ] 4.8 Add `TestIngestAllSourceStopsOthersRun` and `TestIngestStoppedSourceExit1` to `cmd/vulnfeed/ingest_integration_test.go` for "A source whose run stops does not stop the others" and "Only a stopped source":
   - source `s` loads `a`, then its session is terminated through `AfterLoad`;
   - source `t` still loads;
