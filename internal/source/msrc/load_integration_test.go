@@ -15,6 +15,7 @@ import (
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
+	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc/msrctest"
 )
@@ -32,6 +33,7 @@ const (
 
 // loadEnv is a prepared database plus a fake upstream with commit A on main.
 type loadEnv struct {
+	pg       *dbtest.Postgres
 	ingest   string
 	serve    string
 	upstream *msrctest.Upstream
@@ -46,7 +48,7 @@ func newLoadEnv(t *testing.T) *loadEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &loadEnv{ingest: in, serve: pg.ServeDSN, upstream: up}
+	return &loadEnv{pg: pg, ingest: in, serve: pg.ServeDSN, upstream: up}
 }
 
 // source returns an msrc source reading from the fake upstream.

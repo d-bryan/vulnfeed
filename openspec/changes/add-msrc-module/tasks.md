@@ -110,13 +110,15 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `TestMsrcErrors`: unreachable gives 503 naming no host, role or password; other errors give 500 with the cause hidden.
 
   Add `store.go` and `api.go`; `moduleDeps` gains `MSRC`, `modules` registers `msrc`, and `newServeHandler` builds and closes the store. Verify the tests pass.
-- [ ] 7.2 Tests first (integration):
+- [x] 7.2 Tests first (integration):
   - `TestServeMsrcReadsReadOnly` (TEST-004, MSRC case): 200 from loaded rows, with no table or row change;
   - `TestServeMsrcNeverLoaded`: a prepared database with no `msrc` tables answers 404 for both operations, `serve` creates no table, and `/v1/sources` shows `never-loaded`;
   - `TestServeMsrcDisabledWithOldRows` (TEST-014, MSRC case);
   - `TestStoreMsrcUnavailableAfterOutage`: stopping PostgreSQL after a read gives 503.
 
   Verify the tests pass.
+
+  Also added `TestStoreMsrcRecoversAfterOutage` for the spec scenario "Database back". A TCP forwarder in front of PostgreSQL is cut and then restored on the same port, and the same store answers again. A restarted test container would come back on another port.
 - [ ] 7.3 Regenerate the contract: `go run ./cmd/vulnfeed spec`. Test `TestSpecIgnoresMsrcConfig`: with `sources.msrc.enabled` false, both files are byte-identical (TEST-014). Verify:
   - `api/` diff against `master` holds only the two operations, the eight new schemas, and task 3.2's `upstreamVersion` description;
   - `info.version` is still `0.1.0`;
