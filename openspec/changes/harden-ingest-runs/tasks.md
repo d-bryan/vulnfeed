@@ -102,7 +102,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 ## 8. Final checks
 
 - [x] 8.1 Run `go tool -modfile=tools/go.mod golangci-lint run` and `go test ./...`. Verify that both pass.
-- [ ] 8.2 Run `make check`, which covers lint, tests, hooks-test and spec. Verify that `go run ./cmd/vulnfeed spec` leaves `api/` with no diff; this change has no OpenAPI change.
+- [x] 8.2 Run `make check`, which covers lint, tests, hooks-test and spec. Verify that `go run ./cmd/vulnfeed spec` leaves `api/` with no diff; this change has no OpenAPI change.
 - [ ] 8.3 Run `make test-integration`. Verify that it passes within its 15-minute budget.
 - [ ] 8.4 Run `openspec validate harden-ingest-runs --strict`. Verify that it passes. `--all` fails on sibling changes that have only a proposal, so run `openspec validate --all --strict` at archive time once they are planned.
 
