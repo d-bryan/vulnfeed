@@ -21,7 +21,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
     - mount in order, a failed mount as a usage error naming the module, closing in reverse, then the pool.
 
   Verify that `grep -n 'CVE, CPE, OVAL, MSRC, Logger\|each later module adds a field\|closes the four stores' docs/architecture/06-ARCHITECTURE.md` finds nothing.
-- [ ] 1.3 In the Pagination cache bullet, replace "copied rather than shared, `add-cpe-module` D16" with the shared `internal/cache.Lists` (`cve`: `cpe:`/128; `cpe`: `pair:`/128) and the D16 reversal by `lift-shared-module-code`. Keep the behaviour text. Verify:
+- [x] 1.3 In the Pagination cache bullet, replace "copied rather than shared, `add-cpe-module` D16" with the shared `internal/cache.Lists` (`cve`: `cpe:`/128; `cpe`: `pair:`/128) and the D16 reversal by `lift-shared-module-code`. Keep the behaviour text. Verify:
   - `grep -c 'copied rather than shared' docs/architecture/06-ARCHITECTURE.md` prints 0;
   - the OVAL bullet is unchanged.
 
