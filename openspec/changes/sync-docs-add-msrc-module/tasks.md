@@ -113,7 +113,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
     - next: OVAL with spike S3 (phase 2), then phase 4.
 
   Check: `grep -n "keyset\|Re-pin the previous commit" 08-IMPLEMENTATION-ROADMAP.md` finds nothing; `grep -n "add-msrc-module" 08-IMPLEMENTATION-ROADMAP.md` finds the note.
-- [ ] 4.2 `09-VALIDATION-PLAN.md`:
+- [x] 4.2 `09-VALIDATION-PLAN.md`:
   - **Intro:** add `add-msrc-module`'s runs (2026-11-26).
   - **TEST-004:** MSRC case passes: `TestServeMsrcReadsReadOnly`, `TestServeMsrcNeverLoaded`, `TestMigrateCreatesTables`.
   - **TEST-008:** MSRC passes: `TestGoldenMsrcVulnerability`, `TestGoldenKbSupersedence`, `TestMsrcFieldCoverage`.
