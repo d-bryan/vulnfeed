@@ -18,7 +18,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 
 ## 2. ADRs (design D1, D2, D3)
 
-- [ ] 2.1 `adr/ADR-007-pinned-upstream-and-config-release-scope.md`:
+- [x] 2.1 `adr/ADR-007-pinned-upstream-and-config-release-scope.md`:
   - Status: `Accepted (owner, add-oval-module O5, 2026-11-26)`;
   - the windows-vuln-feed note loses "…the rest of this ADR, which stays Proposed" and keeps the rest.
 
