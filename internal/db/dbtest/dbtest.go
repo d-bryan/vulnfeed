@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -45,11 +46,18 @@ func repoRoot() string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "..")
 }
 
+// startTimeout bounds the container start: image pull, initdb with the role
+// script, and the two 60 s wait strategies, so a stuck start fails the test
+// instead of hanging until the package timeout
+// (fix-integration-test-budget design D4).
+const startTimeout = 3 * time.Minute
+
 // Start runs PostgreSQL with deploy/initdb/10-roles.sh and deploy/sql/roles.sql
 // at the paths compose mounts them at, and stops it when the test ends.
 func Start(t *testing.T) *Postgres {
 	t.Helper()
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
+	defer cancel()
 	root := repoRoot()
 
 	ctr, err := tcpostgres.Run(ctx, Image,
@@ -74,10 +82,13 @@ func Start(t *testing.T) *Postgres {
 			},
 		),
 	)
+	// Before the error check: Run returns the container together with a
+	// wait or inspect error, and with Ryuk disabled nothing else removes it
+	// (fix-integration-test-budget design D4). A nil container is a no-op.
+	testcontainers.CleanupContainer(t, ctr)
 	if err != nil {
 		t.Fatalf("start PostgreSQL: %v", err)
 	}
-	t.Cleanup(func() { _ = ctr.Terminate(context.Background()) })
 
 	host, err := ctr.Host(ctx)
 	if err != nil {

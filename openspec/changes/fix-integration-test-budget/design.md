@@ -98,6 +98,7 @@ None. Every choice above follows the proposal and the pinned library's documente
 - **The 1 GiB value is no longer exercised against the decoder.** → `TestDownloadLimits` still pushes `maxDecompressed + 1` bytes through the same `cappedReader`. The integration test proves the cap-to-rollback path, which is independent of the limit's value. A test asserts that `NewSource` sets the field to the constant, so the production default cannot drift silently.
 - **A future test could forget the option and reintroduce a 1 GiB input.** → `oversizedArray` takes the limit as a parameter, so a caller has to choose one.
 - **A 3-minute startup bound may be tight on a first run that pulls the image over a slow link.** → The image is pinned by digest and cached after the first pull. If CI shows otherwise, raise the bound; it is test-only.
+- **Teardown is stricter than before** (found during apply). `CleanupContainer` fails the test (`require.NoError`) when terminating returns a real error. "Not found" and "already terminating" are tolerated (`testing.go:124-176`, `isCleanupSafe`). The old `_ = ctr.Terminate(...)` ignored every error, which is how leaked containers went unnoticed. → A terminate error now surfaces as a failed test that names the container. If Podman turns out to produce spurious terminate errors, wrap the terminate in our own cleanup that logs instead of failing, keeping the registration before the error check.
 
 ## Migration Plan
 

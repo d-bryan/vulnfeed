@@ -34,7 +34,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest`. L
 
 ## 3. Harness cleanup (design D4)
 
-- [ ] 3.1 In `internal/db/dbtest.Start`:
+- [x] 3.1 In `internal/db/dbtest.Start`:
   - call `testcontainers.CleanupContainer(t, ctr)` right after `tcpostgres.Run` and before the error check, replacing the current `t.Cleanup(… Terminate …)`;
   - run `Run`, `Host` and `MappedPort` under a context with a 3-minute timeout.
 
