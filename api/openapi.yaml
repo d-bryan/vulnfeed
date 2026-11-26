@@ -1406,16 +1406,16 @@ paths:
       description: Returns the CPEs of the enabled-feed titles most similar to title by Jaro similarity, at most limit, by score descending, then title, then uri. Each title's CPEs come together. Not paged.
       operationId: searchCpes
       parameters:
-        - description: The title to match, 1 to 256 characters.
+        - description: The title to match, 1 to 128 characters.
           explode: false
           in: query
           name: title
           required: true
           schema:
-            description: The title to match, 1 to 256 characters.
+            description: The title to match, 1 to 128 characters.
             examples:
               - Go Programming Language
-            maxLength: 256
+            maxLength: 128
             minLength: 1
             type: string
         - description: At most this many matches, 1 to 50. Defaults to 50.

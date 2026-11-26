@@ -107,11 +107,11 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 - [x] 10.1 Tests first with `humatest`, against a fake reader:
   - `listCpeVendorProducts` and `listCpes` → 200 pages; `limit=51` and `limit=0` → 422; a cursor from another operation → 422 at `query.cursor`; an unknown pair → empty page;
-  - `searchCpes` → 200; no `title`, `title=` or 257 characters → 422; `limit=0` and `51` → 422; no `limit` → at most 50;
+  - `searchCpes` → 200; no `title`, `title=` or 129 characters → 422; `limit=0` and `51` → 422; no `limit` → at most 50;
   - reader unavailable → 503 problem+json naming no host, role or password; another read error → 500 with a generic body;
   - every operation has its explicit `OperationID` and the tag `cpe`.
 
-  Add `api.go` (`Register(Reader, *slog.Logger) api.Module`) with `api.IDPageQuery` for the lists, and `minLength:"1"`, `maxLength:"256"`, `required:"true"` and the `limit` bounds for search. Verify the tests pass.
+  Add `api.go` (`Register(Reader, *slog.Logger) api.Module`) with `api.IDPageQuery` for the lists, and `minLength:"1"`, `maxLength:"128"`, `required:"true"` and the `limit` bounds for search. Verify the tests pass.
 - [x] 10.2 Tests first in `cmd/vulnfeed`: `TestSpecIgnoresCpeConfig` (TEST-014): `spec` output is byte-identical with `sources.cpe.vuls=false` and `sources.cpe.jvn=true`. Add `moduleDeps.CPE`, `cpe.Register` in `modules`, and the CPE store in `serve` (built from the snapshot, opened by nothing at startup, closed by `newServeHandler`). Verify `go test ./cmd/vulnfeed/...` passes.
 - [x] 10.3 Regenerate the contract with `make spec`, then inspect `api/openapi-3.0.yaml`: three operations under the tag `cpe`; `CpeVendorProduct`, `CpeEntry`, `CpeMatch`, `CpeSearchResult`, `PageCpeVendorProduct` and `PageCpeEntry` present and unique; `additionalProperties: true` on each; arrays nullable; `info.version` still `0.1.0`. Commit `api/`. Verify `make check` passes (spec diff clean).
 
@@ -140,7 +140,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest` (P
 
 ## 13. Measurement and gates (TEST-019, NFR-003; design D15, O4)
 
-- [ ] 13.1 On `vulnfeed-local`, run one full default `ingest cpe` and record in `openspec/changes/add-cpe-module/measurements.md`: wall time per feed; the `cpe` schema's total size; rows per fetch type; distinct pairs and titles; peak memory of the ingest container; the goroutine count at the end of the `nvd` load (a debug log line or `runtime.NumGoroutine` in a measurement-only build, not committed); peak temporary disk during the `nvd` fetch; `serve` memory with the pair set, the title set and ten pair lists built; first and warm latency of `listCpeVendorProducts`, `listCpes` for `linux`/`linux_kernel`, and `searchCpes` with `limit=50`. Note the date and machine. Verify every gate: peak ingest memory at most 6.3 GiB; warm `searchCpes` at most 1 s and the first after a load at most 10 s; CPE caches in `serve` at most 256 MB. **If a gate fails, stop apply for the owner** with the measurement and the fallbacks in design D15.
+- [x] 13.1 On `vulnfeed-local`, run one full default `ingest cpe` and record in `openspec/changes/add-cpe-module/measurements.md`: wall time per feed; the `cpe` schema's total size; rows per fetch type; distinct pairs and titles; peak memory of the ingest container; the goroutine count at the end of the `nvd` load (a debug log line or `runtime.NumGoroutine` in a measurement-only build, not committed); peak temporary disk during the `nvd` fetch; `serve` memory with the pair set, the title set and ten pair lists built; first and warm latency of `listCpeVendorProducts`, `listCpes` for `linux`/`linux_kernel`, and `searchCpes` with `limit=50`. Note the date and machine. Verify every gate: peak ingest memory at most 6.3 GiB; warm `searchCpes` at most 1 s and the first after a load at most 10 s; CPE caches in `serve` at most 512 MB (256 MB until owner decision O6; `title` capped at 128 characters by O7). **If a gate fails, stop apply for the owner** with the measurement and the fallbacks in design D15.
 
 ## 14. Repository notes and final checks
 

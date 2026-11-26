@@ -69,3 +69,24 @@ The title set dominates: 2.09 million strings averaging 34 bytes, plus Go's per-
 | CPE caches in `serve` at most 256 MB | **379 to 424 MB** of container memory with every CPE cache built (7.9 MB fresh) | **fail** |
 
 Two gates fail, so apply stopped for the owner (task 13.1). Both failures follow from 2.09 million titles, half again the design's estimate.
+
+## Owner decisions and re-check (2026-11-26)
+
+- **O6:** the cache gate is now 512 MB, and the design is kept. D15's written fallback (no title cache) would read about 70 MB of titles from PostgreSQL per search and break the search gate.
+- **O7:** `searchCpes` takes a `title` of 1 to 128 characters (it was 256). Only 119 of the 2.09 million titles are longer.
+
+Re-checked on `serve` rebuilt with the cap, against the same loaded schema:
+
+| Check | Value |
+|---|---|
+| A 129-character `title` | 422 |
+| First `searchCpes` after `serve` starts (builds the title set) | 1.42 s |
+| Warm `searchCpes` `limit=50`, 128-character `title`, 5 runs | 0.81 to 0.84 s |
+| `serve` memory with the pair and title sets built | 399 MB |
+
+| Gate (amended) | Measured | Result |
+|---|---|---|
+| Peak ingest memory at most 6.3 GiB | 4.79 GiB | pass |
+| First `searchCpes` after a load at most 10 s | 1.42 to 1.44 s | pass |
+| Warm `searchCpes` at most 1 s (`title` at most 128 characters, O7) | at most 0.84 s | pass |
+| CPE caches in `serve` at most 512 MB (O6) | 379 to 424 MB | pass |

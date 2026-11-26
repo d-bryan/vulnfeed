@@ -52,9 +52,16 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 |---|---|---|---|
 | O1 | How `serve` reads the `cpe` schema (D5) | a. Own narrow reads of `categorized_cpes`, filtered by enabled fetch type, names from upstream's model, held equal to upstream's reads by a test; amends ADR-005's list of bounded couplings. b. Upstream's three read functions only | **a** (recommended). The ADR-005 amendment is a doc update for `sync-docs-add-cpe-module` (D17); the reads join the upstream-bump checks (D17) |
 | O2 | The `CpeEntry.uri` form, which `04-DOMAIN-MODEL.md` defers to phase 2 (D7) | a. 2.2 URI only. b. 2.3 formatted string only. c. Both, as `uri` and `formattedString`, like `CveCpe` | **c** (recommended), on `CpeEntry` and `CpeMatch`. Closes the `04-DOMAIN-MODEL.md` TBD (doc update, D17) |
-| O3 | What `searchCpes` returns (D8) | The package in D8: Jaro, one item per CPE, `limit` counts items with default 50, `title` 1 to 256 characters, ties by title, `deprecated` on each match. Alternatives per point in D8 | **D8 as written** (recommended) |
+| O3 | What `searchCpes` returns (D8) | The package in D8: Jaro, one item per CPE, `limit` counts items with default 50, `title` 1 to 256 characters (128 since O7), ties by title, `deprecated` on each match. Alternatives per point in D8 | **D8 as written** (recommended) |
 | O4 | The measurement gates (D15) | As written, or other thresholds | **As written.** A failed gate stops apply for the owner |
 | O5 | Upstream ignores `tx.Commit()`'s result (`db/rdb.go:304`) | Owner asked for at least a test or a post-load check, so a failed commit is not recorded `ok` | A post-load check (D3, "Commit check"); not a tradeoff, so not raised |
+
+**Raised in apply by the TEST-019 gates (task 13.1), answered by the owner (2026-11-26).** Both failures follow from 2,093,696 distinct titles, against the design's UNVERIFIED estimate of about 1.4 million (`measurements.md`):
+
+| # | Question | Options | Chosen |
+|---|---|---|---|
+| O6 | `serve` memory with every CPE cache built is 379 to 424 MB, over the 256 MB gate (D15) | a. Raise the gate to 512 MB and keep the design. b. Compact the title cache (one buffer with offsets), then re-measure against 256 MB. c. D15's fallback: no title cache, reading about 70 MB of titles from PostgreSQL per search, which breaks the 1 s search gate | **a** (recommended): the gate is 512 MB |
+| O7 | Warm `searchCpes` takes 1.28 to 1.35 s at the 256-character `title` limit, over the 1 s gate (D15); 0.77 to 0.84 s at 128. Real titles: p99.9 105, max 194 characters; 119 longer than 128 | a. Cap `title` at 128 characters (spec "Search input limits"). b. Keep 256 and restate the gate for queries up to 128 characters. c. Cap at 150 (worst case about 0.95 s) | **a** (recommended): `title` is 1 to 128 characters. The contract is not yet published, so no SDK breaks; `info.version` stays 0.1.0 |
 
 **Defaults set without asking**, not objected to at the owner's review (2026-11-25), and kept:
 - `listCpeVendorProducts` lists each pair that has any CPE, current or deprecated, once (D6).
@@ -172,7 +179,7 @@ The two lists page over sorted sets cached in `serve`, as ADR-005 decides; nothi
 | Item | one `CpeMatch` per CPE of a chosen title: `title`, `score` (Jaro similarity, 0 to 1), the CPE (O2), `deprecated` | one item per title with a list of CPEs | `04-DOMAIN-MODEL.md` gives `CpeMatch` as `uri`, `title`, `score`; `deprecated` is new and matches `CpeEntry` |
 | Order | score descending, then title, then (`uri`, `deprecated`) | upstream's order | deterministic output for SDK users and golden tests |
 | `limit` | counts items, 1 to 50, default 50; the top `limit` titles are taken, then the flattened list is cut at `limit` | counts titles (upstream's `n`), so a response may exceed 50 items | "max 50" (FR-006) then bounds the response; default equals maximum as ADR-005 sets for pages |
-| `title` | required, 1 to 256 characters; 422 otherwise | no upper bound | each comparison costs about query length × window; 256 bounds a request's CPU |
+| `title` | required, 1 to 128 characters; 422 otherwise (256 until O7) | no upper bound | each comparison costs about query length × window, so a request's time grows linearly with `title`'s length; 128 keeps a warm search under 1 s over 2.09 million titles (O7, `measurements.md`) |
 | Response | `CpeSearchResult` `{ "matches": [CpeMatch] }` | a bare array | object schemas can gain fields later without breaking SDKs (ADR-004; S2 D1), as `CveBatch` does |
 
 Empty answers: no title with a score above 0, all feeds disabled, or nothing loaded give `matches` empty.
@@ -240,7 +247,9 @@ None collides with an existing schema (`CveCpe`, `NvdCpe` are the only `Cpe` nam
 **Gates** (accepted by the owner, O4; apply stops for the owner if one fails):
 - peak ingest memory at most the CVE figure, 6.3 GiB (NFR-003, `add-cve-module` `measurements.md`); fallback options are the owner's (`batch-size` and `threads` are set once for all sources, S4 D2);
 - warm `searchCpes` at most 1 s, and a first request after a load at most 10 s;
-- CPE caches in `serve` at most 256 MB; fallback: drop the title cache and read titles per search.
+- CPE caches in `serve` at most 512 MB (256 MB until O6); fallback: drop the title cache and read titles per search.
+
+Measured 2026-11-25 (`measurements.md`): peak ingest memory 4.79 GiB, a first search after a load 1.44 s, warm searches 0.18 to 0.84 s for titles up to 128 characters, `serve` at 379 to 424 MB with every CPE cache built. Two gates failed as first written, and the owner answered O6 and O7; all four pass as amended.
 
 ### D16. Code shared in kind with `internal/source/cve`: copy, not lift
 
@@ -304,5 +313,5 @@ Nothing to migrate. The `cpe` schema exists (`db.Prepare`), and upstream creates
 - **Q-001:** touched. CPE uses the global `stale_after` unless `sources.cpe.stale_after` is set.
 - **Q-005:** touched. A second vulsio library; not answered here.
 - **Q-009:** answered by the owner (2026-11-25), implemented in D13.
-- **Owner decisions:** O1 to O4 answered on 2026-11-25 (table above); O5 settled in D3. None are pending.
+- **Owner decisions:** O1 to O4 answered on 2026-11-25 (table above); O5 settled in D3; O6 and O7, raised by the TEST-019 gates in apply, answered on 2026-11-26. None are pending.
 - **New, deferrable:** the NVD CPE row and title counts, the ingest memory and temporary disk, and search latency: all recorded by TEST-019 (D15).

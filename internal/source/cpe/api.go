@@ -45,7 +45,7 @@ type listCpesOutput struct {
 // limits"), which Huma applies before the handler runs and answers with
 // 422 problem+json.
 type searchCpesInput struct {
-	Title string `query:"title" required:"true" minLength:"1" maxLength:"256" example:"Go Programming Language" doc:"The title to match, 1 to 256 characters."`
+	Title string `query:"title" required:"true" minLength:"1" maxLength:"128" example:"Go Programming Language" doc:"The title to match, 1 to 128 characters."`
 	Limit int    `query:"limit" minimum:"1" maximum:"50" default:"50" doc:"At most this many matches, 1 to 50. Defaults to 50."`
 }
 

@@ -173,10 +173,10 @@ func TestSearchCpes(t *testing.T) {
 	for path, param := range map[string]string{
 		"/v1/cpes/search":                                                "title",
 		"/v1/cpes/search?title=":                                         "title",
-		"/v1/cpes/search?title=" + strings.Repeat("a", 257):              "title",
+		"/v1/cpes/search?title=" + strings.Repeat("a", 129):              "title",
 		"/v1/cpes/search?title=Go&limit=0":                               "limit",
 		"/v1/cpes/search?title=Go&limit=51":                              "limit",
-		"/v1/cpes/search?title=" + strings.Repeat("a", 256) + "&limit=x": "limit",
+		"/v1/cpes/search?title=" + strings.Repeat("a", 128) + "&limit=x": "limit",
 	} {
 		rec := get(t, a, path)
 		if rec.Code != http.StatusUnprocessableEntity || !isProblem(rec) || !strings.Contains(rec.Body.String(), param) {
@@ -186,8 +186,8 @@ func TestSearchCpes(t *testing.T) {
 	if r.gotLimit != 0 {
 		t.Error("a rejected search reached the reader")
 	}
-	if rec := get(t, a, "/v1/cpes/search?title="+strings.Repeat("a", 256)); rec.Code != http.StatusOK {
-		t.Errorf("a 256-character title: status %d, want 200", rec.Code)
+	if rec := get(t, a, "/v1/cpes/search?title="+strings.Repeat("a", 128)); rec.Code != http.StatusOK {
+		t.Errorf("a 128-character title: status %d, want 200", rec.Code)
 	}
 	if res := decode[CpeSearchResult](t, get(t, cpeAPI(t, &fakeReader{}), "/v1/cpes/search?title=zzz")); len(res.Matches) != 0 {
 		t.Errorf("no match gave %+v, want none", res)

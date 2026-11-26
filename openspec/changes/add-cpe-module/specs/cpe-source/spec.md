@@ -138,7 +138,7 @@ Each successful CPE feed load SHALL record the pinned go-cpe-dictionary version 
 - **THEN** the response is 200 with no matches
 
 ### Requirement: Search input limits
-`searchCpes` SHALL require `title`, 1 to 256 characters long, and SHALL accept `limit` from 1 to 50, defaulting to 50. Any other value SHALL be rejected with 422 problem+json before anything is read. This is new behaviour. (FR-006)
+`searchCpes` SHALL require `title`, 1 to 128 characters long, and SHALL accept `limit` from 1 to 50, defaulting to 50. Any other value SHALL be rejected with 422 problem+json before anything is read. This is new behaviour. (FR-006)
 
 #### Scenario: Default limit
 - **WHEN** a client calls `GET /v1/cpes/search?title=go` with no `limit`
@@ -149,7 +149,7 @@ Each successful CPE feed load SHALL record the pinned go-cpe-dictionary version 
 - **THEN** the response is 422 problem+json
 
 #### Scenario: Title too long
-- **WHEN** a client calls `searchCpes` with a `title` of 257 characters
+- **WHEN** a client calls `searchCpes` with a `title` of 129 characters
 - **THEN** the response is 422 problem+json
 
 #### Scenario: Limit out of range
