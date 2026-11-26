@@ -1,0 +1,12 @@
+{
+  "gopls": {
+    "command": "go",
+    "args": ["tool", "-modfile=${CLAUDE_PROJECT_DIR}/tools/gopls/go.mod", "gopls"],
+    "extensionToLanguage": { ".go": "go" },
+    "startupTimeout": 120000,
+    "initializationOptions": {
+      "buildFlags": ["-tags=integration"],
+      "linksInHover": false
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{ 
+    "name": "vulnfeed-gopls", 
+    "version": "0.1.0", 
+    "description": "gopls for vulnfeed: integration build tag, pinned gopls" 
+}
