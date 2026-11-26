@@ -106,7 +106,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 7. The serve mount list (design D6)
 
-- [ ] 7.1 Add the serve mount list.
+- [x] 7.1 Add the serve mount list.
   - **Test first:** in `cmd/vulnfeed`, a mount list of fakes where the third fails.
     - `newServeHandler` returns a usage error naming that module and its error text.
     - It closes the two built mounts in reverse.

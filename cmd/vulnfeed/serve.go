@@ -18,10 +18,6 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
-	"github.com/d-bryan/vulnfeed/internal/source/cpe"
-	"github.com/d-bryan/vulnfeed/internal/source/cve"
-	"github.com/d-bryan/vulnfeed/internal/source/msrc"
-	"github.com/d-bryan/vulnfeed/internal/source/oval"
 )
 
 const (
@@ -72,63 +68,48 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 // newServeHandler opens serve's read-only pool and builds the API around it.
 // The pool connects in the background (pgxpool.NewWithConfig returns no
 // connection error), so serve starts while PostgreSQL is still down and
-// /readyz reports 503 until it answers. The CVE store opens upstream's
-// driver on the first CVE request, for the same reason (add-cve-module
-// design D4); it reads the sources.cve switches as they are now (design
-// D6). The CPE store does the same for the cpe schema and sources.cpe
-// (add-cpe-module design D12), the OVAL store for the oval schema and the
-// sources.oval snapshot (add-oval-module design D12), and the MSRC store for
-// the msrc schema and sources.msrc (add-msrc-module design D13). The
-// returned func closes them all.
+// /readyz reports 503 until it answers. Each source module is mounted in
+// sourceModules order: its store opens its database handles on the first
+// request that needs them, for the same reason (add-cve-module design D4),
+// and reads its sources.* snapshot as it is now. A module that fails to
+// mount is a usage error naming it; the modules mounted before it are closed
+// in reverse (lift-shared-module-code design D6). The returned func closes
+// every module in reverse, then the pool.
 func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
 	poolCfg, err := pgxpool.ParseConfig(cfg.Database.ServeDSN)
 	if err != nil {
 		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
 	}
-	cveStore, err := cve.NewStore(cfg.Database.ServeDSN, cfg.Sources.CVE, logger)
-	if err != nil {
-		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	var closers []func()
+	closeMounts := func() {
+		for i := len(closers) - 1; i >= 0; i-- {
+			closers[i]()
+		}
 	}
-	cpeStore, err := cpe.NewStore(cfg.Database.ServeDSN, cfg.Sources.CPE, logger)
-	if err != nil {
-		cveStore.Close()
-		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
-	}
-	ovalStore, err := oval.NewStore(cfg.Database.ServeDSN, cfg.Sources.OVAL, logger)
-	if err != nil {
-		cveStore.Close()
-		cpeStore.Close()
-		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
-	}
-	msrcStore, err := msrc.NewStore(cfg.Database.ServeDSN, cfg.Sources.MSRC, logger)
-	if err != nil {
-		cveStore.Close()
-		cpeStore.Close()
-		ovalStore.Close()
-		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	mounted := make([]api.Module, 0, len(sourceModules))
+	for _, m := range sourceModules {
+		mt, err := m.mount(cfg, logger)
+		if err != nil {
+			closeMounts()
+			// SourceDSN's errors never repeat the DSN (internal/db/dsn.go).
+			return nil, nil, usage(fmt.Errorf("database.serve_dsn (%s): %w", m.name, err))
+		}
+		closers = append(closers, mt.Close)
+		mounted = append(mounted, mt.Module)
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
-		cveStore.Close()
-		cpeStore.Close()
-		ovalStore.Close()
-		msrcStore.Close()
+		closeMounts()
 		return nil, nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(cfg.Database.ServeDSN), err)
 	}
 	closeAll := func() {
-		cveStore.Close()
-		cpeStore.Close()
-		ovalStore.Close()
-		msrcStore.Close()
+		closeMounts()
 		pool.Close()
 	}
 	a, err := api.New(modules(moduleDeps{
 		Ready:   pool,
 		Sources: statusEndpoint(cfg, pool),
-		CVE:     cveStore,
-		CPE:     cpeStore,
-		OVAL:    ovalStore,
-		MSRC:    msrcStore,
+		Mounted: mounted,
 		Logger:  logger,
 	})...)
 	if err != nil {

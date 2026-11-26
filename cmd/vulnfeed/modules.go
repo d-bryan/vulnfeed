@@ -27,43 +27,81 @@ var newSources = func(cfg config.Config) []ingest.Source {
 	}
 }
 
+// sourceModule is one source module as cmd/vulnfeed wires it
+// (lift-shared-module-code design D6): serve mounts it, building its store
+// and its operations over it; spec registers the same operations without a
+// store.
+type sourceModule struct {
+	name  string
+	mount func(cfg config.Config, logger *slog.Logger) (api.Mount, error)
+	spec  func(logger *slog.Logger) api.Module
+}
+
+// sourceModules lists the source modules in the order the API registers
+// them, matching db.SourceSchemas. serve and spec both build from it, so the
+// served and the written contract match (FR-012). Tests replace it.
+var sourceModules = []sourceModule{
+	{
+		name: "cve",
+		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
+			return cve.Mount(cfg.Database.ServeDSN, cfg.Sources.CVE, logger)
+		},
+		spec: func(logger *slog.Logger) api.Module { return cve.Register(nil, logger) },
+	},
+	{
+		name: "cpe",
+		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
+			return cpe.Mount(cfg.Database.ServeDSN, cfg.Sources.CPE, logger)
+		},
+		spec: func(logger *slog.Logger) api.Module { return cpe.Register(nil, logger) },
+	},
+	{
+		name: "oval",
+		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
+			return oval.Mount(cfg.Database.ServeDSN, cfg.Sources.OVAL, logger)
+		},
+		spec: func(logger *slog.Logger) api.Module { return oval.Register(nil, logger) },
+	},
+	{
+		name: "msrc",
+		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
+			return msrc.Mount(cfg.Database.ServeDSN, cfg.Sources.MSRC, logger)
+		},
+		spec: func(logger *slog.Logger) api.Module { return msrc.Register(nil, logger) },
+	},
+}
+
 // moduleDeps is what the modules read through (add-cve-module design D12).
 // serve fills every field; spec passes the zero value, which registers the
-// same operations without a database. Each later module adds a field.
+// same operations without a database.
 type moduleDeps struct {
 	// Ready answers /readyz: serve's read-only pool.
 	Ready api.Pinger
 	// Sources answers /v1/sources.
 	Sources status.Endpoint
-	// CVE answers the cve operations: the store over the cve schema.
-	CVE cve.Reader
-	// CPE answers the cpe operations: the store over the cpe schema.
-	CPE cpe.Reader
-	// OVAL answers the oval operations: the store over the oval schema.
-	OVAL oval.Reader
-	// MSRC answers the msrc operations: the store over the msrc schema.
-	MSRC msrc.Reader
+	// Mounted holds the source modules serve mounted, in sourceModules
+	// order. Nil means spec: each source module registers without a store.
+	Mounted []api.Module
 	// Logger receives the modules' own log lines; nil discards them.
 	Logger *slog.Logger
 }
 
-// modules lists every module's registration, in a fixed order. serve and
-// spec both build the API from this list, so the served contract and the
-// written contract match (FR-012). cmd/vulnfeed is the only place modules are
-// wired; internal/api imports none of them (design D11).
+// modules lists every module's registration, in a fixed order: readiness,
+// the status endpoint, then the source modules. cmd/vulnfeed is the only
+// place modules are wired; internal/api imports none of them (design D11).
 func modules(d moduleDeps) []api.Module {
 	logger := d.Logger
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-	return []api.Module{
-		api.Readiness(d.Ready),
-		status.Register(d.Sources),
-		cve.Register(d.CVE, logger),
-		cpe.Register(d.CPE, logger),
-		oval.Register(d.OVAL, logger),
-		msrc.Register(d.MSRC, logger),
+	mods := []api.Module{api.Readiness(d.Ready), status.Register(d.Sources)}
+	if d.Mounted != nil {
+		return append(mods, d.Mounted...)
 	}
+	for _, m := range sourceModules {
+		mods = append(mods, m.spec(logger))
+	}
+	return mods
 }
 
 // statusEndpoint builds GET /v1/sources for serve: every configured item of
