@@ -38,6 +38,8 @@ type moduleDeps struct {
 	CVE cve.Reader
 	// CPE answers the cpe operations: the store over the cpe schema.
 	CPE cpe.Reader
+	// MSRC answers the msrc operations: the store over the msrc schema.
+	MSRC msrc.Reader
 	// Logger receives the modules' own log lines; nil discards them.
 	Logger *slog.Logger
 }
@@ -56,6 +58,7 @@ func modules(d moduleDeps) []api.Module {
 		status.Register(d.Sources),
 		cve.Register(d.CVE, logger),
 		cpe.Register(d.CPE, logger),
+		msrc.Register(d.MSRC, logger),
 	}
 }
 

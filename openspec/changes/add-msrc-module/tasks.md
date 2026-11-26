@@ -102,7 +102,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 7. Read side and operations (spec `msrc-source` "Get an MSRC vulnerability", "Get KB supersedence", "MSRC ID formats", "Disabled MSRC source looks empty", "MSRC endpoints before the first load", "MSRC endpoints need the database"; design D8, D13)
 
-- [ ] 7.1 Tests first (unit, with a fake reader):
+- [x] 7.1 Tests first (unit, with a fake reader):
   - `TestGetMsrcVulnerability`: 200, and 404 with its detail;
   - `TestGetKbSupersedence`: 200, and 404 whose detail says no supersedence is recorded;
   - `TestMsrcIDFormats`: `ADV190017`, `cve-2024-38063`, `KB4503327` and `123` are 422;
