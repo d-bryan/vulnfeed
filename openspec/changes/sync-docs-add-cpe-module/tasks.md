@@ -86,4 +86,4 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
 
 ## 6. Final checks
 
-- [ ] 6.1 Grep the edited files for stale text: "decided in phase 2", "keep their defaults under compose", "go-cpe, goval and MSRC are unverified", and "come with their modules" next to `cpe`. Then run lint (`go tool -modfile=tools/go.mod golangci-lint run`), `go test ./...`, `make hooks-test` and `openspec validate --all --strict`. Verify: all pass, and nothing outside the listed files changed (`git diff --stat master`).
+- [x] 6.1 Grep the edited files for stale text: "decided in phase 2", "keep their defaults under compose", "go-cpe, goval and MSRC are unverified", and "come with their modules" next to `cpe`. Then run lint (`go tool -modfile=tools/go.mod golangci-lint run`), `go test ./...`, `make hooks-test` and `openspec validate --all --strict`. Verify: all pass, and nothing outside the listed files changed (`git diff --stat master`).
