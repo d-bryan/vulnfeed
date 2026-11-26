@@ -47,10 +47,12 @@ context: |
     file that sets the viper keys (log-json is true there, unlike spike S4's proposed false);
     debug-sql is an OpenDB argument, not a viper key.
     batch-size is one global value, 25, for all sources (S4 decision D2).
-  - internal/source/* modules never import each other, and internal/api imports no module:
-    cmd/vulnfeed passes each module's Register into internal/api.New. internal/archtest
-    and depguard enforce both. Package-level viper calls are banned (forbidigo) outside
-    the one file that sets the upstream globals.
+  - internal/source/* modules never import each other; no shared package (every internal/
+    directory except internal/source) imports a module, and cmd/vulnfeed wires each module
+    into internal/api.New. Only modules import upstream packages (vulsio, gorm). Code the
+    modules share lives in those shared packages. internal/archtest and depguard enforce
+    all three. Every package-level viper call except viper.New is banned (forbidigo)
+    outside the one file that sets the upstream globals.
   - Upstream GORM structs never leave their module; the API uses our own camelCase DTOs
     with names unique across the API (CveReference, OvalReference).
   - Every Huma operation has an explicit OperationID and Tags; info.version is semver, bumped by hand.

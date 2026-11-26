@@ -49,7 +49,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
 
 ## 4. `openspec/config.yaml` (design D6)
 
-- [ ] 4.1 Update the module-boundary invariant in the context block:
+- [x] 4.1 Update the module-boundary invariant in the context block:
   - shared packages import no module;
   - only modules import upstream;
   - the forbidigo ban covers every package-level viper call except `viper.New`, outside the one file that sets the upstream globals.
