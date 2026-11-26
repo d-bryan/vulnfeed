@@ -42,7 +42,7 @@ Every task is one commit, and each message starts with `sync-docs-lift-shared-mo
   - the validation cell names archtest's three rules.
 
   Verify: the row keeps its column count.
-- [ ] 3.2 `09-VALIDATION-PLAN.md`, TEST-010: the method and the pass criterion cover the three rules, and the status gains the 2026-11-26 run (the fixture catches six violations and allows a test file's upstream import). Keep the 2026-11-25 entry. Verify:
+- [x] 3.2 `09-VALIDATION-PLAN.md`, TEST-010: the method and the pass criterion cover the three rules, and the status gains the 2026-11-26 run (the fixture catches six violations and allows a test file's upstream import). Keep the 2026-11-25 entry. Verify:
   - the row keeps its column count;
   - `go test ./internal/archtest/` still passes, since the doc's claim is checked against the code.
 - [ ] 3.3 `08-IMPLEMENTATION-ROADMAP.md`: add "Update 2026-11-26, `lift-shared-module-code`" after the phase 4 start note: shared code lifted, D16 reversed, `bound-serve-database-access` next as ordered, no gate moved. Verify: `git diff` shows only added lines.
