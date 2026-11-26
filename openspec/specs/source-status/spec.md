@@ -7,7 +7,7 @@ Defines the status of every configured source, feed and release: what ingest rec
 ## Requirements
 
 ### Requirement: Ingest records each item's outcome
-After each item it loads, ingest SHALL record for that item: the time of the attempt, the upstream library version that loaded it, and either the time of the success (clearing any earlier error) or the error. A failure SHALL keep the earlier success time. (FR-011, ADR-006)
+After each item it loads, ingest SHALL record for that item: the time of the attempt, the upstream version that loaded it, and either the time of the success (clearing any earlier error) or the error. The upstream version SHALL be the data revision the load reports, for a source that fetches data at a moving ref, and the upstream library version otherwise. A failure SHALL keep the earlier success time. (FR-011, ADR-006, `add-msrc-module` owner decision O6)
 
 #### Scenario: Success after a failure
 - **GIVEN** an item whose last attempt failed with an error
@@ -18,6 +18,21 @@ After each item it loads, ingest SHALL record for that item: the time of the att
 - **GIVEN** an item last loaded successfully at time T
 - **WHEN** ingest fails to load it
 - **THEN** its error is recorded, its last attempt time is updated, and its last success time is still T
+
+#### Scenario: Library version
+- **GIVEN** a source that reports no data revision, such as `cve`
+- **WHEN** ingest loads one of its items successfully
+- **THEN** the recorded upstream version is the pinned library version
+
+#### Scenario: Data revision
+- **GIVEN** a source that reports the data revision it loaded, such as `msrc`
+- **WHEN** ingest loads its item successfully from commit A
+- **THEN** the recorded upstream version is A
+
+#### Scenario: Revision on failure
+- **GIVEN** a source that reports data revisions, whose last success recorded revision A
+- **WHEN** ingest fails to load its item
+- **THEN** the recorded upstream version is still A
 
 ### Requirement: Reported state is derived when read
 Each item's state SHALL be derived when it is read, never stored: `disabled` when configuration turns it off; otherwise `never-loaded` with no recorded attempt; `unavailable` when the last attempt failed; `stale` when the last success is older than the item's stale threshold; `ok` otherwise. (FR-011, NFR-008, ADR-006)
