@@ -99,7 +99,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 7. Read driver, store and configured releases (spec `oval-source` "Serve reads OVAL data without writing", "Only configured releases are served", "OVAL answers before the first load and while the database is away"; designs D7, D8, D11)
 
-- [ ] 7.1 Test first: `TestNewDBName` (TEST-021, `oval`). Add `driver.go` and the empty `driver.s`. Verify the test and lint pass.
+- [x] 7.1 Test first: `TestNewDBName` (TEST-021, `oval`). Add `driver.go` and the empty `driver.s`. Verify the test and lint pass.
 - [ ] 7.2 Tests first: `TestResolve`, table-driven over the default snapshot:
   - `debian/12` resolves; `debian/11` and `gentoo/1` are 404;
   - `suse-enterprise-server/15.7` resolves to (`suse.linux.enterprise.server`, `15.7`) under O1 a;
