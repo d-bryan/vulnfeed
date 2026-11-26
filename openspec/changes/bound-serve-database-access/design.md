@@ -19,7 +19,7 @@ See `proposal.md` (Why; review CR-003, CR-004 serve half, CR-032, CR-033). File:
 - pgx's default context handling sets a deadline on the socket instead of sending a cancel request (`pgconn/config.go:499-501`, `DeadlineContextWatcherHandler`), and turns the resulting timeout into `context.Canceled` or an `errTimeout` wrapping `context.DeadlineExceeded` (`pgconn/errors.go:164-178`). So SQLSTATE 57014 on a serve connection comes from `statement_timeout` (`postgres.c:3443-3445` at `REL_18_1`) or an administrator's `pg_cancel_backend`, never from a client leaving.
 
 **Never migrated (CR-032)**
-- `cache.Lists.Get` (`internal/cache/lists.go:65-90`) reads the stamp first and builds nothing while `migrated` is false. Inside a build, `enabledIDs` (`internal/source/cve/ids.go:109-113`) and `eachCpeRow` (`cpe_rows.go:153-155`) still treat a 42P01 as "never migrated" and return what they have, which is then cached.
+- `cache.Lists.Get` (`internal/cache/lists.go:65-90`) reads the stamp first and builds nothing while `migrated` is false. Inside a build, `enabledIDs` (`internal/source/cve/ids.go:109-113`) and `eachCpeRow` (`cpe_rows.go:153-155`) still treat a 42P01 as "never migrated" and return what they have, which is then cached. The `cpe` module's narrow reads do the same in their shared `query` helper (`internal/source/cpe/rows.go:117-121`); its four callers, `pairs`, `entries`, `titles` and `titleCPEs`, run only inside a list build or after one returned (`cpe/lists.go:61-62,83-84`, `cpe/search.go:25-26,45`).
 
 **Panics (CR-004)**
 - `errgroup` at x/sync v0.25.0 deliberately does not recover (`errgroup/errgroup.go:81-91`). Only the `cve` module uses it (`store.go:135`, `cpe.go:78`).
@@ -36,34 +36,36 @@ See `proposal.md` (Why; review CR-003, CR-004 serve half, CR-032, CR-033). File:
 - A context for upstream reads. Upstream's read methods take none (`Get(cveID string)`, `GetFetchMeta()`), so an upstream call that has started runs to its end; only waiting for a slot or an open is cancellable.
 - HTTP limits and request deadlines (`harden-serve-http`). The ingest base DSN used by `db.Prepare` and the lock connection (`internal/ingest/run.go:65`) is not a per-source or serve DSN and keeps today's behaviour.
 - `getCve` and `getCvesBatch` keep reading a 42P01 as "never loaded", 404 or omitted (`store.go:89-93`): they read no stamp, nothing is cached, and the spec "CVE endpoints before the first load" requires it.
-- The same 42P01-in-a-build pattern in the `cpe` module (`internal/source/cpe/rows.go:117-121`). The proposal scopes CR-032 to `cve`; see Open Questions.
 
 ## Decisions
 
 ### Owner decisions
 
-All four are **PENDING**. The delta specs and the decisions below are written with the recommended default of each.
+Raised here and decided by the owner on 2026-11-26, all as recommended:
 
-- **O1. The values, and whether `serve` caps its own pgx pools.** PENDING — recommended: option A.
+- **O1. The values, and whether `serve` caps its own pgx pools.** Decided: A (connect timeout 5 s; 8 driver calls per store; serve pgx pools capped at 4; `CONNECTION LIMIT 50`; `statement_timeout` 60 s; ceiling 44).
   - **A (recommended):** connect timeout 5 s; per-store driver bound 8; every serve pgx pool capped at 4; serve role `CONNECTION LIMIT 50`; `statement_timeout` 60 s. `serve`'s ceiling is 3 × 8 + 5 × 4 = 44, under its role limit, so overload waits inside `serve`. 8 equals `batchConcurrency` (`store.go:110`), so one batch still runs at full width (0.22 s for 50 IDs at 8, TEST-019). With PostgreSQL's default `max_connections` of 100, 50 stay for `ingest` and administrators. Capping the pgx pools is one step beyond the proposal's text ("a per-store bound on concurrent upstream driver calls"), but it is what makes the ceiling fixed: today's pgx default grows with the CPU count.
   - **B (the proposal's figures):** bound 16, limit 40, pgx pools left at their default. The ceiling is 3 × 16 + 5 × max(4, NumCPU), at least 68, so under load the role limit bites before the semaphores, and the excess answers 503 (53300) instead of waiting. `ingest` is still protected.
   - **C:** bound 16, pgx pools capped at 4, limit 70. Ceiling 68; 30 left for `ingest` and administrators.
   - In every option the statement timeout is 60 s: the slowest measured serve read is the CVE ID list build, about 2 s for eight `SELECT DISTINCT`s; CPE builds take 0.42 to 0.89 s and the worst OVAL page 0.157 s (TEST-019).
-- **O2. Configuration keys or fixed defaults.** PENDING — recommended: A.
+- **O2. Configuration keys or fixed defaults.** Decided: A, no new keys.
   - **A (recommended):** no new keys. The bound and the pool caps are constants beside `batchConcurrency`, which is also a constant. `connect_timeout` can be set in the DSN or by `PGCONNECT_TIMEOUT`; the connection limit and `statement_timeout` are role settings an operator changes with `ALTER ROLE` (or `statement_timeout=` in the DSN, which pgx forwards as a startup parameter, `pgconn/config.go:569-574`). `service-config` gains only the connect-timeout default.
   - **B:** keys for the bound and the pool cap (for example `database.serve_driver_reads`, `database.serve_pool_size`; names UNVERIFIED, new). The DSN cannot carry them: upstream's `gorm.Open` parses the DSN with `pgx.ParseConfig` (gorm.io/driver/postgres v1.5.7 `postgres.go:94`), which forwards every key it does not know, `pool_max_conns` included (`pgconn/config.go:536-575`), to the server as a startup parameter, and PostgreSQL rejects it. Adds two `service-config` requirements and validation, and `06` "Configuration" lines.
   - **C:** keys for all four values, which duplicates the DSN and role mechanisms for the timeouts.
-- **O3. What a statement timeout answers.** PENDING — recommended: 503.
+- **O3. What a statement timeout answers.** Decided: 503, logged at WARN.
   - **503 (recommended):** with the module's sentinel body, logged at WARN as "overloaded". A read that takes under 2 s only reaches 60 s under contention, the same condition as class 53, and a client may retry.
   - **500:** treats it as a defect, logged at ERROR. It hides overload behind "reading … data failed".
-- **O4. What a cancelled request answers.** PENDING — recommended: 499.
+- **O4. What a cancelled request answers.** Decided: 499 problem+json, logged at DEBUG.
   - **499 (recommended):** problem+json "the request was cancelled", logged at DEBUG. No client reads it, so only proxies and logs see it. It is a runtime status only; the OpenAPI output is unchanged, because no declared response changes. `net/http` accepts any three-digit status, and Huma's `NewError` takes any status (`huma/v2@v2.41.0/error.go:243`).
   - **500 logged at DEBUG:** keeps the status set, but counts as a server error in any proxy metric.
   - **503:** reads as "database unavailable", which it is not.
 
+- **Scope addition (owner, 2026-11-26):** the `cpe` half of CR-032 is folded in (D7; spec `cpe-source`, "A missing CPE table after the first load is a read failure"; `proposal.md` updated).
+- **Kept from the owner's answer:** the two `ALTER ROLE` statements stay separate and idempotent, because `harden-deployment-config` puts an existence check around `CREATE ROLE` (D8).
+
 Settled by the docs, an ADR or a convention, so not raised: where the code lives (D1), the singleflight open (D3), the 42P01 rule (D7, the proposal's text) and the role statements' form (D8).
 
-**Spec placement (not a scope change):** the connect-timeout default is specified in `service-config`, next to "Database connection settings", because it applies to every DSN `serve` uses and to `ingest`'s per-source DSNs. The proposal's capability list does not name `service-config`; the behaviour is the proposal's own ("a default `connect_timeout` on the per-source and serve DSNs").
+**Spec placement (not a scope change):** the connect-timeout default is specified in `service-config`, next to "Database connection settings", because it applies to every DSN `serve` uses and to `ingest`'s per-source DSNs. The behaviour is the proposal's own ("a default `connect_timeout` on the per-source and serve DSNs"), and `proposal.md`'s capability list now names `service-config`.
 
 ### D1. One fix, in the shared packages
 
@@ -107,7 +109,7 @@ Every change except the panic recovery is made once, in `internal/db` (`dsn.go`,
 
 ### D7. "Never migrated" is decided by the stamp (CR-032)
 
-Inside a list build, a 42P01 is a read failure: `enabledIDs` and `eachCpeRow` return `fmt.Errorf("read the %s: %w", …)` instead of `nil` (a 500 through `ReadError`). Builds run only after the stamp said `migrated` (`cache/lists.go:66-72`), and a failed build is not kept (`:82-84`), so the next request reads again. `eachMatch` (`cpe.go:86-88`) gets the same rule, since it only runs on IDs from a migrated list. `ListAdvisories` already fails on any error (`advisories.go:71-74`). Never-loaded responses are unchanged, because the stamp still reads a missing `fetch_meta` as `migrated == false` (`cve/lists.go:40-41`).
+Inside a list build, a 42P01 is a read failure: `enabledIDs` and `eachCpeRow` return `fmt.Errorf("read the %s: %w", …)` instead of `nil` (a 500 through `ReadError`). Builds run only after the stamp said `migrated` (`cache/lists.go:66-72`), and a failed build is not kept (`:82-84`), so the next request reads again. `eachMatch` (`cpe.go:86-88`) gets the same rule, since it only runs on IDs from a migrated list. `ListAdvisories` already fails on any error (`advisories.go:71-74`). In `cpe`, `query` (`rows.go:117-121`) gets the same rule: its callers run only after the stamp said `migrated` (Context), and a failed build is not kept, so `listCpeVendorProducts`, `listCpes` and `searchCpes` answer 500 and read again next time. Never-loaded responses are unchanged in both modules, because each stamp still reads a missing `fetch_meta` as `migrated == false` (`cve/lists.go:40-41`, `cpe/lists.go:44-45`).
 
 ### D8. Role settings in `roles.sql`
 
@@ -128,8 +130,9 @@ A small helper in the `cve` module wraps each `g.Go` body: it recovers, logs the
 
 - **Unit (`internal/db`):** a fake driver whose open blocks (a cancelled waiter returns promptly; one open for many callers; `Close` during an open); a counter of concurrent `fn` calls under 50 callers (never above 8); classification tables for class 53, 57014, a `ConnectError` wrapping 53300, `context.Canceled`, `context.DeadlineExceeded` and an `errTimeout`; `SourceDSN` and the serve helper with and without `connect_timeout` and `PGCONNECT_TIMEOUT`.
 - **Unit (`internal/api`):** `ReadError` with a cancelled context logs nothing at ERROR and answers 499.
-- **Unit (`cve`):** a fake driver that panics on one ID makes `Batch` return an error, and the process lives; a fake pool returning 42P01 inside a build gives an error, and a second call after the fake "creates the table" returns IDs.
-- **Integration (testcontainers):** `TestRolesScript` asserts `rolconnlimit` and `statement_timeout`; a serve role held at its limit refuses the 51st connection with 53300 while the ingest role connects; a `listCpeVendorProducts` request with the role at its limit answers 503; concurrent batches, counted through `pg_stat_activity` (`usename = 'vulnfeed_serve'`) while only that source's requests run, stay within the ceiling (`search_path` is not visible there, so each source is measured alone); dropping one CVE table after a load gives a 500 from `listCveIds`, and restoring it gives 200; a TCP listener that accepts and never answers makes `getCve` answer 503 within about 5 s.
+- **Unit (`cve`):** a fake driver that panics on one ID makes `Batch` return an error, and the process lives.
+- **Integration (`cve`, `cpe`), CR-032:** after a load, the test drops a table as the superuser (one CVE feed's table; `categorized_cpes`), checks that `listCveIds` or `listCpeVendorProducts` answers 500, restores the table, and checks 200 with the rows. The narrow reads go through pgx, so there is no fake pool to inject at unit level.
+- **Integration (testcontainers):** `TestRolesScript` asserts `rolconnlimit` and `statement_timeout`; a serve role held at its limit refuses the 51st connection with 53300 while the ingest role connects; a `listCpeVendorProducts` request with the role at its limit answers 503; concurrent batches, counted through `pg_stat_activity` (`usename = 'vulnfeed_serve'`) while only that source's requests run, stay within the ceiling (`search_path` is not visible there, so each source is measured alone); a TCP listener that accepts and never answers makes `getCve` answer 503 within about 5 s.
 
 ### ADR and invariant check
 
@@ -171,7 +174,7 @@ A small helper in the `cve` module wraps each `g.Go` body: it recovers, logs the
 ## Open Questions
 
 - No Q ID is touched (Q-001 to Q-010 checked).
-- **New, deferrable:** the `cpe` module's narrow reads also read a 42P01 inside a list build as "never migrated" and cache the empty result (`internal/source/cpe/rows.go:117-121`). It has one table, so a partial result cannot happen, but an empty one can. Out of this proposal's scope ("(cve)"); it can be folded in here at the owner's word, or left to a later change.
+- No new question. The `cpe` CR-032 question raised during planning is answered: folded in (owner, 2026-11-26).
 
 Doc updates this change implies, for `sync-docs-bound-serve-database-access`:
 - `06-ARCHITECTURE.md` "Configuration": under `database:`, a DSN without `connect_timeout` gets 5 s, for `serve` and every per-source DSN; and, with O2 A, that the bounds are fixed.

@@ -33,3 +33,21 @@ When a client goes away before its CPE read finishes, `serve` SHALL NOT log the 
 - **WHEN** 40 clients call `GET /v1/cpes/vendor-products` at the same time
 - **THEN** every response is 200
 - **AND** the serve role never holds more than 12 connections for the `cpe` source
+
+### Requirement: A missing CPE table after the first load is a read failure
+Whether the `cpe` source was ever loaded SHALL be decided once per list build, from its fetch metadata. Once a CPE feed has loaded, a missing `categorized_cpes` table during a read of `listCpeVendorProducts`, `listCpes` or `searchCpes` SHALL be a 500 problem+json that hides its cause, never an empty page or no matches, and the failed read SHALL not be cached. This is new behaviour. (BR-002, FR-006)
+
+#### Scenario: Table missing after the stamp
+- **GIVEN** the `cpe` schema has fetch metadata from an earlier load, but its `categorized_cpes` table does not exist
+- **WHEN** a client calls `GET /v1/cpes/vendor-products` (`listCpeVendorProducts`)
+- **THEN** the response is 500 problem+json, not a 200 with an empty page
+
+#### Scenario: Not cached
+- **GIVEN** a `listCpeVendorProducts` request failed because `categorized_cpes` was missing
+- **WHEN** `ingest cpe` creates the table and a client repeats the request
+- **THEN** the response is 200 with the pairs the enabled feeds hold
+
+#### Scenario: Never loaded is still empty
+- **GIVEN** a prepared database where `ingest cpe` has never run
+- **WHEN** a client calls `GET /v1/cpes/vendor-products`
+- **THEN** the response is 200 with no items and no `nextCursor`

@@ -19,7 +19,7 @@ About 13 concurrent batch requests can exhaust PostgreSQL's 100 connections. Cli
   - PostgreSQL class 53 errors (such as "too many clients") are answered 503, like "unreachable", not 500.
   - The compose role setup gives the serve role a connection limit and a `statement_timeout`, so `serve` can never starve `ingest` or an administrator.
 - **CR-004 (serve half):** each errgroup worker recovers a panic and returns it as an error, so only that request fails (500).
-- **CR-032:** "never migrated" is decided once, from the cache stamp. A missing table found mid-read is an error and is never cached as an empty list.
+- **CR-032:** "never migrated" is decided once, from the cache stamp, in the `cve` and `cpe` modules. A missing table found during a list build is an error (500) and is never cached as an empty list. The `cpe` half (`internal/source/cpe/rows.go`) was added by the owner on 2026-11-26.
 - **CR-033:** a cancelled request is not logged as a database failure, and a context deadline is not classified as "unreachable".
 
 The CVE, CPE and OVAL stores share this pattern, and MSRC its pool part. `lift-shared-module-code` runs first (owner decision, 2026-11-26), so each fix here is made once, in the shared lazy opener and `ReadError`.
@@ -32,7 +32,8 @@ None.
 
 ### Modified Capabilities
 
-- `cve-source`, `cpe-source`, `oval-source`, `msrc-source`: an overloaded database answers 503, not 500; a cancelled request is not an error; "never migrated" is decided once per stamp (cve).
+- `cve-source`, `cpe-source`, `oval-source`, `msrc-source`: an overloaded database answers 503, not 500; a cancelled request is not an error; "never migrated" is decided once per stamp (cve, cpe).
+- `service-config`: a default connect timeout for every serve and per-source DSN that sets none.
 - `local-deployment`: the serve role is created with a connection limit and a statement timeout.
 
 ## Impact
@@ -40,7 +41,7 @@ None.
 - **Design IDs:** NFR-005, NFR-006, NFR-007, FR-013, ADR-001 (the read-only driver path is unchanged), ADR-008; the `add-cve-module` Risks entry "Unbounded gorm pool" (revisited); TEST-004, TEST-017.
 - **Roadmap:** phase 4 ("Hardening and v0.1.0"), ahead of the final pre-push step. Its `docs/architecture/` updates (06 "Configuration" and "Local deployment") go through `sync-docs-bound-serve-database-access`.
 - **OpenAPI output:** none expected. The 503 is already declared on every database-backed operation.
-- **Code:** `internal/db/{dsn.go,pgerr.go}`; `internal/source/{cve,cpe,oval,msrc}/store.go` and the CVE fan-out (`store.go`, `cpe.go`, `ids.go`, `cpe_rows.go`); `deploy/sql/roles.sql`; tests.
+- **Code:** `internal/db/{dsn.go,pgerr.go}`; `internal/source/{cve,cpe,oval,msrc}/store.go` and the CVE fan-out (`store.go`, `cpe.go`, `ids.go`, `cpe_rows.go`); `internal/db/lazy.go`, `internal/api/readerror.go`; the CPE narrow reads (`internal/source/cpe/rows.go`); `cmd/vulnfeed/serve.go` (the serve pool); `deploy/sql/roles.sql`, `deploy/README.md`; tests.
 - **Out of scope:**
   - HTTP-level limits (timeouts, request caps): `harden-serve-http`.
   - Upstream pool settings: the project does not seek upstream changes.
