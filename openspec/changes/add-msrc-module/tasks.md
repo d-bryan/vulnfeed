@@ -84,7 +84,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `TestLoadTempFilesRemoved`.
 
   Add `load.go`. Verify the tests pass.
-- [ ] 5.3 Wire `msrc.NewSource(cfg.Sources.MSRC, cfg.Ingest.HTTPProxy)` into `newSources` after `cve` and `cpe` (design D13). Tests first in `cmd/vulnfeed` (integration, `httptest` upstream):
+- [x] 5.3 Wire `msrc.NewSource(cfg.Sources.MSRC, cfg.Ingest.HTTPProxy)` into `newSources` after `cve` and `cpe` (design D13). Tests first in `cmd/vulnfeed` (integration, `httptest` upstream):
   - `TestIngestMsrc`: exit 0, and `/v1/sources` shows `msrc` `ok` with the commit SHA as `upstreamVersion`;
   - `TestIngestMsrcFailsExit1` (TEST-011, MSRC case): rows kept, `unavailable`, version kept;
   - `TestIngestAllIncludesMsrc`;
