@@ -36,6 +36,7 @@ type Config struct {
 type Sources struct {
 	CVE  CVESource  `mapstructure:"cve"`
 	CPE  CPESource  `mapstructure:"cpe"`
+	OVAL OVALSource `mapstructure:"oval"`
 	MSRC MSRCSource `mapstructure:"msrc"`
 }
 
@@ -68,6 +69,48 @@ type CPESource struct {
 	StaleAfter time.Duration `mapstructure:"stale_after"`
 }
 
+// OVALSource holds the oval source's settings (spec service-config, "OVAL
+// release lists" and "OVAL stale threshold setting"; add-oval-module design
+// D12). Each list holds a family's releases, in the order they load; an empty
+// list configures no release of that family (BR-003).
+type OVALSource struct {
+	Debian []string `mapstructure:"debian"`
+	Ubuntu []string `mapstructure:"ubuntu"`
+	Alpine []string `mapstructure:"alpine"`
+	RedHat []string `mapstructure:"redhat"`
+	Oracle []string `mapstructure:"oracle"`
+	Amazon []string `mapstructure:"amazon"`
+	Fedora []string `mapstructure:"fedora"`
+	SUSE   OVALSUSE `mapstructure:"suse"`
+	// StaleAfter is the oval source's own stale threshold; zero means the
+	// global stale_after.
+	StaleAfter time.Duration `mapstructure:"stale_after"`
+}
+
+// OVALSUSE holds the release lists of the two SUSE families, nested under
+// sources.oval.suse as 06-ARCHITECTURE.md shows.
+type OVALSUSE struct {
+	SUSEEnterpriseServer []string `mapstructure:"suse-enterprise-server"`
+	OpenSUSELeap         []string `mapstructure:"opensuse-leap"`
+}
+
+// ovalReleaseLists lists every release list, under sources.oval., with its
+// default: the 06-ARCHITECTURE.md matrix (CON-005).
+var ovalReleaseLists = []struct {
+	key string
+	def []string
+}{
+	{"debian", []string{"13", "12"}},
+	{"ubuntu", []string{"24.04", "22.04"}},
+	{"alpine", []string{"3.24", "3.23"}},
+	{"redhat", []string{"9", "8"}},
+	{"oracle", []string{"10", "9"}},
+	{"amazon", []string{"2023", "2"}},
+	{"fedora", []string{"45", "44"}},
+	{"suse.suse-enterprise-server", []string{"15", "12"}},
+	{"suse.opensuse-leap", []string{"16.0", "15.6"}},
+}
+
 // MSRCSource holds the msrc source's settings (spec service-config, "MSRC
 // source switch", "MSRC data ref setting" and "MSRC stale threshold
 // setting"; add-msrc-module design D12).
@@ -89,7 +132,8 @@ type feedSwitch struct {
 }
 
 // sourceSettings lists, per source, its feed switches with their defaults
-// (06-ARCHITECTURE.md Configuration). Every source listed here also has an
+// (06-ARCHITECTURE.md Configuration); oval has release lists instead
+// (ovalReleaseLists). Every source listed here also has an
 // optional sources.<source>.stale_after with no default: unset means the
 // global stale_after.
 var sourceSettings = []struct {
@@ -111,6 +155,7 @@ var sourceSettings = []struct {
 		{"vuls", true},
 		{"jvn", false},
 	}},
+	{"oval", nil},
 	{"msrc", []feedSwitch{
 		{"enabled", true},
 	}},
@@ -163,11 +208,18 @@ const msrcRefKey = "sources.msrc.ref"
 // (add-msrc-module design D12).
 var gitRef = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,100}$`)
 
+// releaseValue is one OVAL release: a number, or two dot-separated numbers.
+// It covers every configured release and keeps path and URL characters out
+// (add-oval-module design D12).
+var releaseValue = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
+
 // roleName is a lower-case PostgreSQL identifier of at most 63 bytes.
 var roleName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
 
 // envPrefix prefixes every environment variable: server.listen is
-// VULNFEED_SERVER_LISTEN.
+// VULNFEED_SERVER_LISTEN. Dots and hyphens both become underscores, so
+// sources.oval.suse.opensuse-leap is VULNFEED_SOURCES_OVAL_SUSE_OPENSUSE_LEAP
+// (spec service-config, "Environment variable names").
 const envPrefix = "VULNFEED"
 
 // Load resolves the configuration. path names a YAML config file; an empty
@@ -182,13 +234,16 @@ func Load(path string) (Config, error) {
 	v.SetDefault("stale_after", DefaultStaleAfter)
 	v.SetDefault("ingest.http_proxy", "")
 	v.SetDefault(msrcRefKey, DefaultMSRCRef)
+	for _, l := range ovalReleaseLists {
+		v.SetDefault(ovalKey(l.key), l.def)
+	}
 	for _, s := range sourceSettings {
 		for _, sw := range s.switches {
 			v.SetDefault("sources."+s.source+"."+sw.key, sw.on)
 		}
 	}
 	v.SetEnvPrefix(envPrefix)
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_", "-", "_"))
 	v.AutomaticEnv()
 	// A key without a default is read from the environment only when bound.
 	for _, s := range sourceSettings {
@@ -232,6 +287,16 @@ func Load(path string) (Config, error) {
 	if err := validateRef(v.GetString(msrcRefKey)); err != nil {
 		return Config{}, fmt.Errorf("%s: %w", msrcRefKey, err)
 	}
+	for _, l := range ovalReleaseLists {
+		key := ovalKey(l.key)
+		list, err := releaseList(v.Get(key))
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", key, err)
+		}
+		// The checked list replaces the raw value, so decoding cannot read
+		// it differently.
+		v.Set(key, list)
+	}
 
 	var cfg Config
 	if err := v.UnmarshalExact(&cfg); err != nil {
@@ -255,6 +320,61 @@ func Load(path string) (Config, error) {
 // staleAfterKey is a source's own stale threshold setting.
 func staleAfterKey(source string) string {
 	return "sources." + source + ".stale_after"
+}
+
+// ovalKey is the full key of a sources.oval release list.
+func ovalKey(key string) string {
+	return "sources.oval." + key
+}
+
+// releaseList reads one OVAL release list as the default, the file or the
+// environment gives it, and checks every release (design D12). The
+// environment gives a comma-separated string, split as viper's own decode
+// hook would split it (stringToWeakSliceHookFunc, viper v1.21.0 viper.go).
+// A YAML float is rejected rather than formatted: 3.20 would become "3.2".
+func releaseList(raw any) ([]string, error) {
+	var items []string
+	switch x := raw.(type) {
+	case []string:
+		items = x
+	case string:
+		if x != "" {
+			items = strings.Split(x, ",")
+		}
+	case []any:
+		for _, e := range x {
+			switch r := e.(type) {
+			case string:
+				items = append(items, r)
+			case int:
+				items = append(items, strconv.Itoa(r))
+			case int64:
+				items = append(items, strconv.FormatInt(r, 10))
+			case uint64:
+				items = append(items, strconv.FormatUint(r, 10))
+			case float32, float64:
+				return nil, fmt.Errorf("%v is a YAML number; quote each release, such as \"16.0\"", r)
+			default:
+				return nil, fmt.Errorf("%v is not a release; want a list of releases such as [\"13\", \"12\"]", r)
+			}
+		}
+	case nil:
+	default:
+		return nil, fmt.Errorf("%v is not a list of releases; want one such as [\"13\", \"12\"]", x)
+	}
+	seen := make(map[string]bool, len(items))
+	out := make([]string, 0, len(items))
+	for _, r := range items {
+		if !releaseValue.MatchString(r) {
+			return nil, fmt.Errorf("%q is not a release; want a number or two dot-separated numbers, such as 12 or 24.04", r)
+		}
+		if seen[r] {
+			return nil, fmt.Errorf("%q is listed twice", r)
+		}
+		seen[r] = true
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 // validateDSN accepts a PostgreSQL connection string (URL or keyword form)

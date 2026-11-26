@@ -22,7 +22,7 @@ Every task is one commit whose message starts with `add-oval-module:`. Within ea
 
 ## 2. Configuration (spec `service-config` "OVAL release lists", "OVAL stale threshold setting", "Environment variable names"; design D12)
 
-- [ ] 2.1 Tests first in `internal/config`:
+- [x] 2.1 Tests first in `internal/config`:
   - `TestOVALDefaults`: the 06-ARCHITECTURE.md matrix (scenario "Defaults");
   - `TestOVALFamilyOffInFile`: `fedora: []` (scenario "Family turned off in the file");
   - `TestOVALEnvList`: `VULNFEED_SOURCES_OVAL_UBUNTU=24.04`, and `=24.04,22.04` giving two releases;

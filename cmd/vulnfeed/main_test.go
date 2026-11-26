@@ -74,6 +74,11 @@ func TestInvalidIngestSettingsExit2(t *testing.T) {
 		{"VULNFEED_SOURCES_MSRC_ENABLED", "maybe", "sources.msrc.enabled"},
 		{"VULNFEED_SOURCES_MSRC_REF", "../main", "sources.msrc.ref"},
 		{"VULNFEED_SOURCES_MSRC_STALE_AFTER", "0s", "sources.msrc.stale_after"},
+		// Spec service-config, "OVAL release lists" and "OVAL stale
+		// threshold setting".
+		{"VULNFEED_SOURCES_OVAL_DEBIAN", "bookworm", "sources.oval.debian"},
+		{"VULNFEED_SOURCES_OVAL_SUSE_OPENSUSE_LEAP", "../16.0", "sources.oval.suse.opensuse-leap"},
+		{"VULNFEED_SOURCES_OVAL_STALE_AFTER", "-1h", "sources.oval.stale_after"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(tc.env, tc.value)

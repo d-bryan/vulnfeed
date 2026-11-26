@@ -257,7 +257,8 @@ Under O3 a, every stored field is mapped, with values as stored (BR-001):
   - `UnmarshalExact` rejects unknown families.
 - **Environment:**
   - The key replacer becomes `strings.NewReplacer(".", "_", "-", "_")`. That is safe: no existing key contains `-`. So `VULNFEED_SOURCES_OVAL_SUSE_OPENSUSE_LEAP=16.0` works.
-  - Lists from the environment are comma-separated, through viper's default `StringToSliceHookFunc(",")` (viper v1.21.0 `decoderConfig`; checked at apply, otherwise UNVERIFIED).
+  - Lists from the environment are comma-separated. At viper v1.21.0 the default decode hook is viper's own `stringToWeakSliceHookFunc(",")` (`viper.go`, `defaultDecoderConfig`; checked at apply on 2026-11-26), which splits on `,` and reads an empty string as an empty list. `Load` splits the same way itself before validating, then sets the checked list, so decoding cannot read it differently.
+  - A YAML number is not a release: an unquoted `3.20` or `16.0` is a float, which weak decoding would turn into `"3.2"` or `"16"`. Floats are rejected with a hint to quote; YAML integers (`[13, 12]`) are accepted as their decimal strings. (Found at apply; this tightens the spec's "anything else is rejected" without changing it.)
   - Viper treats an empty environment variable as unset (`AllowEmptyEnv` false), so emptying a family needs the config file (`fedora: []`). `deploy/README.md` says so.
 - **Wiring in `cmd/vulnfeed`:**
   - `newSources` returns `cve`, `cpe`, `oval`, `msrc`, matching `db.SourceSchemas`;
