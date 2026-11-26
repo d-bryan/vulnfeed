@@ -148,7 +148,15 @@ func (l *LazyDriver[D]) openGen(gen uint64) (drv D, err error) {
 	l.mu.Unlock()
 
 	opened, err := l.open(l.dsn)
-	if err != nil {
+	switch {
+	case err != nil && IsOverloaded(err):
+		// Refused for lack of resources, such as the serve role at its
+		// connection limit: overload, as ReadFailure classifies it
+		// (bound-serve-database-access design D6).
+		l.logger.Warn("the "+l.name+" database is overloaded; "+strings.ToUpper(l.name)+" requests answer 503",
+			"error", OpenCause(err))
+		return zero, l.unavailable
+	case err != nil:
 		l.logger.Error("cannot open the "+l.name+" database; "+strings.ToUpper(l.name)+" requests answer 503 until it opens",
 			"error", OpenCause(err))
 		return zero, l.unavailable

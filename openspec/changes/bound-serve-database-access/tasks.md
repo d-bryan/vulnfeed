@@ -114,7 +114,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 - [x] 8.1 `deploy/sql/roles.sql`: two separate, idempotent statements after the `vulnfeed_serve` block: `ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;` and `ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';`.
   - **Test first:** `TestRolesScript` (`internal/db/roles_integration_test.go`) asserts that `pg_roles.rolconnlimit` is 50 for `vulnfeed_serve` and -1 for `vulnfeed_ingest`, and that `SELECT setting FROM pg_settings WHERE name = 'statement_timeout'`, in a serve session, is `60000`.
   - **Verify:** `go test -tags integration ./internal/db/ -run TestRolesScript` passes.
-- [ ] 8.2 Integration: the limit protects `ingest`, and overload is a 503.
+- [x] 8.2 Integration: the limit protects `ingest`, and overload is a 503.
   - **Test (integration tag):**
     - holding 50 serve connections, an ingest-role connection succeeds, and a 51st serve connection fails with SQLSTATE 53300 (spec scenario "Ingest connects while serve is at its limit");
     - with every serve slot held, one request per source that needs a new connection answers 503 problem+json naming no host, role or password, and the log line says "overloaded": `getCvesBatch`, `listCpeVendorProducts`, `listOvalByCve`, `getMsrcVulnerability`;

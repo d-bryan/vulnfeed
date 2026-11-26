@@ -262,6 +262,29 @@ func TestLazyDriverOpenPanics(t *testing.T) {
 	}
 }
 
+// An open refused for lack of resources, such as the serve role at its
+// connection limit (53300), is logged at WARN as overloaded, like a read
+// (design D6), not as a database that cannot be opened; it still answers
+// the sentinel, a 503.
+func TestLazyDriverOverloadedOpen(t *testing.T) {
+	logger, logs := newTestLogger()
+	l := NewLazyDriver("postgres://u:secret@x/vulnfeed", func(dsn string) (*fakeDriver, error) {
+		return nil, fmt.Errorf("Failed to open DB. dbtype: postgres, dbpath: %s, err: %w", dsn,
+			&pgconn.PgError{Severity: "FATAL", Code: "53300", Message: "too many connections for role \"vulnfeed_serve\""})
+	}, "test", errTestUnavailable, logger)
+	if _, err := l.Get(t.Context()); !errors.Is(err, errTestUnavailable) {
+		t.Fatalf("Get on an overloaded open = %v, want the sentinel", err)
+	}
+	line := logs.String()
+	if strings.Count(line, "\n") != 1 || !strings.Contains(line, `"level":"WARN"`) ||
+		!strings.Contains(line, `"msg":"the test database is overloaded; TEST requests answer 503"`) {
+		t.Errorf("log %s, want one WARN line saying overloaded", line)
+	}
+	if strings.Contains(line, "cannot open") || strings.Contains(line, "secret") {
+		t.Errorf("log %s says cannot open or leaks the password", line)
+	}
+}
+
 // The failed-open line is logged once per attempt, not once per caller.
 func TestLazyDriverFailedOpenLogsOnce(t *testing.T) {
 	logger, logs := newTestLogger()
