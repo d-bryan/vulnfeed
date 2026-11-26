@@ -33,12 +33,13 @@ type `docker compose`.
    curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once PostgreSQL answers
    ```
 
-4. Load data. The `cve` and `cpe` sources are available; `oval` and `msrc`
-   arrive with their modules:
+4. Load data. The `cve`, `cpe` and `msrc` sources are available; `oval`
+   arrives with its module:
 
    ```sh
    podman compose -f deploy/compose.yaml run --rm ingest cve                   # every enabled CVE feed
    podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto   # one feed (about 2 MB)
+   podman compose -f deploy/compose.yaml run --rm ingest msrc                  # Microsoft data (about 11 MB)
    podman compose -f deploy/compose.yaml run --rm ingest all
    ```
 
@@ -56,6 +57,25 @@ type `docker compose`.
    curl -H 'Content-Type: application/json' -d '{"cveIds":["CVE-2024-3400"]}' \
         http://127.0.0.1:8080/v1/cves/batch
    ```
+
+   `msrc` is one item, the whole feed, so `--feed`, `--family` and
+   `--release` do not apply to it. It downloads windows-vuln-feed's two
+   published files (about 11 MB gzipped) from `raw.githubusercontent.com`,
+   at the commit that `sources.msrc.ref` (default `main`) names when the run
+   starts. One anonymous `api.github.com` call resolves that commit; GitHub
+   allows 60 per hour per address. `GET /v1/sources` shows that commit as
+   the `msrc` entry's `upstreamVersion`. A run whose commit is already loaded
+   records success without downloading. Then:
+
+   ```sh
+   curl http://127.0.0.1:8080/v1/msrc/vulnerabilities/CVE-2024-38063
+   curl http://127.0.0.1:8080/v1/msrc/kbs/4503327/supersedence
+   ```
+
+   To roll MSRC data back, set `sources.msrc.ref` to an earlier commit SHA
+   of windows-vuln-feed and run `ingest msrc`. To force a reload of the
+   same commit, clear the recorded commit first, as the ingest role:
+   `DELETE FROM msrc.load_meta;`.
 
    `--feed`, or `--family` and `--release`, narrow one source to matching
    items. `ingest` is a separate one-shot service (compose profile

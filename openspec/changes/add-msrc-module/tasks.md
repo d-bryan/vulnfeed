@@ -127,7 +127,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 8. Repo documentation outside `docs/` (design D16)
 
-- [ ] 8.1 Update `CLAUDE.md`: a repo-map row for `internal/source/msrc`; the invariant notes that `msrc` sets no upstream globals (no-op `ApplyUpstreamSettings`) and has no linkname; the `LoadedVersioner` hook in the `internal/ingest` row. Update `deploy/README.md`: `ingest msrc`, `sources.msrc.ref` as the data rollback, and clearing `msrc.load_meta` to force a reload. Verify `make hooks-test` passes and the protected-paths hook allowed both edits.
+- [x] 8.1 Update `CLAUDE.md`: a repo-map row for `internal/source/msrc`; the invariant notes that `msrc` sets no upstream globals (no-op `ApplyUpstreamSettings`) and has no linkname; the `LoadedVersioner` hook in the `internal/ingest` row. Update `deploy/README.md`: `ingest msrc`, `sources.msrc.ref` as the data rollback, and clearing `msrc.load_meta` to force a reload. Verify `make hooks-test` passes and the protected-paths hook allowed both edits.
 
 ## 9. End to end (TEST-017, MSRC part; design D14)
 
