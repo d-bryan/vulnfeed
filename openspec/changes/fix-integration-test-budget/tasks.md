@@ -52,7 +52,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest`. L
 
 ## 5. Final checks
 
-- [ ] 5.1 Run the full suite: `make test-integration`. Verify:
+- [x] 5.1 Run the full suite: `make test-integration`. Verify:
   - every package passes inside the timeout;
   - `podman ps` shows no PostgreSQL test container left from the run.
 
