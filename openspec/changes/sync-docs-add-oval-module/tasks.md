@@ -169,7 +169,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   - **"Claims that are not verified":** drop the SUSE/SLES 12/Fedora load line, the OVAL timing line, and goval from the delete-then-insert line.
 
   Check: `grep -n "waits for phase 2\|comes with its module\|30 checks" 09-VALIDATION-PLAN.md` finds nothing; `grep -n "TestSpecIgnoresOvalConfig\|TestOvalNotConfigured\|38" 09-VALIDATION-PLAN.md`.
-- [ ] 6.3 `10-OPEN-QUESTIONS.md`:
+- [x] 6.3 `10-OPEN-QUESTIONS.md`:
   - Q-001: `cve`, `cpe`, `oval` and `msrc` each have an optional `stale_after`; the AL2 sentence becomes "stays `ok` while it loads" (D7);
   - Q-006: answered by spike S3 and S3 D1 (2026-11-26), in the form other answered questions use;
   - Q-008: a dated note that Leap 15.6 and AL2 stay in the defaults and show `ok` while they load (O6); it stays open.
