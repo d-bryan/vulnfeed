@@ -1,6 +1,6 @@
 # Architecture: vulnerability-feed
 
-Status: Approved (owner, 2026-11-25); implementation builds on it. Each ADR's own Status line still governs that decision: ADR-005 and ADR-007 remain Proposed until the owner signs them off. Approval does not freeze the details. When building shows one must change, the change goes through a superseding ADR or the owner's review rather than drifting from this design.
+Status: Approved (owner, 2026-11-25); implementation builds on it. Each ADR's own Status line still governs that decision: ADR-007 remains Proposed until the owner signs it off. Approval does not freeze the details. When building shows one must change, the change goes through a superseding ADR or the owner's review rather than drifting from this design.
 
 ## Context and selected deployment style
 
@@ -12,7 +12,7 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | Command | Does | DB role | Network |
 |---|---|---|---|
 | `serve` | Huma API on the configured `server.listen` address (default `127.0.0.1:8080`, ADR-008); drivers built through upstream's unexported `db.newDB` (go:linkname) and opened with `OpenDB()` only, no migration | read-only | none outbound |
-| `ingest <source>\|all [--feed X] [--family F] [--release R]` | Sets the upstream globals (see "Database setup"), prepares the database (`internal/db.Prepare`: schemas, grants, status table), then per source takes a Postgres advisory lock, runs `NewDB()` (migrates), fetches, converts, inserts and records status per item. A source whose lock is held is reported busy | read-write | upstream hosts |
+| `ingest <source>\|all [--feed X] [--family F] [--release R]` | Sets the upstream globals (see "Database setup"), prepares the database (`internal/db.Prepare`: schemas, grants, status table), then per source takes a Postgres advisory lock, runs `NewDB()` (migrates; `msrc` applies its own migrations instead), fetches, converts, inserts and records status per item. A source whose lock is held is reported busy | read-write | upstream hosts |
 | `spec [--out dir]` | Writes `openapi.yaml` (3.1) and `openapi-3.0.yaml` (3.0.3) | none | none |
 
 ## Container/component responsibilities
@@ -23,12 +23,12 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 | `internal/api` | Huma config, the API builder `New(modules...)` that `serve` and `spec` share, `Page[T]` with the paging helper `Paginate`, its `Order` and the `limit`/`cursor` query types (`IDPageQuery`, `ObjectPageQuery`), `/healthz`, `/readyz` (database ping; the schema-version check comes in phase 4), errors; imports no source module | Huma v2 | none | RFC 9457 problem+json, including unrouted 404 and 405 |
 | `internal/config` | Config file plus environment variables; release matrix | none | none | Fails fast on invalid config |
 | `internal/status` | Status store (`meta.source_status`, written only by `ingest`); states derived when read (`stale` by age, `never-loaded`, `disabled`); `GET /v1/sources`. Phase 4 adds the `/readyz` schema-version check (each schema's `fetch_meta.SchemaVersion` against the upstream's `models.LatestSchemaVersion`) | `internal/db`, PostgreSQL | status rows, in schema `meta` (never `public`) | Never deletes history |
-| `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit; `upstream.go` is the only file that sets the upstream globals | modules, `internal/status`, `internal/db` | none | Per item: skip, log, flag (ADR-006) |
-| `internal/db` | Per-source `search_path` DSNs from the `database.*` settings; `Prepare` (schemas, the serve role's default privileges, the status table), run by `ingest`; password-free `Describe` for logs | pgx v5 | none | Preparation runs in one transaction |
+| `internal/ingest` | Orchestration, advisory locks, skip-and-flag, partial-success exit; `upstream.go` is the only file that sets the upstream globals. The optional `LoadedVersioner` hook lets a source report the data revision it loaded: `Run` records that instead of the library version, and keeps the stored one when a load fails (`add-msrc-module` D7) | modules, `internal/status`, `internal/db` | none | Per item: skip, log, flag (ADR-006) |
+| `internal/db` | Per-source `search_path` DSNs from the `database.*` settings; `Prepare` (schemas, the serve role's default privileges, the status table), run by `ingest`; password-free `Describe` for logs; `IsUndefinedTable` and `IsUnreachable`, the PostgreSQL error checks every source module shares (`add-msrc-module` D9) | pgx v5 | none | Preparation runs in one transaction |
 | `internal/source/cve` | Store wrapping go-cve `db.DB`; mapper; Huma ops; ingest glue | go-cve-dictionary v0.16.2 | `cve` schema (upstream migrations) | Mapper errors return 500 problem+json and are logged |
 | `internal/source/cpe` | Store wrapping go-cpe `db.DB`; narrow reads of `categorized_cpes`; title search; mapper; Huma ops; ingest glue with the commit check (`add-cpe-module` D1, D3, D5) | go-cpe-dictionary v0.10.0 | `cpe` schema (upstream migrations) | Per-feed skip and flag; a lost commit is a failed load |
 | `internal/source/oval` | Same pattern for goval, plus ported fetch glue per distro | goval-dictionary v0.15.3 | `oval` schema | Per-release skip and flag |
-| `internal/source/msrc` | Own repository and migrations, JSON loader, mapper, Huma ops | windows-vuln-feed `model` package | `msrc` schema | Whole-feed skip and flag |
+| `internal/source/msrc` | Own tables and migrations, applied by `ingest` only; fetching at the commit `sources.msrc.ref` resolves to; a streaming JSON decoder with record checks; a one-transaction replace; a lazy read-only store; mapper; Huma ops (`add-msrc-module` D1 to D8) | windows-vuln-feed `pkg/vulnerability/model` and `pkg/supercedence/model` (no driver) | `msrc` schema (own migrations) | Whole-feed skip and flag; a failed load keeps the rows |
 | `api/` | Committed `openapi.yaml` and `openapi-3.0.yaml` | `spec` | spec files | CI fails on any diff |
 | `deploy/` | `compose.yaml` (see "Local deployment (compose)"), `initdb/10-roles.sh` and `sql/roles.sql` (first-run roles), `e2e.sh` (TEST-017 in part, TEST-018), `README.md`; the `serve` and `ingest` images are built from the root `Dockerfile` | none | none | none |
 | `third_party/` | Upstream LICENSE and NOTICE files | none | none | none |
@@ -36,14 +36,14 @@ One Go binary with three subcommands, run locally next to PostgreSQL (see `diagr
 Modules never import each other, and `internal/api` imports no module: `cmd/vulnfeed` passes each module's `Register` into `internal/api.New`. `internal/archtest` (TEST-010) and depguard enforce both. The Go module path is `github.com/d-bryan/vulnfeed`.
 
 Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
-- `newSources` returns each source module's `ingest.Source`, in the fixed order `ingest all` runs them and `/v1/sources` lists them. Today that is `cve`.
-- `modules(moduleDeps{Ready, Sources, CVE, Logger})` returns every module's registration. `serve` fills the struct: its read-only pool, the status endpoint, the CVE store built from the serve DSN and the `sources.cve` settings read at startup, and its logger. `spec` passes the zero value, which registers the same operations without a database. Each later module adds a field.
-- `newServeHandler` takes the logger, and closes the CVE store with the pool.
+- `newSources` returns each source module's `ingest.Source`, in the fixed order `ingest all` runs them and `/v1/sources` lists them: `cve`, `cpe`, `msrc`. `oval` will go before `msrc`, matching `db.SourceSchemas`.
+- `modules(moduleDeps{Ready, Sources, CVE, CPE, MSRC, Logger})` returns every module's registration. `serve` fills the struct: its read-only pool, the status endpoint, the CVE, CPE and MSRC stores built from the serve DSN and their `sources.*` settings read at startup, and its logger. `spec` passes the zero value, which registers the same operations without a database. Each later module adds a field.
+- `newServeHandler` takes the logger, and closes the three stores with the pool.
 
 ## Trust boundaries, APIs, events and data flow
 
 **Trust boundaries:**
-1. Upstream data hosts to `ingest`: external data is parsed as untrusted input. Fetches use TLS. windows-vuln-feed is pinned by commit.
+1. Upstream data hosts to `ingest`: external data is parsed as untrusted input. Fetches use TLS. windows-vuln-feed's code is pinned by commit; its data commit is resolved from `sources.msrc.ref` and recorded with each load (`add-msrc-module` O1).
 2. Client to `serve`: no auth in the MVP (ADR-008). Exposure is limited by the default bind address, 127.0.0.1. The address is configurable; changing it exposes an API with no auth, a deliberate choice by the user.
 3. `serve` to PostgreSQL: a read-only role.
 

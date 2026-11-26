@@ -19,7 +19,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
 
 ## 2. Architecture and domain model (design D5, D7)
 
-- [ ] 2.1 `06-ARCHITECTURE.md`, status, components, wiring and trust:
+- [x] 2.1 `06-ARCHITECTURE.md`, status, components, wiring and trust:
   - **Status line:** "ADR-005 and ADR-007 remain Proposed" becomes "ADR-007 remains Proposed" (D5).
   - **`internal/source/msrc` row:**
     - holds: own tables and migrations, run by `ingest` only; a streaming JSON loader with record checks and a one-transaction replace; a lazy read-only store; mapper; Huma ops (D1, D3 to D8);
