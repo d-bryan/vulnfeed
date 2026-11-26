@@ -28,3 +28,7 @@
 #    vuls: true
 #    jvn: false
 #    stale_after: 168h    # unset: the global stale_after
+#  msrc:
+#    enabled: true
+#    ref: main            # a branch, tag or commit SHA; a SHA pins the data
+#    stale_after: 168h    # unset: the global stale_after

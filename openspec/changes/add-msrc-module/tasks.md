@@ -15,7 +15,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `make check` passes before any code of this change.
 
   Done 2026-11-26, before apply: rebased onto `master` 8dad650 without conflicts. `make check` passed: lint, unit tests, hooks-test 77/77, no `api/` diff. The planning commits were fast-forwarded to `master`. Design "Rebase review" records the re-check of O1 to O8.
-- [ ] 1.2 Add a commented `#  msrc:` block to `deploy/config.yaml` after the `cpe` block, in that block's form (design D12): `enabled: true`, `ref: main` (commented: a branch, tag or commit SHA; a SHA pins the data), `stale_after: 168h` (commented: unset means the global stale_after). Change nothing in `compose.yaml`. Verify:
+- [x] 1.2 Add a commented `#  msrc:` block to `deploy/config.yaml` after the `cpe` block, in that block's form (design D12): `enabled: true`, `ref: main` (commented: a branch, tag or commit SHA; a SHA pins the data), `stale_after: 168h` (commented: unset means the global stale_after). Change nothing in `compose.yaml`. Verify:
   - every added line is a comment, so the file still changes no setting;
   - `make check` passes.
 
