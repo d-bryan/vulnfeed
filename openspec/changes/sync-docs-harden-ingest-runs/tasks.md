@@ -24,7 +24,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 - [x] 2.1 `04-DOMAIN-MODEL.md`: the `SourceStatus` note (O2, O1) and the `ingest all` failure cell. Verify:
   - both rows keep their column count;
   - `grep -n 'kept when a load fails, and the upstream library version for the other sources' docs/architecture/04-DOMAIN-MODEL.md` finds nothing.
-- [ ] 2.2 `02-REQUIREMENTS.md`: FR-010 notes (no configured item; stopped source), the NFR-006 measure (panic), and the concurrent-ingest race bullet. Verify:
+- [x] 2.2 `02-REQUIREMENTS.md`: FR-010 notes (no configured item; stopped source), the NFR-006 measure (panic), and the concurrent-ingest race bullet. Verify:
   - the FR-010 and NFR-006 rows keep their column count, and their Status and Source columns are unchanged;
   - `git diff` touches only those three places.
 
