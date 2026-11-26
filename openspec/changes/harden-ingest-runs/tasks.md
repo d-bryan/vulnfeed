@@ -32,7 +32,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
 
 ## 4. CR-005 and CR-027: stopped sources, unrecorded outcomes, idle sessions (D2, D4, D5)
 
-- [ ] 4.1 Add `Stopped` cases to `TestExitCodes` (`cmd/vulnfeed/errors_test.go`) for "A stopped source counts against the exit code":
+- [x] 4.1 Add `Stopped` cases to `TestExitCodes` (`cmd/vulnfeed/errors_test.go`) for "A stopped source counts against the exit code":
   - `{Succeeded: 2, Stopped: 1}` exits 3;
   - `{Stopped: 1}` exits 1;
   - the partial message names the stopped count.
