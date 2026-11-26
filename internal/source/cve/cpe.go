@@ -47,12 +47,8 @@ func (s *Store) cpeIDs(ctx context.Context, cpe string) ([]string, error) {
 // CPE"). An ID that no longer matches, because a load changed it since its
 // list was built, is left out.
 func (s *Store) CpeDetails(ctx context.Context, cpe string, ids []string) ([]CveDetail, error) {
-	drv, err := s.drv.Get(ctx)
-	if err != nil {
-		return nil, err
-	}
 	mapped := make([]*CveDetail, len(ids))
-	if err := s.eachMatch(ctx, drv, cpe, ids, func(i int, d *models.CveDetail) {
+	if err := s.eachMatch(ctx, cpe, ids, func(i int, d *models.CveDetail) {
 		m := mapDetail(*d)
 		mapped[i] = &m
 	}); err != nil {
@@ -73,16 +69,20 @@ func (s *Store) CpeDetails(ctx context.Context, cpe string, ids []string) ([]Cve
 // GetByCpeURI rule at v0.16.2, made concurrent. keep runs concurrently,
 // once per position, and must not retain d. It is also the reference that
 // TestCpeRowsMatchPerCVEPath holds cpeRowIDs to (speed-up-cpe-matching
+// design D4). Each read goes through the driver's bound; masking and
+// filtering run after its slot is released (bound-serve-database-access
 // design D4).
-func (s *Store) eachMatch(ctx context.Context, drv cvedb.DB, cpe string, ids []string, keep func(i int, d *models.CveDetail)) error {
+func (s *Store) eachMatch(ctx context.Context, cpe string, ids []string, keep func(i int, d *models.CveDetail)) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(batchConcurrency)
 	for i, id := range ids {
 		g.Go(func() error {
-			if err := gctx.Err(); err != nil {
+			var d *models.CveDetail
+			err := s.drv.Do(gctx, func(drv cvedb.DB) error {
+				var err error
+				d, err = drv.Get(id)
 				return err
-			}
-			d, err := drv.Get(id)
+			})
 			if db.IsUndefinedTable(err) {
 				return nil
 			}

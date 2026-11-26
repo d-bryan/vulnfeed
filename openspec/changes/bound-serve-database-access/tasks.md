@@ -59,7 +59,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
     - `Do` on an unopenable driver returns the sentinel and runs no `fn`.
   - **Code:** a `semaphore.Weighted(8)` in `LazyDriver` (constant beside the type, O2 A); `Do` = `Get(ctx)`, `Acquire(ctx, 1)`, `fn`, `Release`.
   - **Verify:** `go test -race ./internal/db/` passes.
-- [ ] 4.3 Route every store read through `Do`.
+- [x] 4.3 Route every store read through `Do`.
   - **Code:**
     - `cve`: `get` and `Batch`, with one `Do` per ID inside each worker and masking and mapping after it; `eachMatch`; `listStamp`; `ListAdvisories`;
     - `cpe`: `listStamp`;

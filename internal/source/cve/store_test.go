@@ -3,11 +3,18 @@ package cve
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
+	"github.com/vulsio/go-cve-dictionary/models"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 // fakeOpener fails the first fails calls, then returns drv.
@@ -54,6 +61,55 @@ func TestOpenRetries(t *testing.T) {
 	}
 	if op.calls != 2 {
 		t.Errorf("opener called %d times, want 2 (one failure, one success)", op.calls)
+	}
+}
+
+// countingDriver stands in for upstream's driver in serve's reads: Get
+// records how many calls run at once and answers an empty detail after a
+// short wait. Every other method is the nil embedded interface's, so a read
+// that reaches one panics.
+type countingDriver struct {
+	cvedb.DB
+	inFlight, peak atomic.Int32
+}
+
+func (d *countingDriver) Get(string) (*models.CveDetail, error) {
+	n := d.inFlight.Add(1)
+	defer d.inFlight.Add(-1)
+	for {
+		p := d.peak.Load()
+		if n <= p || d.peak.CompareAndSwap(p, n) {
+			break
+		}
+	}
+	time.Sleep(2 * time.Millisecond)
+	return &models.CveDetail{}, nil
+}
+
+func (d *countingDriver) CloseDB() error { return nil }
+
+// bound-serve-database-access design D4: every upstream read goes through
+// LazyDriver.Do, so five concurrent 50-ID batches still run at most
+// db.DriverCalls upstream Gets at once.
+func TestBatchesShareTheDriverBound(t *testing.T) {
+	drv := &countingDriver{}
+	s := newStore("postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed?search_path=cve", defaultCVE,
+		slog.New(slog.DiscardHandler), func(string) (cvedb.DB, error) { return drv, nil })
+	ids := make([]string, 50)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("CVE-2024-%04d", i+1)
+	}
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Go(func() {
+			if _, err := s.Batch(t.Context(), ids); err != nil {
+				t.Errorf("Batch = %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	if p := drv.peak.Load(); p > db.DriverCalls {
+		t.Errorf("peak concurrent upstream Gets = %d, want at most %d", p, db.DriverCalls)
 	}
 }
 

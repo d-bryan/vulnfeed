@@ -82,13 +82,9 @@ func loadCpeRowRecords(t *testing.T) *dbtest.Postgres {
 // left, in numeric order (speed-up-cpe-matching design D4).
 func perCVEPath(t *testing.T, s *Store, cpe string) []string {
 	t.Helper()
-	drv, err := s.drv.Get(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
 	ids := slices.Clone(cpeRowFixtures)
 	keep := make([]bool, len(ids))
-	if err := s.eachMatch(context.Background(), drv, cpe, ids, func(i int, _ *models.CveDetail) { keep[i] = true }); err != nil {
+	if err := s.eachMatch(t.Context(), cpe, ids, func(i int, _ *models.CveDetail) { keep[i] = true }); err != nil {
 		t.Fatal(err)
 	}
 	var out []string

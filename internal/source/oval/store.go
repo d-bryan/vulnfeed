@@ -120,11 +120,9 @@ func (s *Store) resolve(family, release string) (gfam, rel string, err error) {
 // unreachable database is ErrUnavailable; any other failure is a read error
 // naming what.
 func (s *Store) query(ctx context.Context, what string, read func(ovaldb.DB) error) (loaded bool, err error) {
-	drv, err := s.drv.Get(ctx)
-	if err != nil {
-		return false, err
-	}
-	if err := read(drv); err != nil {
+	// read runs inside the driver's bound (bound-serve-database-access design
+	// D4); no read calls query, so a request never waits for a second slot.
+	if err := s.drv.Do(ctx, read); err != nil {
 		if neverLoaded(err) {
 			return false, nil
 		}

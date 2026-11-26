@@ -75,6 +75,11 @@ func NewLazyDriver[D interface{ CloseDB() error }](dsn string, open func(string)
 // one slot while waiting for another. Masking, mapping and filtering belong
 // after Do returns, so the slot covers only the upstream call.
 func (l *LazyDriver[D]) Do(ctx context.Context, fn func(D) error) error {
+	// A caller that has already gone, such as an errgroup worker whose
+	// sibling failed, starts no open.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	drv, err := l.Get(ctx)
 	if err != nil {
 		return err

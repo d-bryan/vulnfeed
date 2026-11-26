@@ -74,18 +74,18 @@ func openReadOnly(dsn string) (cvedb.DB, error) {
 // look empty"; design D6). A database that cannot be reached gives
 // ErrUnavailable.
 func (s *Store) Get(ctx context.Context, id string) (detail CveDetail, found bool, err error) {
-	drv, err := s.drv.Get(ctx)
-	if err != nil {
-		return CveDetail{}, false, err
-	}
-	return s.get(ctx, drv, id)
+	return s.get(ctx, id)
 }
 
-func (s *Store) get(ctx context.Context, drv cvedb.DB, id string) (CveDetail, bool, error) {
-	if err := ctx.Err(); err != nil {
-		return CveDetail{}, false, err
-	}
-	d, err := drv.Get(id)
+// get reads id through the driver's bound (bound-serve-database-access
+// design D4); masking and mapping run after the slot is released.
+func (s *Store) get(ctx context.Context, id string) (CveDetail, bool, error) {
+	var d *models.CveDetail
+	err := s.drv.Do(ctx, func(drv cvedb.DB) error {
+		var err error
+		d, err = drv.Get(id)
+		return err
+	})
 	if db.IsUndefinedTable(err) {
 		// No CVE feed has ever loaded, so upstream never migrated the cve
 		// schema: an empty source (design D5).
@@ -114,10 +114,6 @@ const batchConcurrency = 8
 // "Get CVEs in a batch"; design D7). Masking and the unknown rule are Get's.
 // A read error other than a never-migrated schema fails the whole batch.
 func (s *Store) Batch(ctx context.Context, ids []string) ([]CveDetail, error) {
-	drv, err := s.drv.Get(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var unique []string
 	seen := map[string]bool{}
 	for _, id := range ids {
@@ -136,7 +132,7 @@ func (s *Store) Batch(ctx context.Context, ids []string) ([]CveDetail, error) {
 	g.SetLimit(batchConcurrency)
 	for i, id := range unique {
 		g.Go(func() error {
-			d, found, err := s.get(gctx, drv, id)
+			d, found, err := s.get(gctx, id)
 			results[i] = result{d, found}
 			return err
 		})

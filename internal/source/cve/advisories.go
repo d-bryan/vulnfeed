@@ -64,11 +64,12 @@ func (s *Store) ListAdvisories(ctx context.Context, feed string) ([]AdvisoryCves
 		return nil, nil
 	}
 	v, err := s.lists.Get(ctx, "advisories:"+feed, func(ctx context.Context) (any, int, error) {
-		drv, err := s.drv.Get(ctx)
-		if err != nil {
-			return nil, 0, err
-		}
-		m, err := read(drv)
+		var m map[string][]string
+		err := s.drv.Do(ctx, func(drv cvedb.DB) error {
+			var err error
+			m, err = read(drv)
+			return err
+		})
 		if err != nil {
 			return nil, 0, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, feed+" advisories")
 		}

@@ -5,6 +5,9 @@ import (
 	"log/slog"
 	"time"
 
+	cpedb "github.com/vulsio/go-cpe-dictionary/db"
+	"github.com/vulsio/go-cpe-dictionary/models"
+
 	"github.com/d-bryan/vulnfeed/internal/cache"
 	"github.com/d-bryan/vulnfeed/internal/db"
 )
@@ -35,11 +38,12 @@ func newLists(logger *slog.Logger, stamp cache.StampFunc) *cache.Lists {
 // read-only role. A missing table means no feed has loaded; an unreachable
 // database is ErrUnavailable (design D6, D9).
 func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
-	drv, err := s.drv.Get(ctx)
-	if err != nil {
-		return time.Time{}, false, err
-	}
-	meta, err := drv.GetFetchMeta()
+	var meta *models.FetchMeta
+	err := s.drv.Do(ctx, func(drv cpedb.DB) error {
+		var err error
+		meta, err = drv.GetFetchMeta()
+		return err
+	})
 	switch {
 	case db.IsUndefinedTable(err):
 		return time.Time{}, false, nil
