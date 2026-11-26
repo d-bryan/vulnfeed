@@ -44,24 +44,22 @@ func RecordSuccess(ctx context.Context, d DB, k Key, at time.Time, version strin
 }
 
 // RecordFailure records a failed load finished at at with errText, keeping
-// the last success time. An empty version keeps the stored one: a source
-// that reports the data revision it loaded passes none on failure, since
-// the earlier data is still served (add-msrc-module design D7). errText
-// must already be free of secrets.
-func RecordFailure(ctx context.Context, d DB, k Key, at time.Time, version, errText string) error {
+// the last success time and the stored upstream version: the earlier data
+// is still what is served, so the version stays that of the data served,
+// for every source (spec source-status, "Ingest records each item's
+// outcome"; harden-ingest-runs design D8, owner decision O2). An item that
+// never loaded has no version. errText must already be free of secrets.
+func RecordFailure(ctx context.Context, d DB, k Key, at time.Time, errText string) error {
 	if errText == "" {
 		errText = "unknown error"
 	}
 	_, err := d.Exec(ctx, `INSERT INTO `+db.StatusTable+`
-		(source, feed, release, last_attempt_at, last_error, upstream_version)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		(source, feed, release, last_attempt_at, last_error)
+		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (source, feed, release) DO UPDATE SET
 		  last_attempt_at = EXCLUDED.last_attempt_at,
-		  last_error = EXCLUDED.last_error,
-		  upstream_version = CASE WHEN EXCLUDED.upstream_version = ''
-		                          THEN `+db.StatusTable+`.upstream_version
-		                          ELSE EXCLUDED.upstream_version END`,
-		k.Source, k.Feed, k.Release, at, errText, version)
+		  last_error = EXCLUDED.last_error`,
+		k.Source, k.Feed, k.Release, at, errText)
 	if err != nil {
 		return fmt.Errorf("record failure for %s: %w", k, err)
 	}

@@ -51,7 +51,8 @@ type Source interface {
 	// stale_after (design D5).
 	StaleAfter() time.Duration
 	// UpstreamVersion is the pinned upstream module version that loads the
-	// data, recorded with each outcome.
+	// data, recorded with each successful load that reports no version of
+	// its own.
 	UpstreamVersion() string
 	// ApplyUpstreamSettings sets the global settings this source's upstream
 	// library reads beyond the shared viper keys, such as the revision it
@@ -71,8 +72,9 @@ type Source interface {
 // LoadedVersioner is implemented by a Source whose loads report the
 // upstream version they loaded, such as a data commit (spec source-status,
 // "Ingest records each item's outcome"; add-msrc-module design D7, O6).
-// Run records that version instead of UpstreamVersion on success, and keeps
-// the stored version on failure, since the old data is still what is served.
+// Run records that version instead of UpstreamVersion on success. A failure
+// keeps the stored version for every source, with or without this hook
+// (harden-ingest-runs design D8).
 type LoadedVersioner interface {
 	// LoadedVersion is the version the last successful Load of it loaded,
 	// or "" to record UpstreamVersion.

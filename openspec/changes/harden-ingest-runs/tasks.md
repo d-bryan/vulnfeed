@@ -96,7 +96,7 @@ Each task is one commit, `harden-ingest-runs: <step>`. Integration tests run wit
   - a first-ever failure shows `""`.
 
   Update `TestRecordSuccess` and `TestRecordFailureKeepsSuccess`. Verify that it fails to compile first.
-- [ ] 7.2 Drop `RecordFailure`'s `version` parameter: insert `''`, never update `upstream_version` on conflict. Remove `failVersion` from `Run`, and update the `LoadedVersioner` and `RecordFailure` godoc. Verify with `go test -tags integration ./internal/status/`.
+- [x] 7.2 Drop `RecordFailure`'s `version` parameter: insert `''`, never update `upstream_version` on conflict. Remove `failVersion` from `Run`, and update the `LoadedVersioner` and `RecordFailure` godoc. Verify with `go test -tags integration ./internal/status/`.
 - [ ] 7.3 Replace `TestRunWithoutLoadedVersioner` with `TestRunFailureKeepsLibraryVersion` for "Library version on failure" and "First load fails": succeed with `fake-v1`, call `SetUpstreamVersion("fake-v2")`, fail, and the record still says `fake-v1`; a fresh item that fails has `""`. Verify with `go test -tags integration ./internal/ingest/` and `TestRunRecordsLoadedVersion`.
 
 ## 8. Final checks
