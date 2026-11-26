@@ -27,7 +27,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest`. L
     - `go test -race ./internal/source/msrc/` passes;
     - the "file passes its size limit" error still wraps `errTooLarge`;
     - lint passes.
-- [ ] 2.2 The "oversized file" case of `TestLoadFailureKeepsRows` builds its source with `withMaxDecompressed(1 << 20)`. `oversizedArray(t, limit)` writes `[` plus whitespace up to `limit + 1` bytes. Every other case and the initial load keep the default cap (design D2). Verify:
+- [x] 2.2 The "oversized file" case of `TestLoadFailureKeepsRows` builds its source with `withMaxDecompressed(1 << 20)`. `oversizedArray(t, limit)` writes `[` plus whitespace up to `limit + 1` bytes. Every other case and the initial load keep the default cap (design D2). Verify:
   - `go test -race -tags integration -run TestLoadFailureKeepsRows -v ./internal/source/msrc/` passes, with the `oversized_file` subtest under 5 s;
   - the subtest still asserts that the error names "size limit", that snapshot A is unchanged, and that `LoadedVersion` is empty;
   - the timing is recorded in the commit message.

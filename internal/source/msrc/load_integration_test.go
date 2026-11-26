@@ -54,9 +54,11 @@ func newLoadEnv(t *testing.T) *loadEnv {
 	return &loadEnv{pg: pg, ingest: in, serve: pg.ServeDSN, upstream: up}
 }
 
-// source returns an msrc source reading from the fake upstream.
-func (e *loadEnv) source(ref string) *Source {
-	return NewSource(config.MSRCSource{Enabled: true, Ref: ref}, "", WithBaseURLs(e.upstream.URL, e.upstream.URL))
+// source returns an msrc source reading from the fake upstream, with any
+// further options after the base URLs.
+func (e *loadEnv) source(ref string, opts ...Option) *Source {
+	opts = append([]Option{WithBaseURLs(e.upstream.URL, e.upstream.URL)}, opts...)
+	return NewSource(config.MSRCSource{Enabled: true, Ref: ref}, "", opts...)
 }
 
 func (e *loadEnv) load(t *testing.T, s *Source) error {
@@ -253,6 +255,16 @@ func TestLoadSkipsUnchangedCommit(t *testing.T) {
 // Spec msrc-source, "A failed MSRC load keeps the data" and "MSRC input is
 // checked before it is stored": each failure leaves commit A's rows.
 func TestLoadFailureKeepsRows(t *testing.T) {
+	// oversizedLimit is the decompressed cap of the "oversized file" case
+	// (fix-integration-test-budget design D2). With the 1 GiB production cap
+	// the case takes over 10 minutes under -race: encoding/json keeps the
+	// whole whitespace run in its buffer and re-copies it on every gzip
+	// read, and the race detector instruments each copy. TestDownloadLimits
+	// still drives the 1 GiB cap itself.
+	const oversizedLimit = 1 << 20
+	// opts are a case's further source options; the initial load and every
+	// other case keep the production cap.
+	opts := map[string][]Option{"oversized file": {withMaxDecompressed(oversizedLimit)}}
 	for name, tc := range map[string]struct {
 		ref     string
 		prepare func(t *testing.T, up *msrctest.Upstream)
@@ -281,10 +293,10 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 		}, "NUL"},
 		// Spec msrc-source, "MSRC input is checked before it is stored":
 		// scenario "Oversized file". The decoder reads whitespace past the
-		// 1 GiB limit, inside the transaction, so the rollback keeps A.
+		// source's limit, inside the transaction, so the rollback keeps A.
 		"oversized file": {"main", func(t *testing.T, up *msrctest.Upstream) {
 			up.Publish(t, "main", shaB, vulnsB, supB)
-			up.SetFile(shaB, msrctest.VulnerabilityFile, oversizedArray(t))
+			up.SetFile(shaB, msrctest.VulnerabilityFile, oversizedArray(t, oversizedLimit))
 		}, "size limit"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -293,7 +305,7 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			tc.prepare(t, e.upstream)
-			s := e.source(tc.ref)
+			s := e.source(tc.ref, opts[name]...)
 			err := e.load(t, s)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want one naming %q", err, tc.want)
@@ -309,9 +321,9 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 }
 
 // oversizedArray is a gzip stream of a JSON array's opening bracket
-// followed by whitespace that decompresses to one byte past
-// maxDecompressed: valid JSON so far, so only the size limit stops it.
-func oversizedArray(t *testing.T) []byte {
+// followed by limit bytes of whitespace, so it decompresses to one byte past
+// limit: valid JSON so far, so only the size limit stops it.
+func oversizedArray(t *testing.T, limit int64) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	zw, err := gzip.NewWriterLevel(&b, gzip.BestSpeed)
@@ -322,10 +334,12 @@ func oversizedArray(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	spaces := bytes.Repeat([]byte{' '}, 1<<20)
-	for n := int64(0); n < maxDecompressed; n += int64(len(spaces)) {
-		if _, err := zw.Write(spaces); err != nil {
+	for left := limit; left > 0; {
+		k := min(left, int64(len(spaces)))
+		if _, err := zw.Write(spaces[:k]); err != nil {
 			t.Fatal(err)
 		}
+		left -= k
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
