@@ -39,7 +39,7 @@ None.
 - **Out of scope:**
   - Saving data for feeds whose fetch happens inside upstream's own insert (nvd, mitre, jvn): this would need an upstream change, which the project does not seek. The status becomes truthful instead.
   - A per-feed minimum-size heuristic beyond "zero" and "fewer than fetched".
-- **Owner decisions (raised here, settled in design):**
-  - Adopt "empty loads fail" for `cve` and `cpe`, as D6 did for `oval` (recommended). This changes the `cpe-source` wording "replace with the feed's current content".
+- **Owner decisions:**
+  - **Decided 2026-11-26:** "empty loads fail" is adopted for `cve` and `cpe`, as D6 did for `oval`. The `cpe-source` wording "replace with the feed's current content" changes accordingly.
   - CR-013: a package floor of "at least one package per release" (recommended), or a threshold on the share of unrecognised phrases.
 - **Planning:** specs, design and tasks are written when this change starts.

@@ -45,7 +45,8 @@ None.
 - **OpenAPI output:** yes.
   - `maxLength: 255` on two path parameters of `listCpes` adds a request constraint.
   - `getCvesBatch` gains declared 400 and 413 responses.
-  - Both are regenerated into `api/`. Neither removes or renames anything, but a breaking-change differ may classify a new `maxLength` as breaking. The owner sets the `info.version` bump (minor recommended; no value longer than 255 can ever match a stored CPE).
+  - Both are regenerated into `api/`. Neither removes or renames anything; a breaking-change differ may classify the new `maxLength` as breaking, but no value longer than 255 can ever match a stored CPE.
+  - **Decided 2026-11-26:** `info.version` gets a minor bump.
 - **Code:** `cmd/vulnfeed/serve.go`, `internal/api` (Host middleware), `internal/source/cpe/{api.go,search.go,lists.go}`, `internal/source/cve/api.go`, `api/`, tests.
 - **Out of scope:**
   - Authentication (OOS-002).
@@ -53,7 +54,6 @@ None.
   - Database-side limits (`bound-serve-database-access`).
   - Response security headers such as `nosniff` (the review noted them, not as findings).
 - **Owner decisions (raised here, settled in design):**
-  - The OpenAPI additions and the `info.version` bump.
   - The Host allow-list as fixed behaviour under loopback (recommended) or as a new `server.allowed_hosts` key.
   - The shutdown overrun: today exit 1; a WARN with exit 0 would match the `service-cli` wording "exits 0 after SIGTERM" (recommended).
   - The timeout values (recommended: idle 120 s, write 60 s, 64 KiB headers) and the search concurrency (recommended 2).

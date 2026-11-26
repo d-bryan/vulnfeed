@@ -22,7 +22,7 @@ About 13 concurrent batch requests can exhaust PostgreSQL's 100 connections. Cli
 - **CR-032:** "never migrated" is decided once, from the cache stamp. A missing table found mid-read is an error and is never cached as an empty list.
 - **CR-033:** a cancelled request is not logged as a database failure, and a context deadline is not classified as "unreachable".
 
-The CVE, CPE and OVAL stores share this pattern, and MSRC its pool part. Lifting the shared code (`lift-shared-module-code`) first makes this one edit instead of four. The two changes are sequenced in design.
+The CVE, CPE and OVAL stores share this pattern, and MSRC its pool part. `lift-shared-module-code` runs first (owner decision, 2026-11-26), so each fix here is made once, in the shared lazy opener and `ReadError`.
 
 ## Capabilities
 

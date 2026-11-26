@@ -45,7 +45,7 @@ None. This is a refactor with unchanged behaviour; `.openspec.yaml` sets `skip_s
 ## Impact
 
 - **Design IDs:** ADR-003 (upstream types stay in their module; enforcement strengthened), TEST-010 (module boundaries); `add-cpe-module` D16 and `add-oval-module`'s "copied, not lifted" (reversed, an owner decision); `07-DESIGN-PATTERNS.md`.
-- **Roadmap:** phase 4 ("Hardening and v0.1.0"). Recommended before `bound-serve-database-access`, so its fixes land once; ahead of the final pre-push step. Its `docs/architecture/` updates (06 "Components" and "Code layout", 07, `CLAUDE.md` repo map) go through `sync-docs-lift-shared-module-code`.
+- **Roadmap:** phase 4 ("Hardening and v0.1.0"). It runs before `bound-serve-database-access` (owner decision, 2026-11-26), so those fixes land once, and ahead of the final pre-push step. Its `docs/architecture/` updates (06 "Components" and "Code layout", 07, `CLAUDE.md` repo map) go through `sync-docs-lift-shared-module-code`.
 - **OpenAPI output:** none. `make check`'s spec diff proves it.
 - **Code:**
   - new: `internal/buildinfo/`, `internal/cache/`, `internal/cveid/` (names are settled in design);
@@ -53,7 +53,7 @@ None. This is a refactor with unchanged behaviour; `.openspec.yaml` sets `skip_s
 - **Out of scope:**
   - Sharing linkname drivers, masks, mappers or DTOs, which must name their own upstream package.
   - Any module importing another.
-- **Owner decisions (raised here, settled in design):**
-  - Reverse D16's copy-over-lift for the pieces listed (recommended), or keep copying and accept per-module edits.
+- **Owner decisions:**
+  - **Decided 2026-11-26:** D16's copy-over-lift is reversed for the pieces listed. This change runs before `bound-serve-database-access`, so those fixes land once.
   - Whether OVAL's status-error pass-through becomes the shared rule (recommended; it is the more correct behaviour).
 - **Planning:** design and tasks are written when this change starts.
