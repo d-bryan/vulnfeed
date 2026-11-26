@@ -31,7 +31,9 @@ context: |
     categorized_cpes itself, named from its model (table.go): serve's narrow reads,
     filtered by fetch_type and matched with = (rows.go; TestReadsMatchUpstream), and
     ingest's commit check after each insert, since upstream ignores Commit's result
-    (load.go; TestLoadDetectsUncommittedInsert).
+    (load.go; TestLoadDetectsUncommittedInsert). The msrc module imports only
+    windows-vuln-feed's model packages: no driver, no linkname. Its own tables are
+    migrated by ingest only and read by serve as the read-only role.
   - Upstream package globals (every viper key the libraries read, and each upstream's
     config.Revision, set through ingest.Source.ApplyUpstreamSettings) are set once at
     ingest startup, never in serve. The key list with its values is in docs/architecture/
