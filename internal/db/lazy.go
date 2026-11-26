@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/semaphore"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -43,13 +44,46 @@ type LazyDriver[D interface{ CloseDB() error }] struct {
 	// gen counts Closes. An open started in an earlier generation finished
 	// after a Close, so it closes what it opened instead of keeping it.
 	gen uint64
+
+	// calls bounds the upstream calls running at once through Do.
+	calls *semaphore.Weighted
 }
+
+// DriverCalls bounds the upstream calls one LazyDriver runs at once through
+// Do, and so the connections upstream's gorm pool can hold: the upstream db
+// packages start no goroutines and serve's reads open no transaction, so one
+// call holds at most one connection (bound-serve-database-access design D4,
+// O1). It equals the CVE batch fan-out, so one batch still runs at full
+// width. A constant, not configuration (design O2).
+const DriverCalls = 8
 
 // NewLazyDriver returns a driver handle for dsn that opens nothing yet.
 // unavailable is the module's sentinel, returned while the driver cannot be
 // opened.
 func NewLazyDriver[D interface{ CloseDB() error }](dsn string, open func(string) (D, error), name string, unavailable error, logger *slog.Logger) *LazyDriver[D] {
-	return &LazyDriver[D]{dsn: dsn, open: open, name: name, unavailable: unavailable, logger: logger}
+	return &LazyDriver[D]{
+		dsn: dsn, open: open, name: name, unavailable: unavailable, logger: logger,
+		calls: semaphore.NewWeighted(DriverCalls),
+	}
+}
+
+// Do runs fn with the open driver once one of DriverCalls slots is free, the
+// way every serve read reaches upstream (design D4). Waiting for the open or
+// a slot ends with ctx, returning ctx's error without calling fn; fn itself
+// takes no context, because upstream's reads take none, so a call that has
+// started runs to its end. fn must not call Do: a request then never holds
+// one slot while waiting for another. Masking, mapping and filtering belong
+// after Do returns, so the slot covers only the upstream call.
+func (l *LazyDriver[D]) Do(ctx context.Context, fn func(D) error) error {
+	drv, err := l.Get(ctx)
+	if err != nil {
+		return err
+	}
+	if err := l.calls.Acquire(ctx, 1); err != nil {
+		return err
+	}
+	defer l.calls.Release(1)
+	return fn(drv)
 }
 
 // Get returns the open driver, opening it first if needed. A failed open

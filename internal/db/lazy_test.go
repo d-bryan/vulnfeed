@@ -288,6 +288,93 @@ func TestLazyDriverFailedOpenLogsOnce(t *testing.T) {
 	}
 }
 
+// bound-serve-database-access design D4, O1: Do runs at most 8 upstream calls
+// at once per driver, so gorm's pool holds at most 8 connections.
+func TestLazyDriverDoBounds(t *testing.T) {
+	logger, _ := newTestLogger()
+	drv := &fakeDriver{}
+	l := NewLazyDriver("postgres://x/vulnfeed", func(string) (*fakeDriver, error) { return drv, nil }, "test", errTestUnavailable, logger)
+
+	var inFlight, peak atomic.Int32
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Go(func() {
+			err := l.Do(t.Context(), func(d *fakeDriver) error {
+				if d != drv {
+					t.Error("Do passed another driver")
+				}
+				n := inFlight.Add(1)
+				for {
+					p := peak.Load()
+					if n <= p || peak.CompareAndSwap(p, n) {
+						break
+					}
+				}
+				time.Sleep(5 * time.Millisecond)
+				inFlight.Add(-1)
+				return nil
+			})
+			if err != nil {
+				t.Errorf("Do = %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	if p := peak.Load(); p > DriverCalls || p < 2 {
+		t.Errorf("peak concurrent upstream calls = %d, want at most %d (and some concurrency)", p, DriverCalls)
+	}
+	if DriverCalls != 8 {
+		t.Errorf("DriverCalls = %d, want 8 (design O1)", DriverCalls)
+	}
+}
+
+// A caller whose context ends while every slot is busy returns ctx's error
+// without running fn; fn's error comes back as it is.
+func TestLazyDriverDoWaitsForSlot(t *testing.T) {
+	logger, _ := newTestLogger()
+	l := NewLazyDriver("postgres://x/vulnfeed", func(string) (*fakeDriver, error) { return &fakeDriver{}, nil }, "test", errTestUnavailable, logger)
+
+	release := make(chan struct{})
+	var busy sync.WaitGroup
+	var holding atomic.Int32
+	for range DriverCalls {
+		busy.Go(func() {
+			_ = l.Do(t.Context(), func(*fakeDriver) error {
+				holding.Add(1)
+				<-release
+				return nil
+			})
+		})
+	}
+	waitFor(t, "every slot to be held", func() bool { return holding.Load() == DriverCalls })
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	ran := false
+	if err := l.Do(ctx, func(*fakeDriver) error { ran = true; return nil }); !errors.Is(err, context.DeadlineExceeded) || ran {
+		t.Errorf("Do with every slot busy = %v (fn ran: %v), want ctx's error and no call", err, ran)
+	}
+	close(release)
+	busy.Wait()
+
+	boom := errors.New("boom")
+	if err := l.Do(t.Context(), func(*fakeDriver) error { return boom }); !errors.Is(err, boom) {
+		t.Errorf("Do = %v, want fn's error", err)
+	}
+}
+
+// Do on a driver that cannot open answers the sentinel and calls nothing.
+func TestLazyDriverDoUnopenable(t *testing.T) {
+	logger, _ := newTestLogger()
+	l := NewLazyDriver("postgres://x/vulnfeed", func(string) (*fakeDriver, error) {
+		return nil, fmt.Errorf("open: %w", errors.New("connection refused"))
+	}, "test", errTestUnavailable, logger)
+	ran := false
+	if err := l.Do(t.Context(), func(*fakeDriver) error { ran = true; return nil }); !errors.Is(err, errTestUnavailable) || ran {
+		t.Errorf("Do on an unopenable driver = %v (fn ran: %v), want the sentinel and no call", err, ran)
+	}
+}
+
 // The pool is created on first use and kept; Close is idempotent.
 func TestLazyPool(t *testing.T) {
 	p := NewLazyPool("postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed", "test")

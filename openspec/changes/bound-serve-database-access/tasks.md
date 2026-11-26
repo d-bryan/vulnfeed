@@ -52,7 +52,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
     `TestLazyDriverOpensOnce`, `TestLazyDriverOpenFailureRetries` and `TestLazyDriverClose` move to `Get(ctx)`.
   - **Code:** `Get(ctx)` with `singleflight.Group.DoChan`, `select` on `ctx.Done()`, `recover` inside the open function, and a closed flag. Update every caller (`cve` `store.go`, `cpe.go`, `lists.go`, `advisories.go`; `cpe` `lists.go`; `oval` `store.go`) and the tests that call `s.drv.Get()` to pass a context.
   - **Verify:** `go test -race ./internal/db/ ./internal/source/...` passes; `go test -tags integration ./internal/source/cve/ ./internal/source/cpe/ ./internal/source/oval/` passes.
-- [ ] 4.2 `LazyDriver.Do(ctx, fn)` bounds concurrent upstream calls at 8.
+- [x] 4.2 `LazyDriver.Do(ctx, fn)` bounds concurrent upstream calls at 8.
   - **Test first:**
     - 50 goroutines call `Do`, with `fn` recording the maximum in flight and blocking briefly: the maximum is never above 8;
     - a caller whose context is cancelled while all 8 slots are busy returns `context.Canceled` without running `fn`;
