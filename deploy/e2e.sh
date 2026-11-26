@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end check of the compose deployment: TEST-018 (loopback only by
-# default) and TEST-017 in part (compose comes up and serves; the CVE, CPE
-# and MSRC sources each ingest real data and serve it, which needs the
+# default) and TEST-017 in part (compose comes up and serves; the CVE, CPE,
+# OVAL and MSRC sources each ingest real data and serve it, which needs the
 # network). Run from
 # anywhere; uses `podman compose` when available, else `docker compose`
 # (override with COMPOSE="docker compose").
@@ -61,6 +61,8 @@ sources:
     cisco: false
   cpe:
     jvn: true
+  oval:
+    alpine: ["3.24", "3.99"]
 EOF
 umask 077
 
@@ -205,6 +207,49 @@ check "GET /v1/cpes/search?title=<that title>&limit=1 returns it with score 1" \
 	bash -c "curl -sf \"$base/v1/cpes/search?title=\$1&limit=1\" | jq -e --arg t \"\$2\" \
 		'(.matches | length) == 1 and .matches[0].title == \$t and .matches[0].score == 1' >/dev/null" \
 	_ "$(enc "$title")" "$title"
+
+# TEST-017, OVAL part (add-oval-module design D12): Alpine 3.24 is two small
+# YAML files from secdb.alpinelinux.org, loaded by the one-shot ingest
+# service; serve reads it back through all three OVAL operations, for a
+# package and a CVE taken from the loaded rows. Alpine names no advisories.
+set +e
+oval_out=$(compose run --rm ingest oval --family alpine --release 3.24 2>&1)
+oval_code=$?
+set -e
+check "compose run --rm ingest oval --family alpine --release 3.24 exits 0" test "$oval_code" = 0
+if [ "$oval_code" != 0 ]; then
+	echo "e2e: ingest output (last 20 lines):" >&2
+	printf '%s\n' "$oval_out" | tail -20 >&2
+fi
+oval_pkg=$(psql_one "SELECT p.name FROM oval.packages p JOIN oval.definitions d ON p.definition_id = d.id
+	JOIN oval.roots r ON d.root_id = r.id WHERE r.family = 'alpine' AND r.os_version = '3.24' ORDER BY p.name LIMIT 1" | tr -d '[:space:]')
+oval_cve=$(psql_one "SELECT c.cve_id FROM oval.cves c JOIN oval.advisories a ON c.advisory_id = a.id
+	JOIN oval.definitions d ON a.definition_id = d.id JOIN oval.roots r ON d.root_id = r.id
+	WHERE r.family = 'alpine' AND r.os_version = '3.24' AND c.cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY c.cve_id LIMIT 1" | tr -d '[:space:]')
+check "oval tables hold an alpine/3.24 package ('${oval_pkg}') and CVE ('${oval_cve}')" \
+	bash -c "[ -n '$oval_pkg' ] && [[ '$oval_cve' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]]"
+check "GET /v1/oval/alpine/3.24/packages/$oval_pkg is 200 with definitions" \
+	bash -c "curl -sf \"$base/v1/oval/alpine/3.24/packages/\$1\" | jq -e '.definitions | length > 0' >/dev/null" \
+	_ "$(enc "$oval_pkg")"
+check "GET /v1/oval/alpine/3.24/cves/$oval_cve is 200 with definitions" \
+	bash -c "curl -sf '$base/v1/oval/alpine/3.24/cves/$oval_cve' | jq -e '.definitions | length > 0' >/dev/null"
+check "GET /v1/oval/alpine/3.24/advisories is 200 with an empty page" \
+	bash -c "curl -sf '$base/v1/oval/alpine/3.24/advisories' | jq -e '(.items | length) == 0 and (has(\"nextCursor\") | not)' >/dev/null"
+check "GET /v1/oval/debian/11/packages/openssl is 404 (not configured)" \
+	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/oval/debian/11/packages/openssl")" = 404
+
+# TEST-011 against a real missing URL: the settings file lists alpine 3.99,
+# which secdb does not publish (404), so that ingest exits 1 and /v1/sources
+# shows the release unavailable.
+set +e
+compose run --rm ingest oval --family alpine --release 3.99 >/dev/null 2>&1
+missing_code=$?
+set -e
+check "compose run --rm ingest oval --family alpine --release 3.99 exits 1" test "$missing_code" = 1
+check "GET /v1/sources: oval alpine/3.99 is unavailable and alpine/3.24 ok at v0.15.3" \
+	bash -c "curl -sf '$base/v1/sources' | jq -e '
+		([.items[] | select(.source == \"oval\" and .feed == \"alpine\" and .release == \"3.99\") | .status] == [\"unavailable\"]) and
+		([.items[] | select(.source == \"oval\" and .feed == \"alpine\" and .release == \"3.24\") | [.status, .upstreamVersion]] == [[\"ok\", \"v0.15.3\"]])' >/dev/null"
 
 # TEST-017, MSRC part (add-msrc-module design D14): ingest resolves
 # sources.msrc.ref (default main) on api.github.com and downloads both files

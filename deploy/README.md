@@ -33,12 +33,12 @@ type `docker compose`.
    curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once PostgreSQL answers
    ```
 
-4. Load data. The `cve`, `cpe` and `msrc` sources are available; `oval`
-   arrives with its module:
+4. Load data. The `cve`, `cpe`, `oval` and `msrc` sources are available:
 
    ```sh
    podman compose -f deploy/compose.yaml run --rm ingest cve                   # every enabled CVE feed
    podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto   # one feed (about 2 MB)
+   podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --release 3.24   # one OVAL release
    podman compose -f deploy/compose.yaml run --rm ingest msrc                  # Microsoft data (about 11 MB)
    podman compose -f deploy/compose.yaml run --rm ingest all
    ```
@@ -76,6 +76,35 @@ type `docker compose`.
    of windows-vuln-feed and run `ingest msrc`. To force a reload of the
    same commit, clear the recorded commit first, as the ingest role:
    `DELETE FROM msrc.load_meta;`.
+
+   `oval` has one item per configured family and release, 18 by default:
+   Debian 13 and 12, Ubuntu 24.04 and 22.04, Alpine 3.24 and 3.23, RHEL 9
+   and 8, Oracle 10 and 9, Amazon 2023 and 2, Fedora 45 and 44, SLES 15 and
+   12, openSUSE Leap 16.0 and 15.6. `--family` and `--release` pick some of
+   them. Each release downloads its vendor's own feed: Oracle's is one file
+   of about 288 MB for every release, and SLES 15's peaks near 7 GiB of
+   memory while it loads. A release only `sources.oval` lists is served;
+   any other answers 404, even if its rows remain from an earlier
+   configuration. A configured SLES release such as `15` also serves its
+   service packs (`15.7`). Then:
+
+   ```sh
+   curl http://127.0.0.1:8080/v1/oval/alpine/3.24/packages/openssl
+   curl http://127.0.0.1:8080/v1/oval/redhat/9/cves/CVE-2024-6387
+   curl http://127.0.0.1:8080/v1/oval/debian/12/advisories
+   ```
+
+   - Amazon Linux 2's extras catalog is fetched over plain HTTP
+     (`http://amazonlinux.default.amazonaws.com/2/extras-catalog.json`; the
+     host has no HTTPS endpoint). Someone on the network path could hide
+     extras topics from the load, though not change advisory data, which
+     comes over HTTPS. Drop `"2"` from `sources.oval.amazon` to avoid it.
+   - For Ubuntu, `notFixedYet` also marks packages Canonical says "might be
+     affected", which includes ones it is still triaging.
+   - To turn a family off, set its list to `[]` in the settings file. An
+     empty environment variable counts as unset, so the environment cannot
+     empty a list; `VULNFEED_SOURCES_OVAL_UBUNTU=24.04` (comma-separated
+     for several) can replace one.
 
    `--feed`, or `--family` and `--release`, narrow one source to matching
    items. `ingest` is a separate one-shot service (compose profile

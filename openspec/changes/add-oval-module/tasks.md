@@ -173,7 +173,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 12. Deployment, end to end and repository docs (spec `local-deployment`; design D12)
 
-- [ ] 12.1 Extend `deploy/e2e.sh` with the OVAL steps of design D12: Alpine 3.24 loaded and the three operations, the 404 for `debian/11`, and the alpine `3.99` real missing URL giving exit 1 and `unavailable`. Update `deploy/README.md`: OVAL is available; emptying a family needs the config file; the AL2 plain-HTTP catalog note (O6). Verify `bash -n deploy/e2e.sh` passes.
+- [x] 12.1 Extend `deploy/e2e.sh` with the OVAL steps of design D12: Alpine 3.24 loaded and the three operations, the 404 for `debian/11`, and the alpine `3.99` real missing URL giving exit 1 and `unavailable`. Update `deploy/README.md`: OVAL is available; emptying a family needs the config file; the AL2 plain-HTTP catalog note (O6). Verify `bash -n deploy/e2e.sh` passes.
 - [ ] 12.2 Run `make e2e` with ports 5432 and 8080 checked free first. Verify every check passes, including the earlier CVE, CPE and MSRC ones (TEST-017, OVAL part).
 - [ ] 12.3 Update `CLAUDE.md`:
   - the repo map row for `internal/source/oval`;
