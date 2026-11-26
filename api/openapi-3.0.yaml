@@ -1206,7 +1206,7 @@ components:
             - unavailable
           type: string
         upstreamVersion:
-          description: Upstream library version of the last load.
+          description: "Upstream version of the data served: the data commit for msrc, the upstream library version for other sources. Absent when unknown."
           type: string
       required:
         - source

@@ -133,3 +133,46 @@ func TestListRows(t *testing.T) {
 		t.Error("the serve role wrote a status record")
 	}
 }
+
+// Spec source-status, "Revision on failure" (add-msrc-module design D7): an
+// empty version keeps the stored one, because the old data is still what is
+// served; a non-empty version overwrites it.
+func TestRecordFailureKeepsVersion(t *testing.T) {
+	ingest, serve := pools(t)
+	ctx := context.Background()
+	msrc := status.Key{Source: "msrc"}
+	version := func() string {
+		t.Helper()
+		recs, err := status.List(ctx, serve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := find(recs, msrc)
+		if r == nil {
+			t.Fatal("no record")
+		}
+		return r.UpstreamVersion
+	}
+
+	if err := status.RecordFailure(ctx, ingest, msrc, t0, "", "first failure"); err != nil {
+		t.Fatal(err)
+	}
+	if got := version(); got != "" {
+		t.Errorf("first-ever failure: version = %q, want empty", got)
+	}
+	if err := status.RecordSuccess(ctx, ingest, msrc, t0, "sha-a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := status.RecordFailure(ctx, ingest, msrc, t1, "", "fetch failed"); err != nil {
+		t.Fatal(err)
+	}
+	if got := version(); got != "sha-a" {
+		t.Errorf("after an empty-version failure: version = %q, want sha-a kept", got)
+	}
+	if err := status.RecordFailure(ctx, ingest, msrc, t1, "v2", "fetch failed"); err != nil {
+		t.Fatal(err)
+	}
+	if got := version(); got != "v2" {
+		t.Errorf("after a versioned failure: version = %q, want v2", got)
+	}
+}

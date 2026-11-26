@@ -82,6 +82,13 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 
 	redact := newRedactor(o.IngestDSN, o.HTTPProxy)
 	version := src.UpstreamVersion()
+	lv, reportsLoaded := src.(LoadedVersioner)
+	// A source that reports what it loaded records nothing on failure, so
+	// the version of the data still served is kept (design D7).
+	failVersion := version
+	if reportsLoaded {
+		failVersion = ""
+	}
 	var res Result
 	for _, it := range items {
 		key := StatusKey(src.Name(), it)
@@ -93,13 +100,19 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 			msg := redact(loadErr.Error())
 			log.Error("item failed; skipped and flagged unavailable", "item", it.String(),
 				"duration", time.Since(start).String(), "error", msg)
-			if err := status.RecordFailure(ctx, conn, key, at, version, msg); err != nil {
+			if err := status.RecordFailure(ctx, conn, key, at, failVersion, msg); err != nil {
 				return res, err
 			}
 			res.Failed++
 			continue
 		}
-		if err := status.RecordSuccess(ctx, conn, key, at, version); err != nil {
+		loaded := version
+		if reportsLoaded {
+			if v := lv.LoadedVersion(it); v != "" {
+				loaded = v
+			}
+		}
+		if err := status.RecordSuccess(ctx, conn, key, at, loaded); err != nil {
 			return res, err
 		}
 		log.Info("item loaded", "item", it.String(), "duration", time.Since(start).String())

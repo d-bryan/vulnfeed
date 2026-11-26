@@ -222,3 +222,79 @@ func TestRunUsesClock(t *testing.T) {
 		t.Errorf("last success = %v, want %v", r.LastSuccessAt, at)
 	}
 }
+
+// versionedFake reports the data revision each successful load loaded, as
+// msrc does (add-msrc-module design D7).
+type versionedFake struct {
+	*ingesttest.Fake
+	rev    string
+	loaded map[string]string
+}
+
+func newVersionedFake(feeds ...string) *versionedFake {
+	return &versionedFake{Fake: ingesttest.New("fake", ingesttest.Feeds(feeds...)), loaded: map[string]string{}}
+}
+
+func (v *versionedFake) Load(ctx context.Context, dsn string, it ingest.Item) error {
+	if err := v.Fake.Load(ctx, dsn, it); err != nil {
+		return err
+	}
+	v.loaded[it.String()] = v.rev
+	return nil
+}
+
+func (v *versionedFake) LoadedVersion(it ingest.Item) string { return v.loaded[it.String()] }
+
+// Spec source-status, "Data revision" and "Revision on failure".
+func TestRunRecordsLoadedVersion(t *testing.T) {
+	e := setup(t)
+	f := newVersionedFake("a")
+	var _ ingest.LoadedVersioner = f
+
+	f.Fail("a", errors.New("ref not found"))
+	e.run(t, f, e.opts())
+	if r := e.records(t)["a"]; r.UpstreamVersion != "" {
+		t.Errorf("first-ever failure: version = %q, want none (not the library version)", r.UpstreamVersion)
+	}
+
+	f.Fail("a", nil)
+	f.rev = "sha-a"
+	e.run(t, f, e.opts())
+	if r := e.records(t)["a"]; r.UpstreamVersion != "sha-a" || r.LastError != "" {
+		t.Errorf("after success: record = %+v, want version sha-a", r)
+	}
+
+	f.rev = "sha-b"
+	f.Fail("a", errors.New("download failed"))
+	e.run(t, f, e.opts())
+	if r := e.records(t)["a"]; r.UpstreamVersion != "sha-a" || r.LastError != "download failed" {
+		t.Errorf("after failure: record = %+v, want version sha-a kept", r)
+	}
+
+	// A success that reports no revision records the library version.
+	f.Fail("a", nil)
+	f.rev = ""
+	e.run(t, f, e.opts())
+	if r := e.records(t)["a"]; r.UpstreamVersion != "fake-v1" {
+		t.Errorf("success without a revision: version = %q, want fake-v1", r.UpstreamVersion)
+	}
+}
+
+// Spec source-status, "Library version": a source without the hook records
+// its library version on success and on failure, as before.
+func TestRunWithoutLoadedVersioner(t *testing.T) {
+	e := setup(t)
+	f := ingesttest.New("fake", ingesttest.Feeds("a"))
+	if _, ok := any(f).(ingest.LoadedVersioner); ok {
+		t.Fatal("ingesttest.Fake should not implement LoadedVersioner")
+	}
+	e.run(t, f, e.opts())
+	if r := e.records(t)["a"]; r.UpstreamVersion != "fake-v1" {
+		t.Errorf("success: version = %q, want fake-v1", r.UpstreamVersion)
+	}
+	f.Fail("a", errors.New("boom"))
+	e.run(t, f, e.opts())
+	if r := e.records(t)["a"]; r.UpstreamVersion != "fake-v1" || r.LastError != "boom" {
+		t.Errorf("failure: record = %+v, want version fake-v1", r)
+	}
+}

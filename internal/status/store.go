@@ -44,7 +44,10 @@ func RecordSuccess(ctx context.Context, d DB, k Key, at time.Time, version strin
 }
 
 // RecordFailure records a failed load finished at at with errText, keeping
-// the last success time. errText must already be free of secrets.
+// the last success time. An empty version keeps the stored one: a source
+// that reports the data revision it loaded passes none on failure, since
+// the earlier data is still served (add-msrc-module design D7). errText
+// must already be free of secrets.
 func RecordFailure(ctx context.Context, d DB, k Key, at time.Time, version, errText string) error {
 	if errText == "" {
 		errText = "unknown error"
@@ -55,7 +58,9 @@ func RecordFailure(ctx context.Context, d DB, k Key, at time.Time, version, errT
 		ON CONFLICT (source, feed, release) DO UPDATE SET
 		  last_attempt_at = EXCLUDED.last_attempt_at,
 		  last_error = EXCLUDED.last_error,
-		  upstream_version = EXCLUDED.upstream_version`,
+		  upstream_version = CASE WHEN EXCLUDED.upstream_version = ''
+		                          THEN `+db.StatusTable+`.upstream_version
+		                          ELSE EXCLUDED.upstream_version END`,
 		k.Source, k.Feed, k.Release, at, errText, version)
 	if err != nil {
 		return fmt.Errorf("record failure for %s: %w", k, err)

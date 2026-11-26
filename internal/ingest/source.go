@@ -65,6 +65,17 @@ type Source interface {
 	Load(ctx context.Context, sourceDSN string, it Item) error
 }
 
+// LoadedVersioner is implemented by a Source whose loads report the
+// upstream version they loaded, such as a data commit (spec source-status,
+// "Ingest records each item's outcome"; add-msrc-module design D7, O6).
+// Run records that version instead of UpstreamVersion on success, and keeps
+// the stored version on failure, since the old data is still what is served.
+type LoadedVersioner interface {
+	// LoadedVersion is the version the last successful Load of it loaded,
+	// or "" to record UpstreamVersion.
+	LoadedVersion(it Item) string
+}
+
 // CheckSources rejects a source list that ingest cannot run: an empty,
 // reserved or duplicate name, or a schema that is not a source schema.
 func CheckSources(srcs []Source) error {

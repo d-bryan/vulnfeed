@@ -20,7 +20,7 @@ type SourceStatus struct {
 	LastSuccessAt   *time.Time `json:"lastSuccessAt,omitempty" doc:"When the last successful load finished."`
 	LastAttemptAt   *time.Time `json:"lastAttemptAt,omitempty" doc:"When the last load finished, successfully or not."`
 	LastError       string     `json:"lastError,omitempty" doc:"The last load's error, when it failed."`
-	UpstreamVersion string     `json:"upstreamVersion,omitempty" doc:"Upstream library version of the last load."`
+	UpstreamVersion string     `json:"upstreamVersion,omitempty" doc:"Upstream version of the data served: the data commit for msrc, the upstream library version for other sources. Absent when unknown."`
 }
 
 // SourceList is the body of GET /v1/sources: every configured item, in a

@@ -38,12 +38,14 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 ## 3. Shared error helpers and the ingest version hook (spec `source-status`, design D7, D9)
 
 - [x] 3.1 Move `isUndefinedTable` and `isUnreachable` to `internal/db` as `IsUndefinedTable` and `IsUnreachable`, with their unit cases moved to `internal/db` (`TestIsUnreachable`: network error, 57P01, 08006, unexpected EOF and bad connection give true; a syntax error does not). `cve` and `cpe` call them. Delete both copies, `internal/source/cve/store.go:234-262` and `internal/source/cpe/store.go:162-190`, so one implementation remains. Move `cpe`'s `isUndefinedTable` case from `store_test.go` into `internal/db`, and switch the call in `cpe`'s `rows_integration_test.go` to `db.IsUndefinedTable`. Leave each module's `ErrUnavailable`/`readError` in place (design D8, D9). Verify `go test ./internal/db/... ./internal/source/cve/... ./internal/source/cpe/...`, and the `cve` and `cpe` integration tests, pass unchanged.
-- [ ] 3.2 Tests first, for the `source-status` scenarios "Library version", "Data revision" and "Revision on failure":
+- [x] 3.2 Tests first, for the `source-status` scenarios "Library version", "Data revision" and "Revision on failure":
   - `TestRunRecordsLoadedVersion` (integration, `internal/ingest`): a fake implementing `LoadedVersioner` records its loaded version on success, and keeps the earlier version on a later failure;
   - `TestRunWithoutLoadedVersioner`: `ingesttest.Fake` still records `UpstreamVersion()` on success and failure;
   - `TestRecordFailureKeepsVersion` (`internal/status`): an empty version keeps the stored one, and a non-empty version overwrites it.
 
   Add `LoadedVersioner` to `internal/ingest/source.go`, use it in `Run`, and change `RecordFailure`'s upsert. Verify the tests pass and the existing `cve` and `cpe` ingest tests are unchanged.
+
+  Done with one addition the spec implies: the `SourceStatus.upstreamVersion` field doc said "upstream library version", which the modified requirement makes wrong for `msrc`. It now names the data commit for `msrc`. `api/` was regenerated in the same commit: one `description` line per file, no schema or type change.
 
 ## 4. The source, fetch and decode (spec `msrc-source` "MSRC item", "MSRC data comes from one commit of the configured ref", "MSRC input is checked before it is stored"; design D1 to D3)
 
@@ -116,7 +118,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
   Verify the tests pass.
 - [ ] 7.3 Regenerate the contract: `go run ./cmd/vulnfeed spec`. Test `TestSpecIgnoresMsrcConfig`: with `sources.msrc.enabled` false, both files are byte-identical (TEST-014). Verify:
-  - `api/` diff holds only the two operations and the eight new schemas;
+  - `api/` diff against `master` holds only the two operations, the eight new schemas, and task 3.2's `upstreamVersion` description;
   - `info.version` is still `0.1.0`;
   - the `Msrc*`, `KbSupersedence` and `KbSupersededBy` names do not collide;
   - `make check` passes. Commit `api/`.

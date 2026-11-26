@@ -41,7 +41,10 @@ type Record struct {
 	LastSuccessAt time.Time
 	// LastError is the last load's error; empty if it succeeded.
 	LastError string
-	// UpstreamVersion is the upstream library version that last loaded it.
+	// UpstreamVersion is the upstream version of the data it holds: the data
+	// revision for a source that reports one, such as msrc's commit SHA, and
+	// the upstream library version otherwise (add-msrc-module O6). Empty if
+	// unknown.
 	UpstreamVersion string
 }
 
