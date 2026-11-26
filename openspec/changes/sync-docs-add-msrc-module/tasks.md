@@ -34,6 +34,8 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
   - **Trust boundary 1:** "windows-vuln-feed is pinned by commit" becomes "windows-vuln-feed's code is pinned by commit; its data commit is resolved from `sources.msrc.ref` and recorded with each load (O1)".
 
   Check: `grep -n "ADR-007 remains Proposed\|LoadedVersioner\|IsUnreachable\|cve\`, \`cpe\`, \`msrc\|data commit" 06-ARCHITECTURE.md`; `grep -n "Today that is" 06-ARCHITECTURE.md` finds nothing.
+
+  Also corrected in apply: the `ingest` row of the command table said every source runs `NewDB()` (migrates). It now notes that `msrc` applies its own migrations instead.
 - [x] 2.2 `06-ARCHITECTURE.md`, operations, pagination and configuration:
   - **An "MSRC operations" section** after "CPE operations" (D8, O2 to O5; spec `msrc-source`):
     - both operations are unpaged single-key lookups;
@@ -97,6 +99,8 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
   - the open item stays OVAL's.
 
   Check: `grep -n "MSRC" 03-QUALITY-ATTRIBUTES.md`.
+
+  Also corrected in apply: the NFR-003/NFR-004 row still read "CPE and OVAL: TBD … partly measured (CVE)" after `sync-docs-add-cpe-module`. It now carries the CPE figures (392 s, 913 MB, 4.79 GiB peak, sampled) and the status "partly measured (CVE, CPE, MSRC)".
 
 ## 4. Roadmap, validation, open questions and status (design D3, D4)
 
