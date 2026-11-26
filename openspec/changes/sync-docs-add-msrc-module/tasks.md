@@ -129,7 +129,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
     - the OVAL measurement line reads "measured for CVE and CPE on 2026-11-25 and MSRC on 2026-11-26".
 
   Check: `grep -n "Msrc\|add-msrc-module" 09-VALIDATION-PLAN.md`; `grep -n "goval and MSRC" 09-VALIDATION-PLAN.md` finds nothing.
-- [ ] 4.3 `10-OPEN-QUESTIONS.md`:
+- [x] 4.3 `10-OPEN-QUESTIONS.md`:
   - **Q-001:** the answer adds that `msrc` has its own optional `sources.msrc.stale_after`, unset (`add-msrc-module` D12). Values still wait on observing each upstream's cadence.
   - **Q-008:** add the note from design Open Questions. `/v1/sources` records `msrc`'s loaded data commit, so a frozen upstream shows as an unchanged commit while the item stays `ok`. The question stays open.
 
