@@ -1,0 +1,80 @@
+[
+  {
+    "family": "debian",
+    "osVersion": "12",
+    "definitionCount": 5,
+    "definitions": [
+      {
+        "id": "oval:org.debian:def:107559329251724142602883980479430403287",
+        "title": "CVE-2014-1745 webkit2gtk",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2014-1745"
+        ],
+        "packages": [
+          "webkit2gtk 2.42.1-1~deb12u1"
+        ],
+        "references": 1,
+        "dsa": "DSA-5527",
+        "debianDate": "1000-01-01"
+      },
+      {
+        "id": "oval:org.debian:def:270252068712531239840517060917196565229",
+        "title": "CVE-2006-10002 libxml-parser-perl",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2006-10002"
+        ],
+        "packages": [
+          "libxml-parser-perl 2.46-1"
+        ],
+        "references": 1,
+        "debianDate": "1000-01-01"
+      },
+      {
+        "id": "oval:org.debian:def:308403140093947596691164943818862535379",
+        "title": "CVE-2006-10003 libxml-parser-perl",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2006-10003"
+        ],
+        "packages": [
+          "libxml-parser-perl 2.46-4+deb12u1"
+        ],
+        "references": 1,
+        "dsa": "DSA-6182",
+        "debianDate": "1000-01-01"
+      },
+      {
+        "id": "oval:org.debian:def:71475824035904533640313774911074609996",
+        "title": "CVE-2001-1534 apache2",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2001-1534"
+        ],
+        "packages": [],
+        "references": 1,
+        "debianDate": "1000-01-01"
+      },
+      {
+        "id": "oval:org.debian:def:75996451876169475533865929491275791452",
+        "title": "CVE-2011-10007 libfile-find-rule-perl",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2011-10007"
+        ],
+        "packages": [
+          "libfile-find-rule-perl 0.34-4~deb12u1"
+        ],
+        "references": 1,
+        "dsa": "DSA-5936",
+        "debianDate": "1000-01-01"
+      }
+    ]
+  }
+]

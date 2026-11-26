@@ -1,0 +1,45 @@
+[
+  {
+    "family": "ubuntu",
+    "osVersion": "24.04",
+    "definitionCount": 3,
+    "definitions": [
+      {
+        "id": "oval:com.ubuntu.noble:def:200224390000000",
+        "title": "CVE-2002-2439 on Ubuntu 24.04 LTS (noble) - low",
+        "severity": "Low",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2002-2439"
+        ],
+        "packages": [],
+        "references": 1
+      },
+      {
+        "id": "oval:com.ubuntu.noble:def:2006100020000000",
+        "title": "CVE-2006-10002 on Ubuntu 24.04 LTS (noble) - medium",
+        "severity": "Medium",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2006-10002"
+        ],
+        "packages": [],
+        "references": 2
+      },
+      {
+        "id": "oval:com.ubuntu.noble:def:2006100030000000",
+        "title": "CVE-2006-10003 on Ubuntu 24.04 LTS (noble) - medium",
+        "severity": "Medium",
+        "issued": "1000-01-01",
+        "updated": "1000-01-01",
+        "cves": [
+          "CVE-2006-10003"
+        ],
+        "packages": [],
+        "references": 2
+      }
+    ]
+  }
+]

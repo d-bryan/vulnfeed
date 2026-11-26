@@ -23,13 +23,15 @@ type family struct {
 	servicePacks bool
 	// releases reads the family's configured releases.
 	releases func(config.OVALSource) []string
+	// build turns one release's fetched files into roots (glue_<distro>.go).
+	build buildStep
 }
 
 // families lists every OVAL family in the fixed order of the oval-source
 // spec, "OVAL release items".
 var families = []family{
-	{name: "debian", key: "debian", goval: ovalconfig.Debian, releases: func(c config.OVALSource) []string { return c.Debian }},
-	{name: "ubuntu", key: "ubuntu", goval: ovalconfig.Ubuntu, releases: func(c config.OVALSource) []string { return c.Ubuntu }},
+	{name: "debian", key: "debian", goval: ovalconfig.Debian, releases: func(c config.OVALSource) []string { return c.Debian }, build: buildDebian},
+	{name: "ubuntu", key: "ubuntu", goval: ovalconfig.Ubuntu, releases: func(c config.OVALSource) []string { return c.Ubuntu }, build: buildUbuntu},
 	{name: "alpine", key: "alpine", goval: ovalconfig.Alpine, releases: func(c config.OVALSource) []string { return c.Alpine }},
 	{name: "redhat", key: "redhat", goval: ovalconfig.RedHat, releases: func(c config.OVALSource) []string { return c.RedHat }},
 	{name: "oracle", key: "oracle", goval: ovalconfig.Oracle, releases: func(c config.OVALSource) []string { return c.Oracle }},
