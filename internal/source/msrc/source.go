@@ -30,6 +30,10 @@ type Source struct {
 	// apiBase and rawBase are the GitHub API and raw content base URLs;
 	// tests point them at an httptest server (design D2).
 	apiBase, rawBase string
+	// maxDecompressed caps each decompressed file. It is always the package
+	// constant, except in this package's tests, which lower it through
+	// withMaxDecompressed (fix-integration-test-budget design D1).
+	maxDecompressed int64
 
 	mu sync.Mutex
 	// loaded is the commit SHA the last successful Load loaded (design D7).
@@ -51,11 +55,23 @@ func WithBaseURLs(apiBase, rawBase string) Option {
 	return func(s *Source) { s.apiBase, s.rawBase = apiBase, rawBase }
 }
 
+// withMaxDecompressed lowers the decompressed-size cap. It is unexported:
+// the cap is a design choice, not a setting (add-msrc-module D2), and only
+// this package's tests lower it, so the oversized-file path stays fast
+// under -race (fix-integration-test-budget design D1).
+func withMaxDecompressed(n int64) Option {
+	return func(s *Source) { s.maxDecompressed = n }
+}
+
 // NewSource returns the msrc source for the sources.msrc settings.
 // httpProxy is ingest.http_proxy; empty means the environment's proxy
 // settings (design D2).
 func NewSource(cfg config.MSRCSource, httpProxy string, opts ...Option) *Source {
-	s := &Source{cfg: cfg, httpProxy: httpProxy, apiBase: defaultAPIBase, rawBase: defaultRawBase}
+	s := &Source{
+		cfg: cfg, httpProxy: httpProxy,
+		apiBase: defaultAPIBase, rawBase: defaultRawBase,
+		maxDecompressed: maxDecompressed,
+	}
 	for _, o := range opts {
 		o(s)
 	}

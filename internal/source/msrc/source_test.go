@@ -97,3 +97,15 @@ func TestVersions(t *testing.T) {
 		t.Errorf("LoadedVersion before any load = %q, want empty", got)
 	}
 }
+
+// Design D1 (fix-integration-test-budget): every source decompresses up to
+// the production cap; only this package's tests lower it, through
+// withMaxDecompressed.
+func TestNewSourceDecompressedCap(t *testing.T) {
+	if got := NewSource(defaultMSRC, "").maxDecompressed; got != maxDecompressed {
+		t.Errorf("default cap = %d, want %d", got, maxDecompressed)
+	}
+	if got := NewSource(defaultMSRC, "", withMaxDecompressed(1<<20)).maxDecompressed; got != 1<<20 {
+		t.Errorf("cap with withMaxDecompressed(1 MiB) = %d, want %d", got, 1<<20)
+	}
+}

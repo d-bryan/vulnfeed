@@ -100,12 +100,12 @@ func loadedCommit(ctx context.Context, conn *pgx.Conn) (string, error) {
 // transaction. DELETE, not TRUNCATE: a reader under READ COMMITTED keeps
 // seeing the old rows until the commit, and is never blocked (design D6).
 func (s *Source) replace(ctx context.Context, conn *pgx.Conn, sha, vulnPath, supPath string) error {
-	vf, err := openGzip(vulnPath)
+	vf, err := openGzip(vulnPath, s.maxDecompressed)
 	if err != nil {
 		return fmt.Errorf("%s: %w", vulnerabilityFile, err)
 	}
 	defer func() { _ = vf.Close() }()
-	sf, err := openGzip(supPath)
+	sf, err := openGzip(supPath, s.maxDecompressed)
 	if err != nil {
 		return fmt.Errorf("%s: %w", supersedenceFile, err)
 	}

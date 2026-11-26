@@ -135,7 +135,7 @@ func TestDownloadLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := openGzip(p)
+	r, err := openGzip(p, maxDecompressed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,4 +191,37 @@ type zeroReader struct{}
 func (zeroReader) Read(p []byte) (int, error) {
 	clear(p)
 	return len(p), nil
+}
+
+// Design D1 (fix-integration-test-budget): openGzip stops at the limit it
+// is given, not only at maxDecompressed: exactly the limit reads, one byte
+// more fails with errTooLarge.
+func TestOpenGzipLimit(t *testing.T) {
+	const limit = 1 << 20
+	for _, tc := range []struct {
+		size    int64
+		tooLong bool
+	}{{limit, false}, {limit + 1, true}} {
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		if _, err := io.CopyN(zw, zeroReader{}, tc.size); err != nil {
+			t.Fatal(err)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(t.TempDir(), "f.gz")
+		if err := os.WriteFile(p, b.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r, err := openGzip(p, limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := io.Copy(io.Discard, r)
+		_ = r.Close()
+		if tc.tooLong != errors.Is(err, errTooLarge) {
+			t.Errorf("%d bytes with a %d-byte limit: read %d, err = %v", tc.size, limit, n, err)
+		}
+	}
 }

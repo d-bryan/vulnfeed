@@ -14,7 +14,7 @@ Integration tests carry `//go:build integration` and use `internal/db/dbtest`. L
 
 ## 2. Injectable MSRC cap (design D1, D2)
 
-- [ ] 2.1 Test first, then code (design D1).
+- [x] 2.1 Test first, then code (design D1).
   - **Tests:**
     - `TestNewSourceDecompressedCap` (unit, `internal/source/msrc`): `NewSource(cfg, "")` sets the source's cap to `maxDecompressed`, and `withMaxDecompressed(n)` sets it to `n`.
     - Adjust `TestDownloadLimits` to call `openGzip(path, maxDecompressed)`, so the bomb case still pushes `maxDecompressed + 1` bytes through the production limit.

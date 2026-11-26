@@ -144,8 +144,9 @@ func (f *fetcher) download(ctx context.Context, sha, path, dir string) (string, 
 }
 
 // openGzip opens a downloaded file for reading as decompressed JSON. Reading
-// past maxDecompressed fails with errTooLarge instead of truncating.
-func openGzip(path string) (io.ReadCloser, error) {
+// past limit bytes (maxDecompressed, outside tests) fails with errTooLarge
+// instead of truncating.
+func openGzip(path string, limit int64) (io.ReadCloser, error) {
 	file, err := os.Open(path) //nolint:gosec // a temporary file this module created
 	if err != nil {
 		return nil, err
@@ -155,14 +156,15 @@ func openGzip(path string) (io.ReadCloser, error) {
 		_ = file.Close()
 		return nil, fmt.Errorf("not a gzip file: %w", err)
 	}
-	return &cappedReader{r: zr, left: maxDecompressed, closers: []io.Closer{zr, file}}, nil
+	return &cappedReader{r: zr, limit: limit, left: limit, closers: []io.Closer{zr, file}}, nil
 }
 
-// cappedReader returns errTooLarge once more than left bytes are read.
+// cappedReader returns errTooLarge once more than limit bytes are read;
+// left is what remains of limit.
 type cappedReader struct {
-	r       io.Reader
-	left    int64
-	closers []io.Closer
+	r           io.Reader
+	limit, left int64
+	closers     []io.Closer
 }
 
 func (c *cappedReader) Read(p []byte) (int, error) {
@@ -172,7 +174,7 @@ func (c *cappedReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
 	c.left -= int64(n)
 	if c.left < 0 {
-		return n, fmt.Errorf("over %d MiB decompressed: %w", maxDecompressed>>20, errTooLarge)
+		return n, fmt.Errorf("over %d MiB decompressed: %w", c.limit>>20, errTooLarge)
 	}
 	return n, err
 }
