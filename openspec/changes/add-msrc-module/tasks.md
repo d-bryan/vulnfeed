@@ -61,7 +61,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
   - `TestDownloadProxy`: a configured `ingest.http_proxy` is used.
 
   Add `fetch.go`. Verify the tests pass.
-- [ ] 4.3 Tests first:
+- [x] 4.3 Tests first:
   - `TestDecodeVulnerabilities` and `TestDecodeSupersedence`: element by element, in order;
   - `TestDecodeRejects`: not an array, trailing data, an empty `CVEID` or `KBID`, U+0000 in a nested string, malformed JSON; each error names the file and the ID where there is one;
   - `TestDecodeSkipsEmptySupersedence`.

@@ -9,8 +9,6 @@ package msrc
 
 import (
 	"runtime/debug"
-
-	vulnmodel "github.com/vulsio/windows-vuln-feed/pkg/vulnerability/model"
 )
 
 // upstreamModule is the module path of the embedded upstream (CON-003).
@@ -19,10 +17,6 @@ const upstreamModule = "github.com/vulsio/windows-vuln-feed"
 // unknownVersion stands in when the binary carries no build info for the
 // upstream, so the reported version is never empty.
 const unknownVersion = "unknown"
-
-// The model packages are this module's only upstream imports (design D1).
-// This reference keeps the module in build info until the decoder uses them.
-var _ = vulnmodel.Vulnerability{}
 
 // upstreamVersion is the pinned windows-vuln-feed code version linked into
 // this binary, a pseudo-version (design D1; O1: the code is pinned in go.mod,
