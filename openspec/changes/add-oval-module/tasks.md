@@ -33,7 +33,7 @@ Every task is one commit whose message starts with `add-oval-module:`. Within ea
   - `TestOVALStaleAfterUnset`, `TestOVALStaleAfterSet` (`48h`) and `TestOVALStaleAfterInvalid` (`-1h`, `soon`).
 
   Add `Sources.OVAL` (`OVALSource`), the defaults, the replacer change, release validation and `BindEnv` for `sources.oval.stale_after`. Confirm at viper v1.21.0 that environment lists decode through `StringToSliceHookFunc(",")`, and remove the UNVERIFIED mark in design D12 with the source. Verify the tests pass, and that a `cmd/vulnfeed` test maps an invalid OVAL release to exit 2.
-- [ ] 2.2 Add the commented `sources.oval` block to `deploy/config.yaml`, with the empty-list note from design D12. Verify `TestLoadComposeConfigFile` still finds the defaults.
+- [x] 2.2 Add the commented `sources.oval` block to `deploy/config.yaml`, with the empty-list note from design D12. Verify `TestLoadComposeConfigFile` still finds the defaults.
 
 ## 3. The OVAL source and its items (spec `oval-source` "OVAL release items", `service-cli`, `ingest-runs`; designs D1, D2, D3, D12)
 

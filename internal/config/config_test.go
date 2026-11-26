@@ -11,7 +11,7 @@ import (
 func writeFile(t *testing.T, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "vulnfeed.yaml")
-	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil { //nolint:gosec // G703: a fixed name under t.TempDir()
 		t.Fatal(err)
 	}
 	return p
