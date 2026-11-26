@@ -121,8 +121,20 @@ var ErrSelectionNeedsSource error = &SelectionError{msg: "selection flags (--fee
 // Select returns the enabled items of src that sel matches, in the source's
 // order (spec service-cli, "Ingest selection flags"). With no flags it
 // returns every enabled item.
+//
+// A source with no configured item, such as oval with every release list
+// empty, has nothing to ingest: no flag returns no item and no error, and
+// a flag is a selection error that says so (spec ingest-runs, "A source
+// with no configured item has nothing to ingest"; harden-ingest-runs
+// design D1).
 func Select(src Source, sel Selection) ([]Item, error) {
 	items := src.Items()
+	if len(items) == 0 {
+		if sel.Empty() {
+			return nil, nil
+		}
+		return nil, selectionErrorf("source %s has no configured item", src.Name())
+	}
 	flags := []struct {
 		name, value string
 		field       func(Item) string
