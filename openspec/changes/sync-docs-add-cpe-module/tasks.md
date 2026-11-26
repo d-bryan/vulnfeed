@@ -58,7 +58,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
   - A-005: held for the CPE feeds too (the `nvd` GHCR artifacts and the `vuls` file, read anonymously, 2026-11-25).
 
   Check: `grep -n "go-cpe, goval and MSRC are unverified" 02-REQUIREMENTS.md` is empty.
-- [ ] 3.2 `03-QUALITY-ATTRIBUTES.md`: the open-measurement line drops CPE ("measured: see NFR-003"); the cache paragraph adds the CPE caches: 379 to 424 MB with every CPE cache built, within the 512 MB budget (O6). Check: `grep -n "for CPE and OVAL" 03-QUALITY-ATTRIBUTES.md` is empty.
+- [x] 3.2 `03-QUALITY-ATTRIBUTES.md`: the open-measurement line drops CPE ("measured: see NFR-003"); the cache paragraph adds the CPE caches: 379 to 424 MB with every CPE cache built, within the 512 MB budget (O6). Check: `grep -n "for CPE and OVAL" 03-QUALITY-ATTRIBUTES.md` is empty.
 
 ## 4. Roadmap, validation, questions, index (design D2, D3)
 
