@@ -135,3 +135,16 @@ func TestSourceNameAllReserved(t *testing.T) {
 		t.Errorf("CheckSources rejected valid sources: %v", err)
 	}
 }
+
+// Design D7 (harden-ingest-runs): a source whose lock keys equal the keys
+// db.Prepare reserves is rejected, so preparation never waits on a source's
+// run.
+func TestCheckSourcesReservedLockKey(t *testing.T) {
+	saved := reservedLockKeys
+	t.Cleanup(func() { reservedLockKeys = saved })
+	reservedLockKeys = func() (int32, int32) { return LockKeys(feeds.name) }
+	err := CheckSources([]Source{feeds})
+	if err == nil || !strings.Contains(err.Error(), "lock key") {
+		t.Errorf("CheckSources = %v, want an error naming the reserved lock key", err)
+	}
+}

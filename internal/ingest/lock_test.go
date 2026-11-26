@@ -1,11 +1,20 @@
 package ingest
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/d-bryan/vulnfeed/internal/db"
+)
 
 // Design D3: every lock uses the vulnfeed namespace key, and the keys of
-// different source names differ.
+// different source names differ. No source shares the key that db.Prepare
+// reserves (harden-ingest-runs design D7).
 func TestLockKeysDistinct(t *testing.T) {
-	seen := map[[2]int32]string{}
+	p1, p2 := db.PrepareLockKeys()
+	if p1 != db.AdvisoryLockNamespace {
+		t.Errorf("prepare namespace key = %#x, want %#x", p1, db.AdvisoryLockNamespace)
+	}
+	seen := map[[2]int32]string{{p1, p2}: "db.Prepare"}
 	for _, name := range []string{"cve", "cpe", "oval", "msrc", "s", "t", "fake"} {
 		k1, k2 := LockKeys(name)
 		if k1 != 0x76666564 {
