@@ -29,6 +29,7 @@ windows-vuln-feed has no tags.
 
 Option 1:
 - **Pins:** go-cve-dictionary v0.16.2, go-cpe-dictionary v0.10.0, goval-dictionary v0.15.3, and windows-vuln-feed at a specific commit.
+  - *Note, 2026-11-25 (owner, `add-msrc-module` O1):* the windows-vuln-feed pin is a code pin, the pseudo-version `v0.0.0-20261125090156-eaf98924d2a7` in `go.mod`. Code and data share one repository, and upstream commits new data to `main` every day. MSRC data therefore comes from `sources.msrc.ref` (default `main`). Each run resolves the ref once to a commit, and `/v1/sources` records that commit as `upstreamVersion`. Setting the ref to a commit SHA pins the data; that is also the rollback. This note does not decide the rest of this ADR, which stays Proposed.
 - **Bump PRs:** must pass the golden tests, the spec diff and the SDK compile gate.
 - **Releases:** listed in config.
 
@@ -36,7 +37,7 @@ Option 1:
 
 - Positive: reproducible builds; supporting a new release is config plus, at most, a version bump.
 - Negative: weekly PR noise.
-- New risks: if upstream winds down, pins go stale (Q-005).
+- New risks: if upstream winds down, pins go stale (Q-005). The windows-vuln-feed code pin can stay old while its data stays fresh. The two `model` packages it supplies have not changed since 2023-01-12 (`d496fd7d1c19`), and `TestMsrcFieldCoverage` fails at the next bump if they gain or lose a field (`add-msrc-module` D10).
 
 ## Validation and reversal trigger
 

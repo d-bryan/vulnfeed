@@ -4,7 +4,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
 
 ## 1. ADRs (design D1, D2)
 
-- [ ] 1.1 `adr/ADR-007-pinned-upstream-and-config-release-scope.md`:
+- [x] 1.1 `adr/ADR-007-pinned-upstream-and-config-release-scope.md`:
   - **Pins:** after "windows-vuln-feed at a specific commit", add a dated note. The pin is the code pin in `go.mod` (`v0.0.0-20261125090156-eaf98924d2a7`). The data comes from `sources.msrc.ref`, default `main`, resolved once per run to a commit that `/v1/sources` records as `upstreamVersion`. Setting the ref to a SHA pins the data, and is the rollback (owner, `add-msrc-module` O1, 2026-11-25).
   - **Consequences:** the "pins go stale" risk notes that the MSRC code pin can stay old while its data stays fresh. The `model` types have not changed since 2023-01-12, and `TestMsrcFieldCoverage` catches a change at the next bump.
   - **Status:** unchanged, Proposed.
