@@ -32,7 +32,7 @@ type family struct {
 var families = []family{
 	{name: "debian", key: "debian", goval: ovalconfig.Debian, releases: func(c config.OVALSource) []string { return c.Debian }, build: buildDebian},
 	{name: "ubuntu", key: "ubuntu", goval: ovalconfig.Ubuntu, releases: func(c config.OVALSource) []string { return c.Ubuntu }, build: buildUbuntu},
-	{name: "alpine", key: "alpine", goval: ovalconfig.Alpine, releases: func(c config.OVALSource) []string { return c.Alpine }},
+	{name: "alpine", key: "alpine", goval: ovalconfig.Alpine, releases: func(c config.OVALSource) []string { return c.Alpine }, build: buildAlpine},
 	{name: "redhat", key: "redhat", goval: ovalconfig.RedHat, releases: func(c config.OVALSource) []string { return c.RedHat }},
 	{name: "oracle", key: "oracle", goval: ovalconfig.Oracle, releases: func(c config.OVALSource) []string { return c.Oracle }},
 	{name: "amazon", key: "amazon", goval: ovalconfig.Amazon, releases: func(c config.OVALSource) []string { return c.Amazon }},

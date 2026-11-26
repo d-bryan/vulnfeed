@@ -60,7 +60,7 @@ Every task is one commit whose message starts with `add-oval-module:`. Within ea
 Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<distro>.go` with the fetch split from a pure build. It also adds small sample feed files under `testdata/feeds/<distro>/`, trimmed from the real feeds to a few definitions and committed with their source URL and date. The golden test checks roots, release keys and definition counts.
 
 - [ ] 4.1 Debian and Ubuntu: `TestBuildDebian` (one root `debian`/`12`; a definition with a DSA; package version `0` dropped), and `TestBuildUbuntu` (one root `ubuntu`/`24.04`; `notFixedYet` from a `needed` criterion). Include the timestamp parse error case for each. Verify the tests pass.
-- [ ] 4.2 Alpine: `TestBuildAlpine`: `main.yaml` and `community.yaml` merged into one root `alpine`/`3.24`, definition IDs `def-<repo>-<ver>-<CVE>`. Verify the test passes.
+- [x] 4.2 Alpine: `TestBuildAlpine`: `main.yaml` and `community.yaml` merged into one root `alpine`/`3.24`, definition IDs `def-<repo>-<ver>-<CVE>`. Verify the test passes.
 - [ ] 4.3 Red Hat: `TestBuildRedHat`: a v2 and a v1 sample, deduplicated by definition ID in upstream's file order, unaffected and `** REJECT **` definitions skipped. Verify the test passes.
 - [ ] 4.4 Oracle: `TestBuildOracle`: a sample naming Oracle Linux 9 and 10 yields only the requested release's root. A release the sample lacks yields no root (TEST-009, "Oracle filter by release correct"). Verify the test passes.
 - [ ] 4.5 Amazon: `TestBuildAmazon`: updateinfo samples for 2023 (core and livepatch) and 2 (core and one extras topic) give roots `amazon`/`2023` and `amazon`/`2` with arch-bearing packages. Verify the test passes.

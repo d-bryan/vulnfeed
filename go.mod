@@ -20,6 +20,7 @@ require (
 	github.com/vulsio/windows-vuln-feed v0.0.0-20261125090156-eaf98924d2a7
 	golang.org/x/net v0.63.0
 	golang.org/x/sync v0.25.0
+	gopkg.in/yaml.v2 v2.4.0
 	gorm.io/gorm v1.25.7
 )
 

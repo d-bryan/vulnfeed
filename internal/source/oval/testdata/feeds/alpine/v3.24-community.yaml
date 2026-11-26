@@ -1,0 +1,36 @@
+apkurl: '{{urlprefix}}/{{distroversion}}/{{reponame}}/{{arch}}/{{pkg.name}}-{{pkg.ver}}.apk'
+archs:
+- aarch64
+- armhf
+- armv7
+- loongarch64
+- ppc64le
+- riscv64
+- s390x
+- x86
+- x86_64
+reponame: community
+urlprefix: https://dl-cdn.alpinelinux.org/alpine
+distroversion: v3.24
+packages:
+- pkg:
+    name: comrak
+    secfixes:
+      0.55.0-r0:
+      - GHSA-xg9p-p4jc-c46g
+- pkg:
+    name: connman
+    secfixes:
+      1.39-r0:
+      - CVE-2021-26675
+      - CVE-2021-26676
+      1.41-r0:
+      - CVE-2022-23096
+      - CVE-2022-23097
+      - CVE-2022-23098
+- pkg:
+    name: zziplib
+    secfixes:
+      0.13.69-r2:
+      - CVE-2018-16548
+      - CVE-2018-17828
