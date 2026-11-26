@@ -10,7 +10,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
 
 ## 1. Evidence (design D10)
 
-- [ ] 1.1 Check ports 5432 and 8080 are free (`lsof -nP -iTCP:<port> -sTCP:LISTEN`), then run `make e2e` here, at the archived code (project `vulnfeed-e2e`). Record the result, the date and `1fc6c36` in the commit message of task 3.4.
+- [x] 1.1 Check ports 5432 and 8080 are free (`lsof -nP -iTCP:<port> -sTCP:LISTEN`), then run `make e2e` here, at the archived code (project `vulnfeed-e2e`). Record the result, the date and `1fc6c36` in the commit message of task 3.4.
 
   If any check fails, stop for the owner: a code fix belongs to a new change.
 
