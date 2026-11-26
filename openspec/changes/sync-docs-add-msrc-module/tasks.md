@@ -147,7 +147,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
 
 ## 6. Final checks
 
-- [ ] 6.1 Stale-text sweep over `docs/architecture/` for `paginates in SQL`, `keyset` in the phase 3 row, `pinned windows-vuln-feed commit`, `updateId`, `goval and MSRC`, `Today that is`, `22 checks` and `remain Proposed`. Each must be gone or have a reason to stay. Then run, each on its own:
+- [x] 6.1 Stale-text sweep over `docs/architecture/` for `paginates in SQL`, `keyset` in the phase 3 row, `pinned windows-vuln-feed commit`, `updateId`, `goval and MSRC`, `Today that is`, `22 checks` and `remain Proposed`. Each must be gone or have a reason to stay. Then run, each on its own:
   - `go tool -modfile=tools/go.mod golangci-lint run` (unchanged code; it must still pass);
   - `go test ./...`;
   - `make hooks-test`, whose protected-paths hook must allow the `docs/architecture/` edits on this `sync-docs-*` branch;
