@@ -7,7 +7,7 @@ Defines the status of every configured source, feed and release: what ingest rec
 ## Requirements
 
 ### Requirement: Ingest records each item's outcome
-After each item it loads, ingest SHALL record for that item: the time of the attempt, the upstream version that loaded it, and either the time of the success (clearing any earlier error) or the error. The upstream version SHALL be the data revision the load reports, for a source that fetches data at a moving ref, and the upstream library version otherwise. A failure SHALL keep the earlier success time. (FR-011, ADR-006, `add-msrc-module` owner decision O6)
+After each item it loads, ingest SHALL record the attempt time and either the success time with the upstream version that loaded it, clearing any earlier error, or the error. The upstream version SHALL be the data revision the load reports, for a source that fetches data at a moving ref, and the library version otherwise. A failure SHALL keep the earlier success time and upstream version, for every source. (FR-011, ADR-006, `add-msrc-module` O6, `harden-ingest-runs` O2)
 
 #### Scenario: Success after a failure
 - **GIVEN** an item whose last attempt failed with an error
@@ -33,6 +33,17 @@ After each item it loads, ingest SHALL record for that item: the time of the att
 - **GIVEN** a source that reports data revisions, whose last success recorded revision A
 - **WHEN** ingest fails to load its item
 - **THEN** the recorded upstream version is still A
+
+#### Scenario: Library version on failure
+- **GIVEN** an item of a source that reports no data revision, such as `cve`, last loaded successfully by library version v1
+- **WHEN** a binary built with library version v2 fails to load it
+- **THEN** the recorded upstream version is still v1
+
+#### Scenario: First load fails
+- **GIVEN** an item with no recorded attempt
+- **WHEN** ingest fails to load it
+- **THEN** its error and attempt time are recorded, and it has no recorded upstream version
+- **AND** `GET /v1/sources` (`listSources`) answers 200 with that item's `upstreamVersion` absent
 
 ### Requirement: Reported state is derived when read
 Each item's state SHALL be derived when it is read, never stored: `disabled` when configuration turns it off; otherwise `never-loaded` with no recorded attempt; `unavailable` when the last attempt failed; `stale` when the last success is older than the item's stale threshold; `ok` otherwise. (FR-011, NFR-008, ADR-006)
@@ -93,3 +104,18 @@ When the status records cannot be read, `GET /v1/sources` SHALL return 503 probl
 - **GIVEN** `serve` is running and PostgreSQL is stopped
 - **WHEN** a client calls `GET /v1/sources`
 - **THEN** the response is 503 with content type `application/problem+json`
+
+### Requirement: Recorded errors name no database location
+The error recorded for a failed item, which `GET /v1/sources` returns as `lastError` without authentication, SHALL name neither the host, port or database nor the role of the ingest connection, in any form a connection string or connection error carries them. The rest of the error SHALL be kept. This is new behaviour. (FR-011, NFR-005, ADR-008, `harden-ingest-runs` O1)
+
+#### Scenario: Connection string in a failure
+- **GIVEN** the ingest connection string `postgres://vulnfeed_ingest:pw@db.internal:5432/vulnfeed`, and an item whose load fails with an error that quotes its source connection string `postgres://vulnfeed_ingest:pw@db.internal:5432/vulnfeed?search_path=cve`
+- **WHEN** a client calls `GET /v1/sources` (`listSources`)
+- **THEN** the response is 200 and that item's `lastError` contains none of `db.internal`, `5432`, `vulnfeed_ingest` or `/vulnfeed`
+- **AND** it still contains the rest of the error
+
+#### Scenario: Connection error in a failure
+- **GIVEN** an item whose load fails because the database refused or could not resolve its connection, with an error that names the role, database, address and host name
+- **WHEN** the failure is recorded
+- **THEN** the recorded error names none of them
+- **AND** the ERROR log line for the failure still names the host
