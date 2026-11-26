@@ -9,6 +9,7 @@ import (
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/cveid"
 )
 
 // AdvisoryCves is one advisory of an advisory feed and the CVEs it covers:
@@ -35,7 +36,7 @@ func advisoryList(m map[string][]string) []AdvisoryCves {
 	out := make([]AdvisoryCves, 0, len(m))
 	for id, cves := range m {
 		cves = slices.Clone(cves)
-		sortCveIDs(cves)
+		cveid.Sort(cves)
 		out = append(out, AdvisoryCves{AdvisoryID: id, CveIDs: slices.Compact(cves)})
 	}
 	slices.SortFunc(out, func(a, b AdvisoryCves) int { return strings.Compare(a.AdvisoryID, b.AdvisoryID) })

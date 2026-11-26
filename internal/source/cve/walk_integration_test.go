@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/cveid"
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
@@ -166,7 +167,7 @@ func TestCursorAcrossReload(t *testing.T) {
 		t.Fatalf("old cursor after a load: status %d: %s", rec.Code, rec.Body)
 	}
 	next := decodePage[string](t, rec.Body.Bytes())
-	if len(next.Items) == 0 || compareCveIDs(next.Items[0], first.Items[1]) <= 0 {
+	if len(next.Items) == 0 || cveid.Compare(next.Items[0], first.Items[1]) <= 0 {
 		t.Errorf("page after the old cursor = %v, want IDs after %s", next.Items, first.Items[1])
 	}
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/cveid"
 )
 
 // listReader is a Reader whose lists come from fields: ids is the sorted
@@ -133,7 +134,7 @@ func TestListCveIdsUnavailable(t *testing.T) {
 // Spec cve-source, "List CVE IDs": scenario "Numeric order" (design D2).
 func TestCveIDOrder(t *testing.T) {
 	got := []string{"CVE-2024-10000", "CVE-2023-99999", "CVE-2024-9999", "CVE-2024-0001"}
-	sortCveIDs(got)
+	cveid.Sort(got)
 	want := []string{"CVE-2023-99999", "CVE-2024-0001", "CVE-2024-9999", "CVE-2024-10000"}
 	if !slices.Equal(got, want) {
 		t.Errorf("sorted = %v, want %v", got, want)

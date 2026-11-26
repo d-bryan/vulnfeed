@@ -10,6 +10,7 @@ import (
 
 	"github.com/vulsio/go-cve-dictionary/models"
 
+	"github.com/d-bryan/vulnfeed/internal/cveid"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 )
 
@@ -96,7 +97,7 @@ func perCVEPath(t *testing.T, s *Store, cpe string) []string {
 			out = append(out, id)
 		}
 	}
-	sortCveIDs(out)
+	cveid.Sort(out)
 	return out
 }
 

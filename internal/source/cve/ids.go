@@ -11,6 +11,7 @@ import (
 	"github.com/vulsio/go-cve-dictionary/models"
 	gormschema "gorm.io/gorm/schema"
 
+	"github.com/d-bryan/vulnfeed/internal/cveid"
 	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
@@ -172,7 +173,7 @@ func (s *Store) ListIDs(ctx context.Context, cpe string) ([]string, error) {
 		if err != nil {
 			return nil, 0, err
 		}
-		sortCveIDs(ids)
+		cveid.Sort(ids)
 		return ids, len(ids), nil
 	})
 	if v == nil || err != nil {

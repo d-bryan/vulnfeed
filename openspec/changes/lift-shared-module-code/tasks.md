@@ -26,7 +26,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 3. `internal/cveid` (design D5, O2)
 
-- [ ] 3.1 Lift the CVE-ID rule.
+- [x] 3.1 Lift the CVE-ID rule.
   - **Test first:** `internal/cveid` tests take over `cve`'s comparator cases and add OVAL's malformed cases under the shared rule (O2): `CVE-24-1`, a sign, a number past int64, and a leading-zero tie. Cover `Valid` and `Sort`.
   - **Code:**
     - add `Pattern`, `Valid`, `Compare` and `Sort`;
