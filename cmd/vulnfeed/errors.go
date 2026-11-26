@@ -34,26 +34,29 @@ func usage(err error) error {
 }
 
 // partialError marks an ingest run in which some items succeeded and others
-// failed or were busy.
+// failed, or a source was busy or stopped.
 type partialError struct{ res ingest.Result }
 
 func (e *partialError) Error() string {
-	return fmt.Sprintf("ingest partly failed: %d item(s) loaded, %d failed, %d source(s) busy",
-		e.res.Succeeded, e.res.Failed, e.res.Busy)
+	return fmt.Sprintf("ingest partly failed: %d item(s) loaded, %d failed, %d source(s) busy, %d source(s) stopped",
+		e.res.Succeeded, e.res.Failed, e.res.Busy, e.res.Stopped)
 }
 
 // ingestOutcome maps an ingest result to the command's error (design D2):
 // nil when nothing failed, a partialError (exit 3) when some items loaded
-// and others did not, and a plain error (exit 1) when nothing loaded.
+// and others did not, and a plain error (exit 1) when nothing loaded. A
+// source whose run stopped with an error counts like a failed item
+// (harden-ingest-runs design D2).
 func ingestOutcome(res ingest.Result) error {
-	bad := res.Failed + res.Busy
+	bad := res.Failed + res.Busy + res.Stopped
 	switch {
 	case bad == 0:
 		return nil
 	case res.Succeeded > 0:
 		return &partialError{res: res}
 	default:
-		return fmt.Errorf("ingest failed: no item loaded (%d failed, %d source(s) busy)", res.Failed, res.Busy)
+		return fmt.Errorf("ingest failed: no item loaded (%d failed, %d source(s) busy, %d source(s) stopped)",
+			res.Failed, res.Busy, res.Stopped)
 	}
 }
 

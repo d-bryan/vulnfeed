@@ -34,15 +34,16 @@ func (o Options) now() time.Time {
 	return time.Now()
 }
 
-// Result counts a run's outcome: items that succeeded and failed, and
-// sources that were busy (another run held them).
+// Result counts a run's outcome: items that succeeded and failed, sources
+// that were busy (another run held them), and sources whose run stopped
+// with an error of its own (harden-ingest-runs design D2).
 type Result struct {
-	Succeeded, Failed, Busy int
+	Succeeded, Failed, Busy, Stopped int
 }
 
 // Add returns r plus o.
 func (r Result) Add(o Result) Result {
-	return Result{r.Succeeded + o.Succeeded, r.Failed + o.Failed, r.Busy + o.Busy}
+	return Result{r.Succeeded + o.Succeeded, r.Failed + o.Failed, r.Busy + o.Busy, r.Stopped + o.Stopped}
 }
 
 // Run loads items of src one at a time, in order (spec ingest-runs), under
