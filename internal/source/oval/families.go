@@ -33,22 +33,50 @@ type family struct {
 // families lists every OVAL family in the fixed order of the oval-source
 // spec, "OVAL release items".
 var families = []family{
-	{name: "debian", key: "debian", goval: ovalconfig.Debian, releases: func(c config.OVALSource) []string { return c.Debian }, build: buildDebian},
-	{name: "ubuntu", key: "ubuntu", goval: ovalconfig.Ubuntu, releases: func(c config.OVALSource) []string { return c.Ubuntu }, build: buildUbuntu},
-	{name: "alpine", key: "alpine", goval: ovalconfig.Alpine, releases: func(c config.OVALSource) []string { return c.Alpine }, build: buildAlpine},
-	{name: "redhat", key: "redhat", goval: ovalconfig.RedHat, releases: func(c config.OVALSource) []string { return c.RedHat }, build: buildRedHat},
-	{name: "oracle", key: "oracle", goval: ovalconfig.Oracle, releases: func(c config.OVALSource) []string { return c.Oracle }, build: buildOracle},
-	{name: "amazon", key: "amazon", goval: ovalconfig.Amazon, releases: func(c config.OVALSource) []string { return c.Amazon }, build: buildAmazon},
-	{name: "fedora", key: "fedora", goval: ovalconfig.Fedora, releases: func(c config.OVALSource) []string { return c.Fedora }, build: buildFedora},
+	{
+		name: "debian", key: "debian", goval: ovalconfig.Debian,
+		releases: func(c config.OVALSource) []string { return c.Debian },
+		fetch:    fetchDebian, build: buildDebian,
+	},
+	{
+		name: "ubuntu", key: "ubuntu", goval: ovalconfig.Ubuntu,
+		releases: func(c config.OVALSource) []string { return c.Ubuntu },
+		fetch:    fetchUbuntu, build: buildUbuntu,
+	},
+	{
+		name: "alpine", key: "alpine", goval: ovalconfig.Alpine,
+		releases: func(c config.OVALSource) []string { return c.Alpine },
+		fetch:    fetchAlpine, build: buildAlpine,
+	},
+	{
+		name: "redhat", key: "redhat", goval: ovalconfig.RedHat,
+		releases: func(c config.OVALSource) []string { return c.RedHat },
+		fetch:    fetchRedHat, build: buildRedHat,
+	},
+	{
+		name: "oracle", key: "oracle", goval: ovalconfig.Oracle,
+		releases: func(c config.OVALSource) []string { return c.Oracle },
+		fetch:    fetchOracle, build: buildOracle,
+	},
+	{
+		name: "amazon", key: "amazon", goval: ovalconfig.Amazon,
+		releases: func(c config.OVALSource) []string { return c.Amazon },
+		fetch:    fetchAmazon, build: buildAmazon,
+	},
+	{
+		name: "fedora", key: "fedora", goval: ovalconfig.Fedora,
+		releases: func(c config.OVALSource) []string { return c.Fedora },
+		fetch:    fetchFedoraRelease, build: buildFedora,
+	},
 	{
 		name: "suse-enterprise-server", key: "suse.suse-enterprise-server", goval: ovalconfig.SUSEEnterpriseServer, servicePacks: true,
 		releases: func(c config.OVALSource) []string { return c.SUSE.SUSEEnterpriseServer },
-		build:    buildSUSE(ovalconfig.SUSEEnterpriseServer),
+		fetch:    fetchSUSE(ovalconfig.SUSEEnterpriseServer), build: buildSUSE(ovalconfig.SUSEEnterpriseServer),
 	},
 	{
 		name: "opensuse-leap", key: "suse.opensuse-leap", goval: ovalconfig.OpenSUSELeap, servicePacks: true,
 		releases: func(c config.OVALSource) []string { return c.SUSE.OpenSUSELeap },
-		build:    buildSUSE(ovalconfig.OpenSUSELeap),
+		fetch:    fetchSUSE(ovalconfig.OpenSUSELeap), build: buildSUSE(ovalconfig.OpenSUSELeap),
 	},
 }
 

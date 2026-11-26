@@ -113,6 +113,7 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | `families.go` | The family table: our name, goval's family string, fetch step, root builder, and whether service packs apply (D3, D8) | none |
 | `load.go` | `Load`: the shared command body (D3), the empty-load check (D6) | ingest DSN, `search_path=oval`, migrating through `NewDB` |
 | `glue_<distro>.go` | The ported fetch-and-build body of each `commands/fetch-<distro>.go`, without cobra or `SetLogger` (D3) | none |
+| `fetch.go` | Each family's default fetch step: the upstream fetcher call of its command, or the ported Fedora fetcher (D3) | none |
 | `fedora.go` | The ported non-modular `fetcher/fedora` (D4) | none |
 | `ubuntu.go` | The ported `models/ubuntu` converter with Canonical's generator v2 phrases (D15, O8) | none |
 | `driver.go`, `driver.s` | `//go:linkname newDB github.com/vulsio/goval-dictionary/db.newDB` (D7) | none |
