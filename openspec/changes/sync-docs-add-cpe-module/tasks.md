@@ -12,7 +12,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
   - **Validation:** CPE lists 0.42 s first, about 1 ms warm (`listCpeVendorProducts`); 33 ms first for `listCpes` `linux/linux_kernel`.
 
   Check: `grep -n "categorized_cpes\|512 MB\|add-cpe-module" adr/ADR-005*` shows each item.
-- [ ] 1.2 `adr/ADR-001-embed-upstream-libraries.md`:
+- [x] 1.2 `adr/ADR-001-embed-upstream-libraries.md`:
   - the linkname consequence: the `cpe` module linknames go-cpe's `db.newDB` (TEST-021 for `cpe`, `internal/source/cpe` `TestNewDBName`);
   - the direct-read consequence becomes three places, adding `categorized_cpes`: as the read-only role for `serve`'s narrow reads (`add-cpe-module` O1, D5), and as the ingest role for the commit check after each insert, since upstream ignores `Commit`'s result (D3, O5);
   - the risk line names `TestReadsMatchUpstream`, `TestCpeTableName`, `TestLoadDetectsUncommittedInsert` and `TestFieldCoverage`.
