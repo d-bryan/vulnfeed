@@ -93,6 +93,8 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | # | Question | Options | Chosen |
 |---|---|---|---|
 | O8 | goval v0.15.3's Ubuntu converter recognises none of the phrases in Canonical's current OVAL feeds, so every Ubuntu definition loads with no packages (D15) | a. Port `models/ubuntu`'s converter into the module and add the generator v2 phrases: "is affected and has been fixed" gives a package with its fixed version, "might be affected and may need fixing" gives a `notFixedYet` package; parse RFC 3339 dates; hold the port to upstream with a hash test; extend the ADR-001 amendment note. b. As a, but skip "might be affected" as goval skips its closest old phrase (needs-triage). c. Accept upstream as pinned: no Ubuntu packages, documented. d. Drop Ubuntu from the default matrix | **a** (recommended) |
+| O9 | TEST-019 failed the `listOvalByPackage` gate (64 MB, 5 s warm): SLES 15.7 `OES-release` 215.6 MB in 5.2 s, Ubuntu 22.04 `linux-riscv` 173 MB, RHEL 9 `kernel-rt` 93 MB (`measurements.md`; D16) | a. Page it, 25 per page by `definitionId`, through narrow reads of our own, held to goval's `GetByPackName` by a test; `listOvalByCve` stays unpaged. b. Page over goval's full read with a per-package cache. c. Accept, raise the gate. d. Trim `affectedPackages` to the requested package | **a** (recommended) |
+| O10 | TEST-019 failed the advisory-cache gate (128 MB) as measured: 581 MB of `serve` container memory with all 30 roots' lists built, of which the lists' live data is about 111 MB (D9, D13) | a. Gate on the lists' live data, estimated from their entries, and accept; record container memory beside it; a unit test bounds the estimate. b. LRU of 16. c. Narrow advisory reads for every family. d. Raise the gate | **a** (recommended) |
 
 **Defaults set without asking** (choices the design or a convention already settles):
 - One item per family and release (`04-DOMAIN-MODEL.md`: "Per family and release"), so Oracle's 288 MB `elsa-all` and Red Hat's v1 archive download once per release (D3).
@@ -118,7 +120,8 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | `ubuntu.go` | The ported `models/ubuntu` converter with Canonical's generator v2 phrases (D15, O8) | none |
 | `driver.go`, `driver.s` | `//go:linkname newDB github.com/vulsio/goval-dictionary/db.newDB` (D7) | none |
 | `store.go` | Lazy driver and read pool, `ErrUnavailable`, error classification, the configuration snapshot (D7, D8, D11) | serve DSN, `search_path=oval`, read-only, `OpenDB` only |
-| `debian_advisories.go`, `table.go` | The one narrow read (O4 a) and its table and column names from goval's models (D9) | serve, read-only pool |
+| `debian_advisories.go`, `table.go` | The narrow Debian advisory read (O4 a) and the table and column names of our reads from goval's models (D9, D16) | serve, read-only pool |
+| `pages.go` | `listOvalByPackage`'s pages: the narrow read of matching definition IDs and the load of one page's definitions (D16, O9) | serve, read-only pool |
 | `lists.go`, `order.go` | The advisory cache and cursor order (D9) | none |
 | `dto.go`, `map.go` | DTOs and mappers (D10) | none |
 | `api.go` | `Register(Reader, *slog.Logger) api.Module`: the three operations | none |
@@ -194,7 +197,7 @@ This turns upstream's silent skips into recorded failures: Oracle's filtered-out
 ### D7. The read driver and the two lookups (follows `add-cpe-module` D4)
 
 - **Driver:** `driver.go` links `newDB` to `github.com/vulsio/goval-dictionary/db.newDB` (bodyless declaration, `import _ "unsafe"`, empty `driver.s`). `TestNewDBName` asserts `newDB("postgres").Name() == "postgres"` (TEST-021). The store opens it with `OpenDB("postgres", serveSourceDSN, false, db.Option{})` on the first request that needs it, under a mutex, keeping a success and retrying a failure. `openCause` keeps upstream's DSN-repeating error text out of the log.
-- **`listOvalByPackage`:** `GetByPackName(gfam, rel, name, arch)`.
+- **`listOvalByPackage`:** paged through our own reads since O9 (D16); `GetByPackName(gfam, rel, name, arch)` is what they are held to.
 - **`listOvalByCve`:** `GetByCveID(gfam, rel, cveID, arch)`. Both run through the driver, after the configuration check (D8).
 - **Then, in our store:**
   - deduplicate by the definition's row ID (upstream repeats a definition once per matching package row for non-SUSE families);
@@ -294,6 +297,24 @@ Under O3 a, every stored field is mapped, with values as stored (BR-001):
 - **`listOvalByCve` at most 1 s warm.** There is no index on `cves.cve_id`, and adding one would write goval's schema. Fallback options are the owner's.
 - **Advisory caches in `serve` at most 128 MB.**
 
+**Outcome (2026-11-26, `measurements.md`):** ingest memory and `listOvalByCve` pass. The other two failed and the owner chose:
+- `listOvalByPackage`: paged (O9, D16). The gate now applies per page: at most 64 MB and 5 s warm for the worst package's first, middle and last pages, measured again (task 13.2).
+- Advisory caches: the gate applies to the lists' live data, estimated from their entries (40 bytes per advisory, 16 bytes per string header, plus string bytes): about 111 MB for all 30 roots, under 128 MB (O10). `serve`'s container memory (581 MB once every list is built, mostly what building them left behind) is recorded beside it, not gated. The estimate is logged with each build (`advisoryListBytes`).
+
+### D16. `listOvalByPackage` is paged (owner decision O9, raised at apply)
+
+**Why:** TEST-019 (`measurements.md`) measured unpaged answers of up to 215.6 MB in 5.2 s warm. goval's `GetByPackName` preloads every matching definition with all its packages, CPEs and references, with no limit.
+
+**Contract:** `listOvalByPackage` takes `api.ObjectPageQuery` (`limit` 1 to 25, default 25; `cursor`) and answers `api.Page[OvalDefinition]` (schema `PageOvalDefinition`), ordered by `definitionId` in byte order. The cursor key is the `definitionId`: it is unique within a root (525,486 definitions, 525,486 distinct (root, `definitionId`) pairs in the measured load), so a page after a reload resumes after the last ID returned (spec pagination, "Cursors survive a re-ingest"). `listOvalByCve` stays unpaged (`OvalDefinitions`): its largest measured answer is 87 KB. The contract is not yet published (v0.1.0 untagged), so no SDK breaks.
+
+**Reads** (`pages.go`, as the read-only role, names from goval's models through `table.go`):
+1. *Matching IDs:* `SELECT DISTINCT definitions.id, definitions.definition_id` joining `roots` (family, release) and `packages` (`name = $n`, plus `arch = $a` for amazon, oracle and fedora when `arch` is given), as `GetByPackName` filters. Sorted in Go by `definitionId`, then paged with `api.Paginate`. The release is normalised as goval's `formatFamilyAndOSVer` does (`major` for debian, redhat, oracle and fedora; Amazon's `2023`/`2022`/`2`/`1`; unchanged otherwise), held to it by `TestReleaseRulesMatchUpstream`, which hashes those upstream functions.
+2. *One page:* the page's definitions by row ID through GORM on the read pool (`gorm.io/driver/postgres` over `stdlib.OpenDBFromPool`), with goval's models and the same preloads as `GetByPackName`: the advisory with CVEs, bugzillas, resolutions with components and CPEs, the references, Debian's record for Debian only, and `AffectedPacks` (`arch = ?` for amazon, oracle and fedora when given). Red Hat's packages go through a port of goval's `filterByRedHatMajor`, hashed by the same test.
+
+**Held to upstream:** `TestPackagePagesMatchUpstream` walks every page at `limit=1` and at the default for fixture loads of each family and compares the concatenation with `definitions(GetByPackName(...))`, the unpaged answer.
+
+**Cost:** two queries per page, the first over every matching ID (30,052 for SLES 15.7 `OES-release`); measured in TEST-019's re-run (task 13.2).
+
 ### D15. The Ubuntu converter (owner decision O8, raised at apply)
 
 **Finding (2026-11-26, task 4.1).** Canonical's current feeds (`oci.com.ubuntu.<codename>.cve.oval.xml.bz2`, "Canonical OVAL Generator" product version 2) write each package's status in one of two phrases: "`<pkg>` source package in `<codename>`, is affected and has been fixed (note: '`<version>`')." and "…, might be affected and may need fixing.". goval v0.15.3's `walkCriterion` (`models/ubuntu/ubuntu.go`) knows only the older phrases ("was vulnerable but has been fixed", "is affected and needs fixing", …): 0 of 562,284 noble criteria and 0 of 947,580 jammy criteria matched. Every definition therefore loaded with no affected packages (each criterion logs "Failed to detect patch status"), and `public_date` (`2019-10-23T18:15:00Z`) matched none of its date layouts, giving 1000-01-01. v0.15.3 is goval's newest tag; the converter is unchanged since 2023-04.
@@ -333,7 +354,8 @@ No conflict with an accepted ADR, so no superseding ADR is needed.
   - the `-` to `_` environment rule;
   - the release-matrix evidence: Fedora via the ported fetcher; Ubuntu via the ported converter (O8); SLES 12 verified; service packs (O1); the AL2 and Leap 15.6 rows corrected (O6);
   - the trust-boundary exception (D5);
-  - `oval` under "`serve` drivers" and the Debian read under "Narrow reads";
+  - `oval` under "`serve` drivers", and the Debian read and the paged package reads under "Narrow reads";
+  - the API surface row of `listOvalByPackage`: paged, 25 (O9);
   - `make e2e`'s OVAL checks;
   - the module order sentence.
 - **`04-DOMAIN-MODEL.md`:** `OvalDefinition` and its parts, closing "Package fields TBD" (O3); `OvalDefinitions`, `OvalAdvisoryCves`; the `ingest oval` row (per-root transactions; empty loads fail).
@@ -350,6 +372,7 @@ No conflict with an accepted ADR, so no superseding ADR is needed.
 - the ported Fedora fetcher (`TestFedoraPortMatchesUpstream`);
 - the ported Ubuntu converter (`TestUbuntuPortMatchesUpstream`), and whether Canonical's feed phrasing changed again (the Ubuntu TEST-009 golden);
 - the Debian advisory read (`TestDebianAdvisoriesMatchUpstream`, `TestOvalTableNames`);
+- the paged package reads (`TestPackagePagesMatchUpstream`) and the release rules and Red Hat filter they copy (`TestReleaseRulesMatchUpstream`);
 - the goval model fields (the field-coverage test);
 - the ported command bodies (TEST-009 goldens);
 - `InsertOval`'s one transaction per root with a checked commit;
@@ -360,7 +383,8 @@ No conflict with an accepted ADR, so no superseding ADR is needed.
 - **[SUSE load is several transactions]** A failure part way leaves some service packs new and some old (spec scenario). Roots the file no longer holds, such as a dropped service pack, are never deleted, because `InsertOval` replaces only the roots it is given. → Item recorded `unavailable`; the next successful load completes it. Stale extra roots stay servable under O1 a; acceptable, since a dropped service pack's old definitions are still that pack's.
 - **[Ingest memory]** SLES 15 peaks near 7 GiB of heap (S3); Oracle's `elsa-all` is read whole, twice. → Gate (D13). Releases run one after another, so peaks do not add.
 - **[No HTTP timeout upstream]** A stalled download blocks `ingest` indefinitely while holding the `oval` lock. → Logged as the item starts; the operator can kill the run. No retry or timeout is added around upstream's client in this change.
-- **[Unbounded answers]** (D7) → Measured and gated (D13); paging is the fallback before v0.1.0.
+- **[Unbounded answers]** (D7) → Measured (D13): package answers reached 215.6 MB, so `listOvalByPackage` is paged (O9, D16). CVE answers stay unpaged (at most 87 KB measured).
+- **[Our package reads drift from goval's]** (D16) → `TestPackagePagesMatchUpstream` compares every page walk with `GetByPackName`; `TestReleaseRulesMatchUpstream` hashes the release rules and Red Hat filter they copy.
 - **[`cves.cve_id` has no index]** → `listOvalByCve` latency gated (D13).
 - **[Plain-HTTP AL2 extras catalog]** (D5) → O6.
 - **[Fedora port drift]** → `TestFedoraPortMatchesUpstream` and TEST-009.
@@ -381,5 +405,5 @@ Nothing to migrate. The `oval` schema exists (`db.Prepare`), and goval creates i
 - **Q-006:** answered by S3 and S3 D1; recorded by `sync-docs-add-oval-module`.
 - **Q-007:** touched. Ubuntu 26.04, SLES 16 and RHEL 10 stay out (OOS-005). Each is a configuration change once goval or the vendor supports it, as D6 then lets a load prove.
 - **Q-008:** touched by O6; stays open under O6 a.
-- **Owner decisions O1 to O8:** answered on 2026-11-26, each with the recommended option (tables above); O8 was raised at apply. None are pending.
+- **Owner decisions O1 to O10:** answered on 2026-11-26, each with the recommended option (tables above); O8 to O10 were raised at apply. None are pending.
 - **New, deferrable:** the worst-case answer size and latency, the OVAL schema size, and the full-ingest memory and time, all recorded by TEST-019 (D13).

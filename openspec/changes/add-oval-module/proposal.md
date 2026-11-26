@@ -17,7 +17,8 @@ FR-007 (OVAL definitions by family, release and package, or by CVE) and FR-008 (
   - **Read-only driver for `serve`:** upstream's unexported `db.newDB` through `//go:linkname`, then `OpenDB()` only (S4 D1, ADR-001, NFR-005). TEST-021 for `oval`.
   - **DTOs:** our own camelCase types, unique across the API (ADR-003), closing `04-DOMAIN-MODEL.md`'s "Package fields TBD". They get golden tests and a field-coverage test over goval's models (TEST-008), plus golden tests of the ported glue per distro (TEST-009).
 - **API**, tag `oval` (FR-007, FR-008; 06-ARCHITECTURE.md API surface):
-  - `GET /v1/oval/{family}/{release}/packages/{name}?arch=` (`listOvalByPackage`) and `GET /v1/oval/{family}/{release}/cves/{cveId}?arch=` (`listOvalByCve`). Not paged.
+  - `GET /v1/oval/{family}/{release}/packages/{name}?arch=` (`listOvalByPackage`): pages the definitions affecting a package, 25 at a time (ADR-005), through narrow reads of our own (owner decision O9, raised at apply: unpaged answers reached 215.6 MB).
+  - `GET /v1/oval/{family}/{release}/cves/{cveId}?arch=` (`listOvalByCve`). Not paged.
   - `GET /v1/oval/{family}/{release}/advisories` (`listOvalAdvisories`): pages the advisory-to-CVE mappings of a release, 25 at a time (ADR-005), over a sorted set cached in `serve`.
   - **Unconfigured releases:** a family or release not in configuration answers 404 (BR-003), even when rows from an earlier configuration remain.
   - **Empty and unreachable states:** before the first load, a configured release answers empty results. While PostgreSQL cannot be reached, 503 problem+json, as for the other sources.
@@ -72,7 +73,7 @@ New behaviour not in `docs/architecture/`: the empty-load check, release validat
     - TEST-021 (`oval`).
   - 02-REQUIREMENTS.md lists "delete-then-insert replacement in one transaction for goval" as unverified. At v0.15.3, `InsertOval` replaces one root in one transaction and returns `Commit`'s error (`db/rdb.go:409-520`). A SUSE file holds one root per service pack, so its load is several transactions. The design records the consequence.
 - **Roadmap:** phase 2, "CPE and OVAL modules": its OVAL half and spike S3's follow-through. The change aims at phase 2's gate: every configured release loads or shows `unavailable` (BR-004), and the missing-URL test (TEST-011) passes. It completes phases 1 to 3, which phase 4 depends on.
-- **OpenAPI output:** yes, additive. Three operations under the new tag `oval`, and new schemas prefixed `Oval` (definition, advisory, package, reference and the rest, a definitions response, and `PageOvalAdvisoryCves`). The existing `AdvisoryCves` belongs to the CVE module and is not reused, because modules do not import each other. Nothing existing changes, so no SDK breaks. `info.version` stays `0.1.0` until the v0.1.0 tag (`add-service-foundation` D6).
+- **OpenAPI output:** yes, additive. Three operations under the new tag `oval`, and new schemas prefixed `Oval` (definition, advisory, package, reference and the rest, a definitions response, and the pages `PageOvalDefinition` and `PageOvalAdvisoryCves`). The existing `AdvisoryCves` belongs to the CVE module and is not reused, because modules do not import each other. Nothing existing changes, so no SDK breaks. `info.version` stays `0.1.0` until the v0.1.0 tag (`add-service-foundation` D6).
 - **Code:**
   - New: `internal/source/oval/`.
   - Changed: `cmd/vulnfeed/modules.go` (`newSources`, `moduleDeps.OVAL`, `modules`), `cmd/vulnfeed/serve.go` (the OVAL store), `internal/config` (`sources.oval`; the `-` to `_` environment mapping), `deploy/config.yaml` (the documented defaults), `deploy/e2e.sh`, `deploy/README.md`, `CLAUDE.md` (repo map and invariants), and the regenerated `api/`.

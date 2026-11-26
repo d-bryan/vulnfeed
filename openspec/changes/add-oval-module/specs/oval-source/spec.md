@@ -139,12 +139,25 @@ The three OVAL operations SHALL answer 404 problem+json for a family that is not
 - **THEN** both spec files are byte-identical (TEST-014, OVAL case)
 
 ### Requirement: OVAL definitions by package
-`GET /v1/oval/{family}/{release}/packages/{name}` (`listOvalByPackage`, tag `oval`) SHALL return an `OvalDefinitions` object whose `definitions` hold every definition of that release with an affected package named exactly `name`, each once, ordered by `definitionId` in byte order. It is not paged. `arch` narrows the answer to packages of that architecture for the families whose feeds give one: amazon, oracle and fedora. (FR-007)
+`GET /v1/oval/{family}/{release}/packages/{name}` (`listOvalByPackage`, tag `oval`) SHALL page, at most 25 at a time, every definition of that release with an affected package named exactly `name`, each once, ordered by `definitionId` in byte order. `arch` narrows the answer to packages of that architecture for the families whose feeds give one: amazon, oracle and fedora. Walking every page SHALL give the definitions upstream's own lookup gives. (FR-007, ADR-005, owner decision O9)
 
 #### Scenario: Known package
 - **GIVEN** a loaded `alpine/3.24` with definitions affecting `openssl`
 - **WHEN** a client calls `GET /v1/oval/alpine/3.24/packages/openssl`
-- **THEN** the response is 200 with those definitions in `definitionId` order, each listed once
+- **THEN** the response is 200 with a page of those definitions in `definitionId` order, each listed once
+
+#### Scenario: Many definitions
+- **GIVEN** a loaded release with more than 25 definitions affecting a package
+- **WHEN** a client calls `listOvalByPackage` for it
+- **THEN** the response holds 25 definitions and a `nextCursor`
+
+#### Scenario: Cursor walk
+- **WHEN** a client walks `listOvalByPackage` at `limit=1` and at the default
+- **THEN** every matching definition is returned exactly once, in order, as the unpaged upstream lookup returns them (TEST-012, OVAL case)
+
+#### Scenario: Limit too large
+- **WHEN** a client calls `listOvalByPackage` with `limit=26`
+- **THEN** the response is 422 problem+json
 
 #### Scenario: Arch filter
 - **GIVEN** a loaded `amazon/2023` whose definitions for `kernel` list x86_64 and aarch64 packages
@@ -153,7 +166,7 @@ The three OVAL operations SHALL answer 404 problem+json for a family that is not
 
 #### Scenario: Unknown package
 - **WHEN** a client asks a loaded, configured release for a package no definition affects
-- **THEN** the response is 200 with an empty `definitions` list
+- **THEN** the response is 200 with an empty page
 
 ### Requirement: OVAL definitions by CVE
 `GET /v1/oval/{family}/{release}/cves/{cveId}` (`listOvalByCve`, tag `oval`) SHALL return an `OvalDefinitions` object whose `definitions` hold every definition of that release whose advisory names the CVE, each once, ordered by `definitionId`. It is not paged; `arch` narrows packages as for `listOvalByPackage`. `cveId` SHALL match `^CVE-\d{4}-\d{4,}$`, else 422 before a read. (FR-007)
@@ -213,8 +226,8 @@ For a configured release, the OVAL operations SHALL answer empty results, never 
 
 #### Scenario: Never loaded
 - **GIVEN** the default configuration and an `oval` schema no ingest has migrated
-- **WHEN** a client calls `GET /v1/oval/debian/13/packages/openssl` and `GET /v1/oval/debian/13/advisories`
-- **THEN** both responses are 200, with an empty `definitions` list and an empty page
+- **WHEN** a client calls `GET /v1/oval/debian/13/packages/openssl`, `GET /v1/oval/debian/13/cves/CVE-2024-6387` and `GET /v1/oval/debian/13/advisories`
+- **THEN** all three responses are 200: an empty page, an empty `definitions` list and an empty page
 
 #### Scenario: Database unreachable
 - **GIVEN** `serve` is running and PostgreSQL stops

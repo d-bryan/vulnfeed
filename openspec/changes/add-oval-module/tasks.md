@@ -184,7 +184,7 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
 
 ## 13. Measurement (TEST-019, NFR-003; design D13; owner decision O7)
 
-- [ ] 13.1 Run one full default `ingest oval` on `vulnfeed-local` by hand, and record in `openspec/changes/add-oval-module/measurements.md`:
+- [x] 13.1 Run one full default `ingest oval` on `vulnfeed-local` by hand, and record in `openspec/changes/add-oval-module/measurements.md`:
   - time per release;
   - the `oval` schema size and rows per root;
   - the ingest container's `memory.peak`;
@@ -193,6 +193,17 @@ Each task adds `glue_<distro>.go`, ported from goval v0.15.3 `commands/fetch-<di
   - `serve` memory with every advisory cache built.
 
   Check the four gates. If any fails, stop for the owner with the figures and options. Verify the file holds every figure and the gate verdicts.
+
+  Two gates failed; the owner chose O9 (page `listOvalByPackage`) and O10 (gate the advisory caches on their live data), raised at apply (design D13, D16).
+- [ ] 13.2 Page `listOvalByPackage` (O9, design D16). Tests first:
+  - `TestReleaseRulesMatchUpstream`: hashes goval's `formatFamilyAndOSVer`, `major`, `majorDotMinor`, `getAmazonLinuxVer` and `filterByRedHatMajor` (`db/db.go`), as 5.2 does;
+  - `TestNormalizeRelease`: our release normalisation for each family;
+  - integration `TestPackagePagesMatchUpstream`: over fixture loads of every family, walking every page at `limit=1` and at the default gives exactly `definitions(GetByPackName(...))`, with and without `arch`, including SLES service packs; a never-loaded schema gives an empty page;
+  - `api_test.go`: `listOvalByPackage` pages (25 and a cursor, a walk, 422 for `limit=26` and a bad cursor, an empty page before a load).
+
+  Add `pages.go` (the narrow ID read, the page load through GORM on the read pool with goval's models and preloads, the ported `filterByRedHatMajor`), replace `Store.ByPackage` with the paged read, page the operation (`PageOvalDefinition`), and update `cmd/vulnfeed` tests, `deploy/e2e.sh` (`items` for the package call) and `deploy/README.md`. Regenerate `api/`: the diff only changes `listOvalByPackage`'s query and response and adds `PageOvalDefinition`; `info.version` stays `0.1.0`. Verify `make check` and `go test -tags integration ./internal/source/oval/... ./cmd/vulnfeed/...` pass.
+- [ ] 13.3 Advisory cache size (O10, design D13). Test first: `TestAdvisoryListBytes` computes the estimate for a small list by hand (40 bytes per advisory, 16 per string header, plus string bytes) and checks the cache's total follows builds and evictions. Add `advisoryListBytes`, log it with each build and the cache's total. Verify the tests pass.
+- [ ] 13.4 Measure again on `vulnfeed-local` (the loaded schema; rebuild `serve`): for SLES 15.7 `OES-release`, Ubuntu 22.04 `linux-riscv` and RHEL 9 `kernel-rt`, the first, a middle and the last page of `listOvalByPackage` (bytes, first and warm latency) and a full walk's time; the logged advisory cache total with every list built. Record them in `measurements.md` with the restated gates' verdicts (page at most 64 MB and 5 s warm; lists' live data at most 128 MB). Run `make e2e` again. If a gate fails, stop for the owner.
 
 ## 14. Final checks
 
