@@ -390,6 +390,11 @@ func TestLazyPool(t *testing.T) {
 	if err != nil || a != b {
 		t.Errorf("second Get = %p, %v; want the same pool %p", b, err, a)
 	}
+	// bound-serve-database-access design D5, O1: serve's pgx pools hold at
+	// most 4 connections, whatever the CPU count.
+	if n := a.Config().MaxConns; n != 4 || PoolConns != 4 {
+		t.Errorf("pool MaxConns = %d (PoolConns %d), want 4", n, PoolConns)
+	}
 	if !p.Opened() {
 		t.Error("Opened after Get = false")
 	}

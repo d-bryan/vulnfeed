@@ -65,6 +65,26 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 	}
 }
 
+// newServePool creates serve's own read-only pgx pool, behind /readyz and
+// /v1/sources, from serve_dsn with the default connect_timeout (db.ServeDSN,
+// bound-serve-database-access design D2) and capped at db.PoolConns (design
+// D5). An invalid serve_dsn is a usage error that never repeats it.
+func newServePool(ctx context.Context, serveDSN string) (*pgxpool.Pool, error) {
+	dsn, err := db.ServeDSN(serveDSN)
+	if err != nil {
+		return nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	}
+	poolCfg, err := db.PoolConfig(dsn)
+	if err != nil {
+		return nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	if err != nil {
+		return nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(serveDSN), err)
+	}
+	return pool, nil
+}
+
 // newServeHandler opens serve's read-only pool and builds the API around it.
 // The pool connects in the background (pgxpool.NewWithConfig returns no
 // connection error), so serve starts while PostgreSQL is still down and
@@ -76,15 +96,11 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 // in reverse (lift-shared-module-code design D6). The returned func closes
 // every module in reverse, then the pool.
 func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
-	// ServeDSN adds the default connect_timeout (bound-serve-database-access
-	// design D2); its errors never repeat the DSN.
-	serveDSN, err := db.ServeDSN(cfg.Database.ServeDSN)
+	// The pool is created first: it connects lazily, and an invalid
+	// serve_dsn is a usage error before any module mounts.
+	pool, err := newServePool(ctx, cfg.Database.ServeDSN)
 	if err != nil {
-		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
-	}
-	poolCfg, err := pgxpool.ParseConfig(serveDSN)
-	if err != nil {
-		return nil, nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
+		return nil, nil, err
 	}
 	var closers []func()
 	closeMounts := func() {
@@ -97,16 +113,12 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 		mt, err := m.mount(cfg, logger)
 		if err != nil {
 			closeMounts()
+			pool.Close()
 			// SourceDSN's errors never repeat the DSN (internal/db/dsn.go).
 			return nil, nil, usage(fmt.Errorf("database.serve_dsn (%s): %w", m.name, err))
 		}
 		closers = append(closers, mt.Close)
 		mounted = append(mounted, mt.Module)
-	}
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
-	if err != nil {
-		closeMounts()
-		return nil, nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(cfg.Database.ServeDSN), err)
 	}
 	closeAll := func() {
 		closeMounts()

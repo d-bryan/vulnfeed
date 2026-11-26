@@ -198,6 +198,25 @@ func NewLazyPool(dsn, name string) *LazyPool {
 	return &LazyPool{dsn: dsn, name: name}
 }
 
+// PoolConns caps every pgx pool serve opens: each module's LazyPool and the
+// serve pool. pgxpool's own default grows with the CPU count, so without it
+// serve's ceiling of 3 x DriverCalls + 5 x PoolConns = 44 connections, under
+// the serve role's limit of 50, would not be fixed
+// (bound-serve-database-access design D5, O1). It is set in code, not in
+// the DSN: serve_dsn also reaches upstream's gorm.Open, which forwards a
+// pool_max_conns it does not know to the server (design O2).
+const PoolConns = 4
+
+// PoolConfig parses dsn into a pgx pool configuration capped at PoolConns.
+func PoolConfig(dsn string) (*pgxpool.Config, error) {
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	cfg.MaxConns = PoolConns
+	return cfg, nil
+}
+
 // Get returns the pool, creating it first if needed.
 func (p *LazyPool) Get(ctx context.Context) (*pgxpool.Pool, error) {
 	p.mu.Lock()
@@ -205,7 +224,13 @@ func (p *LazyPool) Get(ctx context.Context) (*pgxpool.Pool, error) {
 	if p.pool != nil {
 		return p.pool, nil
 	}
-	pool, err := pgxpool.New(ctx, p.dsn)
+	cfg, err := PoolConfig(p.dsn)
+	if err != nil {
+		// The DSN parsed when the store was built; this is not expected.
+		// pgx's parse errors never repeat the password.
+		return nil, fmt.Errorf("open the %s read pool: %w", p.name, err)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		// The DSN parsed when the store was built; this is not expected.
 		return nil, fmt.Errorf("open the %s read pool: %w", p.name, err)

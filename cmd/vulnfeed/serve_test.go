@@ -190,6 +190,27 @@ func TestNonLoopbackWarning(t *testing.T) {
 	}
 }
 
+// bound-serve-database-access design D5, O1: the serve pool newServeHandler
+// opens for /readyz and /v1/sources holds at most 4 connections, and its DSN
+// carries the default connect_timeout (design D2). pgxpool does not connect
+// on creation, so no database is needed.
+func TestServePoolCapped(t *testing.T) {
+	pool, err := newServePool(t.Context(), "postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if n := pool.Config().MaxConns; n != 4 {
+		t.Errorf("serve pool MaxConns = %d, want 4", n)
+	}
+	if ct := pool.Config().ConnConfig.ConnectTimeout; ct != 5*time.Second {
+		t.Errorf("serve pool ConnectTimeout = %v, want 5s", ct)
+	}
+	if _, err := newServePool(t.Context(), "postgres://u:s3cret@[bad"); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("newServePool of a bad DSN = %v, want an error naming no password", err)
+	}
+}
+
 // Spec service-config, "Database connection settings": an invalid connection
 // string is a usage error and never shows the password.
 func TestServeInvalidDatabaseDSN(t *testing.T) {

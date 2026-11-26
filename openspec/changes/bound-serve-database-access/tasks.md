@@ -71,7 +71,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
 
 ## 5. Serve's own pgx pools capped at 4 (design D5)
 
-- [ ] 5.1 Cap `LazyPool` and the serve pool at 4 connections.
+- [x] 5.1 Cap `LazyPool` and the serve pool at 4 connections.
   - **Test first:** `TestLazyPool` asserts `pool.Config().MaxConns == 4`; a `cmd/vulnfeed` unit test asserts the same for the serve pool built by `newServeHandler`.
   - **Code:** `pgxpool.ParseConfig` plus `MaxConns = 4` in `LazyPool.Get` and in `newServeHandler`.
   - **Verify:** `go test ./internal/db/ ./cmd/vulnfeed/` passes.
