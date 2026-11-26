@@ -41,7 +41,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
     - the `e2e.sh` paragraph adds the CPE `vuls` load and the settings-file checks (22 checks).
 
   Check: `grep -n "keep their defaults under compose\|Q-009" 06-ARCHITECTURE.md` shows only the answer.
-- [ ] 2.3 `04-DOMAIN-MODEL.md` (design D5):
+- [x] 2.3 `04-DOMAIN-MODEL.md` (design D5):
   - `CpeVendorProduct`: the values are the WFN values upstream stores, special characters escaped with a backslash;
   - `CpeEntry`: `uri` (2.2), `formattedString` (2.3), `deprecated`. Remove "decided in phase 2" and cite O2;
   - `CpeMatch`: `title`, `score` (Jaro, above 0 and at most 1), `uri`, `formattedString`, `deprecated`;
