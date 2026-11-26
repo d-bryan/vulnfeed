@@ -39,7 +39,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 4. `CLAUDE.md` (design D7)
 
-- [ ] 4.1 Update the repo-map rows for `internal/ingest/` and `internal/db/`. Verify:
+- [x] 4.1 Update the repo-map rows for `internal/ingest/` and `internal/db/`. Verify:
   - `grep -n 'keeps it on failure (`msrc`)' CLAUDE.md` finds nothing;
   - the table keeps two columns per row;
   - `make hooks-test` passes.
