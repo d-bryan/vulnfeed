@@ -79,8 +79,10 @@ See `proposal.md` (Why, What Changes) for motivation and scope. This section cov
 | `load.go` | One step per feed (D3) | ingest DSN, `search_path=cpe`, migrating through `NewDB` |
 | `driver.go`, `driver.s` | `//go:linkname newDB github.com/vulsio/go-cpe-dictionary/db.newDB` (D4) | none |
 | `store.go` | Lazy driver and read pool, `ErrUnavailable`, error classification, the masking snapshot (D4, D9) | serve DSN, `search_path=cpe`, read-only, `OpenDB` only |
-| `rows.go` | The narrow reads (D5), names from upstream's model | serve, read-only pool |
+| `rows.go` | The narrow reads (D5) | serve, read-only pool |
+| `table.go` | The table and column names of `categorized_cpes`, from upstream's model with GORM's default naming; used by `rows.go` and the commit check (D3, D5). Added in apply | none |
 | `lists.go` | The cache (D6) | none |
+| `order.go` | `pairOrder` and `entryOrder`, the `\x00`-joined cursor keys, and sorting by key (D6). Added in apply | none |
 | `search.go` | Top-N title search (D8) | none |
 | `dto.go`, `map.go` | DTOs and row mappers (D10) | none |
 | `api.go` | `Register(Reader, *slog.Logger) api.Module`: the three operations | none |
@@ -264,6 +266,7 @@ Applied by `sync-docs-add-cpe-module`, not here:
 - `04-DOMAIN-MODEL.md`: `CpeEntry` and `CpeMatch` gain `formattedString` (O2) and `deprecated`, `CpeMatch` its `score` range and order (O3), and `CpeSearchResult` is added. This closes the TBD "which form `uri` exposes, or both, is decided in phase 2".
 - `02-REQUIREMENTS.md`: FR-006's acceptance detail; NFR-003's CPE numbers; "Concurrent ingest and serve" for go-cpe (one transaction per fetch type, `Commit` unchecked).
 - `09-VALIDATION-PLAN.md`: TEST-004, 008, 011, 012, 014, 017, 019 and 021 for CPE; remove the go-cpe line from "Claims that are not verified".
+- The owner's gate decisions in apply (`measurements.md`): O6, a CPE cache budget in `serve` of 512 MB, measured at 379 to 424 MB with every CPE cache built (06-ARCHITECTURE.md beside the CVE cache figures, and TEST-019 in 09-VALIDATION-PLAN.md); O7, `searchCpes`' `title` capped at 1 to 128 characters, because warm search time grows linearly with its length over 2.09 million titles (06-ARCHITECTURE.md's CPE operations, and FR-006's acceptance detail in 02-REQUIREMENTS.md). NFR-003 gains the CPE ingest figures: 6.5 minutes, 4.79 GiB peak, 913 MB on disk, 8.68 GiB peak temporary disk.
 - `08-IMPLEMENTATION-ROADMAP.md`: phase 2 progress.
 - `10-OPEN-QUESTIONS.md`: Q-009 answered and implemented.
 - ADR-005, one line under Consequences: coupling to upstream tables also covers the `cpe` module's reads of `categorized_cpes` (pairs, entries of a pair, titles), named from upstream's model and held to upstream's reads by `TestReadsMatchUpstream` (O1).

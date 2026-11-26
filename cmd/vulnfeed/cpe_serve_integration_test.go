@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 )
 
@@ -221,6 +223,66 @@ func TestServeCpeNeverLoaded(t *testing.T) {
 	}
 	if st["jvn"]["status"] != "disabled" {
 		t.Errorf("cpe/jvn status = %v, want disabled", st["jvn"]["status"])
+	}
+}
+
+// cpePaths calls every CPE operation.
+var cpePaths = []string{"/v1/cpes/vendor-products", "/v1/cpes/golang/go", "/v1/cpes/search?title=go"}
+
+// Spec cpe-source, "CPE operations need the database": scenario "Database
+// down". One serve handler, as in serve, with PostgreSQL stopped either
+// before the first request (the driver's open fails) or after a load and a
+// first answer (the open driver and pool fail their reads). Each operation
+// answers 503 problem+json naming no host, port, role or password.
+// ("Database back" is shown at unit level by TestOpenRetries and
+// TestListsErrorsNotCached: a restarted test container comes back on
+// another port.)
+func TestServeCpeDatabaseDown(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		loaded bool
+	}{
+		{"before the first request", false},
+		{"after a load and a first answer", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pg, _ := preparedDB(t)
+			t.Setenv("VULNFEED_DATABASE_INGEST_DSN", pg.IngestDSN)
+			t.Setenv("VULNFEED_DATABASE_SERVE_DSN", pg.ServeDSN)
+			if tc.loaded {
+				loadCpeFixtures(t)
+			}
+			h := cpeHandler(t)
+			if tc.loaded {
+				for _, path := range cpePaths {
+					getJSON[json.RawMessage](t, h, path) // opens the driver and the pool, builds the caches
+				}
+			}
+
+			if err := pg.Container.Stop(context.Background(), nil); err != nil {
+				t.Fatal(err)
+			}
+			u, err := url.Parse(pg.ServeDSN)
+			if err != nil {
+				t.Fatal(err)
+			}
+			secrets := []string{u.Hostname(), u.Port(), dbtest.ServeRole}
+			if pw, ok := u.User.Password(); ok {
+				secrets = append(secrets, pw)
+			}
+			for _, path := range cpePaths {
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+				if rec.Code != http.StatusServiceUnavailable || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") {
+					t.Errorf("%s: status %d, body %s; want 503 problem+json", path, rec.Code, rec.Body)
+				}
+				for _, s := range secrets {
+					if s != "" && strings.Contains(rec.Body.String(), s) {
+						t.Errorf("%s: body names %q: %s", path, s, rec.Body)
+					}
+				}
+			}
+		})
 	}
 }
 
