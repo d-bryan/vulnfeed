@@ -75,7 +75,7 @@ Every task keeps `make check` green, including its spec diff, which proves the O
   - **Test first:** `TestLazyPool` asserts `pool.Config().MaxConns == 4`; a `cmd/vulnfeed` unit test asserts the same for the serve pool built by `newServeHandler`.
   - **Code:** `pgxpool.ParseConfig` plus `MaxConns = 4` in `LazyPool.Get` and in `newServeHandler`.
   - **Verify:** `go test ./internal/db/ ./cmd/vulnfeed/` passes.
-- [ ] 5.2 Integration: each source stays within its connection budget (specs: each source's "reads hold a bounded number of connections").
+- [x] 5.2 Integration: each source stays within its connection budget (specs: each source's "reads hold a bounded number of connections").
   - **Test (integration tag), one per module, each running only that source's requests against a loaded schema:**
     - `cve`: 20 concurrent 50-ID batches;
     - `cpe`: 40 concurrent `listCpeVendorProducts`;
