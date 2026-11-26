@@ -34,7 +34,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-ms
   - **Trust boundary 1:** "windows-vuln-feed is pinned by commit" becomes "windows-vuln-feed's code is pinned by commit; its data commit is resolved from `sources.msrc.ref` and recorded with each load (O1)".
 
   Check: `grep -n "ADR-007 remains Proposed\|LoadedVersioner\|IsUnreachable\|cve\`, \`cpe\`, \`msrc\|data commit" 06-ARCHITECTURE.md`; `grep -n "Today that is" 06-ARCHITECTURE.md` finds nothing.
-- [ ] 2.2 `06-ARCHITECTURE.md`, operations, pagination and configuration:
+- [x] 2.2 `06-ARCHITECTURE.md`, operations, pagination and configuration:
   - **An "MSRC operations" section** after "CPE operations" (D8, O2 to O5; spec `msrc-source`):
     - both operations are unpaged single-key lookups;
     - `cveId` must match `^CVE-\d{4}-\d{4,}$`, and `kbId` must be 5 to 8 digits; anything else is 422 before a read;

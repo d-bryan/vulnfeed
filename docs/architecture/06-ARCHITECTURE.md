@@ -99,6 +99,16 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - while PostgreSQL cannot be reached, 503 naming no host, role or password;
   - any other read error is a 500 that hides its cause.
 
+**MSRC operations** (`add-msrc-module` D8, D10, O2 to O5; spec `msrc-source`):
+- **Lookups:** `getMsrcVulnerability` and `getKbSupersedence` are unpaged single-key lookups (O2). Each reads one row of the `msrc` tables through a lazily opened read-only `pgxpool` on the `search_path=msrc` DSN.
+- **IDs:** `cveId` must match `^CVE-\d{4}-\d{4,}$`, and `kbId` must be 5 to 8 digits with no `KB` prefix. Huma answers anything else with 422 before a read (O5). Records whose IDs are `ADV…`, `CAN-…` or malformed (574 of 40,496 at the measured commit) are stored but cannot be reached.
+- **`getMsrcVulnerability`:** 200 with an `MsrcVulnerability`. The values are as published: scores and dates are strings, and the description, FAQs, mitigation, workaround, acknowledgment names and revision notes may hold HTML, which clients must not render unsanitized.
+- **`getKbSupersedence`:** 200 with a `KbSupersedence`, whose `kbIds` is every KB that supersedes the given one, directly or through others, in ascending order (O3). A KB with no supersedence entry, such as a current update, answers 404 saying no supersedence is recorded (O4).
+- **Both operations:**
+  - 404 for an unknown ID; for a disabled source, without reading, even when rows remain (BR-002); and for a schema `ingest` never migrated (SQLSTATE `42P01`);
+  - 503 while PostgreSQL cannot be reached, naming no host, role or password, and normal answers again once it is back, without a restart;
+  - any other read error, including a stored record that fails to decode, is a 500 that hides its cause.
+
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.
 - An explicit `OperationID` and `Tags` on every operation.
@@ -134,7 +144,6 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - **Lists:** `listCpeVendorProducts` 0.42 s on its first request, about 1 ms warm; `listCpes` 33 ms first for `linux/linux_kernel` and 111 ms for `vim/vim`, about 1 ms warm.
   - **Search:** `searchCpes` with `limit=50` takes 1.42 to 1.44 s on its first request after a load, which builds the title set. Warm, it takes 0.18 to 0.22 s for typical titles and at most 0.84 s at 128 characters. Time grows linearly with `title`'s length, which is why `title` is capped at 128 characters (O7; 1.28 to 1.35 s at the earlier 256).
   - **Memory:** `serve` holds 379 to 424 MB with every CPE cache built (7.9 MB fresh), mostly the title set. That is within the owner's 512 MB budget for the CPE caches (O6).
-- MSRC paginates in SQL.
 
 **Ingest flow (ADR-006):** see `diagrams/ingest-flow.mmd`.
 
@@ -186,7 +195,8 @@ sources:
       opensuse-leap: ["16.0", "15.6"]
   msrc:
     enabled: true
-    ref: <pinned windows-vuln-feed commit>
+    ref: main          # a branch, tag or commit SHA of windows-vuln-feed; a SHA pins the data (add-msrc-module O1)
+    stale_after: ""    # optional; unset uses the global stale_after (Q-001)
 ```
 
 ### Release matrix evidence (checked 2026-11-24)
