@@ -298,3 +298,28 @@ func TestRunWithoutLoadedVersioner(t *testing.T) {
 		t.Errorf("failure: record = %+v, want version fake-v1", r)
 	}
 }
+
+// A source with a single unnamed item, such as msrc, has its item labelled
+// with the source name in log lines, never "" (add-msrc-module verify).
+func TestRunLabelsUnnamedItem(t *testing.T) {
+	e := setup(t)
+	f := ingesttest.New("solo", []ingest.Item{{Enabled: true, Switch: "sources.solo.enabled"}})
+	e.run(t, f, e.opts())
+	f.Fail("", errors.New("boom"))
+	e.run(t, f, e.opts())
+	var msgs []string
+	for _, l := range e.logLines(t) {
+		if l["source"] != "solo" || l["item"] == nil {
+			continue
+		}
+		if l["item"] != "solo" {
+			t.Errorf("%q logged item %q, want solo", l["msg"], l["item"])
+		}
+		msgs = append(msgs, l["msg"].(string))
+	}
+	for _, want := range []string{"loading item", "item loaded", "item failed; skipped and flagged unavailable"} {
+		if !slices.Contains(msgs, want) {
+			t.Errorf("no %q line naming the item; got %v", want, msgs)
+		}
+	}
+}

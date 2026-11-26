@@ -3,9 +3,12 @@
 package msrc
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -276,6 +279,13 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 		"NUL in a record": {"main", func(t *testing.T, up *msrctest.Upstream) {
 			up.Publish(t, "main", shaB, `[{"CVEID":"CVE-2099-0001","Title":"a\u0000"}]`, supB)
 		}, "NUL"},
+		// Spec msrc-source, "MSRC input is checked before it is stored":
+		// scenario "Oversized file". The decoder reads whitespace past the
+		// 1 GiB limit, inside the transaction, so the rollback keeps A.
+		"oversized file": {"main", func(t *testing.T, up *msrctest.Upstream) {
+			up.Publish(t, "main", shaB, vulnsB, supB)
+			up.SetFile(shaB, msrctest.VulnerabilityFile, oversizedArray(t))
+		}, "size limit"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newLoadEnv(t)
@@ -296,6 +306,31 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 			}
 		})
 	}
+}
+
+// oversizedArray is a gzip stream of a JSON array's opening bracket
+// followed by whitespace that decompresses to one byte past
+// maxDecompressed: valid JSON so far, so only the size limit stops it.
+func oversizedArray(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&b, gzip.BestSpeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(zw, "["); err != nil {
+		t.Fatal(err)
+	}
+	spaces := bytes.Repeat([]byte{' '}, 1<<20)
+	for n := int64(0); n < maxDecompressed; n += int64(len(spaces)) {
+		if _, err := zw.Write(spaces); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
 
 // Design D2: the temporary files go under os.TempDir and are removed when

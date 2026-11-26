@@ -82,7 +82,7 @@ No decision changed and no new one came up. The rebase settled one conditional: 
 
 | File | Holds | DB role |
 |---|---|---|
-| `source.go` | `Source`: one item, the switch, `StaleAfter`, `UpstreamVersion` (the module version from build info, used in logs only), `ApplyUpstreamSettings` (a no-op: no upstream globals), `LoadedVersion` (D7) | none |
+| `source.go` | `Source`: one item, the switch, `StaleAfter`, `UpstreamVersion`, `ApplyUpstreamSettings` (a no-op: no upstream globals), `LoadedVersion` (D7). `UpstreamVersion` is the code pin from build info. `ingest.Run` records it only when a successful load reports no data commit, which `msrc` always reports (D7) | none |
 | `fetch.go` | Resolving the ref and downloading the files (D2) | none (network only) |
 | `decode.go` | Streaming decode and checks (D3) | none |
 | `migrate.go` | Our migrations (D5) | ingest DSN, `search_path=msrc` |
@@ -90,6 +90,7 @@ No decision changed and no new one came up. The rebase settled one conditional: 
 | `store.go` | The read side (D8) | serve DSN, `search_path=msrc`, read-only |
 | `dto.go`, `map.go` | DTOs and mappers (D10) | none |
 | `api.go` | `Register(reader, logger) api.Module`: `getMsrcVulnerability`, `getKbSupersedence` | none |
+| `msrctest/` | A fake windows-vuln-feed for tests only. It answers the commits API and serves gzipped files by commit, for this package's tests and `cmd/vulnfeed`'s (added during apply, like `ingest/ingesttest`) | none |
 
 The upstream import is `github.com/vulsio/windows-vuln-feed` `v0.0.0-20261125090156-eaf98924d2a7`. Only its two `model` packages are used, and only in this module. The pin is a commit proxy.golang.org serves (Context).
 
@@ -109,7 +110,7 @@ The upstream import is `github.com/vulsio/windows-vuln-feed` `v0.0.0-20261125090
 - **Limits:**
   - 64 MiB compressed per file, more than 6 times today's 10.5 MB;
   - 1 GiB decompressed per file, more than 4 times today's 244 MB;
-  - enforced with `io.LimitReader` plus one byte, so exceeding a limit is an error, not a truncation.
+  - enforced while downloading with `io.LimitReader` plus one byte, and while decompressing by a reader that fails one byte past the limit. Passing a limit is an error, never a truncation.
   - These values are design choices, not settings.
 
 ### D3. Decoding and checks (spec "MSRC input is checked before it is stored")
@@ -159,15 +160,17 @@ CREATE TABLE msrc.load_meta        (singleton bool PRIMARY KEY DEFAULT true CHEC
 1. Migrate (D5).
 2. Resolve the ref (D2).
 3. Read `load_meta.commit_sha`. If it equals the resolved SHA, set the loaded version and return success, without downloading (O8).
-4. Download and check both files (D2, D3).
+4. Download both files (D2).
 5. In one transaction:
    - `DELETE FROM vulnerabilities`;
    - `DELETE FROM kb_supersedence`;
-   - two `CopyFrom`s fed by `pgx.CopyFromFunc` from the streaming decoders (pgx v5.13.0 `copy_from.go:70`);
+   - two `CopyFrom`s fed by `pgx.CopyFromFunc` from the streaming decoders (pgx v5.13.0 `copy_from.go:70`), which check each record as it streams (D3);
    - upsert `load_meta`;
    - commit.
 
-   Any error rolls back, and the old rows stay (ADR-006).
+   Any error rolls back, and the old rows stay (ADR-006). That includes a failed check, a size limit passed while decompressing, or a duplicate key.
+
+- **Why the checks run during the copy, not before it:** the files are decoded once, not twice (244 MB of JSON today). A record that fails a check aborts the copy, and the rollback discards everything copied before it, so nothing unchecked is ever committed (spec "MSRC input is checked before it is stored"). Settled during apply and recorded at verify.
 6. Set the loaded version (D7).
 
 - **Why `DELETE`, not `TRUNCATE`:** `TRUNCATE` takes `ACCESS EXCLUSIVE` and would block `serve`'s reads until commit, and it is not MVCC-safe. With `DELETE`, a reader under READ COMMITTED sees the old rows until the commit and the new rows after it. This is the pattern go-cve uses (02:65), and it answers the "MSRC unverified" note there.
@@ -310,7 +313,7 @@ These are for `sync-docs-add-msrc-module`; no `docs/` edit happens here.
   - MSRC row: the two `model` packages; data at the configured ref.
   - DTO rows: `MsrcVulnerability` in full and the new `Msrc*` DTOs; `KbSupersedence` per O3.
   - `ingest msrc` row: input is `sources.msrc.ref` resolved to a commit; unchanged commits are skipped.
-  - `SourceStatus.upstreamVersion`: the data commit for `msrc` (O6).
+  - `SourceStatus.upstreamVersion`: the data commit for `msrc` (O6). The field's OpenAPI description now says so: "the data commit for msrc, the upstream library version for other sources" (task 3.2; description only, no schema change).
 - **06-ARCHITECTURE.md:**
   - Components row `internal/source/msrc`: the packages, own tables and migrations run by ingest.
   - API notes for the MSRC operations.
@@ -319,6 +322,8 @@ These are for `sync-docs-add-msrc-module`; no `docs/` edit happens here.
   - Trust boundary 1: "windows-vuln-feed is pinned by commit" becomes "code pinned by commit; the data commit is recorded with each load".
   - Wiring: `newSources` order, and the `MSRC` field.
   - The `LoadedVersioner` hook.
+  - The MSRC load checks records while copying, inside the transaction (D6).
+  - Ingest log lines label an item with no feed, family or release by its source name.
 - **08-IMPLEMENTATION-ROADMAP.md:**
   - Phase 3 row: drop "SQL keyset pagination" (O2); the rollback becomes "set `sources.msrc.ref` to the previous data commit" (O1).
   - A progress update.

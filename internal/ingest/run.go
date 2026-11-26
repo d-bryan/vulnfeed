@@ -92,13 +92,18 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 	var res Result
 	for _, it := range items {
 		key := StatusKey(src.Name(), it)
+		// A source's single unnamed item (msrc) is labelled by the source.
+		label := it.String()
+		if label == "" {
+			label = src.Name()
+		}
 		start := time.Now()
-		log.Info("loading item", "item", it.String())
+		log.Info("loading item", "item", label)
 		loadErr := src.Load(ctx, sourceDSN, it)
 		at := o.now()
 		if loadErr != nil {
 			msg := redact(loadErr.Error())
-			log.Error("item failed; skipped and flagged unavailable", "item", it.String(),
+			log.Error("item failed; skipped and flagged unavailable", "item", label,
 				"duration", time.Since(start).String(), "error", msg)
 			if err := status.RecordFailure(ctx, conn, key, at, failVersion, msg); err != nil {
 				return res, err
@@ -115,7 +120,7 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		if err := status.RecordSuccess(ctx, conn, key, at, loaded); err != nil {
 			return res, err
 		}
-		log.Info("item loaded", "item", it.String(), "duration", time.Since(start).String())
+		log.Info("item loaded", "item", label, "duration", time.Since(start).String())
 		res.Succeeded++
 	}
 	return res, nil
