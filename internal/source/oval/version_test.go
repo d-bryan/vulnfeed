@@ -3,7 +3,6 @@ package oval
 import (
 	"os"
 	"regexp"
-	"runtime/debug"
 	"testing"
 
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
@@ -32,31 +31,6 @@ func TestUpstreamVersion(t *testing.T) {
 	}
 	if got := upstreamVersion(); got != want {
 		t.Errorf("upstreamVersion() = %q, want %q", got, want)
-	}
-}
-
-func TestUpstreamVersionUnknown(t *testing.T) {
-	other := &debug.BuildInfo{Deps: []*debug.Module{{Path: "example.com/other", Version: "v1.0.0"}}}
-	for name, tc := range map[string]struct {
-		info *debug.BuildInfo
-		ok   bool
-	}{
-		"no build info": {nil, false},
-		"no such dep":   {other, true},
-	} {
-		if got := versionFrom(tc.info, tc.ok); got != unknownVersion {
-			t.Errorf("%s: versionFrom = %q, want %q", name, got, unknownVersion)
-		}
-	}
-}
-
-func TestUpstreamVersionReplace(t *testing.T) {
-	info := &debug.BuildInfo{Deps: []*debug.Module{{
-		Path: upstreamModule, Version: "v0.15.3",
-		Replace: &debug.Module{Path: "example.com/fork", Version: "v0.15.4-fork"},
-	}}}
-	if got := versionFrom(info, true); got != "v0.15.4-fork" {
-		t.Errorf("versionFrom = %q, want the replacement's version", got)
 	}
 }
 

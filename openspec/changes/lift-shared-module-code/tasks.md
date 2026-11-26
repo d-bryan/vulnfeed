@@ -16,7 +16,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
 
 ## 2. `internal/buildinfo` (design D1)
 
-- [ ] 2.1 Lift the version lookup.
+- [x] 2.1 Lift the version lookup.
   - **Test first:** `internal/buildinfo` `TestModuleVersion` takes over the `versionFrom` cases from the modules' `version_test.go`: no build info, module absent, replacement preferred, plain version.
   - **Code:** add `ModuleVersion(path string) string`. Each module's `upstreamVersion()` becomes `buildinfo.ModuleVersion(upstreamModule)`; delete `versionFrom` and `unknownVersion` × 4. `setUpstreamRevision` and `upstreamModule` stay in the modules.
   - **Verify:**

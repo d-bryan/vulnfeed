@@ -7,41 +7,14 @@
 // leave this package: the API sees only the DTOs in dto.go (ADR-003).
 package msrc
 
-import (
-	"runtime/debug"
-)
+import "github.com/d-bryan/vulnfeed/internal/buildinfo"
 
 // upstreamModule is the module path of the embedded upstream (CON-003).
 const upstreamModule = "github.com/vulsio/windows-vuln-feed"
 
-// unknownVersion stands in when the binary carries no build info for the
-// upstream, so the reported version is never empty.
-const unknownVersion = "unknown"
-
-// upstreamVersion is the pinned windows-vuln-feed code version linked into
-// this binary, a pseudo-version (design D1; O1: the code is pinned in go.mod,
-// the data comes from sources.msrc.ref).
+// upstreamVersion is the windows-vuln-feed code pin linked into this binary,
+// a pseudo-version (design D1), read through the shared build-info lookup
+// (lift-shared-module-code design D1).
 func upstreamVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	return versionFrom(info, ok)
-}
-
-// versionFrom finds the upstream in build info, preferring a replacement's
-// version when go.mod replaces it.
-func versionFrom(info *debug.BuildInfo, ok bool) string {
-	if !ok || info == nil {
-		return unknownVersion
-	}
-	for _, d := range info.Deps {
-		if d.Path != upstreamModule {
-			continue
-		}
-		if d.Replace != nil && d.Replace.Version != "" {
-			return d.Replace.Version
-		}
-		if d.Version != "" {
-			return d.Version
-		}
-	}
-	return unknownVersion
+	return buildinfo.ModuleVersion(upstreamModule)
 }
