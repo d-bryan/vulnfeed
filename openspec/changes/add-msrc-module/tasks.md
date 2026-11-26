@@ -70,7 +70,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 5. Tables, migrations and the load (spec `msrc-source` "An MSRC load replaces all MSRC data at once", "An unchanged commit is not reloaded", "A failed MSRC load keeps the data", "Serve reads MSRC data without writing"; design D4 to D6)
 
-- [ ] 5.1 Tests first (integration):
+- [x] 5.1 Tests first (integration):
   - `TestMigrateCreatesTables`: the four tables exist in `msrc` only, and the serve role can select from each after `db.Prepare`;
   - `TestMigrateIdempotent`;
   - `TestMigrateNewerSchemaFails`.
