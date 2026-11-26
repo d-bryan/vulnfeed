@@ -51,7 +51,7 @@ Documentation only, in this worktree. Each task is one commit, `sync-docs-add-cp
 
 ## 3. Requirements and quality attributes (design D2, D4)
 
-- [ ] 3.1 `02-REQUIREMENTS.md`:
+- [x] 3.1 `02-REQUIREMENTS.md`:
   - FR-006 acceptance: pairs and CPEs page 50 with cursors, exact match; search `title` 1 to 128 characters (O7), `limit` 1 to 50, default 50, `CpeSearchResult`;
   - NFR-003: the CPE figures (392 s, 4.79 GiB sampled peak, 913 MB, 8.68 GiB peak `/tmp`), citing `add-cpe-module` `measurements.md`;
   - "Concurrent ingest and serve": go-cpe deletes and inserts one fetch type in one transaction (`db/rdb.go:292-366` at v0.10.0) but ignores `Commit`'s result, which the load checks (D3);
