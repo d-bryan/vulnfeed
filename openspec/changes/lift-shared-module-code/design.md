@@ -86,13 +86,13 @@ Already decided (2026-11-26, recorded in `proposal.md`):
 - run this change before `bound-serve-database-access`;
 - the serve-side module interface is in scope.
 
-Raised here:
+Raised here and decided by the owner on 2026-11-26, both as recommended:
 
-- **O1. A `huma.StatusError` passes through the shared `ReadError` for every module.** Recommended: yes.
+- **O1. A `huma.StatusError` passes through the shared `ReadError` for every module.** Decided: yes.
   - Today only `oval` does this.
   - In `cve`, `cpe` and `msrc` no `StatusError` reaches `readError` now, so nothing visible changes. A future store-level `Paginate` would answer its intended 422 instead of a 500.
   - Alternative: keep pass-through as an OVAL-only option, which leaves two rules for one helper.
-- **O2. OVAL sorts CVE IDs with the shared comparator** (`cve`'s rule: a 4-digit year, a number of 4 or more digits compared by length then text, and IDs that don't match last). Recommended: yes.
+- **O2. OVAL sorts CVE IDs with the shared comparator** (`cve`'s rule: a 4-digit year, a number of 4 or more digits compared by length then text, and IDs that don't match last). Decided: yes.
   - Every well-formed ID keeps its order.
   - Only malformed IDs move, and none is known in the data. For example, `CVE-24-1` or a number past int64 would sort with the IDs that don't match, as `cve` already does.
   - Alternative: keep OVAL's `strconv.Atoi` comparator. Then only the pattern is lifted, and two definitions of "numeric order" remain.
@@ -250,11 +250,12 @@ None: an internal refactor. Rollback is reverting the change's commits.
 
 ## Open Questions
 
-None beyond O1 and O2 above. No Q ID is touched.
+None. O1 and O2 are decided, and no Q ID is touched.
 
 Doc updates this change implies, for `sync-docs-lift-shared-module-code`:
 - `06-ARCHITECTURE.md` "Components" table: rows for `internal/buildinfo`, `internal/cache` and `internal/cveid`; the `internal/db` row gains `LazyDriver`, `LazyPool`, `ReadFailure` and `OpenCause`; the `internal/api` row gains `ReadError`, `Unavailable` and `Mount`.
 - `06`'s wiring paragraph: the mount list and its reverse close.
 - `07-DESIGN-PATTERNS.md`: where shared code lives.
-- `CLAUDE.md`'s repo map: the new packages; the enforcement line (archtest's upstream-import rule, depguard, forbidigo).
 - The `add-cpe-module` D16 reversal recorded in `06`.
+
+`CLAUDE.md` is not under `docs/`, so this change updates it itself (task 9.1), as `add-cpe-module` did: the repo map gains the new packages and the enforcement line.

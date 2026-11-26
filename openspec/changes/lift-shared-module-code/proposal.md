@@ -43,7 +43,9 @@ None.
 
 ### Modified Capabilities
 
-None. This is a refactor with unchanged behaviour; `.openspec.yaml` sets `skip_specs: true`. If the owner adopts the pass-through rule as a behaviour change, a delta is added then.
+None. This is a refactor with unchanged specified behaviour; `.openspec.yaml` sets `skip_specs: true`. The owner adopted the pass-through rule (design O1) and the shared CVE comparator for OVAL (O2), and neither needs a delta:
+- No `cve`, `cpe` or `msrc` store returns a status error today, so no response changes.
+- The OVAL order changes only for malformed IDs, which no spec scenario covers.
 
 ## Impact
 
@@ -59,5 +61,5 @@ None. This is a refactor with unchanged behaviour; `.openspec.yaml` sets `skip_s
 - **Owner decisions:**
   - **Decided 2026-11-26:** D16's copy-over-lift is reversed for the pieces listed. This change runs before `bound-serve-database-access`, so those fixes land once.
   - **Decided 2026-11-26:** the serve-side module interface (CR-046) is in scope.
-  - Whether OVAL's status-error pass-through becomes the shared rule (recommended; it is the more correct behaviour).
+  - **Decided 2026-11-26:** OVAL's status-error pass-through becomes the shared rule (design O1), and OVAL adopts the shared CVE comparator (design O2).
 - **Planning:** design and tasks are written when this change starts.
