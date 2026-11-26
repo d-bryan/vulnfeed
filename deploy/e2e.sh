@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end check of the compose deployment: TEST-018 (loopback only by
-# default) and TEST-017 in part (compose comes up and serves; the CVE source
-# ingests one real feed and serves it, which needs the network). Run from
+# default) and TEST-017 in part (compose comes up and serves; the CVE, CPE
+# and MSRC sources each ingest real data and serve it, which needs the
+# network). Run from
 # anywhere; uses `podman compose` when available, else `docker compose`
 # (override with COMPOSE="docker compose").
 #
@@ -204,6 +205,37 @@ check "GET /v1/cpes/search?title=<that title>&limit=1 returns it with score 1" \
 	bash -c "curl -sf \"$base/v1/cpes/search?title=\$1&limit=1\" | jq -e --arg t \"\$2\" \
 		'(.matches | length) == 1 and .matches[0].title == \$t and .matches[0].score == 1' >/dev/null" \
 	_ "$(enc "$title")" "$title"
+
+# TEST-017, MSRC part (add-msrc-module design D14): ingest resolves
+# sources.msrc.ref (default main) on api.github.com and downloads both files
+# (about 11 MB) from raw.githubusercontent.com, so this needs the network.
+# serve then reads both operations back for IDs taken from the loaded rows.
+set +e
+msrc_out=$(compose run --rm ingest msrc 2>&1)
+msrc_code=$?
+set -e
+check "compose run --rm ingest msrc exits 0" test "$msrc_code" = 0
+if [ "$msrc_code" != 0 ]; then
+	echo "e2e: ingest output (last 20 lines):" >&2
+	printf '%s\n' "$msrc_out" | tail -20 >&2
+fi
+check "GET /v1/sources: msrc is ok with a 40-character commit as upstreamVersion" \
+	bash -c "curl -sf '$base/v1/sources' | jq -e '
+		[.items[] | select(.source == \"msrc\")] | length == 1 and .[0].status == \"ok\" and
+		(.[0].upstreamVersion | test(\"^[0-9a-f]{40}$\"))' >/dev/null"
+msrc_cve=$(psql_one "SELECT cve_id FROM msrc.vulnerabilities WHERE cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY cve_id LIMIT 1" | tr -d '[:space:]')
+msrc_kb=$(psql_one "SELECT kb_id FROM msrc.kb_supersedence WHERE kb_id ~ '^[0-9]{5,8}$' ORDER BY kb_id LIMIT 1" | tr -d '[:space:]')
+check "msrc tables hold a CVE ID ('${msrc_cve}') and a superseded KB ('${msrc_kb}')" \
+	bash -c "[[ '$msrc_cve' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]] && [[ '$msrc_kb' =~ ^[0-9]{5,8}\$ ]]"
+check "GET /v1/msrc/vulnerabilities/$msrc_cve is 200 with that cveId" \
+	bash -c "curl -sf '$base/v1/msrc/vulnerabilities/$msrc_cve' | jq -e '.cveId == \"$msrc_cve\"' >/dev/null"
+check "GET /v1/msrc/kbs/$msrc_kb/supersedence is 200 with successors" \
+	bash -c "curl -sf '$base/v1/msrc/kbs/$msrc_kb/supersedence' |
+		jq -e '.kbId == \"$msrc_kb\" and (.supersededBy.kbIds | length > 0)' >/dev/null"
+check "GET /v1/msrc/vulnerabilities/CVE-2099-0000001 is 404" \
+	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/msrc/vulnerabilities/CVE-2099-0000001")" = 404
+check "GET /v1/msrc/kbs/99999999/supersedence is 404" \
+	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/msrc/kbs/99999999/supersedence")" = 404
 
 # Serve holds no ingest credentials.
 serve_id=$(compose ps -q vulnfeed)

@@ -131,7 +131,7 @@ Only the e2e script (group 9) and the measurement (group 10) touch the network. 
 
 ## 9. End to end (TEST-017, MSRC part; design D14)
 
-- [ ] 9.1 Extend `deploy/e2e.sh` as design D14 describes. Check that ports 5432 and 8080 are free, then run `make e2e`. Verify the new checks pass against live GitHub data, and that the script still cleans up (`down -v`, project `vulnfeed-e2e`).
+- [x] 9.1 Extend `deploy/e2e.sh` as design D14 describes. Check that ports 5432 and 8080 are free, then run `make e2e`. Verify the new checks pass against live GitHub data, and that the script still cleans up (`down -v`, project `vulnfeed-e2e`).
 
 ## 10. Measurement (TEST-019, NFR-003; design D15)
 
