@@ -1,8 +1,8 @@
 # ADR-005: Cursor pagination over cached sorted sets
 
-- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1; CPE matching amended 2026-11-25, `speed-up-cpe-matching` O1; CPE module reads amended 2026-11-26, `add-cpe-module` O1)
+- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1; CPE matching amended 2026-11-25, `speed-up-cpe-matching` O1; CPE module reads amended 2026-11-26, `add-cpe-module` O1; OVAL amended 2026-11-26, `add-oval-module` O9, O10)
 - Date: 2026-11-24
-- Requirement IDs: FR-003, FR-004, FR-005, FR-006, FR-008, NFR-003
+- Requirement IDs: FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, NFR-003
 - Supersedes: none
 
 ## Context
@@ -40,23 +40,30 @@ Option 1:
   - **Reads:** the sets come from the `cpe` module's narrow reads of go-cpe's `categorized_cpes`, filtered by the enabled feeds' `fetch_type` and matched with `=`. Upstream's own reads do not filter by feed, and match with `LIKE`, where `%`, `_` and `\` are special.
 - **Defaults:** 50 for ID lists and 25 for full objects, and the default is also the maximum.
 - **MSRC:** no paged endpoint. Both MSRC operations are single-key lookups (`add-msrc-module` O2).
+- **OVAL** (amended 2026-11-26, `add-oval-module` O4, O9, O10, D9, D16):
+  - **Advisories:** `listOvalAdvisories` pages over the `oval` module's own cache (`internal/source/oval/lists.go`): one sorted list per (family, release), built on its first request, an LRU of 64. Its stamp is the root's load time (`GetLastModified`), and a changed stamp drops that key only. A stamp before 1970, goval's answer for a root that does not exist yet, counts as never loaded, so nothing is cached. The lists come from goval's `GetAdvisories`, except Debian's, which comes from a narrow read (O4). Items are sorted by `advisoryId` in byte order, with `cveIds` deduplicated and in numeric order.
+  - **Packages:** `listOvalByPackage` is paged without a cache (O9). Each request reads the IDs of the release's definitions with an affected package of that name, sorts them by `definitionId` in byte order, and loads only the page's definitions. `definitionId` is unique within a root, so the cursor resumes after a reload. Unpaged answers reached 215.6 MB before.
 
 Offset pages shift during a re-ingest. Option 3 would couple us to upstream table layouts, which ADR-003 is meant to avoid.
 
-Option 3's SQL is now used for matching only, not for paging. Matching a large CPE through upstream's per-CVE `Get` took 114 s for `cpe:/o:linux:linux_kernel`. The owner chose SQL over the CPE rows (`speed-up-cpe-matching` O1), which takes 0.42 s. The coupling is bounded:
+Option 3's SQL is used in two places. OVAL's package pages read their matching IDs from goval's tables on each request (above), and are held to goval's unpaged `GetByPackName` by `TestPackagePagesMatchUpstream`. Matching a large CPE through upstream's per-CVE `Get` took 114 s for `cpe:/o:linux:linux_kernel`. The owner chose SQL over the CPE rows (`speed-up-cpe-matching` O1), which takes 0.42 s. The coupling is bounded:
 - the names come from upstream's model types;
 - an equivalence test holds the rows to upstream's per-CVE filter (`TestCpeRowsMatchPerCVEPath`).
 
 ## Consequences
 
-- Positive: stable pages. Coupling to upstream tables is limited to three kinds of read, each named from upstream's models and each pinned by a test:
+- Positive: stable pages. Coupling to upstream tables is limited to five kinds of read, each named from upstream's models and each pinned by a test:
   - the eight CVE-ID columns of the masking reads, tested against upstream's own read;
   - the six CPE tables of the CPE lists (`TestCpeTableQueries`, `TestCpeRowsMatchPerCVEPath`);
-  - the `cpe` module's reads of go-cpe's `categorized_cpes`: the pairs, the CPEs of one pair, the titles and the CPEs of chosen titles (`TestReadsMatchUpstream`, `TestCpeTableName`; `add-cpe-module` O1).
+  - the `cpe` module's reads of go-cpe's `categorized_cpes`: the pairs, the CPEs of one pair, the titles and the CPEs of chosen titles (`TestReadsMatchUpstream`, `TestCpeTableName`; `add-cpe-module` O1);
+  - the `oval` module's Debian advisory read (`TestDebianAdvisoriesMatchUpstream`, `TestOvalTableNames`; `add-oval-module` O4);
+  - the `oval` module's package pages (`TestPackagePagesMatchUpstream`, `TestReleaseRulesMatchUpstream`; `add-oval-module` O9).
 - Negative: memory grows with the largest set (all CVE IDs); the first request after an ingest pays the sort cost.
 - New risks: memory on small machines. Measured 2026-11-25 (`speed-up-cpe-matching` `measurements.md`): about 156 MB in `serve` with every CVE list and seven CPE lists cached, against 6.3 GiB for the ingest itself. First-page latency of large CPE lists is no longer open (Q-010, answered).
 
   The `cpe` module's caches hold more (`add-cpe-module` `measurements.md`, 2026-11-25): `serve` reaches 379 to 424 MB with every CPE cache built, mostly the 2,093,696 distinct titles that `searchCpes` scores. That is within the owner's 512 MB budget for the CPE caches (`add-cpe-module` O6).
+
+  The `oval` module's advisory lists (`add-oval-module` `measurements.md`, 2026-11-26) hold 368,143 advisories with 3,014,904 CVE IDs across all 30 roots: about 111.4 MB of live list data, under its 128 MB gate (O10). `serve`'s container reaches about 640 MB once every list is built, mostly what building them left behind; that figure is recorded, not gated. The package pages cache nothing: `serve` held 15.4 MB after walking the three largest packages.
 
 ## Validation and reversal trigger
 
@@ -71,5 +78,9 @@ Option 3's SQL is now used for matching only, not for paging. Matching a large C
 - The `cpe` module's lists after a full `ingest cpe` (TEST-019, `add-cpe-module` `measurements.md`), 204,421 pairs:
   - `listCpeVendorProducts`: 0.42 s on its first request after a load, about 1 ms warm;
   - `listCpes`: 33 ms first for `linux/linux_kernel`, 111 ms for `vim/vim`, about 1 ms warm.
+- The `oval` module after a full `ingest oval` (TEST-019, `add-oval-module` `measurements.md`, 2026-11-26):
+  - `listOvalAdvisories`: 0.62 s on its first request for SLES 15.7 (32,355 advisories), 0.07 s for Debian 12, 0.8 to 1.2 ms warm;
+  - `listOvalByPackage`: at most 1.88 MB and 0.157 s warm per page for the largest package (SLES 15.7 `OES-release`, 30,052 definitions, 1,203 pages). Each page re-reads every matching ID, so walking all of it takes 238.5 s;
+  - cursor walks (TEST-012): `TestServeOvalOperations`, `TestOvalPackagePages` and `TestPackagePagesMatchUpstream`, at `limit=1` and the default.
 - Status of the trigger: met neither on memory nor on first-page latency. Q-010 is answered.
 - Switch hot endpoints to option 3 if memory or first-page latency is unacceptable on a laptop.

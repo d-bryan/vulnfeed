@@ -30,7 +30,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   - **Validation:** the bump check diffs `commands/fetch-*.go`, `fetcher/fedora` and `models/ubuntu`, and the list gains `TestOvalFieldCoverage`.
 
   Check: `grep -n "fetcher/fedora\|models/ubuntu\|TestPackagePagesMatchUpstream\|oval" adr/ADR-001*`.
-- [ ] 2.3 `adr/ADR-005-cursor-pagination.md`:
+- [x] 2.3 `adr/ADR-005-cursor-pagination.md`:
   - Status gains `amended 2026-11-26 (add-oval-module O9, O10)`; FR-007 joins the Requirement IDs;
   - an "OVAL" bullet: one cached advisory list per (family, release), stamped by `GetLastModified` with only that key dropped, an LRU of 64, Debian's list from a narrow read (O4); `listOvalByPackage` paged by `definitionId` over a per-request ID read, uncached (O9, D16);
   - "Option 3's SQL is now used for matching only, not for paging" gains the package pages' ID read;
