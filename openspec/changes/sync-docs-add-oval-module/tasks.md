@@ -69,7 +69,7 @@ These are doc edits, so there are no failing tests to write. Each task's check i
   - **Performance figures (D4):** worst package page 1.88 MB at 0.157 s warm; `listOvalByCve` at most 0.068 s warm; advisory lists 111.4 MB live data (about 640 MB container, not gated); a full `OES-release` walk takes 238.5 s.
 
   Check: `grep -n "OVAL operations\|PageOvalDefinition\|1.88 MB\|<rel>.<n>" 06-ARCHITECTURE.md`; the `listOvalByPackage` table row no longer says "no".
-- [ ] 3.3 Configuration, release matrix and upstream globals:
+- [x] 3.3 Configuration, release matrix and upstream globals:
   - **Configuration:**
     - "`sources.cve` exist today; the other `sources` sections arrive with their modules" becomes "every source has its section" (D7);
     - the environment rule maps dots and hyphens to underscores, for example `VULNFEED_SOURCES_OVAL_SUSE_OPENSUSE_LEAP` (archived D12);

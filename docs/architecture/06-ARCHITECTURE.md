@@ -171,7 +171,7 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 
 ## Configuration
 
-Settings resolve from built-in defaults, then an optional YAML file given with the global `--config` flag, then environment variables named `VULNFEED_` plus the upper-case key with dots as underscores (`server.listen` is `VULNFEED_SERVER_LISTEN`). Unknown keys and invalid values are usage errors (exit 2). `spec` reads no configuration. `server`, `database`, `stale_after`, `ingest` and `sources.cve` exist today; the other `sources` sections arrive with their modules. Feed switches are strict booleans: a value that is not `true` or `false` (in YAML, or a string `strconv.ParseBool` reads, as an environment variable is) is a usage error naming the key (`add-cve-module` D11).
+Settings resolve from built-in defaults, then an optional YAML file given with the global `--config` flag, then environment variables named `VULNFEED_` plus the upper-case key with dots and hyphens as underscores (`server.listen` is `VULNFEED_SERVER_LISTEN`, `sources.oval.suse.opensuse-leap` is `VULNFEED_SOURCES_OVAL_SUSE_OPENSUSE_LEAP`; `add-oval-module` D12). Unknown keys and invalid values are usage errors (exit 2). `spec` reads no configuration. Every section below exists, and every source has its own. Feed switches are strict booleans: a value that is not `true` or `false` (in YAML, or a string `strconv.ParseBool` reads, as an environment variable is) is a usage error naming the key (`add-cve-module` D11).
 
 ```yaml
 server:
@@ -200,7 +200,9 @@ sources:
     vuls: true         # raw.githubusercontent.com vulsio/go-cpe-dictionary annotation/vuls.json
     jvn: false         # jvndb.jvn.jp RSS
     stale_after: ""    # optional; unset uses the global stale_after (Q-001)
-  oval:
+  oval:                # one release list per family; a release is ^[0-9]+(\.[0-9]+)?$, listed once (add-oval-module D12)
+                       # quote releases: an unquoted 16.0 is a YAML float and is rejected; integers such as 13 are accepted
+                       # from the environment a list is comma-separated; emptying a family (fedora: []) needs this file
     debian: ["13", "12"]
     ubuntu: ["24.04", "22.04"]
     alpine: ["3.24", "3.23"]
@@ -211,25 +213,28 @@ sources:
     suse:
       suse-enterprise-server: ["15", "12"]
       opensuse-leap: ["16.0", "15.6"]
+    stale_after: ""    # optional; unset uses the global stale_after (Q-001)
   msrc:
     enabled: true
     ref: main          # a branch, tag or commit SHA of windows-vuln-feed; a SHA pins the data (add-msrc-module O1)
     stale_after: ""    # optional; unset uses the global stale_after (Q-001)
 ```
 
-### Release matrix evidence (checked 2026-11-24)
+### Release matrix evidence (checked 2026-11-24; loaded 2026-11-26)
+
+Every release below loaded `ok` in `add-oval-module`'s full ingest of 2026-11-26 (`measurements.md`).
 
 | Distro | Releases | Evidence |
 |---|---|---|
 | Debian | 13, 12 | goval supports up to 13; Debian publishes OVAL for both trixie and bookworm |
-| Ubuntu | 24.04, 22.04 | goval supports both; 26.04 not yet in goval's version switch (OOS-005) |
+| Ubuntu | 24.04, 22.04 | goval supports both; 26.04 not yet in goval's version switch (OOS-005). Loaded through the `oval` module's port of goval's converter: goval's own recognises none of the status phrases in Canonical's current feeds (OVAL generator v2) and would load every definition without packages (`add-oval-module` O8) |
 | Alpine | 3.24, 3.23 | secdb has `main.yaml` and `community.yaml` for both; no v3.25 yet |
 | RHEL | 9, 8 | Red Hat's OVAL stream index lists no RHEL 10 file (OOS-005) |
 | Oracle | 10, 9 | goval parses the version from definition text; Oracle Linux 10 definitions exist |
-| Amazon | 2023, 2 | goval supports both; AL2 reached end of support 2026-06-30, so it will show `stale` |
-| Fedora | 45, 44 | Fedora 45 released 2026-11-03; goval fetches 43 and later from the current mirror; data unverified (S3) |
-| SLES | 15, 12 | SLES 16 is published as `suse.linux.enterprise.16`, which goval doesn't build (OOS-005); 12 unverified (S3) |
-| openSUSE Leap | 16.0, 15.6 | Files published under the names goval builds |
+| Amazon | 2023, 2 | goval supports both. AL2 reached end of support 2026-06-30; it stays `ok` while it loads, because `stale` is measured from the last successful load, not from upstream's last change (Q-008). Its extras catalog is fetched over plain HTTP (trust boundary 1; `add-oval-module` O6) |
+| Fedora | 45, 44 | Fedora 45 released 2026-11-03. goval's fetcher fails: it requires the Modular repository, which Fedora retired (S3). Both load through the `oval` module's port of goval's non-modular fetcher (S3 D1) |
+| SLES | 15, 12 | SLES 16 is published as `suse.linux.enterprise.16`, which goval doesn't build (OOS-005). Both load (S3). Each file stores one root per service pack (15, 15.1 to 15.7; 12, 12.1 to 12.5), served under the configured `15` and `12` (`add-oval-module` O1) |
+| openSUSE Leap | 16.0, 15.6 | Files published under the names goval builds. Leap 15.6 reached end of life 2026-04-30, and its file has not changed since 2026-06-25; it stays in the defaults and shows `ok` while it loads (O6) |
 
 ## Database setup (from spikes S1 and S4)
 
@@ -273,7 +278,7 @@ The status schema is `meta` (ADR-002). Its table keeps, per item, the last attem
 
 | Global | Value | Read by | Notes |
 | --- | --- | --- | --- |
-| `batch-size` | 25, one value for all sources (S4 D2) | all three `db/` packages | Upstream CLI defaults differ (cve 5, cpe 100, goval 25); one global can't safely vary per source while sources run concurrently. Performance is measured in phase 1 (NFR-003) |
+| `batch-size` | 25, one value for all sources (S4 D2) | all three `db/` packages | Upstream CLI defaults differ (cve 5, cpe 100, goval 25); one global can't safely vary per source while sources run concurrently. Performance is measured per module (NFR-003); OVAL at 25 loads all 18 default releases in 6 min 29 s (`add-oval-module` `measurements.md`) |
 | `log-json` | `true` (`add-ingest-framework` D7) | all three `db/` packages | `false`, the upstream default, draws progress bars on stderr |
 | `http-proxy` | `ingest.http_proxy` | all three fetchers | |
 | `threads` | `runtime.NumCPU()` | go-cpe `models.ConvertToModels`, `fetcher/jvn` | **Unset, it deadlocks go-cpe ingest silently** |
@@ -281,7 +286,7 @@ The status schema is `meta` (ADR-002). Its table keeps, per item, the last attem
 | `full` | upstream default, `false` | go-cve `fetcher/nvd` | |
 | `without-jvncert` | upstream default, `false` | go-cve `fetcher/jvn` | |
 | `no-details` | upstream default, `false` | goval `models/<distro>` | |
-| each upstream's `config.Revision` | the module version from `runtime/debug.ReadBuildInfo()`, for example `v0.16.2` (S1 D2) | `UpsertFetchMeta` | Embedded builds leave it empty otherwise. Each source module sets its own through `ingest.Source.ApplyUpstreamSettings()`, which `cmd/vulnfeed/ingest.go` calls once per planned source right after `SetUpstreamSettings` (`add-cve-module` D2). `cve` sets go-cve's in `internal/source/cve/version.go`; a source with none implements a no-op |
+| each upstream's `config.Revision` | the module version from `runtime/debug.ReadBuildInfo()`, for example `v0.16.2` (S1 D2) | `UpsertFetchMeta` | Embedded builds leave it empty otherwise. Each source module sets its own through `ingest.Source.ApplyUpstreamSettings()`, which `cmd/vulnfeed/ingest.go` calls once per planned source right after `SetUpstreamSettings` (`add-cve-module` D2). `cve`, `cpe` and `oval` each set their upstream's in their own `version.go`; a source with none, such as `msrc`, implements a no-op |
 
 Owner decisions: `batch-size` (S4 D2), `config.Revision` (S1 D2) and `log-json` (`add-ingest-framework` D7). The other values are upstream's CLI defaults, with `http-proxy` from our config. `internal/ingest/upstream_test.go` asserts every key and value, and `cmd/vulnfeed/upstream_settings_test.go` asserts that `serve` and `spec` leave them unset.
 
