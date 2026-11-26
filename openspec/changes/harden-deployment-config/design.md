@@ -39,13 +39,13 @@ The proposal (Why) lists the six review findings. The current state:
 
 ### Owner decisions
 
-The proposal expected none. Planning raised three, each a tradeoff that no document settles. The specs and this design are written with the recommended default for each.
+The proposal expected none. Planning raised three, each a tradeoff that no document settles. The owner answered all three on 2026-11-26, each with the recommended option. The settled items (D4's placement in compose, D6's CI timeouts, D7's licence path, the two drift tests, the `.dockerignore` and `.env.example` edits and the three new `third_party/` folders) were shown to the owner at the same time and stand.
 
 | ID | Question | Options | Status |
 |---|---|---|---|
-| O1 | Does the `ingest` service get a hard `mem_limit` (CR-039's "optionally")? | a. None. b. `mem_limit: ${VULNFEED_INGEST_MEM_LIMIT:-10g}`. c. An opt-in variable with no default limit | **PENDING — recommended: a** (D3) |
-| O2 | `serve`'s `GOMEMLIMIT` default (CR-055)? | a. `1GiB`. b. `768MiB`. c. Measure every module's caches full, then set the measured peak | **PENDING — recommended: a** (D4) |
-| O3 | Does the role script also turn off statement logging for its own session? | a. Yes. b. No: the proposal's two items only, plus a README warning | **PENDING — recommended: a** (D5) |
+| O1 | Does the `ingest` service get a hard `mem_limit` (CR-039's "optionally")? | a. None. b. `mem_limit: ${VULNFEED_INGEST_MEM_LIMIT:-10g}`. c. An opt-in variable with no default limit | **a**, no limit (owner, 2026-11-26; D3) |
+| O2 | `serve`'s `GOMEMLIMIT` default (CR-055)? | a. `1GiB`. b. `768MiB`. c. Measure every module's caches full, then set the measured peak | **a**, `1GiB`, with D4's CPE-cache measurement and stop conditions (owner, 2026-11-26) |
+| O3 | Does the role script also turn off statement logging for its own session? | a. Yes. b. No: the proposal's two items only, plus a README warning | **a**, the four session `SET`s; the README says `pg_stat_statements` is not covered (owner, 2026-11-26; D5) |
 
 ### D1. Privileges: `no-new-privileges` and `cap_drop: [ALL]` on `vulnfeed` and `ingest`
 
@@ -68,15 +68,15 @@ cap_drop:
 - **Engine difference.** Podman's compat create sets `ReadWriteTmpFS: true` (`containers_create.go:547`, "podman default"). For a read-only container, `specgen.go:724-728` then adds writable tmpfs mounts, as `podman run --read-only` does. Which paths it mounts (`/tmp`, `/var/tmp`, `/run` and others) is UNVERIFIED in detail and does not matter here. Docker adds none. Since `serve` writes nothing, it behaves the same on both. No `tmpfs:` key is added, because nothing needs one.
 - **Alternative:** also `read_only` on `ingest`, with a volume for `/tmp`. Out of scope (Non-Goals).
 
-### D3. No hard memory limit on `ingest` (O1, recommended a)
+### D3. No hard memory limit on `ingest` (O1: a, owner decision)
 
 - **Evidence.** Measured ingest peaks: CVE 6.3 GiB (`add-cve-module`), OVAL 6.72 GiB during SLES 15 (`add-oval-module` `measurements.md:37`; spike S3 measured 6,979 MiB of heap for SLES 15 alone), CPE 4.79 GiB. All were taken on a 12 GiB Podman machine.
-- **a. None (recommended).** A limit that fits a developer machine sits close to those peaks. Feed growth would then end in an OOM kill. The kernel kills the whole process, so `ingest` never records the item `unavailable` (ADR-006 skip-and-flag does not run). The interrupted transaction rolls back, so the old data stays. The run lock is released when its connection closes. Unbounded reads, the real denial-of-service vector, are fixed in code (`harden-ingest-fetch`). The README already tells users to size the Podman machine (`deploy/README.md:52-53`).
+- **a. None (recommended; chosen by the owner).** A limit that fits a developer machine sits close to those peaks. Feed growth would then end in an OOM kill. The kernel kills the whole process, so `ingest` never records the item `unavailable` (ADR-006 skip-and-flag does not run). The interrupted transaction rolls back, so the old data stays. The run lock is released when its connection closes. Unbounded reads, the real denial-of-service vector, are fixed in code (`harden-ingest-fetch`). The README already tells users to size the Podman machine (`deploy/README.md:52-53`).
 - **b. `mem_limit: ${VULNFEED_INGEST_MEM_LIMIT:-10g}`.** This caps runaway growth at about 1.5 times the largest peak, and an override is possible. On a Podman machine smaller than 10 GiB the VM limit is reached first, so it does nothing there. It still has the OOM-kill drawback when SLES grows. The compose `mem_limit` key takes a byte value (compose-spec `container_spec.md`).
 - **c. An opt-in variable that defaults to unlimited.** It needs compose interpolation to produce a value that means "no limit" (for example `0`). That is UNVERIFIED for Docker Compose v5.6.1 against Podman's API, and it would need a check at apply.
 - No `GOMEMLIMIT` for `ingest` under any option: its heap is live data, so a soft limit would only add GC work.
 
-### D4. `GOMEMLIMIT` for `serve`, set in compose (O2, recommended a)
+### D4. `GOMEMLIMIT` for `serve`, set in compose (O2: a, owner decision)
 
 **Where.** Compose, not the Dockerfile:
 
@@ -92,7 +92,7 @@ GOMEMLIMIT: ${VULNFEED_SERVE_GOMEMLIMIT:-1GiB}
 **Format.** "a numeric value in bytes with an optional unit suffix … B, KiB, MiB, GiB, and TiB"; `off` or empty disables it; a malformed value stops the program at start ("malformed GOMEMLIMIT") (`runtime/debug.SetMemoryLimit` and `runtime/mgcpacer.go` `readGOMEMLIMIT`). The limit is soft: the GC collects more often near it, and above it the GC may run almost continuously, but the program keeps working. It counts all memory the Go runtime maps, not only live heap.
 
 **Value (O2):**
-- **a. `1GiB` (recommended).** The sum of `serve`'s recorded cache figures is 796 MB: CVE 156 MB (06 "Pagination"), the CPE budget of 512 MB (O6) and the OVAL lists' 128 MB gate (O10). `1GiB` (1,074 MB) adds about 35 % on top for the garbage that cache builds create: OVAL's container alone reached about 640 MB while building its lists. It is far below any machine that can ingest (12 GiB measured), so it limits runaway growth without making the GC work hard on legitimate data.
+- **a. `1GiB` (recommended; chosen by the owner).** The sum of `serve`'s recorded cache figures is 796 MB: CVE 156 MB (06 "Pagination"), the CPE budget of 512 MB (O6) and the OVAL lists' 128 MB gate (O10). `1GiB` (1,074 MB) adds about 35 % on top for the garbage that cache builds create: OVAL's container alone reached about 640 MB while building its lists. It is far below any machine that can ingest (12 GiB measured), so it limits runaway growth without making the GC work hard on legitimate data.
 - **b. `768MiB` (805 MB).** The sum alone. It is tighter, but the GC works harder once every cache is built, and builds run close to the limit.
 - **c. Measure first.** Run full `cve`, `cpe` and `oval` ingests (about 35 minutes and about 3.5 GB of downloads), build every module's caches, and set the limit to the measured container peak rounded up. This gives the most evidence and costs the most at apply.
 
@@ -101,7 +101,7 @@ GOMEMLIMIT: ${VULNFEED_SERVE_GOMEMLIMIT:-1GiB}
 - **Record** `podman stats --no-stream` container memory and the live heap: the third figure of `#->#-># MB` in the last gctrace line (`runtime/extern.go:119,125` at go1.27.4). Do this once without `GOMEMLIMIT`, which is comparable to O6's figures, and once with the chosen value, and also record a warm 128-character `searchCpes` (O7 gate: at most 1 s).
 - **Stop conditions:** CPE container memory with the full LRU above 512 MB, which breaks the O6 budget, the owner's; or a warm `searchCpes` above 1 s with the limit set. Either one stops apply for the owner.
 
-### D5. Role script: passwords from the environment, guarded creates, quiet session (O3, recommended a)
+### D5. Role script: passwords from the environment, guarded creates, quiet session (O3: a, owner decision)
 
 `deploy/sql/roles.sql` becomes, in outline:
 
@@ -137,7 +137,7 @@ GRANT CONNECT ON DATABASE :"DBNAME" TO vulnfeed_serve;
 - **Outside the guard.** The grants and `ALTER ROLE … SET default_transaction_read_only = on` stay outside it. They are idempotent, and a re-run puts back the read-only default if someone removed it. A role that exists keeps its password. Changing one is psql's `\password`, which never sends the clear text (PostgreSQL docs, `ALTER ROLE` notes); the README says so.
 - **`deploy/initdb/10-roles.sh`** keeps its `:?` checks, which reject an unset or empty variable before psql runs, and drops the two `-v …password` arguments. psql inherits `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` from the PostgreSQL container's environment (`compose.yaml:20-21`). The script can only check that a variable is defined, not that it is non-empty, without sending it to the server. The README therefore says both must be non-empty. PostgreSQL treats an empty password as none (`CREATE ROLE`).
 - **O3, the session `SET`s.** The proposal's two items stop the argv exposure and the re-run error. The first run still sends `CREATE ROLE … PASSWORD '…'` in clear text, which a server with `log_statement = ddl` or `all`, or a low `log_min_duration_statement`, writes to its log on the README's route.
-  - **a. Recommended:** set the four logging parameters for this session only. Each is superuser-settable ("Only superusers and users with the appropriate SET privilege can change this setting", `runtime-config-logging`), and the script runs as a superuser by definition. That closes the log path whatever the server's configuration, at the cost of four lines beyond the proposal.
+  - **a. Recommended, and chosen by the owner:** set the four logging parameters for this session only. Each is superuser-settable ("Only superusers and users with the appropriate SET privilege can change this setting", `runtime-config-logging`), and the script runs as a superuser by definition. That closes the log path whatever the server's configuration, at the cost of four lines beyond the proposal.
   - **b.** Keep to the proposal and warn in the README.
   - Neither option covers `pg_stat_statements`, which may record utility statements when it is installed on the user's server. That is a residual risk, stated in the README.
 - **Alternatives considered:** keep `-v` and read the values from a file (`psql -v x="$(cat f)"`), which still puts them in argv; compute a SCRAM verifier on the client, which psql can do only interactively (`\password`).
@@ -250,7 +250,7 @@ There is no CI history to size them from: the first CI run is the first push, in
 - **[Merge overlap with `bound-serve-database-access`]**
   - That change also edits `deploy/sql/roles.sql` (a connection limit and a `statement_timeout` for the serve role) and plans a spec change to the requirement "First run creates the roles".
   - This delta deliberately only adds requirements and leaves that one unmodified, so the two deltas do not collide at archive.
-  - Code: whichever lands second rebases. Its role settings must hold after a re-run, so they belong in `ALTER ROLE` statements outside the `\if` guard, like `default_transaction_read_only`, not in the `CREATE ROLE`.
+  - Code: that change adds its own idempotent statements outside the `\if` guard (`ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50` and `ALTER ROLE vulnfeed_serve SET statement_timeout = '60s'`, per the coordinator, 2026-11-26), like `default_transaction_read_only`. That is compatible with D5: they apply on every run, including a re-run. Whichever lands second rebases the few lines of `roles.sql`, and the re-run test (task 3.1) then also covers them.
 - **[Merge overlap with `strengthen-test-suite`]** Both edit `.github/workflows/ci.yml`: this change adds one `timeout-minutes:` line per job under `runs-on`, and that one adds steps to `lint` → the hunks are separate lines of the same jobs, and the second to land rebases.
 - **[Merge overlap with `harden-serve-http` and `bound-serve-database-access` in `deploy/README.md` and `.env.example`]** → separate sections; the second to land rebases.
 - **[`harden-e2e-checks` depends on these settings]** → its checks can read them with `inspect`: `HostConfig.SecurityOpt` (Podman keeps what the client sent), `HostConfig.CapDrop` and `HostConfig.ReadonlyRootfs`, plus `Config.Env` for `GOMEMLIMIT`. The licence files can be listed from an exported container filesystem, since the `serve` image has no shell. Recommended for that change: also assert the licence files.
