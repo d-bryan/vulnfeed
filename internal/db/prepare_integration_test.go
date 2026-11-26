@@ -5,7 +5,10 @@ package db_test
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
@@ -163,5 +166,66 @@ func TestSourceSchemaIsolation(t *testing.T) {
 	}
 	if !slices.Equal(schemas, []string{"cpe"}) {
 		t.Errorf("table iso is in %v, want [cpe]", schemas)
+	}
+}
+
+// prepareAtOnce runs n preparations at the same moment and returns their
+// errors.
+func prepareAtOnce(pg *dbtest.Postgres, n int) []error {
+	start := make(chan struct{})
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			<-start
+			errs[i] = db.Prepare(context.Background(), pg.IngestDSN, dbtest.ServeRole)
+		})
+	}
+	close(start)
+	wg.Wait()
+	return errs
+}
+
+// Spec database-setup, "Concurrent preparations are serialized": scenarios
+// "Concurrent preparations on a fresh database" and "… on a prepared
+// database" (CR-006; harden-ingest-runs design D7). Two ingest processes
+// for different sources prepare at the same moment, as two timers firing
+// together would.
+func TestPrepareConcurrent(t *testing.T) {
+	pg := dbtest.Start(t)
+	ctx := context.Background()
+	admin := connect(t, pg.SuperuserDSN)
+	const n = 8
+
+	for round := range 10 {
+		// A fresh database: only the roles exist.
+		for _, s := range db.Schemas() {
+			if _, err := admin.Exec(ctx, `DROP SCHEMA IF EXISTS `+pgx.Identifier{s}.Sanitize()+` CASCADE`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i, err := range prepareAtOnce(pg, n) {
+			if err != nil {
+				t.Fatalf("fresh round %d: preparation %d: %v", round, i, err)
+			}
+		}
+	}
+
+	if _, err := admin.Exec(ctx, `INSERT INTO `+db.StatusTable+` (source, last_attempt_at) VALUES ('cve', now())`); err != nil {
+		t.Fatal(err)
+	}
+	for round := range 20 {
+		for i, err := range prepareAtOnce(pg, n) {
+			if err != nil {
+				t.Fatalf("prepared round %d: preparation %d: %v", round, i, err)
+			}
+		}
+	}
+	var rows int
+	if err := admin.QueryRow(ctx, `SELECT count(*) FROM `+db.StatusTable).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 {
+		t.Errorf("status table holds %d rows after the preparations, want the 1 it had", rows)
 	}
 }
