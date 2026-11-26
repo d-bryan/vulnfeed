@@ -66,6 +66,11 @@ On an empty data volume, the PostgreSQL container SHALL create the database `vul
 - **THEN** the command exits 0
 - **AND** `listCpeVendorProducts`, `listCpes` and `searchCpes` return 200 with data that feed loaded (TEST-017, CPE part)
 
+#### Scenario: Ingest loads an OVAL release
+- **WHEN** the user runs `compose run --rm ingest oval --family alpine --release 3.24` with network access
+- **THEN** the command exits 0
+- **AND** `listOvalByPackage`, `listOvalByCve` and `listOvalAdvisories` return 200 for that release, the first two with definitions that load stored (TEST-017, OVAL part)
+
 #### Scenario: Serve holds no write credentials
 - **WHEN** compose is up
 - **THEN** the `serve` container's environment contains the serve connection string and no ingest connection string or ingest password
