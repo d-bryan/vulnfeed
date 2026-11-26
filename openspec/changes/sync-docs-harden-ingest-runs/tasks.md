@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 1. `06-ARCHITECTURE.md` and the ingest diagram (design D1, D2)
 
-- [ ] 1.1 Update the `ingest` subcommand row and the `internal/ingest` and `internal/db` component rows (design D1). Verify:
+- [x] 1.1 Update the `ingest` subcommand row and the `internal/ingest` and `internal/db` component rows (design D1). Verify:
   - `grep -n 'keeps the stored one when a load fails' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - every name added (`Result.Stopped`, `PrepareLockKeys`, `AdvisoryLockNamespace`, `idle_session_timeout`, `newRedactors`) exists in the code at `ba0b67d` (`grep`);
   - each table row keeps its column count.
