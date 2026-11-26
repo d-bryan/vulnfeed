@@ -134,7 +134,7 @@ Each lift keeps `make check` green, including the spec diff, which proves the Op
   - `TestBoundaries` passes on the repository;
   - the fixture test reports exactly the expected strings, the new one included;
   - `internal/buildinfo`, `internal/cache` and `internal/cveid` appear in the derived set.
-- [ ] 8.2 depguard: one rule for non-test files under `internal/` outside `internal/source/`, denying `internal/source/`, `github.com/vulsio/` and `gorm.io/`; one rule for non-test files under `cmd/`, denying `github.com/vulsio/` and `gorm.io/`. The `source-*` rules stay. Verify:
+- [x] 8.2 depguard: one rule for non-test files under `internal/` outside `internal/source/`, denying `internal/source/`, `github.com/vulsio/` and `gorm.io/`; one rule for non-test files under `cmd/`, denying `github.com/vulsio/` and `gorm.io/`. The `source-*` rules stay. Verify:
   - lint passes on the repository;
   - a deliberate `gorm.io` import in an `internal/cache` file, and one in a `cmd/vulnfeed` non-test file, each fail lint (not committed);
   - the same import in a `cmd/vulnfeed` `_test.go` file passes;

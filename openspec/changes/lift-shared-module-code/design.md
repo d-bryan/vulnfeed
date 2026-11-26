@@ -208,7 +208,7 @@ Alternative: an interface `type ServeModule interface { Register(huma.API); Clos
 - One rule replaces `api` and `shared`. Files: every non-test file under `internal/` except `internal/source/`. It denies `internal/source/`, `github.com/vulsio/` and `gorm.io/`.
 - A second rule covers `cmd/**` non-test files and denies `github.com/vulsio/` and `gorm.io/`.
 - The per-module `source-*` rules stay.
-- The glob and negation syntax is checked against the pinned golangci-lint's depguard, by a deliberate violation that has to fail lint (task). UNVERIFIED until then.
+- The glob and negation syntax is verified (task 8.2) against depguard v2.2.1, which golangci-lint v2.15.0 pins (`tools/go.mod`). Its `settings.go` `compile` negates a pattern with a leading `!` and expands `$test`. Deliberate `gorm.io` imports in an `internal/cache` file and a `cmd/vulnfeed` file failed lint, and the same import in a `cmd/vulnfeed` test file passed.
 
 **forbidigo:**
 - The pattern becomes `^viper\.\w+$` with `pkg: ^github\.com/spf13/viper$`, plus an exclusion for the text `viper.New`, the one package-level call `internal/config` needs. The existing `upstream.go` exclusion stays.
@@ -229,7 +229,7 @@ Alternative: an interface `type ServeModule interface { Register(huma.API); Clos
 - `internal/db/dsn.go:33-56` (`SourceDSN`'s errors).
 - `.golangci.yml:34-113`.
 - The archtest code.
-- The depguard glob and negation syntax and the forbidigo issue text are UNVERIFIED and checked in tasks.
+- depguard v2.2.1 `settings.go` (`compile`, `fileMatch`), verified in task 8.2. The forbidigo issue text is UNVERIFIED until task 8.3.
 
 ## Risks / Trade-offs
 

@@ -72,27 +72,35 @@ linters:
           deny:
             - pkg: github.com/d-bryan/vulnfeed/internal/source/
               desc: source modules never import each other (TEST-010)
-        api:
-          list-mode: lax
-          files:
-            - "**/internal/api/**"
-          deny:
-            - pkg: github.com/d-bryan/vulnfeed/internal/source/
-              desc: internal/api imports no module; cmd/vulnfeed wires them (design D11)
-            - pkg: github.com/vulsio/
-              desc: upstream structs never leave their module (ADR-003)
-            - pkg: gorm.io/
-              desc: upstream structs never leave their module (ADR-003)
+        # Every shared package (internal/ outside internal/source; the set
+        # internal/archtest derives) imports no source module and no upstream
+        # package. Test files are free to read upstream tables
+        # (lift-shared-module-code design D7; depguard v2.2.1 negates a
+        # leading "!" and expands $test).
         shared:
           list-mode: lax
           files:
-            - "**/internal/ingest/**"
-            - "**/internal/status/**"
+            - "**/internal/**"
+            - "!**/internal/source/**"
+            - "!$test"
           deny:
             - pkg: github.com/d-bryan/vulnfeed/internal/source/
-              desc: ingest and status import no module; cmd/vulnfeed hands sources to them (add-ingest-framework design D12)
+              desc: shared packages import no module; cmd/vulnfeed wires them (design D11; add-ingest-framework design D12)
             - pkg: github.com/vulsio/
-              desc: upstream code stays inside its module (ADR-001, ADR-003)
+              desc: only source modules import upstream packages (ADR-001, ADR-003)
+            - pkg: gorm.io/
+              desc: only source modules import upstream packages (ADR-003)
+        # Commands wire source modules but import no upstream package.
+        cmd:
+          list-mode: lax
+          files:
+            - "**/cmd/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/vulsio/
+              desc: only source modules import upstream packages (ADR-001, ADR-003)
+            - pkg: gorm.io/
+              desc: only source modules import upstream packages (ADR-003)
     forbidigo:
       # The pinned upstreams read the global viper instance, and only ingest
       # may set it (CLAUDE.md invariant). Our own configuration uses a private
