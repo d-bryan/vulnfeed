@@ -30,7 +30,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 3. `09`, `10`, ADR-006, `08` (design D4 to D6)
 
-- [ ] 3.1 `09-VALIDATION-PLAN.md`: the header sentence for `harden-ingest-runs`, and the TEST-011 and TEST-016 status additions (test names, CR-006 and CR-027 reproduced, the go-cpe caveat). Verify:
+- [x] 3.1 `09-VALIDATION-PLAN.md`: the header sentence for `harden-ingest-runs`, and the TEST-011 and TEST-016 status additions (test names, CR-006 and CR-027 reproduced, the go-cpe caveat). Verify:
   - each test name exists: `grep -rn 'func TestRunRecoversPanic\|func TestIngestPanicExit3\|func TestRunUnrecordedOutcomeContinues\|func TestLockSurvivesIdleSessionTimeout\|func TestRunStopsWhenSessionLost\|func TestIngestAllSourceStopsOthersRun\|func TestPrepareConcurrent' internal cmd` finds all seven;
   - both rows keep their column count.
 - [ ] 3.2 `10-OPEN-QUESTIONS.md` Q-002: append the stopped-source note. Verify that the answer's values (3, 1) and the row's other cells are unchanged in `git diff`.
