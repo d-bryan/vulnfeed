@@ -30,7 +30,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
     - the held connection closed, and the handler's request context cancelled.
   - **Code:** `serve` calls `srv.Close()` and logs WARN on the deadline, instead of returning the error.
   - **Verify:** the new test, `TestServeGracefulShutdown` and `TestServeSIGTERMExitsZero` pass.
-- [ ] 3.2 Handle a second signal.
+- [x] 3.2 Handle a second signal.
   - **Test first:** `TestServeSecondSignal` sends two values on the signal channel while a handler blocks. It expects that `serve` returns nil well before the 10 s budget, logs a WARN line saying the shutdown was forced, and closes the connection.
   - **Code:**
     - `newServeCmd` uses `signal.Notify` on a buffered channel (stopped with `signal.Stop` on return), in place of `signal.NotifyContext`;

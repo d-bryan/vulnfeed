@@ -99,10 +99,14 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
 			}
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
-			defer stop()
+			// Two buffered values: the first starts the shutdown, the second
+			// forces it (harden-serve-http design D2). signal.NotifyContext
+			// would swallow the second.
+			signals := make(chan os.Signal, 2)
+			signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+			defer signal.Stop(signals)
 			logger.Info("database", "connection", db.Describe(cfg.Database.ServeDSN))
-			return serve(ctx, ln, h, logger)
+			return serve(cmd.Context(), signals, ln, h, logger)
 		},
 	}
 }
@@ -193,11 +197,12 @@ func loadConfig(path string) (config.Config, error) {
 	return cfg, usage(err)
 }
 
-// serve runs the HTTP server on ln until ctx ends, then stops accepting
-// connections and lets in-flight requests finish within shutdownTimeout. When
-// they do not, it closes the remaining connections. It returns nil after
-// either.
-func serve(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Logger) error {
+// serve runs the HTTP server on ln until a value arrives on signals (or ctx
+// ends), then stops accepting connections and lets in-flight requests finish
+// within shutdownTimeout. When they do not finish in time, or a second value
+// arrives on signals first, it closes the remaining connections. It returns
+// nil after any of these, so a stop exits 0 (harden-serve-http design D2, O2).
+func serve(ctx context.Context, signals <-chan os.Signal, ln net.Listener, h http.Handler, logger *slog.Logger) error {
 	warnIfExposed(logger, ln.Addr())
 	logger.Info("listening", "address", ln.Addr().String())
 
@@ -208,22 +213,36 @@ func serve(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Lo
 	select {
 	case err := <-served:
 		return fmt.Errorf("serve: %w", err)
+	case <-signals:
 	case <-ctx.Done():
 	}
 
 	logger.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limits.shutdown)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); errors.Is(err, context.DeadlineExceeded) {
-		// In-flight requests did not finish within the budget: close their
-		// connections, which cancels their contexts, and exit 0 like any
-		// other stop (harden-serve-http design D2, O2 a). closeDB runs after
-		// this, never under a running handler.
-		logger.Warn("shutdown ran out of time; closing the remaining connections",
-			"timeout", limits.shutdown.String())
+	shutdownDone := make(chan error, 1)
+	go func() { shutdownDone <- srv.Shutdown(shutdownCtx) }()
+	select {
+	case err := <-shutdownDone:
+		if errors.Is(err, context.DeadlineExceeded) {
+			// In-flight requests did not finish within the budget: close
+			// their connections, which cancels their contexts. closeDB runs
+			// after this, never under a running handler.
+			logger.Warn("shutdown ran out of time; closing the remaining connections",
+				"timeout", limits.shutdown.String())
+			_ = srv.Close()
+		} else if err != nil {
+			return fmt.Errorf("shutdown: %w", err)
+		}
+	case <-signals:
+		logger.Warn("shutdown forced by a second signal; closing the remaining connections")
 		_ = srv.Close()
-	} else if err != nil {
-		return fmt.Errorf("shutdown: %w", err)
+		cancel()
+		// Shutdown returns once the closed connections are gone; its error
+		// (the cancelled budget) says nothing more.
+		if err := <-shutdownDone; err != nil {
+			logger.Debug("shutdown ended after the forced close", "error", err.Error())
+		}
 	}
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serve: %w", err)

@@ -8,9 +8,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -52,18 +54,26 @@ func get(t *testing.T, url string) (int, string) {
 	return resp.StatusCode, string(b)
 }
 
-// startServe runs serve on a free loopback port and returns its base URL,
-// a cancel function standing in for SIGTERM, and serve's result.
-func startServe(t *testing.T, h http.Handler, logs io.Writer) (string, context.CancelFunc, <-chan error) {
+// startServeSignals runs serve on a free loopback port and returns its base
+// URL, the channel serve reads signals from, and serve's result.
+func startServeSignals(t *testing.T, h http.Handler, logs io.Writer) (string, chan<- os.Signal, <-chan error) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(t.Context())
+	signals := make(chan os.Signal, 2)
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, ln, h, newLogger(logs)) }()
-	return "http://" + ln.Addr().String(), cancel, done
+	go func() { done <- serve(t.Context(), signals, ln, h, newLogger(logs)) }()
+	return "http://" + ln.Addr().String(), signals, done
+}
+
+// startServe is startServeSignals with a function standing in for one
+// SIGTERM.
+func startServe(t *testing.T, h http.Handler, logs io.Writer) (string, context.CancelFunc, <-chan error) {
+	t.Helper()
+	url, signals, done := startServeSignals(t, h, logs)
+	return url, func() { signals <- syscall.SIGTERM }, done
 }
 
 // stopServe stands in for SIGTERM and checks that serve returned nil.
@@ -413,6 +423,58 @@ func TestServeShutdownOverrun(t *testing.T) {
 	}
 	if !warnLine(t, logs.String(), "ran out of time") {
 		t.Errorf("no WARN line saying the shutdown ran out of time:\n%s", logs.String())
+	}
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Error("the handler's request context was not cancelled")
+	}
+	select {
+	case err := <-clientErr:
+		if err == nil {
+			t.Error("the held request completed, want its connection closed")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the held connection was not closed")
+	}
+}
+
+// Spec service-cli, "Second signal during shutdown": serve closes the
+// connections at once, long before the shutdown budget, logs that the
+// shutdown was forced and returns nil.
+func TestServeSecondSignal(t *testing.T) {
+	started := make(chan struct{}, 1)
+	cancelled := make(chan struct{}, 1)
+	logs := newSyncBuffer()
+	url, signals, done := startServeSignals(t, blockingHandler(started, cancelled), logs)
+
+	clientErr := make(chan error, 1)
+	go func() {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, url+"/", nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		clientErr <- err
+	}()
+	<-started
+	begin := time.Now()
+	signals <- syscall.SIGTERM
+	signals <- syscall.SIGINT
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve returned %v, want nil", err)
+		}
+	case <-time.After(shutdownTimeout / 2):
+		t.Fatal("serve did not return soon after the second signal")
+	}
+	if took := time.Since(begin); took > shutdownTimeout/2 {
+		t.Errorf("serve took %v after the second signal", took)
+	}
+	if !warnLine(t, logs.String(), "forced") {
+		t.Errorf("no WARN line saying the shutdown was forced:\n%s", logs.String())
 	}
 	select {
 	case <-cancelled:
