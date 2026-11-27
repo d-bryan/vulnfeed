@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/cveid"
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
@@ -45,7 +46,7 @@ func loadEveryFeed(t *testing.T) *dbtest.Postgres {
 		t.Fatal(err)
 	}
 	superExec(t, pg,
-		`INSERT INTO cve.nvds (cve_id) VALUES ('CVE-2099-0002'), ('CVE-2099-0008')`,
+		`INSERT INTO cve.nvds (cve_id) VALUES ('CVE-2099-0002'), ('CVE-2099-0008'), ('CVE-2024-123')`,
 		`INSERT INTO cve.vulnchecks (cve_id) VALUES ('CVE-2099-0003')`,
 		`INSERT INTO cve.jvns (cve_id) VALUES ('CVE-2099-0004')`,
 		`INSERT INTO cve.euvd_aliases (alias) VALUES ('CVE-2099-0005'), ('GHSA-xxxx-yyyy-zzzz')`,
@@ -115,9 +116,21 @@ func TestFeedIDReadsMatchUpstream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := upstream.GetCveIDs()
+	all0, err := upstream.GetCveIDs()
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The one documented deviation (fix-api-data-edge-cases D1): the narrow
+	// reads keep only IDs in the API's CVE form, so each is a valid cursor
+	// key. Upstream's set holds the malformed CVE-2024-123 the fixtures add.
+	var want []string
+	for _, id := range all0 {
+		if cveid.Valid(id) {
+			want = append(want, id)
+		}
+	}
+	if len(want) == len(all0) {
+		t.Fatal("fixtures hold no ID outside the CVE form; the deviation is not exercised")
 	}
 
 	before := cveTables(t, pg)
@@ -263,5 +276,33 @@ func TestCpeListsOnFixtures(t *testing.T) {
 	}
 	if slices.Contains(versioned, "CVE-2099-0102") || !slices.Contains(versioned, "CVE-2099-0101") {
 		t.Errorf("ListIDs(acme:widget:1.0) = %v, want 0101 and not 0102 (version 2.0)", versioned)
+	}
+}
+
+// Spec cve-source, "CVE lists hold well-formed CVE IDs only": scenario
+// "Malformed stored ID" (TEST-012). The fixtures store CVE-2024-123 in an
+// enabled feed. It is not listed, and a limit-1 walk answers every
+// nextCursor with 200 (fix-api-data-edge-cases D1).
+func TestListIDsLeavesOutMalformedIDs(t *testing.T) {
+	pg := loadEveryFeed(t)
+	s := serveStoreWith(t, pg, defaultCVE)
+
+	got, err := s.ListIDs(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range got {
+		if !cveid.Valid(id) {
+			t.Errorf("ListIDs holds %q, which is not a CVE ID", id)
+		}
+	}
+	if len(got) == 0 {
+		t.Fatal("ListIDs is empty")
+	}
+
+	// walk fails the test on any non-200 page.
+	walked := walk(t, cveAPI(t, s), "/v1/cves/ids?", 1, idKey)
+	if !slices.Equal(walked, got) {
+		t.Errorf("walk = %v\nwant %v", walked, got)
 	}
 }

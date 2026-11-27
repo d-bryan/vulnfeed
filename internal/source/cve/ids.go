@@ -3,7 +3,6 @@ package cve
 import (
 	"context"
 	"fmt"
-	"strings"
 	"sync"
 
 	"github.com/jackc/pgx/v5"
@@ -114,10 +113,13 @@ func (s *Store) enabledIDs(ctx context.Context) ([]string, error) {
 		if err != nil {
 			return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, c.feed+" CVE IDs")
 		}
-		// Only CVE IDs count. Upstream keeps this rule for EUVD aliases
-		// alone; the other feeds' columns hold CVE IDs only.
+		// Only IDs in the API's CVE form count, the rule the cursors use
+		// (cveid.Valid), so every listed ID is a valid cursor key. Upstream
+		// keeps a looser rule for EUVD aliases alone, and the other feeds'
+		// columns can hold an advisory's own ID or a malformed one
+		// (fix-api-data-edge-cases D1).
 		for _, id := range ids {
-			if strings.HasPrefix(id, "CVE-") {
+			if cveid.Valid(id) {
 				seen[id] = struct{}{}
 			}
 		}

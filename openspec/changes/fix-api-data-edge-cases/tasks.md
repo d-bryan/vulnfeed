@@ -13,7 +13,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 2. CVE lists keep well-formed CVE IDs only (spec `cve-source`, "CVE lists hold well-formed CVE IDs only"; design D1)
 
-- [ ] 2.1 Filter the CVE ID list with the full pattern.
+- [x] 2.1 Filter the CVE ID list with the full pattern.
   - **Test first** (`internal/source/cve/list_integration_test.go`):
     - Insert `CVE-2024-123` into `cve.nvds` with `superExec`. Assert that `ListIDs` leaves it out.
     - Assert that a walk of `GET /v1/cves/ids` at `limit=1` answers every `nextCursor` with 200 (scenario "Malformed stored ID"; TEST-012).
