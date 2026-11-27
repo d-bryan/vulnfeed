@@ -29,7 +29,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 3. Advisory `cveIds` (spec `cve-source`, "Advisory CVE IDs are CVE IDs" and "Advisories without a CVE are not listed"; design D2, O1)
 
-- [ ] 3.1 Filter `cveIds` and drop advisories with no CVE.
+- [x] 3.1 Filter `cveIds` and drop advisories with no CVE.
   - **Test first:**
     - Extend `TestAdvisoryList` (`advisories_test.go`) with three cases:
       - `PAN-SA-2015-0005` mapped to itself is dropped;

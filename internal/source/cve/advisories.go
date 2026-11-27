@@ -17,7 +17,7 @@ import (
 // the item of listCveAdvisories (04-DOMAIN-MODEL.md; FR-005).
 type AdvisoryCves struct {
 	AdvisoryID string   `json:"advisoryId" example:"cisco-sa-asaftd-websrvs-dos-X8gNucD2" doc:"The advisory's ID, as its feed writes it."`
-	CveIDs     []string `json:"cveIds" doc:"The CVEs the advisory covers, in numeric order."`
+	CveIDs     []string `json:"cveIds" doc:"The CVE IDs the advisory covers, each once, in numeric order. An advisory that names no CVE is not listed."`
 }
 
 // advisoryFeeds are the feeds listCveAdvisories serves, with upstream's
@@ -33,10 +33,19 @@ var advisoryFeeds = map[string]func(cvedb.DB) (map[string][]string, error){
 // advisoryList turns upstream's advisory map into items ordered by
 // advisory ID (byte order: the feeds' formats differ), each with its CVE
 // IDs sorted numerically and listed once (design D2, D5).
+//
+// Only IDs in the CVE form stay in cveIds, because upstream's cisco and
+// paloalto tables keep an advisory's own ID in cve_id when it names no CVE,
+// and an advisory left with none is not listed
+// (fix-api-data-edge-cases D1, D2, O1). The filter runs once, when the list
+// is built for the cache, so pages stay full.
 func advisoryList(m map[string][]string) []AdvisoryCves {
 	out := make([]AdvisoryCves, 0, len(m))
 	for id, cves := range m {
-		cves = slices.Clone(cves)
+		cves = slices.DeleteFunc(slices.Clone(cves), func(c string) bool { return !cveid.Valid(c) })
+		if len(cves) == 0 {
+			continue
+		}
 		cveid.Sort(cves)
 		out = append(out, AdvisoryCves{AdvisoryID: id, CveIDs: slices.Compact(cves)})
 	}

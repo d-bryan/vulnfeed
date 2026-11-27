@@ -39,6 +39,59 @@ func TestAdvisoryList(t *testing.T) {
 	}
 }
 
+// Spec cve-source, "Advisory CVE IDs are CVE IDs" (scenarios "Own ID left
+// out" and "Malformed CVE ID left out") and "Advisories without a CVE are
+// not listed" (fix-api-data-edge-cases D2, O1): only IDs in the CVE form
+// stay in cveIds, and an advisory left with none is not listed.
+func TestAdvisoryListKeepsCveIDsOnly(t *testing.T) {
+	got := advisoryList(map[string][]string{
+		"PAN-SA-2015-0005": {"PAN-SA-2015-0005"},
+		"cisco-sa-bar":     {"CVE-2024-0002", "CVE-2024-12"},
+		"PAN-SA-2024-0001": {"CVE-2024-0001"},
+		"cisco-sa-foo":     {"cisco-sa-foo"},
+		"cisco-sa-none":    nil,
+	})
+	want := []AdvisoryCves{
+		{AdvisoryID: "PAN-SA-2024-0001", CveIDs: []string{"CVE-2024-0001"}},
+		{AdvisoryID: "cisco-sa-bar", CveIDs: []string{"CVE-2024-0002"}},
+	}
+	if !slices.EqualFunc(got, want, func(a, b AdvisoryCves) bool {
+		return a.AdvisoryID == b.AdvisoryID && slices.Equal(a.CveIDs, b.CveIDs)
+	}) {
+		t.Errorf("advisoryList = %+v\nwant %+v", got, want)
+	}
+}
+
+// Spec cve-source, "Advisories without a CVE are not listed": scenario
+// "Pages stay full" (TEST-012). 30 advisories, 5 of them CVE-less, are one
+// page of 25 with no nextCursor.
+func TestListCveAdvisoriesSkipsCveLess(t *testing.T) {
+	m := map[string][]string{}
+	for i := range 30 {
+		id := fmt.Sprintf("cisco-sa-%02d", i)
+		if i%6 == 5 {
+			m[id] = []string{id} // upstream's stand-in for "no CVE"
+			continue
+		}
+		m[id] = []string{"CVE-2024-0001"}
+	}
+	a := cveAPI(t, advisoryReader{byFeed: map[string][]AdvisoryCves{FeedCisco: advisoryList(m)}})
+
+	rec := serve(t, a, http.MethodGet, "/v1/cves/advisories/cisco", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	p := decodePage[AdvisoryCves](t, rec.Body.Bytes())
+	if len(p.Items) != 25 || p.NextCursor != "" {
+		t.Errorf("page = %d items, cursor %q; want 25 items and no cursor", len(p.Items), p.NextCursor)
+	}
+	for i, it := range p.Items {
+		if i > 0 && it.AdvisoryID <= p.Items[i-1].AdvisoryID {
+			t.Errorf("items out of order at %d: %q after %q", i, it.AdvisoryID, p.Items[i-1].AdvisoryID)
+		}
+	}
+}
+
 // Spec cve-source, "List advisory mappings": scenario "Cisco advisories";
 // pages of 25 ordered by advisory ID.
 func TestListCveAdvisoriesPages(t *testing.T) {

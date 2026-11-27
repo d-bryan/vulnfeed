@@ -59,8 +59,13 @@ func loadEveryFeed(t *testing.T) *dbtest.Postgres {
 
 // Spec cve-source, "List advisory mappings": scenarios "Cisco advisories"
 // and "Disabled feed", through upstream's GetAdvisories reads (design D5).
+//
+// fix-api-data-edge-cases O1, scenario "Cisco advisory without a CVE":
+// upstream stores such an advisory's own ID as its cve_id, and the list
+// leaves it out.
 func TestListAdvisoriesOnFixtures(t *testing.T) {
 	pg := loadEveryFeed(t)
+	superExec(t, pg, `INSERT INTO cve.ciscos (cve_id, advisory_id) VALUES ('cisco-sa-foo', 'cisco-sa-foo')`)
 	ctx := context.Background()
 	s := serveStoreWith(t, pg, defaultCVE)
 
