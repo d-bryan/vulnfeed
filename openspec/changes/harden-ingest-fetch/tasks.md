@@ -140,7 +140,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 7. MSRC redirects (design D7)
 
-- [ ] 7.1 **Refuse redirects off the first request's scheme and host.** Spec: `msrc-source` "MSRC redirects stay on GitHub over HTTPS".
+- [x] 7.1 **Refuse redirects off the first request's scheme and host.** Spec: `msrc-source` "MSRC redirects stay on GitHub over HTTPS".
   - **Test first:**
     - a table test of the redirect check:
       - `https` to `http` on the same host is refused;

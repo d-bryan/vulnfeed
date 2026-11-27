@@ -68,10 +68,32 @@ func (s *Source) newFetcher() (*fetcher, error) {
 	tr = tr.Clone()
 	tr.Proxy = proxy
 	return &fetcher{
-		client:  &http.Client{Transport: tr, Timeout: requestTimeout},
+		client:  &http.Client{Transport: tr, Timeout: requestTimeout, CheckRedirect: checkRedirect},
 		apiBase: strings.TrimSuffix(s.apiBase, "/"),
 		rawBase: strings.TrimSuffix(s.rawBase, "/"),
 	}, nil
+}
+
+// maxRedirects is how many redirects one request may follow, as Go's
+// default policy allows.
+const maxRedirects = 10
+
+// checkRedirect follows a redirect only to the scheme and host of the
+// chain's first request, at most maxRedirects times (spec msrc-source,
+// "MSRC redirects stay on GitHub over HTTPS"; harden-ingest-fetch design
+// D7). In production the first request is https on api.github.com or
+// raw.githubusercontent.com, so a redirect can neither downgrade nor leave
+// the host. A refused target is never requested; the error names only its
+// scheme and host.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return fmt.Errorf("redirect refused: stopped after %d redirects", maxRedirects)
+	}
+	first := via[0].URL
+	if req.URL.Scheme != first.Scheme || !strings.EqualFold(req.URL.Host, first.Host) {
+		return fmt.Errorf("redirect to %s://%s refused: only %s://%s is followed", req.URL.Scheme, req.URL.Host, first.Scheme, first.Host)
+	}
+	return nil
 }
 
 // get sends a GET for rawURL and returns the response if it is 200.
