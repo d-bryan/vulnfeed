@@ -50,7 +50,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
   - **Code:** none expected.
   - **Verify:** the test passes. Add the transport check to `cmd/vulnfeed/ingest_integration_test.go:240`'s settings assertion.
 
-- [ ] 2.4 **The proxy covers the GHCR fetches** (CR-009). Spec: `service-config` "The ingest proxy covers every fetch", scenario "GHCR fetch through the proxy".
+- [x] 2.4 **The proxy covers the GHCR fetches** (CR-009). Spec: `service-config` "The ingest proxy covers every fetch", scenario "GHCR fetch through the proxy".
   - **Test first,** each module with its own refusing proxy, as in `internal/source/oval/fetch_test.go`, after `ingest.SetUpstreamSettings(proxyURL)`:
     - in `internal/source/cpe`, `fetchers[FeedNVD]()` fails, and the proxy saw `ghcr.io:443`. This fails on `master`: go-cpe's `fetch` has no proxy branch;
     - in `internal/source/cve`, go-cve's `fetcher.FetchFromGHCR("vuls-data-raw-paloalto-json")` fails the same way, and the proxy saw `ghcr.io:443`.
