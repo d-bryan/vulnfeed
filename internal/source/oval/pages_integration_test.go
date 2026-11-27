@@ -5,6 +5,7 @@ package oval
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -147,6 +148,92 @@ func TestPackagePagesMatchUpstream(t *testing.T) {
 		}
 	}
 	t.Logf("compared %v package walks per family", compared)
+}
+
+// everyRootCves lists each root's distinct CVE IDs, read as the ingest
+// role, by goval family and release.
+func everyRootCves(t *testing.T, sourceDSN string) map[[2]string][]string {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, sourceDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	rows, err := conn.Query(ctx, `SELECT DISTINCT r.family, r.os_version, c.cve_id FROM roots r
+		JOIN definitions d ON d.root_id = r.id JOIN advisories a ON a.definition_id = d.id
+		JOIN cves c ON c.advisory_id = a.id ORDER BY 1, 2, 3`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[[2]string][]string{}
+	for rows.Next() {
+		var fam, rel, cve string
+		if err := rows.Scan(&fam, &rel, &cve); err != nil {
+			t.Fatal(err)
+		}
+		out[[2]string{fam, rel}] = append(out[[2]string{fam, rel}], cve)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// Spec oval-source, "OVAL definitions by CVE": scenario "Same as upstream"
+// (fix-oval-read-consistency design D2, owner decision O1 a). For every CVE
+// of every fixture root, with no arch and with each arch the root's
+// packages carry, ByCve equals goval's GetByCveID through definitions().
+// Nested lists are compared in canonical order: their order is not
+// specified. SLES service-pack roots are reached through their release.
+func TestCveLookupMatchesUpstream(t *testing.T) {
+	pg, ingestDSN := loadDB(t)
+	loadEveryFamily(t, ingestDSN)
+	s := serveStore(t, pg.ServeDSN)
+	ctx := context.Background()
+	packages := rootPackages(t, pg)
+
+	compared := map[string]int{}
+	for root, cves := range everyRootCves(t, ingestDSN) {
+		gfam, rel := root[0], root[1]
+		family := ours(gfam)
+		arches := []string{""}
+		for _, p := range packages[root] {
+			if p[1] != "" && !slices.Contains(arches, p[1]) {
+				arches = append(arches, p[1])
+			}
+		}
+		for _, cve := range cves {
+			for _, arch := range arches {
+				var defs []models.Definition
+				if _, err := s.query(ctx, "upstream", func(d ovaldb.DB) (err error) {
+					defs, err = d.GetByCveID(gfam, rel, cve, arch)
+					return err
+				}); err != nil {
+					t.Fatal(err)
+				}
+				want := definitions(defs)
+				if len(want) == 0 {
+					t.Fatalf("%s/%s %s arch %q: upstream finds nothing for a CVE the root names", family, rel, cve, arch)
+				}
+				got, err := s.ByCve(ctx, family, rel, cve, arch)
+				if err != nil {
+					t.Fatalf("%s/%s %s arch %q: %v", family, rel, cve, arch, err)
+				}
+				if g, w := canonical(t, got), canonical(t, want); g != w {
+					t.Errorf("%s/%s %s arch %q:\n got %s\nwant %s", family, rel, cve, arch, g, w)
+				}
+				compared[family]++
+			}
+		}
+	}
+	for i := range families {
+		if compared[families[i].name] == 0 {
+			t.Errorf("no CVE of %s was compared", families[i].name)
+		}
+	}
+	t.Logf("compared %v CVE lookups per family", compared)
 }
 
 // A never-loaded schema gives an empty page, and an unknown package an
