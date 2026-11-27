@@ -81,7 +81,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 - [x] 5.1 Move the forwarder to `internal/db/dbtest/forwarder.go` (`integration` tag): `StartForwarder`, `Addr`, `Cut`, `Restore` and `ViaForwarder`. Replace the copies in `internal/source/msrc/store_integration_test.go` and `internal/source/oval/store_integration_test.go`. Verify:
   - `go test -race -tags integration ./internal/source/msrc/ ./internal/source/oval/ -run 'Outage|Recover'` passes;
   - `grep -rn 'type forwarder' internal/source` finds nothing.
-- [ ] 5.2 Add `TestStoreCveRecoversAfterOutage` (`internal/source/cve/store_integration_test.go`) and `TestStoreCpeRecoversAfterOutage` (`internal/source/cpe/rows_integration_test.go`). Each goes through a forwarder: read, cut, the read fails as unavailable or unreachable, restore, and the same store reads again. Verify:
+- [x] 5.2 Add `TestStoreCveRecoversAfterOutage` (`internal/source/cve/store_integration_test.go`) and `TestStoreCpeRecoversAfterOutage` (`internal/source/cpe/rows_integration_test.go`). Each goes through a forwarder: read, cut, the read fails as unavailable or unreachable, restore, and the same store reads again. Verify:
   - `go test -race -tags integration ./internal/source/cve/ ./internal/source/cpe/ -run RecoversAfterOutage` passes;
   - mutation: skipping `Restore` fails the final read.
 - [ ] 5.3 Add `TestServeReadyzRecovers` (`cmd/vulnfeed/readiness_integration_test.go`) with two subtests:

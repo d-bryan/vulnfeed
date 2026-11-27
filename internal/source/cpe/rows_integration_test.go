@@ -4,6 +4,7 @@ package cpe
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -288,6 +289,39 @@ func TestServeReadsReadOnly(t *testing.T) {
 	readAll(t, serveStore(t, pg, everyFeed))
 	if after := cpeTables(t, pg); !maps.Equal(before, after) {
 		t.Errorf("cpe tables changed under serve's reads: before %v, after %v", before, after)
+	}
+}
+
+// Spec cpe-source, "CPE operations need the database": the database goes
+// away and comes back (CR-051; strengthen-test-suite design D6). The store
+// reaches PostgreSQL through a forwarder that is cut and restored on the
+// same port: during the outage the pairs read is ErrUnavailable (503), and
+// afterwards the same store reads the pairs again.
+func TestStoreCpeRecoversAfterOutage(t *testing.T) {
+	pg := loadFixtures(t)
+	dsn, fw := dbtest.ViaForwarder(t, pg.ServeDSN)
+	s, err := NewStore(dsn, everyFeed, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	ctx := context.Background()
+	before := mustPairs(t, s)
+	if len(before) == 0 {
+		t.Fatal("no pairs before the outage")
+	}
+
+	fw.Cut(t)
+	for i := range 2 {
+		if _, err := s.pairs(ctx); !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("pairs read %d during the outage: err = %v, want ErrUnavailable", i+1, err)
+		}
+	}
+
+	fw.Restore(t)
+	after, err := s.pairs(ctx)
+	if err != nil || !slices.Equal(after, before) {
+		t.Errorf("pairs after the database is back = %v, %v; want %v", after, err, before)
 	}
 }
 

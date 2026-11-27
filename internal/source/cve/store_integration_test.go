@@ -132,6 +132,43 @@ func TestStoreUnavailableAfterOutage(t *testing.T) {
 	}
 }
 
+// Spec cve-source, "CVE endpoints need the database": scenario "Database
+// down", then back (CR-051; strengthen-test-suite design D6). The store
+// reaches PostgreSQL through a forwarder that is cut and restored on the
+// same port, as a database that restarts in place: the same store answers
+// again without being rebuilt.
+func TestStoreCveRecoversAfterOutage(t *testing.T) {
+	pg, sourceDSN := loadDB(t)
+	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
+	if err := NewSource(defaultCVE).Load(context.Background(), sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+		t.Fatal(err)
+	}
+	dsn, fw := dbtest.ViaForwarder(t, pg.ServeDSN)
+	s, err := NewStore(dsn, defaultCVE, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	ctx := context.Background()
+	if _, found, err := s.Get(ctx, "CVE-2099-0001"); err != nil || !found {
+		t.Fatalf("read before the outage = found %v, %v", found, err)
+	}
+
+	fw.Cut(t)
+	// The first read finds its pooled connection gone; the next must open a
+	// new one and cannot connect.
+	for i := range 2 {
+		if _, _, err := s.Get(ctx, "CVE-2099-0001"); !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("read %d during the outage: err = %v, want ErrUnavailable", i+1, err)
+		}
+	}
+
+	fw.Restore(t)
+	if _, found, err := s.Get(ctx, "CVE-2099-0001"); err != nil || !found {
+		t.Errorf("read after the database is back = found %v, %v; want the record", found, err)
+	}
+}
+
 // Spec cve-source, "Serve reads CVE data without writing": scenario "Empty
 // schema".
 func TestServeEmptySchemaCreatesNothing(t *testing.T) {
