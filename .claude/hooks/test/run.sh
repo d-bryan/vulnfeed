@@ -379,11 +379,11 @@ if command -v go >/dev/null; then
 	printf 'a  b\n' >"$fmtdir/notes.txt"
 	expect "go-fmt: other file untouched" go-fmt.sh 0 - "$(file_in PostToolUse Write "$fmtdir/notes.txt")"
 	rm -rf "$fmtdir"
-	# Another repository's tools/go.mod must never run (it could be anything).
+	# Another repository's tools/golangci-lint/go.mod must never run (it could be anything).
 	foreign="$tmp/foreign"
 	scratch_repo "$foreign" main
-	mkdir -p "$foreign/tools"
-	printf 'module evil\n\ntool example.com/never/run\n' >"$foreign/tools/go.mod"
+	mkdir -p "$foreign/tools/golangci-lint"
+	printf 'module evil\n\ntool example.com/never/run\n' >"$foreign/tools/golangci-lint/go.mod"
 	printf 'package x\nfunc  f( ) {\n}\n' >"$foreign/x.go"
 	# A stub go records any call, so the case proves the tool never starts.
 	mkdir -p "$tmp/stub"

@@ -25,8 +25,8 @@ while IFS= read -r f; do
 	go_files+=("$f")
 done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.go')
 if [ "${#go_files[@]}" -gt 0 ]; then
-	if ! go tool -modfile=tools/go.mod golangci-lint fmt --diff "${go_files[@]}"; then
-		fail "staged Go files are not formatted; run: go tool -modfile=tools/go.mod golangci-lint fmt <file>"
+	if ! go tool -modfile=tools/golangci-lint/go.mod golangci-lint fmt --diff "${go_files[@]}"; then
+		fail "staged Go files are not formatted; run: go tool -modfile=tools/golangci-lint/go.mod golangci-lint fmt <file>"
 	fi
 fi
 

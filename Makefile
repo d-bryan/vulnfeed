@@ -5,7 +5,7 @@
 # runs the integration tests, e2e, go mod verify and openspec validate --all
 # --strict, which a change paused mid-planning would fail.
 
-GOLANGCI_LINT := go tool -modfile=tools/go.mod golangci-lint
+GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move
 # golangci-lint's (add-secret-scan D2).
 GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
@@ -41,7 +41,7 @@ test: ## test: run every unit test with the race detector
 test-integration: ## test-integration: unit and integration tests against PostgreSQL (testcontainers)
 	$(INTEGRATION_ENV) go test -race -tags integration -timeout 15m ./...
 
-lint: ## lint: golangci-lint at the version pinned in tools/go.mod
+lint: ## lint: golangci-lint at the version pinned in tools/golangci-lint/go.mod
 	$(GOLANGCI_LINT) run
 
 spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
