@@ -25,7 +25,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - the image tags, the port expression, the volume name, `--keep`, `--down`, `--interval`, the 5 s default and the refusals match `deploy/tests/compose.yaml` and `deploy/tests/full-ingest.sh` (`grep -n`);
   - `grep -n '39 checks in all (38 when' docs/architecture/06-ARCHITECTURE.md` still matches, and no count is changed;
   - `git diff` touches only the intro, the bullet, the e2e sentence and one new paragraph.
-- [ ] 1.6 "Security": the three new bullets, the git bullet's addition and the Amazon bullet's addition (design D8). Verify:
+- [x] 1.6 "Security": the three new bullets, the git bullet's addition and the Amazon bullet's addition (design D8). Verify:
   - `git diff` shows only added text in that list;
   - `TestOVALAmazonLinux1Refused`, `TestAmazonLinux1InFileExit2` and `TestDefaultGODEBUG` exist (`grep -rn 'func <name>('`), and the MSRC caps match `internal/source/msrc/fetch.go`.
 
