@@ -102,7 +102,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 5. Git environment (design D5)
 
-- [ ] 5.1 **Set the git environment at ingest start.** Spec: `ingest-runs` "Git runs without system, global or artifact hooks", scenario "Host binary run".
+- [x] 5.1 **Set the git environment at ingest start.** Spec: `ingest-runs` "Git runs without system, global or artifact hooks", scenario "Host binary run".
   - **Test first:** in `internal/ingest`:
     - after `SetUpstreamSettings`, the eight variables hold the `Dockerfile:38-46` values;
     - `git -C <tmp repo> config --get core.fsmonitor` and `--get core.hooksPath` print `false` and `/dev/null`, for a repository whose `.git/config` sets other values, with `HOME` pointing at a directory whose `.gitconfig` sets `core.hooksPath`. Skip when `git` is not on `PATH`;

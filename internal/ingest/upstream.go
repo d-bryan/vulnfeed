@@ -3,9 +3,11 @@ package ingest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"runtime"
 	"time"
 
@@ -45,10 +47,20 @@ var upstreamKeys = []string{
 // ingest proxy covers every fetch"; design D1, D3). A proxy URL that does
 // not parse is an error, which never repeats the value, and nothing is
 // changed.
+//
+// It also sets the git environment of the ingest image (gitEnv), so the
+// git that upstream's GHCR fetchers run has it on a host too (spec
+// ingest-runs, "Git runs without system, global or artifact hooks"; design
+// D5).
 func SetUpstreamSettings(httpProxy string) error {
 	tr, err := newFetchTransport(httpProxy)
 	if err != nil {
 		return err
+	}
+	for _, kv := range gitEnv {
+		if err := os.Setenv(kv[0], kv[1]); err != nil {
+			return fmt.Errorf("set %s: %w", kv[0], err)
+		}
 	}
 	http.DefaultTransport = tr
 	viper.Set("batch-size", 25)
@@ -60,6 +72,35 @@ func SetUpstreamSettings(httpProxy string) error {
 	viper.Set("log-json", true)
 	viper.Set("http-proxy", "")
 	return nil
+}
+
+// gitEnv is the git environment of the ingest image, with the same names
+// and values as the Dockerfile's ingest stage (add-cve-module D15): no
+// system or global configuration and no system attributes file, and two
+// command-scope entries that override any repository's own configuration
+// and turn off the fsmonitor command and hooks. Upstream runs
+// exec.Command("git", ...) with a nil Cmd.Env, so git inherits the process
+// environment. They are set unconditionally: a user's own GIT_CONFIG_COUNT
+// entries are replaced on purpose (harden-ingest-fetch design D5).
+var gitEnv = [][2]string{
+	{"GIT_CONFIG_NOSYSTEM", "1"},
+	{"GIT_CONFIG_GLOBAL", "/dev/null"},
+	{"GIT_ATTR_NOSYSTEM", "1"},
+	{"GIT_CONFIG_COUNT", "2"},
+	{"GIT_CONFIG_KEY_0", "core.fsmonitor"},
+	{"GIT_CONFIG_VALUE_0", "false"},
+	{"GIT_CONFIG_KEY_1", "core.hooksPath"},
+	{"GIT_CONFIG_VALUE_1", "/dev/null"},
+}
+
+// GitEnv returns the git environment SetUpstreamSettings sets, as
+// NAME=value pairs. Tests use it to prove serve and spec set none of it.
+func GitEnv() []string {
+	out := make([]string, len(gitEnv))
+	for i, kv := range gitEnv {
+		out[i] = kv[0] + "=" + kv[1]
+	}
+	return out
 }
 
 // UpstreamSettings returns the current value of every upstream key, nil for
