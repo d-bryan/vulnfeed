@@ -20,7 +20,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
 ## 2. `02` and `04` (design D5, D6)
 
 - [x] 2.1 `02-REQUIREMENTS.md`, "Concurrent ingest and serve": the rewritten OVAL reader sentence and the added sentence after the SUSE one. Verify that `git diff` touches only line 65 and that every test named exists.
-- [ ] 2.2 `04-DOMAIN-MODEL.md`: the `ingest oval` failure cell and the `OvalDefinition` row. Verify that each row keeps its column count (stdin script against `git show master:`) and that `git diff` touches only lines 46 and 72.
+- [x] 2.2 `04-DOMAIN-MODEL.md`: the `ingest oval` failure cell and the `OvalDefinition` row. Verify that each row keeps its column count (stdin script against `git show master:`) and that `git diff` touches only lines 46 and 72.
 
 ## 3. ADRs (design D7, D8)
 
