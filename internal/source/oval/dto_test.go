@@ -138,12 +138,50 @@ var dtoFixtures = map[string]models.Definition{
 		AffectedPacks: []models.Package{{Name: "stunnel", Version: "0:5.62-150000.3.6.1"}},
 		References:    []models.Reference{{Source: "SUSE CVE", RefID: "CVE-2015-3644", RefURL: "https://www.suse.com/security/cve/CVE-2015-3644/"}},
 	},
+	// The first definition of the Leap 16.0 build
+	// (testdata/build/opensuse-leap-16.0.golden.json), with its first
+	// paragraph of description and fewer bugzillas and references. Leap
+	// lists a CVE twice, with SUSE's and NVD's scores, and no CPEs.
+	"opensuse-leap": {
+		DefinitionID: "oval:org.opensuse.security:def:200610002",
+		Title:        "CVE-2006-10002",
+		Description:  "XML::Parser versions through 2.45 for Perl could overflow the pre-allocated buffer size cause a heap corruption (double free or corruption) and crashes.",
+		Advisory: models.Advisory{
+			Severity: "Important",
+			Cves: []models.Cve{
+				{CveID: "CVE-2006-10002", Cvss3: "8.6/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:H", Impact: "high", Href: "https://www.suse.com/security/cve/CVE-2006-10002/"},
+				{CveID: "CVE-2006-10002", Cvss3: "7.5/CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H", Impact: "high", Href: "https://nvd.nist.gov/vuln/detail/CVE-2006-10002"},
+			},
+			Bugzillas: []models.Bugzilla{
+				{URL: "https://bugzilla.suse.com/1259901", Title: "SUSE bug 1259901"},
+				{URL: "https://bugzilla.suse.com/1262588", Title: "SUSE bug 1262588"},
+			},
+			AffectedCPEList: []models.Cpe{},
+			Issued:          placeholderDate,
+			Updated:         placeholderDate,
+		},
+		AffectedPacks: []models.Package{{Name: "perl-XML-Parser", Version: "0:2.470.0-160000.3.1"}},
+		References: []models.Reference{
+			{Source: "CVE", RefID: "Mitre CVE-2006-10002", RefURL: "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2006-10002"},
+			{Source: "SUSE CVE", RefID: "SUSE CVE-2006-10002", RefURL: "https://www.suse.com/security/cve/CVE-2006-10002"},
+			{Source: "SUSE-SU", RefID: "SUSE-SU-2026:1152-1", RefURL: "https://lists.suse.com/pipermail/sle-updates/2026-March/045201.html"},
+		},
+	},
 }
 
 // TEST-008, OVAL (design D10): each family's fixture maps to its golden
 // JSON; only Debian's carries "debian" (spec oval-source, "OVAL definition
 // fields": scenarios "Golden output" and "Debian record").
 func TestOvalGolden(t *testing.T) {
+	// One fixture per family the module knows, no more and no fewer
+	// (CR-056; strengthen-test-suite design D7).
+	var names []string
+	for _, f := range families {
+		names = append(names, f.name)
+	}
+	if got := slices.Sorted(maps.Keys(dtoFixtures)); !slices.Equal(got, slices.Sorted(slices.Values(names))) {
+		t.Errorf("dtoFixtures families = %v, want one per family: %v", got, names)
+	}
 	for name, def := range dtoFixtures {
 		got := mapDefinition(&def)
 		if (got.Debian != nil) != (name == "debian") {

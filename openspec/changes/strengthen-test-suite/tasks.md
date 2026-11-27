@@ -105,7 +105,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 - [x] 6.1 In `cve` `leafPaths`, `oval` `ovalLeafPaths` and `msrc` `leafPaths`, walk embedded structs of unexported types. Add a unit case per walker with a local type embedding an unexported struct. Verify:
   - `go test ./internal/source/{cve,oval,msrc}/ -run 'Coverage|LeafPaths'` passes, with any field the fix surfaces mapped or omitted with a reason;
   - mutation: restoring the old `!f.IsExported()` skip fails the new cases.
-- [ ] 6.2 Add an `opensuse-leap` entry to `dtoFixtures`, taken from `testdata/build/opensuse-leap-16.0.golden.json`, and write `testdata/dto-opensuse-leap.golden.json` once with `-update`, reviewing it. Add the check that the `dtoFixtures` keys equal the `families` names. Verify:
+- [x] 6.2 Add an `opensuse-leap` entry to `dtoFixtures`, taken from `testdata/build/opensuse-leap-16.0.golden.json`, and write `testdata/dto-opensuse-leap.golden.json` once with `-update`, reviewing it. Add the check that the `dtoFixtures` keys equal the `families` names. Verify:
   - `go test ./internal/source/oval/ -run TestOvalGolden` passes;
   - mutation: deleting the `fedora` fixture fails the completeness check.
 
