@@ -150,4 +150,17 @@ Update 2026-11-27, `fix-api-data-edge-cases`:
 - **OpenAPI description text changed only.** `make e2e` was not run.
 - **No gate moves.**
 
+Update 2026-11-27, `harden-serve-http`:
+- **The HTTP-layer findings are fixed** (review CR-007, CR-017, CR-018, CR-024, CR-047, CR-048; NFR-005, FR-002, FR-006, ADR-008):
+  - `serve` has fixed limits: idle 120 s, write 60 s and a 64 KiB header block;
+  - a shutdown that overruns its 10 s budget, or a second SIGINT or SIGTERM, closes the remaining connections and exits 0;
+  - every request's `Host` is checked on every listener, `/healthz` and `/readyz` included: `localhost`, an IP literal and the names in the new `server.allowed_hosts` key pass, anything else is 421;
+  - `listCpes` path values are at most 255 characters, a NUL byte or invalid UTF-8 answers an empty page, and an unknown pair's empty list is not cached;
+  - `searchCpes` runs at most 2 at a time, answers 503 with `Retry-After: 1` after a 2 s wait for a slot, and stops ranking when its request ends;
+  - `getCvesBatch` declares 400, 408, 413 and 415.
+- **The owner's decisions:** the Host check rule and `server.allowed_hosts` (O1 c); an overrun and a second signal both exit 0 (O2); the fixed values (O3); `info.version` stays `0.1.0` (O4 b); `getCvesBatch` declares 408 and 415 as well (O5).
+- **An operator who reaches `serve` by a DNS name lists it in `server.allowed_hosts`**, and a probe uses an IP literal or a listed name.
+- **The OpenAPI changes are additive** (`maxLength: 255` on two parameters, four declared responses), and TEST-006 may flag the first when it first runs. `make e2e` passed (38 checks reported).
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

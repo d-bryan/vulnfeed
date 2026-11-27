@@ -43,7 +43,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
   - each changed row keeps its column count;
   - TEST-006's status still begins `not-run`;
   - the other TEST rows are unchanged in `git diff`.
-- [ ] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: "Update 2026-11-27, `harden-serve-http`" after the `fix-api-data-edge-cases` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
+- [x] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: "Update 2026-11-27, `harden-serve-http`" after the `fix-api-data-edge-cases` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
 
 ## 4. `CLAUDE.md` and `openspec/config.yaml` (design D9)
 
