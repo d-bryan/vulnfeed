@@ -93,7 +93,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 
 ## 6. OVAL: package floor (design D7, O1; spec `oval-source`, "An OVAL load that stores nothing fails")
 
-- [ ] 6.1 `packagesFor` and the check.
+- [x] 6.1 `packagesFor` and the check.
   - **Test first:**
     - unit `TestPackagesFor`, beside `TestDefinitionsFor` (`internal/source/oval/load_test.go`), sums `AffectedPacks` over the same roots, with SUSE service-pack roots and roots of other releases ignored;
     - integration `TestLoadNoPackagesFailsBeforeWrite` (scenario "Definitions without packages"). Over a loaded `ubuntu/24.04`, a sample whose criterion comments are rewritten to an unknown phrase fails with "no affected packages loaded for ubuntu 24.04", and `stored(t, dsn)` is unchanged;

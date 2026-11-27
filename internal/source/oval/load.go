@@ -76,6 +76,13 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 	if definitionsFor(f, rel, roots) == 0 {
 		return fmt.Errorf("no definitions loaded for %s %s", f.name, rel)
 	}
+	// Definitions that name no affected package are as empty for a scanner:
+	// a vendor's new phrasing builds definitions the converter finds no
+	// package in (Ubuntu, O8). The floor is per release, not per definition,
+	// because Debian legitimately has definitions without packages (design D7).
+	if packagesFor(f, rel, roots) == 0 {
+		return fmt.Errorf("no affected packages loaded for %s %s", f.name, rel)
+	}
 
 	for i := range roots {
 		if err := drv.InsertOval(&roots[i]); err != nil {
@@ -95,12 +102,32 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 // with no dot, its <rel>.<n> roots too (design D6, D8).
 func definitionsFor(f *family, rel string, roots []models.Root) int {
 	n := 0
-	for _, r := range roots {
-		if r.OSVersion == rel || (f.servicePacks && isServicePackOf(r.OSVersion, rel)) {
-			n += len(r.Definitions)
+	for _, r := range releaseRoots(f, rel, roots) {
+		n += len(r.Definitions)
+	}
+	return n
+}
+
+// packagesFor counts the affected packages the same roots hold (design D7).
+func packagesFor(f *family, rel string, roots []models.Root) int {
+	n := 0
+	for _, r := range releaseRoots(f, rel, roots) {
+		for _, d := range r.Definitions {
+			n += len(d.AffectedPacks)
 		}
 	}
 	return n
+}
+
+// releaseRoots selects the roots that belong to release rel of f.
+func releaseRoots(f *family, rel string, roots []models.Root) []models.Root {
+	var out []models.Root
+	for _, r := range roots {
+		if r.OSVersion == rel || (f.servicePacks && isServicePackOf(r.OSVersion, rel)) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // isServicePackOf reports whether release is base's service pack: base has

@@ -3,6 +3,7 @@
 package oval
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"maps"
@@ -246,5 +247,53 @@ func TestLoadEmptyFailsBeforeWrite(t *testing.T) {
 	}
 	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
 		t.Error("an empty load changed the stored definitions")
+	}
+}
+
+// unknownPhraseUbuntu is the Ubuntu sample with every criterion's
+// package phrase replaced by one the converter does not know, as a change in
+// Canonical's wording would.
+func unknownPhraseUbuntu(t *testing.T) fetchFile {
+	t.Helper()
+	f := sample(t, "ubuntu/oci.com.ubuntu.noble.cve.oval.xml", "24.04", ubuntuURL)
+	for _, phrase := range []string{
+		"source package in noble, might be affected and may need fixing.",
+		"source package in noble, is affected and has been fixed",
+		"source package in noble, is affected and may need fixing.",
+	} {
+		f.Body = bytes.ReplaceAll(f.Body, []byte(phrase), []byte("package in noble, is subject to a new phrase"))
+	}
+	return f
+}
+
+// Spec oval-source, "An OVAL load that stores nothing fails": scenario
+// "Definitions without packages" (design D7, CR-013). Over a loaded
+// ubuntu/24.04, a feed whose criteria all use an unknown phrase builds
+// definitions with no package, so the load fails before any write.
+func TestLoadNoPackagesFailsBeforeWrite(t *testing.T) {
+	_, dsn := loadDB(t)
+	mustLoadItem(t, dsn, "ubuntu", "24.04", filesStep(sample(t, "ubuntu/oci.com.ubuntu.noble.cve.oval.xml", "24.04", ubuntuURL)))
+	before := stored(t, dsn)
+	if len(before["ubuntu/24.04"]) == 0 {
+		t.Fatal("the first load stored no ubuntu/24.04 definitions")
+	}
+
+	err := loadItem(t, dsn, "ubuntu", "24.04", filesStep(unknownPhraseUbuntu(t)))
+	if err == nil || !strings.Contains(err.Error(), "no affected packages loaded for ubuntu 24.04") {
+		t.Fatalf("error = %v, want \"no affected packages loaded for ubuntu 24.04\"", err)
+	}
+	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
+		t.Error("a load without packages changed the stored definitions")
+	}
+}
+
+// Spec oval-source, "An OVAL load that stores nothing fails": scenario "Some
+// definitions without packages". The Debian 12 sample has one definition
+// without a package among its five; the load stores all five.
+func TestLoadKeepsDefinitionsWithoutPackages(t *testing.T) {
+	_, dsn := loadDB(t)
+	mustLoadItem(t, dsn, "debian", "12", filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)))
+	if got := len(stored(t, dsn)["debian/12"]); got != 5 {
+		t.Errorf("debian/12 stored %d definitions, want 5", got)
 	}
 }
