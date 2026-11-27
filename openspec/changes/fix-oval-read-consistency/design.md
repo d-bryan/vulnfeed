@@ -172,28 +172,31 @@ No schema, configuration or OpenAPI change: `go run ./cmd/vulnfeed spec` leaves 
 
 ## Doc updates this change implies (for `sync-docs-fix-oval-read-consistency`; never edited here)
 
-- **`02-REQUIREMENTS.md`, "Exceptions, data ownership and race cases"** (line 65, "Concurrent ingest and serve"): replace "Readers see a root either old or new" with how it is made true:
-  - one REPEATABLE READ snapshot per package page and per CVE lookup (O1 a);
-  - the stamp check on advisory builds.
+Updated at apply (task 7.5) with what was built: D6 branch A (owner decision O2, 2026-11-27) and the tests as written.
 
-  Add the repeated-definition-ID load failure.
+- **`02-REQUIREMENTS.md`, "Exceptions, data ownership and race cases"** (line 65, "Concurrent ingest and serve"): replace "Readers see a root either old or new" with how it is made true:
+  - one REPEATABLE READ, read-only snapshot per package page and per CVE lookup (O1 a; `internal/source/oval/pages.go`, `snapshot`; `TestPackagePageDuringReload`, `TestCveLookupDuringReload`);
+  - the stamp check on advisory builds, one rebuild, then 503 (`lists.go`, `Advisories`; `TestAdvisoriesDuringReload`, `TestAdvisoryStampCheck`).
+
+  Add the repeated-definition-ID load failure (`load.go`, `uniqueDefinitionIDs`; `TestLoadRepeatedDefinitionIDFails`), and that a load deletes the components a reload leaves behind (`load.go`, `deleteOrphanComponents`; `TestReloadOrphans`).
 - **`06-ARCHITECTURE.md`:**
-  - the `oval` reads list (around line 327): the snapshot transaction, and the CVE read (O1 a);
-  - "Consistency" (line 369): the same, plus the advisory stamp check.
+  - the `oval` reads list (around line 327): the snapshot transaction (`pages.go`), and the CVE lookup, now our own read in that snapshot instead of goval's `GetByCveID` (O1 a; `Store.ByCve`, `cveDefinitions`). The CVE lookup now runs on the oval read pool (`db.PoolConns` = 4), not through the driver; goval's driver keeps only the stamp reads and `GetAdvisories`;
+  - "Consistency" (line 369): the same, plus the advisory stamp check;
+  - the `oval` load sequence: the definition-ID check before the first `InsertOval`, and the orphan-components delete after the last.
 - **ADR-001, "Our code also reads upstream tables directly":**
-  - an "OVAL CVE lookup" read (O1 a) and `TestCveLookupMatchesUpstream` in the risks and validation lists;
-  - under D6 A, an "orphan cleanup" entry (`ingest`, migrating role) and its guard tests.
-- **ADR-005, OVAL bullet:** "`definitionId` is unique within a root" becomes "enforced at load (`fix-oval-read-consistency` D4)". The Consequences count of read kinds rises from five to six. Add the new tests to the validation line, and amend the Status line.
+  - an "OVAL CVE lookup" read (O1 a; `pages.go`, `cveDefinitions`, names from `table.go`) and `TestCveLookupMatchesUpstream` and `TestCveLookupDuringReload` in the risks and validation lists;
+  - a new **write** in goval's tables outside goval's API (O2 A): "OVAL orphan cleanup", `ingest` as the migrating role, `load.go` `deleteOrphanComponents`, deleting `components` rows whose `resolutions` row is gone, after each load's `InsertOval` loop. Its cause (gorm v1.25.7 `DeleteBeforeAssociations` skips the nested has-many delete from `InsertOval`'s `Select(clause.Associations)`) and its guards: `TestReloadOrphans`, `TestReloadKeepsReachableComponents`, `TestOvalTableNames` (which now names `resolutions` and `components`). An amendment of the bounded-coupling list, not a supersession.
+- **ADR-005, OVAL bullet:** "`definitionId` is unique within a root" becomes "enforced at load (`fix-oval-read-consistency` D4; `uniqueDefinitionIDs`, `TestUniqueDefinitionIDs`, `TestLoadRepeatedDefinitionIDFails`)". The Consequences count of read kinds rises from five to six. Add the new tests to the validation line, and amend the Status line.
 - **`09-VALIDATION-PLAN.md`:**
-  - TEST-011, OVAL case: the repeated-ID load failure;
-  - TEST-012, OVAL case: `TestPackagePageDuringReload`, and `TestCveLookupMatchesUpstream` where relevant;
-  - the CR-014 outcome, if D6 B records a limit.
+  - TEST-011, OVAL case: the repeated-ID load failure (`TestLoadRepeatedDefinitionIDFails`; `cmd/vulnfeed` `TestIngestOvalRepeatedDefinitionIDExit1`, exit 1);
+  - TEST-012, OVAL case: `TestPackagePageDuringReload`, `TestCveLookupDuringReload`, `TestAdvisoriesDuringReload`, and `TestCveLookupMatchesUpstream` beside `TestPackagePagesMatchUpstream`;
+  - CR-014: confirmed (4 orphan `components` per Red Hat fixture reload, equal to the components the load stored) and fixed by the orphan delete (`TestReloadOrphans` asserts zero).
 - **`CLAUDE.md` and `openspec/config.yaml` OVAL invariants and bump checklist:**
-  - the snapshot reads;
-  - the CVE read and its test (O1 a);
+  - the snapshot reads (`pages.go`, `snapshot`): package pages and CVE lookup;
+  - the CVE read and its tests (O1 a): `TestCveLookupMatchesUpstream`, `TestCveLookupDuringReload`; the module now reads goval's tables in three places (Debian's advisories in `debian_advisories.go`; package pages and CVE lookup in `pages.go`) and writes them in one (`load.go`);
   - the stamp-check premise and `TestLoadStampsEachReload`;
-  - the definition-ID check;
-  - under D6 A, the cleanup write and its tests.
+  - the definition-ID check (`TestUniqueDefinitionIDs`, `TestLoadRepeatedDefinitionIDFails`);
+  - the cleanup write (O2 A) and its tests (`TestReloadOrphans`, `TestReloadKeepsReachableComponents`, `TestOvalTableNames`); on a goval or gorm bump, `TestReloadOrphans` shows whether the nested delete still skips components.
 
 ## Owner decisions
 
@@ -205,4 +208,28 @@ No schema, configuration or OpenAPI change: `go run ./cmd/vulnfeed spec` leaves 
 ## Open Questions
 
 - No Q- ID is touched (Q-001 to Q-010 checked).
-- **New and deferred, answered at apply by `TestReloadOrphans`:** do reloads leave orphan rows, and in which tables (D6)?
+- **New and deferred, answered at apply by `TestReloadOrphans`:** do reloads leave orphan rows, and in which tables (D6)? **Answered 2026-11-27:** yes, in `components` only (4 per reload of the Red Hat fixture, equal to the components the load stored); resolved by O2 A.
+
+## Apply notes
+
+- **Owner answer at the pause (O2):** A, delete the orphan components, decided 2026-11-27 after `TestReloadOrphans` showed 4 orphans of 4 components per reload (Owner decisions above). Tasks 1.4 (branch B, known limit) and 1.5 (branch C, refuted) were not taken and are ticked as such.
+- **New bounded write in goval's tables (for the ADR-001 amendment the sync-docs follow-up carries; ADR-001 itself is not edited here).** `load.go`, `deleteOrphanComponents`: after each load's `InsertOval` loop and before the final `UpsertFetchMeta`, the ingest role deletes the `components` rows whose `resolutions` row is gone. It goes through its own pgx connection on the source DSN, with names from `table.go`. This is a write outside goval's API. It runs on every family's load, and a failure fails the item. Its guards are `TestReloadOrphans` (now asserting zero across all ten parent-child relations of goval's models), `TestReloadKeepsReachableComponents` (70 Red Hat answers, reaching 14 components, are equal before and after a reload) and `TestOvalTableNames`.
+- **`TestReloadOrphans` covers every relation of D6:** `definitions`, `packages`, `references`, `advisories`, `debians`, `cves`, `bugzillas`, `resolutions`, `cpes` and `components`. Table and column names come from goval's models through gorm's schema parser.
+- **Nested list order is compared as a set in the new equality tests.** A definition's packages, references, CVEs, bugzillas, resolutions (with their components) and CPEs come from preloads with no `ORDER BY`, in goval and in our reads alike. Their order is not specified, and it differed between two loads of the same Red Hat fixture. `TestReloadKeepsReachableComponents`, `TestPackagePageDuringReload`, `TestCveLookupDuringReload` and `TestCveLookupMatchesUpstream` compare through `canonical`, which sorts those lists. `TestPackagePagesMatchUpstream` still compares exact JSON and passes. No behaviour changed. The instability itself predates this change and is outside its scope.
+- **Task 2.3's red premise:** the plan expected `TestAdvisoriesDuringReload` to fail on the old code "because the list is cached under the old stamp".
+  - Its spec-level checks pass on the old code: the first answer is one load's list, and the next request reads the new stamp and rebuilds. A hook placed after the build cannot tear the build, because goval's `GetAdvisories` is one driver call and Debian's read is one statement.
+  - The test therefore also asserts D3's own effect: a build that a reload overtook is not kept under the earlier stamp. That assertion is what failed on the old code and passes now.
+  - Nothing specified was narrowed. The D3 retry and 503 path is held by the unit test `TestAdvisoryStampCheck` (unchanged, moved once, moved twice). Debian's path is covered by the integration subtest only, since our Debian read needs a pool.
+- **Task 6.1:** the test was made red with a stub `uniqueDefinitionIDs` that returned nil, so that every commit still builds and passes lint. Task 6.2 replaced the stub.
+- **Snapshot reads within `bound-serve-database-access`'s bounds:**
+  - `snapshot` (`pages.go`) begins the transaction through GORM over `stdlib.OpenDBFromPool` on the oval `LazyPool`. It holds one of that pool's `db.PoolConns` (4) connections for the ID query and the preload statements, and acquires nothing else while it is open.
+  - `ByCve` moved from goval's driver (bounded by `LazyDriver.Do`, `db.DriverCalls` = 8) to that pool. `TestOvalConnectionsBounded` now peaks at 4 connections for 40 concurrent lookups (8 before), which is still under `DriverCalls + PoolConns` = 12.
+  - The advisory stamp re-read is its own `drv.Do` call after the build's call returns. No `fn` passed to `Do` calls `Do`.
+  - A failed `Begin`, and every failed statement inside the snapshot, go through `db.ReadFailure`. A 42P01 still gives an empty answer. `Paginate`'s 422 passes through unchanged. A 60 s `statement_timeout` cancel (57014) is still classed as overloaded, which answers 503.
+  - `default_transaction_read_only = on` agrees with the read-only transaction. In production the transaction never idles between statements; only the test hooks pause inside it.
+- **`ByCve` applies `normalizeRelease` itself**, as the package pages do, in place of goval's `formatFamilyAndOSVer`. `TestReleaseRulesMatchUpstream` holds the rule.
+- **Definition keys now sort by `definitionId`, then row ID**, the order `definitions()` uses. Row IDs only break ties, so the cursor (a `definitionId`) is unchanged. D4 makes ties impossible within a root.
+- **Apply-time choice in `Advisories`:** a build whose release has no root by the time the stamp is read again answers an empty list rather than 503. This matches the never-loaded answer. It cannot happen while `InsertOval` replaces a root in one transaction.
+- **Task 7.4:** `openspec validate fix-oval-read-consistency --strict` passes. `openspec validate --all --strict` reports 17 passed and 5 failed. The 5 failures are proposal-only changes on master that this branch does not touch: `fix-api-data-edge-cases`, `guard-empty-loads`, `harden-deployment-config`, `harden-ingest-fetch` and `harden-serve-http`, each failing with "Change must have at least one delta".
+- **Tasks 7.1 and 7.2** were committed together, as one check step.
+- **Final checks (2026-11-27):** `make check` passes (lint 0 issues, every package ok, hooks-test 81 passed, `api/` unchanged). `make test-integration` passes (`-race`): `cmd/vulnfeed` 69.7 s, `internal/api` 3.3 s, `archtest` 1.2 s, `buildinfo` 1.2 s, `cache` 1.3 s, `config` 1.3 s, `cveid` 1.2 s, `db` 16.7 s, `ingest` 25.1 s, `ingest/ingesttest` 4.0 s, `source/cpe` 24.3 s, `source/cve` 39.8 s, `source/msrc` 39.1 s, `source/oval` 51.7 s, `status` 8.4 s. Each new test was run on its own under `-race` and passes. `make e2e` was not run, because no task requires it.
