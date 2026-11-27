@@ -31,7 +31,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
 - [x] 2.2 ADR-005: the dated note on the `cpe` module "Entries" bullet (design D6). Verify:
   - the Status line, the Decision heading and every untouched bullet are unchanged in `git diff`;
   - `TestEmptyPairListNotCached` exists in `internal/source/cpe/lists_test.go`.
-- [ ] 2.3 `02-REQUIREMENTS.md`: the FR-002, FR-006, FR-013 and NFR-005 additions and the "Concurrent serve load" clause (design D7). Verify:
+- [x] 2.3 `02-REQUIREMENTS.md`: the FR-002, FR-006, FR-013 and NFR-005 additions and the "Concurrent serve load" clause (design D7). Verify:
   - each row keeps its column count;
   - `git diff` touches only those four rows and one bullet.
 - [ ] 2.4 `04-DOMAIN-MODEL.md`: the `CpeVendorProduct` and `serve` request rows (design D7). Verify that each row keeps its column count and `git diff` touches only those two rows.
