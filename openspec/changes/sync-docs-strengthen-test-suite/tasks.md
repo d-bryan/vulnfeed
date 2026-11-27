@@ -31,7 +31,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
 
 ## 4. ADR-001 (design D6)
 
-- [ ] 4.1 The "New risks" clause and the "Validation and reversal trigger" sentence. Verify:
+- [x] 4.1 The "New risks" clause and the "Validation and reversal trigger" sentence. Verify:
   - `git diff` changes only lines 60 and 65, each with only text added;
   - the Status line is unchanged (`git diff` on `- Status:` is empty).
 
