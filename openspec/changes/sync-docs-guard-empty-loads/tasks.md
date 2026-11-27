@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-guard-empty-lo
 
 ## 1. `06-ARCHITECTURE.md` (design D1 to D3)
 
-- [ ] 1.1 Append the empty-load clauses to the `internal/source/cve`, `cpe`, `oval` and `msrc` component rows (design D1). Verify:
+- [x] 1.1 Append the empty-load clauses to the `internal/source/cve`, `cpe`, `oval` and `msrc` component rows (design D1). Verify:
   - every test and symbol named exists on `master` (`grep -rn 'func TestPackagesFor(' internal`, and the same for each test name written);
   - each row keeps its column count: compare the row's unescaped `|` count with `git show master:docs/architecture/06-ARCHITECTURE.md` through a small Python script that reads stdin;
   - `git diff` touches only those four rows.
