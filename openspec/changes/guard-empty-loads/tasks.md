@@ -37,7 +37,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
   - **Test first:** extend `TestLoadDetectsShortInsert`. After the `vuls` 2-of-3 failure, `fetch_meta.LastFetchedAt` has moved. After an `errNotCommitted` failure it has not (the existing assertion stays).
   - **Code:** in `loadWith` (`load.go:198-210`), on a `shortInsertError` (`errors.As`), set `meta.LastFetchedAt` and call `UpsertFetchMeta`, join any error to the check's, then return.
   - **Verify:** `go test -tags integration ./internal/source/cpe/...` passes.
-- [ ] 2.4 `CLAUDE.md`, the `cpe` invariant: the commit check after each insert also compares the row count with the fetched count (exact for `nvd` and `vuls`, zero for `jvn`), and an empty fetch fails before `InsertCpes` (`guard-empty-loads` D2, D3). Verify that `make hooks-test` passes and that the text names the tests from 2.1 and 2.2.
+- [x] 2.4 `CLAUDE.md`, the `cpe` invariant: the commit check after each insert also compares the row count with the fetched count (exact for `nvd` and `vuls`, zero for `jvn`), and an empty fetch fails before `InsertCpes` (`guard-empty-loads` D2, D3). Verify that `make hooks-test` passes and that the text names the tests from 2.1 and 2.2.
 
 ## 3. CVE: empty fetch before the insert (design D4; spec `cve-source`, "An empty CVE fetch fails before writing")
 

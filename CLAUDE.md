@@ -99,7 +99,7 @@ golangci-lint keeps one issue per line, so a finding can hide behind another on 
 
 The `cpe` module reads go-cpe's `categorized_cpes` itself, with names from `models.CategorizedCpe` (`table.go`; `TestCpeTableName`):
 - `serve`, as the read-only role: the pairs, the CPEs of one exact pair, the titles and the CPEs of chosen titles, each filtered by the enabled feeds' `fetch_type` and matched with `=`, never `LIKE` (`rows.go`; `TestReadsMatchUpstream`);
-- `ingest`, after each insert: `id` and `fetch_type`, because upstream ignores `Commit`'s result (`load.go`; `TestLoadDetectsUncommittedInsert`).
+- `ingest`, after each insert: `id` and `fetch_type`, because upstream ignores `Commit`'s result, and the row count, which must equal the fetched count for `nvd` and `vuls` and be above zero for `jvn` (`load.go`; `TestLoadDetectsUncommittedInsert`, `TestLoadDetectsShortInsert`). An empty fetch fails before `InsertCpes`, which would delete the feed's rows (`TestFetchStepEmptyFails`, `TestLoadEmptyFetchKeepsRows`; `guard-empty-loads` D2, D3).
 
 It also relies on upstream's insert: one transaction per fetch type, the ignored `Commit` result, and one result per `FetchedCPE` in `ConvertToModels`. `TestFieldCoverage` fails when `CategorizedCpe` gains or loses a field.
 
