@@ -20,7 +20,7 @@ No spec delta (`skip_specs: true`), so each task's check is a command or the sca
 
 ## 4. Final checks
 
-- [ ] 4.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...`, `make check` and `openspec validate --all --strict`. Verify: all pass, `git status` is clean, and no report file was written inside the repository.
+- [x] 4.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...`, `make check` and `openspec validate --all --strict`. Verify: all pass, `git status` is clean, and no report file was written inside the repository.
 
 ## Workflow follow-up
 
