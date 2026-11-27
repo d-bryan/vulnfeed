@@ -214,3 +214,33 @@ Doc updates this change implies, for `sync-docs-harden-serve-http` (never edited
 - **ADR-008:** the mitigation recorded in Consequences.
 - **`02-REQUIREMENTS.md`:** FR-006's acceptance text (the 255 limit, the busy 503) and FR-002's (400, 408, 413 and 415).
 - **`09-VALIDATION-PLAN.md`:** TEST-005 and TEST-006 rows, noting the intended additive contract change.
+
+## Apply notes
+
+Recorded while applying on `master` `0a68020`, which already held `bound-serve-database-access` and `harden-ingest-runs`. No owner decision came up, and no ADR was touched.
+
+**Names chosen**
+- `serve.go`: `httpLimits` and the package variable `limits` (idle, write, header read, shutdown, header bytes) are the test hook for shortened timeouts. The constants `idleTimeout`, `writeTimeout` and `maxHeaderBytes` set its defaults, and `newHTTPServer(h)` reads it. `serve` is now `serve(ctx, signals <-chan os.Signal, ln, h, logger)`. A value on `signals` or the end of `ctx` starts the shutdown; a second value on `signals` forces it. `startServe` in the tests keeps its old shape (its cancel func sends one SIGTERM value) and `startServeSignals` exposes the channel.
+- `internal/config`: `allowedHostsKey`, `hostList`, `validateHostName`, and `rawList`, the string/list split that `releaseList` and `hostList` now share. A host entry is validated by a label regexp plus the 253-character cap, and an IP literal is rejected with its own message.
+- `internal/api/host.go`: `CheckHost(next, allowed, logger)` and `hostAllowed`. A refused `Host` is cut to 100 characters in the detail and the log line, because the client controls its length (up to the 64 KiB header limit).
+- `cpe` module: `searchSlots`, `searchWait`, `retryAfter`, the variable `slotWait` (test hook), `searchGate`, `errBusy`; `errNoEntries` and the free function `listEntries` (the cached read `ListEntries` calls, so a test can inject rows); `impossibleValue`; `rankCheckEvery` and the variable `similarity` (a seam so a test counts the titles a scan scores).
+
+**Tests changed beyond the plan**
+- Eight `httptest.NewRequest` sites in the `cmd/vulnfeed` integration tests used httptest's default `Host` (`example.com`), which the check now refuses with 421. The plan assumed those tests "call `127.0.0.1`". Each now targets `http://127.0.0.1/...`. Nothing was narrowed: the unit tests assert the 421 on both listen addresses.
+- `rankTitles` takes a context and returns an error, so the existing search tests go through a `rank(t, ...)` helper.
+
+**Interaction with `bound-serve-database-access` and `harden-ingest-runs`**
+- The search gate sits above the cpe module's narrow reads. Those go through `LazyDriver.Do` and the serve pgx pool, which is capped at 4 connections (`db.PoolConns`) and shared by every operation. A search holds its slot through all its reads, so searches hold at most 2 of the 4 connections, and the other 2 stay for every other operation. The two bounds do not need to be equal: the pool bounds connections, the gate bounds CPU (a search spends most of its time ranking, with no connection held).
+- A request context that ends while waiting for a slot returns through `api.ReadError`, which answers 499 at DEBUG. The same holds when `rankTitles` stops on a cancelled context: `Search` returns `ctx.Err()` and `ReadError` classifies it. The design's risk "a cancelled search logs at ERROR until CR-033 lands" is therefore gone: master already has CR-033. A gate wait that runs out is a 503 with `Retry-After: 1` and is not logged. No server-side deadline was added (`WriteTimeout` does not cancel handlers), so a deadline is never mistaken for a client leaving.
+- `srv.Close()` on an overrun or a second signal cancels request contexts, so the reads in flight stop and `ReadError` logs them as 499 at DEBUG. `closeDB` still runs after the connections are closed.
+- `newServePool` and `newServeHandler` are unchanged except that the returned handler is wrapped by `api.CheckHost`. The `listStamp` read through `Do` is untouched.
+
+**Not foreseen by the plan**
+- `TestServeShutdownOverrun` and `TestServeSecondSignal` both hold a request until its context ends, which shows that `srv.Close()` cancels the handler's context.
+- The `listCpes` NUL check also removes a cache-key collision: `pairKey` joins vendor and product with a NUL byte, so a vendor holding one could have shared a key with another pair.
+- `deploy/config.yaml` gets the `#server:` block before `#sources:`, so `TestComposeConfigFileOVALBlock` (which uncomments from `#sources:` on) is unaffected.
+
+**Contract and doc follow-ups**
+- Regenerated `api/`: `maxLength: 255` on the two `listCpes` parameters and the 400, 408, 413 and 415 responses of `getCvesBatch`, in both files. `info.version` stays `0.1.0` (O4 b). A second `spec` run leaves no diff. No 421 is declared.
+- The doc updates listed above are unchanged by what was built. One addition for `sync-docs-harden-serve-http`: the Host check applies to `/healthz` and `/readyz` too, so any probe must send an IP-literal or listed `Host` (compose has no such probe).
+- OVAL `{name}`/`arch` and CVE `cpe` NUL handling stay as the Open Questions say; not touched.
