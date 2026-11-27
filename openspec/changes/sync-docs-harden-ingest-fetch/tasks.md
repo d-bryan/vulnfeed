@@ -31,7 +31,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 2. `02`, `03`, `04` (design D6)
 
-- [ ] 2.1 `02-REQUIREMENTS.md`: the NFR-003 and NFR-006 additions. Verify:
+- [x] 2.1 `02-REQUIREMENTS.md`: the NFR-003 and NFR-006 additions. Verify:
   - each row keeps its column count;
   - the NFR-003 figures match `measurements.md`;
   - `git diff` touches only those two rows.
