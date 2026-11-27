@@ -155,7 +155,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 8. Amazon Linux 1 refused (design D9, O4 a)
 
-- [ ] 8.1 **Refuse `amazon: ["1"]`.** Spec: `service-config` "Amazon Linux 1 is refused".
+- [x] 8.1 **Refuse `amazon: ["1"]`.** Spec: `service-config` "Amazon Linux 1 is refused".
   - **Test first:** in `internal/config/oval_test.go`:
     - the file `sources.oval.amazon: ["2023", "1"]` and `VULNFEED_SOURCES_OVAL_AMAZON=1` each fail, naming `sources.oval.amazon` and plain HTTP;
     - `["2023", "2"]` loads;

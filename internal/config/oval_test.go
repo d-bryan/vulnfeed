@@ -255,3 +255,49 @@ func TestOVALStaleAfterInvalid(t *testing.T) {
 		})
 	}
 }
+
+// Spec service-config, "Amazon Linux 1 is refused" (harden-ingest-fetch
+// design D9, owner decision O4 a): scenarios "Amazon Linux 1 in the file",
+// "Amazon Linux 1 from the environment" and "Other Amazon releases".
+func TestOVALAmazonLinux1Refused(t *testing.T) {
+	check := func(t *testing.T, err error) {
+		t.Helper()
+		for _, w := range []string{"sources.oval.amazon", `"1"`, "plain HTTP"} {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("error = %v, want one naming %s", err, w)
+			}
+		}
+	}
+	t.Run("file", func(t *testing.T) {
+		clearOVALEnv(t)
+		_, err := Load(writeFile(t, "sources:\n  oval:\n    amazon: [\"2023\", \"1\"]\n"))
+		check(t, err)
+	})
+	t.Run("file, unquoted", func(t *testing.T) {
+		clearOVALEnv(t)
+		_, err := Load(writeFile(t, "sources:\n  oval:\n    amazon: [1]\n"))
+		check(t, err)
+	})
+	t.Run("environment", func(t *testing.T) {
+		clearOVALEnv(t)
+		t.Setenv("VULNFEED_SOURCES_OVAL_AMAZON", "1")
+		_, err := Load("")
+		check(t, err)
+	})
+	t.Run("other releases", func(t *testing.T) {
+		clearOVALEnv(t)
+		cfg, err := Load(writeFile(t, "sources:\n  oval:\n    amazon: [\"2023\", \"2\"]\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Sources.OVAL.Amazon; !reflect.DeepEqual(got, []string{"2023", "2"}) {
+			t.Errorf("sources.oval.amazon = %q, want [2023 2]", got)
+		}
+	})
+	t.Run("release 1 of another family", func(t *testing.T) {
+		clearOVALEnv(t)
+		if _, err := Load(writeFile(t, "sources:\n  oval:\n    redhat: [\"1\"]\n")); err != nil {
+			t.Errorf("redhat [1]: %v; the refusal is amazon's only", err)
+		}
+	})
+}

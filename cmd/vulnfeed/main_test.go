@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -95,6 +97,30 @@ func TestInvalidIngestSettingsExit2(t *testing.T) {
 				t.Errorf("stderr should name %s without credentials:\n%s", tc.name, stderr)
 			}
 		})
+	}
+}
+
+// Spec service-config, "Amazon Linux 1 is refused": scenario "Amazon Linux
+// 1 in the file" (harden-ingest-fetch design D9): exit 2, naming the
+// setting and the reason.
+func TestAmazonLinux1InFileExit2(t *testing.T) {
+	t.Setenv("VULNFEED_SOURCES_OVAL_AMAZON", "")
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("sources:\n  oval:\n    amazon: [\"2023\", \"1\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{"ingest", "serve"} {
+		args := []string{"--config", path, sub}
+		if sub == "ingest" {
+			args = append(args, "oval")
+		}
+		code, _, stderr := runCLI(t, args...)
+		if code != 2 {
+			t.Fatalf("%s: exit code = %d, want 2; stderr:\n%s", sub, code, stderr)
+		}
+		if !strings.Contains(stderr, "sources.oval.amazon") || !strings.Contains(stderr, "plain HTTP") {
+			t.Errorf("%s: stderr should name sources.oval.amazon and plain HTTP:\n%s", sub, stderr)
+		}
 	}
 }
 

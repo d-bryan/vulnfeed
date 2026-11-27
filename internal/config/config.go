@@ -96,20 +96,29 @@ type OVALSUSE struct {
 }
 
 // ovalReleaseLists lists every release list, under sources.oval., with its
-// default: the 06-ARCHITECTURE.md matrix (CON-005).
+// default: the 06-ARCHITECTURE.md matrix (CON-005). refused names releases
+// that may not be configured, each with the reason.
 var ovalReleaseLists = []struct {
-	key string
-	def []string
+	key     string
+	def     []string
+	refused map[string]string
 }{
-	{"debian", []string{"13", "12"}},
-	{"ubuntu", []string{"24.04", "22.04"}},
-	{"alpine", []string{"3.24", "3.23"}},
-	{"redhat", []string{"9", "8"}},
-	{"oracle", []string{"10", "9"}},
-	{"amazon", []string{"2023", "2"}},
-	{"fedora", []string{"45", "44"}},
-	{"suse.suse-enterprise-server", []string{"15", "12"}},
-	{"suse.opensuse-leap", []string{"16.0", "15.6"}},
+	{"debian", []string{"13", "12"}, nil},
+	{"ubuntu", []string{"24.04", "22.04"}, nil},
+	{"alpine", []string{"3.24", "3.23"}, nil},
+	{"redhat", []string{"9", "8"}, nil},
+	{"oracle", []string{"10", "9"}, nil},
+	// Amazon Linux 1: goval reads its mirror list, the mirrors it names,
+	// repomd.xml and updateinfo over plain HTTP, so an on-path attacker
+	// could choose the advisory data (spec service-config, "Amazon Linux 1
+	// is refused"; harden-ingest-fetch design D9, owner decision O4 a;
+	// goval-dictionary v0.15.3 fetcher/amazon/amazon.go).
+	{"amazon", []string{"2023", "2"}, map[string]string{
+		"1": "fetched over plain HTTP end to end (mirror list, mirrors, repomd and updateinfo)",
+	}},
+	{"fedora", []string{"45", "44"}, nil},
+	{"suse.suse-enterprise-server", []string{"15", "12"}, nil},
+	{"suse.opensuse-leap", []string{"16.0", "15.6"}, nil},
 }
 
 // MSRCSource holds the msrc source's settings (spec service-config, "MSRC
@@ -306,7 +315,7 @@ func Load(path string) (Config, error) {
 	}
 	for _, l := range ovalReleaseLists {
 		key := ovalKey(l.key)
-		list, err := releaseList(v.Get(key))
+		list, err := releaseList(v.Get(key), l.refused)
 		if err != nil {
 			return Config{}, fmt.Errorf("%s: %w", key, err)
 		}
@@ -428,7 +437,8 @@ func validateHostName(h string) error {
 // environment gives a comma-separated string, split as viper's own decode
 // hook would split it (stringToWeakSliceHookFunc, viper v1.21.0 viper.go).
 // A YAML float is rejected rather than formatted: 3.20 would become "3.2".
-func releaseList(raw any) ([]string, error) {
+// A release in refused fails with its reason, after the format check.
+func releaseList(raw any, refused map[string]string) ([]string, error) {
 	items, err := rawList(raw, "releases; want one such as [\"13\", \"12\"]", func(e any) (string, error) {
 		switch r := e.(type) {
 		case string:
@@ -453,6 +463,9 @@ func releaseList(raw any) ([]string, error) {
 	for _, r := range items {
 		if !releaseValue.MatchString(r) {
 			return nil, fmt.Errorf("%q is not a release; want a number or two dot-separated numbers, such as 12 or 24.04", r)
+		}
+		if why, ok := refused[r]; ok {
+			return nil, fmt.Errorf("%q is refused: %s", r, why)
 		}
 		if seen[r] {
 			return nil, fmt.Errorf("%q is listed twice", r)
