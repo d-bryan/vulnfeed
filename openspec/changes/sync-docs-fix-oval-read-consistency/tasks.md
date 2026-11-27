@@ -48,7 +48,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
   - `grep -n 'in two places' CLAUDE.md` finds nothing for `oval`, and `TestHTTPPathsMatchUpstream` is still in the checklist;
   - every test named exists;
   - `make hooks-test` passes.
-- [ ] 5.2 `openspec/config.yaml`: the `oval` sentence of the first invariant. Verify:
+- [x] 5.2 `openspec/config.yaml`: the `oval` sentence of the first invariant. Verify:
   - the file still parses (`python3 -c 'import yaml,sys; yaml.safe_load(sys.stdin)'` reading it on stdin, or `openspec validate sync-docs-fix-oval-read-consistency --strict`);
   - `git diff` touches only that sentence's lines.
 

@@ -34,10 +34,14 @@ context: |
     TestListsFollowCommittedInsertOfFailedLoad), and ingest's commit check after each
     insert, since upstream ignores Commit's result (load.go;
     TestLoadDetectsUncommittedInsert). The oval module linknames goval's newDB
-    (TestNewDBName) and reads goval's tables itself in two places, as the read-only role,
+    (TestNewDBName) and reads goval's tables itself in three places, as the read-only role,
     named from its models (table.go): Debian advisories, since goval's dsa != "" fails on
     PostgreSQL (debian_advisories.go; TestDebianAdvisoriesMatchUpstream), and the paged
-    package reads (pages.go; TestPackagePagesMatchUpstream). Its ported Fedora fetcher and
+    package reads and the CVE lookup, each in one read-only REPEATABLE READ snapshot
+    (pages.go; TestPackagePagesMatchUpstream, TestCveLookupMatchesUpstream). As the ingest
+    role it writes them in one place: each load deletes the components rows whose
+    resolution is gone, which goval's InsertOval leaves behind (load.go; TestReloadOrphans,
+    TestReloadKeepsReachableComponents). Its ported Fedora fetcher and
     Ubuntu converter are held to upstream by TestFedoraPortMatchesUpstream and
     TestUbuntuPortMatchesUpstream. The msrc module imports only
     windows-vuln-feed's model packages: no driver, no linkname. Its own tables are
