@@ -19,7 +19,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
 
 ## 3. `09-VALIDATION-PLAN.md` (design D4)
 
-- [ ] 3.1 The header: the "database back" clause and the `strengthen-test-suite` sentence. Verify:
+- [x] 3.1 The header: the "database back" clause and the `strengthen-test-suite` sentence. Verify:
   - every test name written exists on `master`;
   - the hook count, 175, matches `make hooks-test`;
   - `git diff` shows only added text on line 3.
