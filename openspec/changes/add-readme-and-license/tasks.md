@@ -18,7 +18,7 @@ Commit messages start with `add-readme-and-license:`. Before any compose run, ch
 
 ## 4. Final checks
 
-- [ ] 4.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...`, `make check` (`spec` leaves `api/` with no diff), `make e2e` and `openspec validate --all --strict`. Verify: all pass, and `git status` is clean.
+- [x] 4.1 Run `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...`, `make check` (`spec` leaves `api/` with no diff), `make e2e` and `openspec validate --all --strict`. Verify: all pass, and `git status` is clean.
 
 ## Workflow follow-up
 
