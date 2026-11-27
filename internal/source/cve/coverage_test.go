@@ -45,16 +45,19 @@ func leafPaths(t reflect.Type) []reflect.StructField {
 		}
 		for i := range t.NumField() {
 			f := t.Field(i)
-			if !f.IsExported() {
+			ft := f.Type
+			for ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice {
+				ft = ft.Elem()
+			}
+			// An embedded struct of an unexported type still promotes its
+			// exported fields, so it is walked; other unexported fields
+			// are skipped (CR-056).
+			if !f.IsExported() && (!f.Anonymous || ft.Kind() != reflect.Struct) {
 				continue
 			}
 			path := f.Name
 			if prefix != "" {
 				path = prefix + "." + f.Name
-			}
-			ft := f.Type
-			for ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice {
-				ft = ft.Elem()
 			}
 			if ft.Kind() == reflect.Struct && ft != timeType {
 				walk(ft, path)
@@ -175,9 +178,13 @@ func TestLeafPaths(t *testing.T) {
 		A string
 		b string //nolint:unused // proves unexported fields are skipped
 	}
+	// hidden is embedded under an unexported type name: its exported field
+	// is promoted and must be listed (CR-056).
+	type hidden struct{ B string }
 	type outer struct {
 		ID       int64
 		Embedded           // embedded, as upstream embeds Cvss3 or CpeBase
+		hidden             // embedded, of an unexported type
 		Items    []inner   // slice of struct
 		Ptr      *inner    // pointer to struct
 		At       time.Time // leaf
@@ -187,7 +194,7 @@ func TestLeafPaths(t *testing.T) {
 	for _, f := range leafPaths(reflect.TypeFor[outer]()) {
 		got = append(got, f.Name)
 	}
-	want := []string{"ID", "Embedded.A", "Items.A", "Ptr.A", "At", "When"}
+	want := []string{"ID", "Embedded.A", "hidden.B", "Items.A", "Ptr.A", "At", "When"}
 	if !slices.Equal(got, want) {
 		t.Errorf("leafPaths = %v, want %v", got, want)
 	}

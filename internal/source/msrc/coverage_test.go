@@ -22,16 +22,19 @@ func leafPaths(t reflect.Type) []string {
 		}
 		for i := range t.NumField() {
 			f := t.Field(i)
-			if !f.IsExported() {
+			ft := f.Type
+			for ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice {
+				ft = ft.Elem()
+			}
+			// An embedded struct of an unexported type still promotes its
+			// exported fields, so it is walked; other unexported fields
+			// are skipped (CR-056).
+			if !f.IsExported() && (!f.Anonymous || ft.Kind() != reflect.Struct) {
 				continue
 			}
 			path := f.Name
 			if prefix != "" {
 				path = prefix + "." + f.Name
-			}
-			ft := f.Type
-			for ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice {
-				ft = ft.Elem()
 			}
 			if ft.Kind() == reflect.Struct {
 				walk(ft, path)
@@ -124,5 +127,25 @@ func TestMsrcFieldCoverage(t *testing.T) {
 		if !nonZeroAt(reflect.ValueOf(fixtureVulnerability), strings.Split(p, ".")) {
 			t.Errorf("the golden fixture leaves mapped field %s zero", p)
 		}
+	}
+}
+
+// The walker: an embedded struct of an unexported type is walked, since it
+// promotes its exported fields; other unexported fields are skipped
+// (CR-056).
+func TestLeafPaths(t *testing.T) {
+	type hidden struct{ B string }
+	type inner struct {
+		A string
+		c string //nolint:unused // proves unexported fields are skipped
+	}
+	type outer struct {
+		ID int64
+		hidden
+		Items []inner
+		Ptr   *inner
+	}
+	if got, want := leafPaths(reflect.TypeFor[outer]()), []string{"ID", "hidden.B", "Items.A", "Ptr.A"}; !slices.Equal(got, want) {
+		t.Errorf("leafPaths = %v, want %v", got, want)
 	}
 }
