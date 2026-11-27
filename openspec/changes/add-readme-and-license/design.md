@@ -55,9 +55,9 @@ The repository-level `LICENSE` covers every file; Apache-2.0's appendix suggests
 
 ### D5. README content and how it is checked
 
-Sections, in order: one-paragraph summary; features (four sources, one API, OpenAPI 3.0.3 and 3.1 output, read-only `serve`, skip-and-flag ingest); architecture (a Mermaid diagram, which GitHub renders, of `ingest` → PostgreSQL schemas → `serve` → clients, with the OpenAPI file feeding the SDK repository); quick start; API examples; security posture; development (`make` targets from the Makefile's `help`); design and process; licence and third-party notices.
+Sections, in order: one-paragraph summary; features (four sources, one API, OpenAPI 3.0.3 and 3.1 output, read-only `serve`, skip-and-flag ingest); architecture (a Mermaid diagram, which GitHub renders, of `ingest` → PostgreSQL schemas → `serve` → clients, with the OpenAPI file feeding the SDK repository); quick start; API examples; security posture; development (`make` targets from the Makefile's `help`); design (D6); licence and third-party notices.
 
-The quick start follows `deploy/README.md` and links to it for everything beyond the first run. Each command is run as written during apply, on the compose project `vulnfeed-e2e` with its own env file (`-p vulnfeed-e2e`), never on `vulnfeed-local`, whose volume may hold the owner's data, and torn down with `down -v` afterwards. Ports 5432 and 8080 are checked free first (CLAUDE.md, "Local environment"). The `curl` examples send `Host: localhost` implicitly by using `127.0.0.1`/`localhost`, which the Host check accepts (`harden-serve-http`).
+The quick start follows `deploy/README.md` and links to it for everything beyond the first run. Each command is run as written during apply, then torn down with `down -v`. That is safe on the default project `vulnfeed-local` only when no `vulnfeed-local` volume exists yet; if one does, it may hold the owner's data, and the same commands run with `-p vulnfeed-e2e` instead (tasks 3.2). Ports 5432 and 8080 are checked free first (CLAUDE.md, "Local environment"). The `curl` examples send `Host: localhost` implicitly by using `127.0.0.1`/`localhost`, which the Host check accepts (`harden-serve-http`).
 
 The API examples use only operation paths from `api/openapi.yaml`, picked at apply time from the generated file, not from memory.
 
@@ -83,8 +83,10 @@ None. New files and two `COPY` lines; rollback is a revert.
 
 ## Owner decisions
 
-- D1, the project licence: pending.
-- D6, the README's process section: pending.
+Taken 2026-11-27:
+
+- D1, the project licence: **A, Apache-2.0**. `LICENSE` is the unmodified text; the copyright line ("Copyright 2026 Dylan Bryan") goes in the README's "Licence" section; no NOTICE file.
+- D6, the README's process section: **A, design only**. The section links `docs/architecture/` and `openspec/`, with no workflow narrative and no mention of `CLAUDE.md` or `.claude/`.
 
 No ADR is touched: ADR-008 (loopback default) is only cited. Checked against every accepted ADR (001 to 008 per their Status lines); none constrains documentation or licensing.
 

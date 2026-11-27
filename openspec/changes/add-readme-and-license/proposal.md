@@ -6,7 +6,7 @@ The repository is about to go public as a portfolio project, but its root has ne
 
 ## What Changes
 
-- **`LICENSE` at the repository root.** The project's own licence. The licence itself is an owner decision, raised in design. The licences of the four upstreams stay where they are, in `third_party/` (CON-004).
+- **`LICENSE` at the repository root.** The project's own licence, Apache-2.0 (owner decision, design D1). The licences of the four upstreams stay where they are, in `third_party/` (CON-004).
 - **Both images carry the project licence** at `/usr/share/doc/vulnfeed/LICENSE`, beside the upstream licences under `/usr/share/doc/vulnfeed/third_party/`. This is new behaviour (a delta to `local-deployment`).
 - **`deploy/e2e.sh` checks the licence files in both images**: the project `LICENSE` and the four upstream `LICENSE` files, each compared with the repository's copy. Today no check covers the upstream half (scenario "Licence texts in both images"); the check reads files from a created container, so it works on the distroless `serve` image, which has no shell.
 - **`README.md` at the repository root**, written for someone who has never seen the project:
@@ -15,7 +15,7 @@ The repository is about to go public as a portfolio project, but its root has ne
   - a quick start with `podman compose` (or `docker compose`) from `deploy/`, the first ingest and a few `curl` calls, each command checked against the current compose file and API;
   - the security posture in brief: loopback by default, no authentication (OOS-002, ADR-008), hardened containers;
   - how to build and test (`make` targets);
-  - where the design lives (`docs/architecture/`, the ADRs, `openspec/`) and how the project was built (spec-driven, with OpenSpec);
+  - where the design lives (`docs/architecture/`, the ADRs, `openspec/`);
   - licence and third-party notices.
 - The README links to `deploy/README.md` for deployment detail instead of repeating it.
 
