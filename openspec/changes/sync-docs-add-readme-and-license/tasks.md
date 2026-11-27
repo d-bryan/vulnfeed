@@ -13,7 +13,7 @@ Doc edits only (design D3). Commit messages start with `sync-docs-add-readme-and
 
 ## 3. 08-IMPLEMENTATION-ROADMAP.md
 
-- [ ] 3.1 Items 8.1 and 8.2 (phase 4 row and bullet) and 8.3 (the dated note, before the closing estimates paragraph). Verify: the row and bullet name `add-secret-scan`, and the note lists every withdrawn item from design D3.
+- [x] 3.1 Items 8.1 and 8.2 (phase 4 row and bullet) and 8.3 (the dated note, before the closing estimates paragraph). Verify: the row and bullet name `add-secret-scan`, and the note lists every withdrawn item from design D3.
 
 ## 4. CLAUDE.md
 

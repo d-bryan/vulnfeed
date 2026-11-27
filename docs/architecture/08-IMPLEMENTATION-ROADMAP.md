@@ -8,7 +8,7 @@ Five sequential phases, each gated (diagram: `diagrams/roadmap.mmd`). Phase 0 re
 | 1. CVE module end to end | Ingest framework: per-source lock, skip-and-flag (ADR-006), status table and `/v1/sources` (delivered first, by `add-ingest-framework`); ingest for seven feeds (JVN off); mappers with golden tests; FR-001 to FR-005; pagination cache; CVE rows in `/v1/sources` | Phase 0 | Full ingest time and disk measured (NFR-003); cursor-walk test passes | Memory for the cached sorted set (ADR-005) | Switch hot endpoints to keyset SQL |
 | 2. CPE and OVAL modules | CPE ingest and FR-006; goval glue ported per distro (18 releases across 9 distro streams); FR-007, FR-008; spike S3 | Phase 1 | Every configured release loads or shows `unavailable`; missing-URL test passes | Copied glue drifts from upstream; SUSE or Fedora don't load | Drop the failing release from config; record it in OOS |
 | 3. MSRC module | Own tables and loader for vulnerability and supersedence JSON at the commit `sources.msrc.ref` resolves to; FR-009 | Phase 0 | MSRC endpoints in the spec; golden tests pass | windows-vuln-feed format change | Set `sources.msrc.ref` to the previous data commit |
-| 4. Hardening and v0.1.0 | The SDK-build change (the TEST-007 job); final pre-push step: `harden-e2e-checks`, then `review-security-pass`, then the first push, which brings the first CI run of TEST-005, TEST-006, TEST-007 and TEST-020; `/readyz` schema-version check; README; bundled LICENSE and NOTICE (done, `harden-deployment-config`, 2026-11-27); SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
+| 4. Hardening and v0.1.0 | The SDK-build change (the TEST-007 job); final pre-push step: `add-secret-scan`, then the first push, which brings the first CI run of TEST-005, TEST-006, TEST-007 and TEST-020; `/readyz` schema-version check; README (done, `add-readme-and-license`, 2026-11-27); bundled LICENSE and NOTICE (done, `harden-deployment-config`, 2026-11-27; the project's own LICENSE, `add-readme-and-license`, 2026-11-27); SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
 
 Phase 0 gate status (2026-11-24): S1 passed, S2 passed, and S4 is resolved (the property holds; the mechanism is chosen, and TEST-004 passes once the skeleton implements it). No fallback was needed. What remains for the gate is the skeleton itself, with both spec files generated in CI.
 
@@ -17,7 +17,7 @@ Update 2026-11-25: `add-service-foundation` delivered the skeleton without a dat
 Update 2026-11-25, later:
 - `add-local-deployment` delivered compose with Postgres, which closes that gate item (TEST-018 passes). The first CI run on `master` (TEST-005) is the one item left; it runs after the owner's first push.
 - `add-ingest-framework` delivered the ingest framework ahead of the CVE module: skip-and-flag (ADR-006) moved from phase 2 to phase 1, together with the status table, `/v1/sources` and the per-source lock. Stale detection by age shipped with it, so it left phase 4.
-- Phase 4 ends with a final pre-push step: `harden-e2e-checks`, then `review-security-pass`, then the first push.
+- Phase 4 ends with a final pre-push step: `add-secret-scan`, then the first push. (Until 2026-11-27 the step was `harden-e2e-checks`, then `review-security-pass`; the owner withdrew both. See the update for `add-readme-and-license`.)
 
 Update 2026-11-25, `add-cve-module`:
 - Phase 1 has the CVE module without its paged endpoints:
@@ -217,6 +217,18 @@ Update 2026-11-27, `strengthen-test-suite`:
 - **No new test exposed a defect**, so nothing was handed to another change.
 - **All eleven review changes are done.** What remains of phase 4 is the final pre-push step, `harden-e2e-checks` then `review-security-pass`, and the row's other items (the SDK-build change, the `/readyz` schema-version check, the README, the SDK repo switch, weekly bump PRs).
 - **No OpenAPI change.** `make e2e` was not run; no task needed it.
+- **No gate moves.**
+
+Update 2026-11-27, `add-readme-and-license`:
+- **The README and the project's licence are done** (the phase 4 row's "README"; CON-004; NFR-004):
+  - the root `LICENSE` is the Apache License 2.0, unmodified from apache.org (owner decision D1), and both images carry it at `/usr/share/doc/vulnfeed/LICENSE` (new `local-deployment` requirement "Images carry the project licence");
+  - `deploy/e2e.sh` reads the project and upstream licences out of a created container of each image and compares them with the repository's copies; it holds 41 checks, 40 without a non-loopback address (TEST-017);
+  - the root `README.md` gives an overview, an architecture diagram, a quick start, the API table, the security posture, the `make` targets and links to this design, with no account of how it was built (owner decision D6). Every quick-start command ran as written.
+- **The pre-push step changed.** The owner withdrew `harden-e2e-checks` and `review-security-pass` on 2026-11-27 (commit `38af918`), before either was planned past its proposal. The step is now `add-secret-scan` (planned, not applied: gitleaks v8.30.1, a full-history scan with each finding triaged, `make secret-scan` run by `make check`), then the first push. The earlier updates above that name the two changes keep their wording, as a record of the plan on their dates.
+- **Unassigned since the withdrawal:**
+  - from `harden-e2e-checks`: e2e checks for an existing volume, a missing password, the image user and a publish address changed on purpose; the vacuous checks (review CR-019); the OVAL package name passed to `bash -c` as an argument (CR-041); the image's own entry point and the default settings file (CR-052); the container settings asserted on running containers;
+  - from `review-security-pass`: confirming that every finding of the 2026-11-26 review is fixed, recorded or deferred; a `/security-review` pass; `govulncheck`; a pin audit; the "no authentication" warning under compose and the `service-cli` usage-error wording; and re-checking the accepted risks, which stay accepted with no review assigned (the GHCR filter driver and promisor remote, a host git too old for the git environment, Amazon Linux 2's plain-HTTP and uncapped catalog, the uncapped HTTPS vendor feeds, trickle feeds).
+- **No OpenAPI change.**
 - **No gate moves.**
 
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
