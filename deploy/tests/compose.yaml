@@ -1,0 +1,25 @@
+# The vulnfeed-test project: deploy/compose.yaml with its own project name,
+# image tags and loopback port, for full real ingests (deploy/tests/README.md).
+# Used only on top of the deployment file, never alone:
+#
+#   podman compose -p vulnfeed-test -f deploy/compose.yaml \
+#     -f deploy/tests/compose.yaml --env-file <test env file> ...
+#
+# deploy/tests/full-ingest.sh does this, with throwaway passwords. Every
+# service setting, the container hardening included, comes from
+# deploy/compose.yaml; only what keeps this project apart from vulnfeed-local
+# and vulnfeed-e2e is set here. Its volume is vulnfeed-test_pgdata.
+name: vulnfeed-test
+
+services:
+  vulnfeed:
+    # Its own tag, so the e2e and vulnfeed-local images are never reused or
+    # overwritten.
+    image: localhost/vulnfeed:test
+    # Replaces the deployment's port list: loopback only, never 8080 by
+    # default.
+    ports: !override
+      - "127.0.0.1:${VULNFEED_TEST_PORT:-18080}:8080"
+
+  ingest:
+    image: localhost/vulnfeed-ingest:test

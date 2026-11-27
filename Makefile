@@ -13,7 +13,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec check image e2e hooks-test
+.PHONY: build test test-integration lint spec check image e2e full-ingest hooks-test
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -47,3 +47,8 @@ image: ## image: build the serve and ingest images the compose file uses
 
 e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TEST-018)
 	deploy/e2e.sh
+
+# SOURCES: the sources to ingest in order, default "cve cpe"; for flags, run
+# deploy/tests/full-ingest.sh directly.
+full-ingest: ## full-ingest: full real ingests on the vulnfeed-test project, then down -v (deploy/tests/README.md)
+	deploy/tests/full-ingest.sh $(SOURCES)

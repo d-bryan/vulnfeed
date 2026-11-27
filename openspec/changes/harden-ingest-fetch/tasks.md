@@ -99,6 +99,15 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
   - Record in `measurements.md` the feeds run, and that no item failed with `insecure file path`.
   - **An insecure-path failure stops apply for the owner** (design Risks).
   - **Verify:** both runs exit 0 with every enabled item `ok` in `/v1/sources`.
+  - **Route changed by the owner (2026-11-27):** the run uses the `vulnfeed-test` project of task 4.3 instead of `vulnfeed-local`, whose volume and `:local` images other worktrees share.
+
+- [x] 4.3 **A reusable compose project for full real ingests** (owner-approved scope addition, 2026-11-27; done before 4.2).
+  - `deploy/tests/compose.yaml`: an override of `deploy/compose.yaml` (the deployment's settings and hardening stay), with the project name `vulnfeed-test`, its own image tags `localhost/vulnfeed:test` and `localhost/vulnfeed-ingest:test`, and the API on `127.0.0.1:${VULNFEED_TEST_PORT:-18080}` only (`ports: !override`); its volume is `vulnfeed-test_pgdata`.
+  - `deploy/tests/full-ingest.sh`: builds the test images, starts the stack with throwaway `test-only-` passwords, runs the ingests it is given (default `cve`, then `cpe`), samples each ingest container's memory and `/tmp`, prints each item's outcome, the schema sizes and `/v1/sources`, and removes the project, its volume and its images unless `--keep` (`--down` removes a kept stack). It refuses a busy port, port 8080 and an existing `vulnfeed-test` project, and names no other project.
+  - `deploy/tests/README.md` (purpose, use, a full run's time, memory and disk, and that it reaches the network); `make full-ingest`; `deploy/tests/.env` git-ignored.
+  - Hooks: `bash-guard.sh` accepts `vulnfeed-test` as this repository's project, stricter than before about look-alike names; `port-check.sh` checks 18080 (or `VULNFEED_TEST_PORT`) for it; `pin-check.sh` also checks compose files in `deploy/` subdirectories. New cases in `.claude/hooks/test/run.sh`.
+  - CLAUDE.md: the repo map's `deploy/` row, the command list and "Local environment" name `vulnfeed-test`.
+  - **Verify:** `make hooks-test` passes; `podman compose ... config` shows one published port, `127.0.0.1:18080`; a short run (`"cve --feed paloalto"`) and the full run of 4.2 pass and leave nothing behind.
 
 ## 5. Git environment (design D5)
 

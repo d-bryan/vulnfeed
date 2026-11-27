@@ -5,3 +5,4 @@ CLAUDE.local.md
 bin/
 deploy/.env
 deploy/.e2e-config.yaml
+deploy/tests/.env

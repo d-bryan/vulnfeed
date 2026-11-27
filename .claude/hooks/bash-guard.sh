@@ -5,7 +5,8 @@
 # - touching the earlier vulnerability-feed project (compose project
 #   `vulnfeed`, volumes vulnfeed_pgdata and vulnfeed_vfwork);
 # - pruning volumes, containers or the system, and stopping or removing
-#   containers or compose projects that are not vulnfeed-local / vulnfeed-e2e;
+#   containers or compose projects that are not vulnfeed-local, vulnfeed-e2e
+#   or vulnfeed-test;
 # - removing the locked hardening-proposals worktree or deleting its branch
 #   (unlocking is allowed, with a reminder to re-lock);
 # - shell writes to the paths protected-paths.sh guards for Write and Edit.
@@ -25,23 +26,23 @@ E='([[:space:]]|$|[;&|)])'
 # The earlier project's data.
 re="vulnfeed_(pgdata|vfwork)"
 if [[ $cmd =~ $re ]]; then
-	block "This command names ${BASH_REMATCH[0]}, a volume of the earlier vulnerability-feed project. This repository never touches it; it uses the compose projects vulnfeed-local and vulnfeed-e2e."
+	block "This command names ${BASH_REMATCH[0]}, a volume of the earlier vulnerability-feed project. This repository never touches it; it uses the compose projects vulnfeed-local, vulnfeed-e2e and vulnfeed-test."
 fi
 re="((-p|--project-name)($S|=)|compose_project_name=)vulnfeed$E"
 if [[ $cmd =~ $re ]]; then
-	block "Compose project 'vulnfeed' belongs to the earlier vulnerability-feed project. Use -p vulnfeed-local (deploy/compose.yaml's default) or vulnfeed-e2e."
+	block "Compose project 'vulnfeed' belongs to the earlier vulnerability-feed project. Use -p vulnfeed-local (deploy/compose.yaml's default), vulnfeed-e2e or vulnfeed-test."
 fi
 
 # Pruning and other projects' containers.
 re="(podman|docker)$S(volume$S(rm|prune)|system${S}prune|container${S}prune|image${S}prune)"
 if [[ $cmd =~ $re ]]; then
-	block "'${BASH_REMATCH[0]}' can delete other projects' data. Remove this project's resources with \`podman compose -p vulnfeed-e2e -f deploy/compose.yaml down -v\` (or vulnfeed-local) instead."
+	block "'${BASH_REMATCH[0]}' can delete other projects' data. Remove this project's resources with \`podman compose -p vulnfeed-e2e -f deploy/compose.yaml down -v\` (or vulnfeed-local, or deploy/tests/full-ingest.sh --down for vulnfeed-test) instead."
 fi
-ours="(-f${S}deploy/compose\.yaml|(-p|--project-name)($S|=)vulnfeed-(local|e2e)|vulnfeed-(local|e2e)-)"
+ours="(-f${S}deploy/compose\.yaml|(-p|--project-name)($S|=)vulnfeed-(local|e2e|test)$E|vulnfeed-(local|e2e|test)-)"
 re="(podman|docker)$S(container$S)?(stop|kill|rm)$E"
 re_down="compose([[:space:]][^;&|]*)?${S}down$E"
 if [[ $cmd =~ $re || $cmd =~ $re_down ]] && ! [[ $cmd =~ $ours ]]; then
-	block "Stopping or removing containers is limited to this repository's compose projects (vulnfeed-local, vulnfeed-e2e); never other projects' containers. Name the project with -p or -f deploy/compose.yaml."
+	block "Stopping or removing containers is limited to this repository's compose projects (vulnfeed-local, vulnfeed-e2e, vulnfeed-test); never other projects' containers. Name the project with -p or -f deploy/compose.yaml."
 fi
 
 # The locked hardening-proposals worktree.

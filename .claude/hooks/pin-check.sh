@@ -20,7 +20,7 @@ base=$(lower "$(basename "$file")")
 kind=""
 case "$base" in dockerfile*) kind=dockerfile ;; esac
 case "$rel" in
-deploy/compose*.yaml | deploy/compose*.yml) kind=compose ;;
+deploy/compose*.yaml | deploy/compose*.yml | deploy/*/compose*.yaml | deploy/*/compose*.yml) kind=compose ;;
 .github/workflows/*.yaml | .github/workflows/*.yml) kind=workflow ;;
 esac
 [ -n "$kind" ] || exit 0

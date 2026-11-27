@@ -85,6 +85,12 @@ bg "local project down by file" 0 - "podman compose -f deploy/compose.yaml down"
 bg "local project up" 0 - "podman compose -p vulnfeed-local up -d"
 bg "stop own e2e container" 0 - "podman stop vulnfeed-e2e-postgres-1"
 bg "list containers" 0 - "podman ps --filter label=com.docker.compose.project=vulnfeed-e2e"
+bg "test project down" 0 - "podman compose -p vulnfeed-test -f deploy/compose.yaml -f deploy/tests/compose.yaml down -v"
+bg "test project down by name only" 0 - "podman compose -p vulnfeed-test down -v"
+bg "stop own test container" 0 - "podman stop vulnfeed-test-ingest-run-1"
+bg "stop a look-alike container" 2 "other projects" "podman stop vulnfeed-testing-1"
+bg "look-alike project down" 2 "other projects" "podman compose -p vulnfeed-tester down"
+bg "test project volume rm" 2 "other projects' data" "podman volume rm vulnfeed-test_pgdata"
 bg "remove locked worktree" 2 "hardening-proposals" "git worktree remove -f -f .claude/worktrees/hardening-proposals"
 bg "delete locked branch" 2 "hardening-proposals" "git branch -D hardening-proposals"
 bg "unlock locked worktree" 0 "git worktree lock" "git worktree unlock .claude/worktrees/hardening-proposals"
@@ -109,6 +115,7 @@ free=$((40000 + RANDOM % 10000))
 pc "not compose" 0 - "VULNFEED_PUBLISH_PORT=$free make e2e"
 pc "compose down" 0 - "podman compose -p vulnfeed-local down"
 pc "compose up, free port" 0 - "VULNFEED_PUBLISH_PORT=$free podman compose -f deploy/compose.yaml up -d"
+pc "test project up, free port" 0 - "VULNFEED_TEST_PORT=$free podman compose -p vulnfeed-test -f deploy/compose.yaml -f deploy/tests/compose.yaml up -d"
 if command -v lsof >/dev/null && command -v python3 >/dev/null; then
 	busy=$((50000 + RANDOM % 10000))
 	python3 -c 'import socket,sys,time
@@ -121,6 +128,9 @@ s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(20)' "$busy" &
 	done
 	pc "compose up, busy port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy podman compose -f deploy/compose.yaml up --build -d"
 	pc "docker compose up, busy port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy docker compose -p vulnfeed-local up"
+	pc "test project up, busy test port" 2 "in use" "VULNFEED_TEST_PORT=$busy podman compose -p vulnfeed-test -f deploy/compose.yaml -f deploy/tests/compose.yaml up -d"
+	pc "test project by file, busy test port" 2 "in use" "VULNFEED_TEST_PORT=$busy podman compose -f deploy/compose.yaml -f deploy/tests/compose.yaml up -d"
+	pc "test project checks its own port, not the deployment's" 0 - "VULNFEED_PUBLISH_PORT=$busy VULNFEED_TEST_PORT=$free podman compose -p vulnfeed-test -f deploy/compose.yaml -f deploy/tests/compose.yaml up -d"
 
 	# The same project running is an exception only for the port it
 	# publishes itself. A fake podman reports a running vulnfeed-local
@@ -153,6 +163,7 @@ pin() { expect "pin-check: $1" pin-check.sh "$2" "$3" "$(file_in PostToolUse Edi
 sha=$(printf '%064d' 0)
 pin "repo Dockerfile" 0 - "$repo/Dockerfile"
 pin "repo compose file" 0 - "$repo/deploy/compose.yaml"
+pin "repo test compose file" 0 - "$repo/deploy/tests/compose.yaml"
 pin "repo CI workflow" 0 - "$repo/.github/workflows/ci.yml"
 mkdir -p "$dev/deploy" "$dev/.github/workflows"
 printf 'FROM golang:1.27 AS build\nFROM scratch\n' >"$dev/Dockerfile"
@@ -163,6 +174,9 @@ printf 'services:\n  db:\n    image: postgres:18\n  app:\n    image: localhost/v
 pin "unpinned compose image" 2 "postgres:18" "$dev/deploy/compose.yaml"
 printf 'services:\n  db:\n    image: "postgres:18@sha256:%s"\n  app:\n    image: localhost/vulnfeed:local\n' "$sha" >"$dev/deploy/compose.yaml"
 pin "pinned compose image" 0 - "$dev/deploy/compose.yaml"
+mkdir -p "$dev/deploy/tests"
+printf 'services:\n  db:\n    image: postgres:18\n' >"$dev/deploy/tests/compose.yaml"
+pin "unpinned image in a deploy subdirectory" 2 "postgres:18" "$dev/deploy/tests/compose.yaml"
 printf 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n' >"$dev/.github/workflows/ci.yml"
 pin "action by tag" 2 "40-hex" "$dev/.github/workflows/ci.yml"
 printf 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@%s # v7\n      - uses: ./local-action\n' "$(printf '%040d' 0)" >"$dev/.github/workflows/ci.yml"
