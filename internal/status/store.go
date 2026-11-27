@@ -67,12 +67,19 @@ func RecordFailure(ctx context.Context, d DB, k Key, at time.Time, errText strin
 }
 
 // List returns every stored record. Nothing here deletes a record (spec
-// source-status, "Status history is never erased").
+// source-status, "Status history is never erased"). Before the first ingest
+// neither the table nor its schema exists, and the read answers no records:
+// PostgreSQL reports both as SQLSTATE 42P01, the "never loaded" signal every
+// source module reads (spec source-status, "Sources before the first
+// ingest"; fix-api-data-edge-cases D3).
 func List(ctx context.Context, d DB) ([]Record, error) {
 	rows, err := d.Query(ctx, `SELECT source, feed, release, last_attempt_at,
 		last_success_at, coalesce(last_error, ''), upstream_version
 		FROM `+db.StatusTable+` ORDER BY source, feed, release`)
 	if err != nil {
+		if db.IsUndefinedTable(err) {
+			return nil, nil
+		}
 		return nil, fmt.Errorf("read status records: %w", err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Record, error) {

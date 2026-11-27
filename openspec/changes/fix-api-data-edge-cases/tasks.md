@@ -42,7 +42,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 4. `/v1/sources` before the first ingest, and its logging (spec `source-status`; design D3)
 
-- [ ] 4.1 Treat a missing status table as no records.
+- [x] 4.1 Treat a missing status table as no records.
   - **Test first** (`internal/status/store_integration_test.go`): on a `dbtest.Start` database where `db.Prepare` has not run, so neither `meta` nor the table exists, `status.List` as the serve role returns no records and no error. This proves the SQLSTATE is 42P01 on PostgreSQL 18.
   - **Code:** `List` (`store.go:73-89`) returns `nil, nil` when `db.IsUndefinedTable(err)`.
   - **Verify:** the new test passes, and `TestListRows` still passes.

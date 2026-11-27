@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/d-bryan/vulnfeed/internal/db"
@@ -178,5 +179,41 @@ func TestRecordFailureKeepsVersion(t *testing.T) {
 		if got := version(tc.key); got != tc.version {
 			t.Errorf("%s after a failure: version = %q, want %s kept", tc.key, got, tc.version)
 		}
+	}
+}
+
+// Spec source-status, "Sources before the first ingest": on a database where
+// no ingest has run, so neither the meta schema nor the status table exists,
+// List answers no records and no error. This proves that PostgreSQL gives
+// SQLSTATE 42P01 for the missing schema too (fix-api-data-edge-cases D3).
+func TestListBeforeFirstIngest(t *testing.T) {
+	pg := dbtest.Start(t)
+	ctx := context.Background()
+	serve, err := pgxpool.New(ctx, pg.ServeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(serve.Close)
+
+	recs, err := status.List(ctx, serve)
+	if err != nil || len(recs) != 0 {
+		t.Fatalf("List before Prepare = %v, %v; want no records, no error", recs, err)
+	}
+
+	// The schema exists but the table does not: the same answer.
+	conn, err := pgx.Connect(ctx, pg.SuperuserDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	if _, err := conn.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS meta`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, `GRANT USAGE ON SCHEMA meta TO `+dbtest.ServeRole); err != nil {
+		t.Fatal(err)
+	}
+	recs, err = status.List(ctx, serve)
+	if err != nil || len(recs) != 0 {
+		t.Fatalf("List with the schema but no table = %v, %v; want no records, no error", recs, err)
 	}
 }
