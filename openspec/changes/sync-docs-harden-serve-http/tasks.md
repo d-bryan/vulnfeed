@@ -8,7 +8,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
   - every name written (`CheckHost`, `host.go`, `hostList`, `searchSlots`, `errNoEntries`, `limits`) exists on `master` (`grep -rn` over `cmd` and `internal`);
   - each row keeps its column count;
   - `git diff` touches only those four rows.
-- [ ] 1.2 Trust boundary 2, the Security bullet and the Observability list (design D2). Verify:
+- [x] 1.2 Trust boundary 2, the Security bullet and the Observability list (design D2). Verify:
   - the log strings written (`refused a request for an unlisted host`, `shutdown ran out of time; closing the remaining connections`, `shutdown forced by a second signal; closing the remaining connections`) match `internal/api/host.go` and `cmd/vulnfeed/serve.go` exactly;
   - the 120 s, 60 s, 64 KiB and 10 s values match `serve.go`;
   - `git diff` touches only boundary 2, one new bullet in Security and the `serve` list of Observability.

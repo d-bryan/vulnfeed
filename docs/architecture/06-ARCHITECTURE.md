@@ -57,7 +57,11 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 
 **Trust boundaries:**
 1. Upstream data hosts to `ingest`: external data is parsed as untrusted input. Fetches use TLS, with one exception: goval fetches Amazon Linux 2's extras catalog from `http://amazonlinux.default.amazonaws.com/2/extras-catalog.json`, which has no HTTPS endpoint (checked 2026-11-26). The catalog's topic names become path segments of HTTPS URLs on the fixed host `cdn.amazonlinux.com`, so an on-path attacker could hide extras topics, dropping their advisories, or steer which paths on that host are read, but could not change the host or the TLS-fetched advisory data. The exception is carried into phase 4's `review-security-pass` (`add-oval-module` D5, O6). windows-vuln-feed's code is pinned by commit; its data commit is resolved from `sources.msrc.ref` and recorded with each load (`add-msrc-module` O1).
-2. Client to `serve`: no auth in the MVP (ADR-008). Exposure is limited by the default bind address, 127.0.0.1. The address is configurable; changing it exposes an API with no auth, a deliberate choice by the user.
+2. Client to `serve`: no auth in the MVP (ADR-008). Exposure is limited by the default bind address, 127.0.0.1. The address is configurable; changing it exposes an API with no auth, a deliberate choice by the user. Since `harden-serve-http`, `serve` also checks the `Host` header of every request, on every listen address, so compose's in-container `0.0.0.0` listener is covered as well (O1 c):
+   - `localhost` in any case, any IP literal and any name in `server.allowed_hosts` pass, with or without a port; anything else, and an empty `Host`, is 421 problem+json before routing, logged at INFO;
+   - it keeps a DNS-rebinding page from reading the API through the loopback default: such a page always reaches `serve` under a name the attacker controls, and a browser sends an IP-literal `Host` only when the page's own origin is that IP;
+   - it covers every path, `/healthz`, `/readyz` and the OpenAPI documents included, so a probe must use an IP literal or a listed name (compose has none);
+   - it is not declared per operation, like the 404 and 405 of unrouted paths, so the contract does not depend on the setting. The bind default is unchanged, and the Host check does not replace it.
 3. `serve` to PostgreSQL: a read-only role.
 
 **API surface (v1):**
@@ -419,6 +423,11 @@ The first-run script also gives the serve role its connection limit and statemen
 - **Recovery:** data is re-derivable from upstream, so recovery is a re-ingest. No backup is needed for the MVP; the user can `pg_dump` if they want one.
 - **Security:**
   - Loopback bind by default (configurable, ADR-008) and a read-only `serve` role (recipe under "Database setup").
+  - Fixed protections of `serve` (`harden-serve-http`; CR-007, CR-017, CR-018, CR-024, CR-047; NFR-005):
+    - an idle keep-alive connection is closed after 120 s, a response stops 60 s after the request headers were read (the handler is not cancelled), and a header block over 64 KiB is refused with Go's plain-text 431 before routing;
+    - every request's `Host` is checked on every listen address (trust boundary 2);
+    - `searchCpes`, the one request that costs several CPU-seconds, runs at most 2 at a time ("Serve's connection bounds"), and a `listCpes` value over 255 characters is 422;
+    - a shutdown ends within its 10 s budget or at the second signal.
   - The serve role's `CONNECTION LIMIT 50` keeps PostgreSQL's remaining connections for `ingest` and administrators, whatever load `serve` takes, and its `statement_timeout` of 60 s ends a runaway read (`bound-serve-database-access` D8; NFR-005).
   - `lastError`, which `/v1/sources` serves without authentication, names no database host, port, database or role in any form a connection string or connection error carries them. Log lines still name them (`harden-ingest-runs` D6, O1; NFR-005).
   - Upstream content is parsed defensively.
@@ -430,7 +439,9 @@ The first-run script also gives the serve role its connection limit and statemen
 - **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`. A source's single unnamed item, such as `msrc`'s, is logged under the source's name. The upstreams log through log15's root logger, which every subcommand routes into the same JSON log: each line carries `logger: upstream`, the upstream key `err` becomes `error`, and log15 levels map onto the JSON log's levels (`add-ingest-framework` D6). A panic recovered from a load is logged on the item's ERROR line with a `stack` attribute. A source whose run stops gets its own ERROR line, `source run stopped; continuing with the next source`, naming the source and the error (`harden-ingest-runs` D2, D3). In `serve`:
   - an overloaded database is a WARN line, `the <source> database is overloaded; <SOURCE> requests answer 503`;
   - a request whose client went away is a DEBUG line, never ERROR;
-  - a recovered CVE worker panic is an ERROR line, `a CVE read panicked`, with a `stack` attribute (`bound-serve-database-access` D6, D9).
+  - a recovered CVE worker panic is an ERROR line, `a CVE read panicked`, with a `stack` attribute (`bound-serve-database-access` D6, D9);
+  - a refused `Host` is one INFO line, `refused a request for an unlisted host`, with the host cut to 100 characters; nothing is logged at WARN, so a scan cannot flood the log (`harden-serve-http` D3);
+  - a shutdown cut short is a WARN line, `shutdown ran out of time; closing the remaining connections` or `shutdown forced by a second signal; closing the remaining connections`; a search that waits out its slot is not logged (D2, D5).
 
 ## Links to diagram sources and ADRs
 
