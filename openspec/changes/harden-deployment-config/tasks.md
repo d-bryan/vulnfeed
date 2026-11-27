@@ -34,7 +34,7 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 4. Serve memory limit (CR-055, O2; spec "Serve has a soft memory limit")
 
-- [ ] 4.1 Add `GOMEMLIMIT: ${VULNFEED_SERVE_GOMEMLIMIT:-1GiB}` to the `vulnfeed` service's environment (design D4). Document `VULNFEED_SERVE_GOMEMLIMIT` in `deploy/.env.example` (format, `off`, a malformed value stops `serve`) and in `deploy/README.md`. Verify with `podman compose … config`: with no variable it shows `GOMEMLIMIT: 1GiB`, and with `VULNFEED_SERVE_GOMEMLIMIT=2GiB` in the temp env file it shows `2GiB` (both spec scenarios).
+- [x] 4.1 Add `GOMEMLIMIT: ${VULNFEED_SERVE_GOMEMLIMIT:-1GiB}` to the `vulnfeed` service's environment (design D4). Document `VULNFEED_SERVE_GOMEMLIMIT` in `deploy/.env.example` (format, `off`, a malformed value stops `serve`) and in `deploy/README.md`. Verify with `podman compose … config`: with no variable it shows `GOMEMLIMIT: 1GiB`, and with `VULNFEED_SERVE_GOMEMLIMIT=2GiB` in the temp env file it shows `2GiB` (both spec scenarios).
 - [ ] 4.2 Take the measurement in design D4 on `vulnfeed-local` (TEST-019, CPE part):
   - **Data:** a full default `ingest cpe`, unless `/v1/sources` already shows `cpe` `ok` at v0.10.0.
   - **Runs:** a measurement-only compose override in the scratch directory, never committed, with `GODEBUG=gctrace=1`. Build the pair set and the title set, then the `listCpes` lists of the 128 pairs with the most rows. Do it once without `GOMEMLIMIT` and once with `1GiB`.

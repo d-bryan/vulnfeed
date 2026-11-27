@@ -200,6 +200,15 @@ run with an out-of-memory kill instead of flagging the item, and the Podman
 machine's own memory is the bound (see above). The `postgres` service is the
 official image, unchanged by these settings.
 
+The API container sets Go's soft memory limit, `GOMEMLIMIT`, to `1GiB`. The
+caches `serve` builds in memory (CVE, CPE and OVAL lists) add up to about
+800 MB when full, and the limit leaves headroom for the garbage their builds
+create. The garbage collector works harder as memory nears the limit; above
+it `serve` keeps answering. Set `VULNFEED_SERVE_GOMEMLIMIT` in `deploy/.env`
+to change it: a number of bytes with an optional unit (`B`, `KiB`, `MiB`,
+`GiB`, `TiB`, for example `2GiB`), or `off`. A malformed value stops `serve`
+at start. `deploy/.env.example` shows the line.
+
 ### If the first start fails
 
 The role script runs only on an empty data volume. If it failed (for example

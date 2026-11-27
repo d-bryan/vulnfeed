@@ -59,6 +59,12 @@ services:
       VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:${VULNFEED_SERVE_PASSWORD:?VULNFEED_SERVE_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
       # Empty means the built-in default, 168h (7 days).
       VULNFEED_STALE_AFTER: ${VULNFEED_STALE_AFTER:-}
+      # Go's soft memory limit (CR-055; harden-deployment-config D4): the GC
+      # works harder near it, and serve keeps answering above it. Default 1GiB,
+      # the cache budgets plus headroom for the garbage their builds create;
+      # "off" disables it; a malformed value stops serve at start. An empty
+      # variable gives the default too.
+      GOMEMLIMIT: ${VULNFEED_SERVE_GOMEMLIMIT:-1GiB}
     ports:
       - "${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}:8080"
     depends_on:
