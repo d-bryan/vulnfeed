@@ -2,7 +2,7 @@ package oval
 
 // The glue_<distro>.go files port the body of goval-dictionary v0.15.3
 // (tag commit 2f5e347e8c3a) commands/fetch-<distro>.go, Copyright the
-// goval-dictionary authors, Apache License 2.0 (third_party/goval-dictionary).
+// goval-dictionary authors, Apache License 2.0 (licence shipped with the binary).
 //
 // Each command body is split in two (design D3): the fetcher call becomes the
 // family's fetch step (families.go), and everything from parsing the fetched

@@ -3,7 +3,7 @@ package oval
 // This file ports the non-modular half of goval-dictionary v0.15.3 (tag
 // commit 2f5e347e8c3a) fetcher/fedora, fedora.go and types.go, Copyright the
 // goval-dictionary authors, Apache License 2.0
-// (third_party/goval-dictionary). Owner decision S3 D1; design D4.
+// (licence shipped with the binary). Owner decision S3 D1; design D4.
 //
 // goval's FetchUpdateInfosFedora also fetches each release's Modular
 // repository and fails when it is missing; Fedora retired Modular, so it

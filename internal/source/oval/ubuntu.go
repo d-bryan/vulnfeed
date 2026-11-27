@@ -2,7 +2,7 @@ package oval
 
 // This file ports goval-dictionary v0.15.3 (tag commit 2f5e347e8c3a)
 // models/ubuntu/ubuntu.go, Copyright the goval-dictionary authors, Apache
-// License 2.0 (third_party/goval-dictionary). Owner decision O8; design D15.
+// License 2.0 (licence shipped with the binary). Owner decision O8; design D15.
 //
 // Canonical's current OVAL feeds (generator v2) write each package's status
 // as "is affected and has been fixed" or "might be affected and may need

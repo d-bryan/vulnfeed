@@ -4,14 +4,28 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// harden-deployment-config design D7 (CR-045; CON-004): the files that copy
-// goval-dictionary code each carry the Apache-2.0 notice, each is listed in
-// third_party/goval-dictionary/README.md, and that README names the goval
-// version go.mod pins, so a bump cannot leave the notices stale silently.
+// copiedFromGoval lists the files that copy goval-dictionary code (Apache
+// License 2.0). Each keeps the upstream's notice and says what changed
+// (§4(b), (c)); goval's licence ships with the binary's generated third-party
+// licences (untrack-spikes-generate-licences D3).
+var copiedFromGoval = []string{
+	"glue.go",
+	"glue_alpine.go", "glue_amazon.go", "glue_debian.go", "glue_fedora.go",
+	"glue_oracle.go", "glue_redhat.go", "glue_suse.go", "glue_ubuntu.go",
+	"pages.go", "fedora.go", "ubuntu.go",
+}
+
+// harden-deployment-config design D7 (CR-045; CON-004), as changed by
+// untrack-spikes-generate-licences D3: every copied file carries the
+// Apache-2.0 notice and names the goval version go.mod pins, so a bump cannot
+// leave the notices stale silently; no file in the package carries such a
+// notice without being on the list; and no notice points at the removed
+// third_party/ directory.
 func TestCopiedFilesCarryNotice(t *testing.T) {
 	gomod, err := os.ReadFile(filepath.Join("..", "..", "..", "go.mod"))
 	if err != nil {
@@ -23,49 +37,48 @@ func TestCopiedFilesCarryNotice(t *testing.T) {
 	}
 	version := string(m[1])
 
-	readme, err := os.ReadFile(filepath.Join("..", "..", "..", "third_party", "goval-dictionary", "README.md"))
+	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(readme), version) {
-		t.Errorf("third_party/goval-dictionary/README.md does not name goval %s, the version in go.mod; check the licence again", version)
-	}
-
-	glue, err := filepath.Glob("glue_*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []string
-	for _, f := range glue {
-		if !strings.HasSuffix(f, "_test.go") {
-			files = append(files, f)
-		}
-	}
-	if len(files) != 8 {
-		t.Fatalf("glue_<distro>.go files = %v, want the eight families", files)
-	}
-	files = append(files, "pages.go", "fedora.go", "ubuntu.go")
-
 	for _, f := range files {
-		src, err := os.ReadFile(f) //nolint:gosec // G304: a file name from this package's own list
-		if err != nil {
-			t.Fatal(err)
-		}
-		// The header is everything before the first import declaration.
-		header, _, ok := strings.Cut(string(src), "\nimport")
-		if !ok {
-			t.Errorf("%s: no import declaration to end the header", f)
+		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
-		// A notice may wrap across comment lines.
-		flat := strings.Join(strings.Fields(strings.ReplaceAll(header, "//", " ")), " ")
-		for _, want := range []string{"goval-dictionary", "Apache License 2.0"} {
-			if !strings.Contains(flat, want) {
-				t.Errorf("%s: header does not name %q", f, want)
-			}
+		flat := flatHeader(t, f)
+		listed := slices.Contains(copiedFromGoval, f)
+		hasNotice := strings.Contains(flat, "goval-dictionary") && strings.Contains(flat, "Apache License 2.0")
+		switch {
+		case listed && !hasNotice:
+			t.Errorf("%s: header does not carry goval-dictionary's Apache License 2.0 notice", f)
+		case !listed && hasNotice:
+			t.Errorf("%s: carries goval-dictionary's notice but is not in copiedFromGoval", f)
 		}
-		if !strings.Contains(string(readme), f) {
-			t.Errorf("third_party/goval-dictionary/README.md does not list %s", f)
+		if listed && !strings.Contains(flat, version) {
+			t.Errorf("%s: header does not name goval %s, the version in go.mod; check the copy again", f, version)
+		}
+		if strings.Contains(flat, "third_party") {
+			t.Errorf("%s: header still points at third_party/, which no longer exists", f)
 		}
 	}
+	for _, f := range copiedFromGoval {
+		if !slices.Contains(files, f) {
+			t.Errorf("copiedFromGoval names %s, which does not exist", f)
+		}
+	}
+}
+
+// flatHeader returns a file's comments before its first import declaration,
+// as one line of words, since a notice may wrap across comment lines.
+func flatHeader(t *testing.T, f string) string {
+	t.Helper()
+	src, err := os.ReadFile(f) //nolint:gosec // G304: a file name from this package's own directory
+	if err != nil {
+		t.Fatal(err)
+	}
+	header, _, ok := strings.Cut(string(src), "\nimport")
+	if !ok {
+		header = string(src)
+	}
+	return strings.Join(strings.Fields(strings.ReplaceAll(header, "//", " ")), " ")
 }

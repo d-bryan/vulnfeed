@@ -2,7 +2,7 @@ package oval
 
 // This file copies three pieces of goval-dictionary v0.15.3 (tag commit
 // 2f5e347e8c3a) db/db.go, Copyright the goval-dictionary authors, Apache
-// License 2.0 (third_party/goval-dictionary): major, filterByRedHatMajor, and
+// License 2.0 (licence shipped with the binary): major, filterByRedHatMajor, and
 // the release rules of formatFamilyAndOSVer, which normalizeRelease restates.
 // Changed from upstream: normalizeRelease restates the release rules for this
 // module's families only; major and filterByRedHatMajor are as upstream
