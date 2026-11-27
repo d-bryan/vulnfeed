@@ -62,7 +62,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - each row keeps two columns;
   - `git diff` touches only those four rows;
   - `make hooks-test` passes.
-- [ ] 5.2 `openspec/config.yaml`: the sentence in the upstream-globals invariant. Verify that `git diff` shows only that addition and the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
+- [x] 5.2 `openspec/config.yaml`: the sentence in the upstream-globals invariant. Verify that `git diff` shows only that addition and the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
 
 ## 6. Final checks
 

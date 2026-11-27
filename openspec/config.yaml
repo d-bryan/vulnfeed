@@ -53,6 +53,9 @@ context: |
     file that sets the viper keys (log-json is true there, unlike spike S4's proposed false);
     debug-sql is an OpenDB argument, not a viper key.
     batch-size is one global value, 25, for all sources (S4 decision D2).
+    ingest also replaces http.DefaultTransport with a bounded clone that carries
+    ingest.http_proxy (so the http-proxy key is empty) and sets the git environment;
+    serve and spec change neither.
   - internal/source/* modules never import each other; no shared package (every internal/
     directory except internal/source) imports a module, and cmd/vulnfeed wires each module
     into internal/api.New. Only modules import upstream packages (vulsio, gorm). Code the
