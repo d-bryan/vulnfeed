@@ -21,13 +21,14 @@ func runCLI(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	return code, out.String(), errb.String()
 }
 
-// Spec service-cli, "One binary with three subcommands": subcommands are listed.
+// Spec service-cli, "One binary with three subcommands": subcommands are
+// listed (four since add-goreleaser added version).
 func TestHelpListsSubcommands(t *testing.T) {
 	code, stdout, _ := runCLI(t, "--help")
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	for _, sub := range []string{"serve", "ingest", "spec"} {
+	for _, sub := range []string{"serve", "ingest", "spec", "version"} {
 		if !strings.Contains(stdout, sub) {
 			t.Errorf("--help output does not list %q:\n%s", sub, stdout)
 		}
@@ -35,20 +36,20 @@ func TestHelpListsSubcommands(t *testing.T) {
 }
 
 // Spec service-cli, "One binary with three subcommands": exactly serve,
-// ingest and spec; no cobra completion or help subcommand.
-func TestOnlyThreeSubcommands(t *testing.T) {
+// ingest, spec and version; no cobra completion or help subcommand.
+func TestOnlyFourSubcommands(t *testing.T) {
 	var names []string
 	for _, c := range newRootCmd(newLogger(&strings.Builder{})).Commands() {
 		if c.IsAvailableCommand() {
 			names = append(names, c.Name())
 		}
 	}
-	if got := strings.Join(names, " "); got != "ingest serve spec" {
-		t.Errorf("subcommands = %q, want \"ingest serve spec\"", got)
+	if got := strings.Join(names, " "); got != "ingest serve spec version" {
+		t.Errorf("subcommands = %q, want \"ingest serve spec version\"", got)
 	}
 	code, stdout, _ := runCLI(t, "--help")
 	if code != 0 || strings.Contains(stdout, "completion") || strings.Contains(stdout, "\n  help") {
-		t.Errorf("--help should list only serve, ingest and spec (exit %d):\n%s", code, stdout)
+		t.Errorf("--help should list only serve, ingest, spec and version (exit %d):\n%s", code, stdout)
 	}
 }
 

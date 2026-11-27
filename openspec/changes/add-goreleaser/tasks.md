@@ -4,7 +4,7 @@ Applies after `untrack-spikes-generate-licences` (`make licences`). Commit messa
 
 ## 1. Version command
 
-- [ ] 1.1 Spec "Version reports the build": a table test of the object builder with a tagged, a dirty and a VCS-less `debug.BuildInfo`, and a CLI test that `vulnfeed version` exits 0 with no config or database and prints one JSON object; see them fail.
+- [x] 1.1 Spec "Version reports the build": a table test of the object builder with a tagged, a dirty and a VCS-less `debug.BuildInfo`, and a CLI test that `vulnfeed version` exits 0 with no config or database and prints one JSON object; see them fail.
 - [ ] 1.2 `cmd/vulnfeed/version.go` (D3); the tests pass; the "Subcommands are listed" test names `version`. Verify: `go build -o bin/vulnfeed ./cmd/vulnfeed && bin/vulnfeed version` prints a revision and the four upstreams.
 
 ## 2. Release build
