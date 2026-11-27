@@ -16,7 +16,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
   - `grep -n 'dropped when `cpe.fetch_meta.LastFetchedAt` changes' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - the number 8 matches `replacedMax` in `internal/cache/lists.go`;
   - `git diff` touches only those three bullets.
-- [ ] 1.4 In "MSRC migrations", add the version 2, skip-rule and rollback bullets; append the Consistency clause (design D4). Verify:
+- [x] 1.4 In "MSRC migrations", add the version 2, skip-rule and rollback bullets; append the Consistency clause (design D4). Verify:
   - the migration column names (`code_version`, `schema_version`) match `internal/source/msrc/migrate.go`, and "use a newer vulnfeed" matches its error text;
   - `buildinfo.Unknown` is `"unknown"` (`internal/buildinfo/buildinfo.go`);
   - `git diff` shows only added lines in "MSRC migrations" and one added clause in the Consistency bullet.
