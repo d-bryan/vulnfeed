@@ -1,6 +1,7 @@
 # Local entry points. `make check` is the local gate: lint, unit tests, hook
-# tests, the committed spec, go mod tidy -diff, and OpenSpec validation of the
-# specs and the planning-complete changes. CI (.github/workflows/ci.yml) also
+# tests, the committed spec, go mod tidy -diff, OpenSpec validation of the
+# specs and the planning-complete changes, and the secret scan of the whole
+# git history. CI (.github/workflows/ci.yml) also
 # runs the integration tests, e2e, go mod verify and openspec validate --all
 # --strict, which a change paused mid-planning would fail.
 
@@ -45,7 +46,9 @@ spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 # repository (add-secret-scan D3). Any finding not in .gitleaksignore fails it.
 # Triage rule (D4, D6): a false positive gets a "#" line with its reason and
 # then its fingerprint in .gitleaksignore; a real credential is rotated first,
-# and any history rewrite is the owner's decision.
+# and any history rewrite is the owner's decision. `make check` runs it (D5):
+# about 0.3 s over the ~950 commits of 2026-11-27, once the tool is built.
+# A CI job that runs it needs the full history (actions/checkout fetch-depth: 0).
 secret-scan: ## secret-scan: gitleaks over the whole git history (pinned in tools/gitleaks/go.mod)
 	$(GITLEAKS) git --log-opts=--all --redact --no-banner --verbose \
 		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" .
@@ -68,8 +71,7 @@ openspec: ## openspec: validate the specs and every planning-complete change (sk
 		else echo "skip $$c: planning not complete"; fi; \
 	done
 
-## check: lint, test, hook tests, a stale committed spec (TEST-005), tidy, OpenSpec
-check: lint test hooks-test spec tidy openspec
+check: lint test hooks-test spec tidy openspec secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), tidy, OpenSpec, secret scan
 	git diff --exit-code api/
 
 image: ## image: build the serve and ingest images the compose file uses
