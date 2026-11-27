@@ -24,7 +24,7 @@ Commit messages start with `simplify-ci-release:`. Nothing here pushes, tags or 
 
 ## 6. Final checks
 
-- [ ] 6.1 Lint, `go test ./...`, `make check`, `make e2e`, `openspec validate --all --strict`.
+- [x] 6.1 Lint, `go test ./...`, `make check`, `make e2e`, `openspec validate --all --strict`.
 
 ## Workflow follow-up
 
