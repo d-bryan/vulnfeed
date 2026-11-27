@@ -94,7 +94,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
     - the new tests pass;
     - `TestServeReadsReadOnly` still shows no write;
     - `TestReadsNeverLoaded` still passes.
-- [ ] 6.2 Update `CLAUDE.md`, "Design invariants": the `cpe` module's `serve` reads of `categorized_cpes` now include the `MAX(id)` cache stamp. Verify that `make hooks-test` passes and the diff touches only that bullet.
+- [x] 6.2 Update `CLAUDE.md`, "Design invariants": the `cpe` module's `serve` reads of `categorized_cpes` now include the `MAX(id)` cache stamp. Verify that `make hooks-test` passes and the diff touches only that bullet.
 
 ## 7. MSRC skip rule (spec `msrc-source`, "An unchanged commit is not reloaded"; design D5, O2)
 
