@@ -20,7 +20,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - the `http-proxy` row and both new rows have the table's four columns;
   - the hashed functions named (`fetchFileWithUA`, `fetchFile`, `FetchFromGHCR`, `collectCertLinks`, `fetch`) match the keys in `internal/source/{cve,cpe,oval}/httppaths_test.go`, and the eight git variables match `internal/ingest/upstream.go` `gitEnv` and `Dockerfile:41-48`;
   - `transport_test.go` and `gitenv_test.go` exist in `internal/ingest`.
-- [ ] 1.5 "Local deployment": the intro sentence, the `ingest` bullet's figures, the e2e paragraph's fifth run and the "Full real ingests" paragraph (design D7). Verify:
+- [x] 1.5 "Local deployment": the intro sentence, the `ingest` bullet's figures, the e2e paragraph's fifth run and the "Full real ingests" paragraph (design D7). Verify:
   - the figures (10.17, 8.66, 6.53, 8.71 GiB) match `openspec/changes/archive/2026-11-27-harden-ingest-fetch/measurements.md`;
   - the image tags, the port expression, the volume name, `--keep`, `--down`, `--interval`, the 5 s default and the refusals match `deploy/tests/compose.yaml` and `deploy/tests/full-ingest.sh` (`grep -n`);
   - `grep -n '39 checks in all (38 when' docs/architecture/06-ARCHITECTURE.md` still matches, and no count is changed;
