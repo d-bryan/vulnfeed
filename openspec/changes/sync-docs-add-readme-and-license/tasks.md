@@ -17,7 +17,7 @@ Doc edits only (design D3). Commit messages start with `sync-docs-add-readme-and
 
 ## 4. CLAUDE.md
 
-- [ ] 4.1 Item 12. Verify: every path named exists.
+- [x] 4.1 Item 12. Verify: every path named exists.
 
 ## 5. Final checks
 
