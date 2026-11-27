@@ -204,4 +204,19 @@ Update 2026-11-27, `harden-ingest-fetch`:
 - **No OpenAPI change.** `make e2e` passed (39 checks).
 - **No gate moves.**
 
+Update 2026-11-27, `strengthen-test-suite`:
+- **The test-suite findings are fixed** (review CR-020, CR-021, CR-029, CR-042 local part, CR-049, CR-050, CR-051, CR-056; ADR-001, FR-010, FR-013, NFR-008), in tests and tooling only:
+  - each module that links upstream code checks every linkname's signature against the pinned upstream source (`TestLinknameSignatures`, through the new shared test helper `internal/linkcheck`); before, a changed signature still linked and failed only at run time;
+  - `ingest all` with a busy source, an OVAL release the feed does not hold, the per-source `stale_after` wiring and a shorter source threshold are tested at the level the scenarios name;
+  - the `cve` and `cpe` stores and `/readyz` are shown recovering after an outage, through one TCP forwarder in `internal/db/dbtest` that replaced the `msrc` and `oval` copies;
+  - assertions that could not fail now check the refusal's SQLSTATE, the ACLs `Prepare` keeps, the CPE record kept, problem+json on framework routes, and the shared list build (with `testing/synctest`);
+  - the field walkers see unexported embedded structs, and the OVAL DTO goldens cover all nine families;
+  - the docs-sync hook has table tests, and the bash guard covers pods and networks;
+  - `make check` runs `go mod tidy -diff` and OpenSpec validation, and CI's lint job `go mod tidy -diff` and `go mod verify`.
+- **The owner's decisions:** `make check` validates the specs and each planning-complete change while CI keeps `openspec validate --all --strict` (O1 B; re-confirmed on 2026-11-27 after `--all --strict` began passing); `testing/synctest` proves the shared build (O2 B). At apply, on 2026-11-27: the bash guard checks each command and each named resource, after three security-review rounds (task 7.2), and refuses harmless text that quotes a destructive command, an accepted side effect; its residual limits are recorded in `CLAUDE.md`.
+- **No new test exposed a defect**, so nothing was handed to another change.
+- **All eleven review changes are done.** What remains of phase 4 is the final pre-push step, `harden-e2e-checks` then `review-security-pass`, and the row's other items (the SDK-build change, the `/readyz` schema-version check, the README, the SDK repo switch, weekly bump PRs).
+- **No OpenAPI change.** `make e2e` was not run; no task needed it.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

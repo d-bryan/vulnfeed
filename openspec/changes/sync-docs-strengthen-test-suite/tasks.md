@@ -12,7 +12,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
 
 ## 2. `08-IMPLEMENTATION-ROADMAP.md` (design D3)
 
-- [ ] 2.1 "Update 2026-11-27, `strengthen-test-suite`" after `harden-ingest-fetch`'s. Verify:
+- [x] 2.1 "Update 2026-11-27, `strengthen-test-suite`" after `harden-ingest-fetch`'s. Verify:
   - `git diff` shows only added lines, and the closing estimates paragraph stays last;
   - the decision IDs (O1 B, O2 B) and the review IDs agree with the archived design;
   - the eleven review changes listed in `08` are all under `openspec/changes/archive/`, and `openspec list --json` shows only `harden-e2e-checks` and `review-security-pass` besides this change.
