@@ -40,7 +40,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - the TEST-012 row keeps its column count;
   - the TEST-008, TEST-011 and TEST-017 rows are unchanged in `git diff`.
-- [ ] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: the phase 3 note clause, and "Update 2026-11-27, `fix-api-data-edge-cases`" after the `guard-empty-loads` note. Verify that `git diff` shows only the one appended clause and added lines, and that the closing estimates paragraph stays last.
+- [x] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: the phase 3 note clause, and "Update 2026-11-27, `fix-api-data-edge-cases`" after the `guard-empty-loads` note. Verify that `git diff` shows only the one appended clause and added lines, and that the closing estimates paragraph stays last.
 
 ## 4. `CLAUDE.md` and `openspec/config.yaml` (design D8, D9)
 

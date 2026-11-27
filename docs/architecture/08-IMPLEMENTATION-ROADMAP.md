@@ -56,7 +56,7 @@ Update 2026-11-26, `add-cpe-module`:
 
 Update 2026-11-26, `add-msrc-module`:
 - **Phase 3's gate is met.** Both MSRC operations, `getMsrcVulnerability` and `getKbSupersedence`, are in `api/openapi.yaml` and `api/openapi-3.0.yaml`, and the golden tests pass (`TestGoldenMsrcVulnerability`, `TestGoldenKbSupersedence`; TEST-008).
-- **FR-009 is built.** Neither operation is paged, so phase 3 has no SQL keyset pagination (O2). By default MSRC data follows windows-vuln-feed's `main`. Each run resolves it once to a commit, which `/v1/sources` records, and an unchanged commit is not reloaded (O1, O6, O8). The rollback is `sources.msrc.ref` set to an earlier commit, with no release needed.
+- **FR-009 is built.** Neither operation is paged, so phase 3 has no SQL keyset pagination (O2). By default MSRC data follows windows-vuln-feed's `main`. Each run resolves it once to a commit, which `/v1/sources` records, and an unchanged commit is not reloaded (O1, O6, O8), with the same code pin and schema version (`fix-api-data-edge-cases` O2). The rollback is `sources.msrc.ref` set to an earlier commit, with no release needed.
 - **TEST-019 for MSRC is measured:** 3.1 s, 80 MB and a 30.8 MB peak (`add-msrc-module` `measurements.md`).
 - **Shared pieces came with it:** `ingest.LoadedVersioner`, which lets a source record the data revision it loaded, and the `internal/db` error checks that every module now shares.
 - **Next:** OVAL with spike S3 completes phase 2, then phase 4.
@@ -136,6 +136,18 @@ Update 2026-11-27, `guard-empty-loads`:
   - the record of the four go-cve inserts that do not roll back on an error is corrected (CR-030).
 - **The owner's decisions:** a package floor with a counted warning for OVAL (O1); a truthful status only for `nvd`, `mitre` and `jvn` (O2); MSRC included (O3).
 - **No OpenAPI change.** `make e2e` was not run.
+- **No gate moves.**
+
+Update 2026-11-27, `fix-api-data-edge-cases`:
+- **The API data edge cases are fixed** (review CR-015, CR-016, CR-031, CR-034, CR-036, CR-037; FR-003, FR-005, FR-009, FR-011, ADR-005):
+  - every CVE list holds well-formed CVE IDs only, and an advisory with no CVE is left out of `listCveAdvisories`;
+  - `GET /v1/sources` answers 200 on a fresh deployment and logs the read errors it reports;
+  - the CPE list cache follows every committed insert, because its stamp includes `MAX(categorized_cpes.id)`, and no cache moves back to a stamp it has replaced;
+  - the MSRC load skips only when the commit, the code pin and the schema version all match (migration 2);
+  - `kbIds` come in numeric order, each once, and never the KB itself.
+- **The owner's decisions:** drop CVE-less advisories (O1); extend the MSRC skip rule (O2); sort `kbIds` numerically (O3); add `MAX(id)` to the CPE stamp, amending ADR-005 and ADR-001 without superseding them (O4). `info.version` stays `0.1.0`.
+- **The first run of `ingest msrc` after the upgrade reloads once** (3.1 s).
+- **OpenAPI description text changed only.** `make e2e` was not run.
 - **No gate moves.**
 
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
