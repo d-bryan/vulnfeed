@@ -22,7 +22,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
   - each service row keeps its column count;
   - `grep -n '39 checks in all (38 when' docs/architecture/06-ARCHITECTURE.md` matches (the correction, D10, is committed first), and no other count is changed;
   - `git diff` touches only the two rows, one new paragraph, one new bullet and the e2e sentence.
-- [ ] 1.6 "Security": the three new bullets and the "Licences are bundled." sentence (design D6). Verify:
+- [x] 1.6 "Security": the three new bullets and the "Licences are bundled." sentence (design D6). Verify:
   - `git diff` shows only added text in that list;
   - the paths and the licence statement agree with `third_party/` and `Dockerfile`.
 
