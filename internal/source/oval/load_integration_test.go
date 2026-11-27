@@ -368,9 +368,12 @@ func rowCounts(t *testing.T, sourceDSN string) (rows, orphans map[string]int64) 
 	return rows, orphans
 }
 
-// CR-014 (design D6): a reload of every fixture family leaves no child row
-// whose parent row is gone. The counts per table are logged. Until the
-// owner decides (O2), this fails while any orphan exists.
+// CR-014 (design D6, owner decision O2 A); spec scenario "Reload leaves no
+// orphan rows": a reload of every fixture family leaves no child row whose
+// parent row is gone. goval's InsertOval deletes a root's advisories with
+// Select(clause.Associations), and gorm v1.25.7 builds the nested has-many
+// delete from an empty Resolution, so a reload leaves the old components;
+// load deletes them. The counts per table are logged.
 func TestReloadOrphans(t *testing.T) {
 	_, dsn := loadDB(t)
 	loadEveryFamily(t, dsn)
@@ -387,4 +390,119 @@ func TestReloadOrphans(t *testing.T) {
 			t.Errorf("%s: %d orphan rows after a reload", k, orphans[k])
 		}
 	}
+}
+
+// rootCves lists the distinct CVE IDs of goval family gfam's release rel,
+// read as the ingest role.
+func rootCves(t *testing.T, sourceDSN, gfam, rel string) []string {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, sourceDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	rows, err := conn.Query(ctx, `SELECT DISTINCT c.cve_id FROM roots r
+		JOIN definitions d ON d.root_id = r.id JOIN advisories a ON a.definition_id = d.id
+		JOIN cves c ON c.advisory_id = a.id WHERE r.family = $1 AND r.os_version = $2 ORDER BY 1`, gfam, rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ids
+}
+
+// canonical is defs as JSON with every nested list in a fixed order. The
+// order of a definition's packages, references, CVEs and other lists is
+// neither specified nor stable across loads: goval's preloads read them
+// with no ORDER BY.
+func canonical(t *testing.T, defs []OvalDefinition) string {
+	t.Helper()
+	sortJSON := func(v any) {
+		switch l := v.(type) {
+		case []OvalPackage:
+			slices.SortFunc(l, func(a, b OvalPackage) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
+		case []OvalReference:
+			slices.SortFunc(l, func(a, b OvalReference) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
+		case []OvalCve:
+			slices.SortFunc(l, func(a, b OvalCve) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
+		case []OvalBugzilla:
+			slices.SortFunc(l, func(a, b OvalBugzilla) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
+		case []OvalResolution:
+			for i := range l {
+				slices.Sort(l[i].Components)
+			}
+			slices.SortFunc(l, func(a, b OvalResolution) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
+		case []string:
+			slices.Sort(l)
+		}
+	}
+	for i := range defs {
+		d := &defs[i]
+		sortJSON(d.AffectedPackages)
+		sortJSON(d.References)
+		sortJSON(d.Advisory.Cves)
+		sortJSON(d.Advisory.Bugzillas)
+		sortJSON(d.Advisory.AffectedResolutions)
+		sortJSON(d.Advisory.AffectedCpes)
+	}
+	return mustJSON(t, defs)
+}
+
+// Design D6 (owner decision O2 A): the orphan delete keeps every component
+// a definition still reaches. Every Red Hat answer, through PackagePage for
+// each package and ByCve for each CVE of redhat/9, is the same before and
+// after a reload, nested lists compared in canonical order, and the answers
+// carry components.
+func TestReloadKeepsReachableComponents(t *testing.T) {
+	pg, dsn := loadDB(t)
+	step := filesStep(redhatSamples(t).Files...)
+	mustLoadItem(t, dsn, "redhat", "9", step)
+	s := serveStore(t, pg.ServeDSN)
+
+	answers := func() (map[string]string, int) {
+		out, components := map[string]string{}, 0
+		count := func(defs []OvalDefinition) {
+			for _, d := range defs {
+				for _, r := range d.Advisory.AffectedResolutions {
+					components += len(r.Components)
+				}
+			}
+		}
+		for _, p := range rootPackages(t, pg)[[2]string{"redhat", "9"}] {
+			got, err := allPages(t, s, "redhat", "9", p[0], "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			out["package "+p[0]] = canonical(t, got)
+			count(got)
+		}
+		for _, id := range rootCves(t, dsn, "redhat", "9") {
+			got, err := s.ByCve(context.Background(), "redhat", "9", id, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			out["cve "+id] = canonical(t, got)
+			count(got)
+		}
+		return out, components
+	}
+	before, n := answers()
+	if n == 0 {
+		t.Fatal("no Red Hat answer carries a component; the test reaches none")
+	}
+	mustLoadItem(t, dsn, "redhat", "9", step)
+	after, m := answers()
+	if !maps.Equal(after, before) || m != n {
+		for k := range before {
+			if after[k] != before[k] {
+				t.Errorf("%s after the reload:\n got %s\nwant %s", k, after[k], before[k])
+			}
+		}
+		t.Errorf("answers: %d before, %d after; components reached: %d before, %d after", len(before), len(after), n, m)
+	}
+	t.Logf("compared %d Red Hat answers reaching %d components", len(before), n)
 }

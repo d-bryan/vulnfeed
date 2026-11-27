@@ -57,3 +57,37 @@ A release load SHALL fail before any write, with an error naming the family, the
 - **GIVEN** fixture loads of a release of every family
 - **WHEN** `listOvalByCve` is called for every CVE each root names, with no arch and with each arch the root's packages carry
 - **THEN** each answer equals upstream's own lookup for the same release, CVE and arch, deduplicated and ordered by `definitionId`
+
+### Requirement: An OVAL release load replaces that release's definitions
+Loading an OVAL release SHALL replace that release's definitions with the upstream feed's current content and leave every other release unchanged. A release that fails to fetch or load SHALL keep its earlier definitions and be recorded `unavailable`, and the run SHALL continue with the next release. A SUSE release's service packs are each replaced on their own. A successful load SHALL leave no stored row whose parent row is gone. (FR-010, ADR-006, BR-004, NFR-006)
+
+#### Scenario: Reload
+- **GIVEN** `alpine/3.24` was loaded before
+- **WHEN** `vulnfeed ingest oval --family alpine --release 3.24` succeeds
+- **THEN** the `alpine/3.24` definitions match the feed's current content
+- **AND** the `alpine/3.23` definitions are unchanged
+
+#### Scenario: Missing URL
+- **GIVEN** a loaded release whose feed URL now answers 404
+- **WHEN** the user runs `vulnfeed ingest oval`
+- **THEN** that release's definitions are unchanged and its status is `unavailable` with the error
+- **AND** the other releases load
+- **AND** the process exits with code 3 (TEST-011, OVAL case; phase 2 gate)
+
+#### Scenario: Insert fails part way
+- **GIVEN** a loaded `debian/12`
+- **WHEN** a reload of it fails after some of its new definitions were written
+- **THEN** its definitions are those of the earlier load
+- **AND** its status is `unavailable` with the error
+
+#### Scenario: SUSE service pack fails part way
+- **GIVEN** a loaded `suse-enterprise-server/15`
+- **WHEN** a reload stores service packs 15 to 15.3 and then fails on 15.4
+- **THEN** 15 to 15.3 hold the new definitions and 15.4 to 15.7 the earlier ones
+- **AND** the item's status is `unavailable` with the error
+
+#### Scenario: Reload leaves no orphan rows
+- **GIVEN** a loaded `redhat/9` whose definitions carry resolutions with components
+- **WHEN** `vulnfeed ingest oval --family redhat --release 9` succeeds again
+- **THEN** no stored row of the oval schema points at a parent row that is gone, components included (CR-014)
+- **AND** every `listOvalByPackage` and `listOvalByCve` answer for `redhat/9` holds the same definitions, with the same components, as before the reload

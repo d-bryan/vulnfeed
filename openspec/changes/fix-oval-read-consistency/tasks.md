@@ -11,7 +11,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
   - C: refuted, no orphans.
 
   Recommend A if orphans are confirmed, C if none. Do not start section 2 before the owner answers. Record the answer in design.md's Owner decisions as O2, decided with its date. For the branch not taken, tick its tasks in 1.3 to 1.5 with "(not taken: branch X chosen)".
-- [ ] 1.3 **Branch A, delete:**
+- [x] 1.3 **Branch A, delete:**
   - Add `resolutions` and `components`, with their ID columns, to `table.go` and `TestOvalTableNames`.
   - In `load.go`, after the `InsertOval` loop and before the final `UpsertFetchMeta`, delete, as the ingest role through a pgx connection on the source DSN, the rows of each table 1.1 found orphaned whose parent is gone. A failure fails the item.
   - Change `TestReloadOrphans` to assert zero orphans.

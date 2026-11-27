@@ -8,12 +8,13 @@ import (
 	gormschema "gorm.io/gorm/schema"
 )
 
-// names are the tables and columns of goval's models that our own reads
-// use: Debian's advisories (debian_advisories.go; design D9, owner decision
-// O4 a) and the matching definitions of listOvalByPackage's pages
-// (pages.go; design D16, O9). They are checked on every goval bump
-// (TestOvalTableNames, TestDebianAdvisoriesMatchUpstream,
-// TestPackagePagesMatchUpstream).
+// names are the tables and columns of goval's models that our own SQL
+// uses: Debian's advisories (debian_advisories.go; design D9, owner decision
+// O4 a), the matching definitions of listOvalByPackage's pages (pages.go;
+// design D16, O9), and ingest's delete of the components a reload leaves
+// behind (load.go; fix-oval-read-consistency D6, O2 A). They are checked on
+// every goval bump (TestOvalTableNames, TestDebianAdvisoriesMatchUpstream,
+// TestPackagePagesMatchUpstream, TestReloadOrphans).
 type names struct {
 	roots, rootID, family, osVersion                      string
 	definitions, definitionRowID, definitionRoot, defID   string
@@ -21,6 +22,8 @@ type names struct {
 	advisories, advisoryID, advisoryDefinition            string
 	cves, cveAdvisory, cveID                              string
 	packages, packageDefinition, packageName, packageArch string
+	resolutions, resolutionID                             string
+	components, componentResolution                       string
 }
 
 // tableNames names them from goval's model types, with GORM's default
@@ -39,6 +42,8 @@ var tableNames = sync.OnceValues(func() (names, error) {
 		{&models.Debian{}, &n.debians, map[string]*string{"DefinitionID": &n.debianDefinition, "DSA": &n.dsa}},
 		{&models.Advisory{}, &n.advisories, map[string]*string{"ID": &n.advisoryID, "DefinitionID": &n.advisoryDefinition}},
 		{&models.Cve{}, &n.cves, map[string]*string{"AdvisoryID": &n.cveAdvisory, "CveID": &n.cveID}},
+		{&models.Resolution{}, &n.resolutions, map[string]*string{"ID": &n.resolutionID}},
+		{&models.Component{}, &n.components, map[string]*string{"ResolutionID": &n.componentResolution}},
 	} {
 		s, err := gormschema.Parse(m.model, cache, gormschema.NamingStrategy{})
 		if err != nil {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	ovaldb "github.com/vulsio/goval-dictionary/db"
 	"github.com/vulsio/goval-dictionary/models"
 )
@@ -20,7 +21,7 @@ const dialect = "postgres"
 //
 //	NewDB (migrates the oval schema) -> GetFetchMeta -> OutDated check ->
 //	UpsertFetchMeta -> fetch -> build -> one InsertOval per root ->
-//	LastFetchedAt -> UpsertFetchMeta
+//	delete orphan components -> LastFetchedAt -> UpsertFetchMeta
 //
 // Nothing is written before the whole release is fetched and built, so a
 // failed fetch or build keeps the release's rows. InsertOval replaces one
@@ -29,6 +30,10 @@ const dialect = "postgres"
 // in the same load stay replaced (spec scenario "SUSE service pack fails part
 // way"). Fedora's load stamps LastFetchedAt too, which its upstream command
 // skips.
+//
+// After the inserts, load deletes the components a reload left behind
+// (deleteOrphanComponents). A failure there fails the item, as a failed
+// UpsertFetchMeta after the inserts does; the roots stay replaced.
 //
 // Upstream ignores ctx, so cancelling stops before a release, not inside one.
 // Errors may carry the DSN; ingest redacts every recorded or logged error.
@@ -90,9 +95,49 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 		}
 	}
 
+	if err := deleteOrphanComponents(ctx, sourceDSN); err != nil {
+		return fmt.Errorf("oval %s %s: %w", f.name, rel, err)
+	}
+
 	meta.LastFetchedAt = time.Now()
 	if err := drv.UpsertFetchMeta(meta); err != nil {
 		return fmt.Errorf("write oval fetch metadata: %w", err)
+	}
+	return nil
+}
+
+// deleteOrphanComponents deletes, as the ingest role through sourceDSN, the
+// components whose resolution is gone (fix-oval-read-consistency design D6,
+// owner decision O2 A; CR-014). InsertOval deletes a root's old advisories
+// with Select(clause.Associations), and gorm v1.25.7's
+// DeleteBeforeAssociations builds the nested has-many delete from an empty
+// Resolution, whose ID list is empty, so it skips Resolution.Components:
+// every reload of a release with components (Red Hat's) leaves them behind.
+// Nothing reads them, since no resolution reaches them. It runs on every
+// load, also clearing what earlier loads left; loads of oval never overlap
+// (the source's advisory lock), so no uncommitted insert races it. This is
+// a write in goval's tables outside goval's API, a bounded coupling under
+// ADR-001, held by TestReloadOrphans, TestReloadKeepsReachableComponents and
+// TestOvalTableNames.
+func deleteOrphanComponents(ctx context.Context, sourceDSN string) (err error) {
+	n, err := tableNames()
+	if err != nil {
+		return err
+	}
+	q := fmt.Sprintf(`DELETE FROM %s c WHERE NOT EXISTS (SELECT 1 FROM %s r WHERE r.%s = c.%s)`,
+		pgx.Identifier{n.components}.Sanitize(), pgx.Identifier{n.resolutions}.Sanitize(),
+		pgx.Identifier{n.resolutionID}.Sanitize(), pgx.Identifier{n.componentResolution}.Sanitize())
+	conn, err := pgx.Connect(ctx, sourceDSN)
+	if err != nil {
+		return fmt.Errorf("delete orphan components: connect: %w", err)
+	}
+	defer func() {
+		if cerr := conn.Close(context.WithoutCancel(ctx)); cerr != nil {
+			err = errors.Join(err, fmt.Errorf("delete orphan components: close: %w", cerr))
+		}
+	}()
+	if _, err := conn.Exec(ctx, q); err != nil {
+		return fmt.Errorf("delete orphan components: %w", err)
 	}
 	return nil
 }
