@@ -93,9 +93,11 @@ None. Rollback: revert the commits; nothing outside the repository changes.
 
 ## Owner decisions
 
-- D1, the scanner: pending.
-- D5, `make check`: pending.
-- D4: recommended default, open to the owner at review.
+Taken 2026-11-27:
+
+- D1, the scanner: **A, gitleaks v8.30.1**.
+- D5, `make check`: **A, `make secret-scan`, also run by `make check`**.
+- D4: recommended default (fingerprints in `.gitleaksignore`), open to the owner at review.
 
 Checked against every accepted ADR (001 to 008): none covers repository tooling.
 
