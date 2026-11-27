@@ -24,7 +24,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
 
 ## 3. ADRs (design D7, D8)
 
-- [ ] 3.1 ADR-001: the package-pages amendment, the "OVAL CVE lookup" bullet, the dated write note, the risks and the validation line. Verify:
+- [x] 3.1 ADR-001: the package-pages amendment, the "OVAL CVE lookup" bullet, the dated write note, the risks and the validation line. Verify:
   - the Status line, the Decision and the earlier notes are unchanged in `git diff`;
   - the new note sits after the "Commit check" bullet and before the MSRC bullet;
   - every test named exists.
