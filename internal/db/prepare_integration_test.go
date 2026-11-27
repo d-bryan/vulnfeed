@@ -4,11 +4,15 @@ package db_test
 
 import (
 	"context"
+	"errors"
+	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
@@ -72,14 +76,64 @@ func TestPrepareCreatesSchemas(t *testing.T) {
 	}
 }
 
-// Spec database-setup: repeated preparation.
+// privileges returns what Prepare sets, read as the superuser: each
+// schema's owner and ACL, the default privileges, and the status table's
+// ACL, one line each in a fixed order.
+func privileges(t *testing.T, pg *dbtest.Postgres) []string {
+	t.Helper()
+	ctx := context.Background()
+	conn := connect(t, pg.SuperuserDSN)
+	var out []string
+	collect := func(sql string, args ...any) {
+		rows, err := conn.Query(ctx, sql, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, lines...)
+	}
+	collect(`SELECT 'schema ' || n.nspname || ' owner ' || r.rolname || ' acl ' || coalesce(n.nspacl::text, '-')
+		FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner WHERE n.nspname = ANY($1) ORDER BY n.nspname`, db.Schemas())
+	collect(`SELECT 'default ' || r.rolname || ' ' || d.defaclobjtype::text || ' ' || coalesce(n.nspname, '*') || ' ' || d.defaclacl::text
+		FROM pg_default_acl d JOIN pg_roles r ON r.oid = d.defaclrole LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
+		ORDER BY 1`)
+	collect(`SELECT 'table ' || $1::text || ' acl ' || coalesce(relacl::text, '-') FROM pg_class WHERE oid = to_regclass($1)`, db.StatusTable)
+	return out
+}
+
+// Spec database-setup: repeated preparation. A second Prepare leaves every
+// owner, schema ACL, default privilege and the status table's ACL as they
+// were (CR-049; strengthen-test-suite design D4).
 func TestPrepareIdempotent(t *testing.T) {
 	pg := dbtest.Start(t)
 	prepare(t, pg)
-	before := schemaOwners(t, pg)
+	before := privileges(t, pg)
+	// What the first Prepare set, so equality below is not of two empty
+	// snapshots: five schemas, two default privileges, the status table.
+	var schemas, defaults, tables int
+	for _, l := range before {
+		switch {
+		case strings.HasPrefix(l, "schema "):
+			schemas++
+			if !strings.Contains(l, dbtest.ServeRole+"=U/") {
+				t.Errorf("serve has no USAGE: %s", l)
+			}
+		case strings.HasPrefix(l, "default "):
+			defaults++
+		case strings.HasPrefix(l, "table ") && strings.Contains(l, dbtest.ServeRole+"=r/"):
+			tables++
+		}
+	}
+	if schemas != 5 || defaults != 2 || tables != 1 {
+		t.Fatalf("after the first Prepare: %d schemas, %d default privileges, %d readable status tables; want 5, 2, 1:\n%s",
+			schemas, defaults, tables, strings.Join(before, "\n"))
+	}
 	prepare(t, pg)
-	if after := schemaOwners(t, pg); len(after) != len(before) || len(after) != 5 {
-		t.Errorf("schemas before %v, after %v", before, after)
+	if after := privileges(t, pg); !reflect.DeepEqual(after, before) {
+		t.Errorf("privileges changed on the second Prepare:\nbefore\n%s\nafter\n%s", strings.Join(before, "\n"), strings.Join(after, "\n"))
 	}
 }
 
@@ -131,13 +185,23 @@ func TestServeCannotWrite(t *testing.T) {
 		`INSERT INTO cve.t VALUES (1)`,
 		`SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE; INSERT INTO cve.t VALUES (2)`,
 	} {
-		if _, err := serve.Exec(ctx, stmt); err == nil {
-			t.Errorf("serve ran %q, want it refused", stmt)
+		// Refused for the role's privileges (42501) or for the read-only
+		// transaction (25006), whichever PostgreSQL checks first; any other
+		// error would not show that serve cannot write (CR-049).
+		_, err := serve.Exec(ctx, stmt)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || (pgErr.Code != "42501" && pgErr.Code != "25006") {
+			t.Errorf("serve ran %q: err = %v, want SQLSTATE 42501 or 25006", stmt, err)
 		}
 	}
+	admin := connect(t, pg.SuperuserDSN)
 	var n int
-	if err := connect(t, pg.SuperuserDSN).QueryRow(ctx, `SELECT count(*) FROM cve.t`).Scan(&n); err != nil || n != 0 {
+	if err := admin.QueryRow(ctx, `SELECT count(*) FROM cve.t`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("cve.t has %d rows (%v), want 0", n, err)
+	}
+	var absent bool
+	if err := admin.QueryRow(ctx, `SELECT to_regclass('cve.x') IS NULL`).Scan(&absent); err != nil || !absent {
+		t.Errorf("cve.x absent = %v (%v), want no such table", absent, err)
 	}
 }
 

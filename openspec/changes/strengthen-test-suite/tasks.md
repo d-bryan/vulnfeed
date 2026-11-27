@@ -54,7 +54,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 4. Tighter assertions (CR-049; design D4, O2)
 
-- [ ] 4.1 In `internal/db/prepare_integration_test.go`:
+- [x] 4.1 In `internal/db/prepare_integration_test.go`:
   - `TestServeCannotWrite` requires `*pgconn.PgError` code `42501` or `25006` for each statement, and `to_regclass('cve.x') IS NULL`;
   - `TestPrepareIdempotent` compares a snapshot of schema owners and ACLs, `pg_default_acl` and `meta.source_status`'s ACL before and after the second `Prepare`.
 
