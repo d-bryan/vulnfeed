@@ -168,3 +168,22 @@ func TestNonEmpty(t *testing.T) {
 		t.Error("the range finished without panicking")
 	})
 }
+
+// Design D5: every feed has a count that the post-load check reads, so a feed
+// left empty by its load fails whichever feed it is.
+func TestFeedCountsCoverEveryFeed(t *testing.T) {
+	feeds := []string{FeedNVD, FeedVulnCheck, FeedEUVD, FeedCisco, FeedPaloAlto, FeedMitre, FeedFortinet, FeedJVN}
+	for _, f := range feeds {
+		if feedCounts[f] == nil {
+			t.Errorf("feed %s has no count", f)
+		}
+	}
+	if len(feedCounts) != len(feeds) {
+		t.Errorf("%d counts for %d feeds", len(feedCounts), len(feeds))
+	}
+	for _, it := range NewSource(defaultCVE).Items() {
+		if feedCounts[it.Feed] == nil {
+			t.Errorf("item %s has no count", it.Feed)
+		}
+	}
+}

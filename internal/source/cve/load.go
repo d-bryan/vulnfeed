@@ -124,6 +124,38 @@ func fortinetInsert(drv cvedb.DB, advs []models.Fortinet) error {
 	return drv.InsertFortinet(advs)
 }
 
+// feedCounts maps each feed to upstream's count of the feed's parent rows
+// (db/db.go at v0.16.2), which the post-load check reads (design D5).
+var feedCounts = map[string]func(cvedb.DB) (int, error){
+	FeedNVD:       cvedb.DB.CountNvd,
+	FeedVulnCheck: cvedb.DB.CountVulncheck,
+	FeedEUVD:      cvedb.DB.CountEuvd,
+	FeedCisco:     cvedb.DB.CountCisco,
+	FeedPaloAlto:  cvedb.DB.CountPaloalto,
+	FeedMitre:     cvedb.DB.CountMitre,
+	FeedFortinet:  cvedb.DB.CountFortinet,
+	FeedJVN:       cvedb.DB.CountJvn,
+}
+
+// checkNotEmpty fails a load that left its feed with no record (design D5).
+// It is the only check for nvd, mitre and jvn, which download inside their
+// Insert*, and a backstop for the others. The rows are already replaced by
+// then, so this makes the status truthful; it cannot keep them.
+func checkNotEmpty(drv cvedb.DB, feed string) error {
+	count, ok := feedCounts[feed]
+	if !ok {
+		return fmt.Errorf("cve feed %q has no count", feed)
+	}
+	n, err := count(drv)
+	if err != nil {
+		return fmt.Errorf("count the %s records: %w", feed, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%s holds no records after the load", feed)
+	}
+	return nil
+}
+
 // dialect is the upstream database type for PostgreSQL.
 const dialect = "postgres"
 
@@ -175,6 +207,9 @@ func loadWith(ctx context.Context, sourceDSN, feed string, step feedStep) (err e
 	}
 
 	if err := step(drv); err != nil {
+		return fmt.Errorf("load cve feed %s: %w", feed, err)
+	}
+	if err := checkNotEmpty(drv, feed); err != nil {
 		return fmt.Errorf("load cve feed %s: %w", feed, err)
 	}
 

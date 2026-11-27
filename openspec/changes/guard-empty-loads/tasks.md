@@ -64,7 +64,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 
 ## 4. CVE: count after every load (design D5, D6; spec `cve-source`, "A CVE load that leaves its feed empty fails")
 
-- [ ] 4.1 Post-load zero count.
+- [x] 4.1 Post-load zero count.
   - **Test first:** integration `TestLoadEmptyAfterInsertFails` (scenario "Empty download inside the insert"). Over earlier `fortinet` rows, a replaced step `drv.InsertFortinet(nil)` commits an empty feed (replaced steps skip D4). The load fails with "fortinet holds no records after the load", and `CountFortinet` is 0.
 
     Add unit `TestFeedCountsCoverEveryFeed`: the feed-to-`Count*` table has an entry for each of the eight feed constants.

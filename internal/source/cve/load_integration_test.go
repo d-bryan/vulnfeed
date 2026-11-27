@@ -268,3 +268,27 @@ func TestLoadEmptyFetchKeepsRows(t *testing.T) {
 		}
 	})
 }
+
+// Spec cve-source, "A CVE load that leaves its feed empty fails": scenario
+// "Empty download inside the insert" (design D5). nvd, mitre and jvn download
+// inside their Insert*, which cannot run without the network. A replaced
+// step with upstream's real delete-and-commit over an empty feed has the same
+// effect: InsertFortinet(nil) commits an empty fortinet.
+func TestLoadEmptyAfterInsertFails(t *testing.T) {
+	_, sourceDSN := loadDB(t)
+	ctx := context.Background()
+	src := NewSource(defaultCVE)
+	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
+	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+		t.Fatal(err)
+	}
+
+	withSteps(t, map[string]feedStep{FeedFortinet: func(drv cvedb.DB) error { return drv.InsertFortinet(nil) }})
+	err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet})
+	if err == nil || !strings.Contains(err.Error(), "fortinet holds no records after the load") {
+		t.Fatalf("error = %v, want one saying fortinet holds no records after the load", err)
+	}
+	if n := count(t, readDriver(t, sourceDSN).CountFortinet); n != 0 {
+		t.Errorf("fortinet rows = %d, want 0 (upstream's insert committed an empty feed)", n)
+	}
+}
