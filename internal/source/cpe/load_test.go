@@ -105,3 +105,31 @@ func TestLoadCancelledBeforeStart(t *testing.T) {
 		t.Fatal("a cancelled load started")
 	}
 }
+
+// Spec cpe-source, "An empty CPE fetch fails before writing" (design D2): a
+// fetch that yields no CPE fails with an error saying so, and InsertCpes,
+// which would delete the feed's rows, is never called. A feed that holds
+// only deprecated CPEs is not empty.
+func TestFetchStepEmptyFails(t *testing.T) {
+	var inserted bool
+	ins := insertFunc(func(models.FetchType, models.FetchedCPEs) error { inserted = true; return nil })
+
+	for name, cpes := range map[string]models.FetchedCPEs{
+		"nothing":           {},
+		"entries without":   {CPEs: []models.FetchedCPE{{Title: "a"}}, Deprecated: []models.FetchedCPE{{Title: "b"}}},
+		"empty collections": {CPEs: []models.FetchedCPE{}, Deprecated: []models.FetchedCPE{}},
+	} {
+		inserted = false
+		n, err := fetchStep(func() (models.FetchedCPEs, error) { return cpes, nil }, models.NVD)(&stepDB{insert: ins})
+		if err == nil || !strings.Contains(err.Error(), "no CPEs fetched") || n != 0 || inserted {
+			t.Errorf("%s: step = %d, %v, inserted %v; want 0, an error saying no CPEs fetched, no insert", name, n, err, inserted)
+		}
+	}
+
+	inserted = false
+	deprecated := models.FetchedCPEs{Deprecated: []models.FetchedCPE{{Title: "b", CPEs: []string{"z"}}}}
+	n, err := fetchStep(func() (models.FetchedCPEs, error) { return deprecated, nil }, models.NVD)(&stepDB{insert: ins})
+	if err != nil || n != 1 || !inserted {
+		t.Errorf("deprecated only: step = %d, %v, inserted %v; want 1, nil, inserted", n, err, inserted)
+	}
+}

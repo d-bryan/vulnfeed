@@ -215,10 +215,8 @@ func TestLoadDetectsUncommittedInsert(t *testing.T) {
 		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls, fx{title: "Go 1.3rc1", cpe: goFS}))
 		// A changed feed.
 		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls, fx{title: "Go 1.4", cpe: goFS2}))
-		// An empty feed: upstream deletes the rows and inserts none.
-		mustLoad(t, sourceDSN, FeedVuls, fixtureStep(models.Vuls))
-		if got := storedCPEs(t, sourceDSN, models.Vuls); len(got) != 0 {
-			t.Errorf("vuls CPEs = %v after an empty load, want none", got)
+		if got := storedCPEs(t, sourceDSN, models.Vuls); !slices.Equal(got, []string{goFS2}) {
+			t.Errorf("vuls CPEs = %v after the reloads, want [%s]", got, goFS2)
 		}
 	})
 }
@@ -241,4 +239,46 @@ func TestLoadInsertFailureKeepsRows(t *testing.T) {
 	if got := storedCPEs(t, sourceDSN, models.Vuls); !slices.Equal(got, []string{goFS}) {
 		t.Errorf("vuls CPEs = %v, want the earlier [%s]", got, goFS)
 	}
+}
+
+// emptyFetcher stands in for a feed whose download yields no CPE.
+func emptyFetcher() (models.FetchedCPEs, error) { return models.FetchedCPEs{}, nil }
+
+// Spec cpe-source, "An empty CPE fetch fails before writing": scenarios
+// "Empty fetch over earlier CPEs" and "First load with an empty fetch"
+// (design D2). The step is the real fetchStep over a fetcher that returns
+// nothing.
+func TestLoadEmptyFetchKeepsRows(t *testing.T) {
+	const wantErr = "no CPEs fetched"
+
+	t.Run("over earlier rows", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		mustLoad(t, sourceDSN, FeedNVD, fixtureStep(models.NVD, fx{title: "Linux Kernel 6.1", cpe: kernelFS}))
+		before, err := readDriver(t, sourceDSN).GetFetchMeta()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = load(t, sourceDSN, FeedNVD, fetchStep(emptyFetcher, models.NVD))
+		if err == nil || !strings.Contains(err.Error(), wantErr) {
+			t.Fatalf("error = %v, want %q", err, wantErr)
+		}
+		if got := storedCPEs(t, sourceDSN, models.NVD); !slices.Equal(got, []string{kernelFS}) {
+			t.Errorf("nvd CPEs = %v, want the earlier [%s]", got, kernelFS)
+		}
+		after, err := readDriver(t, sourceDSN).GetFetchMeta()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !after.LastFetchedAt.Equal(before.LastFetchedAt) {
+			t.Errorf("LastFetchedAt moved from %v to %v on an empty fetch", before.LastFetchedAt, after.LastFetchedAt)
+		}
+	})
+	t.Run("first load", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		err := load(t, sourceDSN, FeedVuls, fetchStep(emptyFetcher, models.Vuls))
+		if err == nil || !strings.Contains(err.Error(), wantErr) {
+			t.Fatalf("error = %v, want %q", err, wantErr)
+		}
+	})
 }

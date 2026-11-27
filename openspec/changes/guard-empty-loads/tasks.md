@@ -16,7 +16,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 
 ## 2. CPE: empty fetch and short insert (design D2, D3, D6; spec `cpe-source`)
 
-- [ ] 2.1 Empty fetch fails before `InsertCpes` (D2; scenarios "Empty fetch over earlier CPEs" and "First load with an empty fetch").
+- [x] 2.1 Empty fetch fails before `InsertCpes` (D2; scenarios "Empty fetch over earlier CPEs" and "First load with an empty fetch").
   - **Test first:**
     - unit `TestFetchStepEmptyFails`: `fetchStep` with a fetcher returning empty `FetchedCPEs` and a fake `cpedb.DB` (the interface embedded, `InsertCpes` recorded) returns an error containing "no CPEs fetched", and `InsertCpes` is never called;
     - integration `TestLoadEmptyFetchKeepsRows`: over earlier `nvd` rows, a load with `fetchStep(emptyFetcher, models.NVD)` fails with "no CPEs fetched". `storedCPEs` is unchanged and `LastFetchedAt` has not moved. On an empty schema the same load fails too.

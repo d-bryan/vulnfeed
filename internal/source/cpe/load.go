@@ -45,8 +45,13 @@ var feedSteps = func() map[string]LoadStep {
 	return steps
 }()
 
+// errNoCPEs is the empty-fetch failure (design D2): a fetch that yields no
+// CPE never reaches InsertCpes, which would delete the feed's rows.
+var errNoCPEs = errors.New("no CPEs fetched")
+
 // fetchStep fetches a whole feed and inserts it as fetchType. It reports
-// every CPE string fetched, current and deprecated.
+// every CPE string fetched, current and deprecated. A fetch that yields none
+// fails before InsertCpes runs, so the feed keeps its earlier rows.
 func fetchStep(fetch func() (models.FetchedCPEs, error), fetchType models.FetchType) LoadStep {
 	return func(drv cpedb.DB) (int, error) {
 		cpes, err := fetch()
@@ -58,6 +63,9 @@ func fetchStep(fetch func() (models.FetchedCPEs, error), fetchType models.FetchT
 			for _, c := range list {
 				n += len(c.CPEs)
 			}
+		}
+		if n == 0 {
+			return 0, errNoCPEs
 		}
 		if err := drv.InsertCpes(fetchType, cpes); err != nil {
 			return n, fmt.Errorf("insert: %w", err)
