@@ -16,7 +16,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
   - `searchSlots` 2, `searchWait` 2 s, `retryAfter` "1", `maxLength` 255 and `rankCheckEvery` 4096 match `internal/source/cpe`;
   - the four statuses match `internal/source/cve/api.go` and `api/openapi-3.0.yaml`;
   - `git diff` touches only those three bullets and the one new paragraph, and "Huma settings" is unchanged.
-- [ ] 1.4 The "Configuration" sentence and YAML line, and the "Search gate" bullet in "Serve's connection bounds" (design D4). Verify:
+- [x] 1.4 The "Configuration" sentence and YAML line, and the "Search gate" bullet in "Serve's connection bounds" (design D4). Verify:
   - `allowed_hosts` and `VULNFEED_SERVER_ALLOWED_HOSTS` match `internal/config/config.go` and `deploy/config.yaml`;
   - 4 matches `db.PoolConns` (`grep -rn 'PoolConns' internal/db`) and the 44 ceiling is unchanged;
   - `git diff` shows only added text in those places.
