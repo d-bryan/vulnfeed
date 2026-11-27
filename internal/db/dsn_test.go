@@ -1,6 +1,16 @@
 package db
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +50,56 @@ func TestSourceDSN(t *testing.T) {
 	}
 	if _, err := SourceDSN("postgres://[bad", "cve"); err == nil {
 		t.Error("SourceDSN accepted an unparseable connection string")
+	}
+}
+
+// harden-deployment-config design D8 (CR-057): the connection string
+// deploy/README.md recommends for a database on another host keeps
+// sslmode=verify-full and sslrootcert when the per-source search_path is
+// added, and pgx then checks the server certificate and name against that CA.
+func TestSourceDSNKeepsTLSParameters(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "test CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, ca, ca, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caFile := filepath.Join(t.TempDir(), "db-ca.pem")
+	if err := os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	base := "postgres://vulnfeed_serve:pw@db.example:5432/vulnfeed?sslmode=verify-full&sslrootcert=" + url.QueryEscape(caFile) //nolint:gosec // G101: a fake password
+	got, err := SourceDSN(base, "cve")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(got)
+	if err != nil {
+		t.Fatalf("SourceDSN output is not a URL: %v", err)
+	}
+	q := u.Query()
+	if q.Get("sslmode") != "verify-full" || q.Get("sslrootcert") != caFile || q.Get("search_path") != "cve" {
+		t.Errorf("parameters not kept: %s", u.RawQuery)
+	}
+	cfg, err := pgxpool.ParseConfig(got)
+	if err != nil {
+		t.Fatalf("SourceDSN output does not parse: %v", err)
+	}
+	tlsCfg := cfg.ConnConfig.TLSConfig
+	if tlsCfg == nil || tlsCfg.RootCAs == nil || tlsCfg.InsecureSkipVerify {
+		t.Errorf("verify-full with sslrootcert did not give a verifying TLS config using that CA: %+v", tlsCfg)
 	}
 }
 

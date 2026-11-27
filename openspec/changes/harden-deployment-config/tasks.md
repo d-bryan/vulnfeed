@@ -47,7 +47,7 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 6. Database TLS note (CR-057)
 
-- [ ] 6.1 In `deploy/README.md` "With your own PostgreSQL 18", step 2, recommend `sslmode=verify-full` (with `sslrootcert` when the CA is not in the system store) for a database on another host. Say that the defaults leave `sslmode` unset, which pgx treats as `prefer`, and that TLS deployment stays out of scope (OOS-006) (design D8). Verify that `TestSourceDSN` (`internal/db/dsn_test.go:11`) passes with an added case: the note's example URL with `sslmode=verify-full&sslrootcert=…` keeps both parameters after the per-source `search_path` is added (`go test ./internal/db/`).
+- [x] 6.1 In `deploy/README.md` "With your own PostgreSQL 18", step 2, recommend `sslmode=verify-full` (with `sslrootcert` when the CA is not in the system store) for a database on another host. Say that the defaults leave `sslmode` unset, which pgx treats as `prefer`, and that TLS deployment stays out of scope (OOS-006) (design D8). Verify that `TestSourceDSN` (`internal/db/dsn_test.go:11`) passes with an added case: the note's example URL with `sslmode=verify-full&sslrootcert=…` keeps both parameters after the per-source `search_path` is added (`go test ./internal/db/`).
 
 ## 7. Final checks
 

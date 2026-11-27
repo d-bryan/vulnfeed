@@ -309,3 +309,18 @@ overlaps the old process, the new one can answer 503 until the old one exits.
    The defaults are those strings without passwords; libpq's `PGPASSWORD`
    and `~/.pgpass` also work. `vulnfeed` sets `search_path` for each source
    itself, so the strings must not set it.
+
+   For a database on another host, add `sslmode=verify-full` to both strings,
+   and `sslrootcert=/path/to/ca.pem` when the server certificate's CA is not
+   in the system store:
+
+   ```sh
+   export VULNFEED_DATABASE_SERVE_DSN='postgres://vulnfeed_serve:…@db.example:5432/vulnfeed?sslmode=verify-full&sslrootcert=/etc/ssl/db-ca.pem'
+   ```
+
+   The defaults leave `sslmode` unset, which pgx treats as `prefer`: TLS if
+   the server offers it, plain text otherwise, and no check of the
+   certificate. Only `verify-full` also checks that the certificate is
+   valid and names the host, which is what stops a machine in the middle.
+   `vulnfeed` keeps both parameters when it adds `search_path`. Setting up TLS
+   on the server is not part of this project (OOS-006).
