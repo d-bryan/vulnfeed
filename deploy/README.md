@@ -238,7 +238,8 @@ podman compose -f deploy/compose.yaml exec postgres psql -U postgres -d vulnfeed
 ```
 
 On your own PostgreSQL, run the same two `-c` statements with
-`psql --dbname vulnfeed`. Both take effect for new sessions, so restart
+`psql --dbname vulnfeed`, or run the role script again (it applies them and
+is safe to run again). Both take effect for new sessions, so restart
 `serve` afterwards.
 
 To undo them:
@@ -254,19 +255,37 @@ overlaps the old process, the new one can answer 503 until the old one exits.
 
 ## With your own PostgreSQL 18
 
-1. As a superuser, create the database and the roles once:
+1. As a superuser, create the database and the roles. The role script reads
+   both passwords from the environment, so they never appear in a command
+   line (`ps`, shell history):
 
    ```sh
    createdb vulnfeed
-   psql --dbname vulnfeed \
-        -v ingest_password='…' -v serve_password='…' \
-        -f deploy/sql/roles.sql
+   printf 'ingest role password: '; read -rs VULNFEED_INGEST_PASSWORD; echo
+   printf 'serve role password: '; read -rs VULNFEED_SERVE_PASSWORD; echo
+   export VULNFEED_INGEST_PASSWORD VULNFEED_SERVE_PASSWORD
+   psql --dbname vulnfeed -f deploy/sql/roles.sql
    ```
 
-   The script stops on the first error and is not meant to be rerun: it
-   fails if the roles already exist. It also sets serve's connection limit
-   and statement timeout; for roles created before those were added, see
-   [Serve's connection limit and statement timeout](#serves-connection-limit-and-statement-timeout).
+   - `psql` must be version 15 or later (the script uses `\getenv`), and both
+     passwords must be non-empty; PostgreSQL treats an empty password as
+     none, and the script cannot check for it without sending it. It stops
+     with a message naming the variable if one is not set.
+   - Running it again is safe. A role that exists keeps its password and is
+     not altered, and no password is sent for it; a missing role is created.
+     Every run applies the grants, `default_transaction_read_only = on`
+     and serve's connection limit and statement timeout, so it also brings
+     older roles up to date (see
+     [Serve's connection limit and statement timeout](#serves-connection-limit-and-statement-timeout)).
+     To change a password, use `psql`'s `\password vulnfeed_serve`, which
+     never sends the clear text.
+   - The script's own session turns off statement logging
+     (`log_statement`, `log_min_error_statement`, `log_min_duration_statement`,
+     `log_min_duration_sample` and `log_transaction_sample_rate`), so the
+     first run's `CREATE ROLE ... PASSWORD` stays out of the server log
+     whatever the server's logging is set to. It does not cover
+     `pg_stat_statements`, if you have installed it: that extension may record
+     the statement.
 
 2. Build and point the binary at it, one connection string per role
    (`internal/config`; a config file works too, see `--config`):
