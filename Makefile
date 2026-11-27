@@ -1,9 +1,11 @@
 # Local entry points. `make check` is the local gate: lint, unit tests, hook
-# tests, the committed spec, go mod tidy -diff, OpenSpec validation of the
-# specs and the planning-complete changes, and the secret scan of the whole
-# git history. CI (.github/workflows/ci.yml) also
-# runs the integration tests, e2e, go mod verify and openspec validate --all
-# --strict, which a change paused mid-planning would fail.
+# tests, the committed spec (TEST-005), breaking changes against master
+# (TEST-006), go mod tidy -diff, OpenSpec validation of the specs and the
+# planning-complete changes, and the secret scan of the whole git history.
+# CI (.github/workflows/ci.yml) runs lint, the unit tests, the spec diff, the
+# breaking-change check and the secret scan, and nothing that needs a
+# database: run `make test-integration` and `make e2e` by hand
+# (simplify-ci-release).
 
 GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move
@@ -118,7 +120,7 @@ openspec: ## openspec: validate the specs and every planning-complete change (sk
 		else echo "skip $$c: planning not complete"; fi; \
 	done
 
-check: lint test hooks-test spec tidy openspec secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), tidy, OpenSpec, secret scan
+check: lint test hooks-test spec api-breaking tidy openspec secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), tidy, OpenSpec, secret scan
 	git diff --exit-code api/
 
 image: ## image: build the serve and ingest images the compose file uses

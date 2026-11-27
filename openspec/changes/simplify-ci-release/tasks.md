@@ -4,7 +4,7 @@ Commit messages start with `simplify-ci-release:`. Nothing here pushes, tags or 
 
 ## 1. Local checks
 
-- [ ] 1.1 Spec "Committed spec is current", scenario "Stale spec caught locally", and TEST-006 locally: add `api-breaking` to `make check` (D5). Verify: `make check` passes and its output shows the oasdiff verdict; with a hand-edited `api/openapi-3.0.yaml` it fails on the spec diff; `make api-breaking BASE=HEAD^1` passes on `master`'s history.
+- [x] 1.1 Spec "Committed spec is current", scenario "Stale spec caught locally", and TEST-006 locally: add `api-breaking` to `make check` (D5). Verify: `make check` passes and its output shows the oasdiff verdict; with a hand-edited `api/openapi-3.0.yaml` it fails on the spec diff; `make api-breaking BASE=HEAD^1` passes on `master`'s history.
 
 ## 2. Images
 
