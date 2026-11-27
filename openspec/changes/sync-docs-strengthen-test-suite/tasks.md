@@ -23,7 +23,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
   - every test name written exists on `master`;
   - the hook count, 175, matches `make hooks-test`;
   - `git diff` shows only added text on line 3.
-- [ ] 3.2 TEST-004, TEST-008, TEST-011, TEST-014, TEST-016, TEST-021 and the CI/CD bullet. Verify:
+- [x] 3.2 TEST-004, TEST-008, TEST-011, TEST-014, TEST-016, TEST-021 and the CI/CD bullet. Verify:
   - each changed row keeps its pipe count, and its status keeps its leading text;
   - `grep -n 'a rename or signature change fails the bump PR' docs/architecture/09-VALIDATION-PLAN.md` finds nothing;
   - every test name written exists on `master`, and the linkname counts (4, 1, 1) match the `//go:linkname` lines in the three `driver.go` files;
