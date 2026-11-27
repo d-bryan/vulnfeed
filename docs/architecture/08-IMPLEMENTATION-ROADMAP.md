@@ -8,7 +8,7 @@ Five sequential phases, each gated (diagram: `diagrams/roadmap.mmd`). Phase 0 re
 | 1. CVE module end to end | Ingest framework: per-source lock, skip-and-flag (ADR-006), status table and `/v1/sources` (delivered first, by `add-ingest-framework`); ingest for seven feeds (JVN off); mappers with golden tests; FR-001 to FR-005; pagination cache; CVE rows in `/v1/sources` | Phase 0 | Full ingest time and disk measured (NFR-003); cursor-walk test passes | Memory for the cached sorted set (ADR-005) | Switch hot endpoints to keyset SQL |
 | 2. CPE and OVAL modules | CPE ingest and FR-006; goval glue ported per distro (18 releases across 9 distro streams); FR-007, FR-008; spike S3 | Phase 1 | Every configured release loads or shows `unavailable`; missing-URL test passes | Copied glue drifts from upstream; SUSE or Fedora don't load | Drop the failing release from config; record it in OOS |
 | 3. MSRC module | Own tables and loader for vulnerability and supersedence JSON at the commit `sources.msrc.ref` resolves to; FR-009 | Phase 0 | MSRC endpoints in the spec; golden tests pass | windows-vuln-feed format change | Set `sources.msrc.ref` to the previous data commit |
-| 4. Hardening and v0.1.0 | The SDK-build change (the TEST-007 job); final pre-push step: `add-secret-scan`, then the first push, which brings the first CI run of TEST-005, TEST-006, TEST-007 and TEST-020; `/readyz` schema-version check; README (done, `add-readme-and-license`, 2026-11-27); bundled LICENSE and NOTICE (done, `harden-deployment-config`, 2026-11-27; the project's own LICENSE, `add-readme-and-license`, 2026-11-27); SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
+| 4. Hardening and v0.1.0 | The SDK-build change (the TEST-007 job); final pre-push step: `add-secret-scan` (done, 2026-11-27), then the first push, which brings the first CI run of TEST-005, TEST-006, TEST-007 and TEST-020; `/readyz` schema-version check; README (done, `add-readme-and-license`, 2026-11-27); bundled LICENSE and NOTICE (done, `harden-deployment-config`, 2026-11-27; the project's own LICENSE, `add-readme-and-license`, 2026-11-27); SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
 
 Phase 0 gate status (2026-11-24): S1 passed, S2 passed, and S4 is resolved (the property holds; the mechanism is chosen, and TEST-004 passes once the skeleton implements it). No fallback was needed. What remains for the gate is the skeleton itself, with both spec files generated in CI.
 
@@ -17,7 +17,7 @@ Update 2026-11-25: `add-service-foundation` delivered the skeleton without a dat
 Update 2026-11-25, later:
 - `add-local-deployment` delivered compose with Postgres, which closes that gate item (TEST-018 passes). The first CI run on `master` (TEST-005) is the one item left; it runs after the owner's first push.
 - `add-ingest-framework` delivered the ingest framework ahead of the CVE module: skip-and-flag (ADR-006) moved from phase 2 to phase 1, together with the status table, `/v1/sources` and the per-source lock. Stale detection by age shipped with it, so it left phase 4.
-- Phase 4 ends with a final pre-push step: `add-secret-scan`, then the first push. (Until 2026-11-27 the step was `harden-e2e-checks`, then `review-security-pass`; the owner withdrew both. See the update for `add-readme-and-license`.)
+- Phase 4 ends with a final pre-push step: `add-secret-scan` (done, 2026-11-27), then the first push. (Until 2026-11-27 the step was `harden-e2e-checks`, then `review-security-pass`; the owner withdrew both. See the update for `add-readme-and-license`.)
 
 Update 2026-11-25, `add-cve-module`:
 - Phase 1 has the CVE module without its paged endpoints:
@@ -228,6 +228,16 @@ Update 2026-11-27, `add-readme-and-license`:
 - **Unassigned since the withdrawal:**
   - from `harden-e2e-checks`: e2e checks for an existing volume, a missing password, the image user and a publish address changed on purpose; the vacuous checks (review CR-019); the OVAL package name passed to `bash -c` as an argument (CR-041); the image's own entry point and the default settings file (CR-052); the container settings asserted on running containers;
   - from `review-security-pass`: confirming that every finding of the 2026-11-26 review is fixed, recorded or deferred; a `/security-review` pass; `govulncheck`; a pin audit; the "no authentication" warning under compose and the `service-cli` usage-error wording; and re-checking the accepted risks, which stay accepted with no review assigned (the GHCR filter driver and promisor remote, a host git too old for the git environment, Amazon Linux 2's plain-HTTP and uncapped catalog, the uncapped HTTPS vendor feeds, trickle feeds).
+- **No OpenAPI change.**
+- **No gate moves.**
+
+Update 2026-11-27, `add-secret-scan`:
+- **The history is scanned for secrets before the first push** (`06-ARCHITECTURE.md`, "Security"):
+  - gitleaks v8.30.1 is pinned in its own `tools/gitleaks/go.mod` (owner decision D1; D2), and `make secret-scan` runs it over every commit of every ref, redacted, with the report outside the repository (D3);
+  - the first full-history scan found nothing: 923 commits with content (of 955 reachable; the others add no lines), about 7 MB. `.gitleaksignore` holds the triage rule and no entries (D4); a throwaway clone with a made-up token showed that a new secret still fails the scan;
+  - `make check` runs it, in about 0.3 s (owner decision D5), and `make help` now lists `check`. CI does not run it yet.
+- **What remains of the pre-push step is the first push.**
+- **Found during apply, not assigned:** `TestLazyDriverOpenPanics` (`internal/db`) fails in any checkout whose path contains `secret`. It asserts the log never contains the test DSN's password, `secret`, and the recovered panic's stack trace carries file paths. The code is right; the worktree was moved to a path without the word.
 - **No OpenAPI change.**
 - **No gate moves.**
 

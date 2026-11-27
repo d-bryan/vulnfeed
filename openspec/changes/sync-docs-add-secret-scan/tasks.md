@@ -8,7 +8,7 @@ Doc edits only (design D1). Commit messages start with `sync-docs-add-secret-sca
 
 ## 2. 08-IMPLEMENTATION-ROADMAP.md
 
-- [ ] 2.1 Items 3 and 4: the phase 4 row and bullet, and the dated note. Verify: the row and bullet name `add-secret-scan` as done.
+- [x] 2.1 Items 3 and 4: the phase 4 row and bullet, and the dated note. Verify: the row and bullet name `add-secret-scan` as done.
 
 ## 3. 09-VALIDATION-PLAN.md
 
