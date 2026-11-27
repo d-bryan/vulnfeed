@@ -84,7 +84,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
   - **Test (passes on today's code):** integration `TestLoadIteratorErrorKeepsRows` (scenario "Fetch fails part way"). Over earlier `euvd` rows, a step whose sequence yields one record, then an error, into `drv.InsertEuvd` fails, and `CountEuvd` read through a new driver still sees the earlier rows. This must be the test's last `euvd` load, because the uncommitted transaction keeps its row locks; say so in a comment.
   - **Code:** rewrite the comment at `internal/source/cve/load.go:17-20`. It should say that upstream deletes and inserts in one transaction; that `InsertEuvd`, `InsertCisco`, `InsertPaloalto` and `InsertFortinet` return without `tx.Rollback()` on a mid-stream error (go-cve v0.16.2 `db/rdb.go:916`, `:1428`, `:1523`, `:1185`); and that their rows survive because the transaction never commits.
   - **Verify:** `go test -tags integration ./internal/source/cve/...` passes.
-- [ ] 5.2 `CLAUDE.md`: the `cve` invariant and bump checklist gain:
+- [x] 5.2 `CLAUDE.md`: the `cve` invariant and bump checklist gain:
   - the four `Insert*` that do not roll back, with `TestLoadIteratorErrorKeepsRows` and `TestLoadFailureKeepsRows`;
   - the empty-fetch peek and the post-load `Count*` (`TestLoadEmptyFetchKeepsRows`, `TestLoadEmptyAfterInsertFails`);
   - the source (`guard-empty-loads` D4, D5, D9).

@@ -97,13 +97,15 @@ golangci-lint keeps one issue per line, so a finding can hide behind another on 
 - the eight CVE-ID columns of `GetCveIDs`, to mask disabled feeds (`ids.go`; `TestFeedIDReadsMatchUpstream`);
 - the six CPE tables, to build CPE lists (`cpe_rows.go`; `TestCpeTableQueries`, `TestCpeRowsMatchPerCVEPath`).
 
+The `cve` loads also rely on how upstream's `Insert*` behave. Each deletes the feed's rows and inserts in one transaction, but `InsertEuvd`, `InsertCisco`, `InsertPaloalto` and `InsertFortinet` return on a mid-stream error without `tx.Rollback()`; the earlier rows survive because that transaction never commits (`TestLoadIteratorErrorKeepsRows`, `TestLoadFailureKeepsRows`). An empty fetch is refused before any `Insert*`: `nonEmpty` peeks at the iterator feeds and `fortinet` checks its slice (`TestLoadEmptyFetchKeepsRows`). `nvd`, `mitre` and `jvn` download inside their `Insert*`, so after every load `loadWith` calls the feed's `Count*`, and zero fails the item and still stamps `LastFetchedAt` (`TestLoadEmptyAfterInsertFails`, `TestListsFollowEmptiedFeed`). Source: `guard-empty-loads` D4, D5, D9.
+
 The `cpe` module reads go-cpe's `categorized_cpes` itself, with names from `models.CategorizedCpe` (`table.go`; `TestCpeTableName`):
 - `serve`, as the read-only role: the pairs, the CPEs of one exact pair, the titles and the CPEs of chosen titles, each filtered by the enabled feeds' `fetch_type` and matched with `=`, never `LIKE` (`rows.go`; `TestReadsMatchUpstream`);
 - `ingest`, after each insert: `id` and `fetch_type`, because upstream ignores `Commit`'s result, and the row count, which must equal the fetched count for `nvd` and `vuls` and be above zero for `jvn` (`load.go`; `TestLoadDetectsUncommittedInsert`, `TestLoadDetectsShortInsert`). An empty fetch fails before `InsertCpes`, which would delete the feed's rows (`TestFetchStepEmptyFails`, `TestLoadEmptyFetchKeepsRows`; `guard-empty-loads` D2, D3).
 
 It also relies on upstream's insert: one transaction per fetch type, the ignored `Commit` result, and one result per `FetchedCPE` in `ConvertToModels`. `TestFieldCoverage` fails when `CategorizedCpe` gains or loses a field.
 
-Check all of these on every upstream bump (`add-cursor-pagination` D3, D4; `speed-up-cpe-matching` D2, D3; `add-cpe-module` D3, D5, D10, D17).
+Check all of these on every upstream bump (`add-cursor-pagination` D3, D4; `speed-up-cpe-matching` D2, D3; `add-cpe-module` D3, D5, D10, D17; `guard-empty-loads` D2 to D5, D9).
 
 The `oval` module links goval's `newDB` the same way (`driver.go`; `TestNewDBName`). It reads goval's tables itself in two places, as the read-only role, with names from `table.go` (`TestOvalTableNames`):
 - Debian's DSA-to-CVE map, because goval's own rule (`dsa != ""`) fails on PostgreSQL (`debian_advisories.go`; `TestDebianAdvisoriesMatchUpstream`, which compares with goval on SQLite);
