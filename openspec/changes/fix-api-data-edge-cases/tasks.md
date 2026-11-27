@@ -9,7 +9,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 1. Baseline
 
-- [ ] 1.1 On branch `fix-api-data-edge-cases`, which already carries the planning commits, record the baseline before any code. Verify that `make check` and `make test-integration` pass, and record the result in the commit message.
+- [x] 1.1 On branch `fix-api-data-edge-cases`, which already carries the planning commits, record the baseline before any code. Verify that `make check` and `make test-integration` pass, and record the result in the commit message.
 
 ## 2. CVE lists keep well-formed CVE IDs only (spec `cve-source`, "CVE lists hold well-formed CVE IDs only"; design D1)
 
