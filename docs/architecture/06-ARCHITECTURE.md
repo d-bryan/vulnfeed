@@ -372,6 +372,8 @@ This closes `add-cve-module`'s Risks entry "Unbounded gorm pool". The `cpe` stor
 
 All three passwords are required; compose refuses to start without them (`deploy/.env.example`).
 
+The first-run script also gives the serve role its connection limit and statement timeout ("Database setup", "Roles"). A volume initialised before those were added keeps the old role, because the script runs once; `deploy/README.md` gives the two statements to run once, how to undo them, and notes that two overlapping `serve` processes share the limit (`bound-serve-database-access` D8).
+
 **Settings file** (Q-009, answered by the owner; `add-cpe-module` D13). Compose mounts one YAML file read-only at `/etc/vulnfeed/config.yaml` in `vulnfeed` and `ingest`, and passes it to both with `--config`, so both read the same settings, `sources.*` included:
 - **Which file:** `${VULNFEED_CONFIG_FILE:-./config.yaml}`, relative to `deploy/`. The committed `deploy/config.yaml` lists the `sources.*` switches with their defaults, all commented out, so by default it changes nothing.
 - **Precedence:** environment variables still win. Compose sets the connection strings and `server.listen` from `deploy/.env`, so the file never needs a password and cannot move `serve` off `0.0.0.0:8080` inside the container (ADR-008 is unaffected).
@@ -385,7 +387,7 @@ All three passwords are required; compose refuses to start without them (`deploy
   - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_ATTR_NOSYSTEM`, so git ignores system and global configuration;
   - `GIT_CONFIG_COUNT`/`KEY`/`VALUE`, which force `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the unpacked repository's own config (see "Security").
 
-`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 38 checks in all, which passed on 2026-11-26 at `1fc6c36`:
+`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 38 checks in all, which passed on 2026-11-26 at `1fc6c36` and again on 2026-11-27 at `5be0e54`, with the serve role's limits in place:
 - the image checks above, and loopback publishing;
 - ingesting the Palo Alto feed from GHCR and reading it back through `getCve` and `getCvesBatch`;
 - ingesting the CPE `vuls` feed (one JSON file from GitHub) and reading it back through `listCpeVendorProducts`, `listCpes` and `searchCpes` (`add-cpe-module` D14);
@@ -401,6 +403,7 @@ All three passwords are required; compose refuses to start without them (`deploy
 - **Recovery:** data is re-derivable from upstream, so recovery is a re-ingest. No backup is needed for the MVP; the user can `pg_dump` if they want one.
 - **Security:**
   - Loopback bind by default (configurable, ADR-008) and a read-only `serve` role (recipe under "Database setup").
+  - The serve role's `CONNECTION LIMIT 50` keeps PostgreSQL's remaining connections for `ingest` and administrators, whatever load `serve` takes, and its `statement_timeout` of 60 s ends a runaway read (`bound-serve-database-access` D8; NFR-005).
   - `lastError`, which `/v1/sources` serves without authentication, names no database host, port, database or role in any form a connection string or connection error carries them. Log lines still name them (`harden-ingest-runs` D6, O1; NFR-005).
   - Upstream content is parsed defensively.
   - No secrets are needed: all feeds are public.
@@ -408,7 +411,10 @@ All three passwords are required; compose refuses to start without them (`deploy
   - The upstream fetchers run `git restore` on a `.git` directory unpacked from a GHCR artifact fetched by tag, never by digest. A tampered artifact could ship a `.git/config` that makes git run a command. The ingest image ignores system and global git configuration and forces `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the repository's own config ("Local deployment"); an e2e check proves the override. **Accepted residual risk:** a filter driver whose name the artifact chooses cannot be disabled from the environment. It would run in the one-shot ingest container, as non-root, with the ingest role's credentials. The owner accepted this on 2026-11-25, and it is carried into phase 4's `review-security-pass` (`add-cve-module` D15, security note).
   - Only the ingest image carries `git` and a shell; the network-facing `serve` image has neither.
   - **Accepted exception:** Amazon Linux 2's extras catalog is fetched over plain HTTP (trust boundary 1). The owner kept AL2 in the defaults on 2026-11-26, and the exception is carried into phase 4's `review-security-pass` (`add-oval-module` D5, O6).
-- **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`. A source's single unnamed item, such as `msrc`'s, is logged under the source's name. The upstreams log through log15's root logger, which every subcommand routes into the same JSON log: each line carries `logger: upstream`, the upstream key `err` becomes `error`, and log15 levels map onto the JSON log's levels (`add-ingest-framework` D6). A panic recovered from a load is logged on the item's ERROR line with a `stack` attribute. A source whose run stops gets its own ERROR line, `source run stopped; continuing with the next source`, naming the source and the error (`harden-ingest-runs` D2, D3).
+- **Observability:** JSON logs with source, feed, release, URL, duration, row counts and error; `/v1/sources`; `/healthz`; `/readyz`. A source's single unnamed item, such as `msrc`'s, is logged under the source's name. The upstreams log through log15's root logger, which every subcommand routes into the same JSON log: each line carries `logger: upstream`, the upstream key `err` becomes `error`, and log15 levels map onto the JSON log's levels (`add-ingest-framework` D6). A panic recovered from a load is logged on the item's ERROR line with a `stack` attribute. A source whose run stops gets its own ERROR line, `source run stopped; continuing with the next source`, naming the source and the error (`harden-ingest-runs` D2, D3). In `serve`:
+  - an overloaded database is a WARN line, `the <source> database is overloaded; <SOURCE> requests answer 503`;
+  - a request whose client went away is a DEBUG line, never ERROR;
+  - a recovered CVE worker panic is an ERROR line, `a CVE read panicked`, with a `stack` attribute (`bound-serve-database-access` D6, D9).
 
 ## Links to diagram sources and ADRs
 
