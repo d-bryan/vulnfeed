@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/testcontainers/testcontainers-go/exec"
@@ -219,12 +220,39 @@ func TestRolesScriptOneRoleMissing(t *testing.T) {
 		}
 	}
 
+	// Owner decision O3: the script's own session logs nothing, even on a
+	// server set to log every statement. Prove the setting is in force with a
+	// marker statement from another session first.
+	for _, s := range []string{
+		"ALTER SYSTEM SET log_statement = 'all'",
+		"ALTER SYSTEM SET log_min_duration_statement = 0",
+		"SELECT pg_reload_conf()",
+	} {
+		if _, err := su.Exec(ctx, s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	const marker = "marker-statement-logged"
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(serverLog(t, pg), marker) {
+		if time.Now().After(deadline) {
+			t.Fatal("the server does not log statements after ALTER SYSTEM; the test cannot show the script keeps its own out")
+		}
+		if _, err := su.Exec(ctx, "SELECT '"+marker+"'"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+
 	code, out := runRoles(t, pg, []string{
 		"VULNFEED_INGEST_PASSWORD=" + otherIngestPassword,
 		"VULNFEED_SERVE_PASSWORD=" + otherServePassword,
 	}, nil)
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0; output:\n%s", code, out)
+	}
+	if logged := serverLog(t, pg); strings.Contains(logged, otherServePassword) {
+		t.Errorf("server log contains the password of the role the script created:\n%s", logged)
 	}
 
 	var exists, canConnect bool
