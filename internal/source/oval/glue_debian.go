@@ -1,5 +1,11 @@
 package oval
 
+// This file ports the body of goval-dictionary v0.15.3 (tag commit
+// 2f5e347e8c3a) commands/fetch-debian.go, Copyright the goval-dictionary
+// authors, Apache License 2.0 (third_party/goval-dictionary). Changed from
+// upstream: see glue.go, which lists the changes for every glue_<distro>.go
+// file.
+
 import (
 	"bytes"
 	"encoding/xml"
