@@ -20,11 +20,12 @@ const dialect = "postgres"
 // build (design D3):
 //
 //	NewDB (migrates the oval schema) -> GetFetchMeta -> OutDated check ->
-//	UpsertFetchMeta -> fetch -> build -> one InsertOval per root ->
+//	UpsertFetchMeta -> fetch -> build -> checks -> one InsertOval per root ->
 //	delete orphan components -> LastFetchedAt -> UpsertFetchMeta
 //
-// Nothing is written before the whole release is fetched and built, so a
-// failed fetch or build keeps the release's rows. InsertOval replaces one
+// Nothing is written before the whole release is fetched, built and checked
+// (at least one definition; no definition ID twice in a root), so a failed
+// fetch, build or check keeps the release's rows. InsertOval replaces one
 // root in one transaction and returns Commit's error, so a failed insert
 // keeps that root's earlier rows; a SUSE release's earlier service-pack roots
 // in the same load stay replaced (spec scenario "SUSE service pack fails part
@@ -88,6 +89,12 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 	if packagesFor(f, rel, roots) == 0 {
 		return fmt.Errorf("no affected packages loaded for %s %s", f.name, rel)
 	}
+	// A root holding a definition ID twice would break the package pages'
+	// cursor key; fail before any write (design D4 of
+	// fix-oval-read-consistency).
+	if err := uniqueDefinitionIDs(f, rel, roots); err != nil {
+		return err
+	}
 
 	for i := range roots {
 		if err := drv.InsertOval(&roots[i]); err != nil {
@@ -143,9 +150,21 @@ func deleteOrphanComponents(ctx context.Context, sourceDSN string) (err error) {
 }
 
 // uniqueDefinitionIDs checks that no root of a release's load holds one
-// definitionId twice (fix-oval-read-consistency design D4). Not yet
-// implemented: it passes every load.
-func uniqueDefinitionIDs(_ *family, _ string, _ []models.Root) error {
+// definitionId twice (fix-oval-read-consistency design D4): listOvalByPackage's
+// cursor key is a definitionId, unique within a root (ADR-005), and goval
+// would store the repeat. The same ID in two roots, such as two SUSE service
+// packs, is allowed. It checks every root the build returned, because every
+// one is written.
+func uniqueDefinitionIDs(f *family, rel string, roots []models.Root) error {
+	for _, r := range roots {
+		seen := make(map[string]bool, len(r.Definitions))
+		for _, d := range r.Definitions {
+			if seen[d.DefinitionID] {
+				return fmt.Errorf("definition %s appears twice in oval %s %s (release %s)", d.DefinitionID, f.name, rel, r.OSVersion)
+			}
+			seen[d.DefinitionID] = true
+		}
+	}
 	return nil
 }
 
