@@ -17,7 +17,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 - [x] 1.4 The `cpe` "Memory" bullet under "Pagination" (design D4). Verify:
   - the figures 169, 177, 504, 528 match `openspec/changes/archive/2026-11-27-harden-deployment-config/measurements.md`;
   - `git diff` shows only added text on that bullet.
-- [ ] 1.5 "Local deployment": the two service rows, the "Container settings" paragraph, the "Licences" bullet under "Images" and the e2e paragraph's fourth run (design D5). Verify:
+- [x] 1.5 "Local deployment": the two service rows, the "Container settings" paragraph, the "Licences" bullet under "Images" and the e2e paragraph's fourth run (design D5). Verify:
   - `GOMEMLIMIT`, `VULNFEED_SERVE_GOMEMLIMIT`, `read_only`, `security_opt` and `cap_drop` match `deploy/compose.yaml`, and the two `COPY` lines match `Dockerfile:30,57` (`grep -n`);
   - each service row keeps its column count;
   - `grep -n '39 checks in all (38 when' docs/architecture/06-ARCHITECTURE.md` matches (the correction, D10, is committed first), and no other count is changed;
