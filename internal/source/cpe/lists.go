@@ -2,6 +2,7 @@ package cpe
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -121,14 +122,36 @@ func (s *Store) ListEntries(ctx context.Context, vendor, product string) ([]CpeE
 	if len(s.enabledTypes()) == 0 {
 		return nil, nil
 	}
-	v, err := s.lists.Get(ctx, pairKey(vendor, product), func(ctx context.Context) (any, int, error) {
-		rows, err := s.entries(ctx, vendor, product)
+	return listEntries(ctx, s.lists, vendor, product, func(ctx context.Context) ([]cpeRow, error) {
+		return s.entries(ctx, vendor, product)
+	})
+}
+
+// errNoEntries is the build's answer for a pair with no CPE. The cache keeps
+// no failed build, so an unknown pair leaves nothing behind: a client that
+// asks for many made-up pairs cannot fill the LRU with empty lists
+// (spec cpe-source, "Pair path value limits"; harden-serve-http design D4).
+var errNoEntries = errors.New("no CPE for the pair")
+
+// listEntries is ListEntries' cached read: read supplies the rows of the
+// pair when the cache has no list for it, and an empty list is not kept.
+func listEntries(ctx context.Context, lists *cache.Lists, vendor, product string,
+	read func(context.Context) ([]cpeRow, error),
+) ([]CpeEntry, error) {
+	v, err := lists.Get(ctx, pairKey(vendor, product), func(ctx context.Context) (any, int, error) {
+		rows, err := read(ctx)
 		if err != nil {
 			return nil, 0, err
 		}
 		out := buildEntries(rows)
+		if len(out) == 0 {
+			return nil, 0, errNoEntries
+		}
 		return out, len(out), nil
 	})
+	if errors.Is(err, errNoEntries) {
+		return nil, nil
+	}
 	if v == nil || err != nil {
 		return nil, err
 	}

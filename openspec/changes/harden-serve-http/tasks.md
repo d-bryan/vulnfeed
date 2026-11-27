@@ -84,7 +84,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
   - **Test first:** `TestListCpesImpossibleValues`. The fake `Reader` counts `ListEntries` calls. `/v1/cpes/a%00b/c` and `/v1/cpes/golang/%FF` answer 200 with no items and no `nextCursor`, with zero reader calls and no log line.
   - **Code:** the check in the `listCpes` handler.
   - **Verify:** the test passes.
-- [ ] 5.3 Stop caching empty pair lists.
+- [x] 5.3 Stop caching empty pair lists.
   - **Test first:** `internal/source/cpe/lists_test.go` `TestEmptyPairListNotCached` drives the `ListEntries` build through the cache with the `stamps` fake and a counting build:
     - an empty result answers `nil, nil` and is built again on the next call;
     - a non-empty result is built once.

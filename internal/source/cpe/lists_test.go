@@ -76,3 +76,47 @@ func TestPairListsLRU(t *testing.T) {
 		t.Error("the fixed pair set was evicted with the per-pair lists")
 	}
 }
+
+// Spec cpe-source, "Pair path value limits": scenario "Unknown pairs are not
+// cached" (harden-serve-http design D4). An empty result answers nothing and
+// is built again on the next call; a non-empty one is built once.
+func TestEmptyPairListNotCached(t *testing.T) {
+	s := &stamps{}
+	s.set(t0)
+	l := newTestLists(s)
+	ctx := context.Background()
+
+	var reads atomic.Int64
+	read := func(rows []cpeRow) func(context.Context) ([]cpeRow, error) {
+		return func(context.Context) ([]cpeRow, error) {
+			reads.Add(1)
+			return rows, nil
+		}
+	}
+
+	for range 2 {
+		got, err := listEntries(ctx, l, "nobody", "nothing", read(nil))
+		if err != nil || got != nil {
+			t.Fatalf("an unknown pair gave %v, %v; want nil, nil", got, err)
+		}
+	}
+	if n := reads.Load(); n != 2 {
+		t.Errorf("an unknown pair was read %d times for 2 calls, want 2 (nothing cached)", n)
+	}
+	// Nothing was kept: a build that would now find rows runs and is used.
+	got, err := listEntries(ctx, l, "nobody", "nothing", read([]cpeRow{{uri: "cpe:/a:nobody:nothing:1"}}))
+	if err != nil || len(got) != 1 {
+		t.Fatalf("after the pair gained a CPE: %v, %v; want one entry", got, err)
+	}
+
+	reads.Store(0)
+	for range 3 {
+		got, err := listEntries(ctx, l, "golang", "go", read([]cpeRow{{uri: "cpe:/a:golang:go:1.3"}}))
+		if err != nil || len(got) != 1 {
+			t.Fatalf("a known pair gave %v, %v; want one entry", got, err)
+		}
+	}
+	if n := reads.Load(); n != 1 {
+		t.Errorf("a known pair was read %d times for 3 calls, want 1", n)
+	}
+}
