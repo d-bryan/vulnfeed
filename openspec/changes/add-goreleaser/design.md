@@ -56,7 +56,7 @@ changelog:
   disable: true
 ```
 
-`goreleaser check` validates it (task 1.2); any key the check rejects is fixed there and recorded. The `ldflags` list replaces goreleaser's default, so the binary's version comes only from Go's own VCS stamping (D3), the same in a release archive and in `go build`.
+`goreleaser check` validates it (task 2.2); any key the check rejects is fixed there and recorded. Recorded at apply: the check failed with "scm releases: no remote configured to list refs from", because goreleaser plans a GitHub release by default and the repository has no remote; `release: disable: true` (`customization/publish/scm/_index.md` at v2.20.3) keeps the build local, as the proposal's scope says, and a later publishing change removes it. The `ldflags` list replaces goreleaser's default, so the binary's version comes only from Go's own VCS stamping (D3), the same in a release archive and in `go build`.
 
 ### D3. `vulnfeed version` (owner decision O4)
 

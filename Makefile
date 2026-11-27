@@ -12,6 +12,7 @@ GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 # oasdiff too has its own module file (add-staging-branch-flow D3).
 OASDIFF := go tool -modfile=tools/oasdiff/go.mod oasdiff
 GO_LICENSES := go tool -modfile=tools/go-licenses/go.mod go-licenses
+GORELEASER := go tool -modfile=tools/goreleaser/go.mod goreleaser
 # api-breaking compares REVISION with BASE's committed api/openapi-3.0.yaml.
 BASE ?= master
 REVISION ?= api/openapi-3.0.yaml
@@ -27,7 +28,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -83,6 +84,16 @@ licences: ## licences: licence files of every linked module into build/licences 
 	@d=$$(go list -m -f '{{.Dir}}' github.com/inconshreveable/log15) && \
 		mkdir -p build/licences/github.com/inconshreveable/log15 && \
 		cp "$$d/LICENSE" build/licences/github.com/inconshreveable/log15/LICENSE
+
+# Release archives (add-goreleaser D2, D4): linux, windows and darwin on
+# amd64 and arm64, tar.gz (zip on Windows) with LICENSE, README.md and the
+# generated licences, and a SHA-256 checksums.txt, into dist/. Nothing is
+# published. Verify: cd dist && shasum -a 256 -c checksums.txt
+release-snapshot: ## release-snapshot: build every release archive and checksums.txt into dist/ (goreleaser, nothing published)
+	$(GORELEASER) release --snapshot --clean
+
+release-check: ## release-check: validate .goreleaser.yml
+	$(GORELEASER) check
 
 # The pre-commit rules (add-staging-branch-flow D5) live in .githooks/; this
 # points the clone's git at them. Undo: git config --unset core.hooksPath.

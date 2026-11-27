@@ -1,0 +1,55 @@
+# Release archives for vulnfeed (add-goreleaser design D2), built locally with
+# `make release-snapshot` (nothing is published) and checked with
+# `make release-check`. goreleaser is pinned in tools/goreleaser/go.mod.
+version: 2
+
+project_name: vulnfeed
+
+before:
+  hooks:
+    # The licence of every linked module, into build/licences
+    # (untrack-spikes-generate-licences D2).
+    - make licences
+
+builds:
+  - id: vulnfeed
+    main: ./cmd/vulnfeed
+    binary: vulnfeed
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, windows, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # Replaces goreleaser's default, whose -X flags name variables vulnfeed
+    # does not have: the version comes from Go's own VCS stamping, the same
+    # as in a plain `go build` (`vulnfeed version`).
+    ldflags:
+      - -s -w
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - src: build/licences/**/*
+        dst: licences
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
+
+changelog:
+  disable: true
+
+# Local builds only: no GitHub release is created, so no remote is needed.
+# Publishing is a later change (add-goreleaser, out of scope).
+release:
+  disable: true

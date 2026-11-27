@@ -6,8 +6,9 @@ bin/
 deploy/.env
 deploy/.e2e-config.yaml
 deploy/tests/.env
-# Generated licence files (make licences).
+# Generated licence files (make licences) and release archives (make release-snapshot).
 build/
+dist/
 # Spike code is not kept; each spike's RESULT.md is (untrack-spikes-generate-licences D1).
 /spikes/*/*
 !/spikes/*/RESULT.md
