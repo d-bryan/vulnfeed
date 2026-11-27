@@ -5,7 +5,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 ## 1. CR-014: confirm orphan rows by test, then pause for the owner (design D6, O2)
 
 - [x] 1.1 Add `TestReloadOrphans` (`internal/source/oval/load_integration_test.go`). It loads every fixture family as `loadEveryFamily` does, reloads each one, and counts, as the ingest role, the child rows whose parent row is gone, for each relation listed in design D6. Table and column names come from goval's models. It `t.Log`s the counts per table and fails while any count is non-zero. Verify: the test runs and its log shows the counts.
-- [ ] 1.2 **PAUSE for the owner.** Report the orphan counts per table from 1.1, the expected result (`components` only, equal to the first Red Hat load's components), and the branch options:
+- [x] 1.2 **PAUSE for the owner.** Report the orphan counts per table from 1.1, the expected result (`components` only, equal to the first Red Hat load's components), and the branch options:
   - A: delete the orphans;
   - B: record a known limit;
   - C: refuted, no orphans.
@@ -19,8 +19,8 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
   - Add the scenario "Reload leaves no orphan rows" under a MODIFIED "An OVAL release load replaces that release's definitions" in the delta spec, with the full current requirement text.
 
   Verify: both tests pass, and `openspec validate fix-oval-read-consistency --strict` passes.
-- [ ] 1.4 **Branch B, known limit:** change `TestReloadOrphans` into a characterization test. It asserts that each orphaned table's count after a reload equals the count the previous load stored, with a comment that names the gorm and goval mechanism (design Context) and that a failure means a bump changed it. Add the known limit and the measured growth per Red Hat load to design.md's doc updates. Verify: the test passes.
-- [ ] 1.5 **Branch C, refuted:** keep `TestReloadOrphans` asserting zero as a regression guard. Record CR-014 as refuted, with the test name, in design.md's doc updates for the archive summary. Verify: the test passes.
+- [x] 1.4 (not taken: branch A chosen) **Branch B, known limit:** change `TestReloadOrphans` into a characterization test. It asserts that each orphaned table's count after a reload equals the count the previous load stored, with a comment that names the gorm and goval mechanism (design Context) and that a failure means a bump changed it. Add the known limit and the measured growth per Red Hat load to design.md's doc updates. Verify: the test passes.
+- [x] 1.5 (not taken: branch A chosen) **Branch C, refuted:** keep `TestReloadOrphans` asserting zero as a regression guard. Record CR-014 as refuted, with the test name, in design.md's doc updates for the archive summary. Verify: the test passes.
 
 ## 2. Read-during-reload tests and hooks, written to fail first (design D5)
 

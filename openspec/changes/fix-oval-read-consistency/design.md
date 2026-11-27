@@ -199,6 +199,7 @@ No schema, configuration or OpenAPI change: `go run ./cmd/vulnfeed spec` leaves 
 
 - **O1, CR-012 read strategy for goval-driver reads: decided 2026-11-26, (a) "Snapshot + stamp"**: our own snapshot read for `listOvalByCve` (D2) and a stamp check with one retry for the advisory builds, then 503 (D3). Not chosen: (b), stamp check and retry for both; (c), our own reads for the advisory builds too. Raised because it adds a bounded coupling under ADR-001/ADR-005, which no document settles; every earlier read of goval's tables was an owner decision (O4, O9).
 - **O2, CR-014 orphan rows: decided 2026-11-26: confirm with a test first.** The choice between deleting the orphans (D6 A, a new ADR-001 coupling) and recording a known limit (D6 B) is **deferred to apply**, where the test result decides whether it arises; apply pauses there.
+  - **Decided 2026-11-27 (owner, at apply): A, delete the orphans.** `TestReloadOrphans` confirmed the trace: after a reload of every fixture family, `components` held 4 orphans of 8 rows, equal to the 4 components the first load stored (all from the Red Hat v2 fixture); every other relation held 0. Not chosen: B (known limit). C (refuted) did not arise.
 - **CR-044: not raised.** Settled by ADR-005's premise, `add-oval-module` D6 and `msrc`'s duplicate-ID precedent (D4).
 
 ## Open Questions
