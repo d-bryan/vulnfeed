@@ -119,7 +119,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
     - `replace` writes all three values.
     - `Load` compares all three (`load.go:49-56`), and `loadedCommit` becomes a read of the three columns.
   - **Verify:** the MSRC integration tests pass.
-- [ ] 7.3 Update `CLAUDE.md`'s `msrc` invariant: a windows-vuln-feed bump, or a new MSRC migration, makes the next `ingest msrc` reload even when the commit is unchanged. Verify that the diff touches only that sentence.
+- [x] 7.3 Update `CLAUDE.md`'s `msrc` invariant: a windows-vuln-feed bump, or a new MSRC migration, makes the next `ingest msrc` reload even when the commit is unchanged. Verify that the diff touches only that sentence.
 
 ## 8. `kbIds` order and self-exclusion (spec `msrc-source`, "KB supersedence order"; design D6, O3)
 
