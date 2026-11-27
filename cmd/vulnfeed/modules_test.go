@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/status"
@@ -118,5 +119,39 @@ func TestSourcesListsOvalReleases(t *testing.T) {
 	}
 	if last-first+1 != len(got) {
 		t.Errorf("oval entries are not contiguous")
+	}
+}
+
+// Spec service-config, the per-source stale threshold settings, and spec
+// source-status, "Per-source stale threshold" (CR-021; strengthen-test-suite
+// design D3): each source's own stale_after reaches every one of its status
+// items, and the global value reaches the endpoint (Q-001).
+func TestSourcesStaleAfterPerSource(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.StaleAfter = 168 * time.Hour
+	cfg.Sources.CVE.StaleAfter = 1 * time.Hour
+	cfg.Sources.CPE.StaleAfter = 2 * time.Hour
+	cfg.Sources.OVAL.StaleAfter = 3 * time.Hour
+	cfg.Sources.MSRC.StaleAfter = 4 * time.Hour
+	want := map[string]time.Duration{"cve": time.Hour, "cpe": 2 * time.Hour, "oval": 3 * time.Hour, "msrc": 4 * time.Hour}
+
+	e := statusEndpoint(cfg, nil, nil)
+	if e.StaleAfter != cfg.StaleAfter {
+		t.Errorf("endpoint stale_after = %v, want the global %v", e.StaleAfter, cfg.StaleAfter)
+	}
+	seen := map[string]int{}
+	for _, it := range e.Items {
+		seen[it.Source]++
+		if it.StaleAfter != want[it.Source] {
+			t.Errorf("%s/%s/%s stale_after = %v, want %v", it.Source, it.Feed, it.Release, it.StaleAfter, want[it.Source])
+		}
+	}
+	for s := range want {
+		if seen[s] == 0 {
+			t.Errorf("no %s item", s)
+		}
 	}
 }

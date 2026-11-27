@@ -41,7 +41,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
   Correct `TestIngestAllRunsEverySource`'s comment, which covers a failed source. Verify:
   - `go test -race -tags integration ./cmd/vulnfeed/ -run 'TestIngestAll'` passes;
   - mutation: making `ingest all` stop at the first busy result (`return` in the loop at `ingest.go:60-67`) fails the test.
-- [ ] 3.2 Add `TestSourcesStaleAfterPerSource` to `cmd/vulnfeed/modules_test.go`. Distinct `StaleAfter` per source must appear on every item of `statusEndpoint`, and `Endpoint.StaleAfter` must equal the global value. Verify:
+- [x] 3.2 Add `TestSourcesStaleAfterPerSource` to `cmd/vulnfeed/modules_test.go`. Distinct `StaleAfter` per source must appear on every item of `statusEndpoint`, and `Endpoint.StaleAfter` must equal the global value. Verify:
   - `go test ./cmd/vulnfeed/ -run TestSourcesStaleAfterPerSource` passes;
   - mutation: dropping `StaleAfter: src.StaleAfter()` (`modules.go:117`) fails it.
 - [ ] 3.3 In `internal/status/derive_test.go`:
