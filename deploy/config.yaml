@@ -18,39 +18,39 @@
 #  # DNS names you reach it by, such as vulnfeed.lan; no ports, no wildcards.
 #  allowed_hosts: []
 
-#sources:
-#  cve:
-#    nvd: true
-#    vulncheck: true
-#    euvd: true
-#    cisco: true
-#    paloalto: true
-#    mitre: true
-#    fortinet: true
-#    jvn: false
-#    stale_after: 168h    # unset: the global stale_after
-#  cpe:
-#    nvd: true
-#    vuls: true
-#    jvn: false
-#    stale_after: 168h    # unset: the global stale_after
-#  oval:
-#    # One list of releases per family, loaded in this order. Quote each
-#    # release ("16.0", not 16.0). An empty list, such as fedora: [], turns a
-#    # family off; only this file can do that, because an empty environment
-#    # variable counts as unset. A release not listed is not served (404).
-#    debian: ["13", "12"]
-#    ubuntu: ["24.04", "22.04"]
-#    alpine: ["3.24", "3.23"]
-#    redhat: ["9", "8"]
-#    oracle: ["10", "9"]
-#    amazon: ["2023", "2"]
-#    fedora: ["45", "44"]
-#    suse:
-#      suse-enterprise-server: ["15", "12"]   # 15 also serves 15.1 to 15.7
-#      opensuse-leap: ["16.0", "15.6"]
-#    stale_after: 168h    # unset: the global stale_after
-#  msrc:
-#    enabled: true
-#    ref: main            # a branch, tag or commit SHA; a SHA pins the data
-#    stale_after: 168h    # unset: the global stale_after
+sources:
+  cve:
+    nvd: true
+    vulncheck: true
+    euvd: true
+    cisco: true
+    paloalto: true
+    mitre: true
+    fortinet: true
+    jvn: false
+    stale_after: 168h    # unset: the global stale_after
+  cpe:
+    nvd: true
+    vuls: true
+    jvn: false
+    stale_after: 168h    # unset: the global stale_after
+  oval:
+    # One list of releases per family, loaded in this order. Quote each
+    # release ("16.0", not 16.0). An empty list, such as fedora: [], turns a
+    # family off; only this file can do that, because an empty environment
+    # variable counts as unset. A release not listed is not served (404).
+    debian: ["13", "12"]
+    ubuntu: ["24.04", "22.04"]
+    alpine: ["3.24", "3.23"]
+    redhat: ["9", "8"]
+    oracle: ["10", "9"]
+    amazon: ["2023", "2"]
+    fedora: ["45", "44"]
+    suse:
+      suse-enterprise-server: ["15", "12"]   # 15 also serves 15.1 to 15.7
+      opensuse-leap: ["16.0", "15.6"]
+    stale_after: 168h    # unset: the global stale_after
+  msrc:
+    enabled: true
+    ref: main            # a branch, tag or commit SHA; a SHA pins the data
+    stale_after: 168h    # unset: the global stale_after
