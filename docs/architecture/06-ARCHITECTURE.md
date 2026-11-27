@@ -224,7 +224,7 @@ database:                         # the defaults carry no password; a DSN must n
   serve_role: vulnfeed_serve      # the role ingest grants read access to
 stale_after: 168h                 # a Go duration > 0; 7 days (Q-001). Each module adds a per-source override
 ingest:
-  http_proxy: ""                  # optional http or https URL; passed to the upstreams' http-proxy key
+  http_proxy: ""                  # optional http or https URL; carried by ingest's default HTTP transport, so every fetch uses it; the upstreams' http-proxy key stays empty (harden-ingest-fetch O1 b)
 
 sources:
   cve:
@@ -250,7 +250,7 @@ sources:
     alpine: ["3.24", "3.23"]
     redhat: ["9", "8"]
     oracle: ["10", "9"]
-    amazon: ["2023", "2"]
+    amazon: ["2023", "2"]   # "1" is refused: fetched over plain HTTP end to end (harden-ingest-fetch O4 a)
     fedora: ["45", "44"]
     suse:
       suse-enterprise-server: ["15", "12"]
@@ -273,7 +273,7 @@ Every release below loaded `ok` in `add-oval-module`'s full ingest of 2026-11-26
 | Alpine | 3.24, 3.23 | secdb has `main.yaml` and `community.yaml` for both; no v3.25 yet |
 | RHEL | 9, 8 | Red Hat's OVAL stream index lists no RHEL 10 file (OOS-005) |
 | Oracle | 10, 9 | goval parses the version from definition text; Oracle Linux 10 definitions exist |
-| Amazon | 2023, 2 | goval supports both. AL2 reached end of support 2026-06-30; it stays `ok` while it loads, because `stale` is measured from the last successful load, not from upstream's last change (Q-008). Its extras catalog is fetched over plain HTTP (trust boundary 1; `add-oval-module` O6) |
+| Amazon | 2023, 2 | goval supports both. AL2 reached end of support 2026-06-30; it stays `ok` while it loads, because `stale` is measured from the last successful load, not from upstream's last change (Q-008). Its extras catalog is fetched over plain HTTP (trust boundary 1; `add-oval-module` O6). Release `1` is refused at configuration load (exit 2), because goval fetches it over plain HTTP end to end (`harden-ingest-fetch` D9, O4 a) |
 | Fedora | 45, 44 | Fedora 45 released 2026-11-03. goval's fetcher fails: it requires the Modular repository, which Fedora retired (S3). Both load through the `oval` module's port of goval's non-modular fetcher (S3 D1) |
 | SLES | 15, 12 | SLES 16 is published as `suse.linux.enterprise.16`, which goval doesn't build (OOS-005). Both load (S3). Each file stores one root per service pack (15, 15.1 to 15.7; 12, 12.1 to 12.5), served under the configured `15` and `12` (`add-oval-module` O1) |
 | openSUSE Leap | 16.0, 15.6 | Files published under the names goval builds. Leap 15.6 reached end of life 2026-04-30, and its file has not changed since 2026-06-25; it stays in the defaults and shows `ok` while it loads (O6) |

@@ -11,7 +11,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 - [x] 1.2 Trust boundary 1: the four sub-bullets (design D2). Verify:
   - goval's plain-HTTP mirror list for release `1` and the uncapped `io.Copy` in `fetchFileWithUA` are where D2 says, in the module cache at v0.15.3;
   - `git diff` shows only added lines under boundary 1, and boundaries 2 and 3 are unchanged.
-- [ ] 1.3 "Configuration" and the release matrix: the rewritten `http_proxy` comment, the `amazon` comment and the Amazon row's addition (design D3, D4). Verify:
+- [x] 1.3 "Configuration" and the release matrix: the rewritten `http_proxy` comment, the `amazon` comment and the Amazon row's addition (design D3, D4). Verify:
   - `grep -n "passed to the upstreams' http-proxy key" docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - the YAML block's keys and values are unchanged in `git diff` (only comments differ);
   - the Amazon row keeps its column count.
