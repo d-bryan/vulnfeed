@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 
 ## 1. `06-ARCHITECTURE.md` (design D1 to D6)
 
-- [ ] 1.1 Append the clauses to the `deploy/` and `third_party/` component rows (design D1). Verify:
+- [x] 1.1 Append the clauses to the `deploy/` and `third_party/` component rows (design D1). Verify:
   - every name written (`TestThirdPartyLicences`, `TestCopiedFilesCarryNotice`, `/usr/share/doc/vulnfeed/third_party`) exists on `master` (`grep -rn` over `internal` and `Dockerfile`);
   - each row keeps its column count;
   - `git diff` touches only those two rows.
