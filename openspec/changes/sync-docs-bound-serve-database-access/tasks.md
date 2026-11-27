@@ -20,7 +20,7 @@ Every task is one commit, and each message starts with `sync-docs-bound-serve-da
 
 - [x] 2.1 ADR-002 Consequences: add the dated implementation note on the bounded pools. Verify that the Status line and the Decision section are unchanged and that `git diff` shows one added line.
 - [x] 2.2 `02-REQUIREMENTS.md`: add the "Concurrent serve load" bullet to the race cases. Verify that no table row changes in `git diff`.
-- [ ] 2.3 `04-DOMAIN-MODEL.md`: the `serve` request row's failure cell (design D6). Verify that the row keeps its column count.
+- [x] 2.3 `04-DOMAIN-MODEL.md`: the `serve` request row's failure cell (design D6). Verify that the row keeps its column count.
 
 ## 3. `09` and `08` (design D7)
 
