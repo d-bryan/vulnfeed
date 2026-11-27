@@ -24,7 +24,7 @@ Every task is one commit, and each message starts with `sync-docs-bound-serve-da
 
 ## 3. `09` and `08` (design D7)
 
-- [ ] 3.1 `09-VALIDATION-PLAN.md`: add the header sentence for `bound-serve-database-access` and the TEST-004 status addition. Verify:
+- [x] 3.1 `09-VALIDATION-PLAN.md`: add the header sentence for `bound-serve-database-access` and the TEST-004 status addition. Verify:
   - `grep -rn 'func TestRolesScript' internal` finds the test;
   - the row keeps its column count;
   - the TEST-017 row is unchanged.
