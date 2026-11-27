@@ -58,7 +58,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 5. `CLAUDE.md` and `openspec/config.yaml` (design D11)
 
-- [ ] 5.1 `CLAUDE.md`: the four repo-map rows. Verify:
+- [x] 5.1 `CLAUDE.md`: the four repo-map rows. Verify:
   - each row keeps two columns;
   - `git diff` touches only those four rows;
   - `make hooks-test` passes.
