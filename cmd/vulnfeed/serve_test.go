@@ -1,13 +1,16 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,6 +64,15 @@ func startServe(t *testing.T, h http.Handler, logs io.Writer) (string, context.C
 	done := make(chan error, 1)
 	go func() { done <- serve(ctx, ln, h, newLogger(logs)) }()
 	return "http://" + ln.Addr().String(), cancel, done
+}
+
+// stopServe stands in for SIGTERM and checks that serve returned nil.
+func stopServe(t *testing.T, cancel context.CancelFunc, done <-chan error) {
+	t.Helper()
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("serve returned %v, want nil", err)
+	}
 }
 
 // Spec service-cli, "Serve starts the API": default listen address.
@@ -221,5 +233,121 @@ func TestServeInvalidDatabaseDSN(t *testing.T) {
 	}
 	if strings.Contains(stderr, "s3cret") {
 		t.Errorf("stderr leaks the password:\n%s", stderr)
+	}
+}
+
+// Spec service-cli, "Serve limits idle and slow connections": the limits
+// serve builds are fixed (harden-serve-http design D1, O3), and ReadTimeout
+// stays unset because Huma bounds each body read itself.
+func TestServeLimits(t *testing.T) {
+	srv := newHTTPServer(http.NotFoundHandler())
+	if srv.IdleTimeout != 120*time.Second {
+		t.Errorf("IdleTimeout = %v, want 120s", srv.IdleTimeout)
+	}
+	if srv.WriteTimeout != 60*time.Second {
+		t.Errorf("WriteTimeout = %v, want 60s", srv.WriteTimeout)
+	}
+	if srv.MaxHeaderBytes != 64<<10 {
+		t.Errorf("MaxHeaderBytes = %d, want %d", srv.MaxHeaderBytes, 64<<10)
+	}
+	if srv.ReadHeaderTimeout != 10*time.Second {
+		t.Errorf("ReadHeaderTimeout = %v, want 10s", srv.ReadHeaderTimeout)
+	}
+	if srv.ReadTimeout != 0 {
+		t.Errorf("ReadTimeout = %v, want unset", srv.ReadTimeout)
+	}
+}
+
+// withLimits replaces the server limits for one test and restores them.
+func withLimits(t *testing.T, change func(*httpLimits)) {
+	t.Helper()
+	saved := limits
+	t.Cleanup(func() { limits = saved })
+	change(&limits)
+}
+
+// Spec service-cli, "Serve limits idle and slow connections": a header block
+// above 64 KiB is refused with 431 and no operation runs. Go allows 4096
+// bytes over the limit, so the test sends 80 KiB.
+func TestServeOversizedHeaders(t *testing.T) {
+	var calls atomic.Int32
+	h := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls.Add(1) })
+	url, cancel, done := startServe(t, h, io.Discard)
+	defer stopServe(t, cancel, done)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url+"/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Big", strings.Repeat("a", 80<<10))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("request with an 80 KiB header: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestHeaderFieldsTooLarge {
+		t.Errorf("status = %d, want 431", resp.StatusCode)
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("handler called %d times, want 0", n)
+	}
+}
+
+// Spec service-cli, "Serve limits idle and slow connections": an idle
+// keep-alive connection is closed.
+func TestServeIdleConnectionClosed(t *testing.T) {
+	withLimits(t, func(l *httpLimits) { l.idle = 200 * time.Millisecond })
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
+	url, cancel, done := startServe(t, h, io.Discard)
+	defer stopServe(t, cancel, done)
+
+	conn, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	br := bufio.NewReader(conn)
+	if _, err := io.WriteString(conn, "GET / HTTP/1.1\r\nHost: x\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.ReadResponse(br, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+
+	// Sent nothing more: the server closes the connection.
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := br.ReadByte(); !errors.Is(err, io.EOF) {
+		t.Errorf("read on the idle connection = %v, want EOF from the server closing it", err)
+	}
+}
+
+// Spec service-cli, "Serve limits idle and slow connections": a response not
+// written within the write timeout never completes, and other connections
+// are still served.
+func TestServeWriteTimeout(t *testing.T) {
+	withLimits(t, func(l *httpLimits) { l.write = 200 * time.Millisecond })
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" {
+			time.Sleep(600 * time.Millisecond)
+		}
+		_, _ = w.Write([]byte("body"))
+	})
+	url, cancel, done := startServe(t, h, io.Discard)
+	defer stopServe(t, cancel, done)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url+"/slow", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err == nil {
+		_ = resp.Body.Close()
+		t.Fatalf("slow request got a response (%d), want a closed connection", resp.StatusCode)
+	}
+	if code, body := get(t, url+"/fast"); code != http.StatusOK || body != "body" {
+		t.Errorf("GET /fast after the timeout = %d %q, want 200 body", code, body)
 	}
 }

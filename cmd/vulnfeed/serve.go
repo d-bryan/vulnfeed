@@ -26,7 +26,49 @@ const (
 	shutdownTimeout = 10 * time.Second
 	// readHeaderTimeout bounds slow clients (gosec G112).
 	readHeaderTimeout = 10 * time.Second
+	// idleTimeout closes a keep-alive connection that sends nothing more.
+	// It is above the 90 s Go's http.DefaultTransport keeps an idle
+	// connection, so the server never closes one a client is about to reuse
+	// (harden-serve-http O3, CR-007).
+	idleTimeout = 120 * time.Second
+	// writeTimeout is the time from reading a request's headers to the end
+	// of its response. The slowest measured requests take about 2 s and the
+	// largest response is 1.88 MB, so 60 s still serves a client reading at
+	// 32 KB/s or more (O3). It does not cancel the handler (design D1).
+	writeTimeout = 60 * time.Second
+	// maxHeaderBytes caps a request's header block. The API uses no cookies
+	// or auth headers, so real requests carry well under 8 KiB (O3).
+	maxHeaderBytes = 64 << 10
 )
+
+// httpLimits are the limits newHTTPServer sets and serve's shutdown budget.
+// The package variable limits is a test hook: tests shorten a value and
+// restore it. ReadTimeout is deliberately not here: Huma bounds each body
+// read itself (BodyReadTimeout, 5 s), and a server-wide ReadTimeout would
+// also cut off the response of a slow getCvesBatch client (design D1).
+type httpLimits struct {
+	idle, write, readHeader, shutdown time.Duration
+	maxHeaderBytes                    int
+}
+
+var limits = httpLimits{
+	idle:           idleTimeout,
+	write:          writeTimeout,
+	readHeader:     readHeaderTimeout,
+	shutdown:       shutdownTimeout,
+	maxHeaderBytes: maxHeaderBytes,
+}
+
+// newHTTPServer builds the server serve runs h on, with the limits above.
+func newHTTPServer(h http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: limits.readHeader,
+		IdleTimeout:       limits.idle,
+		WriteTimeout:      limits.write,
+		MaxHeaderBytes:    limits.maxHeaderBytes,
+	}
+}
 
 // listen binds serve's listener. Tests replace it to see which address serve
 // asks for without binding it.
@@ -158,7 +200,7 @@ func serve(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Lo
 	warnIfExposed(logger, ln.Addr())
 	logger.Info("listening", "address", ln.Addr().String())
 
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: readHeaderTimeout}
+	srv := newHTTPServer(h)
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
 

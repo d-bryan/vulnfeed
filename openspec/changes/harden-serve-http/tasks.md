@@ -13,7 +13,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 2. Server limits (spec service-cli, "Serve limits idle and slow connections"; design D1, O3)
 
-- [ ] 2.1 Set the limits.
+- [x] 2.1 Set the limits.
   - **Test first** (`cmd/vulnfeed/serve_test.go`):
     - `TestServeLimits` asserts the server `serve` builds has `IdleTimeout` 120 s, `WriteTimeout` 60 s, `MaxHeaderBytes` 64 KiB and `ReadHeaderTimeout` 10 s, and no `ReadTimeout`. To make that observable, extract `newHTTPServer(h)`.
     - `TestServeOversizedHeaders` sends an 80 KiB header to `startServe` and expects 431, with no handler called.
