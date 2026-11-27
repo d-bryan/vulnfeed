@@ -5,7 +5,7 @@ Doc edits only (design D3). Commit messages start with `sync-docs-add-readme-and
 ## 1. 06-ARCHITECTURE.md
 
 - [x] 1.1 Items 1, 3 and 4: the layout-table row for `README.md` and `LICENSE`; the "Licences" item of "Local deployment"; the e2e count (41, 40 without a non-loopback address) and the sixth run record. Verify against `Dockerfile`, `.dockerignore` and `deploy/e2e.sh` (`grep -c 'check "'` is 41).
-- [ ] 1.2 Items 5 and 6: the "Licences are bundled" bullet, and the four "carried into `review-security-pass`" places with D2 wording. Verify: `grep -n review-security-pass docs/architecture/06-ARCHITECTURE.md` returns only text that says it was withdrawn.
+- [x] 1.2 Items 5 and 6: the "Licences are bundled" bullet, and the four "carried into `review-security-pass`" places with D2 wording. Verify: `grep -n review-security-pass docs/architecture/06-ARCHITECTURE.md` returns only text that says it was withdrawn.
 
 ## 2. 02-REQUIREMENTS.md, 09-VALIDATION-PLAN.md, ADR-001
 
