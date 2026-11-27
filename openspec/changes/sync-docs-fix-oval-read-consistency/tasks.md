@@ -35,7 +35,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
 
 ## 4. `09` and `08` (design D9)
 
-- [ ] 4.1 `09-VALIDATION-PLAN.md`: the header sentence, the TEST-011 case and the TEST-012 addition. Verify:
+- [x] 4.1 `09-VALIDATION-PLAN.md`: the header sentence, the TEST-011 case and the TEST-012 addition. Verify:
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - the TEST-011 and TEST-012 rows keep their column counts;
   - the header's new sentence sits after the `harden-deployment-config` sentence and before the CI-typed one.
