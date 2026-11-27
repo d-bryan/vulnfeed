@@ -9,7 +9,7 @@ Doc edits only (design D3). Commit messages start with `sync-docs-add-readme-and
 
 ## 2. 02-REQUIREMENTS.md, 09-VALIDATION-PLAN.md, ADR-001
 
-- [ ] 2.1 Item 7 (CON-004 note), items 9 and 10 (TEST-017 status, AL2 security note), item 11 (ADR-001 risks). Verify: no living text in these files names a withdrawn change as planned work.
+- [x] 2.1 Item 7 (CON-004 note), items 9 and 10 (TEST-017 status, AL2 security note), item 11 (ADR-001 risks). Verify: no living text in these files names a withdrawn change as planned work.
 
 ## 3. 08-IMPLEMENTATION-ROADMAP.md
 
