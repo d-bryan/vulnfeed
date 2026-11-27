@@ -12,6 +12,12 @@
 # - serve reads it when it starts. After a change, recreate it:
 #     podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed
 
+#server:
+#  # serve answers 421 to a request whose Host is not localhost or an IP
+#  # address (it keeps a DNS-rebinding page from reading the API). List the
+#  # DNS names you reach it by, such as vulnfeed.lan; no ports, no wildcards.
+#  allowed_hosts: []
+
 #sources:
 #  cve:
 #    nvd: true

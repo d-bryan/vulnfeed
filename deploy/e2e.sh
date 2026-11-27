@@ -117,6 +117,11 @@ done
 check "GET /healthz on 127.0.0.1 is 200 (the environment's listen address wins over the file)" \
 	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/healthz")" = 200
 check "GET /readyz on 127.0.0.1 is 200 once PostgreSQL answers" test "$ready" = 1
+# Spec api-contract, "Requests for unknown host names are refused": scenario
+# "Every listen address is checked". Inside the container serve listens on
+# 0.0.0.0, so this proves the check runs there (harden-serve-http O1 c).
+check "a request with an unlisted Host is refused with 421" \
+	test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: attacker.example' "$base/healthz")" = 421
 
 # TEST-018: no host port for PostgreSQL; the API refused on the host's own
 # network address.

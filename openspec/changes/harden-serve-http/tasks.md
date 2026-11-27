@@ -65,7 +65,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
     - the test passes;
     - `go run ./cmd/vulnfeed spec` leaves `api/` unchanged (no 421 is declared);
     - `make test-integration` passes, since the serve integration tests call `127.0.0.1`.
-- [ ] 4.4 Document the setting in the deployment files.
+- [x] 4.4 Document the setting in the deployment files.
   - Add a commented `#server:` / `#  allowed_hosts: []` entry to `deploy/config.yaml`.
   - Add one paragraph to `deploy/README.md` beside the "no authentication" note (line 175): unlisted names get 421, and how to list one.
   - Add an e2e check to `deploy/e2e.sh`: a request to the published port with `Host: attacker.example` answers 421, which proves the check runs under compose's `0.0.0.0` listener.

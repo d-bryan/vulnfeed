@@ -176,6 +176,15 @@ The API is published on `127.0.0.1:8080` only. `VULNFEED_PUBLISH_ADDR` and
 address makes it readable by anyone who can reach that address; `serve` logs
 a warning when that happens. PostgreSQL is never published to the host.
 
+`serve` also checks the `Host` header of every request, on every address, and
+answers 421 to a name that is not `localhost`, an IP address or listed in
+`server.allowed_hosts`. This keeps a web page in your browser from reaching the
+API through a DNS name it controls. Reaching the API by IP address, as the
+published default does, needs nothing. To reach it by a DNS name, such as
+`vulnfeed.lan`, list the name in `deploy/config.yaml` (uncomment
+`allowed_hosts`) or set `VULNFEED_SERVER_ALLOWED_HOSTS` (comma-separated), then
+recreate the `vulnfeed` service.
+
 ### If the first start fails
 
 The role script runs only on an empty data volume. If it failed (for example
