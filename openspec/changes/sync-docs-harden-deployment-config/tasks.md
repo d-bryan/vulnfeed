@@ -48,7 +48,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 
 ## 4. `CLAUDE.md` and `openspec/config.yaml` (design D9)
 
-- [ ] 4.1 `CLAUDE.md`: the `Dockerfile, deploy/` row and the new design-invariant bullet. Verify:
+- [x] 4.1 `CLAUDE.md`: the `Dockerfile, deploy/` row and the new design-invariant bullet. Verify:
   - the table keeps two columns per row;
   - the other design-invariant bullets are unchanged in `git diff`;
   - `make hooks-test` passes.
