@@ -111,7 +111,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 7. Hooks (CR-050; design D5)
 
-- [ ] 7.1 Add section 4 of `.claude/hooks/test/run.sh` for `docs-sync-after-archive.sh`, in scratch repositories under `$tmp`, with these cases:
+- [x] 7.1 Add section 4 of `.claude/hooks/test/run.sh` for `docs-sync-after-archive.sh`, in scratch repositories under `$tmp`, with these cases:
   - not a commit;
   - a commit that archives nothing;
   - an archive commit with a failing stub `openspec` ("NOT scaffolded"), and with the real CLI when present (`skip_specs: true`; otherwise a skip line);

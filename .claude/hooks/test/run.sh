@@ -158,6 +158,85 @@ else
 	printf 'skip port-check busy cases: lsof or python3 missing\n'
 fi
 
+# 4. docs-sync-after-archive.sh (PostToolUse after a commit). Every case runs
+# in a scratch repository under $tmp, whose worktrees land in
+# <scratch>/.claude/worktrees/, so the real checkout is never touched; the
+# last check proves it.
+real_worktrees=$(git -C "$repo" worktree list --porcelain)
+real_branches=$(git -C "$repo" branch --list 'sync-docs-*')
+ds_out=""
+# ds_run <command> <cwd> [PATH]: run the hook; its output lands in ds_out.
+ds_run() {
+	ds_out=$(jq -n --arg c "$1" --arg d "$2" \
+		'{hook_event_name: "PostToolUse", cwd: $d, tool_name: "Bash", tool_input: {command: $c}}' |
+		env PATH="${3:-$PATH}" "$hooks/docs-sync-after-archive.sh" 2>&1)
+}
+# ds_commit <repo> <path>: commit an empty file at path.
+ds_commit() {
+	mkdir -p "$1/$(dirname "$2")"
+	: >"$1/$2"
+	git -C "$1" add "$2" &&
+		git -C "$1" -c user.name=hooks-test -c user.email=hooks-test@example.invalid -c commit.gpgsign=false \
+			commit -q -m "add $2"
+}
+# check <name> <command...>: one case that passes when the command does.
+check() {
+	local name=$1
+	shift
+	if "$@"; then pass=$((pass + 1)); else
+		fail=$((fail + 1))
+		printf 'FAIL docs-sync: %s\n%s\n\n' "$name" "$ds_out" >&2
+	fi
+}
+ds_empty() { [ -z "$ds_out" ]; }
+ds_says() { [[ $ds_out == *"$1"* ]]; }
+ds_branch() { git -C "$1" show-ref --verify --quiet "refs/heads/$2"; }
+ds_context_names() { printf '%s' "$ds_out" | jq -e --arg n "$1" '.hookSpecificOutput.additionalContext | contains($n)' >/dev/null 2>&1; }
+ds_worktrees() { git -C "$1" worktree list --porcelain | grep -c '^worktree '; }
+
+ds="$tmp/docs-sync"
+scratch_repo "$ds" master
+ds_commit "$ds" README.md
+ds_run "git status" "$ds"
+check "not a commit: no output" ds_empty
+ds_commit "$ds" notes.txt
+ds_run "git commit -m notes" "$ds"
+check "commit that archives nothing: no output" ds_empty
+
+mkdir -p "$tmp/osfail"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/osfail/openspec"
+chmod +x "$tmp/osfail/openspec"
+ds_commit "$ds" openspec/changes/archive/2026-01-01-foo/proposal.md
+ds_run "git commit -m 'foo: archive'" "$ds" "$tmp/osfail:$PATH"
+check "archive: branch created" ds_branch "$ds" sync-docs-foo
+check "archive: worktree at HEAD" test "$(git -C "$ds/.claude/worktrees/sync-docs-foo" rev-parse HEAD 2>/dev/null)" = "$(git -C "$ds" rev-parse HEAD)"
+check "archive: context names the change" ds_context_names sync-docs-foo
+check "archive, openspec failing: NOT scaffolded" ds_says "NOT scaffolded"
+before=$(ds_worktrees "$ds")
+ds_run "git commit -m 'foo: archive'" "$ds" "$tmp/osfail:$PATH"
+check "existing follow-up: already exists" ds_says "sync-docs-foo already exists"
+check "existing follow-up: no second worktree" test "$(ds_worktrees "$ds")" = "$before"
+ds_commit "$ds" openspec/changes/archive/2026-01-02-sync-docs-bar/proposal.md
+ds_run "git commit -m 'sync-docs-bar: archive'" "$ds"
+check "sync-docs archive: no output" ds_empty
+check "sync-docs archive: no branch" test -z "$(git -C "$ds" branch --list 'sync-docs-sync-docs-*')"
+
+if command -v openspec >/dev/null; then
+	dsr="$tmp/docs-sync-real"
+	scratch_repo "$dsr" master
+	mkdir -p "$dsr/openspec/specs" "$dsr/openspec/changes"
+	cp "$repo/openspec/config.yaml" "$dsr/openspec/"
+	git -C "$dsr" add openspec
+	ds_commit "$dsr" openspec/changes/archive/2026-01-01-foo/proposal.md
+	ds_run "git commit -m 'foo: archive'" "$dsr"
+	check "archive, real openspec: scaffolded" ds_says "scaffolded with"
+	check "archive, real openspec: skip_specs set" test "$(tail -n1 "$dsr/.claude/worktrees/sync-docs-foo/openspec/changes/sync-docs-foo/.openspec.yaml" 2>/dev/null)" = "skip_specs: true"
+else
+	printf 'skip docs-sync real-CLI case: openspec CLI missing\n'
+fi
+check "real checkout's worktrees unchanged" test "$(git -C "$repo" worktree list --porcelain)" = "$real_worktrees"
+check "real checkout's sync-docs branches unchanged" test "$(git -C "$repo" branch --list 'sync-docs-*')" = "$real_branches"
+
 # 5. pin-check.sh
 pin() { expect "pin-check: $1" pin-check.sh "$2" "$3" "$(file_in PostToolUse Edit "$4")"; }
 sha=$(printf '%064d' 0)
