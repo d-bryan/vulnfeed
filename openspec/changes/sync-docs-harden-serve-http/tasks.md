@@ -52,7 +52,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
   - every file named (`serve.go`, `host.go`, `api.go`, `lists.go`) exists in its place;
   - the other design-invariant bullets are unchanged in `git diff`;
   - `make hooks-test` passes.
-- [ ] 4.2 `openspec/config.yaml`: the Host check clause in the loopback invariant. Verify that `git diff` shows one changed sentence and that the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
+- [x] 4.2 `openspec/config.yaml`: the Host check clause in the loopback invariant. Verify that `git diff` shows one changed sentence and that the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
 
 ## 5. Final checks
 

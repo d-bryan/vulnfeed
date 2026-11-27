@@ -62,7 +62,8 @@ context: |
   - Disabled feeds keep their endpoints and return empty results (BR-002); unavailable
     feeds are skipped and flagged, never deleted (BR-004, ADR-006).
   - serve binds 127.0.0.1 by default; the address is configuration (server.listen, ADR-008),
-    and compose's host publish address is configurable with a 127.0.0.1 default.
+    and compose's host publish address is configurable with a 127.0.0.1 default. serve also
+    refuses (421) a Host that is not localhost, an IP literal or in server.allowed_hosts.
   - The serve image stays distroless (no shell, no git). Only the ingest image carries git,
     which upstream's GHCR fetchers run, with its git hardening and pinned packages
     (06-ARCHITECTURE.md "Local deployment"; deploy/e2e.sh checks both).
