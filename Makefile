@@ -11,6 +11,7 @@ GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 # oasdiff too has its own module file (add-staging-branch-flow D3).
 OASDIFF := go tool -modfile=tools/oasdiff/go.mod oasdiff
+GO_LICENSES := go tool -modfile=tools/go-licenses/go.mod go-licenses
 # api-breaking compares REVISION with BASE's committed api/openapi-3.0.yaml.
 BASE ?= master
 REVISION ?= api/openapi-3.0.yaml
@@ -26,7 +27,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -69,6 +70,19 @@ api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yam
 		echo "api-breaking: $(BASE) has no api/openapi-3.0.yaml; nothing to compare"; exit 0; \
 	fi; \
 	$(OASDIFF) breaking "$$base" "$(REVISION)" --fail-on MISSING-VERSION-BUMP
+
+# The licence files of every module linked into vulnfeed but our own, from
+# the module graph (untrack-spikes-generate-licences D2), for the images and
+# the release archives. go-licenses fails on a licence it cannot classify.
+# log15's LICENSE is the Apache-2.0 short notice, which it cannot: that one
+# module is left out of the classifier and its own file copied (owner
+# decision O5).
+licences: ## licences: licence files of every linked module into build/licences (go-licenses, pinned in tools/go-licenses/go.mod)
+	$(GO_LICENSES) save ./cmd/vulnfeed --save_path=build/licences --force \
+		--ignore github.com/d-bryan/vulnfeed --ignore github.com/inconshreveable/log15
+	@d=$$(go list -m -f '{{.Dir}}' github.com/inconshreveable/log15) && \
+		mkdir -p build/licences/github.com/inconshreveable/log15 && \
+		cp "$$d/LICENSE" build/licences/github.com/inconshreveable/log15/LICENSE
 
 # The pre-commit rules (add-staging-branch-flow D5) live in .githooks/; this
 # points the clone's git at them. Undo: git config --unset core.hooksPath.
