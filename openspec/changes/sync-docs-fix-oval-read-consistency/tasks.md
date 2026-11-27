@@ -8,7 +8,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
   - the row keeps its column count: compare its unescaped `|` count with `git show master:docs/architecture/06-ARCHITECTURE.md` through a small Python script that reads stdin;
   - the `guard-empty-loads` D7 clause and the drift sentence are unchanged in `git diff`;
   - the field names written (`affectedPackages`, `references`, `cves`, `bugzillas`, `affectedResolutions`, `components`, `affectedCpes`) appear in `internal/source/oval/dto.go`.
-- [ ] 1.2 "Narrow reads", the `oval` paragraph: "three places", the package-pages snapshot, the CVE lookup bullet and the write paragraph (design D3). Verify:
+- [x] 1.2 "Narrow reads", the `oval` paragraph: "three places", the package-pages snapshot, the CVE lookup bullet and the write paragraph (design D3). Verify:
   - `grep -n 'itself in two places' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - `cveDefinitions`, `deleteOrphanComponents` and `snapshot` exist in `internal/source/oval`, and every test named exists (`grep -rn 'func <name>(' internal cmd`);
   - the upstream lines cited (`db/rdb.go:254-258`, gorm `callbacks/delete.go:44-75`) match the module cache.
