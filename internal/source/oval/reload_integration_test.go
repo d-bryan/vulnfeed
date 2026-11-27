@@ -155,3 +155,42 @@ func TestAdvisoriesDuringReload(t *testing.T) {
 		})
 	}
 }
+
+// Spec oval-source, "OVAL reads see each root from one load": scenario
+// "CVE lookup during a reload" (design D2, D5). A reload of debian/12
+// commits between the lookup's ID query and its definitions' load; the
+// answer equals the one taken before the reload, with all its packages and
+// CVEs.
+func TestCveLookupDuringReload(t *testing.T) {
+	pg, dsn := loadDB(t)
+	step := debianStep(t)
+	mustLoadItem(t, dsn, "debian", "12", step)
+	s := serveStore(t, pg.ServeDSN)
+	ctx := context.Background()
+
+	const cve = "CVE-2006-10003"
+	want, err := s.ByCve(ctx, "debian", "12", cve, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(want) == 0 || len(want[0].AffectedPackages) == 0 || len(want[0].Advisory.Cves) == 0 {
+		t.Fatalf("%s before the reload = %+v; want a definition with packages and CVEs", cve, want)
+	}
+
+	reloads := 0
+	s.betweenReads = func() {
+		reloads++
+		mustLoadItem(t, dsn, "debian", "12", step)
+	}
+	got, err := s.ByCve(ctx, "debian", "12", cve, "")
+	s.betweenReads = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloads != 1 {
+		t.Fatalf("the reload ran %d times between the lookup's reads, want once", reloads)
+	}
+	if g, w := canonical(t, got), canonical(t, want); g != w {
+		t.Errorf("%s during a reload:\n got %s\nwant %s", cve, g, w)
+	}
+}
