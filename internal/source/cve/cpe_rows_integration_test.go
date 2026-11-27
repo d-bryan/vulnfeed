@@ -174,12 +174,16 @@ func TestCpeRowsMatchPerCVEPath(t *testing.T) {
 // Alto and Cisco tables keep an advisory's own ID in cve_id when it has no
 // CVE. CPE lists keep only CVE IDs, as the full list does, so every cursor
 // they return is one the CVE-ID check accepts and a walk reaches the end.
+// fix-api-data-edge-cases D1 (spec cve-source, "Advisory ID in a CPE row"):
+// the rule is the full CVE pattern, so a malformed CVE-2024-123 in an NVD
+// row is left out too.
 func TestCpeListsKeepOnlyCveIDs(t *testing.T) {
 	pg := loadEveryFeed(t)
 	superExec(t, pg,
-		`INSERT INTO cve.nvds (id, cve_id) VALUES (9401, 'CVE-2099-0301')`,
+		`INSERT INTO cve.nvds (id, cve_id) VALUES (9401, 'CVE-2099-0301'), (9404, 'CVE-2024-123')`,
 		`INSERT INTO cve.nvd_cpes (nvd_id, uri, part, vendor, product, version) VALUES
-			(9401, 'cpe:/a:acme:thing:1.0', 'a', 'acme', 'thing', '1\.0')`,
+			(9401, 'cpe:/a:acme:thing:1.0', 'a', 'acme', 'thing', '1\.0'),
+			(9404, 'cpe:/a:acme:thing:1.0', 'a', 'acme', 'thing', '1\.0')`,
 		`INSERT INTO cve.paloaltos (id, cve_id, advisory_id) VALUES (9402, 'PAN-SA-2099-0001', 'PAN-SA-2099-0001')`,
 		`INSERT INTO cve.paloalto_products (paloalto_id, uri, part, vendor, product, version) VALUES
 			(9402, 'cpe:/a:acme:thing:1.0', 'a', 'acme', 'thing', '1\.0')`,

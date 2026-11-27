@@ -20,7 +20,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
     - Update `TestFeedIDReadsMatchUpstream` to compare with upstream's `GetCveIDs` filtered by `cveid.Valid`, and give its fixtures the malformed ID.
   - **Code:** `enabledIDs` (`ids.go:120`) keeps an ID only when `cveid.Valid(id)`. Update the comment.
   - **Verify:** the new test and `TestFeedIDReadsMatchUpstream` pass; `make test-integration` passes.
-- [ ] 2.2 Filter the CPE lists with the full pattern.
+- [x] 2.2 Filter the CPE lists with the full pattern.
   - **Test first** (`internal/source/cve/cpe_rows_integration_test.go`): a Cisco row matching a CPE whose `cve_id` is `cisco-sa-foo`, and an NVD row with `CVE-2024-123`. Assert:
     - `ListIDs` with that `cpe` and `listCvesByCpe` leave both out;
     - every `nextCursor` of both walks is answered 200 (scenario "Advisory ID in a CPE row").

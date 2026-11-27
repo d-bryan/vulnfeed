@@ -162,7 +162,7 @@ func (s *Store) eachCpeRow(ctx context.Context, cpe string, fn func(kind cpeRowK
 
 // cpeRowIDs returns, in numeric order, the CVEs that upstream's
 // GetByCpeURI would list for cpe at v0.16.2, with the disabled feeds
-// masked and non-CVE IDs left out: those with an enabled-feed record that
+// masked and IDs that are not CVE IDs left out: those with an enabled-feed record that
 // upstream's filterCveDetailByCpeURI keeps (speed-up-cpe-matching design
 // D2, D3, D7).
 //
@@ -180,10 +180,11 @@ func (s *Store) cpeRowIDs(ctx context.Context, cpe string) ([]string, error) {
 	verified := map[string]bool{}
 	weaker := map[string]struct{}{}
 	err := s.eachCpeRow(ctx, cpe, func(kind cpeRowKind, cveID string, row *models.CpeBase) {
-		// Only CVE IDs count, as in enabledIDs: upstream's Palo Alto and
-		// Cisco tables keep an advisory's own ID in cve_id when it has
-		// no CVE (design D7).
-		if !strings.HasPrefix(cveID, "CVE-") {
+		// Only IDs in the API's CVE form count, as in enabledIDs:
+		// upstream's Palo Alto and Cisco tables keep an advisory's own ID
+		// in cve_id when it has no CVE (speed-up-cpe-matching D7), and any
+		// feed can hold a malformed one (fix-api-data-edge-cases D1).
+		if !cveid.Valid(cveID) {
 			return
 		}
 		if kind == verifiedRow {
