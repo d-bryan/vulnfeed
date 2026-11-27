@@ -8,7 +8,7 @@ Commit messages start with `sync-docs-add-goreleaser:`.
 
 ## 2. Final checks
 
-- [ ] 2.1 `make check` and `openspec validate --all --strict` pass.
+- [x] 2.1 `make check` and `openspec validate --all --strict` pass.
 
 ## Workflow follow-up
 
