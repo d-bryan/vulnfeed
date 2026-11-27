@@ -24,7 +24,7 @@ Every task is one commit, and each message starts with `sync-docs-guard-empty-lo
 - [x] 2.2 `04-DOMAIN-MODEL.md`: append to the failure cells of the four `ingest` rows and to the BR-004 invariant (design D4). Verify:
   - each table row keeps its column count (stdin script against `git show master:`);
   - `git diff` touches only lines 70 to 73 and the invariant line.
-- [ ] 2.3 `02-REQUIREMENTS.md`: the NFR-006 measure, the three additions to "Concurrent ingest and serve" and the "Vendor feed missing or frozen" bullet (design D5). Verify:
+- [x] 2.3 `02-REQUIREMENTS.md`: the NFR-006 measure, the three additions to "Concurrent ingest and serve" and the "Vendor feed missing or frozen" bullet (design D5). Verify:
   - the NFR-006 row keeps its column count;
   - `grep -n 'tx.Rollback' docs/architecture/02-REQUIREMENTS.md` finds the one new sentence;
   - `git diff` touches only NFR-006 and those two bullets.
