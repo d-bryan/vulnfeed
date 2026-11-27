@@ -62,7 +62,8 @@ The repository owner applies these once, after the first push of `master`:
    - For `master`, leave "require branches to be up to date before merging" off: each promotion adds a merge commit to `master` that `staging` does not have.
    - For `master`, allow only merge commits, so `staging`'s commits, and the checks recorded on them, reach `master` unchanged.
 4. Checks from manual runs (`workflow_dispatch`) do not satisfy a ruleset; a re-run of a push or pull request run does.
-5. The first image push creates the two GHCR packages; check each package's visibility in its settings, and make it public if the images should be pulled without a login.
+5. Add a tag ruleset for `v*` that only the owner may create, update or delete: a tag publishes images and a release. CI also refuses to publish a tag whose commit is not on `master` (job `tag-on-master`) and never publishes from a manual run. For a second key, put the `images` and `release` jobs behind a GitHub environment that needs approval.
+6. The first image push creates the two GHCR packages; check each package's visibility in its settings, and make it public if the images should be pulled without a login.
 
 ## Changes
 

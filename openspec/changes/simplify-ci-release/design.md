@@ -50,6 +50,8 @@ jobs:
 
 A tag `vX.Y.Z` runs every check, then both publishing jobs. Ordinary pushes and pull requests run the five checks only.
 
+Added at apply, after the automated security review of task 4.1 flagged that any `v*` tag, and a manual run on a tag, could publish: the publishing jobs run only for `github.event_name == 'push'` on a `v*` tag, and both need a `tag-on-master` job that fails unless the tagged commit is an ancestor of `origin/master` (`git merge-base --is-ancestor`). Restricting who may create `v*` tags (a tag ruleset) and an approval environment for the publishing jobs are GitHub settings, listed for the owner in `CONTRIBUTING.md`. This enforces what D2 already meant (a release is a tag on `master`); no owner decision was needed.
+
 ### D3. `breaking-change` on every event (owner decision O5)
 
 Base: a pull request's `origin/<base_ref>`; a push to `staging`, `origin/master` (what a promotion would change); a push to `master` or a tag, `HEAD^1`, the previous `master` commit (a promotion's merge commit's first parent), so the job never skips and never blocks publishing. `HEAD^1` reaches `make api-breaking` as `BASE`; a base without the file passes.
