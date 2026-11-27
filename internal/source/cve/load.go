@@ -13,6 +13,7 @@ import (
 	"github.com/vulsio/go-cve-dictionary/fetcher/fortinet"
 	"github.com/vulsio/go-cve-dictionary/fetcher/paloalto"
 	"github.com/vulsio/go-cve-dictionary/fetcher/vulncheck"
+	"github.com/vulsio/go-cve-dictionary/models"
 )
 
 // feedStep fetches one feed and inserts it through drv. Each step is
@@ -34,7 +35,7 @@ var feedSteps = map[string]feedStep{
 		if err != nil {
 			return fmt.Errorf("fetch: %w", err)
 		}
-		return drv.InsertVulncheck(seq)
+		return vulncheckInsert(drv, seq)
 	},
 	// GHCR vuls-data-db:vuls-data-raw-enisa-euvd-list.
 	FeedEUVD: func(drv cvedb.DB) error {
@@ -42,7 +43,7 @@ var feedSteps = map[string]feedStep{
 		if err != nil {
 			return fmt.Errorf("fetch: %w", err)
 		}
-		return drv.InsertEuvd(seq)
+		return euvdInsert(drv, seq)
 	},
 	// GHCR vuls-data-db:vuls-data-raw-cisco-json.
 	FeedCisco: func(drv cvedb.DB) error {
@@ -50,7 +51,7 @@ var feedSteps = map[string]feedStep{
 		if err != nil {
 			return fmt.Errorf("fetch: %w", err)
 		}
-		return drv.InsertCisco(seq)
+		return ciscoInsert(drv, seq)
 	},
 	// GHCR vuls-data-db:vuls-data-raw-paloalto-json.
 	FeedPaloAlto: func(drv cvedb.DB) error {
@@ -58,7 +59,7 @@ var feedSteps = map[string]feedStep{
 		if err != nil {
 			return fmt.Errorf("fetch: %w", err)
 		}
-		return drv.InsertPaloalto(seq)
+		return paloaltoInsert(drv, seq)
 	},
 	// GitHub archive CVEProject/cvelistV5, downloaded inside the insert
 	// transaction.
@@ -69,10 +70,58 @@ var feedSteps = map[string]feedStep{
 		if err != nil {
 			return fmt.Errorf("fetch: %w", err)
 		}
-		return drv.InsertFortinet(advs)
+		return fortinetInsert(drv, advs)
 	},
 	// jvndb.jvn.jp RSS, downloaded inside the insert transaction.
 	FeedJVN: func(drv cvedb.DB) error { return drv.InsertJvn(nil) },
+}
+
+// The insert half of each fetched feed's step takes the fetch result, so
+// tests can run it over an empty fetch without the network. Each refuses an
+// empty fetch before its Insert*, which deletes the feed's rows first
+// (design D4).
+
+func vulncheckInsert(drv cvedb.DB, seq iter.Seq2[models.Vulncheck, error]) error {
+	seq, stop, err := nonEmpty(FeedVulnCheck, seq)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	return drv.InsertVulncheck(seq)
+}
+
+func euvdInsert(drv cvedb.DB, seq iter.Seq2[models.Euvd, error]) error {
+	seq, stop, err := nonEmpty(FeedEUVD, seq)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	return drv.InsertEuvd(seq)
+}
+
+func ciscoInsert(drv cvedb.DB, seq iter.Seq2[models.Cisco, error]) error {
+	seq, stop, err := nonEmpty(FeedCisco, seq)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	return drv.InsertCisco(seq)
+}
+
+func paloaltoInsert(drv cvedb.DB, seq iter.Seq2[models.Paloalto, error]) error {
+	seq, stop, err := nonEmpty(FeedPaloAlto, seq)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	return drv.InsertPaloalto(seq)
+}
+
+func fortinetInsert(drv cvedb.DB, advs []models.Fortinet) error {
+	if len(advs) == 0 {
+		return fmt.Errorf("no %s records fetched", FeedFortinet)
+	}
+	return drv.InsertFortinet(advs)
 }
 
 // dialect is the upstream database type for PostgreSQL.

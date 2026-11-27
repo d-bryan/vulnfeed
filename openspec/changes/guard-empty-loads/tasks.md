@@ -50,7 +50,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
     - a panic in the source sequence comes out of the consumer's range.
   - **Code:** `nonEmpty[T any](feed string, seq iter.Seq2[T, error]) (iter.Seq2[T, error], func(), error)` over `iter.Pull2`, in `internal/source/cve/load.go`.
   - **Verify:** `go test ./internal/source/cve/...` passes.
-- [ ] 3.2 Wire it into the steps.
+- [x] 3.2 Wire it into the steps.
   - **Steps:**
     - `vulncheck`, `euvd`, `cisco` and `paloalto` call `nonEmpty` on `FetchConvert`'s sequence and `defer stop()` before `Insert*`;
     - `fortinet` fails with "no fortinet records fetched" when `len(advs) == 0` (`load.go:30-72`).

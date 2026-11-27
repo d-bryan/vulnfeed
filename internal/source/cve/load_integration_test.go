@@ -190,3 +190,81 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 		t.Errorf("fortinet rows = %d, want 1", n)
 	}
 }
+
+// noRecords is a fetch that yields nothing, with no error.
+func noRecords[T any]() iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {}
+}
+
+// Spec cve-source, "An empty CVE fetch fails before writing": scenarios
+// "Empty advisory stream", "Empty advisory list" and "First load with an
+// empty fetch" (design D4). The steps are built from the real feeds' insert
+// functions, with the fetch replaced by an empty one.
+func TestLoadEmptyFetchKeepsRows(t *testing.T) {
+	t.Run("empty advisory stream over earlier rows", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		ctx := context.Background()
+		src := NewSource(defaultCVE)
+		withSteps(t, map[string]feedStep{FeedPaloAlto: paloaltoStep(
+			models.Paloalto{AdvisoryID: "PAN-SA-2099-0001", CveID: "CVE-2099-0101", Title: "pan"})})
+		if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedPaloAlto}); err != nil {
+			t.Fatal(err)
+		}
+
+		withSteps(t, map[string]feedStep{FeedPaloAlto: func(drv cvedb.DB) error {
+			return paloaltoInsert(drv, noRecords[models.Paloalto]())
+		}})
+		err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedPaloAlto})
+		if err == nil || !strings.Contains(err.Error(), "no paloalto records fetched") {
+			t.Fatalf("error = %v, want one saying no paloalto records were fetched", err)
+		}
+		if n := count(t, readDriver(t, sourceDSN).CountPaloalto); n != 1 {
+			t.Errorf("paloalto rows = %d, want the 1 earlier row", n)
+		}
+	})
+	t.Run("empty advisory list over earlier rows", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		ctx := context.Background()
+		src := NewSource(defaultCVE)
+		withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
+		if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+			t.Fatal(err)
+		}
+
+		withSteps(t, map[string]feedStep{FeedFortinet: func(drv cvedb.DB) error {
+			return fortinetInsert(drv, []models.Fortinet{})
+		}})
+		err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet})
+		if err == nil || !strings.Contains(err.Error(), "no fortinet records fetched") {
+			t.Fatalf("error = %v, want one saying no fortinet records were fetched", err)
+		}
+		if n := count(t, readDriver(t, sourceDSN).CountFortinet); n != 1 {
+			t.Errorf("fortinet rows = %d, want the 1 earlier row", n)
+		}
+	})
+	t.Run("first load", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		ctx := context.Background()
+		withSteps(t, map[string]feedStep{FeedCisco: func(drv cvedb.DB) error {
+			return ciscoInsert(drv, noRecords[models.Cisco]())
+		}})
+		err := NewSource(defaultCVE).Load(ctx, sourceDSN, ingest.Item{Feed: FeedCisco})
+		if err == nil || !strings.Contains(err.Error(), "no cisco records fetched") {
+			t.Fatalf("error = %v, want one saying no cisco records were fetched", err)
+		}
+	})
+	t.Run("the other iterator feeds", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		ctx := context.Background()
+		withSteps(t, map[string]feedStep{
+			FeedVulnCheck: func(drv cvedb.DB) error { return vulncheckInsert(drv, noRecords[models.Vulncheck]()) },
+			FeedEUVD:      func(drv cvedb.DB) error { return euvdInsert(drv, noRecords[models.Euvd]()) },
+		})
+		for _, feed := range []string{FeedVulnCheck, FeedEUVD} {
+			err := NewSource(defaultCVE).Load(ctx, sourceDSN, ingest.Item{Feed: feed})
+			if err == nil || !strings.Contains(err.Error(), "no "+feed+" records fetched") {
+				t.Errorf("%s: error = %v, want one saying no records were fetched", feed, err)
+			}
+		}
+	})
+}
