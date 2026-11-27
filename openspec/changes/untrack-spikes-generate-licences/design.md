@@ -60,6 +60,11 @@ Taken 2026-11-27:
 - O2: untrack the spike code, keep each `RESULT.md`.
 - O3: drop `third_party/` and generate every linked module's licence at build time.
 
+Taken at apply (task 2.1, 2026-11-27):
+- O5: go-licenses v2.0.1 works under Go 1.27 but cannot classify `github.com/inconshreveable/log15` (v3.0.0-testing.5+incompatible), whose `LICENSE` is the 13-line Apache-2.0 short notice ("Copyright 2014 Alan Shreve. Licensed under the Apache License, Version 2.0 …"); every other linked module passes. Chosen: `--ignore github.com/inconshreveable/log15` for the classifier, and `make licences` copies log15's own `LICENSE` from the module cache into `build/licences/github.com/inconshreveable/log15/`. Any other unknown licence still fails the build. Not chosen: ignoring it without its notice; keeping `third_party/`.
+
+Found at apply: go-licenses files a licence under the path of the package that uses it, so windows-vuln-feed's root `LICENSE` lands in `build/licences/github.com/vulsio/windows-vuln-feed/pkg/LICENSE` (byte-for-byte the root file). The e2e check (D4) finds each upstream's file under its module directory rather than at a fixed name.
+
 CON-004 is met differently; no ADR is touched.
 
 ## Open Questions

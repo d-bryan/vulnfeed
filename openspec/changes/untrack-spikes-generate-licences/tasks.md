@@ -8,7 +8,7 @@ Commit messages start with `untrack-spikes-generate-licences:`. Integration and 
 
 ## 2. Generated licences
 
-- [ ] 2.1 Pin go-licenses v2.0.1 in `tools/go-licenses/go.mod`; run `go-licenses save --help` and the D2 command on `./cmd/vulnfeed`. Verify: it exits 0 under Go 1.27 and `build/licences/` holds a licence for each of the four upstreams and for every module in `go version -m` of a built binary except our own. If it fails, stop and report (Risks).
+- [x] 2.1 Pin go-licenses v2.0.1 in `tools/go-licenses/go.mod`; run `go-licenses save --help` and the D2 command on `./cmd/vulnfeed`. Verify: it exits 0 under Go 1.27 and `build/licences/` holds a licence for each of the four upstreams and for every module in `go version -m` of a built binary except our own. If it fails, stop and report (Risks).
 - [ ] 2.2 `make licences` and `build/` in `.gitignore`. Verify: the target reproduces task 2.1's output.
 - [ ] 2.3 Spec "Licence texts in both images" and "Every linked module is covered": change `licences_match` in `deploy/e2e.sh` (D4) and run `make e2e`: the licence checks fail (the images still carry `third_party/`). Then the `Dockerfile` and `.dockerignore` (D2) and `make e2e` again: every check passes.
 
