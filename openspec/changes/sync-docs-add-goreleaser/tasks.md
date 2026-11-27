@@ -4,7 +4,7 @@ Commit messages start with `sync-docs-add-goreleaser:`.
 
 ## 1. Docs
 
-- [ ] 1.1 Items 1 to 5 (design D1). Verify against `cmd/vulnfeed/version.go`, `.goreleaser.yml` and the `Makefile`.
+- [x] 1.1 Items 1 to 5 (design D1). Verify against `cmd/vulnfeed/version.go`, `.goreleaser.yml` and the `Makefile`.
 
 ## 2. Final checks
 

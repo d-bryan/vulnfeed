@@ -263,4 +263,10 @@ Update 2026-11-27, `untrack-spikes-generate-licences`:
 - **No OpenAPI change.**
 - **No gate moves.**
 
+Update 2026-11-27, `add-goreleaser`:
+- **Release archives are built locally** (NFR-004): goreleaser v2.20.3, pinned in `tools/goreleaser/go.mod`, builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64; `make release-snapshot` wrote four `tar.gz` and two `zip` archives, each with the binary, `LICENSE`, `README.md` and 134 licence files, and a SHA-256 `checksums.txt` that verified. Nothing is published: `release: disable: true`, added at apply because goreleaser plans a GitHub release by default and there is no remote. The v0.1.0 tag in this phase's gate now gets binaries.
+- **`vulnfeed version`** (owner decision O4; NFR-007): one JSON line with the version Go stamps from git, the revision, the modified flag, the Go version and the four upstream versions; the binary has four subcommands.
+- **No OpenAPI change.** `make e2e` was not run; the images are unchanged.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
