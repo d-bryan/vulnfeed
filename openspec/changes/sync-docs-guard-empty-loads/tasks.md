@@ -12,7 +12,7 @@ Every task is one commit, and each message starts with `sync-docs-guard-empty-lo
   - `grep -n 'although the fetch returned CPEs' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - `TestLoadDetectsShortInsert`, `TestFetchStepEmptyFails` and `TestLoadEmptyFetchKeepsRows` exist in `internal/source/cpe`;
   - the two error texts quoted ("no CPEs fetched", "inserted X of Y CPEs") match `errNoCPEs` and `shortInsertError`.
-- [ ] 1.3 In "Consistency, recovery, security and observability", add the MSRC clause and the new "Empty loads" bullet with its sub-bullets (design D3). Verify:
+- [x] 1.3 In "Consistency, recovery, security and observability", add the MSRC clause and the new "Empty loads" bullet with its sub-bullets (design D3). Verify:
   - the new bullet sits between the Consistency sub-bullets and Recovery, and the panic sub-bullets are unchanged in `git diff`;
   - the error texts quoted ("no records", "holds no records after the load", "no affected packages loaded") appear in the code (`grep -rn`);
   - `TestLoadIteratorErrorKeepsRows`, `TestLoadEmptyAfterInsertFails`, `TestNonEmpty`, `TestPackagesFor` and `TestUbuntuConvertUnknownPhrase` exist;
