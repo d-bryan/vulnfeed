@@ -8,6 +8,8 @@ Every development tool is pinned in its own module file, `tools/<name>/go.mod`, 
 | gopls | `tools/gopls/go.mod` | `go tool -modfile=tools/gopls/go.mod gopls` (the `.claude/lsp-marketplace` plugin) |
 | gitleaks | `tools/gitleaks/go.mod` | `make secret-scan`, the pre-commit hook |
 | oasdiff | `tools/oasdiff/go.mod` | `make api-breaking` (TEST-006) |
+| go-licenses | `tools/go-licenses/go.mod` | `make licences`, the image build |
+| goreleaser | `tools/goreleaser/go.mod` | `make release-check`, `make release-snapshot` |
 
 ## Why not the main `go.mod`
 

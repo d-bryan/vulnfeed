@@ -19,11 +19,12 @@ flowchart LR
     oas --> sdks["Generated SDKs<br/>(separate repository)"]
 ```
 
-The binary has three commands:
+The binary has four commands:
 
 - `ingest` downloads and loads one source, or all of them. Each source lives in its own PostgreSQL schema. A feed that fails is logged, marked `unavailable` and skipped, and its previous data is kept. Data changes only when `ingest` runs; nothing refreshes on a timer.
 - `serve` answers the API. It connects as a read-only database role and never migrates or writes.
 - `spec` writes the OpenAPI documents (3.1 and 3.0.3) that the API is generated from. The committed files in [`api/`](api/) are the contract; client SDKs are generated from the 3.0.3 file.
+- `version` prints, as one JSON line, the build's version and commit (stamped by Go from git) and the versions of the four embedded dictionaries.
 
 The long lists (CVE IDs, CPEs, advisories, OVAL package matches) are cursor-paginated, the responses are vulnfeed's own versioned types (not the upstream database models), errors are RFC 9457 problem details, and `GET /v1/sources` reports each feed's state (`ok`, `stale`, `unavailable`, `never-loaded` or `disabled`) and the upstream version it was loaded with.
 
@@ -105,7 +106,7 @@ The full contract, with parameters, page sizes and response types, is [`api/open
 
 ## Development
 
-Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned: golangci-lint and gopls are run through `go tool` from their own module files under `tools/`, images by digest.
+Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned in its own module file under [`tools/`](tools/README.md) and run through `go tool`; images are pinned by digest.
 
 ```sh
 make build              # bin/vulnfeed
@@ -113,9 +114,20 @@ make test               # unit tests with the race detector
 make test-integration   # adds the PostgreSQL tests (testcontainers; needs Podman or Docker)
 make lint               # golangci-lint
 make spec               # regenerate api/
-make check              # lint, tests, a stale api/, go mod tidy, OpenSpec validation
+make check              # lint, tests, a stale api/, go mod tidy, OpenSpec validation, the history secret scan
 make e2e                # bring up the compose deployment and check it end to end
+make licences           # the licence of every linked module, into build/licences
 ```
+
+### Release builds
+
+```sh
+make release-check      # validate .goreleaser.yml
+make release-snapshot   # every archive and checksums.txt into dist/; nothing is published
+cd dist && shasum -a 256 -c checksums.txt
+```
+
+goreleaser builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64: a `tar.gz` per target (`zip` for Windows) holding the binary, `LICENSE`, `README.md` and the third-party licences, and a SHA-256 `checksums.txt`. Linux is the supported and tested runtime, the one the images and the compose deployment use; the Windows and macOS builds compile but are not tested beyond `version`. A build from a tagged commit reports that tag in `vulnfeed version`.
 
 ## Design
 

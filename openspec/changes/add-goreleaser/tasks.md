@@ -14,7 +14,7 @@ Applies after `untrack-spikes-generate-licences` (`make licences`). Commit messa
 
 ## 3. Documentation
 
-- [ ] 3.1 `README.md` (building release archives; Linux as the supported runtime) and `CLAUDE.md` (repository map, commands). Verify: each command runs as written.
+- [x] 3.1 `README.md` (building release archives; Linux as the supported runtime) and `CLAUDE.md` (repository map, commands). Verify: each command runs as written.
 
 ## 4. Final checks
 
