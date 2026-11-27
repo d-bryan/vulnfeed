@@ -161,3 +161,16 @@ func (c *idleConn) Write(p []byte) (int, error) {
 	}
 	return c.Conn.Write(p)
 }
+
+// SetFetchLimitsForTest sets the idle and response-header limits that the
+// next SetUpstreamSettings call applies, so a test's stall fails in
+// milliseconds, and returns a function that restores the design's limits
+// and Go's own default transport. Only tests call it; ingest never does
+// (harden-ingest-fetch task 2.5).
+func SetFetchLimitsForTest(idle, header time.Duration) (restore func()) {
+	idleTimeout, headerTimeout = idle, header
+	return func() {
+		idleTimeout, headerTimeout = fetchIdleTimeout, fetchHeaderTimeout
+		http.DefaultTransport = goDefaultTransport
+	}
+}

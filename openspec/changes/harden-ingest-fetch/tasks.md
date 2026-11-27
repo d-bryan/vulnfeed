@@ -59,7 +59,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
   - **Code:** none beyond 2.1 and 2.2.
   - **Verify:** both tests pass, with no network access.
 
-- [ ] 2.5 **Item-level stall** (TEST-011, TEST-016). Spec: `ingest-runs` "A stalled fetch fails its item", scenarios "Server stops sending mid-body" and "Hold released after a stalled fetch".
+- [x] 2.5 **Item-level stall** (TEST-011, TEST-016). Spec: `ingest-runs` "A stalled fetch fails its item", scenarios "Server stops sending mid-body" and "Hold released after a stalled fetch".
   - **Test first,** in `internal/source/oval`, an integration test with the timeouts lowered. An OVAL item whose feed URL is a stalling `httptest` server (the Fedora port's base URL variables point there):
     - fails, recorded `unavailable` with a timeout error;
     - the earlier rows stay, and the next item loads;
