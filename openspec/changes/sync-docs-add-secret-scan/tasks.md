@@ -12,7 +12,7 @@ Doc edits only (design D1). Commit messages start with `sync-docs-add-secret-sca
 
 ## 3. 09-VALIDATION-PLAN.md
 
-- [ ] 3.1 Items 5 and 6: the two run-log sentences and the "CI/CD" paragraph. Verify against the archived commits' messages.
+- [x] 3.1 Items 5 and 6: the two run-log sentences and the "CI/CD" paragraph. Verify against the archived commits' messages.
 
 ## 4. Final checks
 
