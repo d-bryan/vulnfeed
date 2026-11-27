@@ -1,0 +1,14 @@
+# Reviewed false positives for `make secret-scan` (gitleaks, pinned in
+# tools/gitleaks/go.mod; add-secret-scan D3, D4).
+#
+# Triage rule: each finding of `make secret-scan` is either
+#   - a false positive (test fixture, example value, generated test password):
+#     add one "#" line giving the reason, then its Fingerprint from the report
+#     ($TMPDIR/vulnfeed-gitleaks-report.json), commit:path:rule:line, below;
+#   - or a real credential: rotate it first. Rewriting the history is the
+#     owner's decision (D6). Never add a real credential here.
+#
+# gitleaks skips blank lines and lines starting with "#".
+#
+# The full-history scan of 2026-11-27 (add-secret-scan task 2.2) found
+# nothing, so there are no entries yet.
