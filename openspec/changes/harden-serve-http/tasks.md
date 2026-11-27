@@ -50,7 +50,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
     - list reading shared with `releaseList`'s string/list split;
     - a host-name check.
   - **Verify:** the config tests pass, and `cmd/vulnfeed` `TestSpecIgnoresConfig` (`spec_test.go:109`) gains the variable and still passes.
-- [ ] 4.2 Add the middleware.
+- [x] 4.2 Add the middleware.
   - **Test first:** `internal/api/host_test.go` `TestCheckHost` is a table:
     - accepted: `localhost:8080`, `LOCALHOST`, `127.0.0.1:8080`, `[::1]:8080`, `[::1]`, `192.0.2.10:8080`, `[fe80::1%25en0]:8080`, and a configured `vulnfeed.lan:8080` in any case;
     - refused with 421 `application/problem+json` naming `server.allowed_hosts`, without the inner handler being called: `attacker.example:8080`, `localhost.attacker.example`, an empty `Host`, and an unlisted `vulnfeed.lan`.
