@@ -19,7 +19,7 @@ No spec delta (`skip_specs: true`). Commit messages start with `add-staging-bran
 ## 4. Documentation
 
 - [x] 4.1 `CONTRIBUTING.md` (D6). Verify: every required check named matches a job id in `ci.yml`, and every command runs.
-- [ ] 4.2 `CLAUDE.md` (branch rule, repo map rows for `.githooks/`, `tools/oasdiff/go.mod`, `CONTRIBUTING.md`, command list) and `openspec/config.yaml` (branch rule) (D7). Verify: every path exists.
+- [x] 4.2 `CLAUDE.md` (branch rule, repo map rows for `.githooks/`, `tools/oasdiff/go.mod`, `CONTRIBUTING.md`, command list) and `openspec/config.yaml` (branch rule) (D7). Verify: every path exists.
 
 ## 5. Final checks
 

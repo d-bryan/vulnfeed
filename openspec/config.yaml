@@ -82,7 +82,8 @@ context: |
 
   Phase 0 (the skeleton plus spikes S1, S2, S4) gates all module work. Verify every
   version, API name, flag and config key against a primary source; mark anything
-  unverifiable UNVERIFIED. The container engine is Podman. The default branch is master.
+  unverifiable UNVERIFIED. The container engine is Podman. master is protected and receives only staging; change branches
+  start from staging (from master until staging exists).
 
   Planning runs straight through proposal, specs, design and tasks; pause for the owner only
   after an artifact that raises a decision: a tradeoff that docs/architecture/, an accepted
@@ -120,7 +121,7 @@ operations:
   apply:
     guidance:
       - If implementation shows the design or an accepted ADR is wrong, stop. Update the change artifacts or propose a superseding ADR before continuing.
-      - Commit after each completed task on a branch off master. Never push, tag or open PRs.
+      - Commit after each completed task on a branch off staging (off master until staging exists). Never push, tag or open PRs.
       - Do not edit docs/. List the doc updates the change implies for the owner instead. The one exception is a sync-docs-<name> change, the documentation follow-up of an archived change, which edits docs/architecture/ once the owner has reviewed its planning. No change edits the frozen design package snapshot in docs/.
   archive:
     guidance:
