@@ -3,17 +3,17 @@ package cpe
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/d-bryan/vulnfeed/internal/linkcheck"
 )
 
 // httpPathHashes are the SHA-256 sums of go-cpe's functions that fetch over
@@ -55,18 +55,7 @@ var httpSitePatterns = []string{"http.Client{", "http.Transport{", `"http-proxy"
 // upstreamSourceDir is go-cpe's directory in the module cache.
 func upstreamSourceDir(t *testing.T) string {
 	t.Helper()
-	out, err := exec.Command("go", "list", "-m", "-json", upstreamModule).Output()
-	if err != nil {
-		t.Fatalf("go list -m %s: %v", upstreamModule, err)
-	}
-	var m struct{ Dir string }
-	if err := json.Unmarshal(out, &m); err != nil {
-		t.Fatal(err)
-	}
-	if m.Dir == "" {
-		t.Fatalf("go list -m %s gave no directory; run go mod download", upstreamModule)
-	}
-	return m.Dir
+	return linkcheck.ModuleDir(t, upstreamModule)
 }
 
 // scanHTTPPaths hashes every top-level declaration of the module's non-test

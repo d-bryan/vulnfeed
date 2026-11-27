@@ -3,14 +3,14 @@ package oval
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/d-bryan/vulnfeed/internal/linkcheck"
 )
 
 // fedoraPortHashes are the SHA-256 sums of the upstream declarations
@@ -50,18 +50,7 @@ var fedoraPortHashes = map[string]string{
 // upstreamDir is goval-dictionary's directory in the module cache.
 func upstreamDir(t *testing.T) string {
 	t.Helper()
-	out, err := exec.Command("go", "list", "-m", "-json", upstreamModule).Output()
-	if err != nil {
-		t.Fatalf("go list -m %s: %v", upstreamModule, err)
-	}
-	var m struct{ Dir, Version string }
-	if err := json.Unmarshal(out, &m); err != nil {
-		t.Fatal(err)
-	}
-	if m.Dir == "" {
-		t.Fatalf("go list -m %s gave no directory; run go mod download", upstreamModule)
-	}
-	return m.Dir
+	return linkcheck.ModuleDir(t, upstreamModule)
 }
 
 // upstreamDecls hashes every top-level declaration of the named Go files in
