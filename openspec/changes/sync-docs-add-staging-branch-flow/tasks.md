@@ -9,7 +9,7 @@ Doc edits only (design D1). Commit messages start with `sync-docs-add-staging-br
 
 ## 2. Architecture, roadmap, README
 
-- [ ] 2.1 Items 8 to 11. Verify: no living text says CI triggers only on `master`, that CI does not run the secret scan, or that TEST-007 or TEST-020 runs in this repository.
+- [x] 2.1 Items 8 to 11. Verify: no living text says CI triggers only on `master`, that CI does not run the secret scan, or that TEST-007 or TEST-020 runs in this repository.
 
 ## 3. Final checks
 
