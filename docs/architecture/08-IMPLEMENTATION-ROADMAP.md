@@ -126,4 +126,16 @@ Update 2026-11-27, `bound-serve-database-access`:
 - **CR-032 was reproduced** for `cve` and `cpe` by its tests before the fix. No OpenAPI change.
 - **No gate moves.**
 
+Update 2026-11-27, `guard-empty-loads`:
+- **The empty-load findings are fixed** (review CR-002, CR-013, CR-030, CR-035; ADR-006, BR-004, NFR-006):
+  - a fetch that yields nothing no longer replaces a CPE feed or a CVE iterator or slice feed (`vulncheck`, `euvd`, `cisco`, `paloalto`, `fortinet`);
+  - `nvd`, `mitre` and `jvn` download inside upstream's transaction, so they are checked after the load: the status is truthful, the rows are not kept;
+  - a CPE insert that stores fewer rows than were fetched is reported with both counts;
+  - an OVAL release with no affected package fails before any write, and unrecognised Ubuntu phrases are counted;
+  - an empty MSRC file fails inside the load's transaction;
+  - the record of the four go-cve inserts that do not roll back on an error is corrected (CR-030).
+- **The owner's decisions:** a package floor with a counted warning for OVAL (O1); a truthful status only for `nvd`, `mitre` and `jvn` (O2); MSRC included (O3).
+- **No OpenAPI change.** `make e2e` was not run.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

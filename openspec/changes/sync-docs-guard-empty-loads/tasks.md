@@ -35,7 +35,7 @@ Every task is one commit, and each message starts with `sync-docs-guard-empty-lo
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - the TEST-009 and TEST-011 rows keep their column counts;
   - the TEST-004 and TEST-017 rows are unchanged in `git diff`.
-- [ ] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: add "Update 2026-11-27, `guard-empty-loads`" after the `bound-serve-database-access` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
+- [x] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: add "Update 2026-11-27, `guard-empty-loads`" after the `bound-serve-database-access` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
 
 ## 4. `CLAUDE.md` (design D8)
 
