@@ -350,3 +350,52 @@ func TestListsFollowEmptiedFeed(t *testing.T) {
 		t.Errorf("ListIDs after the emptying load = %v, %v; want none", got, err)
 	}
 }
+
+// Spec cve-source, "A CVE feed load replaces that feed's data": scenario
+// "Fetch fails part way" (design D9, CR-030). Upstream's InsertEuvd deletes
+// the feed's rows, then returns on an iterator error without tx.Rollback().
+// The deletes stay uncommitted on a connection that is idle in transaction,
+// so the earlier rows survive: the test pins that outcome, not the mechanism,
+// and still passes if a bump adds the rollback.
+//
+// It must be this test's last euvd load: the open transaction keeps its row
+// locks until the test's container ends.
+func TestLoadIteratorErrorKeepsRows(t *testing.T) {
+	_, sourceDSN := loadDB(t)
+	ctx := context.Background()
+	src := NewSource(defaultCVE)
+	when := time.Date(2099, 1, 2, 0, 0, 0, 0, time.UTC)
+	record := func(id string) models.Euvd {
+		return models.Euvd{
+			EuvdID: id, EnisaUUID: id, DatePublished: when, DateUpdated: when,
+			Aliases: []models.EuvdAlias{{Alias: "CVE-2099-0001"}},
+		}
+	}
+	step := func(seq iter.Seq2[models.Euvd, error]) feedStep {
+		return func(drv cvedb.DB) error { return drv.InsertEuvd(seq) }
+	}
+
+	withSteps(t, map[string]feedStep{FeedEUVD: step(func(yield func(models.Euvd, error) bool) {
+		yield(record("EUVD-2099-0001"), nil)
+	})})
+	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedEUVD}); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, readDriver(t, sourceDSN).CountEuvd); n != 1 {
+		t.Fatalf("euvd rows = %d after the first load, want 1", n)
+	}
+
+	broken := errors.New("stream broke")
+	withSteps(t, map[string]feedStep{FeedEUVD: step(func(yield func(models.Euvd, error) bool) {
+		if yield(record("EUVD-2099-0002"), nil) {
+			yield(models.Euvd{}, broken)
+		}
+	})})
+	err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedEUVD})
+	if !errors.Is(err, broken) {
+		t.Fatalf("error = %v, want the stream's error", err)
+	}
+	if n := count(t, readDriver(t, sourceDSN).CountEuvd); n != 1 {
+		t.Errorf("euvd rows = %d through a new driver, want the 1 earlier row", n)
+	}
+}

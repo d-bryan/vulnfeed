@@ -16,10 +16,16 @@ import (
 	"github.com/vulsio/go-cve-dictionary/models"
 )
 
-// feedStep fetches one feed and inserts it through drv. Each step is
+// feedStep fetches one feed and inserts it through drv. Each step ends in
 // upstream's own insert, which deletes the feed's rows and inserts the new
-// ones in one transaction and rolls back on error (design D3), so a failed
-// step keeps the feed's earlier rows (BR-004).
+// ones in one transaction (design D3). That transaction is what keeps the
+// feed's earlier rows when a step fails (BR-004), but not through a rollback:
+// at v0.16.2 InsertEuvd, InsertCisco, InsertPaloalto and InsertFortinet return
+// on an iterator or insert error without tx.Rollback() (db/rdb.go:916,
+// :1428, :1523, :1185). Their rows survive because the transaction never
+// commits, and PostgreSQL rolls it back when ingest exits. Only
+// InsertVulncheck rolls back. TestLoadIteratorErrorKeepsRows pins the outcome
+// (guard-empty-loads D9, CR-030).
 type feedStep func(drv cvedb.DB) error
 
 // feedSteps maps each feed to its step, as upstream's commands/fetch<feed>.go
