@@ -11,7 +11,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 1. Baseline
 
-- [ ] 1.1 On branch `strengthen-test-suite`, off `master` and carrying the planning commits, record the baseline before any code. Verify:
+- [x] 1.1 On branch `strengthen-test-suite`, off `master` and carrying the planning commits, record the baseline before any code. Verify:
   - `make check` passes;
   - `make test-integration` passes.
 
