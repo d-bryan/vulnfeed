@@ -110,7 +110,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
   - **Code:** `os.Setenv` of the eight variables in `SetUpstreamSettings`, with a comment tying them to the Dockerfile and to `add-cve-module` D15.
   - **Verify:** the tests pass.
 
-- [ ] 5.2 **Serve and spec set no git variables.** Spec: scenario "Serve leaves git settings unset".
+- [x] 5.2 **Serve and spec set no git variables.** Spec: scenario "Serve leaves git settings unset".
   - **Test first:** `TestServeSettingsHelper` compares the eight variables before and after `spec` and serve's handler are built, and `TestServeLeavesUpstreamSettingsUnset` asserts they did not change.
   - **Verify:** the test passes.
 

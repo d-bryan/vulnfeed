@@ -34,11 +34,13 @@ func TestServeSettingsHelper(t *testing.T) {
 	if os.Getenv(settingsHelperEnv) == "" {
 		t.Skip("helper process only")
 	}
+	gitBefore = gitVars()
 	if code := run(t.Context(), []string{"spec", "--out", t.TempDir()}, io.Discard, io.Discard); code != 0 {
 		t.Fatalf("spec exit %d", code)
 	}
 	printRevision("spec")
 	printTransport("spec")
+	printGitEnv("spec")
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +52,7 @@ func TestServeSettingsHelper(t *testing.T) {
 	closeDB()
 	printRevision("serve")
 	printTransport("serve")
+	printGitEnv("serve")
 	b, _ := json.Marshal(ingest.UpstreamSettings())
 	_, _ = os.Stdout.WriteString("SETTINGS " + string(b) + "\n")
 }
@@ -61,6 +64,35 @@ func printRevision(after string) {
 	_, _ = os.Stdout.WriteString("REVISION " + after + " " + string(b) + "\n")
 }
 
+// gitBefore holds the git variables ingest sets, as the helper process
+// found them before any command ran.
+var gitBefore map[string]*string
+
+// gitVars returns each git variable ingest sets, nil when unset.
+func gitVars() map[string]*string {
+	out := map[string]*string{}
+	for _, kv := range ingest.GitEnv() {
+		name, _, _ := strings.Cut(kv, "=")
+		if v, ok := os.LookupEnv(name); ok {
+			out[name] = &v
+		} else {
+			out[name] = nil
+		}
+	}
+	return out
+}
+
+// printGitEnv reports whether the git variables are as the helper found
+// them after the named command; only ingest may set them.
+func printGitEnv(after string) {
+	same := len(gitBefore) > 0
+	for name, v := range gitVars() {
+		b := gitBefore[name]
+		same = same && (v == nil) == (b == nil) && (v == nil || *v == *b)
+	}
+	_, _ = fmt.Fprintf(os.Stdout, "GITENV %s %t\n", after, same)
+}
+
 // printTransport reports whether http.DefaultTransport is still Go's own
 // after the named command; only ingest may replace it.
 func printTransport(after string) {
@@ -70,7 +102,8 @@ func printTransport(after string) {
 // Spec ingest-runs, "Upstream library settings are set by ingest only":
 // scenario "Serve leaves them unset" (and spec, too); "The default HTTP
 // transport is set by ingest only": scenario "Serve leaves the transport
-// alone"; and "Source upstream
+// alone"; "Git runs without system, global or artifact hooks": scenario
+// "Serve leaves git settings unset"; and "Source upstream
 // settings are set by ingest only": scenarios "Serve leaves them unset" and
 // "Spec leaves them unset", for go-cve's, go-cpe's and goval's
 // config.Revision.
@@ -83,8 +116,17 @@ func TestServeLeavesUpstreamSettingsUnset(t *testing.T) {
 	}
 	revisions := map[string]bool{}
 	transports := map[string]bool{}
+	gitEnvs := map[string]bool{}
 	sc := bufio.NewScanner(strings.NewReader(string(out)))
 	for sc.Scan() {
+		if rest, ok := strings.CutPrefix(sc.Text(), "GITENV "); ok {
+			after, same, _ := strings.Cut(rest, " ")
+			gitEnvs[after] = true
+			if same != "true" {
+				t.Errorf("the git variables ingest sets changed after %s", after)
+			}
+			continue
+		}
 		if rest, ok := strings.CutPrefix(sc.Text(), "TRANSPORT "); ok {
 			after, same, _ := strings.Cut(rest, " ")
 			transports[after] = true
@@ -111,6 +153,9 @@ func TestServeLeavesUpstreamSettingsUnset(t *testing.T) {
 			}
 			if !transports[after] {
 				t.Errorf("helper did not report the default transport after %s", after)
+			}
+			if !gitEnvs[after] {
+				t.Errorf("helper did not report the git variables after %s", after)
 			}
 		}
 		var got map[string]any
