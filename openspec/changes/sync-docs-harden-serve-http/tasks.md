@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
 
 ## 1. `06-ARCHITECTURE.md` (design D1 to D5)
 
-- [ ] 1.1 Append the clauses to the `cmd/vulnfeed`, `internal/api`, `internal/config` and `internal/source/cpe` component rows (design D1). Verify:
+- [x] 1.1 Append the clauses to the `cmd/vulnfeed`, `internal/api`, `internal/config` and `internal/source/cpe` component rows (design D1). Verify:
   - every name written (`CheckHost`, `host.go`, `hostList`, `searchSlots`, `errNoEntries`, `limits`) exists on `master` (`grep -rn` over `cmd` and `internal`);
   - each row keeps its column count;
   - `git diff` touches only those four rows.
