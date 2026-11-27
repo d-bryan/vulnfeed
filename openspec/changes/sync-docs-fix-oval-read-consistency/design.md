@@ -31,7 +31,7 @@
 - **ADR-001:** the read list (lines 49 to 55), the package-pages bullet (line 54), the risks (line 57) and the validation line (line 62).
 - **ADR-005:** Status (line 3), OVAL Advisories (line 44) and Packages (line 45), "Option 3's SQL is used in two places" (line 49), "five kinds of read" (lines 55 to 60), the OVAL validation bullet (line 84).
 - **`09-VALIDATION-PLAN.md`:** the header (line 3) ends with the `harden-deployment-config` sentence, then the CI-typed sentence; TEST-011 (line 17) ends with the go-cpe "Caveat:"; TEST-012 (line 18) ends with the `fix-api-data-edge-cases` sentence.
-- **`08-IMPLEMENTATION-ROADMAP.md`:** the last note is `harden-deployment-config` (lines 167 to 179); line 181 is the closing estimates paragraph.
+- **`08-IMPLEMENTATION-ROADMAP.md`:** the last note is `harden-deployment-config` (lines 166 to 179); line 181 is the closing estimates paragraph.
 - **`CLAUDE.md`:** the `internal/source/oval/` repo-map row (line 27); the `oval` invariants (lines 113 to 115: "in two places") and the paragraph with the reliances and the bump checklist (line 117, which already names `harden-ingest-fetch`'s `TestHTTPPathsMatchUpstream`).
 - **`openspec/config.yaml`:** the first invariant's `oval` sentence (lines 36 to 42): "reads goval's tables itself in two places".
 
