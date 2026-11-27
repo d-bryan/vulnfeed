@@ -132,7 +132,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 ## 9. Integration checks
 
 - [x] 9.1 Exit codes follow from item errors. Confirm that `cmd/vulnfeed` `TestIngestCveFeedFailsExit3` and `TestIngestCpeFeedFailsExit3` (TEST-011) still pass: an empty load is one more item error, recorded `unavailable` with exit 3. Verify with `go test -tags integration ./cmd/vulnfeed/...`.
-- [ ] 9.2 Run the full checks:
+- [x] 9.2 Run the full checks:
   - `go tool -modfile=tools/go.mod golangci-lint run`, `go test ./...`, `make check` (with the spec diff: `api/` unchanged) and `make test-integration` pass;
   - `openspec validate guard-empty-loads --strict` passes.
 
