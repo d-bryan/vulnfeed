@@ -53,7 +53,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
 ## 6. Definition IDs unique per root (design D4)
 
-- [ ] 6.1 Add a unit test of the pure check (`load_test.go`):
+- [x] 6.1 Add a unit test of the pure check (`load_test.go`):
   - a repeat in one root fails with the family, the release and the ID;
   - the same ID in two roots passes;
   - no repeats passes.

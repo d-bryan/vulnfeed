@@ -142,6 +142,13 @@ func deleteOrphanComponents(ctx context.Context, sourceDSN string) (err error) {
 	return nil
 }
 
+// uniqueDefinitionIDs checks that no root of a release's load holds one
+// definitionId twice (fix-oval-read-consistency design D4). Not yet
+// implemented: it passes every load.
+func uniqueDefinitionIDs(_ *family, _ string, _ []models.Root) error {
+	return nil
+}
+
 // definitionsFor counts the definitions roots hold for release rel of f: the
 // root whose release is rel and, for a family with service packs and a rel
 // with no dot, its <rel>.<n> roots too (design D6, D8).

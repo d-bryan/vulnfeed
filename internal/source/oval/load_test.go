@@ -1,6 +1,7 @@
 package oval
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/vulsio/goval-dictionary/models"
@@ -76,5 +77,44 @@ func TestPackagesFor(t *testing.T) {
 		if got := packagesFor(tc.f, tc.rel, in); got != tc.want {
 			t.Errorf("%s: packagesFor(%s, %s) = %d, want %d", tc.name, tc.f.name, tc.rel, got, tc.want)
 		}
+	}
+}
+
+// fix-oval-read-consistency design D4: a root holding one definition ID
+// twice fails the load, naming the family, the release and the ID; the same
+// ID in two roots, and no repeat at all, pass.
+func TestUniqueDefinitionIDs(t *testing.T) {
+	sles, debian := familyByName("suse-enterprise-server"), familyByName("debian")
+	root := func(rel string, ids ...string) models.Root {
+		r := models.Root{OSVersion: rel}
+		for _, id := range ids {
+			r.Definitions = append(r.Definitions, models.Definition{DefinitionID: id})
+		}
+		return r
+	}
+
+	err := uniqueDefinitionIDs(debian, "12", []models.Root{root("12", "oval:a", "oval:b", "oval:a")})
+	if err == nil {
+		t.Fatal("a repeat in one root passed")
+	}
+	for _, want := range []string{"debian", "12", "oval:a"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not name %s", err, want)
+		}
+	}
+
+	err = uniqueDefinitionIDs(sles, "15", []models.Root{root("15", "oval:a"), root("15.6", "oval:a", "oval:b"), root("15.7", "oval:b", "oval:b")})
+	if err == nil || !strings.Contains(err.Error(), "oval:b") || !strings.Contains(err.Error(), "15.7") {
+		t.Errorf("a repeat in service pack 15.7: %v, want an error naming oval:b and 15.7", err)
+	}
+
+	if err := uniqueDefinitionIDs(sles, "15", []models.Root{root("15", "oval:a"), root("15.6", "oval:a")}); err != nil {
+		t.Errorf("the same ID in two roots: %v, want nil", err)
+	}
+	if err := uniqueDefinitionIDs(debian, "12", []models.Root{root("12", "oval:a", "oval:b")}); err != nil {
+		t.Errorf("no repeats: %v, want nil", err)
+	}
+	if err := uniqueDefinitionIDs(debian, "12", nil); err != nil {
+		t.Errorf("no roots: %v, want nil", err)
 	}
 }
