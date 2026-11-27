@@ -38,7 +38,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
 
 ## 3. `09` and `08` (design D8)
 
-- [ ] 3.1 `09-VALIDATION-PLAN.md`: the header sentence, and the TEST-005, TEST-006, TEST-017 and TEST-018 additions. Verify:
+- [x] 3.1 `09-VALIDATION-PLAN.md`: the header sentence, and the TEST-005, TEST-006, TEST-017 and TEST-018 additions. Verify:
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - each changed row keeps its column count;
   - TEST-006's status still begins `not-run`;
