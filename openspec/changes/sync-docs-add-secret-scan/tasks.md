@@ -4,7 +4,7 @@ Doc edits only (design D1). Commit messages start with `sync-docs-add-secret-sca
 
 ## 1. 06-ARCHITECTURE.md
 
-- [ ] 1.1 Item 1: the secret-scan bullet in "Security". Verify against the `Makefile` target and `.gitleaksignore`.
+- [x] 1.1 Item 1: the secret-scan bullet in "Security". Verify against the `Makefile` target and `.gitleaksignore`.
 
 ## 2. 08-IMPLEMENTATION-ROADMAP.md
 
