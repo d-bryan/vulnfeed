@@ -17,7 +17,7 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 3. Role script (CR-040, O3; specs "Role passwords stay off the command line", "Role script is safe to re-run")
 
-- [ ] 3.1 In `internal/db/roles_integration_test.go`, add three tests on the `dbtest.Start` container. Each runs `psql --no-psqlrc -U postgres -d vulnfeed -f /vulnfeed/sql/roles.sql` through `Container.Exec` with `exec.WithEnv` (testcontainers-go v0.45.0):
+- [x] 3.1 In `internal/db/roles_integration_test.go`, add three tests on the `dbtest.Start` container. Each runs `psql --no-psqlrc -U postgres -d vulnfeed -f /vulnfeed/sql/roles.sql` through `Container.Exec` with `exec.WithEnv` (testcontainers-go v0.45.0):
   - `TestRolesScriptRerun`: different passwords in the environment; it exits 0, both roles still log in with their original passwords, and the container log holds no error from the script and neither password.
   - `TestRolesScriptOneRoleMissing`: after `REVOKE ALL ON DATABASE vulnfeed FROM vulnfeed_serve; DROP ROLE vulnfeed_serve`, it exits 0, `vulnfeed_serve` exists with `CONNECT` and `default_transaction_read_only = on`, and `vulnfeed_ingest` keeps its password.
   - `TestRolesScriptPasswordUnset`: without `VULNFEED_SERVE_PASSWORD`, after dropping `vulnfeed_serve`, it exits non-zero, its output names the variable, and it creates no role.
