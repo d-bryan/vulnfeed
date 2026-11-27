@@ -4,9 +4,10 @@
 # Refuses commands that break the local-environment rules in CLAUDE.md:
 # - touching the earlier vulnerability-feed project (compose project
 #   `vulnfeed`, volumes vulnfeed_pgdata and vulnfeed_vfwork);
-# - pruning volumes, containers or the system, and stopping or removing
-#   containers or compose projects that are not vulnfeed-local, vulnfeed-e2e
-#   or vulnfeed-test;
+# - pruning volumes, containers, images, pods, networks or the system, and
+#   stopping or removing containers, pods, networks or compose projects that
+#   are not vulnfeed-local, vulnfeed-e2e or vulnfeed-test (compose names
+#   their networks <project>_default);
 # - removing the locked hardening-proposals worktree or deleting its branch
 #   (unlocking is allowed, with a reminder to re-lock);
 # - shell writes to the paths protected-paths.sh guards for Write and Edit.
@@ -34,15 +35,15 @@ if [[ $cmd =~ $re ]]; then
 fi
 
 # Pruning and other projects' containers.
-re="(podman|docker)$S(volume$S(rm|prune)|system${S}prune|container${S}prune|image${S}prune)"
+re="(podman|docker)$S(volume$S(rm|prune)|(system|container|image|pod|network)${S}prune)"
 if [[ $cmd =~ $re ]]; then
 	block "'${BASH_REMATCH[0]}' can delete other projects' data. Remove this project's resources with \`podman compose -p vulnfeed-e2e -f deploy/compose.yaml down -v\` (or vulnfeed-local, or deploy/tests/full-ingest.sh --down for vulnfeed-test) instead."
 fi
-ours="(-f${S}deploy/compose\.yaml|(-p|--project-name)($S|=)vulnfeed-(local|e2e|test)$E|vulnfeed-(local|e2e|test)-)"
-re="(podman|docker)$S(container$S)?(stop|kill|rm)$E"
+ours="(-f${S}deploy/compose\.yaml|(-p|--project-name)($S|=)vulnfeed-(local|e2e|test)$E|vulnfeed-(local|e2e|test)[-_])"
+re="(podman|docker)$S(((container|pod)$S)?(stop|kill|rm)|network$S(rm|remove))$E"
 re_down="compose([[:space:]][^;&|]*)?${S}down$E"
 if [[ $cmd =~ $re || $cmd =~ $re_down ]] && ! [[ $cmd =~ $ours ]]; then
-	block "Stopping or removing containers is limited to this repository's compose projects (vulnfeed-local, vulnfeed-e2e, vulnfeed-test); never other projects' containers. Name the project with -p or -f deploy/compose.yaml."
+	block "Stopping or removing containers, pods or networks is limited to this repository's compose projects (vulnfeed-local, vulnfeed-e2e, vulnfeed-test); never other projects'. Name the project with -p or -f deploy/compose.yaml, or the resource by its project prefix (vulnfeed-e2e-postgres-1, vulnfeed-e2e_default)."
 fi
 
 # The locked hardening-proposals worktree.

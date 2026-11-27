@@ -108,6 +108,17 @@ bg "redirect with ./ prefix" 2 "generated" "echo x > ./api/openapi.yaml"
 bg "redirect with absolute path" 2 "generated" "echo x >/repo/api/openapi-3.0.yaml"
 bg "sed with other case" 2 "generated" "sed -i '' s/a/b/ ./API/openapi.yaml"
 bg "old project, other case" 2 "earlier vulnerability-feed" "podman compose -p VulnFeed down"
+bg "pod rm" 2 "other projects" "podman pod rm -f x"
+bg "pod stop" 2 "other projects" "podman pod stop x"
+bg "pod kill" 2 "other projects" "podman pod kill x"
+bg "pod prune" 2 "prune" "podman pod prune -f"
+bg "network rm, other project" 2 "other projects" "podman network rm other_default"
+bg "network prune" 2 "prune" "docker network prune -f"
+bg "network rm, earlier project" 2 "other projects" "podman network rm vulnfeed_default"
+bg "network rm, own e2e network" 0 - "podman network rm vulnfeed-e2e_default"
+bg "network rm, own test network" 0 - "podman network rm vulnfeed-test_default"
+bg "list pods" 0 - "podman pod ps"
+bg "list networks" 0 - "podman network ls"
 
 # 3. port-check.sh
 pc() { expect "port-check: $1" port-check.sh "$2" "$3" "$(bash_in "$4" "$dev")"; }

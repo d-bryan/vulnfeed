@@ -121,7 +121,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
   Verify:
   - `make hooks-test` passes;
   - `git -C <repo> worktree list` and `git -C <repo> branch --list 'sync-docs-*'` of the real checkout are unchanged after the run.
-- [ ] 7.2 Extend `bash-guard.sh`:
+- [x] 7.2 Extend `bash-guard.sh`:
   - `pod prune` and `network prune` join the prune rule;
   - the stop/remove rule becomes `((container|pod) )?(stop|kill|rm)` plus `network (rm|remove)`;
   - "ours" becomes `vulnfeed-(local|e2e)[-_]`.
