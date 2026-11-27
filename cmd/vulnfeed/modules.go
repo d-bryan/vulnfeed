@@ -106,8 +106,9 @@ func modules(d moduleDeps) []api.Module {
 
 // statusEndpoint builds GET /v1/sources for serve: every configured item of
 // every known source, read from the status table through d, the read-only
-// pool (spec source-status; design D10).
-func statusEndpoint(cfg config.Config, d status.DB) status.Endpoint {
+// pool (spec source-status; design D10). logger receives the cause of a
+// failed read (fix-api-data-edge-cases D3).
+func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.Endpoint {
 	var items []status.Item
 	for _, src := range newSources(cfg) {
 		for _, it := range src.Items() {
@@ -122,5 +123,6 @@ func statusEndpoint(cfg config.Config, d status.DB) status.Endpoint {
 		Items:      items,
 		StaleAfter: cfg.StaleAfter,
 		List:       func(ctx context.Context) ([]status.Record, error) { return status.List(ctx, d) },
+		Logger:     logger,
 	}
 }

@@ -126,7 +126,7 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 	}
 	a, err := api.New(modules(moduleDeps{
 		Ready:   pool,
-		Sources: statusEndpoint(cfg, pool),
+		Sources: statusEndpoint(cfg, pool, logger),
 		Mounted: mounted,
 		Logger:  logger,
 	})...)

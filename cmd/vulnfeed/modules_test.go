@@ -17,7 +17,7 @@ func TestSourcesListsCveFeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	var feeds []string
-	for _, it := range statusEndpoint(cfg, nil).Items {
+	for _, it := range statusEndpoint(cfg, nil, nil).Items {
 		if it.Source != "cve" {
 			continue
 		}
@@ -44,7 +44,7 @@ func TestSourcesListsCpeFeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sources, cpeFeeds []string
-	for _, it := range statusEndpoint(cfg, nil).Items {
+	for _, it := range statusEndpoint(cfg, nil, nil).Items {
 		if len(sources) == 0 || sources[len(sources)-1] != it.Source {
 			sources = append(sources, it.Source)
 		}
@@ -71,7 +71,7 @@ func TestSourcesListsMsrc(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := statusEndpoint(cfg, nil).Items
+	items := statusEndpoint(cfg, nil, nil).Items
 	var msrcItems []status.Item
 	for _, it := range items {
 		if it.Source == "msrc" {
@@ -94,7 +94,7 @@ func TestSourcesListsOvalReleases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := statusEndpoint(cfg, nil).Items
+	items := statusEndpoint(cfg, nil, nil).Items
 	var got []string
 	first, last := -1, -1
 	for i, it := range items {

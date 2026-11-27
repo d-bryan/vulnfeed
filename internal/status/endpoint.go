@@ -2,6 +2,8 @@ package status
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -44,12 +46,19 @@ type Endpoint struct {
 	List func(context.Context) ([]Record, error)
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
+	// Logger receives the cause of a failed read, which the 503 body does
+	// not carry. Nil discards, as in `spec`.
+	Logger *slog.Logger
 }
 
 // Register returns the registration of GET /v1/sources (`listSources`, tag
 // meta; spec source-status). cmd/vulnfeed passes it to internal/api.New.
 // Reading writes nothing (spec ingest-runs, "Only ingest writes").
 func Register(e Endpoint) func(huma.API) {
+	logger := e.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
 	return func(a huma.API) {
 		huma.Register(a, huma.Operation{
 			OperationID: "listSources",
@@ -66,7 +75,15 @@ func Register(e Endpoint) func(huma.API) {
 			}
 			recs, err := e.List(ctx)
 			if err != nil {
-				// The error can name hosts and roles, so it is not returned.
+				// The error can name hosts and roles, so the body does not
+				// carry it; the log does, as the source modules' logs do
+				// (pgx messages never hold a password). A cancelled request
+				// is not a fault: DEBUG only (fix-api-data-edge-cases D3).
+				if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+					logger.DebugContext(ctx, "the request was cancelled while reading source status", "error", err)
+				} else {
+					logger.ErrorContext(ctx, "reading source status failed", "error", err)
+				}
 				return nil, huma.Error503ServiceUnavailable("source status is unavailable: the database cannot be read")
 			}
 			now := time.Now()

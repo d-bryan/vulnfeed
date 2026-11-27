@@ -3,11 +3,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +42,13 @@ func preparedDB(t *testing.T) (*dbtest.Postgres, *pgxpool.Pool) {
 // listSources calls GET /v1/sources on serve's handler for cfg.
 func listSources(t *testing.T, cfg config.Config) (int, []map[string]any) {
 	t.Helper()
-	h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	return listSourcesLogged(t, cfg, slog.New(slog.DiscardHandler))
+}
+
+// listSourcesLogged is listSources with serve's logger given.
+func listSourcesLogged(t *testing.T, cfg config.Config, logger *slog.Logger) (int, []map[string]any) {
+	t.Helper()
+	h, closeDB, err := newServeHandler(t.Context(), cfg, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +97,66 @@ func TestServeListSourcesDatabaseDown(t *testing.T) {
 	}
 	if code, _ := listSources(t, cfg); code != http.StatusServiceUnavailable {
 		t.Errorf("GET /v1/sources with the database stopped = %d, want 503", code)
+	}
+}
+
+// Spec source-status, "Sources before the first ingest": scenario "Fresh
+// deployment". On a database where no ingest has run, so the status schema
+// does not exist, GET /v1/sources is 200 with every item never-loaded
+// (fix-api-data-edge-cases D3).
+func TestServeListSourcesFreshDeployment(t *testing.T) {
+	pg := dbtest.Start(t)
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a", "b")))
+
+	code, items := listSources(t, config.Config{
+		Database: config.Database{ServeDSN: pg.ServeDSN}, StaleAfter: 168 * time.Hour,
+	})
+	if code != http.StatusOK || len(items) != 2 {
+		t.Fatalf("GET /v1/sources on a fresh database = %d %v, want 200 and two items", code, items)
+	}
+	for _, it := range items {
+		if it["status"] != "never-loaded" {
+			t.Errorf("item %v, want never-loaded", it)
+		}
+	}
+}
+
+// Spec source-status, "Status needs the database": scenario "Read refused".
+// The status table exists and the read-only role may not read it: 503 with no
+// host, role or password in the body, and one ERROR line with the cause.
+func TestServeListSourcesReadRefused(t *testing.T) {
+	pg, _ := preparedDB(t)
+	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a")))
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, pg.SuperuserDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	if _, err := conn.Exec(ctx, `REVOKE SELECT ON `+db.StatusTable+` FROM `+dbtest.ServeRole); err != nil {
+		t.Fatal(err)
+	}
+
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	cfg := config.Config{Database: config.Database{ServeDSN: pg.ServeDSN}, StaleAfter: 168 * time.Hour}
+	h, closeDB, err := newServeHandler(t.Context(), cfg, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("GET /v1/sources = %d %s, want 503", rec.Code, rec.Body)
+	}
+	for _, leak := range []string{dbtest.ServeRole, "127.0.0.1", "localhost", "password"} {
+		if strings.Contains(rec.Body.String(), leak) {
+			t.Errorf("body names %q: %s", leak, rec.Body)
+		}
+	}
+	if out := logs.String(); !strings.Contains(out, `"level":"ERROR"`) || !strings.Contains(out, "permission denied") {
+		t.Errorf("log = %q, want an ERROR line with the permission error", out)
 	}
 }
 

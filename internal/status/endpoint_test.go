@@ -1,9 +1,12 @@
 package status_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -189,16 +192,21 @@ func TestListSourcesOrderAndStates(t *testing.T) {
 }
 
 // Spec source-status, "Status needs the database": a read error, or no
-// reader at all (spec), gives 503 problem+json without connection details.
+// reader at all (spec), gives 503 problem+json without connection details,
+// and a read error is logged with its cause (fix-api-data-edge-cases D3).
 func TestListSourcesReadError(t *testing.T) {
+	const cause = "dial tcp 10.0.0.9:5432 user=vulnfeed_serve password=s3cret: refused"
 	for name, list := range map[string]func(context.Context) ([]status.Record, error){
 		"read error": func(context.Context) ([]status.Record, error) {
-			return nil, errors.New("dial tcp 10.0.0.9:5432 user=vulnfeed_serve password=s3cret: refused")
+			return nil, errors.New(cause)
 		},
 		"no reader": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
-			rec := get(t, newAPI(t, endpoint([]status.Item{{Source: "s", Feed: "a", Enabled: true}}, list)))
+			var logs bytes.Buffer
+			e := endpoint([]status.Item{{Source: "s", Feed: "a", Enabled: true}}, list)
+			e.Logger = slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			rec := get(t, newAPI(t, e))
 			if rec.Code != http.StatusServiceUnavailable {
 				t.Fatalf("status = %d, want 503", rec.Code)
 			}
@@ -210,6 +218,78 @@ func TestListSourcesReadError(t *testing.T) {
 					t.Errorf("body leaks %q: %s", leak, rec.Body)
 				}
 			}
+			if list == nil {
+				return
+			}
+			lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+			if len(lines) != 1 {
+				t.Fatalf("log = %q, want one line", logs.String())
+			}
+			var line map[string]any
+			if err := json.Unmarshal([]byte(lines[0]), &line); err != nil {
+				t.Fatal(err)
+			}
+			if line["level"] != "ERROR" || !strings.Contains(fmt.Sprint(line["error"]), cause) {
+				t.Errorf("log line = %v, want an ERROR with the cause", line)
+			}
 		})
+	}
+}
+
+// A cancelled request is not a server fault: the read error is logged at
+// DEBUG only (fix-api-data-edge-cases D3; bound-serve-database-access CR-033).
+func TestListSourcesCancelledLogsDebug(t *testing.T) {
+	var logs bytes.Buffer
+	e := endpoint([]status.Item{{Source: "s", Feed: "a", Enabled: true}},
+		func(ctx context.Context) ([]status.Record, error) { return nil, ctx.Err() })
+	e.Logger = slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	a := newAPI(t, e)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	rec := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/sources", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, want 503", rec.Code)
+	}
+	if strings.Contains(logs.String(), `"level":"ERROR"`) || !strings.Contains(logs.String(), `"level":"DEBUG"`) {
+		t.Errorf("log = %q, want a DEBUG line and no ERROR", logs.String())
+	}
+}
+
+// Spec source-status, "Sources before the first ingest": scenario "Fresh
+// deployment". With no records every configured item is never-loaded, or
+// disabled, with no times.
+func TestListSourcesFreshDeployment(t *testing.T) {
+	items := []status.Item{
+		{Source: "s", Feed: "a", Enabled: true},
+		{Source: "s", Feed: "b", Enabled: false},
+		{Source: "m", Enabled: true},
+	}
+	a := newAPI(t, endpoint(items, func(context.Context) ([]status.Record, error) { return nil, nil }))
+	rec := get(t, a)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"never-loaded", "disabled", "never-loaded"}
+	if len(body.Items) != len(want) {
+		t.Fatalf("items = %v, want %d", body.Items, len(want))
+	}
+	for i, w := range want {
+		it := body.Items[i]
+		if it["status"] != w {
+			t.Errorf("item %d status = %v, want %s", i, it["status"], w)
+		}
+		for _, f := range []string{"lastSuccessAt", "lastAttemptAt", "lastError", "upstreamVersion"} {
+			if it[f] != nil {
+				t.Errorf("item %d has %s = %v", i, f, it[f])
+			}
+		}
 	}
 }

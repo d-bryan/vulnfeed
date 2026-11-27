@@ -46,7 +46,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
   - **Test first** (`internal/status/store_integration_test.go`): on a `dbtest.Start` database where `db.Prepare` has not run, so neither `meta` nor the table exists, `status.List` as the serve role returns no records and no error. This proves the SQLSTATE is 42P01 on PostgreSQL 18.
   - **Code:** `List` (`store.go:73-89`) returns `nil, nil` when `db.IsUndefinedTable(err)`.
   - **Verify:** the new test passes, and `TestListRows` still passes.
-- [ ] 4.2 Answer 200 on a fresh deployment and log read errors.
+- [x] 4.2 Answer 200 on a fresh deployment and log read errors.
   - **Test first** (`internal/status/endpoint_test.go`):
     - With `List` returning no records, `GET /v1/sources` is 200, with every configured item `never-loaded` or `disabled` and no times (scenario "Fresh deployment").
     - Extend `TestListSourcesReadError`: an error from `List` gives the same 503 problem+json body, and the captured logger holds one ERROR line with the error.
