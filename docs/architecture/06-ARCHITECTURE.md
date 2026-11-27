@@ -201,6 +201,7 @@ server:
 database:                         # the defaults carry no password; a DSN must not set search_path (vulnfeed sets it per source, ADR-002)
   ingest_dsn: postgres://vulnfeed_ingest@127.0.0.1:5432/vulnfeed   # used by ingest only
   serve_dsn: postgres://vulnfeed_serve@127.0.0.1:5432/vulnfeed     # used by serve only (read-only role)
+  # a DSN without connect_timeout (and no PGCONNECT_TIMEOUT) gets 5 s; serve's connection bounds are fixed in code (bound-serve-database-access D2, O2)
   serve_role: vulnfeed_serve      # the role ingest grants read access to
 stale_after: 168h                 # a Go duration > 0; 7 days (Q-001). Each module adds a per-source override
 ingest:
