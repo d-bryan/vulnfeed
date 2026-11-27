@@ -4,7 +4,7 @@ Commit messages start with `untrack-spikes-generate-licences:`. Integration and 
 
 ## 1. Spikes
 
-- [ ] 1.1 `.gitignore` and `.dockerignore` lines (D1); `git rm -r --cached` every tracked spike path except the four `RESULT.md`. Verify: `git ls-files spikes` lists exactly the four `RESULT.md`; `git status` shows no untracked spike file; the files remain on disk.
+- [x] 1.1 `.gitignore` and `.dockerignore` lines (D1); `git rm -r --cached` every tracked spike path except the four `RESULT.md`. Verify: `git ls-files spikes` lists exactly the four `RESULT.md`; `git status` shows no untracked spike file; the files remain on disk.
 
 ## 2. Generated licences
 

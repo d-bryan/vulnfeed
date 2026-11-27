@@ -6,3 +6,6 @@
 !cmd/
 !internal/
 !third_party/
+# Never in the build context (untrack-spikes-generate-licences D1); the
+# allowlist above already leaves it out.
+spikes/

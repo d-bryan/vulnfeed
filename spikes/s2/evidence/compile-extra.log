@@ -1,6 +1,0 @@
-as-written typescript-fetch tsc 5.9.3 --strict: exit 0
-as-written python compileall (Python 3.9.6): exit 0
-tuned typescript-fetch tsc 5.9.3 --strict: exit 0
-tuned python compileall (Python 3.9.6): exit 0
-open typescript-fetch tsc 5.9.3 --strict: exit 0
-open python compileall (Python 3.9.6): exit 0

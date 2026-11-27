@@ -6,3 +6,6 @@ bin/
 deploy/.env
 deploy/.e2e-config.yaml
 deploy/tests/.env
+# Spike code is not kept; each spike's RESULT.md is (untrack-spikes-generate-licences D1).
+/spikes/*/*
+!/spikes/*/RESULT.md
