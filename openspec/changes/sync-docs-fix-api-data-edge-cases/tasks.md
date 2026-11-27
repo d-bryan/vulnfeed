@@ -30,7 +30,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
 - [x] 2.3 `02-REQUIREMENTS.md`: the FR-003, FR-004, FR-005, FR-009 and FR-011 additions (design D6). Verify:
   - each row keeps its column count;
   - `git diff` touches only those five rows.
-- [ ] 2.4 `04-DOMAIN-MODEL.md`: the `AdvisoryCves`, `KbSupersedence`, `ingest msrc` and `never-loaded` rows (design D6). Verify:
+- [x] 2.4 `04-DOMAIN-MODEL.md`: the `AdvisoryCves`, `KbSupersedence`, `ingest msrc` and `never-loaded` rows (design D6). Verify:
   - each row keeps its column count;
   - `grep -n 'in ascending order' docs/architecture/04-DOMAIN-MODEL.md` finds nothing in the `KbSupersedence` row.
 
