@@ -39,6 +39,10 @@ type Source struct {
 	// except in this package's tests, which set it through withCodeVersion to
 	// simulate a bump (fix-api-data-edge-cases D5).
 	codeVersion string
+	// recordBudget bounds each record of a file. It is always the package
+	// constant, except in this package's tests, which lower it through
+	// withRecordBudget (harden-ingest-fetch design D6).
+	recordBudget int64
 
 	mu sync.Mutex
 	// loaded is the commit SHA the last successful Load loaded (design D7).
@@ -74,6 +78,14 @@ func withCodeVersion(v string) Option {
 	return func(s *Source) { s.codeVersion = v }
 }
 
+// withRecordBudget lowers the per-record budget. It is unexported for the
+// same reasons as withMaxDecompressed: the budget is a design choice
+// (harden-ingest-fetch O3 a), and only this package's tests lower it, so
+// the too-large-record path stays fast under -race.
+func withRecordBudget(n int64) Option {
+	return func(s *Source) { s.recordBudget = n }
+}
+
 // NewSource returns the msrc source for the sources.msrc settings.
 // httpProxy is ingest.http_proxy; empty means the environment's proxy
 // settings (design D2).
@@ -83,6 +95,7 @@ func NewSource(cfg config.MSRCSource, httpProxy string, opts ...Option) *Source 
 		apiBase: defaultAPIBase, rawBase: defaultRawBase,
 		maxDecompressed: maxDecompressed,
 		codeVersion:     upstreamVersion(),
+		recordBudget:    recordBudget,
 	}
 	for _, o := range opts {
 		o(s)

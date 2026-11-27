@@ -109,3 +109,14 @@ func TestNewSourceDecompressedCap(t *testing.T) {
 		t.Errorf("cap with withMaxDecompressed(1 MiB) = %d, want %d", got, 1<<20)
 	}
 }
+
+// Design D6 (harden-ingest-fetch): every source has the 16 MiB record
+// budget; only this package's tests lower it, through withRecordBudget.
+func TestNewSourceRecordBudget(t *testing.T) {
+	if got := NewSource(defaultMSRC, "").recordBudget; got != recordBudget {
+		t.Errorf("default budget = %d, want %d", got, recordBudget)
+	}
+	if got := NewSource(defaultMSRC, "", withRecordBudget(64<<10)).recordBudget; got != 64<<10 {
+		t.Errorf("budget with withRecordBudget(64 KiB) = %d, want %d", got, 64<<10)
+	}
+}

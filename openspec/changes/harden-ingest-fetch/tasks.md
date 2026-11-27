@@ -122,7 +122,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
   - **If the largest is over 1 MiB, stop for the owner** before fixing 16 MiB.
   - **Verify:** the figures are recorded.
 
-- [ ] 6.2 **Enforce the budget.** Spec: `msrc-source` "Each MSRC record has a size budget", scenarios "One huge record", "Long whitespace run" and "Records under the budget".
+- [x] 6.2 **Enforce the budget.** Spec: `msrc-source` "Each MSRC record has a size budget", scenarios "One huge record", "Long whitespace run" and "Records under the budget".
   - **Test first:** in `internal/source/msrc` `decode_test.go`, at the real 16 MiB budget:
     - a vulnerability array whose second record holds a 17 MiB string fails with the file name, `record 2` and `record too large`;
     - a supersedence array with 17 MiB of whitespace between records fails with `record too large`;

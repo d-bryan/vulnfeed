@@ -134,10 +134,10 @@ func (s *Source) replace(ctx context.Context, conn *pgx.Conn, sha, vulnPath, sup
 				return err
 			}
 		}
-		if err := copyVulnerabilities(ctx, tx, vf); err != nil {
+		if err := copyVulnerabilities(ctx, tx, vf, s.recordBudget); err != nil {
 			return err
 		}
-		if err := copySupersedence(ctx, tx, sf); err != nil {
+		if err := copySupersedence(ctx, tx, sf, s.recordBudget); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO load_meta (singleton, commit_sha, loaded_at, code_version, schema_version)
@@ -160,8 +160,8 @@ var errNoRecords = errors.New("no records")
 // copyVulnerabilities streams the vulnerability file into its table: one
 // row per record holding upstream's JSON (design D4). A repeated CVE ID
 // fails on the primary key.
-func copyVulnerabilities(ctx context.Context, tx pgx.Tx, r io.Reader) error {
-	recs, err := newVulnerabilities(r)
+func copyVulnerabilities(ctx context.Context, tx pgx.Tx, r io.Reader, budget int64) error {
+	recs, err := newVulnerabilities(r, budget)
 	if err != nil {
 		return err
 	}
@@ -190,8 +190,8 @@ func copyVulnerabilities(ctx context.Context, tx pgx.Tx, r io.Reader) error {
 
 // copySupersedence streams the supersedence file into its table: one row
 // per superseded KB with its successors in upstream's order (design D4).
-func copySupersedence(ctx context.Context, tx pgx.Tx, r io.Reader) error {
-	recs, err := newSupersedences(r)
+func copySupersedence(ctx context.Context, tx pgx.Tx, r io.Reader, budget int64) error {
+	recs, err := newSupersedences(r, budget)
 	if err != nil {
 		return err
 	}

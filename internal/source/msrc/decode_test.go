@@ -1,6 +1,7 @@
 package msrc
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -33,7 +34,7 @@ const vulnJSON = `[
 // Spec msrc-source, "MSRC input is checked before it is stored": element by
 // element, in order; unknown fields are ignored (design D3).
 func TestDecodeVulnerabilities(t *testing.T) {
-	r, err := newVulnerabilities(strings.NewReader(vulnJSON))
+	r, err := newVulnerabilities(strings.NewReader(vulnJSON), recordBudget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestDecodeVulnerabilities(t *testing.T) {
 // Supersedence entries in order; an entry with no successors is skipped.
 func TestDecodeSupersedence(t *testing.T) {
 	const in = `[{"KBID":"4503327","Supersededby":{"KBIDs":["4507469","4511553"]}},{"KBID":"4507469","Supersededby":{"KBIDs":["4511553"]}}]`
-	r, err := newSupersedences(strings.NewReader(in))
+	r, err := newSupersedences(strings.NewReader(in), recordBudget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestDecodeSupersedence(t *testing.T) {
 // supersedence (O4), so it is skipped rather than stored.
 func TestDecodeSkipsEmptySupersedence(t *testing.T) {
 	const in = `[{"KBID":"1000001"},{"KBID":"1000002","Supersededby":{}},{"KBID":"1000003","Supersededby":{"KBIDs":[]}},{"KBID":"1000004","Supersededby":{"KBIDs":["1000005"]}}]`
-	r, err := newSupersedences(strings.NewReader(in))
+	r, err := newSupersedences(strings.NewReader(in), recordBudget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,12 +116,12 @@ func TestDecodeRejects(t *testing.T) {
 			var err error
 			if tc.supersedence {
 				var r *records[supmodel.Supercedence]
-				if r, err = newSupersedences(strings.NewReader(tc.in)); err == nil {
+				if r, err = newSupersedences(strings.NewReader(tc.in), recordBudget); err == nil {
 					_, err = readAll(t, r)
 				}
 			} else {
 				var r *records[vulnmodel.Vulnerability]
-				if r, err = newVulnerabilities(strings.NewReader(tc.in)); err == nil {
+				if r, err = newVulnerabilities(strings.NewReader(tc.in), recordBudget); err == nil {
 					_, err = readAll(t, r)
 				}
 			}
@@ -139,7 +140,7 @@ func TestDecodeRejects(t *testing.T) {
 // Go's decoder replaces invalid UTF-8 with U+FFFD, so it never reaches
 // PostgreSQL (design D3).
 func TestDecodeInvalidUTF8(t *testing.T) {
-	r, err := newVulnerabilities(strings.NewReader("[{\"CVEID\":\"CVE-2099-0005\",\"Title\":\"a\xffb\"}]"))
+	r, err := newVulnerabilities(strings.NewReader("[{\"CVEID\":\"CVE-2099-0005\",\"Title\":\"a\xffb\"}]"), recordBudget)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,4 +148,71 @@ func TestDecodeInvalidUTF8(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Title != "a�b" {
 		t.Errorf("decoded %+v, %v; want the title with U+FFFD", got, err)
 	}
+}
+
+// Spec msrc-source, "Each MSRC record has a size budget" (harden-ingest-fetch
+// design D6, O3 a), at the real 16 MiB budget.
+func TestDecodeRecordBudget(t *testing.T) {
+	const mib = 1 << 20
+	if recordBudget != 16*mib {
+		t.Fatalf("recordBudget = %d, want 16 MiB (owner decision O3 a)", recordBudget)
+	}
+
+	t.Run("one huge record", func(t *testing.T) {
+		in := `[{"CVEID":"CVE-2099-0001"},{"CVEID":"CVE-2099-0002","Title":"` + strings.Repeat("x", 17*mib) + `"}]`
+		r, err := newVulnerabilities(strings.NewReader(in), recordBudget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := readAll(t, r)
+		if len(got) != 1 {
+			t.Errorf("decoded %d records before the huge one, want 1", len(got))
+		}
+		for _, w := range []string{vulnerabilityFile, "record 2", "record too large", "16 MiB"} {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("error = %v, want one naming %q", err, w)
+			}
+		}
+		if !errors.Is(err, errRecordTooLarge) {
+			t.Errorf("error = %v, want errRecordTooLarge", err)
+		}
+	})
+
+	t.Run("long whitespace run", func(t *testing.T) {
+		in := `[{"KBID":"1","Supersededby":{"KBIDs":["2"]}},` + strings.Repeat(" ", 17*mib) + `{"KBID":"2","Supersededby":{"KBIDs":["3"]}}]`
+		r, err := newSupersedences(strings.NewReader(in), recordBudget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = readAll(t, r)
+		for _, w := range []string{supersedenceFile, "record too large"} {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("error = %v, want one naming %q", err, w)
+			}
+		}
+	})
+
+	t.Run("whitespace after the array", func(t *testing.T) {
+		in := `[{"KBID":"1","Supersededby":{"KBIDs":["2"]}}]` + strings.Repeat("\n", 17*mib)
+		r, err := newSupersedences(strings.NewReader(in), recordBudget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = readAll(t, r); err == nil || !strings.Contains(err.Error(), "record too large") {
+			t.Errorf("error = %v, want record too large", err)
+		}
+	})
+
+	t.Run("records under the budget", func(t *testing.T) {
+		big := strings.Repeat("y", 16*mib-1024)
+		in := "[\n " + `{"CVEID":"CVE-2099-0001","Title":"` + big + `"},` + "\n " + `{"CVEID":"CVE-2099-0002","Title":"` + big + `"}` + "\n]\n"
+		r, err := newVulnerabilities(strings.NewReader(in), recordBudget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := readAll(t, r)
+		if err != nil || len(got) != 2 || len(got[1].Title) != len(big) {
+			t.Fatalf("decoded %d records, %v; want both 16 MiB minus 1 KiB records", len(got), err)
+		}
+	})
 }
