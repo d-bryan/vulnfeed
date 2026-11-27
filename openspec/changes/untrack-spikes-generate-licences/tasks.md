@@ -15,7 +15,7 @@ Commit messages start with `untrack-spikes-generate-licences:`. Integration and 
 ## 3. Remove third_party
 
 - [x] 3.1 Rewrite `TestCopiedFilesCarryNotice` with its own file list (D3) and see it fail on the old headers; change the headers; the test passes.
-- [ ] 3.2 Delete `third_party/` and `internal/buildinfo/licences_test.go` (D5); update `README.md`, `deploy/README.md` and `CLAUDE.md`. Verify: `grep -rn third_party` outside archives, dated docs and the image path returns nothing; `go test ./...` passes.
+- [x] 3.2 Delete `third_party/` and `internal/buildinfo/licences_test.go` (D5); update `README.md`, `deploy/README.md` and `CLAUDE.md`. Verify: `grep -rn third_party` outside archives, dated docs and the image path returns nothing; `go test ./...` passes.
 
 ## 4. Final checks
 

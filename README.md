@@ -129,4 +129,4 @@ The design is written down before the code:
 
 Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).
 
-vulnfeed embeds go-cve-dictionary, go-cpe-dictionary and goval-dictionary (Apache License 2.0) and windows-vuln-feed (MIT License); their licences are in [`third_party/`](third_party/), and both container images carry them, with this project's licence, under `/usr/share/doc/vulnfeed/`.
+vulnfeed embeds go-cve-dictionary, go-cpe-dictionary and goval-dictionary (Apache License 2.0) and windows-vuln-feed (MIT License). `make licences` collects the licence of every module linked into the binary, from the module graph, into `build/licences/`; both container images carry that set under `/usr/share/doc/vulnfeed/third_party/`, with this project's licence at `/usr/share/doc/vulnfeed/LICENSE`.

@@ -122,8 +122,9 @@ type `docker compose`.
    with it. `make image` builds both; `up --build` builds the API's and
    `run` builds the ingest image the first time.
    Both images carry this project's licence at
-   `/usr/share/doc/vulnfeed/LICENSE` and the licences of the four upstream
-   projects under `/usr/share/doc/vulnfeed/third_party/<project>/LICENSE`.
+   `/usr/share/doc/vulnfeed/LICENSE` and the licence of every module linked
+   into the binary, generated at build time (`make licences`), under
+   `/usr/share/doc/vulnfeed/third_party/<module path>/`.
 
    Feed switches and other settings go in a settings file that compose
    mounts read-only into both services and passes with `--config`, so `serve`
