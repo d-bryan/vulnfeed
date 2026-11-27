@@ -12,7 +12,7 @@ Commit messages start with `simplify-ci-release:`. Nothing here pushes, tags or 
 
 ## 3. Release
 
-- [ ] 3.1 `release.disable` template (D6). Verify: `make release-check` and `make release-snapshot` pass locally; `GITHUB_ACTIONS=true goreleaser check` reports the missing-remote error, showing the release pipe would run in Actions.
+- [x] 3.1 `release.disable` template (D6). Verify: `make release-check` and `make release-snapshot` pass locally; `GITHUB_ACTIONS=true goreleaser check` reports the missing-remote error, showing the release pipe would run in Actions.
 
 ## 4. Workflow
 

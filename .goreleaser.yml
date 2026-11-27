@@ -49,7 +49,9 @@ snapshot:
 changelog:
   disable: true
 
-# Local builds only: no GitHub release is created, so no remote is needed.
-# Publishing is a later change (add-goreleaser, out of scope).
+# The GitHub release is created only in GitHub Actions, where CI's release
+# job runs on a version tag (simplify-ci-release D6). Locally it stays
+# disabled, so make release-check and make release-snapshot need no remote
+# and publish nothing.
 release:
-  disable: true
+  disable: '{{ if isEnvSet "GITHUB_ACTIONS" }}false{{ else }}true{{ end }}'
