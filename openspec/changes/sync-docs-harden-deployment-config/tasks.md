@@ -11,7 +11,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 - [x] 1.2 The "Roles" additions: the clause at the end of the paragraph at line 290 and the new "Passwords and re-runs" paragraph (design D2). Verify:
   - the five `SET` names, `\getenv`, both variable names and the three test names match `deploy/sql/roles.sql` and `internal/db/roles_integration_test.go` (`grep -n`);
   - `git diff` shows only added text there, and the SQL block and line 278 are unchanged.
-- [ ] 1.3 The `sslmode` comment in the "Configuration" YAML block (design D3). Verify:
+- [x] 1.3 The `sslmode` comment in the "Configuration" YAML block (design D3). Verify:
   - `git diff` shows one added comment line, and the block's keys and values are unchanged;
   - the sentence agrees with `deploy/README.md` ("With your own PostgreSQL 18", step 2).
 - [ ] 1.4 The `cpe` "Memory" bullet under "Pagination" (design D4). Verify:
