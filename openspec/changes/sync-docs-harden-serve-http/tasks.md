@@ -28,7 +28,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
 ## 2. ADR-008, ADR-005, `02` and `04` (design D6, D7)
 
 - [x] 2.1 ADR-008: the dated implementation note in Consequences (design D6). Verify that the Status line, the Decision heading and every other line are unchanged in `git diff`, which shows one added bullet.
-- [ ] 2.2 ADR-005: the dated note on the `cpe` module "Entries" bullet (design D6). Verify:
+- [x] 2.2 ADR-005: the dated note on the `cpe` module "Entries" bullet (design D6). Verify:
   - the Status line, the Decision heading and every untouched bullet are unchanged in `git diff`;
   - `TestEmptyPairListNotCached` exists in `internal/source/cpe/lists_test.go`.
 - [ ] 2.3 `02-REQUIREMENTS.md`: the FR-002, FR-006, FR-013 and NFR-005 additions and the "Concurrent serve load" clause (design D7). Verify:
