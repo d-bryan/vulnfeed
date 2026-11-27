@@ -26,6 +26,12 @@ jobs:
           go-version-file: go.mod
       - name: golangci-lint (pinned in tools/go.mod)
         run: go tool -modfile=tools/go.mod golangci-lint run
+      # Module hygiene (strengthen-test-suite design D8, CR-042): go.mod and
+      # go.sum are tidy, and the module cache matches go.sum.
+      - name: go mod tidy -diff
+        run: go mod tidy -diff
+      - name: go mod verify
+        run: go mod verify
       - name: Claude Code hook tests
         run: .claude/hooks/test/run.sh
 

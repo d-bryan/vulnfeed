@@ -141,7 +141,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
   - `make check` passes today, while half-planned changes exist;
   - mutation: a stray unused `require` in `go.mod` fails `make tidy`;
   - a planning-complete change made invalid fails `make openspec`. Use a scratch copy, or the hook test's fixture approach.
-- [ ] 8.2 In `.github/workflows/ci.yml`, add `go mod tidy -diff` and `go mod verify` steps to the lint job after golangci-lint. Verify:
+- [x] 8.2 In `.github/workflows/ci.yml`, add `go mod tidy -diff` and `go mod verify` steps to the lint job after golangci-lint. Verify:
   - the pin-check hook passes on the edit (no new action);
   - both commands exit 0 locally (`go mod tidy -diff; go mod verify`).
 - [ ] 8.3 Update `CLAUDE.md`:
