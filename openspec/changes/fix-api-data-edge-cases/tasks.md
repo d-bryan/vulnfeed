@@ -98,7 +98,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 7. MSRC skip rule (spec `msrc-source`, "An unchanged commit is not reloaded"; design D5, O2)
 
-- [ ] 7.1 Add migration 2.
+- [x] 7.1 Add migration 2.
   - **Test first** (`migrate_integration_test.go`):
     - A fresh migrate reaches version 2, and `load_meta` has `code_version` and `schema_version`.
     - A version-1 database with a `load_meta` row migrates to 2, and the row gets `''` and `0`.

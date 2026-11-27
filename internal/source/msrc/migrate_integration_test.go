@@ -4,6 +4,7 @@ package msrc
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -117,11 +118,76 @@ func TestMigrateNewerSchemaFails(t *testing.T) {
 	if err := migrate(ctx, conn); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Exec(ctx, `INSERT INTO schema_migrations VALUES (99, now())`); err != nil {
+	newer := latestVersion() + 1
+	if _, err := conn.Exec(ctx, `INSERT INTO schema_migrations VALUES ($1, now())`, newer); err != nil {
 		t.Fatal(err)
 	}
 	err := migrate(ctx, conn)
-	if err == nil || !strings.Contains(err.Error(), "99") || !strings.Contains(err.Error(), "1") {
-		t.Fatalf("err = %v, want one naming versions 99 and 1", err)
+	want := fmt.Sprintf("schema version %d, but this binary knows only up to version %d", newer, latestVersion())
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("err = %v, want one containing %q", err, want)
+	}
+}
+
+// loadMetaColumns reads load_meta's code_version and schema_version.
+func loadMetaColumns(t *testing.T, conn *pgx.Conn) (code string, schemaVersion int) {
+	t.Helper()
+	err := conn.QueryRow(context.Background(), `SELECT code_version, schema_version FROM load_meta`).Scan(&code, &schemaVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code, schemaVersion
+}
+
+// fix-api-data-edge-cases D5: migration 2 gives load_meta the code pin and the
+// schema version the skip rule compares. A fresh database reaches version 2.
+func TestMigrateReachesVersion2(t *testing.T) {
+	pg := preparedDB(t)
+	ctx := context.Background()
+	conn := connect(t, pg.IngestDSN)
+	if err := migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	if latestVersion() != 2 {
+		t.Errorf("latestVersion = %d, want 2", latestVersion())
+	}
+	var maxV int
+	if err := conn.QueryRow(ctx, `SELECT max(version) FROM schema_migrations`).Scan(&maxV); err != nil || maxV != 2 {
+		t.Errorf("schema_migrations max version = %d, %v; want 2", maxV, err)
+	}
+	if _, err := conn.Exec(ctx, `INSERT INTO load_meta (singleton, commit_sha, loaded_at) VALUES (true, 'abc', now())`); err != nil {
+		t.Fatalf("a load_meta row with the new columns' defaults: %v", err)
+	}
+	if code, v := loadMetaColumns(t, conn); code != "" || v != 0 {
+		t.Errorf("defaults = %q, %d; want an empty code version and schema version 0", code, v)
+	}
+}
+
+// Spec msrc-source, "An unchanged commit is not reloaded", scenario "Data
+// stored before the pin was recorded": a version-1 database with a load_meta
+// row migrates to 2, and the row gets the defaults, which match nothing.
+func TestMigrateVersion1RowGetsDefaults(t *testing.T) {
+	pg := preparedDB(t)
+	ctx := context.Background()
+	conn := connect(t, pg.IngestDSN)
+	for _, stmt := range []string{
+		`CREATE TABLE schema_migrations (version int PRIMARY KEY, applied_at timestamptz NOT NULL)`,
+		migrations[0].sql,
+		`INSERT INTO schema_migrations VALUES (1, now())`,
+		`INSERT INTO load_meta (singleton, commit_sha, loaded_at) VALUES (true, 'abc', now())`,
+	} {
+		if _, err := conn.Exec(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	var sha string
+	if err := conn.QueryRow(ctx, `SELECT commit_sha FROM load_meta`).Scan(&sha); err != nil || sha != "abc" {
+		t.Fatalf("commit_sha = %q, %v; want the stored abc kept", sha, err)
+	}
+	if code, v := loadMetaColumns(t, conn); code != "" || v != 0 {
+		t.Errorf("migrated row = %q, %d; want '' and 0", code, v)
 	}
 }

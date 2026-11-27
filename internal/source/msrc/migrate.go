@@ -15,7 +15,10 @@ type migration struct {
 	sql     string
 }
 
-// migrations is every step, in order. Version 1 is design D4: one row per
+// migrations is every step, in order. A change to what Load stores, beyond
+// upstream's model (which the code pin covers), must come with a new step,
+// which may be a no-op, so that the recorded schema version changes and the
+// skip rule reloads (fix-api-data-edge-cases D5). Version 1 is design D4: one row per
 // record holding upstream's JSON, one row per superseded KB, and the commit
 // the loaded data came from.
 var migrations = []migration{
@@ -33,6 +36,14 @@ CREATE TABLE load_meta (
   commit_sha text        NOT NULL,
   loaded_at  timestamptz NOT NULL
 );`},
+	// Version 2 records, next to the data commit, the windows-vuln-feed code
+	// pin and the schema version the rows were stored with, so the skip rule
+	// reloads when either changed (fix-api-data-edge-cases D5, O2). A row
+	// stored before version 2 gets the defaults, which match nothing: the next
+	// run reloads once.
+	{2, `
+ALTER TABLE load_meta ADD COLUMN code_version   text NOT NULL DEFAULT '';
+ALTER TABLE load_meta ADD COLUMN schema_version int  NOT NULL DEFAULT 0;`},
 }
 
 // latestVersion is the highest version this binary knows.
