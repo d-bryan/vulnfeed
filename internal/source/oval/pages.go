@@ -75,6 +75,9 @@ func (s *Store) PackagePage(ctx context.Context, family, release, name, arch, cu
 	if err != nil {
 		return api.Page[OvalDefinition]{}, err
 	}
+	if s.betweenReads != nil {
+		s.betweenReads()
+	}
 	defs, err := s.loadDefinitions(ctx, gfam, rel, arch, page.Items)
 	if err != nil {
 		return api.Page[OvalDefinition]{}, err

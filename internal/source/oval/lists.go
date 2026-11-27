@@ -182,6 +182,9 @@ func (s *Store) Advisories(ctx context.Context, family, release string) ([]OvalA
 		if err != nil {
 			return nil, err
 		}
+		if s.afterAdvisoryBuild != nil {
+			s.afterAdvisoryBuild()
+		}
 		return sortAdvisories(m), nil
 	})
 }

@@ -50,6 +50,16 @@ type Store struct {
 	gorm   *gorm.DB   // a page's definitions, with goval's models (pages.go)
 
 	advisories *advisoryCache // the sorted lists listOvalAdvisories pages (lists.go)
+
+	// betweenReads, when set, runs after a read's ID query and before it
+	// loads the definitions (pages.go). Only this package's tests set it, to
+	// commit a reload while a read is in progress (fix-oval-read-consistency
+	// design D5).
+	betweenReads func()
+	// afterAdvisoryBuild, when set, runs after an advisory list is built and
+	// before it is kept (lists.go). Only this package's tests set it, to
+	// commit a reload while a build is in progress (design D5).
+	afterAdvisoryBuild func()
 }
 
 // NewStore returns a store reading the oval schema through serveDSN, the

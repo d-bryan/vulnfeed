@@ -24,7 +24,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
 ## 2. Read-during-reload tests and hooks, written to fail first (design D5)
 
-- [ ] 2.1 Add the package-private hook fields `betweenReads` and `afterAdvisoryBuild` to `Store` (`store.go`), each nil in production and documented as msrc's `beforeCommit` is:
+- [x] 2.1 Add the package-private hook fields `betweenReads` and `afterAdvisoryBuild` to `Store` (`store.go`), each nil in production and documented as msrc's `beforeCommit` is:
   - call `betweenReads` in `PackagePage` after the ID query and before `loadDefinitions`;
   - call `afterAdvisoryBuild` in `Advisories` after the build returns.
 
