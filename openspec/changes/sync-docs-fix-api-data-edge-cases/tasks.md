@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
 
 ## 1. `06-ARCHITECTURE.md` (design D1 to D4)
 
-- [ ] 1.1 Append the clauses to the `internal/status`, `internal/cache`, `internal/source/cve`, `cpe` and `msrc` component rows (design D1). Verify:
+- [x] 1.1 Append the clauses to the `internal/status`, `internal/cache`, `internal/source/cve`, `cpe` and `msrc` component rows (design D1). Verify:
   - every name written (`Stamp`, `cveid.Valid`, `MAX(id)`) exists on `master` (`grep -rn` over `internal`);
   - each row keeps its column count;
   - `git diff` touches only those five rows.
