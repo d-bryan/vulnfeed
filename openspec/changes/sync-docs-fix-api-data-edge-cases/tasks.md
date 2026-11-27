@@ -8,7 +8,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
   - every name written (`Stamp`, `cveid.Valid`, `MAX(id)`) exists on `master` (`grep -rn` over `internal`);
   - each row keeps its column count;
   - `git diff` touches only those five rows.
-- [ ] 1.2 Add the CVE, CPE and MSRC operation clauses and the new "Source status operation" block (design D2). Verify:
+- [x] 1.2 Add the CVE, CPE and MSRC operation clauses and the new "Source status operation" block (design D2). Verify:
   - the new block sits between the OVAL block and "Huma settings", in the form of the other blocks;
   - `git diff` touches only `listCveIds`, `listCveAdvisories`, the CPE never-loaded bullet, `getKbSupersedence` and the new block;
   - `grep -n 'ascending order (O3)' docs/architecture/06-ARCHITECTURE.md` finds nothing.

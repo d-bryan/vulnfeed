@@ -92,10 +92,10 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - 500 for any other read error.
 - **`getCvesBatch`:** takes `{"cveIds": [...]}` with 1 to 50 IDs; 0, 51 or a null list is 422. It answers `{"cves": [...]}`: the known CVEs in the order their IDs were first given, unknown IDs left out, a repeated ID once.
 - **List operations** (`add-cursor-pagination`; specs `cve-source`, `pagination`):
-  - `listCveIds` pages, 50 at a time and in numeric order (year, then number), the IDs of every CVE an enabled feed has; IDs only in disabled feeds are left out. With `cpe` it lists only the CVEs matching that CPE. CPE lists hold CVE IDs only: upstream's Palo Alto and Cisco tables store an advisory's own ID (`PAN-SA-…`, `cisco-sa-…`) where it has no CVE, and those are left out (`speed-up-cpe-matching` D7).
+  - `listCveIds` pages, 50 at a time and in numeric order (year, then number), the IDs of every CVE an enabled feed has; IDs only in disabled feeds are left out. With `cpe` it lists only the CVEs matching that CPE. CPE lists hold CVE IDs only: upstream's Palo Alto and Cisco tables store an advisory's own ID (`PAN-SA-…`, `cisco-sa-…`) where it has no CVE, and those are left out (`speed-up-cpe-matching` D7). Every list holds only IDs of the form `^CVE-\d{4}-\d{4,}$`, the rule the cursors use, so a malformed stored ID such as `CVE-2024-123` is left out of the full list too, and every `nextCursor` the operation returns is accepted (`fix-api-data-edge-cases` D1, CR-031).
   - `listCvesByCpe` pages, 25 at a time, the details of the same CVEs in the same order; each detail keeps only the enabled-feed records matching the CPE. `cpe` is required.
   - `cpe` must be a CPE 2.2 URI (`cpe:/<part>:<vendor>:<product>…`, parsed with go-cpe's `naming.UnbindURI`); anything else is 422.
-  - `listCveAdvisories` pages, 25 at a time and ordered by advisory ID (byte order), the `AdvisoryCves` of `euvd`, `fortinet`, `paloalto` or `cisco`. `{feed}` is a plain string: `jvn` and any other value are 404, whatever the configuration (Q-003). A disabled feed answers an empty page without reading.
+  - `listCveAdvisories` pages, 25 at a time and ordered by advisory ID (byte order), the `AdvisoryCves` of `euvd`, `fortinet`, `paloalto` or `cisco`. `{feed}` is a plain string: `jvn` and any other value are 404, whatever the configuration (Q-003). A disabled feed answers an empty page without reading. Each `cveIds` holds CVE IDs only, each once in numeric order: an advisory's own ID, which upstream's Cisco and Palo Alto tables store where it names no CVE, is dropped, and an advisory left with none is not listed, as upstream's `euvd` and `fortinet` reads already leave such advisories out (`fix-api-data-edge-cases` D2, O1 (a); CR-015).
   - Before the first load every list answers an empty page; while PostgreSQL cannot be reached or is overloaded, 503, and for a client that went away 499, as `getCve` does.
   - Never loaded is decided by the cache stamp. Once a feed has loaded, a CVE table missing during a list build is a 500 that hides its cause, never an empty page, and the failed build is not cached (`bound-serve-database-access` D7, CR-032).
 
@@ -111,7 +111,7 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   `title` is required, 1 to 128 characters (O7); `limit` is 1 to 50 items, default 50. Huma rejects anything else with 422 before a read.
 - **Every CPE operation:**
   - a disabled feed contributes nothing, even with rows left from an earlier load (BR-002); with no feed enabled, nothing is read;
-  - before the first load, the lists answer empty pages and search no matches. Never loaded is decided by the cache stamp; once a feed has loaded, a missing `categorized_cpes` is a 500 that hides its cause, never an empty answer, and is not cached (`bound-serve-database-access` D7, CR-032);
+  - before the first load, the lists answer empty pages and search no matches. Never loaded is decided by the cache stamp, whose `GetFetchMeta` read alone says it, so a missing `categorized_cpes` at the stamp's `MAX(id)` read is a 500 too (`fix-api-data-edge-cases` D4); once a feed has loaded, a missing `categorized_cpes` is a 500 that hides its cause, never an empty answer, and is not cached (`bound-serve-database-access` D7, CR-032);
   - while PostgreSQL cannot be reached, 503 naming no host, role or password;
   - 503 also while PostgreSQL refuses work for lack of resources (SQLSTATE class 53) or cancels a statement at the serve role's `statement_timeout` (57014), logged at WARN as overloaded (`bound-serve-database-access` D6, O3);
   - 499 for a request whose client went away, logged at DEBUG only (O4);
@@ -121,7 +121,7 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 - **Lookups:** `getMsrcVulnerability` and `getKbSupersedence` are unpaged single-key lookups (O2). Each reads one row of the `msrc` tables through a lazily opened read-only `pgxpool` on the `search_path=msrc` DSN.
 - **IDs:** `cveId` must match `^CVE-\d{4}-\d{4,}$`, and `kbId` must be 5 to 8 digits with no `KB` prefix. Huma answers anything else with 422 before a read (O5). Records whose IDs are `ADV…`, `CAN-…` or malformed (574 of 40,496 at the measured commit) are stored but cannot be reached.
 - **`getMsrcVulnerability`:** 200 with an `MsrcVulnerability`. The values are as published: scores and dates are strings, and the description, FAQs, mitigation, workaround, acknowledgment names and revision notes may hold HTML, which clients must not render unsanitized.
-- **`getKbSupersedence`:** 200 with a `KbSupersedence`, whose `kbIds` is every KB that supersedes the given one, directly or through others, in ascending order (O3). A KB with no supersedence entry, such as a current update, answers 404 saying no supersedence is recorded (O4).
+- **`getKbSupersedence`:** 200 with a `KbSupersedence`, whose `kbIds` is every KB that supersedes the given one, directly or through others, in ascending numeric order (O3). Each KB is listed once, in numeric order (digit strings by length, then text; anything that is not all digits last, in byte order), and never the requested KB: upstream's publisher stores the successors in byte order and, where its graph has a cycle, with the KB itself, so the mapper sorts and filters at read time. A KB with no supersedence entry, such as a current update, answers 404 saying no supersedence is recorded (O4), and so does an entry left with no successor (`fix-api-data-edge-cases` D6, O3).
 - **Both operations:**
   - 404 for an unknown ID; for a disabled source, without reading, even when rows remain (BR-002); and for a schema `ingest` never migrated (SQLSTATE `42P01`);
   - 503 while PostgreSQL cannot be reached, naming no host, role or password, and normal answers again once it is back, without a restart;
@@ -142,6 +142,11 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - 503 also while PostgreSQL refuses work for lack of resources (SQLSTATE class 53) or cancels a statement at the serve role's `statement_timeout` (57014), logged at WARN as overloaded (`bound-serve-database-access` D6, O3);
   - 499 for a request whose client went away, logged at DEBUG only (O4);
   - any other read error is a 500 that hides its cause.
+
+**Source status operation** (`fix-api-data-edge-cases` D3; spec `source-status`):
+- **`listSources`:** 200 with one `SourceStatus` per configured item, in the fixed source order. Status states are derived when read (`internal/status`).
+- **Before the first ingest:** the status table and its schema do not exist, PostgreSQL reports both as SQLSTATE 42P01, and the store reads that as no records. Every item is `never-loaded`, or `disabled` where configuration turns it off, with no times, error or version.
+- **Any other read error:** 503 whose body names no host, role or password, and whose cause is logged at ERROR. A cancelled request is still 503, logged at DEBUG: unlike the source modules' operations it has no 499.
 
 **Huma settings that shape the SDKs:**
 - `config.CreateHooks = nil`, so there is no `$schema` field and no `Link` header in responses.
