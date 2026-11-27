@@ -13,7 +13,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 1. Baseline
 
-- [ ] 1.1 On branch `harden-ingest-fetch`, record the baseline before any code. Verify `make check` and `make test-integration` both pass, and note the times in the commit message.
+- [x] 1.1 On branch `harden-ingest-fetch`, record the baseline before any code. Verify `make check` and `make test-integration` both pass, and note the times in the commit message.
 
 ## 2. Bounded default transport and the proxy (design D1, D2 b, D3, D10)
 
