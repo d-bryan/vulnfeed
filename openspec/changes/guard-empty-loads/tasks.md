@@ -70,7 +70,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
     Add unit `TestFeedCountsCoverEveryFeed`: the feed-to-`Count*` table has an entry for each of the eight feed constants.
   - **Code:** a `feedCounts` map from feed to the `db.DB` method (`CountNvd` … `CountJvn`, go-cve v0.16.2 `db/db.go:51-58`). After a successful step, `loadWith` (`load.go:127-135`) calls it and fails on 0.
   - **Verify:** `go test ./internal/source/cve/...` and `go test -tags integration ./internal/source/cve/...` pass.
-- [ ] 4.2 A failed count still stamps `LastFetchedAt` (D6; scenario "Lists follow the emptied feed").
+- [x] 4.2 A failed count still stamps `LastFetchedAt` (D6; scenario "Lists follow the emptied feed").
   - **Test first:**
     - extend `TestLoadEmptyAfterInsertFails`: `fetch_meta.LastFetchedAt` moved;
     - extend `TestLoadFailureKeepsRows`: a failing step still leaves it unchanged;

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +172,11 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	before, err := readDriver(t, sourceDSN).GetFetchMeta()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0002", strings.Repeat("x", 300)))})
 	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err == nil {
 		t.Fatal("load with an oversized title succeeded")
@@ -188,6 +194,14 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 	}
 	if n := count(t, drv.CountFortinet); n != 1 {
 		t.Errorf("fortinet rows = %d, want 1", n)
+	}
+	// Design D6: a failed step changed nothing, so the stamp stays.
+	after, err := drv.GetFetchMeta()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.LastFetchedAt.Equal(before.LastFetchedAt) {
+		t.Errorf("LastFetchedAt moved from %v to %v on failed loads", before.LastFetchedAt, after.LastFetchedAt)
 	}
 }
 
@@ -283,12 +297,56 @@ func TestLoadEmptyAfterInsertFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	before, err := readDriver(t, sourceDSN).GetFetchMeta()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	withSteps(t, map[string]feedStep{FeedFortinet: func(drv cvedb.DB) error { return drv.InsertFortinet(nil) }})
-	err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet})
+	err = src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet})
 	if err == nil || !strings.Contains(err.Error(), "fortinet holds no records after the load") {
 		t.Fatalf("error = %v, want one saying fortinet holds no records after the load", err)
 	}
 	if n := count(t, readDriver(t, sourceDSN).CountFortinet); n != 0 {
 		t.Errorf("fortinet rows = %d, want 0 (upstream's insert committed an empty feed)", n)
+	}
+	// Design D6: the data changed, so the stamp that serve's list caches
+	// follow moves although the item fails.
+	after, err := readDriver(t, sourceDSN).GetFetchMeta()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.LastFetchedAt.After(before.LastFetchedAt) {
+		t.Errorf("LastFetchedAt = %v, want after %v", after.LastFetchedAt, before.LastFetchedAt)
+	}
+}
+
+// Spec cve-source, "A CVE load that leaves its feed empty fails": scenario
+// "Lists follow the emptied feed" (design D6), at store level as the other
+// list tests are. A walk after the emptying load no longer lists the IDs,
+// with the same Store, so its cache followed the stamp.
+func TestListsFollowEmptiedFeed(t *testing.T) {
+	pg, sourceDSN := loadDB(t)
+	ctx := context.Background()
+	src := NewSource(defaultCVE)
+	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(
+		fortinetAdv("CVE-2099-0001", "one"), fortinetAdv("CVE-2099-0002", "two"))})
+	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+		t.Fatal(err)
+	}
+
+	store := serveStore(t, pg)
+	got, err := store.ListIDs(ctx, "")
+	if err != nil || !slices.Equal(got, []string{"CVE-2099-0001", "CVE-2099-0002"}) {
+		t.Fatalf("ListIDs = %v, %v; want the two loaded IDs", got, err)
+	}
+
+	withSteps(t, map[string]feedStep{FeedFortinet: func(drv cvedb.DB) error { return drv.InsertFortinet(nil) }})
+	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err == nil {
+		t.Fatal("a load that emptied the feed succeeded")
+	}
+	got, err = store.ListIDs(ctx, "")
+	if err != nil || len(got) != 0 {
+		t.Errorf("ListIDs after the emptying load = %v, %v; want none", got, err)
 	}
 }

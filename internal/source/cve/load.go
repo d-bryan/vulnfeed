@@ -137,6 +137,9 @@ var feedCounts = map[string]func(cvedb.DB) (int, error){
 	FeedJVN:       cvedb.DB.CountJvn,
 }
 
+// errEmptyAfterLoad is the post-load check's failure: the rows are gone.
+var errEmptyAfterLoad = errors.New("holds no records after the load")
+
 // checkNotEmpty fails a load that left its feed with no record (design D5).
 // It is the only check for nvd, mitre and jvn, which download inside their
 // Insert*, and a backstop for the others. The rows are already replaced by
@@ -151,7 +154,7 @@ func checkNotEmpty(drv cvedb.DB, feed string) error {
 		return fmt.Errorf("count the %s records: %w", feed, err)
 	}
 	if n == 0 {
-		return fmt.Errorf("%s holds no records after the load", feed)
+		return fmt.Errorf("%s %w", feed, errEmptyAfterLoad)
 	}
 	return nil
 }
@@ -210,6 +213,15 @@ func loadWith(ctx context.Context, sourceDSN, feed string, step feedStep) (err e
 		return fmt.Errorf("load cve feed %s: %w", feed, err)
 	}
 	if err := checkNotEmpty(drv, feed); err != nil {
+		if errors.Is(err, errEmptyAfterLoad) {
+			// The step committed an empty feed, so the stored rows changed:
+			// move the stamp that serve's list caches follow, as a success
+			// would (design D6).
+			meta.LastFetchedAt = time.Now()
+			if serr := drv.UpsertFetchMeta(meta); serr != nil {
+				err = errors.Join(err, fmt.Errorf("write cve fetch metadata: %w", serr))
+			}
+		}
 		return fmt.Errorf("load cve feed %s: %w", feed, err)
 	}
 
