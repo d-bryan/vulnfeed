@@ -25,6 +25,7 @@ The source `oval` SHALL have one item per configured family and release, in a fi
 #### Scenario: Listed in source status
 - **WHEN** a client calls `GET /v1/sources` (`listSources`)
 - **THEN** the list holds one entry per configured release with source `oval`, the family as `feed` and the release as `release`, in the fixed order, after the `cpe` entries and before `msrc`
+
 ### Requirement: An OVAL release load replaces that release's definitions
 Loading an OVAL release SHALL replace that release's definitions with the upstream feed's current content and leave every other release unchanged. A release that fails to fetch or load SHALL keep its earlier definitions and be recorded `unavailable`, and the run SHALL continue with the next release. A SUSE release's service packs are each replaced on their own. (FR-010, ADR-006, BR-004, NFR-006)
 
@@ -52,6 +53,7 @@ Loading an OVAL release SHALL replace that release's definitions with the upstre
 - **WHEN** a reload stores service packs 15 to 15.3 and then fails on 15.4
 - **THEN** 15 to 15.3 hold the new definitions and 15.4 to 15.7 the earlier ones
 - **AND** the item's status is `unavailable` with the error
+
 ### Requirement: An OVAL load that stores nothing fails
 A release load that finishes without storing any definition for its configured release SHALL fail with an error naming the family and release, and SHALL keep that release's earlier definitions. This is new behaviour: upstream skips an unknown Debian, Ubuntu, Oracle or Amazon release without error. (BR-004, ADR-006)
 
@@ -60,6 +62,7 @@ A release load that finishes without storing any definition for its configured r
 - **WHEN** the user runs `vulnfeed ingest oval --family oracle --release 8.9`
 - **THEN** the item is recorded `unavailable` with an error saying no definitions were loaded for `oracle` `8.9`
 - **AND** the process exits with code 1
+
 ### Requirement: Fedora releases load without the Modular repository
 A Fedora release load SHALL read the release's `Everything` updates repository for x86_64 and aarch64, and SHALL NOT require Fedora's retired `Modular` repository. (FR-007, CON-005, spike S3, owner decision S3 D1)
 
@@ -67,6 +70,7 @@ A Fedora release load SHALL read the release's `Everything` updates repository f
 - **GIVEN** the Fedora mirror publishes `updates/45/Everything` and no `updates/45/Modular`
 - **WHEN** the user runs `vulnfeed ingest oval --family fedora --release 45`
 - **THEN** the load succeeds with the release's security advisories as definitions (TEST-003, Fedora half; TEST-009)
+
 ### Requirement: Ubuntu releases load the packages Canonical's feed names
 An Ubuntu release load SHALL give each definition the packages its criteria name in the phrasing of Canonical's current OVAL feeds as well as in the older phrasing: a package that "is affected and has been fixed" with its fixed version, and a package that "might be affected and may need fixing" as not fixed yet. Advisory dates in RFC 3339 form SHALL be kept. This is new behaviour: upstream as pinned recognises only the older phrasing. (FR-007, CON-005, owner decision O8)
 
@@ -84,6 +88,7 @@ An Ubuntu release load SHALL give each definition the packages its criteria name
 - **GIVEN** an Ubuntu definition whose criterion says a package "was vulnerable but has been fixed"
 - **WHEN** the release loads
 - **THEN** the package is converted as upstream converts it
+
 ### Requirement: OVAL loads record the upstream version
 Each successful OVAL release load SHALL record the pinned goval-dictionary version both in the item's status and in the upstream's own fetch metadata in the `oval` schema. (S1 decision D2, FR-011)
 
@@ -91,6 +96,7 @@ Each successful OVAL release load SHALL record the pinned goval-dictionary versi
 - **WHEN** an OVAL release load succeeds
 - **THEN** `GET /v1/sources` shows the item's `upstreamVersion` as the pinned goval-dictionary version
 - **AND** the upstream fetch metadata in the `oval` schema records the same version as its revision
+
 ### Requirement: Serve reads OVAL data without writing
 `serve` SHALL read OVAL data through the read-only connection and SHALL neither create, migrate nor change anything in the `oval` schema, whatever state that schema is in. (NFR-005, A-004, ADR-001)
 
@@ -104,6 +110,7 @@ Each successful OVAL release load SHALL record the pinned goval-dictionary versi
 - **GIVEN** the `oval` schema exists but no OVAL release has ever loaded
 - **WHEN** `serve` starts
 - **THEN** it starts normally and creates no table
+
 ### Requirement: Only configured releases are served
 The three OVAL operations SHALL answer 404 problem+json for a family that is not a known OVAL family or a release that is not configured for it, without reading, even when rows from an earlier configuration remain. A SUSE family's configured release with no dot also serves its service-pack releases, its value followed by a dot and a number. (BR-003, FR-007)
 
@@ -130,6 +137,7 @@ The three OVAL operations SHALL answer 404 problem+json for a family that is not
 - **GIVEN** two configurations with different `sources.oval` release lists
 - **WHEN** `vulnfeed spec` runs under each
 - **THEN** both spec files are byte-identical (TEST-014, OVAL case)
+
 ### Requirement: OVAL definitions by package
 `GET /v1/oval/{family}/{release}/packages/{name}` (`listOvalByPackage`, tag `oval`) SHALL page, at most 25 at a time, every definition of that release with an affected package named exactly `name`, each once, ordered by `definitionId` in byte order. `arch` narrows the answer to packages of that architecture for the families whose feeds give one: amazon, oracle and fedora. Walking every page SHALL give the definitions upstream's own lookup gives. (FR-007, ADR-005, owner decision O9)
 
@@ -159,6 +167,7 @@ The three OVAL operations SHALL answer 404 problem+json for a family that is not
 #### Scenario: Unknown package
 - **WHEN** a client asks a loaded, configured release for a package no definition affects
 - **THEN** the response is 200 with an empty page
+
 ### Requirement: OVAL definitions by CVE
 `GET /v1/oval/{family}/{release}/cves/{cveId}` (`listOvalByCve`, tag `oval`) SHALL return an `OvalDefinitions` object whose `definitions` hold every definition of that release whose advisory names the CVE, each once, ordered by `definitionId`. It is not paged; `arch` narrows packages as for `listOvalByPackage`. `cveId` SHALL match `^CVE-\d{4}-\d{4,}$`, else 422 before a read. (FR-007)
 
@@ -174,6 +183,7 @@ The three OVAL operations SHALL answer 404 problem+json for a family that is not
 #### Scenario: Unknown CVE
 - **WHEN** a client asks a loaded, configured release for a CVE no definition names
 - **THEN** the response is 200 with an empty `definitions` list
+
 ### Requirement: OVAL definition fields
 Each `OvalDefinition` SHALL carry the definition's `definitionId`, `title`, `description`, an `advisory` (severity, CVEs with their scores, bugzillas, affected CPEs, resolutions, affected repository, issued and updated dates), `affectedPackages` (name, version, arch, `notFixedYet`, modularity label), `references` (`OvalReference`: source, ID, URL), and, for Debian, its DSA record. Values are as the feed states them; nothing is merged across releases or sources. (FR-007, ADR-003, BR-001)
 
@@ -185,6 +195,7 @@ Each `OvalDefinition` SHALL carry the definition's `definitionId`, `title`, `des
 - **GIVEN** a Debian definition with a DSA
 - **WHEN** a client receives it
 - **THEN** it carries `debian` with the DSA, and definitions of other families carry no `debian`
+
 ### Requirement: List OVAL advisories
 `GET /v1/oval/{family}/{release}/advisories` (`listOvalAdvisories`, tag `oval`) SHALL page, at most 25 at a time, the release's advisories, each an `OvalAdvisoryCves` with `advisoryId` and `cveIds` (each once, in numeric order), sorted by `advisoryId` in byte order. A family whose feed names no advisories (alpine) SHALL answer an empty page. (FR-008, ADR-005)
 
@@ -209,6 +220,7 @@ Each `OvalDefinition` SHALL carry the definition's `definitionId`, `title`, `des
 - **GIVEN** a client has read a release's advisories
 - **WHEN** that release is reloaded with different advisories
 - **THEN** the next request answers from the new load
+
 ### Requirement: OVAL answers before the first load and while the database is away
 For a configured release, the OVAL operations SHALL answer empty results, never 5xx, before that release or the `oval` schema has ever been loaded. While PostgreSQL cannot be reached they SHALL answer 503 problem+json naming no host, role or password, and answer normally once it is back, without a restart. Any other read error SHALL be a 500 that hides its cause. (NFR-006, ADR-006)
 
@@ -222,3 +234,35 @@ For a configured release, the OVAL operations SHALL answer empty results, never 
 - **WHEN** a client calls any OVAL operation
 - **THEN** the response is 503 problem+json that names no host, role or password
 - **AND** after PostgreSQL is back, the same call answers normally
+
+### Requirement: OVAL operations answer 503 while the database is overloaded
+While PostgreSQL refuses work for lack of resources (SQLSTATE class 53, such as "too many connections") or cancels a statement at the serve role's statement timeout, `listOvalByPackage`, `listOvalByCve` and `listOvalAdvisories` SHALL answer 503 problem+json naming no host, role or password, as they do while it cannot be reached, never 500. This is new behaviour. (NFR-005, NFR-007)
+
+#### Scenario: Too many connections
+- **GIVEN** `serve` is running and PostgreSQL refuses the serve role's new connections with SQLSTATE 53300
+- **WHEN** a client calls `GET /v1/oval/debian/13/cves/CVE-2024-6387` (`listOvalByCve`) and the read needs a new connection
+- **THEN** the response is 503 problem+json
+- **AND** its body contains no host name, role name or password
+
+#### Scenario: Statement timeout
+- **GIVEN** an OVAL read runs longer than the serve role's `statement_timeout` and the client is still waiting
+- **WHEN** PostgreSQL cancels the statement (SQLSTATE 57014)
+- **THEN** the response is 503 problem+json naming no host, role or password
+
+### Requirement: A cancelled OVAL request is not a read failure
+When a client goes away before its OVAL read finishes, `serve` SHALL NOT log the read as failed at ERROR and SHALL NOT report the database as unreachable; it SHALL log the cancellation at DEBUG only. A context deadline SHALL never count as an unreachable database. This is new behaviour. (NFR-007)
+
+#### Scenario: Client disconnects
+- **GIVEN** a `GET /v1/oval/debian/13/packages/openssl` (`listOvalByPackage`) request is waiting on a database read
+- **WHEN** the client closes the connection
+- **THEN** `serve` writes no ERROR log line for that request
+- **AND** no log line says the oval database cannot be reached
+
+### Requirement: OVAL reads hold a bounded number of connections
+`serve` SHALL hold at most 12 PostgreSQL connections for the `oval` source at once: at most 8 concurrent reads through the upstream driver and at most 4 for its own reads (the Debian advisories and the package pages). A request that finds every slot busy SHALL wait for one until its client goes away, rather than fail. This is new behaviour. (NFR-005, ADR-001)
+
+#### Scenario: Many concurrent requests
+- **GIVEN** a loaded `oval` release `debian/13`
+- **WHEN** 40 clients call `GET /v1/oval/debian/13/cves/CVE-2024-6387` at the same time
+- **THEN** every response is 200
+- **AND** the serve role never holds more than 12 connections for the `oval` source
