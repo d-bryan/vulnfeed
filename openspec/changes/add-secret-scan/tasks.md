@@ -4,7 +4,7 @@ No spec delta (`skip_specs: true`), so each task's check is a command or the sca
 
 ## 1. Pin the scanner
 
-- [ ] 1.1 Create `tools/gitleaks/go.mod` (module `github.com/d-bryan/vulnfeed/tools/gitleaks`, `go 1.27`, `toolchain go1.27.4`) and add the tool with `go get -modfile=tools/gitleaks/go.mod -tool github.com/zricethezav/gitleaks/v8@v8.30.1` (design D2). Verify: `go list -modfile=tools/gitleaks/go.mod -m github.com/zricethezav/gitleaks/v8` prints `v8.30.1`, `go tool -modfile=tools/gitleaks/go.mod gitleaks --help` lists the `git` command, and `go.sum` is committed beside it. (`gitleaks version` prints "version is set by build process" when built by `go tool`, because releases set it with linker flags: `version/version.go` at `v8.30.1`.)
+- [x] 1.1 Create `tools/gitleaks/go.mod` (module `github.com/d-bryan/vulnfeed/tools/gitleaks`, `go 1.27`, `toolchain go1.27.4`) and add the tool with `go get -modfile=tools/gitleaks/go.mod -tool github.com/zricethezav/gitleaks/v8@v8.30.1` (design D2). Verify: `go list -modfile=tools/gitleaks/go.mod -m github.com/zricethezav/gitleaks/v8` prints `v8.30.1`, `go tool -modfile=tools/gitleaks/go.mod gitleaks --help` lists the `git` command, and `go.sum` is committed beside it. (`gitleaks version` prints "version is set by build process" when built by `go tool`, because releases set it with linker flags: `version/version.go` at `v8.30.1`.)
 
 ## 2. Scan target and triage
 
