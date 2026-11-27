@@ -43,7 +43,7 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 5. CI timeouts (CR-042, CI part)
 
-- [ ] 5.1 Add `timeout-minutes` to every job in `.github/workflows/ci.yml` (design D6): `lint` 20, `test` 20, `integration` 30, `e2e` 45, `spec` 15, `openspec` 10. Verify: `grep -c 'timeout-minutes:' .github/workflows/ci.yml` prints 6, the action SHAs are unchanged, and the `pin-check` hook reports nothing.
+- [x] 5.1 Add `timeout-minutes` to every job in `.github/workflows/ci.yml` (design D6): `lint` 20, `test` 20, `integration` 30, `e2e` 45, `spec` 15, `openspec` 10. Verify: `grep -c 'timeout-minutes:' .github/workflows/ci.yml` prints 6, the action SHAs are unchanged, and the `pin-check` hook reports nothing.
 
 ## 6. Database TLS note (CR-057)
 
