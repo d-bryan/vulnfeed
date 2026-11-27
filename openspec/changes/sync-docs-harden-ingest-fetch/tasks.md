@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 1. `06-ARCHITECTURE.md` (design D1 to D8)
 
-- [ ] 1.1 Append the clauses to the `cmd/vulnfeed`, `internal/config`, `internal/ingest`, `internal/source/msrc` and `deploy/` component rows (design D1). Verify:
+- [x] 1.1 Append the clauses to the `cmd/vulnfeed`, `internal/config`, `internal/ingest`, `internal/source/msrc` and `deploy/` component rows (design D1). Verify:
   - every name written (`TestDefaultGODEBUG`, `tarinsecurepath`, `zipinsecurepath`, `recordBudget`'s 16 MiB, `checkRedirect`, `deploy/tests/full-ingest.sh`) exists on `master` (`grep -rn` over `cmd`, `internal` and `deploy`);
   - each row keeps its column count;
   - `git diff` touches only those five rows.
