@@ -64,8 +64,8 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
 ## 7. Integration checks
 
-- [ ] 7.1 `go run ./cmd/vulnfeed spec` leaves `api/` with no diff: this change alters no OpenAPI output.
-- [ ] 7.2 `go tool -modfile=tools/go.mod golangci-lint run` passes, and `make check` (lint, `go test ./...`, hooks-test, spec) passes.
+- [x] 7.1 `go run ./cmd/vulnfeed spec` leaves `api/` with no diff: this change alters no OpenAPI output.
+- [x] 7.2 `go tool -modfile=tools/go.mod golangci-lint run` passes, and `make check` (lint, `go test ./...`, hooks-test, spec) passes.
 - [ ] 7.3 `make test-integration` passes, with the new tests listed in the run.
 - [ ] 7.4 `openspec validate fix-oval-read-consistency --strict` and `openspec validate --all --strict` pass.
 - [ ] 7.5 Update design.md's doc updates with what was built: the branch taken in section 1, and the test names as written. This is the list the `sync-docs-fix-oval-read-consistency` follow-up applies; `docs/` stays unedited here. Verify: every doc update names its test or code location.
