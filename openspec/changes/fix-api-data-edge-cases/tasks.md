@@ -65,7 +65,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
     - Add `cache.Stamp{At time.Time; Seq int64}` with an `Equal` method. `StampFunc` returns it, and the singleflight key includes `Seq`.
     - `cve` and `cpe` `listStamp` return `Stamp{At: meta.LastFetchedAt}` for now.
   - **Verify:** every existing `internal/cache` test is adapted and passes, and so do the `cve` and `cpe` list tests.
-- [ ] 5.2 Stop a replaced stamp from resetting the cache.
+- [x] 5.2 Stop a replaced stamp from resetting the cache.
   - **Test first:** `TestListsReplacedStampKeepsNewer`:
     - Entries are built under S2.
     - A `Get` holding S1, which S2 replaced, returns S2's entry without building.

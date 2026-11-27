@@ -213,6 +213,94 @@ func TestListsStampSeq(t *testing.T) {
 	}
 }
 
+// fix-api-data-edge-cases D4: a request that read a stamp before a load,
+// and reaches the cache after a newer build, must not discard that build.
+// "Older" means "already replaced", not "smaller".
+func TestListsReplacedStampKeepsNewer(t *testing.T) {
+	s := &stamps{}
+	l := newTestLists(s, 8)
+	ctx := context.Background()
+	var a, b atomic.Int64
+	s1, s2 := t0, t0.Add(time.Minute)
+
+	s.set(s1)
+	_, _ = l.Get(ctx, "a", counter(&a, "from-s1"))
+	s.set(s2)
+	if v, _ := l.Get(ctx, "a", counter(&a, "from-s2")); v != "from-s2" {
+		t.Fatalf("Get under S2 = %v, want from-s2", v)
+	}
+	if a.Load() != 2 {
+		t.Fatalf("builds of a = %d, want 2", a.Load())
+	}
+
+	// A late request still holding S1, which S2 replaced, is answered from
+	// S2's entry without a build, and does not reset the cache.
+	s.set(s1)
+	if v, err := l.Get(ctx, "a", counter(&a, "late")); err != nil || v != "from-s2" {
+		t.Fatalf("Get holding S1 = %v, %v; want S2's entry", v, err)
+	}
+	if a.Load() != 2 {
+		t.Errorf("builds of a after the late Get = %d, want 2", a.Load())
+	}
+
+	// A key S2 lacks is built for the late request and not kept.
+	if v, _ := l.Get(ctx, "b", counter(&b, "late-b")); v != "late-b" {
+		t.Errorf("Get of b holding S1 = %v, want a build", v)
+	}
+	s.set(s2)
+	if v, _ := l.Get(ctx, "b", counter(&b, "s2-b")); v != "s2-b" {
+		t.Errorf("Get of b under S2 = %v, want a fresh build: the late build was kept", v)
+	}
+	// S2's own entries survived all of it.
+	if v, _ := l.Get(ctx, "a", counter(&a, "again")); v != "from-s2" || a.Load() != 2 {
+		t.Errorf("Get of a under S2 = %v after %d builds, want S2's entry, 2 builds", v, a.Load())
+	}
+}
+
+// A stamp the cache has never seen resets it, even when its At is earlier:
+// the cache does not depend on the ingest host's clock (D4).
+func TestListsUnseenEarlierStampResets(t *testing.T) {
+	s := &stamps{}
+	l := newTestLists(s, 8)
+	ctx := context.Background()
+	var n atomic.Int64
+	s.set(t0)
+	_, _ = l.Get(ctx, "a", counter(&n, "x"))
+	s.set(t0.Add(-time.Hour))
+	if v, _ := l.Get(ctx, "a", counter(&n, "y")); v != "y" || n.Load() != 2 {
+		t.Errorf("Get under an unseen earlier stamp = %v after %d builds, want a rebuild", v, n.Load())
+	}
+	// A fall of Seq, as when a feed is emptied, resets the same way.
+	s.setSeq(t0, 9)
+	_, _ = l.Get(ctx, "a", counter(&n, "z"))
+	s.setSeq(t0, 3)
+	if v, _ := l.Get(ctx, "a", counter(&n, "w")); v != "w" {
+		t.Errorf("Get under a lower unseen Seq = %v, want a rebuild", v)
+	}
+}
+
+// Only the last 8 replaced stamps are remembered (D4): the cache's memory is
+// bounded.
+func TestListsRemembersEightReplacedStamps(t *testing.T) {
+	s := &stamps{}
+	l := newTestLists(s, 8)
+	ctx := context.Background()
+	var n atomic.Int64
+	for i := range 10 {
+		s.setSeq(t0, int64(i))
+		_, _ = l.Get(ctx, "a", counter(&n, fmt.Sprint(i)))
+	}
+	// Stamps 1 to 8 are the 8 replaced most recently; 0 has been forgotten.
+	s.setSeq(t0, 8)
+	if v, _ := l.Get(ctx, "a", counter(&n, "late")); v != "9" {
+		t.Errorf("Get holding replaced stamp 8 = %v, want the current entry 9", v)
+	}
+	s.setSeq(t0, 0)
+	if v, _ := l.Get(ctx, "a", counter(&n, "reset")); v != "reset" {
+		t.Errorf("Get holding forgotten stamp 0 = %v, want a reset and rebuild", v)
+	}
+}
+
 // LRU keys are bounded at LRUMax, least recently used first; keys without
 // the prefix are fixed and never evicted.
 func TestListsLRU(t *testing.T) {

@@ -56,10 +56,15 @@ type Lists struct {
 
 	mu    sync.Mutex
 	built Stamp                    // the Stamp the entries belong to
+	seen  bool                     // built has been set
+	old   []Stamp                  // the last replacedMax stamps built replaced, oldest first
 	fixed map[string]any           // keys without LRUPrefix
 	lru   map[string]*list.Element // keys with LRUPrefix, values *lruEntry
 	order *list.List               // LRU keys, most recently used first
 }
+
+// replacedMax is how many replaced stamps the cache remembers.
+const replacedMax = 8
 
 type lruEntry struct {
 	key   string
@@ -103,17 +108,49 @@ func (l *Lists) Get(ctx context.Context, key string, build func(context.Context)
 	return v, err
 }
 
-// lookup returns the entry for key under Stamp at. A stamp other
-// than the entries' own drops them all first.
+// lookup returns the entry for key under Stamp at. A stamp the cache has
+// not seen drops every entry first. A stamp the cache has already replaced
+// belongs to a request that read it before a newer build: it is answered
+// from the current entries and never resets them, so the cache only moves
+// forward. "Replaced" is the test, not "smaller", so neither a clock that
+// steps back nor a falling sequence number can freeze the cache
+// (fix-api-data-edge-cases D4). The current entry is at least as new as one
+// the request would build, since both come after the load that replaced its
+// stamp.
 func (l *Lists) lookup(at Stamp, key string) (any, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if !at.Equal(l.built) {
+	if !l.seen || !at.Equal(l.built) {
+		if l.seen && l.replaced(at) {
+			return l.current(key)
+		}
+		if l.seen {
+			l.old = append(l.old, l.built)
+			if len(l.old) > replacedMax {
+				l.old = l.old[len(l.old)-replacedMax:]
+			}
+		}
 		l.fixed = map[string]any{}
 		l.lru = map[string]*list.Element{}
 		l.order.Init()
-		l.built = at
+		l.built, l.seen = at, true
 	}
+	return l.current(key)
+}
+
+// replaced reports whether the cache has moved past at. Callers hold mu.
+func (l *Lists) replaced(at Stamp) bool {
+	for _, o := range l.old {
+		if o.Equal(at) {
+			return true
+		}
+	}
+	return false
+}
+
+// current returns the entry for key under the entries' own stamp. Callers
+// hold mu.
+func (l *Lists) current(key string) (any, bool) {
 	if e, ok := l.lru[key]; ok {
 		l.order.MoveToFront(e)
 		return e.Value.(*lruEntry).value, true
@@ -127,7 +164,7 @@ func (l *Lists) lookup(at Stamp, key string) (any, bool) {
 func (l *Lists) keep(at Stamp, key string, v any) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if !at.Equal(l.built) {
+	if !l.seen || !at.Equal(l.built) {
 		return
 	}
 	if !strings.HasPrefix(key, l.cfg.LRUPrefix) {
