@@ -80,7 +80,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 6. The CPE stamp follows every committed insert (spec `cpe-source`, "CPE lists follow every committed insert"; design D4, O4)
 
-- [ ] 6.1 Add `MAX(id)` to the CPE stamp.
+- [x] 6.1 Add `MAX(id)` to the CPE stamp.
   - **Test first** (`internal/source/cpe`, integration). Answer `ListPairs` once, then run `loadWith` for `vuls` with a step that calls `drv.InsertCpes` with a new pair and then returns an error. The load fails before `UpsertFetchMeta`, and the next `ListPairs` includes the new pair (scenario "Insert committed, load failed").
 
     A successful reload that adds a pair is also reflected (scenario "Successful load"). Check that `searchCpes` and `listCpes` follow it too.

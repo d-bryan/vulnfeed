@@ -2,6 +2,7 @@ package cpe
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
@@ -33,9 +34,19 @@ func newLists(logger *slog.Logger, stamp cache.StampFunc) *cache.Lists {
 	return cache.NewLists(cache.Config{Logger: logger, Stamp: stamp, LRUPrefix: pairPrefix, LRUMax: pairListsMax, Label: "CPE"})
 }
 
-// listStamp reads LastFetchedAt through upstream's GetFetchMeta, as the
-// read-only role. A missing table means no feed has loaded; an unreachable
-// database is ErrUnavailable (design D6, D9).
+// listStamp reads the cache's stamp as the read-only role: LastFetchedAt
+// through upstream's GetFetchMeta, and the highest categorized_cpes id
+// through the pool (fix-api-data-edge-cases D4, O4). Every insert that
+// commits rows takes new sequence IDs, so the id changes at the insert's own
+// commit, even when the load then fails before it records LastFetchedAt: the
+// lists never answer from CPEs a committed insert has replaced. "Older"
+// means "already replaced" (internal/cache), so a falling id, as when a feed
+// is emptied, is still a new stamp.
+//
+// A missing fetch_meta table means no feed has loaded, which upstream's
+// migration makes true of both tables at once. A missing CPE table beside
+// existing fetch metadata is a read failure, as in every build of this
+// module. An unreachable database is ErrUnavailable (design D6, D9).
 func (s *Store) listStamp(ctx context.Context) (cache.Stamp, bool, error) {
 	var meta *models.FetchMeta
 	err := s.drv.Do(ctx, func(drv cpedb.DB) error {
@@ -49,7 +60,34 @@ func (s *Store) listStamp(ctx context.Context) (cache.Stamp, bool, error) {
 	case err != nil:
 		return cache.Stamp{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cpe fetch metadata")
 	}
-	return cache.Stamp{At: meta.LastFetchedAt}, true, nil
+	// The fetch metadata is there, so a feed has loaded: a missing CPE table
+	// now is damage, a read failure and not an empty source
+	// (bound-serve-database-access design D7, CR-032).
+	seq, err := s.maxID(ctx)
+	if err != nil {
+		return cache.Stamp{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cpe row stamp")
+	}
+	return cache.Stamp{At: meta.LastFetchedAt, Seq: seq}, true, nil
+}
+
+// maxID reads the highest id of the CPE table, 0 when it is empty: a
+// primary-key index lookup. Table and column come from upstream's model
+// (table.go; TestCpeTableName).
+func (s *Store) maxID(ctx context.Context) (int64, error) {
+	n, err := tableNames()
+	if err != nil {
+		return 0, err
+	}
+	pool, err := s.pool.Get(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var maxID int64
+	q := fmt.Sprintf("SELECT COALESCE(MAX(%s), 0) FROM %s", id(n.id), id(n.table))
+	if err := pool.QueryRow(ctx, q).Scan(&maxID); err != nil {
+		return 0, err
+	}
+	return maxID, nil
 }
 
 // ListPairs returns, in pairOrder, every vendor/product pair with a CPE in
