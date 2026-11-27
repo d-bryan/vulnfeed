@@ -249,4 +249,10 @@ Update 2026-11-27, `add-staging-branch-flow`:
 - **No OpenAPI change.** `make e2e` was not run; the CI `e2e` job's first Docker run is with the first push.
 - **No gate moves.**
 
+Update 2026-11-27, `uniform-tool-modules`:
+- **Every tool is pinned as `tools/<name>/go.mod`**: golangci-lint moved from the bare `tools/go.mod` to `tools/golangci-lint/go.mod` with the same module graph, beside gopls, gitleaks and oasdiff; `tools/README.md` gives the rule.
+- **The tools stay out of the main `go.mod`** (owner decision O1). The owner asked for a `tool (...)` block there; a test on a scratch copy showed that the tools do not build in one graph (gopls v0.24.0 breaks on golangci-lint's `golang.org/x/tools` v0.52.0, gitleaks on its `charmbracelet` libraries) and that a tool there changes modules compiled into the binary (oasdiff alone moved four).
+- **No OpenAPI change.** `make e2e` was not run; nothing it covers changed.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
