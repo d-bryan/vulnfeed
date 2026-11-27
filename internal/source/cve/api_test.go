@@ -1,14 +1,17 @@
 package cve
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 )
@@ -230,5 +233,83 @@ func TestCveOperations(t *testing.T) {
 	rec := serve(t, a, http.MethodGet, "/v1/cves/CVE-2024-3400", "")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("no reader: status = %d, want 503", rec.Code)
+	}
+}
+
+// Spec api-contract, "Body-reading operations declare the framework's body
+// errors": scenario "Declared responses" (harden-serve-http design D7, O5).
+func TestGetCvesBatchDeclaresBodyErrors(t *testing.T) {
+	op := cveAPI(t, nil).OpenAPI().Paths["/v1/cves/batch"].Post
+	for _, code := range []string{"400", "408", "413", "415", "422", "500", "503"} {
+		resp := op.Responses[code]
+		if resp == nil {
+			t.Errorf("getCvesBatch does not declare %s", code)
+			continue
+		}
+		if resp.Content["application/problem+json"] == nil {
+			t.Errorf("getCvesBatch %s has no application/problem+json content: %+v", code, resp.Content)
+		}
+	}
+}
+
+// The statuses Huma answers for a body it cannot read, all problem+json:
+// scenarios "Malformed JSON", "Body too large" and "Unsupported content
+// type".
+func TestGetCvesBatchBodyErrors(t *testing.T) {
+	a := cveAPI(t, known)
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+		want        int
+	}{
+		{"malformed JSON", "application/json", `{"cveIds": [`, http.StatusBadRequest},
+		{"empty body", "application/json", ``, http.StatusBadRequest},
+		{"too large", "application/json", `{"cveIds":["` + strings.Repeat("A", 1<<20) + `"]}`, http.StatusRequestEntityTooLarge},
+		{"unsupported content type", "text/plain", `{"cveIds":["CVE-2024-3400"]}`, http.StatusUnsupportedMediaType},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/cves/batch", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", tt.contentType)
+			rec := httptest.NewRecorder()
+			a.Handler().ServeHTTP(rec, req)
+			if rec.Code != tt.want || !isProblem(rec) {
+				t.Errorf("status %d, content type %q, body %.200s; want %d problem+json",
+					rec.Code, rec.Header().Get("Content-Type"), rec.Body, tt.want)
+			}
+		})
+	}
+}
+
+// Scenario "Body sent too slowly": a client that sends the headers and then
+// stalls past Huma's 5 s BodyReadTimeout gets 408 problem+json. It needs a
+// real connection, because the timeout is a read deadline on it.
+func TestGetCvesBatchBodyTimeout(t *testing.T) {
+	if testing.Short() {
+		t.Skip("waits for Huma's 5 s body read timeout")
+	}
+	srv := httptest.NewServer(cveAPI(t, known).Handler())
+	defer srv.Close()
+	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := fmt.Fprint(conn, "POST /v1/cves/batch HTTP/1.1\r\nHost: 127.0.0.1\r\n"+
+		"Content-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"cveIds\":"); err != nil {
+		t.Fatal(err)
+	}
+	// The body never completes; the response arrives after about 5 s.
+	_ = conn.SetReadDeadline(time.Now().Add(15 * time.Second))
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("no response to a stalled body: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusRequestTimeout ||
+		!strings.HasPrefix(resp.Header.Get("Content-Type"), "application/problem+json") {
+		t.Errorf("stalled body: status %d, content type %q; want 408 problem+json",
+			resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
 }

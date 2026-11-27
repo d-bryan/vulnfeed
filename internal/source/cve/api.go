@@ -93,8 +93,16 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			Summary:     "Get CVEs in a batch",
 			Description: "Returns the known CVEs among 1 to 50 IDs, in the order the IDs were " +
 				"first given. Unknown IDs are left out; a repeated ID is answered once.",
-			Tags:   []string{"cve"},
-			Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
+			Tags: []string{"cve"},
+			// Besides its own 422 and 503, the statuses Huma answers for a
+			// body it cannot read: 400 for JSON that does not parse or a
+			// missing body, 408 for a body not received within its 5 s read
+			// limit, 413 above its 1 MiB limit, and 415 for a Content-Type it
+			// cannot decode (harden-serve-http design D7, O5).
+			Errors: []int{
+				http.StatusBadRequest, http.StatusRequestTimeout, http.StatusRequestEntityTooLarge,
+				http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity, http.StatusServiceUnavailable,
+			},
 		}, func(ctx context.Context, in *getCvesBatchInput) (*getCvesBatchOutput, error) {
 			// Arrays are nullable (spec api-contract), so a null list passes
 			// minItems; the 1-to-50 rule still holds (FR-002).

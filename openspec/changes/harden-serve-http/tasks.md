@@ -114,7 +114,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 7. `getCvesBatch` body errors (spec api-contract, "Body-reading operations declare the framework's body errors"; design D7, O5)
 
-- [ ] 7.1 Declare the four statuses.
+- [x] 7.1 Declare the four statuses.
   - **Test first:** in `internal/source/cve` (the API tests):
     - `getCvesBatch` declares 400, 408, 413, 415, 422 and 503 in the OpenAPI document, each with `application/problem+json`;
     - posting `{"cveIds": [` gives 400, a 1 MiB + 1 body gives 413 and `Content-Type: text/plain` gives 415, all problem+json;
