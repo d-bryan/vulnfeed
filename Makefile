@@ -6,7 +6,7 @@
 # breaking-change check and the secret scan, and nothing that needs a
 # database: run `make test-integration` and `make e2e` by hand
 # (simplify-ci-release).
-
+ENGINE ?= podman
 GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move
 # golangci-lint's (add-secret-scan D2).
@@ -18,7 +18,7 @@ GORELEASER := go tool -modfile=tools/goreleaser/go.mod goreleaser
 # api-breaking compares REVISION with BASE's committed api/openapi-3.0.yaml.
 BASE ?= master
 REVISION ?= api/openapi-3.0.yaml
-
+COMPOSE = $(ENGINE) compose -f deploy/compose.yaml
 # Integration tests need a container engine. With Podman and no DOCKER_HOST,
 # point testcontainers at the Podman machine's socket and disable Ryuk, which
 # fails on rootless Podman (CLAUDE.md). CI uses Docker and needs neither.
@@ -30,7 +30,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up down clean-all clean-image
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -123,9 +123,11 @@ openspec: ## openspec: validate the specs and every planning-complete change (sk
 check: lint test hooks-test spec api-breaking tidy openspec secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), tidy, OpenSpec, secret scan
 	git diff --exit-code api/
 
-image: ## image: build the serve and ingest images the compose file uses
-	podman build --target serve -t localhost/vulnfeed:local -f Dockerfile .
-	podman build --target ingest -t localhost/vulnfeed-ingest:local -f Dockerfile .
+image: clean-image ## image: build the serve and ingest images the compose file uses
+	@podman build --target serve -t localhost/vulnfeed:local -f Dockerfile .
+	@podman build --target ingest -t localhost/vulnfeed-ingest:local -f Dockerfile .
+	@echo ""
+	@podman image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed
 
 e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TEST-018)
 	deploy/e2e.sh
@@ -134,3 +136,17 @@ e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TES
 # deploy/tests/full-ingest.sh directly.
 full-ingest: ## full-ingest: full real ingests on the vulnfeed-test project, then down -v (deploy/tests/README.md)
 	deploy/tests/full-ingest.sh $(SOURCES)
+
+up: image ## Bring up the application stack
+	$(COMPOSE) up --build -d
+
+down: ## Bring down the application stack
+	$(COMPOSE) down
+
+clean-all: ## Clean up the application stack and remove build artifacts
+	$(COMPOSE) down -v
+	rm -rf bin
+
+clean-image: ## Remove built images
+	podman image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed | xargs podman rmi --force 
+
