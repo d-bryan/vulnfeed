@@ -151,14 +151,14 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 10. Final checks
 
-- [ ] 10.1 Run the full suite on the finished branch. Verify that each of these passes:
+- [x] 10.1 Run the full suite on the finished branch. Verify that each of these passes:
   - `go tool -modfile=tools/go.mod golangci-lint run`
   - `go test ./...`
   - `make check`, including the spec diff and `hooks-test`
   - `make test-integration`
   - `openspec validate fix-api-data-edge-cases --strict`
   - `openspec validate --all --strict`
-- [ ] 10.2 Check the design's "Doc updates for `sync-docs-fix-api-data-edge-cases`" against what was built, and correct it if anything differs. Verify that `docs/` has no diff on the branch.
+- [x] 10.2 Check the design's "Doc updates for `sync-docs-fix-api-data-edge-cases`" against what was built, and correct it if anything differs. Verify that `docs/` has no diff on the branch.
 
 ## Workflow follow-up
 
