@@ -8,7 +8,7 @@ Five sequential phases, each gated (diagram: `diagrams/roadmap.mmd`). Phase 0 re
 | 1. CVE module end to end | Ingest framework: per-source lock, skip-and-flag (ADR-006), status table and `/v1/sources` (delivered first, by `add-ingest-framework`); ingest for seven feeds (JVN off); mappers with golden tests; FR-001 to FR-005; pagination cache; CVE rows in `/v1/sources` | Phase 0 | Full ingest time and disk measured (NFR-003); cursor-walk test passes | Memory for the cached sorted set (ADR-005) | Switch hot endpoints to keyset SQL |
 | 2. CPE and OVAL modules | CPE ingest and FR-006; goval glue ported per distro (18 releases across 9 distro streams); FR-007, FR-008; spike S3 | Phase 1 | Every configured release loads or shows `unavailable`; missing-URL test passes | Copied glue drifts from upstream; SUSE or Fedora don't load | Drop the failing release from config; record it in OOS |
 | 3. MSRC module | Own tables and loader for vulnerability and supersedence JSON at the commit `sources.msrc.ref` resolves to; FR-009 | Phase 0 | MSRC endpoints in the spec; golden tests pass | windows-vuln-feed format change | Set `sources.msrc.ref` to the previous data commit |
-| 4. Hardening and v0.1.0 | The SDK-build change (the TEST-007 job); final pre-push step: `harden-e2e-checks`, then `review-security-pass`, then the first push, which brings the first CI run of TEST-005, TEST-006, TEST-007 and TEST-020; `/readyz` schema-version check; README; bundled LICENSE and NOTICE; SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
+| 4. Hardening and v0.1.0 | The SDK-build change (the TEST-007 job); final pre-push step: `harden-e2e-checks`, then `review-security-pass`, then the first push, which brings the first CI run of TEST-005, TEST-006, TEST-007 and TEST-020; `/readyz` schema-version check; README; bundled LICENSE and NOTICE (done, `harden-deployment-config`, 2026-11-27); SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
 
 Phase 0 gate status (2026-11-24): S1 passed, S2 passed, and S4 is resolved (the property holds; the mechanism is chosen, and TEST-004 passes once the skeleton implements it). No fallback was needed. What remains for the gate is the skeleton itself, with both spec files generated in CI.
 
@@ -161,6 +161,21 @@ Update 2026-11-27, `harden-serve-http`:
 - **The owner's decisions:** the Host check rule and `server.allowed_hosts` (O1 c); an overrun and a second signal both exit 0 (O2); the fixed values (O3); `info.version` stays `0.1.0` (O4 b); `getCvesBatch` declares 408 and 415 as well (O5).
 - **An operator who reaches `serve` by a DNS name lists it in `server.allowed_hosts`**, and a probe uses an IP literal or a listed name.
 - **The OpenAPI changes are additive** (`maxLength: 255` on two parameters, four declared responses), and TEST-006 may flag the first when it first runs. `make e2e` passed (38 checks reported).
+- **No gate moves.**
+
+Update 2026-11-27, `harden-deployment-config`:
+- **The deployment findings are fixed** (review CR-039, CR-040, CR-042 CI part, CR-045, CR-055, CR-057; NFR-003, NFR-005, CON-004):
+  - both vulnfeed compose services run with `no-new-privileges` and `cap_drop: [ALL]`, and `serve` with a read-only root filesystem; `ingest` has no memory limit;
+  - the role script reads both passwords from the environment, creates only missing roles so a re-run is safe, and keeps its own statements out of the server log;
+  - `serve` gets `GOMEMLIMIT` 1GiB from compose, and the CPE caches were measured with the 128 largest pair lists built (TEST-019);
+  - every CI job has `timeout-minutes` (`lint` 20, `test` 20, `integration` 30, `e2e` 45, `spec` 15, `openspec` 10), bounds on a hung job that first run with the first push;
+  - the licences of the four upstreams are in `third_party/` and in both images, and each copied goval file carries an Apache-2.0 notice, which delivers phase 4's "bundled LICENSE and NOTICE" item (CR-045, CON-004);
+  - `deploy/README.md` recommends `sslmode=verify-full` for a database on another host (CR-057).
+- **The owner's decisions:** no `mem_limit` for `ingest` (O1 a); `GOMEMLIMIT` 1GiB (O2 a); the session's logging settings in the role script (O3 a). At apply, on 2026-11-27: the CPE memory result was accepted, with the 512 MB budget and the limit kept (this change's O6; the container peaks at 504 to 528 MB during a search while the live heap is 169 to 177 MB); the capability check reads the container's effective and bounding capabilities, because Podman reports `HostConfig.CapDrop` as its default list; and `log_transaction_sample_rate = 0` was added to the role script.
+- **A user of their own PostgreSQL** now passes the role passwords through the environment (`deploy/README.md`).
+- **Next:** `harden-e2e-checks` is to assert the container settings (on the container's capabilities, not `HostConfig.CapDrop`), `GOMEMLIMIT` and the licence files on running containers.
+- **Two questions are the owner's before v0.1.0** and are not open questions yet: whether the images should carry the licences of the other linked Go modules, and which licence this project is released under.
+- **No OpenAPI change.** `make e2e` passed (38 checks, the address check skipped).
 - **No gate moves.**
 
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

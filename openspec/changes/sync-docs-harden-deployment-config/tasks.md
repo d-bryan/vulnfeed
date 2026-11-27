@@ -36,7 +36,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 
 ## 3. `08` and `09` (design D9)
 
-- [ ] 3.1 `08-IMPLEMENTATION-ROADMAP.md`: the phase 4 row's "(done ...)" and "Update 2026-11-27, `harden-deployment-config`" after `harden-serve-http`'s. Verify:
+- [x] 3.1 `08-IMPLEMENTATION-ROADMAP.md`: the phase 4 row's "(done ...)" and "Update 2026-11-27, `harden-deployment-config`" after `harden-serve-http`'s. Verify:
   - the phase 4 row keeps its column count;
   - the timeouts written (20, 20, 30, 45, 15, 10) match `.github/workflows/ci.yml`;
   - `git diff` shows only added lines apart from the row's one clause, and the closing estimates paragraph stays last.
