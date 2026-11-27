@@ -23,7 +23,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
 
 ## 2. ADR-005, ADR-001, `02` and `04` (design D5, D6)
 
-- [ ] 2.1 ADR-005: the dated notes on the Cache, CPE "IDs" and CPE module "Entries" bullets, and the Consequences bullet (design D5). Verify:
+- [x] 2.1 ADR-005: the dated notes on the Cache, CPE "IDs" and CPE module "Entries" bullets, and the Consequences bullet (design D5). Verify:
   - the Status line, the Decision heading and every untouched bullet are unchanged in `git diff`;
   - `TestListsFollowCommittedInsertOfFailedLoad` exists in `internal/source/cpe`.
 - [ ] 2.2 ADR-001: the dated parenthetical on the "CPE operations" bullet (design D5). Verify that the Status line and the Decision are unchanged and that `git diff` shows one changed line.
