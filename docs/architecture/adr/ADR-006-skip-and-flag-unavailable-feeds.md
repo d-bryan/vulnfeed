@@ -42,6 +42,7 @@ See `diagrams/ingest-flow.mmd` and `diagrams/source-status.mmd`.
 - Negative: users may serve stale data unknowingly if they ignore `/v1/sources`.
 - New risks: none significant.
 - *Note, 2026-11-26 (`harden-ingest-runs` D3):* a panic in a load, on the goroutine that runs it, is handled as that item's failure and skipped and flagged like any other. A panic on a goroutine that upstream starts itself still ends the process. go-cpe's insert commits from a deferred call even during a panic, so a panic inside it can leave partial rows behind the `unavailable` status (`06-ARCHITECTURE.md`, Consistency).
+- *Note, 2026-11-27 (`guard-empty-loads` D1, O2):* an empty fetch is a skip-and-flag case too, and a first load that yields nothing fails the same way. Where our code sees the fetch before the write (CPE, the CVE iterator and slice feeds, OVAL, and MSRC inside its transaction), the item is flagged and keeps its rows. For `nvd`, `mitre` and `jvn`, which download inside upstream's insert transaction, the rows are already deleted when the download proves empty, so only the flag is set; the owner accepted this (O2) (`06-ARCHITECTURE.md`, Consistency, "Empty loads").
 
 ## Validation and reversal trigger
 
