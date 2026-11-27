@@ -42,7 +42,7 @@ Each group follows spec scenario, then a failing check, then code. A group's e2e
 
 - [x] 7.1 Add an "Examples" line after the API table in `README.md`, linking `examples/README.md`. Add an `examples/` row to `CLAUDE.md`'s repo map. Verify: the links resolve.
 - [x] 7.2 `/bin/bash -n examples/*.sh` and `chmod +x` on the five scripts. Verify: each script run with `--help` prints usage and exits 2, and the four that need arguments do the same when run with none (spec "No arguments").
-- [x] 7.3 `make e2e`: every check passes, the new ones included. Record the new check count for the `sync-docs-add-examples` follow-up (TEST-017): 67 checks passed on 2026-11-27, 41 before plus 26 examples checks.
+- [x] 7.3 `make e2e`: every check passes, the new ones included. Record the new check count for the `sync-docs-add-examples` follow-up (TEST-017): 68 checks passed on 2026-11-27, 41 before plus 27 examples checks (first recorded as 67 and 26: that count missed one line, whose PASS followed a compose banner's colour code; corrected by `sync-docs-add-examples`).
 - [x] 7.4 `go tool -modfile=tools/golangci-lint/go.mod golangci-lint run`, `go test ./...`, `make check` and `openspec validate --all --strict` pass. No Go code changes, so these confirm nothing else moved.
 
 ## Workflow follow-up
