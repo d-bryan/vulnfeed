@@ -128,6 +128,13 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
   Add the design D5 cases to section 2: seven blocked, three allowed. Update the header comment. Verify that `make hooks-test` passes and that every existing bash-guard case still passes.
 
+  **Owner-approved addition (2026-11-27, from a security review during apply):**
+  - the whole-command "ours" match let a command through when any vulnfeed-looking token appeared anywhere in it. The guard now splits the command into simple commands (at `;`, `&`, `|`, newlines, and `(`, `)`, backticks, braces). Each container or pod stop, kill or `rm`/`remove`, and each network `rm`/`remove`, must name at least one resource, and every named resource must match `^vulnfeed-(local|e2e|test)[-_]`. Flags are skipped. Flags that pick resources by other means (`-a`/`--all`, `-l`/`--latest`, `--filter`, `--cidfile`, `--pod-id-file`, `--depend`) block. Helpers `segments`, `ours_name` and `ours_args` live in `lib.sh`;
+  - a compose `down`, `stop`, `kill` or `rm` is checked per simple command: a `-p`/`--project-name`/`COMPOSE_PROJECT_NAME` must be exactly one of this repository's projects; with none, `-f deploy/compose.yaml` is required;
+  - `remove` is covered wherever `rm` is (container, pod, network, and `volume remove`), and `system reset` is blocked outright.
+
+  Cases: each bypass fails on master's guard and passes on the new one, and the allowed cases, the e2e script's own commands among them, still pass.
+
 ## 8. `make check`, CI and `CLAUDE.md` (CR-042 local part; design D8, D10, O1)
 
 - [x] 8.1 Makefile:

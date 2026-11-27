@@ -75,6 +75,62 @@ in_project() {
 # branch_of <path>: the branch checked out where path lives.
 branch_of() { git -C "$(nearest_dir "$1")" branch --show-current 2>/dev/null; }
 
+# segments <command>: the command split into simple commands, one per line:
+# at ; & | and newlines, and at ( ) ` { } so that a command substitution or
+# group is a segment of its own.
+segments() { printf '%s\n' "$1" | tr ';&|()`{}' '\n\n\n\n\n\n\n\n'; }
+
+# ours_name <name>: true for a container, pod or network of this
+# repository's compose projects (vulnfeed-local, vulnfeed-e2e,
+# vulnfeed-test): the project name and - or _, as compose names them
+# (vulnfeed-e2e-postgres-1, vulnfeed-e2e_default).
+ours_name() { [[ $1 =~ ^vulnfeed-(local|e2e|test)[-_] ]]; }
+
+# ours_args <args>: true when the arguments of a stop, kill or remove name
+# at least one resource and every one is ours_name. Flags are skipped, with
+# the value of -t/--time/--timeout and -s/--signal; flags that select
+# resources by other means (-a/--all, -l/--latest, --filter, --cidfile,
+# --pod-id-file, --depend) fail, as do shell words such as $c. Redirections
+# are dropped first.
+ours_args() {
+	local args tok n=0 skip=0 ok=0
+	args=$(printf '%s' "$1" | sed -E 's/[0-9]*[<>]+[[:space:]]*[^[:space:]]*//g')
+	set -f
+	for tok in $args; do
+		tok=${tok//\"/}
+		tok=${tok//\'/}
+		if [ "$skip" = 1 ]; then
+			skip=0
+			continue
+		fi
+		case $tok in
+		--all | --latest | --filter | --filter=* | --cidfile | --cidfile=* | --pod-id-file | --pod-id-file=* | --depend | --depend=*)
+			ok=1
+			break
+			;;
+		--time | --timeout | --signal) skip=1 ;;
+		--*) ;;
+		-*)
+			case $tok in *a* | *l*)
+				ok=1
+				break
+				;;
+			esac
+			case $tok in *t | *s) skip=1 ;; esac
+			;;
+		*)
+			if ! ours_name "$tok"; then
+				ok=1
+				break
+			fi
+			n=$((n + 1))
+			;;
+		esac
+	done
+	set +f
+	[ "$ok" = 0 ] && [ "$n" -gt 0 ]
+}
+
 # block <message>: refuse the tool call (PreToolUse) or report to Claude
 # (PostToolUse). Exit 2 sends stderr to Claude.
 block() {

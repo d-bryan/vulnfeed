@@ -119,6 +119,33 @@ bg "network rm, own e2e network" 0 - "podman network rm vulnfeed-e2e_default"
 bg "network rm, own test network" 0 - "podman network rm vulnfeed-test_default"
 bg "list pods" 0 - "podman pod ps"
 bg "list networks" 0 - "podman network ls"
+# Each simple command and each named resource is checked on its own; a
+# vulnfeed name elsewhere in the line lets nothing through (owner-approved
+# addition to strengthen-test-suite 7.2).
+bg "rm, vulnfeed and foreign names" 2 "other projects" "podman rm vulnfeed-local-x other-project-db"
+bg "rm, vulnfeed name only in a later segment" 2 "other projects" "podman rm -f other; echo vulnfeed-local-x"
+bg "stop, vulnfeed stop after a foreign one" 2 "other projects" "podman stop other && podman stop vulnfeed-e2e-postgres-1"
+bg "rm by command substitution" 2 "other projects" "podman rm \$(podman ps -aq --filter name=vulnfeed-e2e-)"
+bg "stop --all beside a vulnfeed name" 2 "other projects" "podman stop -a vulnfeed-e2e-postgres-1"
+bg "container remove alias" 2 "other projects" "podman container remove other"
+bg "docker container remove alias" 2 "other projects" "docker container remove other"
+bg "pod remove alias" 2 "other projects" "podman pod remove x"
+bg "network remove alias" 2 "other projects" "docker network remove other_default"
+bg "volume remove" 2 "other projects' data" "podman volume remove x"
+bg "system reset" 2 "other projects' data" "podman system reset -f"
+bg "compose down of another project, vulnfeed name later" 2 "other projects" "podman compose -p other down; echo vulnfeed-e2e-x"
+bg "compose down, our file but another project" 2 "other projects" "podman compose -f deploy/compose.yaml -p other down"
+bg "compose stop of another project" 2 "other projects" "docker compose -p other stop"
+bg "rm own container" 0 - "podman rm vulnfeed-e2e-postgres-1"
+bg "rm two own containers" 0 - "podman rm -f vulnfeed-e2e-postgres-1 vulnfeed-e2e-serve-1"
+bg "stop own container with a timeout" 0 - "podman stop -t 10 vulnfeed-e2e-serve-1 2>&1"
+bg "network rm own, then compose up" 0 - "podman network rm vulnfeed-e2e_default && podman compose -p vulnfeed-e2e -f deploy/compose.yaml up -d"
+bg "make e2e" 0 - "make e2e"
+bg "e2e script" 0 - "deploy/e2e.sh"
+bg "e2e script's down" 0 - "podman compose -p vulnfeed-e2e -f deploy/compose.yaml --profile ingest down -v"
+bg "e2e script's ingest run" 0 - "podman compose -p vulnfeed-e2e -f deploy/compose.yaml run --rm ingest cve --feed paloalto"
+bg "e2e script's image check" 0 - "podman run --rm --entrypoint git localhost/vulnfeed-ingest:local --version"
+bg "full-ingest --down" 0 - "deploy/tests/full-ingest.sh --down"
 
 # 3. port-check.sh
 pc() { expect "port-check: $1" port-check.sh "$2" "$3" "$(bash_in "$4" "$dev")"; }
