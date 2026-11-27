@@ -43,6 +43,7 @@ Each of the four places keeps the owner's acceptance and its record, and replace
 | 4 | `06` e2e paragraph | 41 checks (40 without a non-loopback address); a sixth record: passed on `add-readme-and-license` (task 2.2 at `7a5aa98`, again in 4.1 at `d1b5b84`), the licence files read back from both images | TEST-017, TEST-018 |
 | 5 | `06` "Security", "Licences are bundled" | the project's own licence is shipped (root and both images); the other linked Go modules' licences still are not | CON-004 |
 | 6 | `06` trust boundary 1; "Security" filter driver, promisor remote, AL2 | D2 wording | ADR-001, `add-cve-module` D15, `add-oval-module` D5/O6 |
+| 6b | `06` "Container settings", "How to check" (found by the task 5.1 sweep) | `harden-e2e-checks` "is to assert it" becomes: was to, withdrawn, no automated check assigned | NFR-005 |
 | 7 | `02` CON-004 note | the project's own licence shipped since `add-readme-and-license`; other linked modules still not | CON-004 |
 | 8.1 | `08` phase 4 row | pre-push step "`add-secret-scan`, then the first push"; "README (done, `add-readme-and-license`, 2026-11-27)"; the project LICENSE noted done beside the bundled licences | phase 4 |
 | 8.2 | `08` phase 4 bullet (line 20) | same pre-push step | phase 4 |

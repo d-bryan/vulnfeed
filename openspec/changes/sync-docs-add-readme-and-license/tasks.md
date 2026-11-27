@@ -21,7 +21,7 @@ Doc edits only (design D3). Commit messages start with `sync-docs-add-readme-and
 
 ## 5. Final checks
 
-- [ ] 5.1 `grep -rn -E 'harden-e2e-checks|review-security-pass' docs/architecture` shows only dated notes and text that says they were withdrawn; `make check` and `openspec validate --all --strict` pass.
+- [x] 5.1 `grep -rn -E 'harden-e2e-checks|review-security-pass' docs/architecture` shows only dated notes and text that says they were withdrawn; `make check` and `openspec validate --all --strict` pass.
 
 ## Workflow follow-up
 
