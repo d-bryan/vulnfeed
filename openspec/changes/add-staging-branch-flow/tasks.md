@@ -23,7 +23,7 @@ No spec delta (`skip_specs: true`). Commit messages start with `add-staging-bran
 
 ## 5. Final checks
 
-- [ ] 5.1 Lint, `go test ./...`, `make check`, `openspec validate --all --strict`.
+- [x] 5.1 Lint, `go test ./...`, `make check`, `openspec validate --all --strict`.
 
 ## Workflow follow-up
 
