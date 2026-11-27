@@ -165,9 +165,9 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 9. Integration checks
 
-- [ ] 9.1 Run `go tool -modfile=tools/go.mod golangci-lint run` and `make check` (lint, test, hooks-test, spec). Verify both pass and `git status` shows no `api/` diff.
-- [ ] 9.2 Run `make test-integration`. Verify it passes within its 15-minute budget, and compare the per-package times with 1.1.
-- [ ] 9.3 Run `make e2e` (project `vulnfeed-e2e`). Verify every check passes: the ingest image now runs with the bounded transport and with the git variables set twice, by `ENV` and by `ingest`.
+- [x] 9.1 Run `go tool -modfile=tools/go.mod golangci-lint run` and `make check` (lint, test, hooks-test, spec). Verify both pass and `git status` shows no `api/` diff.
+- [x] 9.2 Run `make test-integration`. Verify it passes within its 15-minute budget, and compare the per-package times with 1.1.
+- [x] 9.3 Run `make e2e` (project `vulnfeed-e2e`). Verify every check passes: the ingest image now runs with the bounded transport and with the git variables set twice, by `ENV` and by `ingest`.
 - [ ] 9.4 Run `openspec validate harden-ingest-fetch --strict`, then `openspec validate --all --strict` once the sibling changes' planning is complete. Verify both report valid.
 
 ## Workflow follow-up
