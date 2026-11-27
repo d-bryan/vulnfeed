@@ -52,7 +52,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
   - the table keeps two columns per row;
   - the other design-invariant bullets are unchanged in `git diff`;
   - `make hooks-test` passes.
-- [ ] 4.2 `openspec/config.yaml`: the sentence in the distroless invariant. Verify that `git diff` shows only that addition and the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
+- [x] 4.2 `openspec/config.yaml`: the sentence in the distroless invariant. Verify that `git diff` shows only that addition and the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
 
 ## 5. Final checks
 
