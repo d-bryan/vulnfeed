@@ -1863,6 +1863,7 @@ paths:
           schema:
             description: The vendor, exactly as listCpeVendorProducts returns it.
             example: golang
+            maxLength: 255
             type: string
         - description: "The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."
           in: path
@@ -1871,6 +1872,7 @@ paths:
           schema:
             description: "The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."
             example: go
+            maxLength: 255
             type: string
         - description: Items per page, 1 to 50. Defaults to 50.
           explode: false
@@ -2000,6 +2002,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/CveBatch"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Bad Request
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Request Timeout
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unsupported Media Type
         "422":
           content:
             application/problem+json:

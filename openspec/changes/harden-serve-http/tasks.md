@@ -124,7 +124,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 8. Contract regeneration (design ADR check, O4)
 
-- [ ] 8.1 Regenerate the contract.
+- [x] 8.1 Regenerate the contract.
   - Run `go run ./cmd/vulnfeed spec` and commit `api/openapi.yaml` and `api/openapi-3.0.yaml`.
   - Check the diff: only `maxLength: 255` on the two `listCpes` parameters, and the 400, 408, 413 and 415 responses of `getCvesBatch`.
   - `info.version` stays `0.1.0` (O4: the change is minor-class, and `add-service-foundation` D6 holds the number until the v0.1.0 tag). Say so in the commit message.
