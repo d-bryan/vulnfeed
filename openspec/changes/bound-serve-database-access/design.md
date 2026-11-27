@@ -171,6 +171,24 @@ A small helper in the `cve` module wraps each `g.Go` body: it recovers, logs the
 - Existing compose volumes and own-PostgreSQL installs: run the two `ALTER ROLE` statements once as a superuser (`deploy/README.md`).
 - Rollback: revert the commits, then `ALTER ROLE vulnfeed_serve CONNECTION LIMIT -1; ALTER ROLE vulnfeed_serve RESET statement_timeout;`.
 
+## Apply notes
+
+Choices and adjustments made during apply, none of them an owner decision (each commit message has the detail):
+
+- **Names (D2, D5):** the serve DSN helper is `db.ServeDSN`, and `SourceDSN` shares its parameter code. The bounds are exported constants beside the type: `db.DriverCalls` (8) and `db.PoolConns` (4). `db.PoolConfig(dsn)` caps a pgx pool, and both `LazyPool` and `newServePool` (`cmd/vulnfeed/serve.go`) use it. The serve pool is now created before the modules mount, because pgxpool connects lazily, and it is closed if a mount fails.
+- **Close during an open (D3):** `Close` advances a generation instead of setting a closed flag. An open that finishes under an older generation closes what it opened and returns the sentinel, and the next `Get` opens again. This keeps `TestLazyDriverClose`'s existing reopen behaviour alongside D3. A panicking open is logged with the panic's type and stack, not its value, because the value may repeat the DSN.
+- **Do checks its context first (D4):** a worker that errgroup has already cancelled starts no open, so `Batch` and `CpeDetails` no longer open the driver up front.
+- **Overloaded opens (D6):** with the role at its limit, the first cve, cpe or oval request fails while opening the driver, not on a read. `LazyDriver`'s open now logs an overloaded error (`IsOverloaded`) at WARN as "the … database is overloaded", the rule D6 sets for reads, instead of "cannot open". The 503 is unchanged.
+- **cpe never-loaded tests (D7):** `TestServeEmptySchemaCreatesNothing` and `TestReadsNeverLoaded` called the narrow reads directly on a never-loaded schema, which D7 makes a read failure. They now go through the stamp-gated `ListPairs`, `ListEntries` and `Search`. The spec scenario "CPE operations before the first load" is at the operation level and holds.
+- **Tests (D10):**
+  - The per-source connection bounds are measured at store level in each module (`*ConnectionsBounded`, with `dbtest.SampleServeConnections`). Peaks were cve 8, cpe 8 to 9 and oval 8 (each against 12), and msrc 4 (against 4). The oval test uses the loaded debian/12 fixture.
+  - The statement-timeout tests lower the role's timeout to 300 ms and lock the source's tables, because a fixture read alone can finish under the task's 1 ms.
+  - The missing-table tests hide a table with `ALTER TABLE … RENAME` and rename it back.
+- **Doc updates, in addition to the list below:** 06's store paragraph should also say that an overloaded open is logged as overloaded.
+- **Verify findings left for later:**
+  - "Client disconnects" is tested at unit level only, and cpe's "Statement timeout" scenario has no integration test of its own. Both fit `strengthen-test-suite`.
+  - `cache.Lists.Get` waits for a shared build with `singleflight.Do`, so a waiting request outlives its client until the build ends (at most `statement_timeout`). This would need a future change.
+
 ## Open Questions
 
 - No Q ID is touched (Q-001 to Q-010 checked).
