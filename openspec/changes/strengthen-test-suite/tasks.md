@@ -135,6 +135,14 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
   Cases: each bypass fails on master's guard and passes on the new one, and the allowed cases, the e2e script's own commands among them, still pass.
 
+  **Second review round (2026-11-27, same owner-approved scope):**
+  - a resource name must match in full, `^vulnfeed-(local|e2e|test)[-_][a-z0-9_.-]+$`. A token with a shell-expansion or quoting character anywhere fails, and so does a flag or flag value outside `[a-z0-9=._:-]`;
+  - commands are recognised after any non-word character, with backslashes and quotes removed from the segment. One recognised only once quotes are removed is refused. `podman-compose` is named;
+  - every `-p`, `--project-name` and `COMPOSE_PROJECT_NAME` in a compose segment must be an allowed name;
+  - the `-f deploy/compose.yaml` fallback is kept, so `deploy/README.md`'s documented commands still pass. It now needs exactly one `-f`/`--file` and no `--project-directory`, and it blocks when `COMPOSE_PROJECT_NAME` appears anywhere in the command line.
+
+  14 more cases each fail on the guard before this round and pass after it; 2 more allowed cases pass.
+
 ## 8. `make check`, CI and `CLAUDE.md` (CR-042 local part; design D8, D10, O1)
 
 - [x] 8.1 Makefile:

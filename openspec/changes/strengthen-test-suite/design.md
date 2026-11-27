@@ -307,6 +307,17 @@ The plan was written at `d215b2c`. Since then eight changes merged with their do
   - `remove` wherever `rm` is, and `system reset` blocked.
 
   Beyond the request, compose `stop`, `kill` and `rm` are held to the same rule as `down`, and resource-selecting flags (`-a`, `--all`, `--filter`, `--latest`, and the like) block. Both are stricter, not weaker.
+- **Second review round** (same scope, coordinator's request): four more bypasses were closed, each with cases that fail before and pass after (14 blocked, 2 allowed; tasks.md 7.2 lists them):
+  1. full-name resource match, and no shell-expansion or quoting character in any token;
+  2. a command is recognised after any non-word character and on the segment with backslashes and quotes removed; `podman-compose` is named;
+  3. every project name in a compose segment is checked;
+  4. **the fallback was kept, not replaced by a required `-p`**, because `deploy/README.md` documents `podman compose -f deploy/compose.yaml down` (and `down -v`). It now needs exactly one compose file and no `--project-directory`, and it blocks when `COMPOSE_PROJECT_NAME` appears anywhere in the command line.
+
+  As bounded by the coordinator, no further bypasses were pursued. Two are known and left open:
+  - an `--env-file` could set `COMPOSE_PROJECT_NAME` under the fallback;
+  - a variable exported by an earlier, separate Bash call is invisible to the guard.
+
+  A side effect of matching quote-stripped segments: harmless text that quotes a destructive command, such as `grep "docker rm" file`, is now refused too.
 - **Deviations:**
   - 2.3 also corrected the same wrong claim in `cpe/driver_test.go` and `oval/driver_test.go`, which the plan did not name.
   - `linkcheck` always puts result lists in parentheses (`func(...) (error)`). It is only an internal rendering.

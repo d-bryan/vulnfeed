@@ -42,28 +42,59 @@ if [[ $cmd =~ $re ]]; then
 	block "'${BASH_REMATCH[0]}' can delete other projects' data. Remove this project's resources with \`podman compose -p vulnfeed-e2e -f deploy/compose.yaml down -v\` (or vulnfeed-local, or deploy/tests/full-ingest.sh --down for vulnfeed-test) instead."
 fi
 # Each simple command is checked on its own, so a vulnfeed name elsewhere in
-# the command line never lets another project's resource through:
+# the command line never lets another project's resource through. A command
+# is recognised with backslashes and quotes removed, after any non-word
+# character (\podman, "podman, eval "podman ..."):
 # - a container or pod stop, kill or rm/remove, or a network rm/remove, must
-#   name only this project's resources (ours_args in lib.sh);
-# - a compose down, stop, kill or rm must name one of this repository's
-#   projects with -p/--project-name (or COMPOSE_PROJECT_NAME), or, naming
-#   none, use -f deploy/compose.yaml.
-others="Stopping or removing containers, pods or networks is limited to this repository's compose projects (vulnfeed-local, vulnfeed-e2e, vulnfeed-test); never other projects'. Name the project with -p or -f deploy/compose.yaml, or each resource by its project prefix (vulnfeed-e2e-postgres-1, vulnfeed-e2e_default)."
-re_res="(^|[[:space:]/])(podman|docker)$S(((container|pod)$S)?(stop|kill|rm|remove)|network$S(rm|remove))($S(.*))?$"
-re_compose="(^|[[:space:]/])(docker-)?compose([[:space:]].*)?${S}(down|stop|kill|rm)$E"
-re_project="((-p|--project-name)($S|=)|compose_project_name=)([^[:space:]]+)"
+#   name only this project's resources (ours_args in lib.sh), written out
+#   plainly; one recognised only once quotes are removed is refused;
+# - a compose (docker compose, podman compose, docker-compose,
+#   podman-compose) down, stop, kill or rm must name only this repository's
+#   projects in every -p, --project-name and COMPOSE_PROJECT_NAME it holds;
+#   naming none, it must use exactly one compose file, -f deploy/compose.yaml,
+#   no --project-directory, and no COMPOSE_PROJECT_NAME anywhere in the
+#   command line, so the file's own project name applies.
+others="Stopping or removing containers, pods or networks is limited to this repository's compose projects (vulnfeed-local, vulnfeed-e2e, vulnfeed-test); never other projects'. Name the project with -p (or use only -f deploy/compose.yaml), or each resource by its full name (vulnfeed-e2e-postgres-1, vulnfeed-e2e_default)."
+re_res="(^|[^[:alnum:]_])(podman|docker)$S(((container|pod)$S)?(stop|kill|rm|remove)|network$S(rm|remove))($S(.*))?$"
+re_compose="(^|[^[:alnum:]_])(docker-|podman-)?compose([[:space:]].*)?${S}(down|stop|kill|rm)$E"
+re_project="(^|[[:space:]])(-p|--project-name)(=|$S)?([^[:space:]]+)"
+re_envname="compose_project_name=([^[:space:]]*)"
+re_file="(^|[[:space:]])(-f|--file)(=|$S)?[^[:space:]]+"
+re_ourfile="(^|[[:space:]])-f${S}deploy/compose\.yaml$E"
 while IFS= read -r seg; do
-	if [[ $seg =~ $re_res ]]; then
-		ours_args "${BASH_REMATCH[9]}" || block "$others"
-	fi
-	if [[ $seg =~ $re_compose ]]; then
-		if [[ $seg =~ $re_project ]]; then
-			name=${BASH_REMATCH[4]//\"/}
-			name=${name//\'/}
-			[[ $name =~ ^vulnfeed-(local|e2e|test)$ ]] || block "$others"
+	plain=${seg//\\/}
+	plain=${plain//\'/}
+	plain=${plain//\"/}
+	if [[ $plain =~ $re_res ]]; then
+		if [[ $seg =~ $re_res ]]; then
+			ours_args "${BASH_REMATCH[9]}" || block "$others"
 		else
-			re_file="-f${S}deploy/compose\.yaml$E"
-			[[ $seg =~ $re_file ]] || block "$others"
+			block "$others"
+		fi
+	fi
+	if [[ $plain =~ $re_compose ]]; then
+		named=0
+		rest=$plain
+		while [[ $rest =~ $re_project ]]; do
+			named=1
+			[[ ${BASH_REMATCH[4]} =~ ^vulnfeed-(local|e2e|test)$ ]] || block "$others"
+			rest=${rest#*"${BASH_REMATCH[0]}"}
+		done
+		rest=$plain
+		while [[ $rest =~ $re_envname ]]; do
+			named=1
+			[[ ${BASH_REMATCH[1]} =~ ^vulnfeed-(local|e2e|test)$ ]] || block "$others"
+			rest=${rest#*"${BASH_REMATCH[0]}"}
+		done
+		if [ "$named" = 0 ]; then
+			[[ $cmd == *compose_project_name* || $plain == *--project-directory* ]] && block "$others"
+			files=0
+			rest=$plain
+			while [[ $rest =~ $re_file ]]; do
+				files=$((files + 1))
+				rest=${rest#*"${BASH_REMATCH[0]}"}
+			done
+			[ "$files" = 1 ] && [[ $plain =~ $re_ourfile ]] || block "$others"
 		fi
 	fi
 done <<EOF

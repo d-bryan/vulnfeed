@@ -82,41 +82,51 @@ segments() { printf '%s\n' "$1" | tr ';&|()`{}' '\n\n\n\n\n\n\n\n'; }
 
 # ours_name <name>: true for a container, pod or network of this
 # repository's compose projects (vulnfeed-local, vulnfeed-e2e,
-# vulnfeed-test): the project name and - or _, as compose names them
-# (vulnfeed-e2e-postgres-1, vulnfeed-e2e_default).
-ours_name() { [[ $1 =~ ^vulnfeed-(local|e2e|test)[-_] ]]; }
+# vulnfeed-test): the whole name is the project name, - or _, and a plain
+# rest, as compose names them (vulnfeed-e2e-postgres-1, vulnfeed-e2e_default).
+# A name with a shell expansion or quoting character anywhere ($, `, \, *,
+# ?, [, {, ~, quotes) never matches. Input is lower case.
+ours_name() { [[ $1 =~ ^vulnfeed-(local|e2e|test)[-_][a-z0-9_.-]+$ ]]; }
 
 # ours_args <args>: true when the arguments of a stop, kill or remove name
 # at least one resource and every one is ours_name. Flags are skipped, with
-# the value of -t/--time/--timeout and -s/--signal; flags that select
-# resources by other means (-a/--all, -l/--latest, --filter, --cidfile,
-# --pod-id-file, --depend) fail, as do shell words such as $c. Redirections
-# are dropped first.
+# the value of -t/--time/--timeout and -s/--signal; a flag or value with any
+# character outside [a-z0-9=._:-] fails, as do flags that select resources by
+# other means (-a/--all, -l/--latest, --filter, --cidfile, --pod-id-file,
+# --depend). Redirections are dropped first.
 ours_args() {
 	local args tok n=0 skip=0 ok=0
 	args=$(printf '%s' "$1" | sed -E 's/[0-9]*[<>]+[[:space:]]*[^[:space:]]*//g')
 	set -f
 	for tok in $args; do
-		tok=${tok//\"/}
-		tok=${tok//\'/}
 		if [ "$skip" = 1 ]; then
 			skip=0
-			continue
-		fi
-		case $tok in
-		--all | --latest | --filter | --filter=* | --cidfile | --cidfile=* | --pod-id-file | --pod-id-file=* | --depend | --depend=*)
+			[[ $tok =~ ^[a-z0-9]+$ ]] && continue
 			ok=1
 			break
-			;;
-		--time | --timeout | --signal) skip=1 ;;
-		--*) ;;
+		fi
+		case $tok in
 		-*)
-			case $tok in *a* | *l*)
+			if ! [[ $tok =~ ^-[-a-z0-9=._:]*$ ]]; then
+				ok=1
+				break
+			fi
+			case $tok in
+			--all | --latest | --filter | --filter=* | --cidfile | --cidfile=* | --pod-id-file | --pod-id-file=* | --depend | --depend=*)
 				ok=1
 				break
 				;;
+			--time | --timeout | --signal) skip=1 ;;
+			--*) ;;
+			*)
+				case $tok in *a* | *l*)
+					ok=1
+					break
+					;;
+				esac
+				case $tok in *t | *s) skip=1 ;; esac
+				;;
 			esac
-			case $tok in *t | *s) skip=1 ;; esac
 			;;
 		*)
 			if ! ours_name "$tok"; then

@@ -146,6 +146,25 @@ bg "e2e script's down" 0 - "podman compose -p vulnfeed-e2e -f deploy/compose.yam
 bg "e2e script's ingest run" 0 - "podman compose -p vulnfeed-e2e -f deploy/compose.yaml run --rm ingest cve --feed paloalto"
 bg "e2e script's image check" 0 - "podman run --rm --entrypoint git localhost/vulnfeed-ingest:local --version"
 bg "full-ingest --down" 0 - "deploy/tests/full-ingest.sh --down"
+# Second review round (owner-approved, 7.2): whole names only, plain
+# tokens only, any non-word character before the binary, podman-compose,
+# every project name, and a strict -f deploy/compose.yaml fallback.
+bg "rm, name with a variable" 2 "other projects" "podman rm vulnfeed-e2e-\$x"
+bg "rm, name with a glob" 2 "other projects" "podman rm vulnfeed-e2e-*"
+bg "rm, name with a tilde" 2 "other projects" "podman rm vulnfeed-e2e-~x"
+bg "rm, name cut by a backtick" 2 "other projects" "podman rm vulnfeed-e2e-\`id\`"
+bg "rm, quoted name" 2 "other projects" "podman rm 'vulnfeed-e2e-x'"
+bg "rm, project prefix only" 2 "other projects" "podman rm vulnfeed-e2e-"
+bg "rm inside eval quotes" 2 "other projects" "eval \"podman rm other\""
+bg "rm behind a backslash" 2 "other projects" "\\podman rm other"
+bg "rm with quotes inside the binary" 2 "other projects" "po''dman rm other"
+bg "podman-compose down of another project" 2 "other projects" "podman-compose -p other down"
+bg "compose down, second project flag" 2 "other projects" "podman compose -p vulnfeed-e2e --project-name other down"
+bg "compose down by file, project set earlier" 2 "other projects" "export COMPOSE_PROJECT_NAME=other; podman compose -f deploy/compose.yaml down"
+bg "compose down by file, other project directory" 2 "other projects" "podman compose -f deploy/compose.yaml --project-directory /elsewhere down"
+bg "compose down by file, second file" 2 "other projects" "podman compose -f deploy/compose.yaml -f other.yaml down"
+bg "documented local down" 0 - "podman compose -f deploy/compose.yaml down -v"
+bg "podman-compose down of the e2e project" 0 - "podman-compose -p vulnfeed-e2e -f deploy/compose.yaml down -v"
 
 # 3. port-check.sh
 pc() { expect "port-check: $1" port-check.sh "$2" "$3" "$(bash_in "$4" "$dev")"; }
