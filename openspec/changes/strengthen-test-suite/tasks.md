@@ -17,7 +17,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 2. Linkname signatures (CR-029; design D1)
 
-- [ ] 2.1 Add `internal/linkcheck` with `Signatures(t, dir)` and `ModuleDir(t, module)` (stdlib only). Its own `linkcheck_test.go` runs on fixture packages under `internal/linkcheck/testdata/`, a local bodyless declaration and a stand-in "upstream" directory. It covers:
+- [x] 2.1 Add `internal/linkcheck` with `Signatures(t, dir)` and `ModuleDir(t, module)` (stdlib only). Its own `linkcheck_test.go` runs on fixture packages under `internal/linkcheck/testdata/`, a local bodyless declaration and a stand-in "upstream" directory. It covers:
   - equal signatures pass, with different parameter names;
   - an added parameter, a changed result type and a qualifier that resolves to another import path each fail with both signatures printed;
   - a missing upstream function fails;
