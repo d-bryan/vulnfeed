@@ -25,7 +25,9 @@ context: |
   - serve calls only OpenDB() as a read-only DB role, never NewDB() or MigrateDB(). Each
     driver comes from the upstream's unexported db.newDB via //go:linkname, inside the
     module that owns it, with a test asserting newDB("postgres").Name() == "postgres"
-    (S4 decision D1). The cve module also linknames the CPE helpers filterByCpe, matchRow
+    (S4 decision D1). A linkname binds by symbol name only, so TestLinknameSignatures in
+    each linking module (internal/linkcheck) holds every linkname's signature to the
+    pinned upstream source. The cve module also linknames the CPE helpers filterByCpe, matchRow
     and samePVP, and reads the CVE-ID columns of GetCveIDs (ids.go) and the six CPE tables
     (cpe_rows.go) itself, each pinned by a test. The cpe module reads go-cpe's
     categorized_cpes itself, named from its model (table.go): serve's narrow reads,

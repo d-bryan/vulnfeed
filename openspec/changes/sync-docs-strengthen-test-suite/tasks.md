@@ -42,7 +42,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
   - `git diff` touches only that row and adds one bullet with its sub-bullets after line 154;
   - each guard behaviour written matches `.claude/hooks/bash-guard.sh` and `lib.sh` (`re_wrapper`, `re_cd`, `ours_args`, `segments`);
   - `make hooks-test` passes.
-- [ ] 5.2 `openspec/config.yaml`: the sentence in the linkname invariant. Verify that `git diff` shows only that addition and the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
+- [x] 5.2 `openspec/config.yaml`: the sentence in the linkname invariant. Verify that `git diff` shows only that addition and the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent).
 
 ## 6. Final checks
 
