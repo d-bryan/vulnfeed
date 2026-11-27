@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -86,32 +87,41 @@ func TestListsReuseThenDropOnNewStamp(t *testing.T) {
 	}
 }
 
-// Concurrent first requests share one build.
+// Concurrent first requests share one build. The test runs in a
+// testing/synctest bubble: synctest.Wait returns only once every request
+// is durably blocked, one in the build waiting for release and the others
+// in singleflight's wait for it, so the ten requests are known to overlap
+// before the build finishes (CR-049; strengthen-test-suite O2).
 func TestListsBuildOnce(t *testing.T) {
-	s := &stamps{}
-	s.set(t0)
-	l := newTestLists(s, 8)
-	release := make(chan struct{})
-	var n atomic.Int64
-	build := func(context.Context) (any, int, error) {
-		n.Add(1)
-		<-release
-		return "a", 1, nil
-	}
-	var wg sync.WaitGroup
-	for range 10 {
-		wg.Go(func() {
-			if v, err := l.Get(context.Background(), "ids", build); err != nil || v != "a" {
-				t.Errorf("Get = %v, %v", v, err)
-			}
-		})
-	}
-	time.Sleep(50 * time.Millisecond)
-	close(release)
-	wg.Wait()
-	if n.Load() != 1 {
-		t.Errorf("built %d times for 10 concurrent requests, want 1", n.Load())
-	}
+	synctest.Test(t, func(t *testing.T) {
+		s := &stamps{}
+		s.set(t0)
+		l := newTestLists(s, 8)
+		release := make(chan struct{})
+		var n atomic.Int64
+		build := func(context.Context) (any, int, error) {
+			n.Add(1)
+			<-release
+			return "a", 1, nil
+		}
+		var wg sync.WaitGroup
+		for range 10 {
+			wg.Go(func() {
+				if v, err := l.Get(context.Background(), "ids", build); err != nil || v != "a" {
+					t.Errorf("Get = %v, %v", v, err)
+				}
+			})
+		}
+		synctest.Wait()
+		if got := n.Load(); got != 1 {
+			t.Errorf("%d builds started for 10 overlapping requests, want 1", got)
+		}
+		close(release)
+		wg.Wait()
+		if got := n.Load(); got != 1 {
+			t.Errorf("built %d times for 10 concurrent requests, want 1", got)
+		}
+	})
 }
 
 // A never-migrated schema is an empty source: nothing is built or cached.

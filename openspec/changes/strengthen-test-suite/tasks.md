@@ -66,7 +66,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
   - `go test -race -tags integration ./internal/source/cve/ -run TestCpeListsOnFixtures` passes;
   - mutation: pointing the fixture's matching row at `acme:other` fails the ID check rather than the count.
 - [x] 4.3 In `TestFrameworkRoutesOff` (`internal/api/api_test.go:76-88`), send the 404 paths through `assertProblem`. Verify `go test ./internal/api/` passes. A plain-text 404 would be a `harden-serve-http` defect (Risks).
-- [ ] 4.4 Rewrite `TestListsBuildOnce` (`internal/cache/lists_test.go:86-111`) with `testing/synctest` (O2):
+- [x] 4.4 Rewrite `TestListsBuildOnce` (`internal/cache/lists_test.go:86-111`) with `testing/synctest` (O2):
   - start 10 `Get`s in the bubble and call `synctest.Wait()`;
   - assert one build has started, release it, and assert `n == 1`;
   - no `time.Sleep`.
