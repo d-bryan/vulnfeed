@@ -49,7 +49,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
   - the design-invariants bullets from tasks 6.2 and 7.3 of the archived change are unchanged;
   - every file named (`map.go`, `migrate.go`, `lists.go`) exists in its module;
   - `make hooks-test` passes.
-- [ ] 4.2 `openspec/config.yaml`: the `MAX(id)` clause in the `cpe` invariant (design D9). Verify that `git diff` shows one changed sentence, that the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent), and that `TestListsFollowCommittedInsertOfFailedLoad` exists.
+- [x] 4.2 `openspec/config.yaml`: the `MAX(id)` clause in the `cpe` invariant (design D9). Verify that `git diff` shows one changed sentence, that the file still parses (`python3 -I -c` with `yaml.safe_load`, or by eye if PyYAML is absent), and that `TestListsFollowCommittedInsertOfFailedLoad` exists.
 
 ## 5. Final checks
 

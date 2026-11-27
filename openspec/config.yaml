@@ -29,9 +29,11 @@ context: |
     and samePVP, and reads the CVE-ID columns of GetCveIDs (ids.go) and the six CPE tables
     (cpe_rows.go) itself, each pinned by a test. The cpe module reads go-cpe's
     categorized_cpes itself, named from its model (table.go): serve's narrow reads,
-    filtered by fetch_type and matched with = (rows.go; TestReadsMatchUpstream), and
-    ingest's commit check after each insert, since upstream ignores Commit's result
-    (load.go; TestLoadDetectsUncommittedInsert). The oval module linknames goval's newDB
+    filtered by fetch_type and matched with = (rows.go; TestReadsMatchUpstream), the
+    MAX(id) that, with LastFetchedAt, stamps its list cache (lists.go;
+    TestListsFollowCommittedInsertOfFailedLoad), and ingest's commit check after each
+    insert, since upstream ignores Commit's result (load.go;
+    TestLoadDetectsUncommittedInsert). The oval module linknames goval's newDB
     (TestNewDBName) and reads goval's tables itself in two places, as the read-only role,
     named from its models (table.go): Debian advisories, since goval's dsa != "" fails on
     PostgreSQL (debian_advisories.go; TestDebianAdvisoriesMatchUpstream), and the paged
