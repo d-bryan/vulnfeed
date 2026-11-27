@@ -32,7 +32,7 @@ Every task is one commit, and each message starts with `sync-docs-bound-serve-da
 
 ## 4. `CLAUDE.md` (design D8)
 
-- [ ] 4.1 Update the repo-map rows for `internal/db/`, `internal/api/` and `internal/source/cve/`. Verify:
+- [x] 4.1 Update the repo-map rows for `internal/db/`, `internal/api/` and `internal/source/cve/`. Verify:
   - the table keeps two columns per row;
   - the design-invariants bullet from task 9.1 of the archived change is unchanged;
   - `make hooks-test` passes.
