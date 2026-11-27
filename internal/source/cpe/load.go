@@ -127,10 +127,34 @@ func checkCommitted(ctx context.Context, sourceDSN string, fetchType models.Fetc
 	if err != nil {
 		return fmt.Errorf("commit check: count the %s rows: %w", fetchType, err)
 	}
-	if old > 0 || (total == 0 && fetched > 0) {
+	if old > 0 {
 		return errNotCommitted
 	}
+	// No earlier row of this fetch type is left, so the insert committed, or
+	// there was nothing to keep. Rows that upstream's ConvertToModels dropped
+	// leave fewer than were fetched. nvd and vuls were measured equal on real
+	// data (add-cpe-module measurements); jvn never was, so it only fails on
+	// zero (design D3).
+	if total == 0 || (exactCount[fetchType] && total < int64(fetched)) {
+		return &shortInsertError{inserted: total, fetched: fetched}
+	}
 	return nil
+}
+
+// exactCount holds the fetch types whose inserted count must equal the
+// fetched count.
+var exactCount = map[models.FetchType]bool{models.NVD: true, models.Vuls: true}
+
+// shortInsertError is the commit check's failure when the insert committed
+// fewer CPEs than the fetch yielded. Unlike errNotCommitted it does not say
+// the earlier rows are in place: they are gone (design D3).
+type shortInsertError struct {
+	inserted int64
+	fetched  int
+}
+
+func (e *shortInsertError) Error() string {
+	return fmt.Sprintf("only part of the fetched CPEs were stored: inserted %d of %d CPEs", e.inserted, e.fetched)
 }
 
 // withConn runs f on a short-lived connection through sourceDSN.

@@ -201,10 +201,12 @@ func TestLoadDetectsUncommittedInsert(t *testing.T) {
 		}
 	})
 	t.Run("over an empty table", func(t *testing.T) {
+		// Over an empty table a lost commit and a dropped row look the same,
+		// so the load is a short insert (design D3).
 		_, sourceDSN := loadDB(t)
 		err := load(t, sourceDSN, FeedVuls, lost(1))
-		if err == nil || !strings.Contains(err.Error(), wantErr) {
-			t.Fatalf("error = %v, want %q", err, wantErr)
+		if err == nil || !strings.Contains(err.Error(), "inserted 0 of 1 CPEs") {
+			t.Fatalf("error = %v, want %q", err, "inserted 0 of 1 CPEs")
 		}
 	})
 	t.Run("reloads pass", func(t *testing.T) {
@@ -279,6 +281,65 @@ func TestLoadEmptyFetchKeepsRows(t *testing.T) {
 		err := load(t, sourceDSN, FeedVuls, fetchStep(emptyFetcher, models.Vuls))
 		if err == nil || !strings.Contains(err.Error(), wantErr) {
 			t.Fatalf("error = %v, want %q", err, wantErr)
+		}
+	})
+}
+
+// reporting is a step that inserts what step inserts but reports fetched
+// CPEs, as a fetch that yielded more than the insert stored.
+func reporting(fetched int, step LoadStep) LoadStep {
+	return func(drv cpedb.DB) (int, error) {
+		_, err := step(drv)
+		return fetched, err
+	}
+}
+
+const (
+	jvnURI  = "cpe:/a:golang:go:1.3"
+	jvnURI2 = "cpe:/a:golang:go:1.4"
+)
+
+// Spec cpe-source, "A short CPE insert is reported" (design D3, CR-035):
+// scenarios "CPEs dropped by the insert", "Every CPE dropped" and "Complete
+// insert". The exact count check covers nvd and vuls; jvn has only the zero
+// rule, because its URIs were never measured to unbind one for one.
+func TestLoadDetectsShortInsert(t *testing.T) {
+	t.Run("vuls inserts 2 of 3", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		step := reporting(3, fixtureStep(models.Vuls,
+			fx{title: "Go 1.3rc1", cpe: goFS}, fx{title: "Go 1.4", cpe: goFS2}))
+		err := load(t, sourceDSN, FeedVuls, step)
+		if err == nil || !strings.Contains(err.Error(), "inserted 2 of 3 CPEs") {
+			t.Fatalf("error = %v, want %q", err, "inserted 2 of 3 CPEs")
+		}
+		if got := storedCPEs(t, sourceDSN, models.Vuls); len(got) != 2 {
+			t.Errorf("vuls CPEs = %v, want the 2 committed rows", got)
+		}
+	})
+	t.Run("jvn inserts 0 of 2", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		err := load(t, sourceDSN, FeedJVN, reporting(2, fixtureStep(models.JVN)))
+		if err == nil || !strings.Contains(err.Error(), "inserted 0 of 2 CPEs") {
+			t.Fatalf("error = %v, want %q", err, "inserted 0 of 2 CPEs")
+		}
+		if strings.Contains(err.Error(), "still in place") {
+			t.Errorf("error = %v, must not say the earlier rows are still in place", err)
+		}
+	})
+	t.Run("jvn inserts 2 of 3 passes", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		step := reporting(3, fixtureStep(models.JVN,
+			fx{title: "Go 1.3", cpe: jvnURI}, fx{title: "Go 1.4", cpe: jvnURI2}))
+		mustLoad(t, sourceDSN, FeedJVN, step)
+	})
+	t.Run("nvd current and deprecated pass", func(t *testing.T) {
+		_, sourceDSN := loadDB(t)
+		mustLoad(t, sourceDSN, FeedNVD, fixtureStep(models.NVD,
+			fx{title: "Go 1.3rc1", cpe: goFS},
+			fx{title: "Go 1.4", cpe: goFS2, deprecated: true},
+			fx{title: "Linux Kernel 6.1", cpe: kernelFS}))
+		if got := storedCPEs(t, sourceDSN, models.NVD); len(got) != 3 {
+			t.Errorf("nvd CPEs = %v, want 3", got)
 		}
 	})
 }

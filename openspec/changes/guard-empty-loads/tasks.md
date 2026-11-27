@@ -23,7 +23,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
   - **Code:** `errNoCPEs` and the `n == 0` return in `fetchStep` (`internal/source/cpe/load.go:50-67`).
   - **Also:** remove the empty reload from `TestLoadDetectsUncommittedInsert`'s "reloads pass" case (`load_integration_test.go:217-222`), which asserted the old behaviour.
   - **Verify:** `go test ./internal/source/cpe/...` and `go test -tags integration ./internal/source/cpe/...` pass.
-- [ ] 2.2 Commit check compares counts (D3; scenarios "CPEs dropped by the insert", "Every CPE dropped", "Complete insert", "New CPEs not committed").
+- [x] 2.2 Commit check compares counts (D3; scenarios "CPEs dropped by the insert", "Every CPE dropped", "Complete insert", "New CPEs not committed").
   - **Test first:** integration `TestLoadDetectsShortInsert`:
     - a `vuls` step that reports 3 CPEs and inserts 2 fails with "inserted 2 of 3 CPEs";
     - a `jvn` step that reports 2 and inserts 0 fails with "inserted 0 of 2 CPEs", and its error does not contain "still in place";
