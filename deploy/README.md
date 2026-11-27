@@ -184,8 +184,11 @@ answers 421 to a name that is not `localhost`, an IP address or listed in
 API through a DNS name it controls. Reaching the API by IP address, as the
 published default does, needs nothing. To reach it by a DNS name, such as
 `vulnfeed.lan`, list the name in `deploy/config.yaml` (uncomment
-`allowed_hosts`) or set `VULNFEED_SERVER_ALLOWED_HOSTS` (comma-separated), then
-recreate the `vulnfeed` service.
+`allowed_hosts`), then recreate the `vulnfeed` service. Under compose the
+settings file is the only way: `deploy/compose.yaml` passes the container a
+fixed set of variables, which does not include `VULNFEED_SERVER_ALLOWED_HOSTS`,
+so setting it on the host does nothing. Running the binary yourself, the variable
+works too (comma-separated).
 
 ### Container settings
 

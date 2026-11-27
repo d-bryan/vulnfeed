@@ -404,7 +404,7 @@ The first-run script also gives the serve role its connection limit and statemen
   - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_ATTR_NOSYSTEM`, so git ignores system and global configuration;
   - `GIT_CONFIG_COUNT`/`KEY`/`VALUE`, which force `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the unpacked repository's own config (see "Security").
 
-`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 39 checks in all (38 when the host has no non-loopback address, which skips the address check), which passed on 2026-11-26 at `1fc6c36` and again on 2026-11-27 at `5be0e54`, with the serve role's limits in place, and a third time at `9b53fb0` with the Host check, which reported 38 checks:
+`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 38 checks in all (37 when the host has no non-loopback address, which skips the address check), which passed on 2026-11-26 at `1fc6c36` and again on 2026-11-27 at `5be0e54`, with the serve role's limits in place, and a third time at `9b53fb0` with the Host check, which reported 38 checks:
 - the image checks above, and loopback publishing;
 - ingesting the Palo Alto feed from GHCR and reading it back through `getCve` and `getCvesBatch`;
 - ingesting the CPE `vuls` feed (one JSON file from GitHub) and reading it back through `listCpeVendorProducts`, `listCpes` and `searchCpes` (`add-cpe-module` D14);
