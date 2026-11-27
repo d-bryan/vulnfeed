@@ -91,7 +91,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
   Verify:
   - `go test -race -tags integration ./cmd/vulnfeed/ -run TestServeReadyz` passes;
   - mutation: skipping `Restore` fails the last 200.
-- [ ] 5.4 Add `TestIngestOvalReleaseNotHeldExit1` (`cmd/vulnfeed/oval_integration_test.go`):
+- [x] 5.4 Add `TestIngestOvalReleaseNotHeldExit1` (`cmd/vulnfeed/oval_integration_test.go`):
   - `withOvalSteps` learns `oracle`;
   - an oracle step serves `oracle/com.oracle.elsa-2025.xml`;
   - `sources.oval.oracle` is `[8.9]`.
