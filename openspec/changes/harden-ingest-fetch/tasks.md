@@ -94,7 +94,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
     - `go vet ./cmd/vulnfeed` reports no misplaced directive;
     - `go build ./cmd/vulnfeed` succeeds.
 
-- [ ] 4.2 **Confirm the real artifact names.** Spec: scenario "Real artifacts still load".
+- [x] 4.2 **Confirm the real artifact names.** Spec: scenario "Real artifacts still load".
   - Build the binary and run a full `vulnfeed ingest cve` and `vulnfeed ingest cpe`, the TEST-019 route, against a `vulnfeed-local` compose database (check ports 5432 and 8080 first).
   - Record in `measurements.md` the feeds run, and that no item failed with `insecure file path`.
   - **An insecure-path failure stops apply for the owner** (design Risks).
