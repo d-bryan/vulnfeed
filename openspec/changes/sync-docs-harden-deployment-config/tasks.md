@@ -14,7 +14,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 - [x] 1.3 The `sslmode` comment in the "Configuration" YAML block (design D3). Verify:
   - `git diff` shows one added comment line, and the block's keys and values are unchanged;
   - the sentence agrees with `deploy/README.md` ("With your own PostgreSQL 18", step 2).
-- [ ] 1.4 The `cpe` "Memory" bullet under "Pagination" (design D4). Verify:
+- [x] 1.4 The `cpe` "Memory" bullet under "Pagination" (design D4). Verify:
   - the figures 169, 177, 504, 528 match `openspec/changes/archive/2026-11-27-harden-deployment-config/measurements.md`;
   - `git diff` shows only added text on that bullet.
 - [ ] 1.5 "Local deployment": the two service rows, the "Container settings" paragraph, the "Licences" bullet under "Images" and the e2e paragraph's fourth run (design D5). Verify:
