@@ -86,7 +86,13 @@ func (s *Store) Supersedence(ctx context.Context, kbID string) (KbSupersedence, 
 	if err != nil || !found {
 		return KbSupersedence{}, false, err
 	}
-	return mapSupersedence(kbID, successors), true, nil
+	k := mapSupersedence(kbID, successors)
+	if len(k.SupersededBy.KbIDs) == 0 {
+		// The entry names only the KB itself (a cycle in upstream's graph):
+		// nothing supersedes it (fix-api-data-edge-cases D6).
+		return KbSupersedence{}, false, nil
+	}
+	return k, true, nil
 }
 
 // Close closes the pool if it was opened.

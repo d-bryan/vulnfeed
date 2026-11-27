@@ -1,6 +1,10 @@
 package msrc
 
 import (
+	"cmp"
+	"slices"
+	"strings"
+
 	vulnmodel "github.com/vulsio/windows-vuln-feed/pkg/vulnerability/model"
 )
 
@@ -62,7 +66,48 @@ func mapProduct(p *vulnmodel.Product) MsrcProduct {
 }
 
 // mapSupersedence builds the DTO from a stored row: the KB and its
-// successors, which upstream's build makes transitive (design D10, O3).
+// successors, which upstream's build makes transitive (design D10, O3). The
+// stored list stays as the publisher wrote it, in byte order and, where the
+// supersedence graph has a cycle, naming the KB itself. Here each successor
+// is listed once, in ascending numeric order, and never the KB
+// (fix-api-data-edge-cases D6, O3). The result can be empty: Store answers
+// that as no entry.
 func mapSupersedence(kbID string, successors []string) KbSupersedence {
-	return KbSupersedence{KbID: kbID, SupersededBy: KbSupersededBy{KbIDs: successors}}
+	ids := make([]string, 0, len(successors))
+	for _, id := range successors {
+		if id != kbID {
+			ids = append(ids, id)
+		}
+	}
+	slices.SortFunc(ids, compareKB)
+	return KbSupersedence{KbID: kbID, SupersededBy: KbSupersededBy{KbIDs: slices.Compact(ids)}}
+}
+
+// compareKB orders KB numbers numerically: digit strings by length, then by
+// text, so no size overflows (the shape of cveid.Compare). Anything that is
+// not all digits, which the decoder does not rule out, sorts after the
+// digit strings, in byte order, so the order is total.
+func compareKB(a, b string) int {
+	na, nb := isDigits(a), isDigits(b)
+	switch {
+	case na && nb:
+		if c := cmp.Compare(len(a), len(b)); c != 0 {
+			return c
+		}
+	case na:
+		return -1
+	case nb:
+		return 1
+	}
+	return strings.Compare(a, b)
+}
+
+// isDigits reports whether s is non-empty and all ASCII digits.
+func isDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return s != ""
 }

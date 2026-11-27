@@ -123,7 +123,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 8. `kbIds` order and self-exclusion (spec `msrc-source`, "KB supersedence order"; design D6, O3)
 
-- [ ] 8.1 Sort numerically and drop the KB itself.
+- [x] 8.1 Sort numerically and drop the KB itself.
   - **Test first:**
     - Unit tests in `internal/source/msrc`:
       - `mapSupersedence("4000001", ["5034441", "890830"])` gives `["890830", "5034441"]` (scenario "Numeric order");

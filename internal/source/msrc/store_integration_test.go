@@ -8,11 +8,46 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
+
+// Spec msrc-source, "KB supersedence order": scenarios "Cycle back to the KB"
+// and "Only itself" (fix-api-data-edge-cases D6, O3), through the store and
+// the endpoint. The stored rows keep upstream's lists, the KB itself included.
+func TestStoreSupersedenceNeverNamesTheKB(t *testing.T) {
+	e := newLoadEnv(t)
+	e.upstream.Publish(t, "main", shaB, vulnsB,
+		`[{"KBID":"4000001","Supersededby":{"KBIDs":["4000001","4000002","890830"]}},`+
+			`{"KBID":"4000009","Supersededby":{"KBIDs":["4000009"]}}]`)
+	if err := e.load(t, e.source("main")); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewStore(e.serve, defaultMSRC, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	ctx := context.Background()
+
+	k, found, err := s.Supersedence(ctx, "4000001")
+	if err != nil || !found || !slices.Equal(k.SupersededBy.KbIDs, []string{"890830", "4000002"}) {
+		t.Errorf("Supersedence(4000001) = %+v, %v, %v; want [890830 4000002]", k, found, err)
+	}
+	if _, found, err := s.Supersedence(ctx, "4000009"); err != nil || found {
+		t.Errorf("Supersedence(4000009) = found %v, %v; want not found for an entry naming only itself", found, err)
+	}
+
+	rec := get(t, msrcAPI(t, s), "/v1/msrc/kbs/4000009/supersedence")
+	if rec.Code != http.StatusNotFound || !isProblem(rec) || !strings.Contains(detail(t, rec), "no supersedence recorded") {
+		t.Errorf("GET 4000009: status %d, body %s; want 404 problem+json, no supersedence recorded", rec.Code, rec.Body)
+	}
+}
 
 // Spec msrc-source, "MSRC endpoints need the database": scenario "Database
 // down" after a successful read. Stopping PostgreSQL makes the next reads

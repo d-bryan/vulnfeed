@@ -71,5 +71,5 @@ type KbSupersedence struct {
 
 // KbSupersededBy holds a KB's successors.
 type KbSupersededBy struct {
-	KbIDs []string `json:"kbIds" doc:"Every KB that supersedes this one, directly or through others, in ascending order."`
+	KbIDs []string `json:"kbIds" doc:"Every KB that supersedes this one, directly or through others, each once, in ascending numeric order. Never the KB itself."`
 }
