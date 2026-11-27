@@ -35,8 +35,8 @@ Before any task that runs `make image`, `make up` or `make clean-image`, check t
 
 ## 4. Final checks
 
-- [ ] 4.1 `make e2e`: all 68 checks pass; it uses its own project and is unaffected by the new targets.
-- [ ] 4.2 `go tool -modfile=tools/golangci-lint/go.mod golangci-lint run`, `go test ./...`, `make check` and `openspec validate --all --strict` pass. No Go code changes, so these confirm nothing else moved.
+- [x] 4.1 `make e2e`: all 68 checks pass; it uses its own project and is unaffected by the new targets.
+- [x] 4.2 `go tool -modfile=tools/golangci-lint/go.mod golangci-lint run`, `go test ./...`, `make check` and `openspec validate --all --strict` pass. No Go code changes, so these confirm nothing else moved.
 
 ## Workflow follow-up
 
