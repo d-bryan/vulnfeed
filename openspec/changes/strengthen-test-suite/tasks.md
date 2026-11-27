@@ -44,7 +44,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 - [x] 3.2 Add `TestSourcesStaleAfterPerSource` to `cmd/vulnfeed/modules_test.go`. Distinct `StaleAfter` per source must appear on every item of `statusEndpoint`, and `Endpoint.StaleAfter` must equal the global value. Verify:
   - `go test ./cmd/vulnfeed/ -run TestSourcesStaleAfterPerSource` passes;
   - mutation: dropping `StaleAfter: src.StaleAfter()` (`modules.go:117`) fails it.
-- [ ] 3.3 In `internal/status/derive_test.go`:
+- [x] 3.3 In `internal/status/derive_test.go`:
   - add the case "source threshold 48h makes a 3-day load stale";
   - remove the dead closing check (`:46-49`, CR-049).
 

@@ -35,16 +35,12 @@ func TestDerive(t *testing.T) {
 		{"stale at 8 days", Item{Enabled: true}, loaded(8), week, Stale},
 		{"source threshold 30 days", Item{Enabled: true, StaleAfter: 30 * 24 * time.Hour}, loaded(8), week, OK},
 		{"source threshold 0 falls back to global", Item{Enabled: true, StaleAfter: 0}, loaded(8), week, Stale},
+		{"source threshold 48h makes a 3-day load stale", Item{Enabled: true, StaleAfter: 48 * time.Hour}, loaded(3), week, Stale},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := Derive(tc.item, tc.rec, tc.global, now); got != tc.want {
 				t.Errorf("Derive = %q, want %q", got, tc.want)
 			}
 		})
-	}
-
-	// An unavailable item keeps reporting its last success time.
-	if failedAfterSuccess.LastSuccessAt.IsZero() {
-		t.Error("the record lost its last success time")
 	}
 }
