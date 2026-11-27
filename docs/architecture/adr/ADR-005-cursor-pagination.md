@@ -1,6 +1,6 @@
 # ADR-005: Cursor pagination over cached sorted sets
 
-- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1; CPE matching amended 2026-11-25, `speed-up-cpe-matching` O1; CPE module reads amended 2026-11-26, `add-cpe-module` O1; OVAL amended 2026-11-26, `add-oval-module` O9, O10)
+- Status: Accepted (page sizes 2026-11-24; mechanism signed off by the owner 2026-11-25, `add-cursor-pagination` O1; CPE matching amended 2026-11-25, `speed-up-cpe-matching` O1; CPE module reads amended 2026-11-26, `add-cpe-module` O1; OVAL amended 2026-11-26, `add-oval-module` O9, O10; CPE stamp amended 2026-11-27, `fix-api-data-edge-cases` O4)
 - Date: 2026-11-24
 - Requirement IDs: FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, NFR-003
 - Supersedes: none
