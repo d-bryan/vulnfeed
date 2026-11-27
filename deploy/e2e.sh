@@ -36,9 +36,17 @@ envfile=$(mktemp)
 cfgname=.e2e-config.yaml
 cfgfile=deploy/$cfgname
 compose() { $COMPOSE -p "$PROJECT" -f deploy/compose.yaml --env-file "$envfile" "$@"; }
+# Containers created (never started) to read files out of an image, and the
+# directory they are copied into.
+created=()
+docdir=$(mktemp -d)
 cleanup() {
 	compose --profile ingest down -v >/dev/null 2>&1 || true
+	if [ "${#created[@]}" -gt 0 ]; then
+		$ENGINE rm -f "${created[@]}" >/dev/null 2>&1 || true
+	fi
 	rm -f "$envfile" "$cfgfile"
+	rm -rf "$docdir"
 }
 trap cleanup EXIT
 
@@ -91,6 +99,28 @@ check "the serve image has no git" \
 	bash -c "! $ENGINE run --rm --entrypoint git localhost/vulnfeed:local --version >/dev/null 2>&1"
 check "the serve image has no shell" \
 	bash -c "! $ENGINE run --rm --entrypoint sh localhost/vulnfeed:local -c true >/dev/null 2>&1"
+
+# Spec local-deployment, "Images carry the project licence" (scenarios
+# "Project licence in both images", "Upstream licences still beside it" and
+# "Read without a shell") and "Images carry the upstream licences". The files
+# are copied out of a created, never-started container, because the serve
+# image has no shell to cat them with.
+licences_match() { # licences_match <image>
+	local image=$1 id out
+	id=$($ENGINE create "$image") || return 1
+	created+=("$id")
+	out=$docdir/${image//[^a-zA-Z0-9]/_}
+	mkdir -p "$out"
+	$ENGINE cp "$id:/usr/share/doc/vulnfeed/." "$out" || return 1
+	cmp LICENSE "$out/LICENSE" || return 1
+	for up in go-cve-dictionary go-cpe-dictionary goval-dictionary windows-vuln-feed; do
+		cmp "third_party/$up/LICENSE" "$out/third_party/$up/LICENSE" || return 1
+	done
+}
+check "the serve image carries the project and upstream licences" \
+	licences_match localhost/vulnfeed:local
+check "the ingest image carries the project and upstream licences" \
+	licences_match localhost/vulnfeed-ingest:local
 check "the ingest image overrides a repository's fsmonitor and hooks settings" \
 	bash -c "out=\$($ENGINE run --rm --entrypoint sh localhost/vulnfeed-ingest:local -c '
 		cd /tmp && git init -q r && git -C r config core.fsmonitor \"touch /tmp/pwned\" &&
