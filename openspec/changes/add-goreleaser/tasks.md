@@ -9,7 +9,7 @@ Applies after `untrack-spikes-generate-licences` (`make licences`). Commit messa
 
 ## 2. Release build
 
-- [ ] 2.1 Pin goreleaser v2.20.3 in `tools/goreleaser/go.mod` (D1). Verify: `go list -m` prints v2.20.3; `goreleaser --version` runs.
+- [x] 2.1 Pin goreleaser v2.20.3 in `tools/goreleaser/go.mod` (D1). Verify: `go list -m` prints v2.20.3; `goreleaser --version` runs.
 - [ ] 2.2 `.goreleaser.yml` (D2), `make release-check`, `make release-snapshot`, `dist/` in `.gitignore` (D4). Verify: `make release-check` passes; `make release-snapshot` writes six archives (four `tar.gz`, two `zip`) and `checksums.txt`; `cd dist && shasum -a 256 -c checksums.txt` reports OK for each; an archive holds `vulnfeed`, `LICENSE`, `README.md` and `licences/`; the host's binary from `dist/` prints its version.
 
 ## 3. Documentation
