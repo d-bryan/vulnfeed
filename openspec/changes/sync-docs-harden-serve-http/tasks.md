@@ -34,7 +34,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
 - [x] 2.3 `02-REQUIREMENTS.md`: the FR-002, FR-006, FR-013 and NFR-005 additions and the "Concurrent serve load" clause (design D7). Verify:
   - each row keeps its column count;
   - `git diff` touches only those four rows and one bullet.
-- [ ] 2.4 `04-DOMAIN-MODEL.md`: the `CpeVendorProduct` and `serve` request rows (design D7). Verify that each row keeps its column count and `git diff` touches only those two rows.
+- [x] 2.4 `04-DOMAIN-MODEL.md`: the `CpeVendorProduct` and `serve` request rows (design D7). Verify that each row keeps its column count and `git diff` touches only those two rows.
 
 ## 3. `09` and `08` (design D8)
 
