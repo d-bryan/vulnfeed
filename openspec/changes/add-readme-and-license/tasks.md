@@ -4,7 +4,7 @@ Commit messages start with `add-readme-and-license:`. Before any compose run, ch
 
 ## 1. Licence file
 
-- [ ] 1.1 Add `LICENSE` at the repository root: the Apache License 2.0 text downloaded unmodified from `https://www.apache.org/licenses/LICENSE-2.0.txt` (design D1). Record the file's SHA-256 in the commit message. Verify: `cmp LICENSE <a fresh download>` reports no difference, and `git diff --stat` shows only the new file.
+- [x] 1.1 Add `LICENSE` at the repository root: the Apache License 2.0 text downloaded unmodified from `https://www.apache.org/licenses/LICENSE-2.0.txt` (design D1). Record the file's SHA-256 in the commit message. Verify: `cmp LICENSE <a fresh download>` reports no difference, and `git diff --stat` shows only the new file.
 
 ## 2. Licence in both images (spec `local-deployment`, "Images carry the project licence")
 
