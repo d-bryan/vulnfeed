@@ -47,7 +47,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
 
 ## 4. `CLAUDE.md` and `openspec/config.yaml` (design D9)
 
-- [ ] 4.1 Update the repo-map rows for `cmd/vulnfeed/`, `internal/api/…`, `internal/source/cpe/` and `Dockerfile, deploy/`, and the loopback design invariant. Verify:
+- [x] 4.1 Update the repo-map rows for `cmd/vulnfeed/`, `internal/api/…`, `internal/source/cpe/` and `Dockerfile, deploy/`, and the loopback design invariant. Verify:
   - the table keeps two columns per row;
   - every file named (`serve.go`, `host.go`, `api.go`, `lists.go`) exists in its place;
   - the other design-invariant bullets are unchanged in `git diff`;
