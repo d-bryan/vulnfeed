@@ -15,7 +15,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - `grep -n "passed to the upstreams' http-proxy key" docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - the YAML block's keys and values are unchanged in `git diff` (only comments differ);
   - the Amazon row keeps its column count.
-- [ ] 1.4 "Database setup": the intro sentence, the `http-proxy` row, the two new rows and the owner-decisions sentence (design D5). Verify:
+- [x] 1.4 "Database setup": the intro sentence, the `http-proxy` row, the two new rows and the owner-decisions sentence (design D5). Verify:
   - `grep -n 'with `http-proxy` from our config' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - the `http-proxy` row and both new rows have the table's four columns;
   - the hashed functions named (`fetchFileWithUA`, `fetchFile`, `FetchFromGHCR`, `collectCertLinks`, `fetch`) match the keys in `internal/source/{cve,cpe,oval}/httppaths_test.go`, and the eight git variables match `internal/ingest/upstream.go` `gitEnv` and `Dockerfile:41-48`;
