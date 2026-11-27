@@ -43,7 +43,9 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 			// Once, before preparation and before any item loads (design D7),
 			// together with each planned source's own upstream settings
 			// (add-cve-module design D2).
-			ingest.SetUpstreamSettings(cfg.Ingest.HTTPProxy)
+			if err := ingest.SetUpstreamSettings(cfg.Ingest.HTTPProxy); err != nil {
+				return err
+			}
 			for _, t := range targets {
 				t.src.ApplyUpstreamSettings()
 			}

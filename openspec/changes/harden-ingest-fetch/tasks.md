@@ -17,7 +17,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 2. Bounded default transport and the proxy (design D1, D2 b, D3, D10)
 
-- [ ] 2.1 **Install the bounded transport.** Spec: `ingest-runs` "A stalled fetch fails its item" and "The default HTTP transport is set by ingest only".
+- [x] 2.1 **Install the bounded transport.** Spec: `ingest-runs` "A stalled fetch fails its item" and "The default HTTP transport is set by ingest only".
   - **Test first,** in `internal/ingest` (`upstream_test.go`), with the idle and header timeouts lowered through unexported package variables. After `SetUpstreamSettings`:
     - `http.DefaultTransport` is an `*http.Transport`, and `Clone()` works on it;
     - a server that sends headers and part of a body, then stalls, makes the body read fail with a timeout ("Server stops sending mid-body");

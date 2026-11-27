@@ -9,7 +9,10 @@ import (
 // every key the upstream libraries read holds its listed value (design D7,
 // with the accepted log-json amendment; spike S4 key table).
 func TestSetUpstreamSettings(t *testing.T) {
-	SetUpstreamSettings("http://proxy.internal:3128")
+	withFetchTimeouts(t, idleTimeout, headerTimeout)
+	if err := SetUpstreamSettings("http://proxy.internal:3128"); err != nil {
+		t.Fatal(err)
+	}
 	got := UpstreamSettings()
 	want := map[string]any{
 		"batch-size":      25,

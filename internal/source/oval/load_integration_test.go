@@ -34,7 +34,9 @@ func loadDB(t *testing.T) (pg *dbtest.Postgres, sourceDSN string) {
 	if err := db.Prepare(context.Background(), pg.IngestDSN, dbtest.ServeRole); err != nil {
 		t.Fatal(err)
 	}
-	ingest.SetUpstreamSettings("")
+	if err := ingest.SetUpstreamSettings(""); err != nil {
+		t.Fatal(err)
+	}
 	NewSource(defaultOVAL).ApplyUpstreamSettings()
 	sourceDSN, err := db.SourceDSN(pg.IngestDSN, schema)
 	if err != nil {

@@ -35,8 +35,10 @@ func newRefusingProxy(t *testing.T) *refusingProxy {
 	}))
 	t.Cleanup(p.Close)
 	// goval's fetchers read http-proxy, which ingest sets.
-	ingest.SetUpstreamSettings(p.URL)
-	t.Cleanup(func() { ingest.SetUpstreamSettings("") })
+	if err := ingest.SetUpstreamSettings(p.URL); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ingest.SetUpstreamSettings("") })
 	return p
 }
 

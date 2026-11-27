@@ -1,7 +1,13 @@
 package ingest
 
 import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"net/url"
 	"runtime"
+	"time"
 
 	"github.com/spf13/viper"
 )
@@ -28,7 +34,17 @@ var upstreamKeys = []string{
 //   - log-json: true, so upstream progress bars go to io.Discard instead of
 //     standard error (accepted D7 amendment).
 //   - http-proxy: ingest.http_proxy; empty means Go's default transport.
-func SetUpstreamSettings(httpProxy string) {
+//
+// It also replaces http.DefaultTransport with the bounded fetch transport
+// (spec ingest-runs, "The default HTTP transport is set by ingest only";
+// harden-ingest-fetch design D1). A proxy URL that does not parse is an
+// error, which never repeats the value, and nothing is changed.
+func SetUpstreamSettings(httpProxy string) error {
+	tr, err := newFetchTransport(httpProxy)
+	if err != nil {
+		return err
+	}
+	http.DefaultTransport = tr
 	viper.Set("batch-size", 25)
 	viper.Set("threads", runtime.NumCPU())
 	viper.Set("wait", 0)
@@ -37,6 +53,7 @@ func SetUpstreamSettings(httpProxy string) {
 	viper.Set("no-details", false)
 	viper.Set("log-json", true)
 	viper.Set("http-proxy", httpProxy)
+	return nil
 }
 
 // UpstreamSettings returns the current value of every upstream key, nil for
@@ -48,4 +65,93 @@ func UpstreamSettings() map[string]any {
 		out[k] = viper.Get(k)
 	}
 	return out
+}
+
+// The fetch limits (spec ingest-runs, "A stalled fetch fails its item";
+// harden-ingest-fetch design D1, owner decision O2 a). They are design
+// choices, not settings.
+const (
+	// fetchIdleTimeout fails a connection that carries no data for this
+	// long, in either direction.
+	fetchIdleTimeout = 2 * time.Minute
+	// fetchHeaderTimeout fails a request whose response headers have not
+	// arrived this long after it was sent.
+	fetchHeaderTimeout = 60 * time.Second
+)
+
+var (
+	// idleTimeout and headerTimeout are the limits newFetchTransport
+	// applies: always the constants, except in tests, which lower them.
+	idleTimeout   = fetchIdleTimeout
+	headerTimeout = fetchHeaderTimeout
+
+	// goDefaultTransport is Go's own default transport, as it was before
+	// ingest replaced it. Every fetch transport is a clone of it.
+	goDefaultTransport = http.DefaultTransport
+)
+
+// newFetchTransport returns a clone of Go's default transport with the
+// fetch limits and the proxy (design D1). It stays an *http.Transport:
+// go-cve's GHCR proxy branch and the MSRC fetcher type-assert
+// http.DefaultTransport and clone it.
+//
+//   - Every Read and Write on a connection first moves its deadline to now
+//     plus the idle timeout. A write moves the read deadline too, so a
+//     pooled connection's idle read cannot fail a request just sent on it.
+//   - ResponseHeaderTimeout is the header limit.
+//   - Proxy is httpProxy when set, otherwise the environment's settings,
+//     Go's default.
+//
+// Everything else stays as Go sets it: the dial and TLS handshake
+// timeouts, the idle-connection timeout and HTTP/2.
+func newFetchTransport(httpProxy string) (*http.Transport, error) {
+	base, ok := goDefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, errors.New("the default HTTP transport Go provides is not an *http.Transport")
+	}
+	proxy := http.ProxyFromEnvironment
+	if httpProxy != "" {
+		u, err := url.Parse(httpProxy)
+		if err != nil {
+			// Never repeat the value: it may hold credentials.
+			return nil, errors.New("ingest.http_proxy is not a valid URL")
+		}
+		proxy = http.ProxyURL(u)
+	}
+	tr := base.Clone()
+	dial := tr.DialContext
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	idle := idleTimeout
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return &idleConn{Conn: c, idle: idle}, nil
+	}
+	tr.ResponseHeaderTimeout = headerTimeout
+	tr.Proxy = proxy
+	return tr, nil
+}
+
+// idleConn fails a Read or Write that waits longer than idle for data.
+type idleConn struct {
+	net.Conn
+	idle time.Duration
+}
+
+func (c *idleConn) Read(p []byte) (int, error) {
+	if err := c.SetDeadline(time.Now().Add(c.idle)); err != nil {
+		return 0, err
+	}
+	return c.Conn.Read(p)
+}
+
+func (c *idleConn) Write(p []byte) (int, error) {
+	if err := c.SetDeadline(time.Now().Add(c.idle)); err != nil {
+		return 0, err
+	}
+	return c.Conn.Write(p)
 }
