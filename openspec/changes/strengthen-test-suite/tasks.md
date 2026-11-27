@@ -130,7 +130,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 8. `make check`, CI and `CLAUDE.md` (CR-042 local part; design D8, D10, O1)
 
-- [ ] 8.1 Makefile:
+- [x] 8.1 Makefile:
   - add a `tidy` target (`go mod tidy -diff`);
   - add an `openspec` target. When `openspec` is on `PATH`, it runs `openspec validate --specs --strict --no-interactive`, then `openspec validate <name> --type change --strict --no-interactive` for each active change from `openspec list --json` whose `openspec status --change <name> --json` reports `isPlanningComplete`. Otherwise it prints `skip openspec validate: openspec CLI missing`;
   - set `check: lint test hooks-test spec tidy openspec`;

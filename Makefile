@@ -1,4 +1,8 @@
-# Local entry points; CI (.github/workflows/ci.yml) runs the same commands.
+# Local entry points. `make check` is the local gate: lint, unit tests, hook
+# tests, the committed spec, go mod tidy -diff, and OpenSpec validation of the
+# specs and the planning-complete changes. CI (.github/workflows/ci.yml) also
+# runs the integration tests, e2e, go mod verify and openspec validate --all
+# --strict, which a change paused mid-planning would fail.
 
 GOLANGCI_LINT := go tool -modfile=tools/go.mod golangci-lint
 
@@ -13,7 +17,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec check image e2e full-ingest hooks-test
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -37,8 +41,23 @@ spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hooks
 	.claude/hooks/test/run.sh
 
-## check: lint, test, hook tests, and fail if the committed spec is stale (TEST-005)
-check: lint test hooks-test spec
+tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
+	go mod tidy -diff
+
+# The openspec-validate hook's rule (strengthen-test-suite O1): the specs,
+# and each active change whose planning is complete; a change paused on an
+# owner decision is skipped. Needs jq.
+openspec: ## openspec: validate the specs and every planning-complete change (skipped without the CLI)
+	@if ! command -v openspec >/dev/null 2>&1; then echo 'skip openspec validate: openspec CLI missing'; exit 0; fi; \
+	openspec validate --specs --strict --no-interactive || exit 1; \
+	for c in $$(openspec list --json | jq -r '.changes[].name'); do \
+		planned=$$(openspec status --change "$$c" --json | jq -r '.isPlanningComplete // .isComplete // false'); \
+		if [ "$$planned" = true ]; then openspec validate "$$c" --type change --strict --no-interactive || exit 1; \
+		else echo "skip $$c: planning not complete"; fi; \
+	done
+
+## check: lint, test, hook tests, a stale committed spec (TEST-005), tidy, OpenSpec
+check: lint test hooks-test spec tidy openspec
 	git diff --exit-code api/
 
 image: ## image: build the serve and ingest images the compose file uses
