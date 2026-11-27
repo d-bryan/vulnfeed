@@ -306,14 +306,29 @@ const (
 func TestLoadDetectsShortInsert(t *testing.T) {
 	t.Run("vuls inserts 2 of 3", func(t *testing.T) {
 		_, sourceDSN := loadDB(t)
+		before, err := readDriver(t, sourceDSN).GetFetchMeta()
+		if err != nil {
+			t.Fatal(err)
+		}
 		step := reporting(3, fixtureStep(models.Vuls,
 			fx{title: "Go 1.3rc1", cpe: goFS}, fx{title: "Go 1.4", cpe: goFS2}))
-		err := load(t, sourceDSN, FeedVuls, step)
+		err = load(t, sourceDSN, FeedVuls, step)
 		if err == nil || !strings.Contains(err.Error(), "inserted 2 of 3 CPEs") {
 			t.Fatalf("error = %v, want %q", err, "inserted 2 of 3 CPEs")
 		}
 		if got := storedCPEs(t, sourceDSN, models.Vuls); len(got) != 2 {
 			t.Errorf("vuls CPEs = %v, want the 2 committed rows", got)
+		}
+		// Design D6: committed data moves the cache stamp even when the
+		// item fails, so serve's lists follow the stored CPEs. (A load that
+		// fails with errNotCommitted keeps the stamp: see
+		// TestLoadDetectsUncommittedInsert.)
+		after, err := readDriver(t, sourceDSN).GetFetchMeta()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !after.LastFetchedAt.After(before.LastFetchedAt) {
+			t.Errorf("LastFetchedAt = %v, want after %v for a short insert", after.LastFetchedAt, before.LastFetchedAt)
 		}
 	})
 	t.Run("jvn inserts 0 of 2", func(t *testing.T) {

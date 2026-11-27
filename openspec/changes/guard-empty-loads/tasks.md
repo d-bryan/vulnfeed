@@ -33,7 +33,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
     Update `TestLoadDetectsUncommittedInsert`: "over earlier rows" keeps `errNotCommitted`, and "over an empty table" now expects "inserted 0 of 1 CPEs".
   - **Code:** in `checkCommitted` (`load.go:108-126`), `old > 0` gives `errNotCommitted`. Otherwise, a typed `shortInsertError{inserted, fetched}` is returned when `total < fetched` for `nvd` and `vuls`, or `total == 0` for any feed.
   - **Verify:** the integration tests above pass.
-- [ ] 2.3 A short insert still stamps `LastFetchedAt` (D6; requirement "A short CPE insert is reported": the CPE operations answer from the stored CPEs).
+- [x] 2.3 A short insert still stamps `LastFetchedAt` (D6; requirement "A short CPE insert is reported": the CPE operations answer from the stored CPEs).
   - **Test first:** extend `TestLoadDetectsShortInsert`. After the `vuls` 2-of-3 failure, `fetch_meta.LastFetchedAt` has moved. After an `errNotCommitted` failure it has not (the existing assertion stays).
   - **Code:** in `loadWith` (`load.go:198-210`), on a `shortInsertError` (`errors.As`), set `meta.LastFetchedAt` and call `UpsertFetchMeta`, join any error to the check's, then return.
   - **Verify:** `go test -tags integration ./internal/source/cpe/...` passes.

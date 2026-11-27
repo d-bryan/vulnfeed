@@ -232,6 +232,15 @@ func loadWith(ctx context.Context, sourceDSN, feed string, step LoadStep) (err e
 		return fmt.Errorf("load cpe feed %s: %w", feed, err)
 	}
 	if err := checkCommitted(ctx, sourceDSN, fetchType, maxID, fetched); err != nil {
+		var short *shortInsertError
+		if errors.As(err, &short) {
+			// The insert committed, so the stored CPEs changed: move the
+			// stamp the list cache follows, as a success would (design D6).
+			meta.LastFetchedAt = time.Now()
+			if serr := drv.UpsertFetchMeta(meta); serr != nil {
+				err = errors.Join(err, fmt.Errorf("write cpe fetch metadata: %w", serr))
+			}
+		}
 		return fmt.Errorf("load cpe feed %s: %w", feed, err)
 	}
 
