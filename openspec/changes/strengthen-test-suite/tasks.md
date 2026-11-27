@@ -170,7 +170,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
   - `go run ./cmd/vulnfeed spec` leaves `api/` with no diff;
   - `openspec validate strengthen-test-suite --strict` passes;
   - `openspec validate --all --strict` is recorded. It may still fail only on other changes that have not been planned yet.
-- [ ] 9.2 Record in `design.md` any correction made during apply, and confirm that its "Doc updates" list matches what was built.
+- [x] 9.2 Record in `design.md` any correction made during apply, and confirm that its "Doc updates" list matches what was built.
 
 ## Workflow follow-up
 

@@ -253,6 +253,12 @@ Not applicable: tests and tooling only, nothing deployed. Revert by reverting th
   - Whether FR-013 (readiness), NFR-007 and NFR-008 (derived stale state) get TEST rows of their own is for the follow-up to propose. The proposal notes they have none.
 - **`openspec/config.yaml` context:** the linkname invariant names the signature test next to `newDB("postgres").Name() == "postgres"`.
 - The review's own doc list (`docs/reviews/…:737`, TEST-021) is covered by the first item.
+- Added at apply (9.2):
+  - **`06-ARCHITECTURE.md`:** a component row for `internal/linkcheck` (test helpers `Signatures` and `ModuleDir`; stdlib only, imports no upstream package and no module). Add it to the shared-package list at :44. Also mention dbtest's `Forwarder` where the test harness is described, if anywhere.
+  - **`07-DESIGN-PATTERNS.md`:** the modular-monolith row lists the shared packages (:7); `internal/linkcheck` joins them.
+  - **TEST-021:** each linking module's `TestLinknameSignatures` (`cve`, `cpe`, `oval`), with `TestMatchRowLinkname` now checking each match flag.
+  - **TEST-008 (cve):** `TestCpeListsOnFixtures` asserts the kept record, not the count.
+  - The bash guard's per-command, per-resource check (the 7.2 owner addition) is a `.claude/hooks` matter, recorded in `CLAUDE.md`; `docs/architecture/` names no hook rule, so it needs no doc change.
 
 ## Audit against master (2026-11-27)
 
@@ -285,6 +291,33 @@ The plan was written at `d215b2c`. Since then eight changes merged with their do
 | 9.1, 9.2 | Final checks. | as planned |
 
 **O1 note.** O1's evidence has changed: `openspec validate --all --strict` now exits **0** (16 of 16 items). The eight proposal-only changes have been archived, and the two left, `harden-e2e-checks` and `review-security-pass`, set `skip_specs: true`, so they validate with zero deltas. Option (B), which the owner chose, is still green and still differs from CI only on a half-planned change. Apply keeps (B) as decided; the change from (B) to (A) is one line in the Makefile if the owner prefers it now.
+
+## Apply notes
+
+- **Audit outcome:** no task was already done or obsolete. Four were adjusted without changing intent:
+  - 2.2 also replaced the `cve` and `cpe` `httppaths_test.go` module lookups;
+  - 3.2: `statusEndpoint` takes a logger;
+  - 5.2: cpe asserts `ErrUnavailable`;
+  - 7.2 includes `vulnfeed-test`.
+
+  O1's evidence changed (`--all --strict` now exits 0), and (B) was kept as decided; see the audit's O1 note.
+- **Owner answers:** one addition, approved 2026-11-27. A security review found that the bash guard's whole-command allowlist could be bypassed, and that `remove`, `volume remove` and `system reset` were missing. Folded into 7.2 (tasks.md records it):
+  - per-command and per-resource checks, with `segments`, `ours_name` and `ours_args` in `lib.sh`;
+  - compose `down` per command, requiring an exact project name or `-f deploy/compose.yaml`;
+  - `remove` wherever `rm` is, and `system reset` blocked.
+
+  Beyond the request, compose `stop`, `kill` and `rm` are held to the same rule as `down`, and resource-selecting flags (`-a`, `--all`, `--filter`, `--latest`, and the like) block. Both are stricter, not weaker.
+- **Deviations:**
+  - 2.3 also corrected the same wrong claim in `cpe/driver_test.go` and `oval/driver_test.go`, which the plan did not name.
+  - `linkcheck` always puts result lists in parentheses (`func(...) (error)`). It is only an internal rendering.
+  - 4.2's mutation was a code mutation, because the plan's fixture mutation cannot distinguish rows 9101 and 9102.
+  - 4.4 reports a wrong count with `Errorf` and still releases the build, so a failure does not deadlock the bubble.
+  - 5.4 configures oracle 8.9 through `VULNFEED_SOURCES_OVAL_ORACLE`, so both the run and `/v1/sources` see it.
+  - 6.2's fixture is a trimmed copy of the Leap build's first definition: the first description paragraph, 2 of 4 bugzillas, 3 of 10 references.
+  - 7.1 is 14 checks, including the real checkout's worktrees and branches being unchanged.
+  - 8.1's `openspec` target needs `jq`, as the hooks already do.
+- **No defect exposed:** every new test passed on unmutated code, so nothing was handed to another change.
+- **Not run:** `make e2e`. No task needed it.
 
 ## Open Questions
 
