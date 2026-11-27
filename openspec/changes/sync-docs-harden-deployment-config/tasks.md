@@ -8,7 +8,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
   - every name written (`TestThirdPartyLicences`, `TestCopiedFilesCarryNotice`, `/usr/share/doc/vulnfeed/third_party`) exists on `master` (`grep -rn` over `internal` and `Dockerfile`);
   - each row keeps its column count;
   - `git diff` touches only those two rows.
-- [ ] 1.2 The "Roles" additions: the clause at the end of the paragraph at line 290 and the new "Passwords and re-runs" paragraph (design D2). Verify:
+- [x] 1.2 The "Roles" additions: the clause at the end of the paragraph at line 290 and the new "Passwords and re-runs" paragraph (design D2). Verify:
   - the five `SET` names, `\getenv`, both variable names and the three test names match `deploy/sql/roles.sql` and `internal/db/roles_integration_test.go` (`grep -n`);
   - `git diff` shows only added text there, and the SQL block and line 278 are unchanged.
 - [ ] 1.3 The `sslmode` comment in the "Configuration" YAML block (design D3). Verify:
