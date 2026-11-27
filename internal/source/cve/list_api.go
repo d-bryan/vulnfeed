@@ -48,8 +48,9 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 		Path:        "/v1/cves/ids",
 		Summary:     "List CVE IDs",
 		Description: "Pages the IDs of every CVE that an enabled CVE feed has, or with cpe only " +
-			"those matching that CPE, in numeric order: by year, then by number. Follow " +
-			"nextCursor until it is absent to list them all.",
+			"those matching that CPE, in numeric order: by year, then by number. Only IDs of " +
+			"the form CVE-YYYY-NNNN... are listed. Follow nextCursor until it is absent to " +
+			"list them all.",
 		Tags:   []string{"cve"},
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, func(ctx context.Context, in *listCveIdsInput) (*listCveIdsOutput, error) {
@@ -107,7 +108,8 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 		Path:        "/v1/cves/advisories/{feed}",
 		Summary:     "List a feed's advisory-to-CVE mappings",
 		Description: "Pages the advisories of one advisory feed, ordered by advisory ID, each " +
-			"with the CVEs it covers. A feed disabled in configuration answers an empty page.",
+			"with the CVEs it covers. An advisory that names no CVE is left out. A feed disabled " +
+			"in configuration answers an empty page.",
 		Tags:   []string{"cve"},
 		Errors: []int{http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, func(ctx context.Context, in *listCveAdvisoriesInput) (*listCveAdvisoriesOutput, error) {

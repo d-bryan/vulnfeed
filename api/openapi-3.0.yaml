@@ -8,7 +8,7 @@ components:
           example: cisco-sa-asaftd-websrvs-dos-X8gNucD2
           type: string
         cveIds:
-          description: The CVEs the advisory covers, in numeric order.
+          description: The CVE IDs the advisory covers, each once, in numeric order. An advisory that names no CVE is not listed.
           items:
             type: string
           nullable: true
@@ -663,7 +663,7 @@ components:
       additionalProperties: true
       properties:
         kbIds:
-          description: Every KB that supersedes this one, directly or through others, in ascending order.
+          description: Every KB that supersedes this one, directly or through others, each once, in ascending numeric order. Never the KB itself.
           items:
             type: string
           nullable: true
@@ -1920,7 +1920,7 @@ paths:
         - cpe
   /v1/cves/advisories/{feed}:
     get:
-      description: Pages the advisories of one advisory feed, ordered by advisory ID, each with the CVEs it covers. A feed disabled in configuration answers an empty page.
+      description: Pages the advisories of one advisory feed, ordered by advisory ID, each with the CVEs it covers. An advisory that names no CVE is left out. A feed disabled in configuration answers an empty page.
       operationId: listCveAdvisories
       parameters:
         - description: "The advisory feed: euvd, fortinet, paloalto or cisco. Any other value is 404."
@@ -2082,7 +2082,7 @@ paths:
         - cve
   /v1/cves/ids:
     get:
-      description: "Pages the IDs of every CVE that an enabled CVE feed has, or with cpe only those matching that CPE, in numeric order: by year, then by number. Follow nextCursor until it is absent to list them all."
+      description: "Pages the IDs of every CVE that an enabled CVE feed has, or with cpe only those matching that CPE, in numeric order: by year, then by number. Only IDs of the form CVE-YYYY-NNNN... are listed. Follow nextCursor until it is absent to list them all."
       operationId: listCveIds
       parameters:
         - description: "Optional: list only the CVEs matching this CPE. A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version."

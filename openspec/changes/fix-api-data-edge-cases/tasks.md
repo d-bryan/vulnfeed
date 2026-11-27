@@ -139,7 +139,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 9. OpenAPI output (design D7)
 
-- [ ] 9.1 Update the operation descriptions:
+- [x] 9.1 Update the operation descriptions:
   - `listCveIds` (`cve/list_api.go:50`): only CVE-form IDs are listed.
   - `listCveAdvisories` (`cve/list_api.go:109`): advisories without a CVE are left out.
 
