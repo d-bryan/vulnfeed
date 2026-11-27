@@ -146,7 +146,7 @@ func TestServeListSourcesReadRefused(t *testing.T) {
 	}
 	defer closeDB()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1/v1/sources", nil))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("GET /v1/sources = %d %s, want 503", rec.Code, rec.Body)
 	}
