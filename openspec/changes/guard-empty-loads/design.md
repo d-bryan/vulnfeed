@@ -225,3 +225,30 @@ Doc updates this change implies, for `sync-docs-guard-empty-loads`:
 - **`06`, "Consistency":** the same three points, and that a failed check after a commit still moves `fetch_meta.LastFetchedAt`. The MSRC sentence gains "an empty file fails the load and rolls back".
 - **`09-VALIDATION-PLAN.md` TEST-011:** the new CVE, CPE, OVAL and MSRC cases with their test names, once run.
 - **`add-cve-module` design line 90:** an archived change, so it is not edited. `02` and `06` carry the correction.
+
+## Apply notes
+
+Choices and deviations made while applying. No spec behaviour was narrowed, dropped or deferred.
+
+- **Line references.** The `file:line` references in this design were stale after master moved; code was located by symbol.
+- **Names chosen.**
+  - `cpe`: `errNoCPEs` ("no CPEs fetched"), `shortInsertError{inserted, fetched}` with the text "only part of the fetched CPEs were stored: inserted X of Y CPEs", and `exactCount` (the fetch types `nvd` and `vuls`) in `load.go`.
+  - `cve`: `nonEmpty`, the per-feed insert functions `vulncheckInsert`, `euvdInsert`, `ciscoInsert`, `paloaltoInsert` and `fortinetInsert` (the factoring task 3.2 asked for), `feedCounts` (a map of the interface method expressions `cvedb.DB.CountNvd` and the others), `checkNotEmpty` and `errEmptyAfterLoad`.
+  - `oval`: `packagesFor`, plus a small `releaseRoots` helper that `definitionsFor` now shares with it, and `ubuntuTally{count, examples}` (`ubuntuMaxExamples` is 3).
+  - `msrc`: `errNoRecords`.
+- **D5/D6, which errors stamp.** `loadWith` stamps `LastFetchedAt` only when the count is zero (`errors.Is(err, errEmptyAfterLoad)`), not when the count query itself fails: a failed read says nothing about the stored rows.
+- **D3, the CPE stamp.** The same rule applies to `shortInsertError` only (`errors.As`); `errNotCommitted` and the empty fetch do not stamp.
+- **D4, `nonEmpty` on failure.** On an empty sequence or a first-pair error it calls `stop` itself and returns a no-op `stop`, so callers may `defer stop()` only after the error check, as the five insert functions do.
+- **D8, the warning.** `Examples` is the examples joined with " | " as one string, so the JSON logger shows it as text; `File` is `fileName(url)`, as the neighbouring "Fetched" line uses. An example is the whole criterion comment, not the bare phrase.
+- **Tests added beyond the tasks.**
+  - `TestLoadKeepsDefinitionsWithoutPackages` (Debian 12, five definitions stored) for the scenario "Some definitions without packages", which no existing test asserted.
+  - `TestUbuntuTallyCapsExamples` (count 5, three distinct examples).
+  - The `TestFetchStepEmptyFails` cases for entries without CPE strings, and for a feed holding only deprecated CPEs (not empty).
+  - `TestLoadEmptyFetchKeepsRows` (`cve`) also covers `vulncheck` and `euvd`.
+- **Tests changed.**
+  - `TestLoadDetectsUncommittedInsert`: "over an empty table" expects "inserted 0 of 1 CPEs", and "reloads pass" lost its empty reload (it asserts the stored CPEs instead), as D3 and task 2.1 said.
+  - `TestLoadFailureKeepsRows` (`cve`) also asserts `LastFetchedAt` is unchanged.
+- **D9.** `TestLoadIteratorErrorKeepsRows` passed on today's code, as planned. The four line numbers in the new comment in `load.go` (`db/rdb.go:916`, `:1428`, `:1523`, `:1185`) were checked against v0.16.2.
+- **`CLAUDE.md`.** Tasks 2.4 and 5.2 edited the `cpe` and `cve` invariant paragraphs and the bump checklist. The repo map rows were not changed.
+- **Process.** `EnterWorktree` refused to switch (the session started at the repo root), so the work ran in the worktree by absolute path.
+- **Not run.** `make e2e` (no task required it).
