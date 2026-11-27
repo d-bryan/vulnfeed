@@ -167,19 +167,23 @@ Compose SHALL set the Go runtime's soft memory limit, `GOMEMLIMIT`, in the `vuln
 - **THEN** the `vulnfeed` container's environment holds `GOMEMLIMIT=2GiB`
 
 ### Requirement: Images carry the upstream licences
-The `serve` and `ingest` images SHALL each carry the licence texts of the four embedded upstreams, go-cve-dictionary, go-cpe-dictionary and goval-dictionary (Apache-2.0) and windows-vuln-feed (MIT), copied unchanged at their pinned versions, with the repository's `third_party/` notes, under `/usr/share/doc/vulnfeed/third_party/`. This is new behaviour. (CON-004; review CR-045)
+The `serve` and `ingest` images SHALL each carry, under `/usr/share/doc/vulnfeed/third_party/`, the licence files of every module linked into the `vulnfeed` binary except the project's own, generated at image build time from the module graph `go.mod` pins, one directory per module path. Nothing under that directory SHALL come from a file committed to the repository. This is new behaviour. (CON-004; review CR-045)
 
 #### Scenario: Licence texts in both images
 - **WHEN** the files of either image are listed
-- **THEN** `/usr/share/doc/vulnfeed/third_party/` holds `go-cve-dictionary/LICENSE`, `go-cpe-dictionary/LICENSE`, `goval-dictionary/LICENSE` and `windows-vuln-feed/LICENSE`
-- **AND** each matches the upstream file at the version `go.mod` pins
+- **THEN** `/usr/share/doc/vulnfeed/third_party/` holds a licence file for each of `github.com/vulsio/go-cve-dictionary`, `github.com/vulsio/go-cpe-dictionary`, `github.com/vulsio/goval-dictionary` and `github.com/vulsio/windows-vuln-feed`
+- **AND** each matches the licence file of that module at the version `go.mod` pins
+
+#### Scenario: Every linked module is covered
+- **WHEN** the module list of the binary in either image is compared with the directories under `/usr/share/doc/vulnfeed/third_party/`
+- **THEN** every linked module other than `github.com/d-bryan/vulnfeed` has a licence file there
 
 #### Scenario: Serve image stays minimal
 - **WHEN** the `serve` image is inspected
 - **THEN** it still contains no `git` and no shell
 
 ### Requirement: Images carry the project licence
-The `serve` and `ingest` images SHALL each carry the repository's own `LICENSE`, unchanged, at `/usr/share/doc/vulnfeed/LICENSE`, beside the upstream licences under `/usr/share/doc/vulnfeed/third_party/`. This is new behaviour. (CON-004)
+The `serve` and `ingest` images SHALL each carry the repository's own `LICENSE`, unchanged, at `/usr/share/doc/vulnfeed/LICENSE`, beside the generated licences under `/usr/share/doc/vulnfeed/third_party/`. This is new behaviour. (CON-004)
 
 #### Scenario: Project licence in both images
 - **WHEN** the file `/usr/share/doc/vulnfeed/LICENSE` is read from a container created from either image
@@ -187,7 +191,7 @@ The `serve` and `ingest` images SHALL each carry the repository's own `LICENSE`,
 
 #### Scenario: Upstream licences still beside it
 - **WHEN** the files under `/usr/share/doc/vulnfeed/third_party/` are read from a container created from either image
-- **THEN** each upstream `LICENSE` is byte-for-byte equal to the repository's copy in `third_party/`
+- **THEN** the four upstream modules' licence files are there, each equal to the module's file at the pinned version in the Go module cache
 
 #### Scenario: Read without a shell
 - **WHEN** the check reads the licence files from the `serve` image
