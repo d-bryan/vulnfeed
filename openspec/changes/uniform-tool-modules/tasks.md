@@ -12,7 +12,7 @@ No spec delta (`skip_specs: true`). Commit messages start with `uniform-tool-mod
 
 ## 3. Final checks
 
-- [ ] 3.1 Lint, `go test ./...`, `make check`, `openspec validate --all --strict`; the LSP plugin starts gopls from `tools/gopls/go.mod` as before (`go tool -modfile=tools/gopls/go.mod gopls version`).
+- [x] 3.1 Lint, `go test ./...`, `make check`, `openspec validate --all --strict`; the LSP plugin starts gopls from `tools/gopls/go.mod` as before (`go tool -modfile=tools/gopls/go.mod gopls version`).
 
 ## Workflow follow-up
 
