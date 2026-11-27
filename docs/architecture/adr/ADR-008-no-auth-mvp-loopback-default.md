@@ -35,6 +35,7 @@ The environment variable names: `VULNFEED_SERVER_LISTEN` for `server.listen` (`a
 - Positive: safe default; little work now; the user can expose the API deliberately, for example to a LAN or a reverse proxy, without a code change.
 - Negative: anyone sharing the machine can query it.
 - New risks: users changing the bind address without realising there is no auth. The docs warn about this. Recommended default, for `add-service-foundation` to confirm: `serve` logs a warning at startup when the listen address is not a loopback address.
+- *Implementation note 2026-11-27 (`harden-serve-http` D3, O1 c):* `serve` also checks the `Host` header of every request, on every listen address, and answers 421 to a name that is not `localhost`, an IP literal or listed in `server.allowed_hosts`. It is a mitigation for DNS rebinding against the loopback default, and it covers compose's in-container `0.0.0.0` listener, where the loopback safety comes from the host publish address alone. No bind default and no decision above changes, and the one route registration function for auth is untouched.
 
 ## Validation and reversal trigger
 
