@@ -87,6 +87,9 @@ make hooks-test                         # table tests for the Claude Code hooks 
 make test-integration                   # adds the PostgreSQL tests (testcontainers; finds the Podman socket itself)
 make e2e                                # compose up, TEST-018 checks, down -v (project vulnfeed-e2e)
 make full-ingest                        # full real ingest cve then cpe (SOURCES=...), down -v (project vulnfeed-test; reaches the network)
+make up                                 # owner's stack (project vulnfeed-local): clean-image + image, then compose up -d --wait; loads no data. Force-removes the vulnfeed images and any container using them, so check nothing of the owner's runs first
+make sync                               # full sync into the running vulnfeed-local stack: compose run --rm ingest $(SYNC) (default all); exit 3 warns and passes, 1/2 fail (add-make-up-sync O1)
+make down / make clean-all              # stop vulnfeed-local (volume kept) / also delete vulnfeed-local_pgdata and bin/: never run clean-all on the owner's data without asking
 go tool -modfile=tools/golangci-lint/go.mod golangci-lint run   # lint with the pinned version
 go tool -modfile=tools/golangci-lint/go.mod golangci-lint fmt <file>   # gofumpt + goimports, not gofmt; the go-fmt hook runs it on .go edits
 go tool -modfile=tools/gopls/go.mod gopls version   # the pinned gopls the LSP tool runs

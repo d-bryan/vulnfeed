@@ -72,7 +72,7 @@ You need Podman or Docker with Compose, and network access for the downloads. Th
    podman compose -f deploy/compose.yaml down
    ```
 
-`ingest all` loads everything. A full CVE ingest downloads about 3 GB and takes about 20 minutes; [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary against your own PostgreSQL.
+With `deploy/.env` in place, `make up` does steps 2 and 3's start (images, PostgreSQL, the API) and `make sync` loads every enabled source from its feeds (`ingest all`); `make down` stops the stack. `ingest all` loads everything. A full CVE ingest downloads about 3 GB and takes about 20 minutes; [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary against your own PostgreSQL.
 
 ## API
 

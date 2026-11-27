@@ -174,6 +174,35 @@ type `docker compose`.
    podman compose -f deploy/compose.yaml down
    ```
 
+### With make
+
+The `Makefile` wraps the steps above for the same `vulnfeed-local` project. It still needs `deploy/.env` (step 1).
+
+```sh
+make up      # build both images, start PostgreSQL and the API, wait until PostgreSQL is healthy
+make sync    # full synchronization from the feeds: compose run --rm ingest all
+make down    # stop; the data volume is kept
+```
+
+- `make up` loads no data. On a running stack it removes and rebuilds the
+  images, which recreates the API container; the data volume is kept.
+- `make sync` loads every source, feed and release the settings file and
+  `deploy/.env` enable, from their upstream feeds. The first full sync takes
+  about 35 minutes on an 8-vCPU Podman machine and downloads more than 3 GB
+  (step 4 has the figures per source). `SYNC` narrows it: `make sync
+  SYNC=msrc`, or `make sync SYNC="oval --family alpine"`.
+- When some items fail (`ingest` exit 3), `make sync` prints a warning and
+  still succeeds: those items keep their previous data and show as
+  `unavailable` in `GET /v1/sources` (or run `examples/check-sources.sh`).
+  Any other failure fails `make sync`; make prints the `ingest` exit code as
+  `Error N` (the table in step 4).
+- `make clean-all` also deletes the data volume, with every loaded source
+  and the roles, and `bin/`. That is also the way out when the volume's
+  roles were created with passwords that are no longer in `deploy/.env`
+  (`make sync` then fails with "password authentication failed"); putting
+  the old passwords back keeps the data instead.
+- `ENGINE=docker` uses Docker for every target.
+
 ### Where the API is published
 
 The API is published on `127.0.0.1:8080` only. `VULNFEED_PUBLISH_ADDR` and
