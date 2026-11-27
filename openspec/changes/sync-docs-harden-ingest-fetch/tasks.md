@@ -66,7 +66,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 6. Final checks
 
-- [ ] 6.1 Each verified by the command exiting 0:
+- [x] 6.1 Each verified by the command exiting 0:
   - `make check`;
   - `openspec validate sync-docs-harden-ingest-fetch --strict`.
 
