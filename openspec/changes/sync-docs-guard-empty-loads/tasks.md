@@ -8,7 +8,7 @@ Every task is one commit, and each message starts with `sync-docs-guard-empty-lo
   - every test and symbol named exists on `master` (`grep -rn 'func TestPackagesFor(' internal`, and the same for each test name written);
   - each row keeps its column count: compare the row's unescaped `|` count with `git show master:docs/architecture/06-ARCHITECTURE.md` through a small Python script that reads stdin;
   - `git diff` touches only those four rows.
-- [ ] 1.2 In "Database setup", rewrite the `cpe` commit-check sentences (design D2). Verify:
+- [x] 1.2 In "Database setup", rewrite the `cpe` commit-check sentences (design D2). Verify:
   - `grep -n 'although the fetch returned CPEs' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - `TestLoadDetectsShortInsert`, `TestFetchStepEmptyFails` and `TestLoadEmptyFetchKeepsRows` exist in `internal/source/cpe`;
   - the two error texts quoted ("no CPEs fetched", "inserted X of Y CPEs") match `errNoCPEs` and `shortInsertError`.
