@@ -20,7 +20,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 - [ ] 1.5 "Local deployment": the two service rows, the "Container settings" paragraph, the "Licences" bullet under "Images" and the e2e paragraph's fourth run (design D5). Verify:
   - `GOMEMLIMIT`, `VULNFEED_SERVE_GOMEMLIMIT`, `read_only`, `security_opt` and `cap_drop` match `deploy/compose.yaml`, and the two `COPY` lines match `Dockerfile:30,57` (`grep -n`);
   - each service row keeps its column count;
-  - `grep -n '38 checks in all (37 when' docs/architecture/06-ARCHITECTURE.md` still matches, and no other count is changed;
+  - `grep -n '39 checks in all (38 when' docs/architecture/06-ARCHITECTURE.md` matches (the correction, D10, is committed first), and no other count is changed;
   - `git diff` touches only the two rows, one new paragraph, one new bullet and the e2e sentence.
 - [ ] 1.6 "Security": the three new bullets and the "Licences are bundled." sentence (design D6). Verify:
   - `git diff` shows only added text in that list;
@@ -43,7 +43,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 - [ ] 3.2 `09-VALIDATION-PLAN.md`: the header sentence, and the TEST-004, TEST-017, TEST-018 and TEST-019 additions. Verify:
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - each changed row keeps its column count;
-  - TEST-017's "38 checks in all" and "37 when the host has no non-loopback address" are unchanged, and TEST-019 still ends with a status that begins with the earlier text;
+  - TEST-017's "39 checks, 38 when the host has no non-loopback address" (D10) is unchanged by this task, and TEST-019 still ends with a status that begins with the earlier text;
   - the other TEST rows are unchanged in `git diff`.
 
 ## 4. `CLAUDE.md` and `openspec/config.yaml` (design D9)
