@@ -9,7 +9,7 @@ No spec delta (`skip_specs: true`). Commit messages start with `add-staging-bran
 
 ## 2. CI workflow
 
-- [ ] 2.1 Triggers, `concurrency`, the `secret-scan` and `breaking-change` jobs and the OpenSpec 2.2.0 pin in `.github/workflows/ci.yml` (D1 to D4). Verify: the YAML parses, every `uses:` keeps its SHA pin (the `pin-check` hook passes), and each new job's command runs locally as written (`make secret-scan`; `make api-breaking BASE=master`).
+- [x] 2.1 Triggers, `concurrency`, the `secret-scan` and `breaking-change` jobs and the OpenSpec 2.2.0 pin in `.github/workflows/ci.yml` (D1 to D4). Verify: the YAML parses, every `uses:` keeps its SHA pin (the `pin-check` hook passes), and each new job's command runs locally as written (`make secret-scan`; `make api-breaking BASE=master`).
 
 ## 3. Pre-commit rules
 

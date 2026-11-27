@@ -1,13 +1,25 @@
-# CI on master (CON-006). Actions are pinned by commit SHA, with the release
-# in a comment; versions were checked on 2026-11-24 (add-service-foundation
-# design, version table).
+# CI for the staging flow (add-staging-branch-flow D1; CON-006): features
+# reach staging by pull request, and staging reaches the protected master by
+# pull request. Every job runs on pull requests into staging and on pushes to
+# staging and master. A staging -> master pull request's head is staging's
+# tip, whose push run already reported every check, so it needs no second
+# run. Actions are pinned by commit SHA, with the release in a comment;
+# versions were checked on 2026-11-24 (add-service-foundation design, version
+# table) and again on 2026-11-27 (all still the latest release).
 name: ci
 
 on:
   push:
-    branches: [master]
+    branches: [staging, master]
   pull_request:
-    branches: [master]
+    branches: [staging]
+  # A manual re-run. It does not satisfy a ruleset's required checks.
+  workflow_dispatch:
+
+# A newer push or pull request update cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -89,6 +101,45 @@ jobs:
       - name: Fail if api/ differs from the committed spec
         run: git diff --exit-code api/
 
+  breaking-change:
+    # TEST-006 (add-staging-branch-flow D3): a breaking change to the 3.0.3
+    # contract needs a major info.version increase. The base is a pull
+    # request's target branch, or master for a push to staging (what a
+    # promotion would change). A push to master skips the job, which counts
+    # as success.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch, so the base branch is there to compare with.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: oasdiff breaking --fail-on MISSING-VERSION-BUMP (pinned in tools/oasdiff/go.mod)
+        env:
+          BASE_BRANCH: ${{ github.event_name == 'pull_request' && github.base_ref || 'master' }}
+        run: make api-breaking BASE="origin/$BASE_BRANCH"
+
+  secret-scan:
+    # add-secret-scan D3, D5: gitleaks over every commit of every ref.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history; with the default depth the scan sees one commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: gitleaks (pinned in tools/gitleaks/go.mod)
+        run: make secret-scan
+
   openspec:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -98,6 +149,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          # @fission-ai/openspec 2.1.1 needs Node >= 22.20.0.
+          # @fission-ai/openspec 2.2.0 needs Node >= 22.20.0.
           node-version: 24
-      - run: npx --yes @fission-ai/openspec@2.1.1 validate --all --strict
+      # The version planning and make check use (add-staging-branch-flow D4).
+      - run: npx --yes @fission-ai/openspec@2.2.0 validate --all --strict
