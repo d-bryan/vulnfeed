@@ -11,7 +11,7 @@ Every task is one commit, and each message starts with `sync-docs-bound-serve-da
   - `git diff` touches only those lists;
   - the MSRC and OVAL 42P01 lines are unchanged.
 - [x] 1.3 Add the `connect_timeout` comment to the `database:` block (design D3). Verify that the YAML block still parses: `python3 -I -c` with `yaml.safe_load` on the extracted block, or by eye if PyYAML is absent.
-- [ ] 1.4 In "Database setup", append the two `ALTER ROLE` statements and their sentence to the roles recipe, and rewrite the store paragraph's bound sentence (design D4). Verify:
+- [x] 1.4 In "Database setup", append the two `ALTER ROLE` statements and their sentence to the roles recipe, and rewrite the store paragraph's bound sentence (design D4). Verify:
   - `grep -n 'no connection limit' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - the two statements match `deploy/sql/roles.sql:34-35` character for character.
 - [ ] 1.5 "Local deployment": add the role-limits sentence and update the e2e date and commit. In the closing section, add the Security and Observability lines (design D5). Verify that the e2e line names `5be0e54` and 2026-11-27, and that the check count is unchanged.
