@@ -178,6 +178,21 @@ The `serve` and `ingest` images SHALL each carry the licence texts of the four e
 - **WHEN** the `serve` image is inspected
 - **THEN** it still contains no `git` and no shell
 
+### Requirement: Images carry the project licence
+The `serve` and `ingest` images SHALL each carry the repository's own `LICENSE`, unchanged, at `/usr/share/doc/vulnfeed/LICENSE`, beside the upstream licences under `/usr/share/doc/vulnfeed/third_party/`. This is new behaviour. (CON-004)
+
+#### Scenario: Project licence in both images
+- **WHEN** the file `/usr/share/doc/vulnfeed/LICENSE` is read from a container created from either image
+- **THEN** it is byte-for-byte equal to the repository's root `LICENSE`
+
+#### Scenario: Upstream licences still beside it
+- **WHEN** the files under `/usr/share/doc/vulnfeed/third_party/` are read from a container created from either image
+- **THEN** each upstream `LICENSE` is byte-for-byte equal to the repository's copy in `third_party/`
+
+#### Scenario: Read without a shell
+- **WHEN** the check reads the licence files from the `serve` image
+- **THEN** it copies them out of a created, never-started container, so the image still needs no shell
+
 ### Requirement: Role passwords stay off the command line
 The role script SHALL read the ingest and serve role passwords from the environment variables `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` of the process that runs it. Neither the compose first-run hook nor the documented command for an existing PostgreSQL SHALL pass a password as a command-line argument. This is new behaviour. (NFR-005; review CR-040)
 
