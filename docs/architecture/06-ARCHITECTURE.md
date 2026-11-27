@@ -393,6 +393,7 @@ The first-run script also gives the serve role its connection limit and statemen
 **Settings file** (Q-009, answered by the owner; `add-cpe-module` D13). Compose mounts one YAML file read-only at `/etc/vulnfeed/config.yaml` in `vulnfeed` and `ingest`, and passes it to both with `--config`, so both read the same settings, `sources.*` included:
 - **Which file:** `${VULNFEED_CONFIG_FILE:-./config.yaml}`, relative to `deploy/`. The committed `deploy/config.yaml` lists the `sources.*` switches with their defaults, all commented out, so by default it changes nothing.
 - **Precedence:** environment variables still win. Compose sets the connection strings and `server.listen` from `deploy/.env`, so the file never needs a password and cannot move `serve` off `0.0.0.0:8080` inside the container (ADR-008 is unaffected).
+- **Host check:** the container's `0.0.0.0` listener is checked too (trust boundary 2). Reaching the published port by IP address, as the default does, needs nothing. A DNS name, such as `vulnfeed.lan`, goes into `server.allowed_hosts` in the settings file; compose names no `VULNFEED_SERVER_ALLOWED_HOSTS`, so that variable does not reach the container (Q-009). An unlisted name gets 421 (`harden-serve-http` O1 c).
 - **Credentials:** none in the file, since both containers read it.
 - **Reloading:** `serve` reads the file at start, so a change needs `compose up -d --force-recreate vulnfeed`; `ingest` reads it on every run.
 
@@ -403,13 +404,13 @@ The first-run script also gives the serve role its connection limit and statemen
   - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_ATTR_NOSYSTEM`, so git ignores system and global configuration;
   - `GIT_CONFIG_COUNT`/`KEY`/`VALUE`, which force `core.fsmonitor=false` and `core.hooksPath=/dev/null` over the unpacked repository's own config (see "Security").
 
-`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 38 checks in all, which passed on 2026-11-26 at `1fc6c36` and again on 2026-11-27 at `5be0e54`, with the serve role's limits in place:
+`make image` builds both. `deploy/e2e.sh` (compose project `vulnfeed-e2e`) checks the deployment end to end, 39 checks in all (38 when the host has no non-loopback address, which skips the address check), which passed on 2026-11-26 at `1fc6c36` and again on 2026-11-27 at `5be0e54`, with the serve role's limits in place, and a third time at `9b53fb0` with the Host check, which reported 38 checks:
 - the image checks above, and loopback publishing;
 - ingesting the Palo Alto feed from GHCR and reading it back through `getCve` and `getCvesBatch`;
 - ingesting the CPE `vuls` feed (one JSON file from GitHub) and reading it back through `listCpeVendorProducts`, `listCpes` and `searchCpes` (`add-cpe-module` D14);
 - ingesting `msrc` from live GitHub data. `/v1/sources` then shows `msrc` `ok` with a 40-character commit. `getMsrcVulnerability` and `getKbSupersedence` answer 200 for IDs taken from the loaded rows, and 404 for well-formed unknown IDs (`add-msrc-module` D14);
 - ingesting OVAL `alpine/3.24` (two YAML files from secdb) and reading it back: `listOvalByPackage` answers a page of definitions and `listOvalByCve` definitions for a package and a CVE taken from the loaded rows, `listOvalAdvisories` an empty page (Alpine names no advisories), and `debian/11` is 404 because it is not configured. With a settings file listing alpine `3.99`, which secdb does not publish, `ingest oval --family alpine --release 3.99` exits 1 and `/v1/sources` shows it `unavailable` (TEST-011 against a real missing URL; `add-oval-module` D12);
-- the settings file: with its own file, `/v1/sources` shows `serve` honours it, `ingest cve --feed cisco` exiting 2 shows `ingest` does, and `/healthz` on the published port shows the environment's listen address wins.
+- the settings file: with its own file, `/v1/sources` shows `serve` honours it, `ingest cve --feed cisco` exiting 2 shows `ingest` does, and `/healthz` on the published port shows the environment's listen address wins. A request to the published port with `Host: attacker.example` is 421, which shows the Host check runs under the container's `0.0.0.0` listener (`harden-serve-http` O1 c).
 
 ## Consistency, recovery, security and observability
 

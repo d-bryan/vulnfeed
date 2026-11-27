@@ -20,7 +20,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
   - `allowed_hosts` and `VULNFEED_SERVER_ALLOWED_HOSTS` match `internal/config/config.go` and `deploy/config.yaml`;
   - 4 matches `db.PoolConns` (`grep -rn 'PoolConns' internal/db`) and the 44 ceiling is unchanged;
   - `git diff` shows only added text in those places.
-- [ ] 1.5 "Local deployment": the Host check bullet under "Settings file", and the e2e paragraph (design D5). Verify:
+- [x] 1.5 "Local deployment": the Host check bullet under "Settings file", and the e2e paragraph (design D5). Verify:
   - `grep -c '^\s*check ' deploy/e2e.sh` prints 39 and the address check is the one under `if [ -n "$addr" ]`;
   - `grep -n '38 checks in all' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - `git diff` touches only the new bullet, the count sentence, the commit clause and the settings-file bullet of the e2e list.
