@@ -9,7 +9,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 1. Baseline
 
-- [ ] 1.1 Record the baseline on branch `harden-serve-http` (off `master`, already carrying the planning commits). Verify that `make check` and `make test-integration` pass, and note both in the commit message.
+- [x] 1.1 Record the baseline on branch `harden-serve-http` (off `master`, already carrying the planning commits). Verify that `make check` and `make test-integration` pass, and note both in the commit message.
 
 ## 2. Server limits (spec service-cli, "Serve limits idle and slow connections"; design D1, O3)
 
