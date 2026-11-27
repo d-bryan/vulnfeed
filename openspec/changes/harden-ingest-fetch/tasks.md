@@ -86,7 +86,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 4. Archive names (design D4)
 
-- [ ] 4.1 **Refuse non-local archive names.** Spec: `ingest-runs` "Archive entries stay inside their directory", scenario "Traversal entry in a GHCR layer".
+- [x] 4.1 **Refuse non-local archive names.** Spec: `ingest-runs` "Archive entries stay inside their directory", scenario "Traversal entry in a GHCR layer".
   - **Test first:** `cmd/vulnfeed` `TestDefaultGODEBUG` runs `go list -f '{{.DefaultGODEBUG}}' .` and expects `tarinsecurepath=0` and `zipinsecurepath=0` in it. This fails on `master`, where the output is empty.
   - **Code:** two `//go:debug` lines above `package main` in `cmd/vulnfeed/main.go`, with a comment naming CR-038 and D4.
   - **Verify:**

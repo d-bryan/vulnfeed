@@ -1,3 +1,12 @@
+// Archive entries whose names are absolute or leave the archive's
+// directory are refused (CR-038; harden-ingest-fetch design D4): with these
+// settings, archive/tar's Reader.Next and archive/zip's NewReader return
+// ErrInsecurePath for them, and upstream's GHCR untar loops fail the item
+// before the entry is written. Only ingest reads archives.
+
+//go:debug tarinsecurepath=0
+//go:debug zipinsecurepath=0
+
 // Command vulnfeed is the single binary of the vulnerability feed service:
 // serve the API, ingest upstream data, and write the OpenAPI contract.
 package main
