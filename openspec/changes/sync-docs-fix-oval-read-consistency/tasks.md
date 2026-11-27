@@ -43,7 +43,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
 
 ## 5. `CLAUDE.md` and `openspec/config.yaml` (design D10, D11)
 
-- [ ] 5.1 `CLAUDE.md`: the `internal/source/oval/` repo-map row, the `oval` invariants and the reliances and bump checklist. Verify:
+- [x] 5.1 `CLAUDE.md`: the `internal/source/oval/` repo-map row, the `oval` invariants and the reliances and bump checklist. Verify:
   - the row keeps two columns (stdin script against `git show master:CLAUDE.md`);
   - `grep -n 'in two places' CLAUDE.md` finds nothing for `oval`, and `TestHTTPPathsMatchUpstream` is still in the checklist;
   - every test named exists;
