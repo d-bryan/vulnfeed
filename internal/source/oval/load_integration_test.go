@@ -6,14 +6,18 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	ovaldb "github.com/vulsio/goval-dictionary/db"
+	"github.com/vulsio/goval-dictionary/models"
+	gormschema "gorm.io/gorm/schema"
 
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
@@ -295,5 +299,92 @@ func TestLoadKeepsDefinitionsWithoutPackages(t *testing.T) {
 	mustLoadItem(t, dsn, "debian", "12", filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)))
 	if got := len(stored(t, dsn)["debian/12"]); got != 5 {
 		t.Errorf("debian/12 stored %d definitions, want 5", got)
+	}
+}
+
+// relation is one parent-child link of goval's models: child rows point at
+// their parent's row ID through fk.
+type relation struct {
+	child  any
+	fk     string
+	parent any
+}
+
+// relations are every parent-child link in goval's models at v0.15.3
+// (models/models.go), as design D6 lists them.
+var relations = []relation{
+	{&models.Definition{}, "RootID", &models.Root{}},
+	{&models.Package{}, "DefinitionID", &models.Definition{}},
+	{&models.Reference{}, "DefinitionID", &models.Definition{}},
+	{&models.Advisory{}, "DefinitionID", &models.Definition{}},
+	{&models.Debian{}, "DefinitionID", &models.Definition{}},
+	{&models.Cve{}, "AdvisoryID", &models.Advisory{}},
+	{&models.Bugzilla{}, "AdvisoryID", &models.Advisory{}},
+	{&models.Resolution{}, "AdvisoryID", &models.Advisory{}},
+	{&models.Cpe{}, "AdvisoryID", &models.Advisory{}},
+	{&models.Component{}, "ResolutionID", &models.Resolution{}},
+}
+
+// rowCounts returns, per child table of relations, its row count and the
+// number of its rows whose parent row is gone, read as the ingest role.
+// Table and column names come from goval's models with GORM's default
+// naming strategy, as tableNames does.
+func rowCounts(t *testing.T, sourceDSN string) (rows, orphans map[string]int64) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, sourceDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	cache := &sync.Map{}
+	parse := func(m any) *gormschema.Schema {
+		s, err := gormschema.Parse(m, cache, gormschema.NamingStrategy{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	column := func(s *gormschema.Schema, field string) string {
+		f := s.LookUpField(field)
+		if f == nil || f.DBName == "" {
+			t.Fatalf("goval's %s has no column for %s", s.Name, field)
+		}
+		return f.DBName
+	}
+	rows, orphans = map[string]int64{}, map[string]int64{}
+	for _, r := range relations {
+		c, p := parse(r.child), parse(r.parent)
+		key := c.Table + "." + column(c, r.fk) + " -> " + p.Table
+		var total, lost int64
+		q := fmt.Sprintf(`SELECT count(*), count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM %s p WHERE p.%s = c.%s)) FROM %s c`,
+			pgx.Identifier{p.Table}.Sanitize(), pgx.Identifier{column(p, "ID")}.Sanitize(),
+			pgx.Identifier{column(c, r.fk)}.Sanitize(), pgx.Identifier{c.Table}.Sanitize())
+		if err := conn.QueryRow(ctx, q).Scan(&total, &lost); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		rows[key], orphans[key] = total, lost
+	}
+	return rows, orphans
+}
+
+// CR-014 (design D6): a reload of every fixture family leaves no child row
+// whose parent row is gone. The counts per table are logged. Until the
+// owner decides (O2), this fails while any orphan exists.
+func TestReloadOrphans(t *testing.T) {
+	_, dsn := loadDB(t)
+	loadEveryFamily(t, dsn)
+	firstRows, firstOrphans := rowCounts(t, dsn)
+	loadEveryFamily(t, dsn)
+	rows, orphans := rowCounts(t, dsn)
+
+	for _, k := range slices.Sorted(maps.Keys(orphans)) {
+		t.Logf("%-40s first load: %6d rows, %4d orphans; after the reload: %6d rows, %4d orphans",
+			k, firstRows[k], firstOrphans[k], rows[k], orphans[k])
+	}
+	for _, k := range slices.Sorted(maps.Keys(orphans)) {
+		if orphans[k] != 0 {
+			t.Errorf("%s: %d orphan rows after a reload", k, orphans[k])
+		}
 	}
 }

@@ -4,7 +4,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
 ## 1. CR-014: confirm orphan rows by test, then pause for the owner (design D6, O2)
 
-- [ ] 1.1 Add `TestReloadOrphans` (`internal/source/oval/load_integration_test.go`). It loads every fixture family as `loadEveryFamily` does, reloads each one, and counts, as the ingest role, the child rows whose parent row is gone, for each relation listed in design D6. Table and column names come from goval's models. It `t.Log`s the counts per table and fails while any count is non-zero. Verify: the test runs and its log shows the counts.
+- [x] 1.1 Add `TestReloadOrphans` (`internal/source/oval/load_integration_test.go`). It loads every fixture family as `loadEveryFamily` does, reloads each one, and counts, as the ingest role, the child rows whose parent row is gone, for each relation listed in design D6. Table and column names come from goval's models. It `t.Log`s the counts per table and fails while any count is non-zero. Verify: the test runs and its log shows the counts.
 - [ ] 1.2 **PAUSE for the owner.** Report the orphan counts per table from 1.1, the expected result (`components` only, equal to the first Red Hat load's components), and the branch options:
   - A: delete the orphans;
   - B: record a known limit;
