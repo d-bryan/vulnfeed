@@ -533,3 +533,46 @@ func TestLoadStampsEachReload(t *testing.T) {
 		t.Errorf("stamps %v then %v; want two load times that differ", first, second)
 	}
 }
+
+// repeatedDefinitionID is the first definition of debian/12's sample, which
+// withRepeatedDefinition repeats.
+const repeatedDefinitionID = "oval:org.debian:def:71475824035904533640313774911074609996"
+
+// withRepeatedDefinition returns r with its first <definition> element
+// written twice, one after the other.
+func withRepeatedDefinition(t *testing.T, r fetchFile) fetchFile {
+	t.Helper()
+	body := string(r.Body)
+	start := strings.Index(body, `<definition id="`+repeatedDefinitionID+`"`)
+	end := strings.Index(body, "</definition>")
+	if start < 0 || end < start {
+		t.Fatalf("%s has no definition %s first", r.URL, repeatedDefinitionID)
+	}
+	end += len("</definition>")
+	r.Body = []byte(body[:end] + "\n" + body[start:end] + body[end:])
+	return r
+}
+
+// Spec oval-source, "An OVAL load with a repeated definition ID fails":
+// scenario "Repeated definition ID" (fix-oval-read-consistency design D4).
+// A reload of debian/12 whose feed repeats a definition fails before any
+// write, naming debian, 12 and the ID; the earlier rows remain.
+func TestLoadRepeatedDefinitionIDFails(t *testing.T) {
+	_, dsn := loadDB(t)
+	good := sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)
+	mustLoadItem(t, dsn, "debian", "12", filesStep(good))
+	before := stored(t, dsn)
+
+	err := loadItem(t, dsn, "debian", "12", filesStep(withRepeatedDefinition(t, good)))
+	if err == nil {
+		t.Fatal("a load with a repeated definition ID succeeded")
+	}
+	for _, want := range []string{"debian", "12", repeatedDefinitionID} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not name %s", err, want)
+		}
+	}
+	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
+		t.Errorf("a load with a repeated definition ID changed the stored definitions:\n got %v\nwant %v", after, before)
+	}
+}

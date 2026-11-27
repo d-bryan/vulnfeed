@@ -60,7 +60,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
   Verify: it fails to compile or fails until 6.2.
 - [x] 6.2 Add the check in `load.go` after the D6 count and before the first `InsertOval`, over every root the build returned. Verify: the 6.1 test passes.
-- [ ] 6.3 Add `TestLoadRepeatedDefinitionIDFails` (`load_integration_test.go`; spec scenario "Repeated definition ID"). It loads `debian/12`'s sample, reloads it with one definition repeated (the sample bytes edited in the test), and asserts that the load fails naming `debian`, `12` and the ID, and that the `stored` rows equal the first load's. Also add a `cmd/vulnfeed` check that the run exits 1 with the item `unavailable`, beside `TestIngestOvalReleaseFailsExit3`. Verify: both pass, and `TestLoadSUSEPartialFailure` and the TEST-009 build tests still pass.
+- [x] 6.3 Add `TestLoadRepeatedDefinitionIDFails` (`load_integration_test.go`; spec scenario "Repeated definition ID"). It loads `debian/12`'s sample, reloads it with one definition repeated (the sample bytes edited in the test), and asserts that the load fails naming `debian`, `12` and the ID, and that the `stored` rows equal the first load's. Also add a `cmd/vulnfeed` check that the run exits 1 with the item `unavailable`, beside `TestIngestOvalReleaseFailsExit3`. Verify: both pass, and `TestLoadSUSEPartialFailure` and the TEST-009 build tests still pass.
 
 ## 7. Integration checks
 

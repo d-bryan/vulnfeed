@@ -181,3 +181,47 @@ func TestIngestOvalReleaseFailsExit3(t *testing.T) {
 		}
 	}
 }
+
+// Spec oval-source, "An OVAL load with a repeated definition ID fails":
+// scenario "Repeated definition ID" (TEST-011, OVAL case;
+// fix-oval-read-consistency design D4). After a first load of debian/12, a
+// run of that one item whose feed repeats a definition exits 1, flags
+// debian/12 unavailable with an error naming debian, 12 and the ID, and
+// keeps its earlier definitions.
+func TestIngestOvalRepeatedDefinitionIDExit1(t *testing.T) {
+	serveDB(t)
+	keep := []string{"debian"}
+	withOvalSteps(t, keep, map[string]oval.FetchStep{"debian": debianStep(t)})
+	if code, _, stderr := runCLI(t, "ingest", "oval", "--family", "debian", "--release", "12"); code != 0 {
+		t.Fatalf("first run: exit %d; stderr:\n%s", code, stderr)
+	}
+	before := ovalDefinitions(t)
+	if before["debian/12"] == 0 {
+		t.Fatalf("first run stored no debian/12 definitions: %v", before)
+	}
+
+	const id = "oval:org.debian:def:71475824035904533640313774911074609996"
+	repeated := func(rel string) (oval.Fetched, error) {
+		f := ovalFile(t, "debian/oval-definitions-bookworm.xml", rel, "https://www.debian.org/security/oval/oval-definitions-bookworm.xml.bz2")
+		body := string(f.Body)
+		start, end := strings.Index(body, `<definition id="`+id+`"`), strings.Index(body, "</definition>")+len("</definition>")
+		if start < 0 || end < start {
+			t.Fatalf("the sample has no definition %s first", id)
+		}
+		f.Body = []byte(body[:end] + "\n" + body[start:end] + body[end:])
+		return oval.Fetched{Files: []fetchutil.FetchResult{f}}, nil
+	}
+	withOvalSteps(t, keep, map[string]oval.FetchStep{"debian": repeated})
+	if code, _, stderr := runCLI(t, "ingest", "oval", "--family", "debian", "--release", "12"); code != 1 {
+		t.Fatalf("second run: exit %d, want 1; stderr:\n%s", code, stderr)
+	}
+
+	if after := ovalDefinitions(t); after["debian/12"] != before["debian/12"] {
+		t.Errorf("debian/12 has %d definitions after the failed reload, want the earlier %d", after["debian/12"], before["debian/12"])
+	}
+	s := ovalStatus(t)["debian/12"]
+	lastError, _ := s["lastError"].(string)
+	if s["status"] != "unavailable" || !strings.Contains(lastError, id) || !strings.Contains(lastError, "debian 12") {
+		t.Errorf("debian/12 status = %v, want unavailable naming debian 12 and %s", s, id)
+	}
+}
