@@ -32,7 +32,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
   - each row keeps its column count;
   - the NFR-003 figures match `measurements.md`;
   - `git diff` touches only those three rows, and NFR-004 is unchanged.
-- [ ] 2.2 `03-QUALITY-ATTRIBUTES.md`: the pointer sentence on line 25 (design D8). Verify that `git diff` shows one added sentence and the NFR table rows are unchanged.
+- [x] 2.2 `03-QUALITY-ATTRIBUTES.md`: the pointer sentence on line 25 (design D8). Verify that `git diff` shows one added sentence and the NFR table rows are unchanged.
 
 ## 3. `08` and `09` (design D9)
 
