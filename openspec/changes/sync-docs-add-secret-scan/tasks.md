@@ -16,7 +16,7 @@ Doc edits only (design D1). Commit messages start with `sync-docs-add-secret-sca
 
 ## 4. Final checks
 
-- [ ] 4.1 `make check` and `openspec validate --all --strict` pass.
+- [x] 4.1 `make check` and `openspec validate --all --strict` pass.
 
 ## Workflow follow-up
 
