@@ -96,7 +96,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 6. Search bound and cancellation (spec cpe-source, "Search runs within a concurrency bound"; design D5, O3)
 
-- [ ] 6.1 Cancel the ranking.
+- [x] 6.1 Cancel the ranking.
   - **Test first:** in `search_test.go`, `TestRankTitlesCancelled` passes an already-cancelled context with a large title list and expects `context.Canceled`, with the scan stopping before every title is scored (count through a test hook or a timing bound). `TestSearchParallelMatchesSerial` and the other search tests are updated to the new signature.
   - **Code:**
     - `rankTitles(ctx, …) ([]scored, error)`, checking `ctx.Err()` every 4,096 titles per chunk;

@@ -1,13 +1,27 @@
 package cpe
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hbollon/go-edlib"
 )
+
+// rank is rankTitles with a live context, failing the test on an error.
+func rank(t *testing.T, query string, titles []string, n, workers int) []scored {
+	t.Helper()
+	got, err := rankTitles(t.Context(), query, titles, n, workers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
 
 var searchTitles = []string{
 	"Go Programming Language amd64 go1.3rc1",
@@ -20,7 +34,7 @@ var searchTitles = []string{
 
 // Spec cpe-source, "Search CPEs by title": scenario "Exact title".
 func TestSearchExactTitleScoresOne(t *testing.T) {
-	got := rankTitles("Linux Kernel 6.1", searchTitles, 1, 4)
+	got := rank(t, "Linux Kernel 6.1", searchTitles, 1, 4)
 	if len(got) != 1 || got[0].title != "Linux Kernel 6.1" || got[0].score != 1 {
 		t.Errorf("rank = %+v, want Linux Kernel 6.1 with score 1", got)
 	}
@@ -31,7 +45,7 @@ func TestSearchExactTitleScoresOne(t *testing.T) {
 // title").
 func TestSearchOrder(t *testing.T) {
 	// "Go 1.3" and "Go 1.4" score the same against "Go 1.x".
-	ranked := rankTitles("Go 1.x", searchTitles, 50, 3)
+	ranked := rank(t, "Go 1.x", searchTitles, 50, 3)
 	for i := 1; i < len(ranked); i++ {
 		a, b := ranked[i-1], ranked[i]
 		if a.score < b.score || (a.score == b.score && a.title >= b.title) {
@@ -43,7 +57,7 @@ func TestSearchOrder(t *testing.T) {
 		t.Fatalf("tied titles Go 1.3 and Go 1.4 not adjacent in title order: %+v", ranked)
 	}
 	for range 20 {
-		if again := rankTitles("Go 1.x", shuffled(searchTitles), 50, 3); !slices.Equal(again, ranked) {
+		if again := rank(t, "Go 1.x", shuffled(searchTitles), 50, 3); !slices.Equal(again, ranked) {
 			t.Fatalf("rank changed between calls: %+v then %+v", ranked, again)
 		}
 	}
@@ -73,10 +87,10 @@ func TestSearchOrder(t *testing.T) {
 // Spec cpe-source, "Search CPEs by title": scenario "Nothing similar". A
 // title sharing no character with the query scores 0 and is dropped.
 func TestSearchDropsZeroScores(t *testing.T) {
-	if got := rankTitles("ZZZ", []string{"abc", "def"}, 50, 2); len(got) != 0 {
+	if got := rank(t, "ZZZ", []string{"abc", "def"}, 50, 2); len(got) != 0 {
 		t.Errorf("rank = %+v, want no matches", got)
 	}
-	if got := rankTitles("abc", []string{"xyz", "abd"}, 50, 2); len(got) != 1 || got[0].title != "abd" {
+	if got := rank(t, "abc", []string{"xyz", "abd"}, 50, 2); len(got) != 1 || got[0].title != "abd" {
 		t.Errorf("rank = %+v, want only abd", got)
 	}
 }
@@ -127,7 +141,7 @@ func TestSearchParallelMatchesSerial(t *testing.T) {
 		for _, limit := range []int{1, 7, 50} {
 			want := serialRank(t, q, titles, limit)
 			for _, workers := range []int{1, 3, 8, 64} {
-				if got := rankTitles(q, titles, limit, workers); !slices.Equal(got, want) {
+				if got := rank(t, q, titles, limit, workers); !slices.Equal(got, want) {
 					t.Fatalf("%q limit %d, %d workers: parallel %+v, serial %+v", q, limit, workers, got, want)
 				}
 			}
@@ -166,4 +180,51 @@ func shuffled(s []string) []string {
 	out := slices.Clone(s)
 	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] }) //nolint:gosec // G404: test input order
 	return out
+}
+
+// Spec cpe-source, "Search runs within a concurrency bound": scenario
+// "Client goes away". The ranking stops with the context's error before it
+// has scored every title (harden-serve-http design D5).
+func TestRankTitlesCancelled(t *testing.T) {
+	titles := make([]string, 100_000)
+	for i := range titles {
+		titles[i] = fmt.Sprintf("title %d", i)
+	}
+	var scoredCount atomic.Int64
+	saved := similarity
+	t.Cleanup(func() { similarity = saved })
+	similarity = func(q, title string) float32 {
+		scoredCount.Add(1)
+		return saved(q, title)
+	}
+
+	t.Run("already cancelled", func(t *testing.T) {
+		scoredCount.Store(0)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		got, err := rankTitles(ctx, "title 5", titles, 10, 4)
+		if !errors.Is(err, context.Canceled) || got != nil {
+			t.Errorf("rankTitles = %v, %v; want nil, context.Canceled", got, err)
+		}
+		if n := scoredCount.Load(); n != 0 {
+			t.Errorf("scored %d titles with a cancelled context, want 0", n)
+		}
+	})
+	t.Run("cancelled during the scan", func(t *testing.T) {
+		scoredCount.Store(0)
+		ctx, cancel := context.WithCancel(t.Context())
+		var once sync.Once
+		similarity = func(q, title string) float32 {
+			once.Do(cancel) // the client leaves as the scan starts
+			scoredCount.Add(1)
+			return saved(q, title)
+		}
+		_, err := rankTitles(ctx, "title 5", titles, 10, 1)
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("rankTitles error = %v, want context.Canceled", err)
+		}
+		if n := scoredCount.Load(); n >= int64(len(titles))/2 {
+			t.Errorf("scored %d of %d titles after the cancel, want the scan to stop early", n, len(titles))
+		}
+	})
 }
