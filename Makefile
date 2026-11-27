@@ -124,11 +124,11 @@ openspec: ## openspec: validate the specs and every planning-complete change (sk
 check: lint test hooks-test spec api-breaking tidy openspec secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), tidy, OpenSpec, secret scan
 	git diff --exit-code api/
 
-image: clean-image ## image: build the serve and ingest images the compose file uses
-	@podman build --target serve -t localhost/vulnfeed:local -f Dockerfile .
-	@podman build --target ingest -t localhost/vulnfeed-ingest:local -f Dockerfile .
+image: clean-image ## image: remove, then build the serve and ingest images the compose file uses
+	@$(ENGINE) build --target serve -t localhost/vulnfeed:local -f Dockerfile .
+	@$(ENGINE) build --target ingest -t localhost/vulnfeed-ingest:local -f Dockerfile .
 	@echo ""
-	@podman image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed
+	@$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed
 
 e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TEST-018)
 	deploy/e2e.sh
@@ -138,8 +138,11 @@ e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TES
 full-ingest: ## full-ingest: full real ingests on the vulnfeed-test project, then down -v (deploy/tests/README.md)
 	deploy/tests/full-ingest.sh $(SOURCES)
 
-up: image ## Bring up the application stack
-	$(COMPOSE) up --build -d
+# up builds the images (image), starts PostgreSQL and serve, and returns once
+# PostgreSQL is healthy and serve is running. It loads no data: run
+# `make sync` for that (add-make-up-sync O3).
+up: image ## up: build the images and start the stack (no data is loaded; see sync)
+	$(COMPOSE) up -d --wait
 
 # SYNC: what `make sync` loads: `all` (default) or one source such as `msrc`.
 # ingest exits 3 when some items loaded and others failed: they keep their
@@ -153,13 +156,16 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 	*) exit $$code ;; \
 	esac
 
-down: ## Bring down the application stack
+down: ## down: stop the stack; the data volume is kept
 	$(COMPOSE) down
 
-clean-all: ## Clean up the application stack and remove build artifacts
+clean-all: ## clean-all: stop the stack and delete its data volume (every loaded source and the roles) and bin/
 	$(COMPOSE) down -v
 	rm -rf bin
 
-clean-image: ## Remove built images
-	podman image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed | xargs podman rmi --force 
+# --force also removes any container that uses the images, so `make up` on a
+# running stack recreates serve. -r: GNU xargs would otherwise run rmi once
+# with no image when none exists; BSD xargs accepts it and skips anyway.
+clean-image: ## clean-image: remove the built vulnfeed images
+	$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed | xargs -r $(ENGINE) rmi --force
 
