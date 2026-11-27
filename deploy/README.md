@@ -118,6 +118,8 @@ type `docker compose`.
    which adds `git`: the embedded upstream libraries unpack their GHCR feeds
    with it. `make image` builds both; `up --build` builds the API's and
    `run` builds the ingest image the first time.
+   Both images carry the licences of the four upstream projects under
+   `/usr/share/doc/vulnfeed/third_party/<project>/LICENSE`.
 
    Feed switches and other settings go in a settings file that compose
    mounts read-only into both services and passes with `--config`, so `serve`

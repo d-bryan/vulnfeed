@@ -1,6 +1,7 @@
-# The image builds from go.mod, go.sum, cmd/ and internal/ only.
+# The image builds from go.mod, go.sum, cmd/, internal/ and third_party/ only.
 *
 !go.mod
 !go.sum
 !cmd/
 !internal/
+!third_party/

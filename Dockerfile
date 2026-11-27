@@ -26,6 +26,8 @@ RUN apt-get update \
 	&& useradd --uid 65532 --user-group --no-create-home --home-dir /nonexistent \
 		--shell /usr/sbin/nologin nonroot
 COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
+# The licences of the four upstreams (CON-004), where Debian keeps copyright files.
+COPY third_party /usr/share/doc/vulnfeed/third_party
 # The unpacked .git comes from a GHCR artifact fetched by tag, so git must not
 # take its behaviour from it: no system or global config, and configuration
 # from the environment, which overrides the repository's own, turns off the
@@ -51,6 +53,8 @@ ENTRYPOINT ["/usr/local/bin/vulnfeed", "ingest"]
 # no shell and no git.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS serve
 COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
+# The licences of the four upstreams (CON-004), where distroless keeps them.
+COPY third_party /usr/share/doc/vulnfeed/third_party
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/vulnfeed"]
