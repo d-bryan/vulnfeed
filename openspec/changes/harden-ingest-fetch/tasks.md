@@ -79,7 +79,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
   - **Code:** the hash lists, set by hand after reading the functions at the pinned tags.
   - **Verify:** the tests pass. Editing one recorded hash makes its test fail (check by hand, then revert).
 
-- [ ] 3.2 **Update CLAUDE.md.**
+- [x] 3.2 **Update CLAUDE.md.**
   - In "Design invariants", the `http-proxy` value becomes empty, with `ingest.http_proxy` on the bounded default transport. The default transport and the git environment are listed as ingest-only process globals.
   - Add the three bump-guard tests to each upstream's bump checklist.
   - **Verify:** `grep -n 'http-proxy' CLAUDE.md` shows the new value, and `make hooks-test` passes.
