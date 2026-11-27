@@ -8,7 +8,7 @@ No spec delta (`skip_specs: true`). Commit messages start with `uniform-tool-mod
 
 ## 2. Documentation
 
-- [ ] 2.1 `tools/README.md` (D3) and `CLAUDE.md` (repository map, commands, "Pin everything"). Verify: `grep -rn 'tools/go.mod'` outside archives and dated docs returns nothing.
+- [x] 2.1 `tools/README.md` (D3) and `CLAUDE.md` (repository map, commands, "Pin everything"). Verify: `grep -rn 'tools/go.mod'` outside archives and dated docs returns nothing.
 
 ## 3. Final checks
 
