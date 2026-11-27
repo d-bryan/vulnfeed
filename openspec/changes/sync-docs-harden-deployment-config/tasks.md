@@ -28,7 +28,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 
 ## 2. `02`, `03` (design D7, D8)
 
-- [ ] 2.1 `02-REQUIREMENTS.md`: the NFR-003, NFR-005 and CON-004 additions (design D7). Verify:
+- [x] 2.1 `02-REQUIREMENTS.md`: the NFR-003, NFR-005 and CON-004 additions (design D7). Verify:
   - each row keeps its column count;
   - the NFR-003 figures match `measurements.md`;
   - `git diff` touches only those three rows, and NFR-004 is unchanged.
