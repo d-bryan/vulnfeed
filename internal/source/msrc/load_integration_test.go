@@ -368,7 +368,11 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 	const oversizedLimit = 1 << 20
 	// opts are a case's further source options; the initial load and every
 	// other case keep the production cap.
-	opts := map[string][]Option{"oversized file": {withMaxDecompressed(oversizedLimit)}}
+	opts := map[string][]Option{
+		"oversized file": {withMaxDecompressed(oversizedLimit)},
+		// harden-ingest-fetch design D6: a 64 KiB budget keeps the case fast.
+		"record too large": {withRecordBudget(64 << 10)},
+	}
 	for name, tc := range map[string]struct {
 		ref     string
 		prepare func(t *testing.T, up *msrctest.Upstream)
@@ -410,6 +414,12 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 			up.Publish(t, "main", shaB, vulnsB, supB)
 			up.SetFile(shaB, msrctest.VulnerabilityFile, oversizedArray(t, oversizedLimit))
 		}, "size limit"},
+		// Spec msrc-source, "Each MSRC record has a size budget": scenario
+		// "One huge record" (TEST-011, MSRC case), at a 64 KiB budget.
+		"record too large": {"main", func(t *testing.T, up *msrctest.Upstream) {
+			up.Publish(t, "main", shaB, `[{"CVEID":"CVE-2099-0001"},{"CVEID":"CVE-2099-0002","Title":"`+
+				strings.Repeat("x", 65<<10)+`"}]`, supB)
+		}, "record too large"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newLoadEnv(t)

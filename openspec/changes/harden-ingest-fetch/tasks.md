@@ -134,7 +134,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
     - a `recordBudget` constant (16 MiB), held on `Source` like `maxDecompressed`, with an unexported `withRecordBudget` option.
   - **Verify:** `go test ./internal/source/msrc/...` passes, and so does `go test -race -run TestDecode ./internal/source/msrc/` (time recorded).
 
-- [ ] 6.3 **Keep the rows on a too-large record** (TEST-011, MSRC case).
+- [x] 6.3 **Keep the rows on a too-large record** (TEST-011, MSRC case).
   - **Test first:** add a `record_too_large` case to `load_integration_test.go` `TestLoadFailureKeepsRows`, through `withRecordBudget(64 << 10)` and a 65 KiB record. The earlier rows are unchanged, and the error names `record too large`.
   - **Verify:** `go test -tags integration -race -run TestLoadFailureKeepsRows ./internal/source/msrc/` passes, in about a second.
 
