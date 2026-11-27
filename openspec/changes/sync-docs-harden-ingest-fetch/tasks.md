@@ -44,7 +44,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 - [x] 3.1 `08-IMPLEMENTATION-ROADMAP.md`: "Update 2026-11-27, `harden-ingest-fetch`" after `fix-oval-read-consistency`'s. Verify:
   - `git diff` shows only added lines, and the closing estimates paragraph stays last;
   - the figures and decision IDs agree with the archived design and `measurements.md`.
-- [ ] 3.2 `09-VALIDATION-PLAN.md`: the header sentence, TEST-011, TEST-016, TEST-017, TEST-018, TEST-019, the trust-boundary bullet and the "not verified" claim. Verify:
+- [x] 3.2 `09-VALIDATION-PLAN.md`: the header sentence, TEST-011, TEST-016, TEST-017, TEST-018, TEST-019, the trust-boundary bullet and the "not verified" claim. Verify:
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - each changed row keeps its column count, and the statuses keep their leading text;
   - TEST-017's "the script now holds 39 checks, 38 when the host has no non-loopback address" is unchanged;
