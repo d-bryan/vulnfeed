@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"time"
 
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
@@ -133,4 +134,38 @@ func loadWith(ctx context.Context, sourceDSN, feed string, step feedStep) (err e
 		return fmt.Errorf("write cve fetch metadata: %w", err)
 	}
 	return nil
+}
+
+// nonEmpty peeks at a fetch before an Insert* sees it (design D4). Every
+// Insert* deletes the feed's rows before it reads the first record, so an
+// empty fetch must never reach one. It returns the sequence to insert, and a
+// stop function the caller defers: it lets the fetcher's own clean-up run
+// (vulncheck removes its download directory when its walk ends), even when
+// the insert stops early. An empty sequence, or one whose first pair is an
+// error, returns an error and no sequence; stop is then already done.
+//
+// Upstream ranges over the sequence on one goroutine, as iter.Pull2 requires,
+// and a panic in the fetcher's iterator comes back out of next.
+func nonEmpty[T any](feed string, seq iter.Seq2[T, error]) (iter.Seq2[T, error], func(), error) {
+	next, stop := iter.Pull2(seq)
+	first, err, ok := next()
+	if !ok {
+		stop()
+		return nil, func() {}, fmt.Errorf("no %s records fetched", feed)
+	}
+	if err != nil {
+		stop()
+		return nil, func() {}, fmt.Errorf("fetch: %w", err)
+	}
+	return func(yield func(T, error) bool) {
+		if !yield(first, nil) {
+			return
+		}
+		for {
+			v, err, ok := next()
+			if !ok || !yield(v, err) {
+				return
+			}
+		}
+	}, stop, nil
 }

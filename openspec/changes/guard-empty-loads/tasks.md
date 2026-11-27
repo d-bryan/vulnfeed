@@ -41,7 +41,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 
 ## 3. CVE: empty fetch before the insert (design D4; spec `cve-source`, "An empty CVE fetch fails before writing")
 
-- [ ] 3.1 The `nonEmpty` helper.
+- [x] 3.1 The `nonEmpty` helper.
   - **Test first:** unit `TestNonEmpty` in `internal/source/cve`:
     - an empty sequence returns an error naming the feed ("no paloalto records fetched");
     - a sequence whose first pair is an error returns that error;
