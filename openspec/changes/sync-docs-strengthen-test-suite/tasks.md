@@ -8,7 +8,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
   - the new row has the table's five columns (six pipes), and every other row of the components table keeps its pipe count;
   - `Signatures`, `ModuleDir`, `TestLinknameSignatures`, `TestStoreCveRecoversAfterOutage`, `TestStoreCpeRecoversAfterOutage` and `TestServeReadyzRecovers` exist on `master`, and "run go mod download" is in `internal/linkcheck/linkcheck.go`;
   - `git diff` shows one added row and three changed lines (44, 352, 395), each with only text added.
-- [ ] 1.2 `07`: `internal/linkcheck` in the modular-monolith row (design D2). Verify the row keeps its pipe count and `git diff` changes only that row.
+- [x] 1.2 `07`: `internal/linkcheck` in the modular-monolith row (design D2). Verify the row keeps its pipe count and `git diff` changes only that row.
 
 ## 2. `08-IMPLEMENTATION-ROADMAP.md` (design D3)
 
