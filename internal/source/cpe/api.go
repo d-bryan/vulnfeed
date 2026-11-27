@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -56,6 +58,12 @@ type searchCpesOutput struct {
 	Body CpeSearchResult
 }
 
+// impossibleValue reports whether v can match no stored value: it holds a
+// NUL or is not valid UTF-8 (spec cpe-source, "Pair path value limits").
+func impossibleValue(v string) bool {
+	return strings.IndexByte(v, 0) >= 0 || !utf8.ValidString(v)
+}
+
 // Register returns the registration of the CPE operations (tag cpe):
 // listCpeVendorProducts, listCpes and searchCpes. spec passes a nil reader:
 // the operations are the same, and a call answers 503.
@@ -101,9 +109,17 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			if r == nil {
 				return nil, api.Unavailable(ErrUnavailable)
 			}
-			entries, err := r.ListEntries(ctx, in.Vendor, in.Product)
-			if err != nil {
-				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CPE")
+			// No stored CPE holds a NUL or a byte sequence that is not UTF-8
+			// (PostgreSQL text cannot, and ingest stores decoded JSON
+			// strings), and PostgreSQL would refuse such a parameter with an
+			// error. The empty page is the true answer, with no read.
+			var entries []CpeEntry
+			if !impossibleValue(in.Vendor) && !impossibleValue(in.Product) {
+				var err error
+				entries, err = r.ListEntries(ctx, in.Vendor, in.Product)
+				if err != nil {
+					return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CPE")
+				}
 			}
 			page, err := api.Paginate(entries, entryOrder, in.Cursor, in.Limit)
 			if err != nil {

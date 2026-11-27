@@ -23,12 +23,14 @@ type fakeReader struct {
 	matches []CpeMatch
 	err     error
 
-	gotLimit int // the limit Search last received
+	gotLimit     int // the limit Search last received
+	entriesCalls int // the ListEntries calls
 }
 
 func (f *fakeReader) ListPairs(context.Context) ([]CpeVendorProduct, error) { return f.pairs, f.err }
 
 func (f *fakeReader) ListEntries(_ context.Context, vendor, product string) ([]CpeEntry, error) {
+	f.entriesCalls++
 	return f.entries[vendor+"/"+product], f.err
 }
 
@@ -165,6 +167,40 @@ func TestListCpesLongestValue(t *testing.T) {
 			if rec.Code != http.StatusOK {
 				t.Errorf("%s value: status %d, body %.200s; want 200", name, rec.Code, rec.Body)
 			}
+		}
+	}
+}
+
+// Spec cpe-source, "Pair path value limits": scenarios "NUL in a path value"
+// and "Invalid UTF-8 in a path value". No stored CPE can hold such a value,
+// so the empty page is the true answer, and nothing is read or logged
+// (harden-serve-http design D4).
+func TestListCpesImpossibleValues(t *testing.T) {
+	for _, path := range []string{
+		"/v1/cpes/a%00b/c",
+		"/v1/cpes/golang/%00",
+		"/v1/cpes/golang/%FF",
+		"/v1/cpes/%C3%28/go", // an invalid two-byte sequence
+	} {
+		r := &fakeReader{}
+		var logs strings.Builder
+		a, err := api.New(Register(r, slog.New(slog.NewJSONHandler(&logs, nil))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := get(t, a, path)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status %d, body %s; want 200", path, rec.Code, rec.Body)
+			continue
+		}
+		if p := decode[api.Page[CpeEntry]](t, rec); len(p.Items) != 0 || p.NextCursor != "" {
+			t.Errorf("%s: page = %+v, want empty with no nextCursor", path, p)
+		}
+		if r.entriesCalls != 0 {
+			t.Errorf("%s: %d reads, want 0", path, r.entriesCalls)
+		}
+		if logs.Len() != 0 {
+			t.Errorf("%s: logged %s, want nothing", path, logs.String())
 		}
 	}
 }

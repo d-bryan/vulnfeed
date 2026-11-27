@@ -80,7 +80,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
     - `TestCpeOperations` asserts `maxLength: 255` on both parameters in the OpenAPI document.
   - **Code:** the struct tags in `api.go`.
   - **Verify:** the tests pass.
-- [ ] 5.2 Short-circuit NUL and invalid UTF-8.
+- [x] 5.2 Short-circuit NUL and invalid UTF-8.
   - **Test first:** `TestListCpesImpossibleValues`. The fake `Reader` counts `ListEntries` calls. `/v1/cpes/a%00b/c` and `/v1/cpes/golang/%FF` answer 200 with no items and no `nextCursor`, with zero reader calls and no log line.
   - **Code:** the check in the `listCpes` handler.
   - **Verify:** the test passes.
