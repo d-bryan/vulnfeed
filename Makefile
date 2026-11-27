@@ -19,6 +19,7 @@ GORELEASER := go tool -modfile=tools/goreleaser/go.mod goreleaser
 BASE ?= master
 REVISION ?= api/openapi-3.0.yaml
 COMPOSE = $(ENGINE) compose -f deploy/compose.yaml
+SYNC ?= all
 # Integration tests need a container engine. With Podman and no DOCKER_HOST,
 # point testcontainers at the Podman machine's socket and disable Ryuk, which
 # fails on rootless Podman (CLAUDE.md). CI uses Docker and needs neither.
@@ -30,7 +31,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up down clean-all clean-image
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up sync down clean-all clean-image
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -139,6 +140,18 @@ full-ingest: ## full-ingest: full real ingests on the vulnfeed-test project, the
 
 up: image ## Bring up the application stack
 	$(COMPOSE) up --build -d
+
+# SYNC: what `make sync` loads: `all` (default) or one source such as `msrc`.
+# ingest exits 3 when some items loaded and others failed: they keep their
+# old data and show as unavailable (ADR-006), so sync warns and succeeds;
+# any other failure fails it (add-make-up-sync O1).
+sync: ## sync: full synchronization from the feeds into the running stack (SYNC=all); a partial sync warns
+	@$(COMPOSE) run --rm ingest $(SYNC); code=$$?; \
+	case $$code in \
+	0) ;; \
+	3) echo "warning: ingest $(SYNC) was partial (exit 3): some items failed and keep their old data; see GET /v1/sources or examples/check-sources.sh" >&2 ;; \
+	*) exit $$code ;; \
+	esac
 
 down: ## Bring down the application stack
 	$(COMPOSE) down

@@ -10,7 +10,7 @@ Bringing up a working local vulnfeed takes several steps today: build the images
 - **`make sync` runs the full synchronization from the feeds.** It runs `compose run --rm ingest all` against the running stack, which loads every enabled source, feed and release in `deploy/config.yaml` and `deploy/.env`. `SYNC` narrows it: `SYNC=msrc` loads one source; the default is `all`. New behaviour.
 - **A partial sync warns, and `make sync` still succeeds** (owner decision O1).
   - `ingest` exit 3 (some items loaded, others failed or were busy) prints a warning naming `GET /v1/sources` and `examples/check-sources.sh`, and `make sync` exits 0. The stack serves what loaded and flags the rest (BR-004, ADR-006).
-  - Exit 1 (nothing loaded) and exit 2 (bad argument or configuration) fail `make sync` with that code.
+  - Exit 1 (nothing loaded) and exit 2 (bad argument or configuration) fail `make sync`, and make reports the `ingest` code (`Error 1`, `Error 2`).
 - **The owner's targets come into the change, as committed in this branch:**
   - `up`, as above;
   - `down`, which stops the stack and keeps the data volume;

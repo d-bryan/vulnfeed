@@ -28,7 +28,7 @@
 - **THEN** the sync runs `ingest msrc` only
 
 ### Requirement: A partial sync warns without failing make sync
-`make sync` SHALL exit 0 when `ingest` exits 0. When `ingest` exits 3 (partial success), it SHALL print a warning that names `GET /v1/sources` and `examples/check-sources.sh`, and exit 0. Any other `ingest` exit code SHALL fail it with that code. New. (BR-004, ADR-006, FR-011)
+`make sync` SHALL exit 0 when `ingest` exits 0. When `ingest` exits 3 (partial success), it SHALL print a warning that names `GET /v1/sources` and `examples/check-sources.sh`, and exit 0. Any other `ingest` exit code SHALL fail it; `make` then exits non-zero and reports the `ingest` code (`Error N`). New. (BR-004, ADR-006, FR-011)
 
 #### Scenario: Every item loaded
 - **WHEN** `ingest` exits 0

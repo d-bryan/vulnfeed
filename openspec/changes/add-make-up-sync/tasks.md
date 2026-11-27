@@ -6,8 +6,8 @@ Before any task that runs `make image`, `make up` or `make clean-image`, check t
 
 ## 1. Sync target and exit rule
 
-- [ ] 1.1 Show the exit rule is missing: `make sync COMPOSE='sh -c "exit 3" --'` fails today (no `sync` target). Verify: make reports no rule for `sync`.
-- [ ] 1.2 Add `SYNC ?= all` and the `sync` target per design D1. Verify, with `COMPOSE='sh -c "exit N" --'` (spec "A partial sync warns without failing make sync"):
+- [x] 1.1 Show the exit rule is missing: `make sync COMPOSE='sh -c "exit 3" --'` fails today (no `sync` target). Verify: make reports no rule for `sync`.
+- [x] 1.2 Add `SYNC ?= all` and the `sync` target per design D1. Verify, with `COMPOSE='sh -c "exit N" --'` (spec "A partial sync warns without failing make sync"):
   - exit 0 gives make exit 0 and no warning;
   - exit 3 gives make exit 0 and the warning on stderr naming `GET /v1/sources` and `examples/check-sources.sh`;
   - exits 1 and 2 give a non-zero make exit;

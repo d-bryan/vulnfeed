@@ -65,6 +65,7 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 - `up -d --wait` replaces the owner's `up --build -d`. `image` has just built both images, so `--build` only rebuilt them from the cache. `--wait` returns once PostgreSQL is healthy and `serve` is running, so `make up` fails when the stack does not come up. Option considered: keep `--build`, which is harmless but redundant. No owner decision needed: what `up` does for the user is unchanged.
 - One shell line per recipe step, which Make 3.81 supports. No `.ONESHELL`, which needs Make 3.82 or later.
 - `SYNC` is a separate variable from `full-ingest`'s `SOURCES`. That one is a list for `deploy/tests/full-ingest.sh` on another compose project, with its own default (`cve cpe`). A shared name would change `make full-ingest`'s default.
+- On a failure, `make` itself exits 2 whatever the recipe's code, and prints that code as `Error N` (GNU Make). The spec asks for a non-zero exit with the code reported, not for the code itself as make's exit status (corrected at apply, task 1.2).
 - An empty `SYNC` needs no special case: `ingest` with no source is its own usage error (exit 2), which fails `make sync`.
 - Testability: `COMPOSE` is an ordinary variable, so `make sync COMPOSE='sh -c "exit 3" --'` runs the exit rule against a stub. Tasks 2.x use this for 0, 1, 2 and 3 without the network.
 
