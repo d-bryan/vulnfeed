@@ -46,7 +46,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
 
 ## 6. Final checks
 
-- [ ] 6.1 Each verified by the command exiting 0:
+- [x] 6.1 Each verified by the command exiting 0:
   - `make check`;
   - `openspec validate sync-docs-strengthen-test-suite --strict`.
 
