@@ -12,7 +12,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-serve-h
   - the log strings written (`refused a request for an unlisted host`, `shutdown ran out of time; closing the remaining connections`, `shutdown forced by a second signal; closing the remaining connections`) match `internal/api/host.go` and `cmd/vulnfeed/serve.go` exactly;
   - the 120 s, 60 s, 64 KiB and 10 s values match `serve.go`;
   - `git diff` touches only boundary 2, one new bullet in Security and the `serve` list of Observability.
-- [ ] 1.3 The `getCvesBatch`, `listCpes` and `searchCpes` clauses of the operation blocks (design D3). Verify:
+- [x] 1.3 The `getCvesBatch`, `listCpes` and `searchCpes` clauses of the operation blocks (design D3). Verify:
   - `searchSlots` 2, `searchWait` 2 s, `retryAfter` "1", `maxLength` 255 and `rankCheckEvery` 4096 match `internal/source/cpe`;
   - the four statuses match `internal/source/cve/api.go` and `api/openapi-3.0.yaml`;
   - `git diff` touches only those three bullets and the one new paragraph, and "Huma settings" is unchanged.

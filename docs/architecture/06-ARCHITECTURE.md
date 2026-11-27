@@ -94,7 +94,7 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - 503 also while PostgreSQL refuses work for lack of resources (SQLSTATE class 53, such as "too many connections") or cancels a statement at the serve role's `statement_timeout` (57014), logged at WARN as overloaded (`bound-serve-database-access` D6, O3);
   - 499 for a request whose client went away, logged at DEBUG only: a runtime status no operation declares (O4);
   - 500 for any other read error.
-- **`getCvesBatch`:** takes `{"cveIds": [...]}` with 1 to 50 IDs; 0, 51 or a null list is 422. It answers `{"cves": [...]}`: the known CVEs in the order their IDs were first given, unknown IDs left out, a repeated ID once.
+- **`getCvesBatch`:** takes `{"cveIds": [...]}` with 1 to 50 IDs; 0, 51 or a null list is 422. It answers `{"cves": [...]}`: the known CVEs in the order their IDs were first given, unknown IDs left out, a repeated ID once. It also declares 400 (JSON that does not parse, or no body), 408 (the body not received within Huma's 5 s read limit), 413 (a body over 1 MiB) and 415 (a `Content-Type` Huma cannot decode), which Huma answers for any operation with a body, as problem+json (`harden-serve-http` D7, O5).
 - **List operations** (`add-cursor-pagination`; specs `cve-source`, `pagination`):
   - `listCveIds` pages, 50 at a time and in numeric order (year, then number), the IDs of every CVE an enabled feed has; IDs only in disabled feeds are left out. With `cpe` it lists only the CVEs matching that CPE. CPE lists hold CVE IDs only: upstream's Palo Alto and Cisco tables store an advisory's own ID (`PAN-SA-…`, `cisco-sa-…`) where it has no CVE, and those are left out (`speed-up-cpe-matching` D7). Every list holds only IDs of the form `^CVE-\d{4}-\d{4,}$`, the rule the cursors use, so a malformed stored ID such as `CVE-2024-123` is left out of the full list too, and every `nextCursor` the operation returns is accepted (`fix-api-data-edge-cases` D1, CR-031).
   - `listCvesByCpe` pages, 25 at a time, the details of the same CVEs in the same order; each detail keeps only the enabled-feed records matching the CPE. `cpe` is required.
@@ -105,7 +105,7 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 
 **CPE operations** (`add-cpe-module` D6 to D9; spec `cpe-source`):
 - **`listCpeVendorProducts`:** pages, 50 at a time, every vendor/product pair with a CPE, current or deprecated, in an enabled CPE feed, once each, by vendor and then product in byte order.
-- **`listCpes`:** pages, 50 at a time, the CPEs of enabled feeds whose vendor and product equal the path values exactly. `%` and `_` are literal. Each `CpeEntry` carries `uri` (2.2), `formattedString` (2.3) and `deprecated` (O2), sorted by `uri`, current before deprecated. A CPE that one feed marks deprecated and another lists as current appears twice. A pair with no such CPE answers an empty page, not 404.
+- **`listCpes`:** pages, 50 at a time, the CPEs of enabled feeds whose vendor and product equal the path values exactly. `%` and `_` are literal. Each `CpeEntry` carries `uri` (2.2), `formattedString` (2.3) and `deprecated` (O2), sorted by `uri`, current before deprecated. A CPE that one feed marks deprecated and another lists as current appears twice. A pair with no such CPE answers an empty page, not 404, and that empty list is not cached, so made-up pairs cannot fill the LRU of 128. `vendor` and `product` are at most 255 characters, the column width (Huma counts characters; longer is 422). A value holding a NUL byte or invalid UTF-8 can match no stored CPE, so it answers the empty page with no read and no log line (`harden-serve-http` D4).
 - **Values:** vendor and product are the WFN values upstream stores, with special characters escaped by a backslash (`multi\-tool`), as `listCpeVendorProducts` returns them.
 - **`searchCpes`:** returns `CpeSearchResult {matches}`, not paged:
   - the CPEs of the enabled-feed titles most similar to `title` by Jaro similarity;
@@ -113,6 +113,8 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - scores of 0 are left out.
 
   `title` is required, 1 to 128 characters (O7); `limit` is 1 to 50 items, default 50. Huma rejects anything else with 422 before a read.
+
+  At most 2 searches run at once. A request waits up to 2 s for a slot, then answers 503 problem+json ("CPE search is busy; retry shortly") with `Retry-After: 1`, which the operation already declared, and the refusal is not logged. A request whose client leaves, while waiting or while its titles are ranked, is a 499 at DEBUG like any CPE read; ranking checks the request context every 4,096 titles, so an abandoned search stops (`harden-serve-http` D5, O3; spec `cpe-source`).
 - **Every CPE operation:**
   - a disabled feed contributes nothing, even with rows left from an earlier load (BR-002); with no feed enabled, nothing is read;
   - before the first load, the lists answer empty pages and search no matches. Never loaded is decided by the cache stamp, whose `GetFetchMeta` read alone says it, so a missing `categorized_cpes` at the stamp's `MAX(id)` read is a 500 too (`fix-api-data-edge-cases` D4); once a feed has loaded, a missing `categorized_cpes` is a 500 that hides its cause, never an empty answer, and is not cached (`bound-serve-database-access` D7, CR-032);
