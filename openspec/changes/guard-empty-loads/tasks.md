@@ -12,7 +12,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 
 ## 1. Baseline
 
-- [ ] 1.1 On branch `guard-empty-loads`, which already carries the planning commits, record the baseline before any code. Verify that `make check` and `make test-integration` both pass, and note the per-package times in the commit message.
+- [x] 1.1 On branch `guard-empty-loads`, which already carries the planning commits, record the baseline before any code. Verify that `make check` and `make test-integration` both pass, and note the per-package times in the commit message.
 
 ## 2. CPE: empty fetch and short insert (design D2, D3, D6; spec `cpe-source`)
 
