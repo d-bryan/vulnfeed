@@ -18,6 +18,13 @@ func ModuleVersion(path string) string {
 	return moduleVersion(info, ok, path)
 }
 
+// ModuleVersionIn is ModuleVersion for given build info, as
+// debug.ReadBuildInfo returns it (info, ok), so callers can test with their
+// own (add-goreleaser design D3).
+func ModuleVersionIn(info *debug.BuildInfo, ok bool, path string) string {
+	return moduleVersion(info, ok, path)
+}
+
 // moduleVersion finds path in info.
 func moduleVersion(info *debug.BuildInfo, ok bool, path string) string {
 	if !ok || info == nil {

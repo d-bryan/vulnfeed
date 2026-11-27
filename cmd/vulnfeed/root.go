@@ -29,7 +29,7 @@ func newRootCmd(logger *slog.Logger) *cobra.Command {
 		},
 	}
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usage(err) })
-	// Exactly serve, ingest and spec (spec service-cli): no completion
+	// Exactly serve, ingest, spec and version (spec service-cli): no completion
 	// subcommand, and cobra's help subcommand hidden (--help still works).
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.SetHelpCommand(&cobra.Command{
@@ -47,6 +47,7 @@ func newRootCmd(logger *slog.Logger) *cobra.Command {
 		newServeCmd(logger),
 		newIngestCmd(logger),
 		newSpecCmd(logger),
+		newVersionCmd(logger),
 	)
 	return root
 }
