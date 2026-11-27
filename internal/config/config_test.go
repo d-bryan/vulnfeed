@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -107,5 +108,106 @@ func TestListenValidation(t *testing.T) {
 				t.Errorf("Load with %q: error = %v, want an error naming server.listen", tt.listen, err)
 			}
 		})
+	}
+}
+
+// Spec service-config, "Allowed host names setting": default.
+func TestAllowedHostsDefault(t *testing.T) {
+	t.Setenv("VULNFEED_SERVER_ALLOWED_HOSTS", "")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Server.AllowedHosts) != 0 {
+		t.Errorf("server.allowed_hosts = %q, want empty", cfg.Server.AllowedHosts)
+	}
+}
+
+// Spec service-config, "Allowed host names setting": from the file and from
+// the environment, which is comma-separated.
+func TestAllowedHostsSources(t *testing.T) {
+	want := []string{"vulnfeed.lan", "api.home.arpa"}
+	t.Run("yaml", func(t *testing.T) {
+		t.Setenv("VULNFEED_SERVER_ALLOWED_HOSTS", "")
+		cfg, err := Load(writeFile(t, "server:\n  allowed_hosts: [vulnfeed.lan, api.home.arpa]\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(cfg.Server.AllowedHosts, want) {
+			t.Errorf("server.allowed_hosts = %q, want %q", cfg.Server.AllowedHosts, want)
+		}
+	})
+	t.Run("environment", func(t *testing.T) {
+		t.Setenv("VULNFEED_SERVER_ALLOWED_HOSTS", "vulnfeed.lan,api.home.arpa")
+		cfg, err := Load("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(cfg.Server.AllowedHosts, want) {
+			t.Errorf("server.allowed_hosts = %q, want %q", cfg.Server.AllowedHosts, want)
+		}
+	})
+	t.Run("environment overrides file", func(t *testing.T) {
+		t.Setenv("VULNFEED_SERVER_ALLOWED_HOSTS", "other.lan")
+		cfg, err := Load(writeFile(t, "server:\n  allowed_hosts: [vulnfeed.lan]\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(cfg.Server.AllowedHosts, []string{"other.lan"}) {
+			t.Errorf("server.allowed_hosts = %q, want [other.lan]", cfg.Server.AllowedHosts)
+		}
+	})
+}
+
+// Spec service-config, "Allowed host names setting": an entry that is not a
+// DNS host name is a usage error naming the key.
+func TestAllowedHostsValidation(t *testing.T) {
+	long := strings.Repeat("a", 63) + "." + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + "." + strings.Repeat("d", 62)
+	if len(long) != 254 {
+		t.Fatalf("test name is %d characters, want 254", len(long))
+	}
+	tests := []struct {
+		name  string
+		value string
+		ok    bool
+	}{
+		{"name", "vulnfeed.lan", true},
+		{"single label", "box", true},
+		{"mixed case and digits", "Box-1.Home.arpa", true},
+		{"253 characters", long[:253], true},
+		{"port", "vulnfeed.lan:8080", false},
+		{"wildcard", "*", false},
+		{"wildcard label", "*.lan", false},
+		{"IPv4", "192.0.2.1", false},
+		{"IPv6", "::1", false},
+		{"scheme", "http://x", false},
+		{"empty entry", "vulnfeed.lan,", false},
+		{"empty middle entry", "a.lan,,b.lan", false},
+		{"254 characters", long, false},
+		{"leading hyphen", "-a.lan", false},
+		{"trailing dot", "vulnfeed.lan.", false},
+		{"underscore", "a_b.lan", false},
+		{"space", "a.lan, b.lan", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("VULNFEED_SERVER_ALLOWED_HOSTS", tt.value)
+			_, err := Load("")
+			if tt.ok && err != nil {
+				t.Errorf("Load with %q: unexpected error %v", tt.value, err)
+			}
+			if !tt.ok && (err == nil || !strings.Contains(err.Error(), "server.allowed_hosts")) {
+				t.Errorf("Load with %q: error = %v, want an error naming server.allowed_hosts", tt.value, err)
+			}
+		})
+	}
+}
+
+// A YAML list entry that is not text is an error too, not a formatted number.
+func TestAllowedHostsYAMLNotText(t *testing.T) {
+	t.Setenv("VULNFEED_SERVER_ALLOWED_HOSTS", "")
+	_, err := Load(writeFile(t, "server:\n  allowed_hosts: [8080]\n"))
+	if err == nil || !strings.Contains(err.Error(), "server.allowed_hosts") {
+		t.Errorf("Load error = %v, want an error naming server.allowed_hosts", err)
 	}
 }

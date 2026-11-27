@@ -40,7 +40,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 4. Host check (spec api-contract, "Requests for unknown host names are refused"; spec service-config, "Allowed host names setting"; design D3, O1)
 
-- [ ] 4.1 Add the `server.allowed_hosts` setting.
+- [x] 4.1 Add the `server.allowed_hosts` setting.
   - **Test first** (`internal/config/config_test.go`):
     - the default is an empty list;
     - YAML and `VULNFEED_SERVER_ALLOWED_HOSTS=vulnfeed.lan,api.home.arpa` both give two names;

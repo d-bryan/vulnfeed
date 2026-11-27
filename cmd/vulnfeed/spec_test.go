@@ -117,6 +117,7 @@ func TestSpecIgnoresConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("VULNFEED_SERVER_LISTEN", "0.0.0.0:9999")
+	t.Setenv("VULNFEED_SERVER_ALLOWED_HOSTS", "vulnfeed.lan") // spec service-config, "Spec ignores it"
 	configured := t.TempDir()
 	if code, _, stderr := runCLI(t, "--config", cfgFile, "spec", "--out", configured); code != 0 {
 		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)

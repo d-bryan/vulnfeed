@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -174,6 +175,11 @@ type Ingest struct {
 type Server struct {
 	// Listen is the host:port serve listens on (ADR-008). Default 127.0.0.1:8080.
 	Listen string `mapstructure:"listen"`
+	// AllowedHosts are the DNS names serve accepts in a request's Host, on
+	// top of localhost and IP literals, which it always accepts (spec
+	// service-config, "Allowed host names setting"; harden-serve-http O1 c).
+	// Default empty.
+	AllowedHosts []string `mapstructure:"allowed_hosts"`
 }
 
 // Database holds the PostgreSQL settings (ADR-002; add-local-deployment
@@ -213,6 +219,16 @@ var gitRef = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,100}$`)
 // (add-oval-module design D12).
 var releaseValue = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
 
+// allowedHostsKey is the full key of Server.AllowedHosts.
+const allowedHostsKey = "server.allowed_hosts"
+
+// hostLabel is one DNS label: letters, digits and inner hyphens, 1 to 63
+// characters.
+const hostLabel = `[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?`
+
+// hostName is a DNS host name: labels separated by dots.
+var hostName = regexp.MustCompile(`^` + hostLabel + `(\.` + hostLabel + `)*$`)
+
 // roleName is a lower-case PostgreSQL identifier of at most 63 bytes.
 var roleName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
 
@@ -228,6 +244,7 @@ const envPrefix = "VULNFEED"
 func Load(path string) (Config, error) {
 	v := viper.New()
 	v.SetDefault("server.listen", DefaultListen)
+	v.SetDefault(allowedHostsKey, []string{})
 	v.SetDefault("database.ingest_dsn", DefaultIngestDSN)
 	v.SetDefault("database.serve_dsn", DefaultServeDSN)
 	v.SetDefault("database.serve_role", DefaultServeRole)
@@ -298,6 +315,12 @@ func Load(path string) (Config, error) {
 		v.Set(key, list)
 	}
 
+	hosts, err := hostList(v.Get(allowedHostsKey))
+	if err != nil {
+		return Config{}, fmt.Errorf("%s: %w", allowedHostsKey, err)
+	}
+	v.Set(allowedHostsKey, hosts)
+
 	var cfg Config
 	if err := v.UnmarshalExact(&cfg); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
@@ -327,40 +350,103 @@ func ovalKey(key string) string {
 	return "sources.oval." + key
 }
 
+// rawList reads a list setting as the default, the file or the environment
+// gives it: a []string, a comma-separated string (split as viper's own
+// decode hook would split it, stringToWeakSliceHookFunc, viper v1.21.0
+// viper.go), or a YAML list whose elements item turns into text. notList
+// completes the error for any other value. An empty string is an empty list.
+func rawList(raw any, notList string, item func(any) (string, error)) ([]string, error) {
+	switch x := raw.(type) {
+	case nil:
+		return nil, nil
+	case []string:
+		return x, nil
+	case string:
+		if x == "" {
+			return nil, nil
+		}
+		return strings.Split(x, ","), nil
+	case []any:
+		items := make([]string, 0, len(x))
+		for _, e := range x {
+			s, err := item(e)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, s)
+		}
+		return items, nil
+	default:
+		return nil, fmt.Errorf("%v is not a list of %s", x, notList)
+	}
+}
+
+// hostList reads server.allowed_hosts and checks every entry: a DNS host
+// name of at most 253 characters, so not an IP address (always accepted
+// anyway), a port, a scheme, a wildcard or an empty entry (harden-serve-http
+// design D3).
+func hostList(raw any) ([]string, error) {
+	items, err := rawList(raw, "host names; want one such as [\"vulnfeed.lan\"]", func(e any) (string, error) {
+		s, ok := e.(string)
+		if !ok {
+			return "", fmt.Errorf("%v is not a host name; want a list of host names such as [\"vulnfeed.lan\"]", e)
+		}
+		return s, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(items))
+	for _, h := range items {
+		if err := validateHostName(h); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, nil
+}
+
+// validateHostName accepts one DNS host name.
+func validateHostName(h string) error {
+	switch {
+	case h == "":
+		return errors.New("an entry is empty")
+	case len(h) > 253:
+		return fmt.Errorf("%q is longer than 253 characters", h[:20]+"...")
+	}
+	if _, err := netip.ParseAddr(h); err == nil {
+		return fmt.Errorf("%q is an IP address, which is always accepted; list DNS names only", h)
+	}
+	if !hostName.MatchString(h) {
+		return fmt.Errorf("%q is not a DNS host name; want letters, digits and hyphens separated by dots, with no port, scheme or wildcard", h)
+	}
+	return nil
+}
+
 // releaseList reads one OVAL release list as the default, the file or the
 // environment gives it, and checks every release (design D12). The
 // environment gives a comma-separated string, split as viper's own decode
 // hook would split it (stringToWeakSliceHookFunc, viper v1.21.0 viper.go).
 // A YAML float is rejected rather than formatted: 3.20 would become "3.2".
 func releaseList(raw any) ([]string, error) {
-	var items []string
-	switch x := raw.(type) {
-	case []string:
-		items = x
-	case string:
-		if x != "" {
-			items = strings.Split(x, ",")
+	items, err := rawList(raw, "releases; want one such as [\"13\", \"12\"]", func(e any) (string, error) {
+		switch r := e.(type) {
+		case string:
+			return r, nil
+		case int:
+			return strconv.Itoa(r), nil
+		case int64:
+			return strconv.FormatInt(r, 10), nil
+		case uint64:
+			return strconv.FormatUint(r, 10), nil
+		case float32, float64:
+			return "", fmt.Errorf("%v is a YAML number; quote each release, such as \"16.0\"", r)
+		default:
+			return "", fmt.Errorf("%v is not a release; want a list of releases such as [\"13\", \"12\"]", r)
 		}
-	case []any:
-		for _, e := range x {
-			switch r := e.(type) {
-			case string:
-				items = append(items, r)
-			case int:
-				items = append(items, strconv.Itoa(r))
-			case int64:
-				items = append(items, strconv.FormatInt(r, 10))
-			case uint64:
-				items = append(items, strconv.FormatUint(r, 10))
-			case float32, float64:
-				return nil, fmt.Errorf("%v is a YAML number; quote each release, such as \"16.0\"", r)
-			default:
-				return nil, fmt.Errorf("%v is not a release; want a list of releases such as [\"13\", \"12\"]", r)
-			}
-		}
-	case nil:
-	default:
-		return nil, fmt.Errorf("%v is not a list of releases; want one such as [\"13\", \"12\"]", x)
+	})
+	if err != nil {
+		return nil, err
 	}
 	seen := make(map[string]bool, len(items))
 	out := make([]string, 0, len(items))
