@@ -38,6 +38,13 @@ services:
       dockerfile: Dockerfile
       target: serve
     image: localhost/vulnfeed:local
+    # serve runs as UID 65532 and writes no file, so it needs no capability and
+    # no writable root filesystem (harden-deployment-config D1, D2).
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
     # The image's CMD is ["serve"]; the settings file comes first (Q-009).
     command: ["--config=/etc/vulnfeed/config.yaml", "serve"]
     volumes:
@@ -74,6 +81,15 @@ services:
     # `run --rm ingest <source> [flags]` appends its arguments.
     entrypoint: ["/usr/local/bin/vulnfeed", "ingest", "--config=/etc/vulnfeed/config.yaml"]
     command: []
+    # ingest runs as UID 65532 and needs no capability, but it writes several
+    # GiB under /tmp, so its root filesystem stays writable (D1).
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # No mem_limit on purpose (owner decision O1, design D3): the measured peaks
+    # are 4.8 to 6.7 GiB, and a limit near them would turn feed growth into an
+    # OOM kill that skips ADR-006's skip-and-flag. Size the machine instead.
     volumes:
       - ${VULNFEED_CONFIG_FILE:-./config.yaml}:/etc/vulnfeed/config.yaml:ro
     environment:

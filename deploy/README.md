@@ -187,6 +187,19 @@ published default does, needs nothing. To reach it by a DNS name, such as
 `allowed_hosts`) or set `VULNFEED_SERVER_ALLOWED_HOSTS` (comma-separated), then
 recreate the `vulnfeed` service.
 
+### Container settings
+
+Both vulnfeed services (`vulnfeed`, the API, and `ingest`) run with
+`no-new-privileges` and with every Linux capability dropped (`cap_drop:
+[ALL]`); they run as UID 65532 and need none. The API's root filesystem is
+read-only (`read_only: true`), because it writes no file; the settings file is
+mounted read-only as well. `ingest` keeps a writable root filesystem, because
+it unpacks several GiB of feed data under `/tmp`. `ingest` also has no memory
+limit: its measured peaks are 4.8 to 6.7 GiB, a limit near them would end a
+run with an out-of-memory kill instead of flagging the item, and the Podman
+machine's own memory is the bound (see above). The `postgres` service is the
+official image, unchanged by these settings.
+
 ### If the first start fails
 
 The role script runs only on an empty data volume. If it failed (for example
