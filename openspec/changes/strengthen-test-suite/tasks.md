@@ -143,6 +143,17 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
   14 more cases each fail on the guard before this round and pass after it; 2 more allowed cases pass.
 
+  **Third and final review round (2026-11-27, same scope):**
+  - resource flags come from an allowlist:
+    - `-f`/`--force`, `-v`/`--volumes`, `-i`/`--ignore`, and short clusters of `f`, `v` and `i`;
+    - `-t`/`--time`/`--timeout` and `-s`/`--signal` with a plain value (next word or `=value`).
+
+    Every other flag is refused, the `=value` forms of `--all` and `--latest` among them;
+  - a stop, kill or remove behind `xargs`, `parallel` or `find -exec`/`-execdir`/`-ok`/`-okdir` is refused;
+  - the `-f deploy/compose.yaml` fallback is refused when the command line holds `--env-file`, `cd`, `pushd` or `--project-directory` in any segment.
+
+  10 more cases each fail before this round and pass after. The `-fa` cluster case was already refused and is kept as a regression case. 6 more allowed cases pass.
+
 ## 8. `make check`, CI and `CLAUDE.md` (CR-042 local part; design D8, D10, O1)
 
 - [x] 8.1 Makefile:

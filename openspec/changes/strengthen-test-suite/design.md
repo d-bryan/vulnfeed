@@ -318,6 +318,25 @@ The plan was written at `d215b2c`. Since then eight changes merged with their do
   - a variable exported by an earlier, separate Bash call is invisible to the guard.
 
   A side effect of matching quote-stripped segments: harmless text that quotes a destructive command, such as `grep "docker rm" file`, is now refused too.
+- **Third and final review round** (same scope; tasks.md 7.2 lists it), 10 cases that fail before and pass after:
+  - an allowlist of resource flags; every other flag is refused, including `--all=…` and `--latest=…`;
+  - stop, kill and remove behind `xargs`, `parallel` or `find -exec` are refused;
+  - the file fallback is refused when the command line holds `--env-file`, `cd`, `pushd` or `--project-directory`.
+
+  After this round the guard is final; further findings are recorded as residuals.
+- **Owner answers (2026-11-27):**
+  - O1 stays (B). The owner confirmed it after its evidence changed (`openspec validate --all --strict` now passes); no Makefile change.
+  - The stricter quote-removing match is accepted with its side effect (harmless text quoting a destructive command, such as `grep "docker rm" file`, is refused); no exemption list.
+- **Residual guard limits.** The guard prevents accidental damage by an agent; it does not stop a determined one:
+  - a `COMPOSE_PROJECT_NAME` exported by an earlier, separate Bash call, or set in a `.env` file in the compose project directory, is invisible under the `-f deploy/compose.yaml` fallback;
+  - indirection the guard cannot read: a variable expanded in `sh -c`/`bash -c` or `eval`, shell functions and aliases, and a script written and then run;
+  - argument-appending wrappers other than `xargs`, `parallel` and `find -exec`/`-execdir`/`-ok`/`-okdir`;
+  - false positives it accepts:
+    - quoted destructive text;
+    - a compose file spelled other than `-f deploy/compose.yaml` under the fallback;
+    - pods named `pod_<project>` (podman-compose's naming);
+    - any `cd` in a fallback command line (use `-p` there);
+  - whether the Docker CLI has `container remove` and `network remove` aliases is UNVERIFIED; the guard refuses them either way.
 - **Deviations:**
   - 2.3 also corrected the same wrong claim in `cpe/driver_test.go` and `oval/driver_test.go`, which the plan did not name.
   - `linkcheck` always puts result lists in parentheses (`func(...) (error)`). It is only an internal rendering.

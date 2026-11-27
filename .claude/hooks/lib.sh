@@ -89,11 +89,13 @@ segments() { printf '%s\n' "$1" | tr ';&|()`{}' '\n\n\n\n\n\n\n\n'; }
 ours_name() { [[ $1 =~ ^vulnfeed-(local|e2e|test)[-_][a-z0-9_.-]+$ ]]; }
 
 # ours_args <args>: true when the arguments of a stop, kill or remove name
-# at least one resource and every one is ours_name. Flags are skipped, with
-# the value of -t/--time/--timeout and -s/--signal; a flag or value with any
-# character outside [a-z0-9=._:-] fails, as do flags that select resources by
-# other means (-a/--all, -l/--latest, --filter, --cidfile, --pod-id-file,
-# --depend). Redirections are dropped first.
+# at least one resource and every one is ours_name. Only known-safe flags
+# pass: -f/--force, -v/--volumes, -i/--ignore, short clusters of f, v and i,
+# and -t/--time/--timeout and -s/--signal with a plain value (next word or
+# =value; a cluster may end in t or s). Every other flag fails, among them
+# those that select resources by other means (-a/--all, -l/--latest,
+# --filter, --cidfile, --depend, in any form). Redirections are dropped
+# first.
 ours_args() {
 	local args tok n=0 skip=0 ok=0
 	args=$(printf '%s' "$1" | sed -E 's/[0-9]*[<>]+[[:space:]]*[^[:space:]]*//g')
@@ -106,27 +108,17 @@ ours_args() {
 			break
 		fi
 		case $tok in
+		--force | --volumes | --ignore) ;;
+		--time | --timeout | --signal) skip=1 ;;
 		-*)
-			if ! [[ $tok =~ ^-[-a-z0-9=._:]*$ ]]; then
+			if [[ $tok =~ ^--(time|timeout|signal)=[a-z0-9]+$ ]]; then
+				:
+			elif [[ $tok =~ ^-[fvi]*[ts]?$ ]] && [ "$tok" != - ]; then
+				case $tok in *t | *s) skip=1 ;; esac
+			else
 				ok=1
 				break
 			fi
-			case $tok in
-			--all | --latest | --filter | --filter=* | --cidfile | --cidfile=* | --pod-id-file | --pod-id-file=* | --depend | --depend=*)
-				ok=1
-				break
-				;;
-			--time | --timeout | --signal) skip=1 ;;
-			--*) ;;
-			*)
-				case $tok in *a* | *l*)
-					ok=1
-					break
-					;;
-				esac
-				case $tok in *t | *s) skip=1 ;; esac
-				;;
-			esac
 			;;
 		*)
 			if ! ours_name "$tok"; then
@@ -138,7 +130,7 @@ ours_args() {
 		esac
 	done
 	set +f
-	[ "$ok" = 0 ] && [ "$n" -gt 0 ]
+	[ "$ok" = 0 ] && [ "$skip" = 0 ] && [ "$n" -gt 0 ]
 }
 
 # block <message>: refuse the tool call (PreToolUse) or report to Claude

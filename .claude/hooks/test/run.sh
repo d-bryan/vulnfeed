@@ -165,6 +165,25 @@ bg "compose down by file, other project directory" 2 "other projects" "podman co
 bg "compose down by file, second file" 2 "other projects" "podman compose -f deploy/compose.yaml -f other.yaml down"
 bg "documented local down" 0 - "podman compose -f deploy/compose.yaml down -v"
 bg "podman-compose down of the e2e project" 0 - "podman-compose -p vulnfeed-e2e -f deploy/compose.yaml down -v"
+# Third and final review round (owner-approved, 7.2): an allowlist of
+# flags, argument-appending wrappers, and a stricter file fallback.
+bg "stop --all=true beside a vulnfeed name" 2 "other projects" "podman stop --all=true vulnfeed-e2e-x"
+bg "rm --latest=true beside a vulnfeed name" 2 "other projects" "podman rm --latest=true vulnfeed-e2e-x"
+bg "rm with an unknown flag" 2 "other projects" "podman rm -x vulnfeed-e2e-y"
+bg "rm with a cluster holding a" 2 "other projects" "podman rm -fa vulnfeed-e2e-x"
+bg "rm behind xargs" 2 "other projects" "xargs podman rm vulnfeed-e2e-x"
+bg "rm behind env xargs" 2 "other projects" "env xargs podman rm vulnfeed-e2e-x"
+bg "stop behind parallel" 2 "other projects" "ls | parallel podman stop vulnfeed-e2e-x"
+bg "rm behind find -exec" 2 "other projects" "find . -exec podman rm vulnfeed-e2e-x {} +"
+bg "compose down by file with an env file" 2 "other projects" "podman compose -f deploy/compose.yaml --env-file other.env down"
+bg "compose down by file after cd" 2 "other projects" "cd /elsewhere && podman compose -f deploy/compose.yaml down"
+bg "compose down by file after pushd" 2 "other projects" "pushd /elsewhere; podman compose -f deploy/compose.yaml down"
+bg "rm own container, force and volumes" 0 - "podman rm -fv vulnfeed-e2e-x"
+bg "rm own container, long flags" 0 - "podman rm --force --volumes --ignore vulnfeed-e2e-x"
+bg "stop own container, --time=5" 0 - "podman stop --time=5 vulnfeed-e2e-x"
+bg "kill own container with a signal" 0 - "podman kill -s KILL vulnfeed-e2e-x"
+bg "e2e-style down with an env file and a project" 0 - "podman compose -p vulnfeed-e2e -f deploy/compose.yaml --env-file /tmp/e2e.env --profile ingest down -v"
+bg "cd then down with a project" 0 - "cd deploy && podman compose -p vulnfeed-local down"
 
 # 3. port-check.sh
 pc() { expect "port-check: $1" port-check.sh "$2" "$3" "$(bash_in "$4" "$dev")"; }

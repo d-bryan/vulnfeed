@@ -52,8 +52,9 @@ fi
 #   podman-compose) down, stop, kill or rm must name only this repository's
 #   projects in every -p, --project-name and COMPOSE_PROJECT_NAME it holds;
 #   naming none, it must use exactly one compose file, -f deploy/compose.yaml,
-#   no --project-directory, and no COMPOSE_PROJECT_NAME anywhere in the
-#   command line, so the file's own project name applies.
+#   and the command line may hold no COMPOSE_PROJECT_NAME, --env-file,
+#   --project-directory, cd or pushd, so the file's own project name applies;
+# - a stop, kill or remove behind xargs, parallel or find -exec is refused.
 others="Stopping or removing containers, pods or networks is limited to this repository's compose projects (vulnfeed-local, vulnfeed-e2e, vulnfeed-test); never other projects'. Name the project with -p (or use only -f deploy/compose.yaml), or each resource by its full name (vulnfeed-e2e-postgres-1, vulnfeed-e2e_default)."
 re_res="(^|[^[:alnum:]_])(podman|docker)$S(((container|pod)$S)?(stop|kill|rm|remove)|network$S(rm|remove))($S(.*))?$"
 re_compose="(^|[^[:alnum:]_])(docker-|podman-)?compose([[:space:]].*)?${S}(down|stop|kill|rm)$E"
@@ -61,11 +62,17 @@ re_project="(^|[[:space:]])(-p|--project-name)(=|$S)?([^[:space:]]+)"
 re_envname="compose_project_name=([^[:space:]]*)"
 re_file="(^|[[:space:]])(-f|--file)(=|$S)?[^[:space:]]+"
 re_ourfile="(^|[[:space:]])-f${S}deploy/compose\.yaml$E"
+re_wrapper="(^|[^[:alnum:]_])(xargs|parallel|-exec|-execdir|-ok|-okdir)([^[:alnum:]_]|$)"
+re_cd="(^|[^[:alnum:]_-])(cd|pushd)([[:space:]]|$)"
 while IFS= read -r seg; do
 	plain=${seg//\\/}
 	plain=${plain//\'/}
 	plain=${plain//\"/}
 	if [[ $plain =~ $re_res ]]; then
+		# A wrapper that appends arguments (xargs, parallel, find -exec)
+		# adds names the guard cannot see.
+		before=${plain%%"${BASH_REMATCH[0]}"*}
+		[[ $before =~ $re_wrapper ]] && block "$others"
 		if [[ $seg =~ $re_res ]]; then
 			ours_args "${BASH_REMATCH[9]}" || block "$others"
 		else
@@ -87,7 +94,7 @@ while IFS= read -r seg; do
 			rest=${rest#*"${BASH_REMATCH[0]}"}
 		done
 		if [ "$named" = 0 ]; then
-			[[ $cmd == *compose_project_name* || $plain == *--project-directory* ]] && block "$others"
+			[[ $cmd == *compose_project_name* || $cmd == *--env-file* || $cmd == *--project-directory* || $cmd =~ $re_cd ]] && block "$others"
 			files=0
 			rest=$plain
 			while [[ $rest =~ $re_file ]]; do
