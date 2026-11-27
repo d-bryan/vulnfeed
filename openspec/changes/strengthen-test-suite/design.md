@@ -254,6 +254,38 @@ Not applicable: tests and tooling only, nothing deployed. Revert by reverting th
 - **`openspec/config.yaml` context:** the linkname invariant names the signature test next to `newDB("postgres").Name() == "postgres"`.
 - The review's own doc list (`docs/reviews/…:737`, TEST-021) is covered by the first item.
 
+## Audit against master (2026-11-27)
+
+The plan was written at `d215b2c`. Since then eight changes merged with their docs follow-ups (harden-ingest-runs, bound-serve-database-access, guard-empty-loads, fix-api-data-edge-cases, harden-serve-http, harden-deployment-config, fix-oval-read-consistency, harden-ingest-fetch). Each task was checked against master @`79acda6`. No task is already done or obsolete; none changes scope or intent.
+
+| Task | Finding | Class |
+| --- | --- | --- |
+| 1.1 | Baseline; nothing to check. | as planned |
+| 2.1 | No `internal/linkcheck` yet. archtest derives shared packages (`SharedPackages`), and depguard's `shared` rule covers `**/internal/**` outside `internal/source`, so a new stdlib-only package is accepted. | as planned |
+| 2.2 | Still six linknames (cve 4, cpe 1, oval 1), same pins. harden-ingest-fetch added two more copies of the `go list -m -json` lookup: `upstreamSourceDir` in `cve/httppaths_test.go:61` and `cpe/httppaths_test.go:61`. Adjustment: these become `linkcheck.ModuleDir` calls too, with oval's `upstreamDir` (D1: the module-directory lookup is what is shared). | adjusted |
+| 2.3 | Comments unchanged at `cve/driver.go:17-19`, `cpe/driver.go:16-18`, `oval/driver.go:16-18`, `cve/driver_test.go:10-13`; `TestMatchRowLinkname` still ORs (`:62`). | as planned |
+| 3.1 | `TestIngestAllRunsEverySource` (`ingest_integration_test.go:103-118`) still injects a failure under the busy scenario's name. harden-ingest-runs added `TestIngestAllSourceStopsOthersRun` (a stopped source, CR-005), not a busy one. The loop is now `ingest.go:69-76`; the busy line is `run.go:95`, logged with `source`. | as planned |
+| 3.2 | `statusEndpoint` gained a logger: `statusEndpoint(cfg, d, logger)` (`modules.go:111`; `StaleAfter: src.StaleAfter()` at :118). The test passes `nil, nil`. | adjusted |
+| 3.3 | `derive_test.go` unchanged; the dead check is still `:46-49`. | as planned |
+| 4.1 | `TestPrepareIdempotent` (`prepare_integration_test.go:76-84`) and `TestServeCannotWrite` (`:120-142`) unchanged. | as planned |
+| 4.2 | `TestCpeListsOnFixtures` now `list_integration_test.go:246-286`; the count check is at :265. | as planned |
+| 4.3 | `TestFrameworkRoutesOff` unchanged (`api_test.go:76-88`). harden-serve-http added `TestUnknownPathIsProblem` for `/v1/does-not-exist`, not the framework routes. | as planned |
+| 4.4 | `TestListsBuildOnce` now `lists_test.go:89-115`, sleep at :109. `Lists.Get` still uses `singleflight.Group.Do` and starts no goroutine. | as planned |
+| 5.1 | The two forwarder copies remain (`msrc/store_integration_test.go:124-192`, `oval/store_integration_test.go:220-289`). | as planned |
+| 5.2 | `cve` has only `TestStoreUnavailableAfterOutage` (container stopped); `cpe` has unit-level classification only. Since bound-serve-database-access, every cpe read maps an unreachable database to `cpe.ErrUnavailable` through `db.ReadFailure` (`rows.go:123`). Adjustment: the cpe test asserts `errors.Is(err, ErrUnavailable)` (the 503 sentinel) instead of `db.IsUnreachable`. | adjusted |
+| 5.3 | `/readyz` is still tested going down only (`readiness_integration_test.go:18-43`); `TestServeStartsWithDatabaseDown` (unit, port 1) never sees it come back. | as planned |
+| 5.4 | No CLI-level test; the load-level one is `load_integration_test.go:241-253`, and guard-empty-loads kept the message "no definitions loaded for oracle 8.9" (`load.go:83`). `withOvalSteps` knows debian, alpine, ubuntu. | as planned |
+| 6.1 | The three walkers still skip every unexported field (`cve/coverage_test.go:48`, `oval/dto_test.go:193`, `msrc/coverage_test.go:25`). | as planned |
+| 6.2 | `dtoFixtures` still has 8 entries; `opensuse-leap` missing (`families.go:77`). | as planned |
+| 7.1 | `run.sh` still has no section 4; 93 hooks tests pass today. | as planned |
+| 7.2 | The guard now knows `vulnfeed-test` (`bash-guard.sh:41`: `ours` ends in `vulnfeed-(local\|e2e\|test)-`). Adjustment: "ours" widens to `vulnfeed-(local\|e2e\|test)[-_]`, and the allowed cases add `podman network rm vulnfeed-test_default`. | adjusted |
+| 8.1 | Makefile has `full-ingest` now; `check` unchanged (`Makefile:40-42`). `go mod tidy -diff` exits 0. See the O1 note below. | as planned |
+| 8.2 | harden-deployment-config added `timeout-minutes`; the lint job's steps are unchanged. `go mod verify` prints "all modules verified". | as planned |
+| 8.3 | The `make check` line is `CLAUDE.md:74`, still "same as CI". The cve/cpe checklist ("Check all of these on every upstream bump") and the goval list (`CLAUDE.md:119`) have grown; `TestLinknameSignatures` is added to each. | as planned |
+| 9.1, 9.2 | Final checks. | as planned |
+
+**O1 note.** O1's evidence has changed: `openspec validate --all --strict` now exits **0** (16 of 16 items). The eight proposal-only changes have been archived, and the two left, `harden-e2e-checks` and `review-security-pass`, set `skip_specs: true`, so they validate with zero deltas. Option (B), which the owner chose, is still green and still differs from CI only on a half-planned change. Apply keeps (B) as decided; the change from (B) to (A) is one line in the Makefile if the owner prefers it now.
+
 ## Open Questions
 
 - No open Q- ID is touched. Two answered ones are relied on and left as they are:
