@@ -40,19 +40,19 @@ See proposal.md, "Why". Current state:
 | B. `bash -n` in `make check` | Cheap | Misses every API drift |
 | C. No automated check | None | Examples rot |
 
-### D3. How far the examples go toward OOS-001 (owner decision, open)
+### D3. How far the examples go toward OOS-001 (owner decision, 2026-11-27: A)
 
 OOS-001 excludes "scanning hosts or matching installed packages" ("Considered and excluded: vuls does this"). The approved plan had `oval-package-fix.sh` compare an installed version using the distro's own comparator (`apk version -t`, `dpkg --compare-versions`), and a `--host` mode reading `/etc/os-release` and the installed versions. `kb-coverage.sh` takes KB numbers as arguments, and the README would show `Get-HotFix` for collecting them.
 
 | Option | For | Against |
 | --- | --- | --- |
-| **A. Lookups only (recommended)** | `oval-package-fix.sh` lists definitions and fixed versions. `kb-coverage.sh` answers "do these KBs include the fix", a supersedence lookup on numbers the user gives; the README does not present it as checking a machine. Clearly on the API side of OOS-001; every code path runs in e2e | The reader compares versions themselves (the API already says comparison is the client's) |
+| **A. Lookups only (chosen)** | `oval-package-fix.sh` lists definitions and fixed versions. `kb-coverage.sh` answers "do these KBs include the fix", a supersedence lookup on numbers the user gives; the README does not present it as checking a machine. Clearly on the API side of OOS-001; every code path runs in e2e | The reader compares versions themselves (the API already says comparison is the client's) |
 | B. A, plus an optional installed version compared with the distro's own tool when present | Shows the client-side half the API leaves out, without guessing (no `sort -V`) | The comparator branch never runs in e2e (no `apk` or `dpkg` on the macOS host); closer to "matching installed packages" |
 | C. B, plus `--host` (the approved plan) | The most immediately useful on a real Alpine, Debian or Ubuntu box | Reads the host's package database: the scanning that OOS-001 excludes and vuls does; untested in e2e |
 
 Evidence: `02-REQUIREMENTS.md` OOS-001. The `listOvalByPackage` description in `api/openapi-3.0.yaml`: "Version comparison is left to the client." The e2e host is macOS, so a distro-comparator branch would need its own container run to be tested.
 
-Effect on the artifacts: with A, the spec stands as written. With B, the spec gains one requirement ("oval-package-fix compares an installed version only with the distro's own tool") and tasks gain its manual check. With C, a further requirement covers `--host`, and the proposal's Out of scope changes.
+Effect on the artifacts: with A (chosen), the spec stands as written, and neither example takes an installed version or reads the host. Had B been chosen, the spec gains one requirement ("oval-package-fix compares an installed version only with the distro's own tool") and tasks gain its manual check. With C, a further requirement covers `--host`, and the proposal's Out of scope changes.
 
 ### D4. Exit codes
 
@@ -104,8 +104,8 @@ None. New files, plus one e2e section; rollback is reverting the commits.
 
 - D1 bash + curl + jq: taken (2026-11-27, plan review).
 - D2 checked in `make e2e`: taken (2026-11-27, plan review).
-- D3 how far toward OOS-001: **open**, recommended A.
+- D3 how far toward OOS-001: A, lookups only (2026-11-27, after design).
 
 ## Open Questions
 
-No Q- ID is touched. D3 above is the only open item, and it is an owner decision, not a deferrable question.
+None. No Q- ID is touched, and D3 is decided.

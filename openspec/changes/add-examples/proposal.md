@@ -16,7 +16,7 @@ The README shows single `curl` calls, and the OpenAPI files list every operation
 - **`examples/README.md`**: prerequisites, the ingests each example needs, sample output and the exit-code convention.
 - **`deploy/e2e.sh` runs every example** against the data it already loads: cve `paloalto`, cpe `vuls`, oval `alpine 3.24` and `msrc` (owner decision D2). As elsewhere in e2e, inputs come from the loaded rows.
 - **`README.md`** links to `examples/`; **`CLAUDE.md`**'s repo map gains a row for it.
-- How far the examples may compare *installed* versions (`oval-package-fix.sh` with an installed version or `--host`, `kb-coverage.sh` with installed KBs) touches OOS-001. That is an owner decision in design D3.
+- The examples stay lookups (owner decision D3, OOS-001). `oval-package-fix.sh` lists fixed versions and leaves comparison to the reader. `kb-coverage.sh` checks KB numbers the user gives. Neither reads the host's installed packages or updates.
 
 No change to code paths, configuration, images or the API.
 
