@@ -44,7 +44,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
 
 ## 4. `CLAUDE.md` and `openspec/config.yaml` (design D8, D9)
 
-- [ ] 4.1 Update the repo-map rows for the shared-code row, `internal/source/cve/`, `cpe/`, `msrc/` and `internal/status/` (design D8). Verify:
+- [x] 4.1 Update the repo-map rows for the shared-code row, `internal/source/cve/`, `cpe/`, `msrc/` and `internal/status/` (design D8). Verify:
   - the table keeps two columns per row;
   - the design-invariants bullets from tasks 6.2 and 7.3 of the archived change are unchanged;
   - every file named (`map.go`, `migrate.go`, `lists.go`) exists in its module;
