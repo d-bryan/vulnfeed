@@ -37,11 +37,12 @@ Documentation and `CLAUDE.md` only. Each item names its design ID. The evidence:
 - **`04-DOMAIN-MODEL.md`:** the `AdvisoryCves` and `KbSupersedence` rows, the `ingest msrc` row's skip clause, and the `never-loaded` lifecycle row.
 - **`09-VALIDATION-PLAN.md`:** a header sentence for `fix-api-data-edge-cases`, and TEST-012's status gains the malformed-ID walk tests.
 - **`08-IMPLEMENTATION-ROADMAP.md`:** the phase 3 note's "an unchanged commit is not reloaded" gains the code pin and schema version, and a dated note after `guard-empty-loads`'s.
+- **`openspec/config.yaml`:** the `cpe` invariant gains the `MAX(id)` read of `serve` (design D9).
 - **`CLAUDE.md`, repo map:** the `internal/cache`, `internal/status`, `internal/source/cve`, `cpe` and `msrc` rows. The two design-invariant notes were added by tasks 6.2 and 7.3 of the archived change.
 - **No change needed:**
   - **`03`, `05`, `07`, `10`, `README.md` and the diagrams:** nothing they state changed.
   - **BR-001, BR-002, BR-004, NFR-008, CON-003:** their text holds.
-  - **`openspec/config.yaml`:** its context states no stamp, skip or list rule.
+  - **`openspec/config.yaml`, beyond the one clause above:** its context states no skip, list or status rule.
   - **The OpenAPI contract and `info.version`:** description text only; `info.version` stays `0.1.0` (the archived design, D7).
   - **ADR-002, 003, 004, 006, 007, 008:** unchanged.
   - **The review report, the frozen package snapshot and `machine-readable/`:** never edited.
@@ -64,7 +65,7 @@ None: documentation only. `.openspec.yaml` sets `skip_specs: true`. The archive 
 - **Files:**
   - `docs/architecture/02-REQUIREMENTS.md`, `04-DOMAIN-MODEL.md`, `06-ARCHITECTURE.md`, `08-IMPLEMENTATION-ROADMAP.md` and `09-VALIDATION-PLAN.md`;
   - `docs/architecture/adr/ADR-001-embed-upstream-libraries.md` and `adr/ADR-005-cursor-pagination.md`;
-  - `CLAUDE.md`.
+  - `CLAUDE.md` and `openspec/config.yaml`.
 
   Nothing in the frozen package snapshot or `machine-readable/`.
 - **Out of scope:**
