@@ -134,6 +134,9 @@ func (s *Source) replace(ctx context.Context, conn *pgx.Conn, sha, vulnPath, sup
 	})
 }
 
+// errNoRecords is the failure of a file that stores no record.
+var errNoRecords = errors.New("no records")
+
 // copyVulnerabilities streams the vulnerability file into its table: one
 // row per record holding upstream's JSON (design D4). A repeated CVE ID
 // fails on the primary key.
@@ -142,7 +145,7 @@ func copyVulnerabilities(ctx context.Context, tx pgx.Tx, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.CopyFrom(ctx, pgx.Identifier{"vulnerabilities"}, []string{"cve_id", "record"},
+	n, err := tx.CopyFrom(ctx, pgx.Identifier{"vulnerabilities"}, []string{"cve_id", "record"},
 		pgx.CopyFromFunc(func() ([]any, error) {
 			v, err := recs.Next()
 			if err != nil || v == nil {
@@ -157,6 +160,11 @@ func copyVulnerabilities(ctx context.Context, tx pgx.Tx, r io.Reader) error {
 	if err != nil {
 		return fmt.Errorf("copy %s: %w", vulnerabilityFile, err)
 	}
+	// An empty file would replace the source with nothing; failing here rolls
+	// the deletes back (design D10).
+	if n == 0 {
+		return fmt.Errorf("%s: %w", vulnerabilityFile, errNoRecords)
+	}
 	return nil
 }
 
@@ -167,7 +175,7 @@ func copySupersedence(ctx context.Context, tx pgx.Tx, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.CopyFrom(ctx, pgx.Identifier{"kb_supersedence"}, []string{"kb_id", "superseded_by"},
+	n, err := tx.CopyFrom(ctx, pgx.Identifier{"kb_supersedence"}, []string{"kb_id", "superseded_by"},
 		pgx.CopyFromFunc(func() ([]any, error) {
 			e, err := recs.Next()
 			if err != nil || e == nil {
@@ -177,6 +185,11 @@ func copySupersedence(ctx context.Context, tx pgx.Tx, r io.Reader) error {
 		}))
 	if err != nil {
 		return fmt.Errorf("copy %s: %w", supersedenceFile, err)
+	}
+	// Entries without a successor are skipped by the decoder, so a file of
+	// them carries no supersedence and counts as empty (design D10).
+	if n == 0 {
+		return fmt.Errorf("%s: %w", supersedenceFile, errNoRecords)
 	}
 	return nil
 }

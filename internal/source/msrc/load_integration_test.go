@@ -291,6 +291,14 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 		"NUL in a record": {"main", func(t *testing.T, up *msrctest.Upstream) {
 			up.Publish(t, "main", shaB, `[{"CVEID":"CVE-2099-0001","Title":"a\u0000"}]`, supB)
 		}, "NUL"},
+		// Spec msrc-source, "An empty MSRC file fails the load" (design D10):
+		// a file that stores no record would replace the source with nothing.
+		"empty vulnerability file": {"main", func(t *testing.T, up *msrctest.Upstream) {
+			up.Publish(t, "main", shaB, `[]`, supB)
+		}, vulnerabilityFile},
+		"supersedence file without successors": {"main", func(t *testing.T, up *msrctest.Upstream) {
+			up.Publish(t, "main", shaB, vulnsB, `[{"KBID":"4000002","Supersededby":{"KBIDs":[]}},{"KBID":"4000009"}]`)
+		}, supersedenceFile},
 		// Spec msrc-source, "MSRC input is checked before it is stored":
 		// scenario "Oversized file". The decoder reads whitespace past the
 		// source's limit, inside the transaction, so the rollback keeps A.

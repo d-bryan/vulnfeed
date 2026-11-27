@@ -120,7 +120,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 
 ## 8. MSRC: empty file fails (design D10, O3; spec `msrc-source`, "An empty MSRC file fails the load")
 
-- [ ] 8.1 Count what `CopyFrom` stored.
+- [x] 8.1 Count what `CopyFrom` stored.
   - **Test first:** `internal/source/msrc` `TestLoadFailureKeepsRows` gains two cases through `msrctest` (scenarios "Empty vulnerability file", "Empty supersedence file"):
     - a vulnerability file holding `[]`;
     - a supersedence file whose entries all lack successors.
