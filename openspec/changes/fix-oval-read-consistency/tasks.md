@@ -30,7 +30,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
   Verify: `go test ./internal/source/oval/...` passes unchanged.
 - [x] 2.2 Add `TestPackagePageDuringReload` (spec scenario "Package page during a reload"). It loads a fixture release with more than one definition for a package and takes page 1 at `limit=1` as the expected answer. It then sets `betweenReads` to reload the same release with `mustLoadItem`, and asserts the page equals the expected one and carries a `nextCursor`. Verify: it fails on today's code (empty items or packages); record the failure in the commit message.
-- [ ] 2.3 Add `TestAdvisoriesDuringReload` (spec scenario "Advisory list built during a reload"). With `afterAdvisoryBuild` set to reload the release once, the first answer equals one load's first page, and the next request answers from the new load. Also add `TestLoadStampsEachReload` (`load_integration_test.go`): two loads of one release give two different `GetLastModified` stamps. Verify: the advisory test fails on today's code, because the list is cached under the old stamp; the stamp test passes.
+- [x] 2.3 Add `TestAdvisoriesDuringReload` (spec scenario "Advisory list built during a reload"). With `afterAdvisoryBuild` set to reload the release once, the first answer equals one load's first page, and the next request answers from the new load. Also add `TestLoadStampsEachReload` (`load_integration_test.go`): two loads of one release give two different `GetLastModified` stamps. Verify: the advisory test fails on today's code, because the list is cached under the old stamp; the stamp test passes.
 
 ## 3. Package pages in one snapshot (design D1)
 

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	ovaldb "github.com/vulsio/goval-dictionary/db"
 	"github.com/vulsio/goval-dictionary/models"
 	gormschema "gorm.io/gorm/schema"
@@ -505,4 +506,30 @@ func TestReloadKeepsReachableComponents(t *testing.T) {
 		t.Errorf("answers: %d before, %d after; components reached: %d before, %d after", len(before), len(after), n, m)
 	}
 	t.Logf("compared %d Red Hat answers reaching %d components", len(before), n)
+}
+
+// Design D3: each load of a release gives its root a new stamp, the premise
+// of the advisory builds' stamp check. goval's GetLastModified returns the
+// root's Timestamp, which every build step sets to time.Now().
+func TestLoadStampsEachReload(t *testing.T) {
+	_, dsn := loadDB(t)
+	drv, err := ovaldb.NewDB(dialect, dsn, false, ovaldb.Option{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = drv.CloseDB() }()
+	step := filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL))
+	stamp := func() time.Time {
+		t.Helper()
+		mustLoadItem(t, dsn, "debian", "12", step)
+		s, err := drv.GetLastModified(ovalconfig.Debian, "12")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	first, second := stamp(), stamp()
+	if first.Before(neverLoadedBefore) || second.Equal(first) {
+		t.Errorf("stamps %v then %v; want two load times that differ", first, second)
+	}
 }
