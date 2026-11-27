@@ -75,10 +75,12 @@ func TestServersEntry(t *testing.T) {
 // Spec api-contract, "Only contract routes are served": docs UI is off.
 func TestFrameworkRoutesOff(t *testing.T) {
 	a := newTestAPI(t, thingModule)
+	// Each is an unknown path, answered with the same 404 problem+json as
+	// any other (spec api-contract, "Errors are problem+json"; CR-049).
 	for _, path := range []string{"/docs", "/schemas/HealthStatus.json", "/schemas/thing.json"} {
-		if rec := do(t, a, http.MethodGet, path); rec.Code != http.StatusNotFound {
-			t.Errorf("GET %s = %d, want 404", path, rec.Code)
-		}
+		t.Run("GET "+path, func(t *testing.T) {
+			assertProblem(t, do(t, a, http.MethodGet, path), http.StatusNotFound)
+		})
 	}
 	for _, path := range []string{"/openapi.yaml", "/openapi-3.0.yaml", "/openapi.json", "/openapi-3.0.json"} {
 		if rec := do(t, a, http.MethodGet, path); rec.Code != http.StatusOK {
