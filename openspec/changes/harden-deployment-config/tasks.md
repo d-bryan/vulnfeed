@@ -51,10 +51,10 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 7. Final checks
 
-- [ ] 7.1 `go tool -modfile=tools/go.mod golangci-lint run` and `go test ./...` pass.
-- [ ] 7.2 `make check` passes (lint, test, hooks-test, spec), and `go run ./cmd/vulnfeed spec` leaves `api/` with no diff.
-- [ ] 7.3 `make test-integration` passes, including the three new role-script tests.
-- [ ] 7.4 `make e2e` passes with the new compose settings (TEST-017 in part, TEST-018): `git` runs in the hardened `ingest`, and the read-only `serve` answers. Record the check count.
+- [x] 7.1 `go tool -modfile=tools/go.mod golangci-lint run` and `go test ./...` pass.
+- [x] 7.2 `make check` passes (lint, test, hooks-test, spec), and `go run ./cmd/vulnfeed spec` leaves `api/` with no diff.
+- [x] 7.3 `make test-integration` passes, including the three new role-script tests.
+- [x] 7.4 `make e2e` passes with the new compose settings (TEST-017 in part, TEST-018): `git` runs in the hardened `ingest`, and the read-only `serve` answers. Record the check count.
 - [ ] 7.5 `openspec validate harden-deployment-config --strict` and `openspec validate --all --strict` pass.
 
 ## Workflow follow-up
