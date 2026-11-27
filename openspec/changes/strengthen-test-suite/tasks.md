@@ -62,7 +62,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
   - `go test -race -tags integration ./internal/db/ -run 'TestServeCannotWrite|TestPrepareIdempotent'` passes;
   - mutation: a temporary `GRANT CREATE ON SCHEMA cve TO vulnfeed_serve` between the two snapshots fails `TestPrepareIdempotent`;
   - mutation: running a `CREATE TABLE` statement as the superuser instead of the serve role fails `TestServeCannotWrite`.
-- [ ] 4.2 In `TestCpeListsOnFixtures` (`internal/source/cve/list_integration_test.go:243-249`), assert the kept CVE ID and that its one NVD record is the `cpe:/a:acme:widget:1.0` one. Verify:
+- [x] 4.2 In `TestCpeListsOnFixtures` (`internal/source/cve/list_integration_test.go:243-249`), assert the kept CVE ID and that its one NVD record is the `cpe:/a:acme:widget:1.0` one. Verify:
   - `go test -race -tags integration ./internal/source/cve/ -run TestCpeListsOnFixtures` passes;
   - mutation: pointing the fixture's matching row at `acme:other` fails the ID check rather than the count.
 - [ ] 4.3 In `TestFrameworkRoutesOff` (`internal/api/api_test.go:76-88`), send the 404 paths through `assertProblem`. Verify `go test ./internal/api/` passes. A plain-text 404 would be a `harden-serve-http` defect (Risks).

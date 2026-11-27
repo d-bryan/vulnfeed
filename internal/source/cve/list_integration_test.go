@@ -265,6 +265,11 @@ func TestCpeListsOnFixtures(t *testing.T) {
 	if len(details) != 1 || len(details[0].Nvd) != 1 {
 		t.Fatalf("CpeDetails(CVE-2099-0101) = %+v, want one CVE with its one matching NVD record", details)
 	}
+	// The kept record is fixture row 9101, the acme:widget:1.0 one, not
+	// 9102 (acme:other) of the same CVE (CR-049).
+	if d := details[0]; d.CveID != "CVE-2099-0101" || len(d.Nvd[0].Cpes) != 1 || d.Nvd[0].Cpes[0].URI != "cpe:/a:acme:widget:1.0" {
+		t.Errorf("CpeDetails(CVE-2099-0101) kept %s with NVD CPEs %+v, want CVE-2099-0101 with only cpe:/a:acme:widget:1.0", d.CveID, d.Nvd[0].Cpes)
+	}
 
 	all := serveStoreWith(t, pg, defaultCVE)
 	ids, err = all.ListIDs(ctx, "cpe:/a:acme:widget")
