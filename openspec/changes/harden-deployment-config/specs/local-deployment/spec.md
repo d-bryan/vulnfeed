@@ -8,12 +8,12 @@ Compose SHALL run the `vulnfeed` (serve) and `ingest` services with `no-new-priv
 #### Scenario: Serve container settings
 - **WHEN** compose is up
 - **THEN** the `vulnfeed` container is configured with `no-new-privileges`
-- **AND** its dropped capabilities are `ALL`
+- **AND** the container has no effective and no bounding Linux capabilities (the engine may list the dropped ones as `ALL` or spelled out)
 
 #### Scenario: Ingest container settings
 - **WHEN** the user runs `compose run --rm ingest <source>`
 - **THEN** the `ingest` container is configured with `no-new-privileges`
-- **AND** its dropped capabilities are `ALL`
+- **AND** the container has no effective and no bounding Linux capabilities (the engine may list the dropped ones as `ALL` or spelled out)
 
 #### Scenario: Both services still work
 - **GIVEN** the containers run with these settings

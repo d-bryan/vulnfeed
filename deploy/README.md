@@ -209,6 +209,13 @@ to change it: a number of bytes with an optional unit (`B`, `KiB`, `MiB`,
 `GiB`, `TiB`, for example `2GiB`), or `off`. A malformed value stops `serve`
 at start. `deploy/.env.example` shows the line.
 
+The live caches stay well under 512 MB (the full set of CPE lists and titles
+measured about 170 to 180 MB of live heap). The container's memory, as
+`podman stats` shows it, peaks at about 0.5 to 0.65 GB while a `searchCpes`
+scores the titles, because the garbage that scoring creates is returned to
+the system late (measured 2026-11-27 after a full `ingest cpe`, with the 128
+largest pair lists built). That is expected with the default limit.
+
 ### If the first start fails
 
 The role script runs only on an empty data volume. If it failed (for example

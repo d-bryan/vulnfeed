@@ -1,6 +1,6 @@
 # Measurements: harden-deployment-config (TEST-019, CPE part; CR-055; task 4.2)
 
-Status: **taken, and apply stopped for the owner** (stop condition of design D4: CPE container memory with the full LRU above 512 MB). Task 4.2 stays open until the owner answers.
+Status: **taken**. The stop condition of design D4 (CPE container memory with the full LRU above 512 MB) was met, and the owner accepted the result on 2026-11-27 (design.md, "Owner decisions at apply").
 
 - **Date:** 2026-11-27.
 - **Machine:** Podman 6.2.1 machine `default-machine`, 8 vCPUs, 12 GiB. PostgreSQL 18.7 (compose image). Images built from this branch.
