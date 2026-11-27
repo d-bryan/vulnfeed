@@ -40,7 +40,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
   - the phase 4 row keeps its column count;
   - the timeouts written (20, 20, 30, 45, 15, 10) match `.github/workflows/ci.yml`;
   - `git diff` shows only added lines apart from the row's one clause, and the closing estimates paragraph stays last.
-- [ ] 3.2 `09-VALIDATION-PLAN.md`: the header sentence, and the TEST-004, TEST-017, TEST-018 and TEST-019 additions. Verify:
+- [x] 3.2 `09-VALIDATION-PLAN.md`: the header sentence, and the TEST-004, TEST-017, TEST-018 and TEST-019 additions. Verify:
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - each changed row keeps its column count;
   - TEST-017's "39 checks, 38 when the host has no non-loopback address" (D10) is unchanged by this task, and TEST-019 still ends with a status that begins with the earlier text;
