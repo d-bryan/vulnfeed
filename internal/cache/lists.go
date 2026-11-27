@@ -7,6 +7,7 @@ import (
 	"container/list"
 	"context"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,9 +15,22 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// StampFunc reads a source's fetch_meta.LastFetchedAt. migrated is false
-// while no feed has ever loaded, so the schema has no tables.
-type StampFunc func(ctx context.Context) (at time.Time, migrated bool, err error)
+// Stamp says which state of a source's data a cache entry belongs to: the
+// source's fetch_meta.LastFetchedAt, plus a sequence number for a module
+// whose data can change without a new fetch time (the cpe module's
+// MAX(categorized_cpes.id), fix-api-data-edge-cases D4). Two stamps are
+// equal when both parts are.
+type Stamp struct {
+	At  time.Time
+	Seq int64
+}
+
+// Equal reports whether s and o name the same state of the data.
+func (s Stamp) Equal(o Stamp) bool { return s.At.Equal(o.At) && s.Seq == o.Seq }
+
+// StampFunc reads a source's current Stamp. migrated is false while no feed
+// has ever loaded, so the schema has no tables.
+type StampFunc func(ctx context.Context) (stamp Stamp, migrated bool, err error)
 
 // Config sets up a cache for one module.
 type Config struct {
@@ -32,7 +46,7 @@ type Config struct {
 }
 
 // Lists is serve's in-memory cache of the sorted sets a module's list
-// operations page. Every entry belongs to one LastFetchedAt: when that
+// operations page. Every entry belongs to one Stamp: when that
 // changes, every entry is dropped. Entries are built on first use, one build
 // per key at a time; failed builds are not kept. Nothing refreshes on a
 // timer (NFR-008).
@@ -41,7 +55,7 @@ type Lists struct {
 	group singleflight.Group
 
 	mu    sync.Mutex
-	built time.Time                // the LastFetchedAt the entries belong to
+	built Stamp                    // the Stamp the entries belong to
 	fixed map[string]any           // keys without LRUPrefix
 	lru   map[string]*list.Element // keys with LRUPrefix, values *lruEntry
 	order *list.List               // LRU keys, most recently used first
@@ -57,7 +71,7 @@ func NewLists(cfg Config) *Lists {
 	return &Lists{cfg: cfg, fixed: map[string]any{}, lru: map[string]*list.Element{}, order: list.New()}
 }
 
-// Get returns the entry key, building it with build when this LastFetchedAt
+// Get returns the entry key, building it with build when this Stamp
 // has none. A never-migrated schema gives nil and builds nothing; a stamp
 // error (the module's unavailable sentinel included) is returned as it is.
 // build runs without the request's cancellation, because requests waiting on
@@ -73,7 +87,7 @@ func (l *Lists) Get(ctx context.Context, key string, build func(context.Context)
 	if v, ok := l.lookup(at, key); ok {
 		return v, nil
 	}
-	v, err, _ := l.group.Do(key+"@"+at.Format(time.RFC3339Nano), func() (any, error) {
+	v, err, _ := l.group.Do(key+"@"+at.At.Format(time.RFC3339Nano)+"#"+strconv.FormatInt(at.Seq, 10), func() (any, error) {
 		if v, ok := l.lookup(at, key); ok {
 			return v, nil
 		}
@@ -89,9 +103,9 @@ func (l *Lists) Get(ctx context.Context, key string, build func(context.Context)
 	return v, err
 }
 
-// lookup returns the entry for key under LastFetchedAt at. A stamp other
+// lookup returns the entry for key under Stamp at. A stamp other
 // than the entries' own drops them all first.
-func (l *Lists) lookup(at time.Time, key string) (any, bool) {
+func (l *Lists) lookup(at Stamp, key string) (any, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !at.Equal(l.built) {
@@ -109,8 +123,8 @@ func (l *Lists) lookup(at time.Time, key string) (any, bool) {
 }
 
 // keep stores a built entry, unless the entries have moved on to another
-// LastFetchedAt while it was built.
-func (l *Lists) keep(at time.Time, key string, v any) {
+// Stamp while it was built.
+func (l *Lists) keep(at Stamp, key string, v any) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !at.Equal(l.built) {

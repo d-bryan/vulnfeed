@@ -3,7 +3,6 @@ package cpe
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 	"github.com/vulsio/go-cpe-dictionary/models"
@@ -37,7 +36,7 @@ func newLists(logger *slog.Logger, stamp cache.StampFunc) *cache.Lists {
 // listStamp reads LastFetchedAt through upstream's GetFetchMeta, as the
 // read-only role. A missing table means no feed has loaded; an unreachable
 // database is ErrUnavailable (design D6, D9).
-func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
+func (s *Store) listStamp(ctx context.Context) (cache.Stamp, bool, error) {
 	var meta *models.FetchMeta
 	err := s.drv.Do(ctx, func(drv cpedb.DB) error {
 		var err error
@@ -46,11 +45,11 @@ func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
 	})
 	switch {
 	case db.IsUndefinedTable(err):
-		return time.Time{}, false, nil
+		return cache.Stamp{}, false, nil
 	case err != nil:
-		return time.Time{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cpe fetch metadata")
+		return cache.Stamp{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cpe fetch metadata")
 	}
-	return meta.LastFetchedAt, true, nil
+	return cache.Stamp{At: meta.LastFetchedAt}, true, nil
 }
 
 // ListPairs returns, in pairOrder, every vendor/product pair with a CPE in

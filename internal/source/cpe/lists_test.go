@@ -26,10 +26,10 @@ func (s *stamps) set(at time.Time) {
 	s.at, s.migrated, s.err = at, true, nil
 }
 
-func (s *stamps) stamp(context.Context) (time.Time, bool, error) {
+func (s *stamps) stamp(context.Context) (cache.Stamp, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.at, s.migrated, s.err
+	return cache.Stamp{At: s.at}, s.migrated, s.err
 }
 
 // counter is a build that counts its calls and returns value.

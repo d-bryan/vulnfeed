@@ -3,7 +3,6 @@ package cve
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
@@ -33,7 +32,7 @@ func newLists(logger *slog.Logger, stamp cache.StampFunc) *cache.Lists {
 // listStamp reads LastFetchedAt through upstream's GetFetchMeta, as the
 // read-only role. A missing table means no feed has loaded; an unreachable
 // database is ErrUnavailable (design D1, D7).
-func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
+func (s *Store) listStamp(ctx context.Context) (cache.Stamp, bool, error) {
 	var meta *models.FetchMeta
 	err := s.drv.Do(ctx, func(drv cvedb.DB) error {
 		var err error
@@ -42,9 +41,9 @@ func (s *Store) listStamp(ctx context.Context) (time.Time, bool, error) {
 	})
 	switch {
 	case db.IsUndefinedTable(err):
-		return time.Time{}, false, nil
+		return cache.Stamp{}, false, nil
 	case err != nil:
-		return time.Time{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cve fetch metadata")
+		return cache.Stamp{}, false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "cve fetch metadata")
 	}
-	return meta.LastFetchedAt, true, nil
+	return cache.Stamp{At: meta.LastFetchedAt}, true, nil
 }

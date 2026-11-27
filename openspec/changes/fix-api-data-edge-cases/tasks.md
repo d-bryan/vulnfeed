@@ -59,7 +59,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
 
 ## 5. Shared cache stamps that only move forward (design D4)
 
-- [ ] 5.1 Give the cache a composite stamp.
+- [x] 5.1 Give the cache a composite stamp.
   - **Test first** (`internal/cache/lists_test.go`): `TestListsStampSeq`. A stamp with the same `At` and a new `Seq` drops the entries; an equal stamp reuses them.
   - **Code:**
     - Add `cache.Stamp{At time.Time; Seq int64}` with an `Equal` method. `StampFunc` returns it, and the singleflight key includes `Seq`.

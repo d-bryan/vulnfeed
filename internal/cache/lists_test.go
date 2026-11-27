@@ -17,14 +17,18 @@ var errTestUnavailable = errors.New("the TEST database is unavailable")
 type stamps struct {
 	mu       sync.Mutex
 	at       time.Time
+	seq      int64
 	migrated bool
 	err      error
 }
 
-func (s *stamps) set(at time.Time) {
+func (s *stamps) set(at time.Time) { s.setSeq(at, 0) }
+
+// setSeq sets the stamp's At and Seq together.
+func (s *stamps) setSeq(at time.Time, seq int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.at, s.migrated, s.err = at, true, nil
+	s.at, s.seq, s.migrated, s.err = at, seq, true, nil
 }
 
 func (s *stamps) fail(err error) {
@@ -33,10 +37,10 @@ func (s *stamps) fail(err error) {
 	s.err = err
 }
 
-func (s *stamps) stamp(context.Context) (time.Time, bool, error) {
+func (s *stamps) stamp(context.Context) (Stamp, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.at, s.migrated, s.err
+	return Stamp{At: s.at, Seq: s.seq}, s.migrated, s.err
 }
 
 // counter is a build that counts its calls and returns value.
@@ -166,7 +170,7 @@ func TestListsOlderStampNotKept(t *testing.T) {
 	build := func(context.Context) (any, int, error) {
 		n.Add(1)
 		s.set(t0.Add(time.Minute)) // a load lands while the entry builds
-		_, _ = l.lookup(t0.Add(time.Minute), "other")
+		_, _ = l.lookup(Stamp{At: t0.Add(time.Minute)}, "other")
 		return "old", 1, nil
 	}
 	if v, err := l.Get(ctx, "ids", build); err != nil || v != "old" {
@@ -177,6 +181,35 @@ func TestListsOlderStampNotKept(t *testing.T) {
 	}
 	if n.Load() != 2 {
 		t.Errorf("built %d times, want 2", n.Load())
+	}
+}
+
+// fix-api-data-edge-cases D4: the stamp is (At, Seq). The same At with a new
+// Seq drops the entries (a CPE insert that committed without a new fetch
+// time), and an equal stamp reuses them.
+func TestListsStampSeq(t *testing.T) {
+	s := &stamps{}
+	s.setSeq(t0, 7)
+	l := newTestLists(s, 8)
+	ctx := context.Background()
+	var fixed, lru atomic.Int64
+	get := func() {
+		_, _ = l.Get(ctx, "ids", counter(&fixed, "a"))
+		_, _ = l.Get(ctx, testPrefix+"x", counter(&lru, "b"))
+	}
+	get()
+	get()
+	if fixed.Load() != 1 || lru.Load() != 1 {
+		t.Fatalf("builds under an equal stamp: fixed %d, lru %d; want 1 each", fixed.Load(), lru.Load())
+	}
+	s.setSeq(t0, 8)
+	get()
+	if fixed.Load() != 2 || lru.Load() != 2 {
+		t.Errorf("builds under a new Seq: fixed %d, lru %d; want 2 each", fixed.Load(), lru.Load())
+	}
+	get()
+	if fixed.Load() != 2 || lru.Load() != 2 {
+		t.Errorf("builds under the same new Seq again: fixed %d, lru %d; want still 2 each", fixed.Load(), lru.Load())
 	}
 }
 
