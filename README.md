@@ -119,7 +119,9 @@ make e2e                # bring up the compose deployment and check it end to en
 make licences           # the licence of every linked module, into build/licences
 ```
 
-### Release builds
+### Releases
+
+A version tag (`vX.Y.Z`) makes CI publish the `serve` and `ingest` images, for `linux/amd64` and `linux/arm64`, to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` (tags `X.Y.Z` and `X.Y`), and a GitHub release with the archives below. CI runs lint, the unit tests, the contract diff, the breaking-change check and the secret scan, and never starts a database; see [`CONTRIBUTING.md`](CONTRIBUTING.md). To build the archives locally:
 
 ```sh
 make release-check      # validate .goreleaser.yml

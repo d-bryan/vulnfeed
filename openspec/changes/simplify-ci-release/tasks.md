@@ -20,7 +20,7 @@ Commit messages start with `simplify-ci-release:`. Nothing here pushes, tags or 
 
 ## 5. Documentation
 
-- [ ] 5.1 `CONTRIBUTING.md` (required checks `lint`, `test`, `spec`, `breaking-change`, `secret-scan`; releases by tag; run `make check` and `make e2e` before a pull request or a tag), `README.md` (published images and releases), `CLAUDE.md` (repo map row for CI). Verify: every command named runs.
+- [x] 5.1 `CONTRIBUTING.md` (required checks `lint`, `test`, `spec`, `breaking-change`, `secret-scan`; releases by tag; run `make check` and `make e2e` before a pull request or a tag), `README.md` (published images and releases), `CLAUDE.md` (repo map row for CI). Verify: every command named runs.
 
 ## 6. Final checks
 

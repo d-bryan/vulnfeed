@@ -23,22 +23,31 @@ This points git at `.githooks/`, whose `pre-commit` hook checks what you stage, 
 - the format of staged Go files (gofumpt and goimports through the pinned golangci-lint);
 - `go mod tidy -diff`, when `go.mod` or `go.sum` is staged.
 
-`git commit --no-verify` skips it; CI runs every check anyway. Run `make check` before opening a pull request: lint, unit tests, hook tests, the generated contract, module tidiness, OpenSpec validation and the full-history secret scan.
+`git commit --no-verify` skips it. Before opening a pull request, run:
+
+- `make check`: lint, unit tests, hook tests, the generated contract (TEST-005), breaking changes against `master` (TEST-006), module tidiness, OpenSpec validation and the full-history secret scan;
+- `make test-integration` and `make e2e` when a change touches the database, ingest or the deployment: CI never starts a database, so nothing else runs them.
 
 ## CI checks
 
-`.github/workflows/ci.yml` runs on pull requests into `staging` and on pushes to `staging` and `master`. Its jobs, which are the required checks:
+`.github/workflows/ci.yml` runs on pull requests into `staging` and on pushes to `staging` and `master`. None of its jobs starts a database. Its checks, which are the required checks:
 
 | Check | What it runs |
 | --- | --- |
-| `lint` | golangci-lint, `go mod tidy -diff`, `go mod verify`, the Claude Code hook tests |
-| `test` | `go test -race ./...` |
-| `integration` | the PostgreSQL tests, through testcontainers |
-| `e2e` | `deploy/e2e.sh`: the compose deployment end to end |
-| `spec` | the committed `api/` matches what `vulnfeed spec` generates |
-| `breaking-change` | `make api-breaking`: a breaking change to `api/openapi-3.0.yaml` against the target branch needs a major `info.version` increase (below 1.0.0, the minor); skipped on pushes to `master` |
+| `lint` | golangci-lint (`tools/golangci-lint/go.mod`) |
+| `test` | `go test -race ./...`, after `lint`; unit tests only (the PostgreSQL tests are behind the `integration` build tag) |
+| `spec` | the committed `api/` matches what `vulnfeed spec` generates (TEST-005) |
+| `breaking-change` | `make api-breaking`: a breaking change to `api/openapi-3.0.yaml` needs a major `info.version` increase (below 1.0.0, the minor), against the pull request's target, `master` for a push to `staging`, or the previous `master` commit for a push to `master` or a tag (TEST-006) |
 | `secret-scan` | `make secret-scan` over the whole history |
-| `openspec` | `openspec validate --all --strict` |
+
+## Releases
+
+A tag `vX.Y.Z` on `master` runs the five checks, then publishes:
+
+- `images`: the `serve` and `ingest` images for `linux/amd64` and `linux/arm64`, pushed to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` with the tags `X.Y.Z` and `X.Y` (never `latest`);
+- `release`: goreleaser's GitHub release, with an archive per platform and `checksums.txt`.
+
+Before tagging, run `make check`, `make test-integration` and `make e2e` on `master`, since CI does not exercise the images. `make release-snapshot` builds the same archives locally without publishing.
 
 ## GitHub settings
 
@@ -49,10 +58,11 @@ The repository owner applies these once, after the first push of `master`:
 3. Add a branch ruleset for `master` and one for `staging`, each with:
    - restrict deletions; block force pushes;
    - require a pull request before merging;
-   - require status checks to pass: `lint`, `test`, `integration`, `e2e`, `spec`, `breaking-change`, `secret-scan`, `openspec`. A check can only be picked once it has run, so add them after the first CI run.
+   - require status checks to pass: `lint`, `test`, `spec`, `breaking-change`, `secret-scan`. A check can only be picked once it has run, so add them after the first CI run.
    - For `master`, leave "require branches to be up to date before merging" off: each promotion adds a merge commit to `master` that `staging` does not have.
    - For `master`, allow only merge commits, so `staging`'s commits, and the checks recorded on them, reach `master` unchanged.
 4. Checks from manual runs (`workflow_dispatch`) do not satisfy a ruleset; a re-run of a push or pull request run does.
+5. The first image push creates the two GHCR packages; check each package's visibility in its settings, and make it public if the images should be pulled without a login.
 
 ## Changes
 
