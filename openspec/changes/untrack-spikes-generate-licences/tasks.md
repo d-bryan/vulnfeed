@@ -19,7 +19,7 @@ Commit messages start with `untrack-spikes-generate-licences:`. Integration and 
 
 ## 4. Final checks
 
-- [ ] 4.1 Lint, `go test ./...`, `make test-integration`, `make check`, `make e2e`, `openspec validate --all --strict`.
+- [x] 4.1 Lint, `go test ./...`, `make test-integration`, `make check`, `make e2e`, `openspec validate --all --strict`.
 
 ## Workflow follow-up
 
