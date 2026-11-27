@@ -3,6 +3,7 @@ package oval
 import (
 	"encoding/xml"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/inconshreveable/log15"
@@ -31,9 +32,14 @@ func buildUbuntu(_ string, f Fetched) ([]models.Root, error) {
 
 		// The ported converter (ubuntu.go; owner decision O8), not
 		// ubuntu.ConvertToModel, which reads no package from current feeds.
-		defs, err := ubuntuConvertToModel(&ovalroot)
+		defs, tally, err := ubuntuConvertToModel(&ovalroot)
 		if err != nil {
 			return nil, fmt.Errorf("Failed to convert from OVAL to goval-dictionary model. err: %w", err) //nolint:staticcheck // ST1005: upstream's wording
+		}
+		// One warning per file, where upstream warned per criterion (design
+		// D8). The message is upstream's, so a log search still matches.
+		if tally.count > 0 {
+			log15.Warn("Failed to detect patch status.", "File", fileName(r.URL), "Count", tally.count, "Examples", strings.Join(tally.examples, " | "))
 		}
 		roots = append(roots, models.Root{
 			Family:      ovalconfig.Ubuntu,

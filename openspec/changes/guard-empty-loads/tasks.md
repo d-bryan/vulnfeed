@@ -103,7 +103,7 @@ Nothing under `docs/` is edited. The design lists the updates for `sync-docs-gua
 
 ## 7. OVAL: unrecognised Ubuntu phrases counted (design D8, O1; spec `oval-source`, "Unrecognised Ubuntu phrases are counted")
 
-- [ ] 7.1 Tally in the converter, one warning per file.
+- [x] 7.1 Tally in the converter, one warning per file.
   - **Test first:**
     - unit `TestUbuntuConvertUnknownPhrase`: two criteria with an unknown phrase give no package, the others give theirs, and the tally holds count 2 with the phrase as an example (at most 3 distinct examples);
     - `TestBuildUbuntuLogsOnce`: capture log15's root handler (restore it with `t.Cleanup`) and see exactly one `Failed to detect patch status.` record for the file, with `Count` 2;

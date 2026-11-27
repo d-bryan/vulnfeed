@@ -17,6 +17,11 @@ package oval
 //     forbidigo bans package-level viper here;
 //   - parseUbuntuObjects skips an object whose comment names no package,
 //     where upstream indexes a nil match and panics;
+//   - walkUbuntuCriterion records a criterion whose phrase it does not
+//     recognise in a tally instead of logging it, and ubuntuConvertToModel
+//     returns the tally, so buildUbuntu logs one warning per file with the
+//     count and up to three examples (guard-empty-loads D8; upstream warned
+//     once per criterion, 947,580 times for jammy);
 //   - names carry "ubuntu" so they do not clash in this package; errors use
 //     fmt.Errorf with upstream's wording.
 //
@@ -27,22 +32,41 @@ package oval
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/inconshreveable/log15"
 	"github.com/vulsio/goval-dictionary/models"
 	"github.com/vulsio/goval-dictionary/models/ubuntu"
 	"github.com/vulsio/goval-dictionary/models/util"
 )
 
-// ubuntuConvertToModel is upstream's ConvertToModel.
-func ubuntuConvertToModel(root *ubuntu.Root) ([]models.Definition, error) {
+// ubuntuTally counts the criteria whose phrase the converter does not
+// recognise, with up to ubuntuMaxExamples distinct comments as examples.
+type ubuntuTally struct {
+	count    int
+	examples []string
+}
+
+// ubuntuMaxExamples bounds the examples a warning carries.
+const ubuntuMaxExamples = 3
+
+func (t *ubuntuTally) add(comment string) {
+	t.count++
+	if len(t.examples) < ubuntuMaxExamples && !slices.Contains(t.examples, comment) {
+		t.examples = append(t.examples, comment)
+	}
+}
+
+// ubuntuConvertToModel is upstream's ConvertToModel, which also returns the
+// tally of unrecognised criteria.
+func ubuntuConvertToModel(root *ubuntu.Root) ([]models.Definition, ubuntuTally, error) {
+	var tally ubuntuTally
 	tests, err := parseUbuntuTests(*root)
 	if err != nil {
-		return nil, fmt.Errorf("Failed to parse oval.Tests. err: %w", err) //nolint:staticcheck // ST1005: upstream's wording
+		return nil, tally, fmt.Errorf("Failed to parse oval.Tests. err: %w", err) //nolint:staticcheck // ST1005: upstream's wording
 	}
-	return parseUbuntuDefinitions(root.Definitions.Definitions, tests), nil
+	return parseUbuntuDefinitions(root.Definitions.Definitions, tests, &tally), tally, nil
 }
 
 // ubuntuDpkgInfoTest is upstream's dpkgInfoTest.
@@ -122,7 +146,7 @@ func followUbuntuTestRefs(test ubuntu.Textfilecontent54Test, objects map[string]
 // generator v2 writes ("2019-10-23T18:15:00Z").
 var ubuntuDateLayouts = []string{"2006-01-02", "2006-01-02 15:04:05", "2006-01-02 15:04:05 +0000", "2006-01-02 15:04:05 MST", time.RFC3339}
 
-func parseUbuntuDefinitions(ovalDefs []ubuntu.Definition, tests map[string]ubuntuDpkgInfoTest) []models.Definition {
+func parseUbuntuDefinitions(ovalDefs []ubuntu.Definition, tests map[string]ubuntuDpkgInfoTest, tally *ubuntuTally) []models.Definition {
 	defs := []models.Definition{}
 
 	for _, d := range ovalDefs {
@@ -176,7 +200,7 @@ func parseUbuntuDefinitions(ovalDefs []ubuntu.Definition, tests map[string]ubunt
 				Updated:         date,
 			},
 			Debian:        nil,
-			AffectedPacks: collectUbuntuPacks(d.Criteria, tests),
+			AffectedPacks: collectUbuntuPacks(d.Criteria, tests, tally),
 			References:    rs,
 		}
 
@@ -186,11 +210,11 @@ func parseUbuntuDefinitions(ovalDefs []ubuntu.Definition, tests map[string]ubunt
 	return defs
 }
 
-func collectUbuntuPacks(cri ubuntu.Criteria, tests map[string]ubuntuDpkgInfoTest) []models.Package {
-	return walkUbuntuCriterion(cri, tests)
+func collectUbuntuPacks(cri ubuntu.Criteria, tests map[string]ubuntuDpkgInfoTest, tally *ubuntuTally) []models.Package {
+	return walkUbuntuCriterion(cri, tests, tally)
 }
 
-func walkUbuntuCriterion(cri ubuntu.Criteria, tests map[string]ubuntuDpkgInfoTest) []models.Package {
+func walkUbuntuCriterion(cri ubuntu.Criteria, tests map[string]ubuntuDpkgInfoTest, tally *ubuntuTally) []models.Package {
 	pkgs := []models.Package{}
 	for _, c := range cri.Criterions {
 		t, ok := tests[c.TestRef]
@@ -221,12 +245,12 @@ func walkUbuntuCriterion(cri ubuntu.Criteria, tests map[string]ubuntuDpkgInfoTes
 				NotFixedYet: false,
 			})
 		} else {
-			log15.Warn("Failed to detect patch status.", "comment", c.Comment)
+			tally.add(c.Comment)
 		}
 	}
 
 	for _, c := range cri.Criterias {
-		if ps := walkUbuntuCriterion(c, tests); len(ps) > 0 {
+		if ps := walkUbuntuCriterion(c, tests, tally); len(ps) > 0 {
 			pkgs = append(pkgs, ps...)
 		}
 	}
