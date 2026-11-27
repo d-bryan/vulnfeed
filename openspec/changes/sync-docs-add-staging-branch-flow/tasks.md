@@ -4,7 +4,7 @@ Doc edits only (design D1). Commit messages start with `sync-docs-add-staging-br
 
 ## 1. Requirements and validation plan
 
-- [ ] 1.1 Items 1 and 2 (`02`). Verify against `.github/workflows/ci.yml` and `CONTRIBUTING.md`.
+- [x] 1.1 Items 1 and 2 (`02`). Verify against `.github/workflows/ci.yml` and `CONTRIBUTING.md`.
 - [ ] 1.2 Items 3 to 7 (`09`). Verify against `ci.yml`, the `Makefile` and the archived commits.
 
 ## 2. Architecture, roadmap, README
