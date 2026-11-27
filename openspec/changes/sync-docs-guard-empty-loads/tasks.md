@@ -39,7 +39,7 @@ Every task is one commit, and each message starts with `sync-docs-guard-empty-lo
 
 ## 4. `CLAUDE.md` (design D8)
 
-- [ ] 4.1 Append the empty-load checks to the `internal/source/cve/`, `cpe/`, `oval/` and `msrc/` repo-map rows. Verify:
+- [x] 4.1 Append the empty-load checks to the `internal/source/cve/`, `cpe/`, `oval/` and `msrc/` repo-map rows. Verify:
   - each table row keeps two columns (stdin script against `git show master:CLAUDE.md`);
   - the design-invariant paragraphs and the bump checklist are unchanged in `git diff`;
   - `make hooks-test` passes.
