@@ -87,6 +87,8 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - 200 with a `CveDetail` when an enabled feed has the CVE;
   - 404 when none does, including a CVE whose only records are in disabled feeds (BR-002), and a schema that no ingest has migrated yet (SQLSTATE `42P01`, read as an empty source);
   - 503 while PostgreSQL cannot be reached;
+  - 503 also while PostgreSQL refuses work for lack of resources (SQLSTATE class 53, such as "too many connections") or cancels a statement at the serve role's `statement_timeout` (57014), logged at WARN as overloaded (`bound-serve-database-access` D6, O3);
+  - 499 for a request whose client went away, logged at DEBUG only: a runtime status no operation declares (O4);
   - 500 for any other read error.
 - **`getCvesBatch`:** takes `{"cveIds": [...]}` with 1 to 50 IDs; 0, 51 or a null list is 422. It answers `{"cves": [...]}`: the known CVEs in the order their IDs were first given, unknown IDs left out, a repeated ID once.
 - **List operations** (`add-cursor-pagination`; specs `cve-source`, `pagination`):
@@ -94,7 +96,8 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   - `listCvesByCpe` pages, 25 at a time, the details of the same CVEs in the same order; each detail keeps only the enabled-feed records matching the CPE. `cpe` is required.
   - `cpe` must be a CPE 2.2 URI (`cpe:/<part>:<vendor>:<product>…`, parsed with go-cpe's `naming.UnbindURI`); anything else is 422.
   - `listCveAdvisories` pages, 25 at a time and ordered by advisory ID (byte order), the `AdvisoryCves` of `euvd`, `fortinet`, `paloalto` or `cisco`. `{feed}` is a plain string: `jvn` and any other value are 404, whatever the configuration (Q-003). A disabled feed answers an empty page without reading.
-  - Before the first load every list answers an empty page; while PostgreSQL cannot be reached, 503, as `getCve` does.
+  - Before the first load every list answers an empty page; while PostgreSQL cannot be reached or is overloaded, 503, and for a client that went away 499, as `getCve` does.
+  - Never loaded is decided by the cache stamp. Once a feed has loaded, a CVE table missing during a list build is a 500 that hides its cause, never an empty page, and the failed build is not cached (`bound-serve-database-access` D7, CR-032).
 
 **CPE operations** (`add-cpe-module` D6 to D9; spec `cpe-source`):
 - **`listCpeVendorProducts`:** pages, 50 at a time, every vendor/product pair with a CPE, current or deprecated, in an enabled CPE feed, once each, by vendor and then product in byte order.
@@ -108,8 +111,10 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
   `title` is required, 1 to 128 characters (O7); `limit` is 1 to 50 items, default 50. Huma rejects anything else with 422 before a read.
 - **Every CPE operation:**
   - a disabled feed contributes nothing, even with rows left from an earlier load (BR-002); with no feed enabled, nothing is read;
-  - before the first load, the lists answer empty pages and search no matches;
+  - before the first load, the lists answer empty pages and search no matches. Never loaded is decided by the cache stamp; once a feed has loaded, a missing `categorized_cpes` is a 500 that hides its cause, never an empty answer, and is not cached (`bound-serve-database-access` D7, CR-032);
   - while PostgreSQL cannot be reached, 503 naming no host, role or password;
+  - 503 also while PostgreSQL refuses work for lack of resources (SQLSTATE class 53) or cancels a statement at the serve role's `statement_timeout` (57014), logged at WARN as overloaded (`bound-serve-database-access` D6, O3);
+  - 499 for a request whose client went away, logged at DEBUG only (O4);
   - any other read error is a 500 that hides its cause.
 
 **MSRC operations** (`add-msrc-module` D8, D10, O2 to O5; spec `msrc-source`):
@@ -120,6 +125,8 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 - **Both operations:**
   - 404 for an unknown ID; for a disabled source, without reading, even when rows remain (BR-002); and for a schema `ingest` never migrated (SQLSTATE `42P01`);
   - 503 while PostgreSQL cannot be reached, naming no host, role or password, and normal answers again once it is back, without a restart;
+  - 503 also while PostgreSQL refuses work for lack of resources (SQLSTATE class 53) or cancels a statement at the serve role's `statement_timeout` (57014), logged at WARN as overloaded (`bound-serve-database-access` D6, O3);
+  - 499 for a request whose client went away, logged at DEBUG only (O4);
   - any other read error, including a stored record that fails to decode, is a 500 that hides its cause.
 
 **OVAL operations** (`add-oval-module` D7 to D9, D11, D16, O1, O9; spec `oval-source`):
@@ -132,6 +139,8 @@ Wiring lives in `cmd/vulnfeed/modules.go` (`add-cve-module` D12):
 - **Every OVAL operation:**
   - before the release or the `oval` schema was ever loaded, empty results: an empty page or an empty `definitions` list;
   - while PostgreSQL cannot be reached, 503 naming no host, role or password, and normal answers once it is back, without a restart;
+  - 503 also while PostgreSQL refuses work for lack of resources (SQLSTATE class 53) or cancels a statement at the serve role's `statement_timeout` (57014), logged at WARN as overloaded (`bound-serve-database-access` D6, O3);
+  - 499 for a request whose client went away, logged at DEBUG only (O4);
   - any other read error is a 500 that hides its cause.
 
 **Huma settings that shape the SDKs:**

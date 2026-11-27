@@ -7,7 +7,7 @@ Every task is one commit, and each message starts with `sync-docs-bound-serve-da
 - [x] 1.1 Update the `internal/db`, `internal/api` and `internal/source/cve` component rows (design D1). Verify:
   - every name added (`IsOverloaded`, `ServeDSN`, `Do`, `DriverCalls`, `PoolConfig`, `PoolConns`, `recovered`) exists in the code at `149d387` (`grep -rn` over `internal`);
   - each row keeps its column count.
-- [ ] 1.2 Add the overload (503, WARN) and cancelled-request (499, DEBUG) lines to the CVE, CPE, MSRC and OVAL error lists. Add the stamp rule for a missing table after the first load to the CVE and CPE lists (design D2). Verify:
+- [x] 1.2 Add the overload (503, WARN) and cancelled-request (499, DEBUG) lines to the CVE, CPE, MSRC and OVAL error lists. Add the stamp rule for a missing table after the first load to the CVE and CPE lists (design D2). Verify:
   - `git diff` touches only those lists;
   - the MSRC and OVAL 42P01 lines are unchanged.
 - [ ] 1.3 Add the `connect_timeout` comment to the `database:` block (design D3). Verify that the YAML block still parses: `python3 -I -c` with `yaml.safe_load` on the extracted block, or by eye if PyYAML is absent.
