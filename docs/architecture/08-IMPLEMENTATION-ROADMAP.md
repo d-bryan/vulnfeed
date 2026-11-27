@@ -113,4 +113,17 @@ Update 2026-11-26, `harden-ingest-runs`:
 - **CR-006 and CR-027 were reproduced** by their tests before the fix (`09-VALIDATION-PLAN.md`, TEST-016). No OpenAPI change.
 - **No gate moves.**
 
+Update 2026-11-27, `bound-serve-database-access`:
+- **The serve-side database findings are fixed** (review CR-003, CR-004 serve half, CR-032, CR-033; NFR-005, NFR-006, NFR-007):
+  - a default `connect_timeout` of 5 s;
+  - drivers open outside their store's lock;
+  - at most 8 upstream calls per store and 4 connections per serve pgx pool, so `serve` holds at most 44;
+  - the serve role has `CONNECTION LIMIT 50` and `statement_timeout` 60 s;
+  - overload answers 503 and a cancelled request 499;
+  - a CVE worker panic fails only its request;
+  - a missing table after the first load is a 500, not an empty list.
+- **The owner's decisions:** the values (O1); no new configuration keys (O2); a statement timeout answers 503 (O3); a cancelled request 499 (O4).
+- **CR-032 was reproduced** for `cve` and `cpe` by its tests before the fix. No OpenAPI change.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

@@ -28,7 +28,7 @@ Every task is one commit, and each message starts with `sync-docs-bound-serve-da
   - `grep -rn 'func TestRolesScript' internal` finds the test;
   - the row keeps its column count;
   - the TEST-017 row is unchanged.
-- [ ] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: add "Update 2026-11-27, `bound-serve-database-access`" after the `harden-ingest-runs` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
+- [x] 3.2 `08-IMPLEMENTATION-ROADMAP.md`: add "Update 2026-11-27, `bound-serve-database-access`" after the `harden-ingest-runs` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
 
 ## 4. `CLAUDE.md` (design D8)
 
