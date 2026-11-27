@@ -3,14 +3,20 @@
 # `serve`, the last stage and so the default target. Every base image is
 # pinned by index digest and every package by version; checked 2026-11-25.
 
-FROM docker.io/library/golang:1.27.4-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee AS build
+# The build stage runs on the builder's own platform and cross-compiles for
+# the target (simplify-ci-release D4), so a multi-platform build emulates only
+# the ingest stage's package install. TARGETOS and TARGETARCH are BuildKit's
+# automatic platform arguments; a single-platform build sets them to the host.
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27.4-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee AS build
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 # Static binary: the PostgreSQL path needs no cgo.
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/vulnfeed ./cmd/vulnfeed
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/vulnfeed ./cmd/vulnfeed
 # The licence files of every module linked into the binary, generated from
 # the module graph by the pinned go-licenses (untrack-spikes-generate-licences
 # D2; `make licences`, the same target a release uses).

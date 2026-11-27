@@ -8,7 +8,7 @@ Commit messages start with `simplify-ci-release:`. Nothing here pushes, tags or 
 
 ## 2. Images
 
-- [ ] 2.1 Cross-compiling build stage (D4). Verify: `make image` and `make e2e` still pass (41/41), and a local multi-platform build of both targets for `linux/amd64,linux/arm64` succeeds (`podman build --platform linux/amd64,linux/arm64 --manifest …`), with `vulnfeed version` from the arm64 image's binary naming the four upstreams.
+- [x] 2.1 Cross-compiling build stage (D4). Verify: `make image` and `make e2e` still pass (41/41), and a local multi-platform build of both targets for `linux/amd64,linux/arm64` succeeds (`podman build --platform linux/amd64,linux/arm64 --manifest …`), with `vulnfeed version` from the arm64 image's binary naming the four upstreams.
 
 ## 3. Release
 
