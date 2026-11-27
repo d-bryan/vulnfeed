@@ -3,8 +3,10 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/exec"
 	"strings"
@@ -20,6 +22,10 @@ import (
 
 const settingsHelperEnv = "VULNFEED_TEST_SETTINGS_HELPER"
 
+// goTransport is http.DefaultTransport as Go provides it, read when the
+// test binary starts, before any command runs.
+var goTransport = http.DefaultTransport
+
 // TestServeSettingsHelper is not a test on its own: the global viper
 // instance is process-wide and other tests here run ingest, so
 // TestServeLeavesUpstreamSettingsUnset runs this in a fresh process. It
@@ -32,6 +38,7 @@ func TestServeSettingsHelper(t *testing.T) {
 		t.Fatalf("spec exit %d", code)
 	}
 	printRevision("spec")
+	printTransport("spec")
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -42,6 +49,7 @@ func TestServeSettingsHelper(t *testing.T) {
 	}
 	closeDB()
 	printRevision("serve")
+	printTransport("serve")
 	b, _ := json.Marshal(ingest.UpstreamSettings())
 	_, _ = os.Stdout.WriteString("SETTINGS " + string(b) + "\n")
 }
@@ -53,8 +61,16 @@ func printRevision(after string) {
 	_, _ = os.Stdout.WriteString("REVISION " + after + " " + string(b) + "\n")
 }
 
+// printTransport reports whether http.DefaultTransport is still Go's own
+// after the named command; only ingest may replace it.
+func printTransport(after string) {
+	_, _ = fmt.Fprintf(os.Stdout, "TRANSPORT %s %t\n", after, http.DefaultTransport == goTransport)
+}
+
 // Spec ingest-runs, "Upstream library settings are set by ingest only":
-// scenario "Serve leaves them unset" (and spec, too); and "Source upstream
+// scenario "Serve leaves them unset" (and spec, too); "The default HTTP
+// transport is set by ingest only": scenario "Serve leaves the transport
+// alone"; and "Source upstream
 // settings are set by ingest only": scenarios "Serve leaves them unset" and
 // "Spec leaves them unset", for go-cve's, go-cpe's and goval's
 // config.Revision.
@@ -66,8 +82,17 @@ func TestServeLeavesUpstreamSettingsUnset(t *testing.T) {
 		t.Fatalf("helper: %v\n%s", err, out)
 	}
 	revisions := map[string]bool{}
+	transports := map[string]bool{}
 	sc := bufio.NewScanner(strings.NewReader(string(out)))
 	for sc.Scan() {
+		if rest, ok := strings.CutPrefix(sc.Text(), "TRANSPORT "); ok {
+			after, same, _ := strings.Cut(rest, " ")
+			transports[after] = true
+			if same != "true" {
+				t.Errorf("http.DefaultTransport is not Go's own after %s", after)
+			}
+			continue
+		}
 		if rest, ok := strings.CutPrefix(sc.Text(), "REVISION "); ok {
 			after, value, _ := strings.Cut(rest, " ")
 			revisions[after] = true
@@ -83,6 +108,9 @@ func TestServeLeavesUpstreamSettingsUnset(t *testing.T) {
 		for _, after := range []string{"spec", "serve"} {
 			if !revisions[after] {
 				t.Errorf("helper did not report config.Revision after %s", after)
+			}
+			if !transports[after] {
+				t.Errorf("helper did not report the default transport after %s", after)
 			}
 		}
 		var got map[string]any

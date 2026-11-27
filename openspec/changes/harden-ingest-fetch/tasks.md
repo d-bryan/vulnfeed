@@ -45,7 +45,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
     - `internal/source/oval` `TestEveryFamilyHasAStep` still sees every family's first host at the refusing proxy, now through the transport;
     - `internal/ingest` `TestRedact*` and `cmd/vulnfeed` `TestIngest*` show no proxy credentials in logs ("Recorded errors carry no secrets").
 
-- [ ] 2.3 **Serve and spec leave the transport alone.** Spec: `ingest-runs` "The default HTTP transport is set by ingest only", scenario "Serve leaves the transport alone".
+- [x] 2.3 **Serve and spec leave the transport alone.** Spec: `ingest-runs` "The default HTTP transport is set by ingest only", scenario "Serve leaves the transport alone".
   - **Test first:** in `cmd/vulnfeed/upstream_settings_test.go`, `TestServeSettingsHelper` records whether `http.DefaultTransport` is still Go's original value after `spec` and after building serve's handler. `TestServeLeavesUpstreamSettingsUnset` asserts it is.
   - **Code:** none expected.
   - **Verify:** the test passes. Add the transport check to `cmd/vulnfeed/ingest_integration_test.go:240`'s settings assertion.

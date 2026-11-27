@@ -250,6 +250,11 @@ func TestIngestSetsUpstreamSettings(t *testing.T) {
 	if !ok || tr.Proxy == nil {
 		t.Fatalf("http.DefaultTransport is %T with no Proxy", http.DefaultTransport)
 	}
+	// The default HTTP transport is set by ingest only, with the fetch
+	// limits (spec ingest-runs; harden-ingest-fetch design D1).
+	if http.DefaultTransport == goTransport || tr.ResponseHeaderTimeout != 60*time.Second {
+		t.Errorf("http.DefaultTransport is Go's own or has no header limit (%v)", tr.ResponseHeaderTimeout)
+	}
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://ghcr.io/v2/", nil)
 	if err != nil {
 		t.Fatal(err)
