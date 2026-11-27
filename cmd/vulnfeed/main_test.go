@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -9,6 +10,10 @@ import (
 // runCLI runs the CLI in-process with captured output.
 func runCLI(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
+	// ingest replaces http.DefaultTransport, with the configured proxy on
+	// it (harden-ingest-fetch design D1); later tests get the one they had.
+	tr := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = tr })
 	var out, errb bytes.Buffer
 	code = run(t.Context(), args, &out, &errb)
 	return code, out.String(), errb.String()

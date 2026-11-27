@@ -34,7 +34,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
     - a proxy URL that does not parse returns an error that does not repeat the value.
   - **Verify:** the new tests pass.
 
-- [ ] 2.2 **Set `http-proxy` to empty** (O1 b). Spec: `ingest-runs` MODIFIED "Upstream library settings are set by ingest only".
+- [x] 2.2 **Set `http-proxy` to empty** (O1 b). Spec: `ingest-runs` MODIFIED "Upstream library settings are set by ingest only".
   - **Test first:** `TestSetUpstreamSettings` expects `http-proxy` to be `""` whatever proxy is passed. A new assertion checks that the transport's `Proxy` returns the passed URL for an `https` and an `http` request.
   - **Code:**
     - `viper.Set("http-proxy", "")` and the doc comment in `upstream.go`;

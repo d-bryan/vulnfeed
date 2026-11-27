@@ -34,11 +34,13 @@ func newRefusingProxy(t *testing.T) *refusingProxy {
 		http.Error(w, "refused by the test proxy", http.StatusForbidden)
 	}))
 	t.Cleanup(p.Close)
-	// goval's fetchers read http-proxy, which ingest sets.
+	// goval's fetchers use http.DefaultTransport, which ingest sets up
+	// with the proxy (harden-ingest-fetch design D2, O1 b).
+	tr := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = tr })
 	if err := ingest.SetUpstreamSettings(p.URL); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ingest.SetUpstreamSettings("") })
 	return p
 }
 

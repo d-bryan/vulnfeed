@@ -49,7 +49,7 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 			for _, t := range targets {
 				t.src.ApplyUpstreamSettings()
 			}
-			logUpstreamSettings(logger)
+			logUpstreamSettings(logger, cfg.Ingest.HTTPProxy)
 
 			logger.Info("preparing database", "database", db.Describe(cfg.Database.IngestDSN))
 			if err := db.Prepare(cmd.Context(), cfg.Database.IngestDSN, cfg.Database.ServeRole); err != nil {
@@ -84,13 +84,12 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 }
 
 // logUpstreamSettings logs the upstream libraries' settings once per run,
-// with the proxy's credentials removed.
-func logUpstreamSettings(logger *slog.Logger) {
-	settings := ingest.UpstreamSettings()
-	if p, ok := settings["http-proxy"].(string); ok {
-		settings["http-proxy"] = ingest.RedactProxy(p)
-	}
-	logger.Info("upstream settings", "settings", settings)
+// with ingest.http_proxy, which the default transport carries now that the
+// upstreams' http-proxy key is empty (harden-ingest-fetch design D10),
+// without its credentials.
+func logUpstreamSettings(logger *slog.Logger, httpProxy string) {
+	logger.Info("upstream settings", "settings", ingest.UpstreamSettings(),
+		"http_proxy", ingest.RedactProxy(httpProxy))
 }
 
 // plan resolves the source argument and selection into targets. Every

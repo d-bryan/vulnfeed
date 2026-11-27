@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -240,8 +241,21 @@ func TestIngestSetsUpstreamSettings(t *testing.T) {
 		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
 	}
 	got := ingest.UpstreamSettings()
-	if got["batch-size"] != 25 || got["log-json"] != true || got["http-proxy"] != fakeProxy {
+	if got["batch-size"] != 25 || got["log-json"] != true || got["http-proxy"] != "" {
 		t.Errorf("upstream settings = %v", got)
+	}
+	// The proxy is on the default transport instead (harden-ingest-fetch
+	// design D2, O1 b).
+	tr, ok := http.DefaultTransport.(*http.Transport)
+	if !ok || tr.Proxy == nil {
+		t.Fatalf("http.DefaultTransport is %T with no Proxy", http.DefaultTransport)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://ghcr.io/v2/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, err := tr.Proxy(req); err != nil || u == nil || u.String() != fakeProxy {
+		t.Errorf("transport proxy = %v, %v; want the configured proxy", u, err)
 	}
 	if !strings.Contains(stderr, "upstream settings") || !strings.Contains(stderr, "proxy.internal:3128") {
 		t.Errorf("no log line with the upstream settings:\n%s", stderr)

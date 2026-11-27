@@ -13,7 +13,9 @@ import (
 // The fetch steps: the fetcher call of each upstream command
 // (commands/fetch-<distro>.go at v0.15.3) for one release, as design D3's
 // table names it. Each reads the whole release into memory and writes
-// nothing; upstream's HTTP client has no timeout and reads http-proxy.
+// nothing. Upstream's HTTP client has no timeout of its own; with
+// http-proxy empty it uses http.DefaultTransport, which ingest sets up with
+// the fetch limits and ingest.http_proxy (harden-ingest-fetch design D1, D2).
 
 func fetchDebian(rel string) (Fetched, error) {
 	rs, err := debianfetcher.FetchFiles([]string{rel})

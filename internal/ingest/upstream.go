@@ -33,12 +33,18 @@ var upstreamKeys = []string{
 //   - wait, full, without-jvncert, no-details: the upstream defaults.
 //   - log-json: true, so upstream progress bars go to io.Discard instead of
 //     standard error (accepted D7 amendment).
-//   - http-proxy: ingest.http_proxy; empty means Go's default transport.
+//   - http-proxy: always empty, so every upstream fetch path takes its
+//     no-proxy branch, which uses http.DefaultTransport
+//     (harden-ingest-fetch design D2, owner decision O1 b). With the key
+//     set, goval and go-cve's JVN cert fetch would build bare transports
+//     with no limits.
 //
-// It also replaces http.DefaultTransport with the bounded fetch transport
-// (spec ingest-runs, "The default HTTP transport is set by ingest only";
-// harden-ingest-fetch design D1). A proxy URL that does not parse is an
-// error, which never repeats the value, and nothing is changed.
+// It also replaces http.DefaultTransport with the bounded fetch transport,
+// which carries httpProxy, ingest.http_proxy (spec ingest-runs, "The
+// default HTTP transport is set by ingest only"; spec service-config, "The
+// ingest proxy covers every fetch"; design D1, D3). A proxy URL that does
+// not parse is an error, which never repeats the value, and nothing is
+// changed.
 func SetUpstreamSettings(httpProxy string) error {
 	tr, err := newFetchTransport(httpProxy)
 	if err != nil {
@@ -52,7 +58,7 @@ func SetUpstreamSettings(httpProxy string) error {
 	viper.Set("without-jvncert", false)
 	viper.Set("no-details", false)
 	viper.Set("log-json", true)
-	viper.Set("http-proxy", httpProxy)
+	viper.Set("http-proxy", "")
 	return nil
 }
 
