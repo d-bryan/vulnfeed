@@ -102,7 +102,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
     - `rankTitles(ctx, …) ([]scored, error)`, checking `ctx.Err()` every 4,096 titles per chunk;
     - `Search` returns the error before `titleCPEs`.
   - **Verify:** every `internal/source/cpe` unit test passes.
-- [ ] 6.2 Add the 2-slot gate.
+- [x] 6.2 Add the 2-slot gate.
   - **Test first:** in `api_test.go`, the fake `Reader`'s `Search` blocks on a channel. Then:
     - `TestSearchBusy` starts 2 blocked searches, and expects a third to answer 503 problem+json with `Retry-After: 1` and a "busy" detail after the (test-shortened) slot wait;
     - `TestSearchSlotFrees` releases one of the two within the wait, and expects the third to answer 200;

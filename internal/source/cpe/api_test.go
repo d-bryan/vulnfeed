@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 )
@@ -25,6 +26,11 @@ type fakeReader struct {
 
 	gotLimit     int // the limit Search last received
 	entriesCalls int // the ListEntries calls
+
+	// block, when set, holds every Search until it is closed (or ctx ends);
+	// entered gets one value per Search that has started.
+	block   chan struct{}
+	entered chan struct{}
 }
 
 func (f *fakeReader) ListPairs(context.Context) ([]CpeVendorProduct, error) { return f.pairs, f.err }
@@ -34,7 +40,16 @@ func (f *fakeReader) ListEntries(_ context.Context, vendor, product string) ([]C
 	return f.entries[vendor+"/"+product], f.err
 }
 
-func (f *fakeReader) Search(_ context.Context, _ string, limit int) ([]CpeMatch, error) {
+func (f *fakeReader) Search(ctx context.Context, _ string, limit int) ([]CpeMatch, error) {
+	if f.block != nil {
+		f.entered <- struct{}{}
+		select {
+		case <-f.block:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return f.matches[:min(limit, len(f.matches))], nil
+	}
 	f.gotLimit = limit
 	if f.err != nil {
 		return nil, f.err
@@ -317,5 +332,174 @@ func TestListCpesMaxLengthInContract(t *testing.T) {
 		if !found {
 			t.Errorf("listCpes has no parameter %s", name)
 		}
+	}
+}
+
+// blockedSearches starts n searches against a reader that holds them, and
+// waits until all n are inside Search (so each holds a slot). The caller
+// closes r.block to let them finish; the returned func waits for them and
+// returns their statuses.
+func blockedSearches(t *testing.T, a *api.API, r *fakeReader, n int) func() []int {
+	t.Helper()
+	codes := make(chan int, n)
+	for range n {
+		go func() { codes <- get(t, a, "/v1/cpes/search?title=go").Code }()
+	}
+	for range n {
+		select {
+		case <-r.entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a search did not start")
+		}
+	}
+	return func() []int {
+		out := make([]int, 0, n)
+		for range n {
+			out = append(out, <-codes)
+		}
+		return out
+	}
+}
+
+func busyReader() *fakeReader {
+	return &fakeReader{
+		block: make(chan struct{}), entered: make(chan struct{}, 8),
+		matches: []CpeMatch{{URI: "cpe:/a:golang:go", Title: "Go", Score: 1}},
+	}
+}
+
+// withSlotWait shortens the wait for a search slot for one test.
+func withSlotWait(t *testing.T, d time.Duration) {
+	t.Helper()
+	saved := slotWait
+	t.Cleanup(func() { slotWait = saved })
+	slotWait = d
+}
+
+// Spec cpe-source, "Search runs within a concurrency bound": scenario "Bound
+// reached" (harden-serve-http design D5, O3).
+func TestSearchBusy(t *testing.T) {
+	if searchSlots != 2 || searchWait != 2*time.Second || retryAfter != "1" {
+		t.Errorf("searchSlots %d, searchWait %v, retryAfter %q; want 2, 2s, 1", searchSlots, searchWait, retryAfter)
+	}
+	withSlotWait(t, 100*time.Millisecond)
+	r := busyReader()
+	a := cpeAPI(t, r)
+	wait := blockedSearches(t, a, r, 2)
+
+	start := time.Now()
+	rec := get(t, a, "/v1/cpes/search?title=go")
+	if rec.Code != http.StatusServiceUnavailable || !isProblem(rec) {
+		t.Fatalf("third search: status %d, body %s; want 503 problem+json", rec.Code, rec.Body)
+	}
+	if took := time.Since(start); took < 90*time.Millisecond {
+		t.Errorf("third search answered after %v, before the slot wait", took)
+	}
+	if got := rec.Header().Get("Retry-After"); got != "1" {
+		t.Errorf("Retry-After = %q, want 1", got)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "busy") {
+		t.Errorf("body %s does not say the search is busy", body)
+	}
+	for _, s := range []string{"127.0.0.1", "vulnfeed_serve", "postgres://", "password"} {
+		if strings.Contains(body, s) {
+			t.Errorf("body names %q", s)
+		}
+	}
+
+	close(r.block)
+	for _, code := range wait() {
+		if code != http.StatusOK {
+			t.Errorf("a held search answered %d, want 200", code)
+		}
+	}
+	// Both slots are free again.
+	if rec := get(t, a, "/v1/cpes/search?title=go"); rec.Code != http.StatusOK {
+		t.Errorf("search after the others finished: status %d, want 200", rec.Code)
+	}
+}
+
+// Spec cpe-source, "Search runs within a concurrency bound": scenario "Slot
+// frees in time".
+func TestSearchSlotFrees(t *testing.T) {
+	withSlotWait(t, 5*time.Second)
+	r := busyReader()
+	a := cpeAPI(t, r)
+	wait := blockedSearches(t, a, r, 2)
+
+	third := make(chan int, 1)
+	go func() { third <- get(t, a, "/v1/cpes/search?title=go").Code }()
+	select {
+	case code := <-third:
+		t.Fatalf("third search answered %d while both slots were held", code)
+	case <-time.After(150 * time.Millisecond):
+	}
+	// Finish the two held searches (the third waits behind them, then runs
+	// against the same reader, which no longer blocks).
+	close(r.block)
+	select {
+	case code := <-third:
+		if code != http.StatusOK {
+			t.Errorf("third search: status %d, want 200", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("third search did not finish after a slot freed")
+	}
+	_ = wait()
+}
+
+// Spec cpe-source, "Search runs within a concurrency bound": a request whose
+// client has gone while it waits returns at once, takes no slot, and is the
+// client leaving (499), not the server's overload (503).
+func TestSearchWaitCancelled(t *testing.T) {
+	withSlotWait(t, 5*time.Second)
+	r := busyReader()
+	a := cpeAPI(t, r)
+	wait := blockedSearches(t, a, r, 2)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/cpes/search?title=go", nil))
+		done <- rec
+	}()
+	time.Sleep(100 * time.Millisecond) // let it reach the wait
+	cancel()
+	select {
+	case rec := <-done:
+		if rec.Code != 499 {
+			t.Errorf("cancelled waiter: status %d, want 499", rec.Code)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the waiting request did not return when its context ended")
+	}
+	if n := len(r.entered); n != 0 {
+		t.Errorf("%d more searches entered the reader; the cancelled one must not", n)
+	}
+	// It took no slot: once the held searches leave, two new ones are both
+	// let in (blockedSearches fails the test if one is not).
+	close(r.block)
+	_ = wait()
+	r.block = make(chan struct{})
+	wait = blockedSearches(t, a, r, 2)
+	close(r.block)
+	_ = wait()
+}
+
+// Spec cpe-source, "Search runs within a concurrency bound": scenario
+// "Contract unchanged".
+func TestSearchDeclaresSameErrors(t *testing.T) {
+	op := cpeAPI(t, nil).OpenAPI().Paths["/v1/cpes/search"].Get
+	var got []string
+	for code := range op.Responses {
+		if code != "200" && code != "default" {
+			got = append(got, code)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"422", "500", "503"}) {
+		t.Errorf("searchCpes declares %v besides 200, want 422, 500 and 503", got)
 	}
 }

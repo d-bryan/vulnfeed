@@ -2,9 +2,11 @@ package cpe
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -64,11 +66,58 @@ func impossibleValue(v string) bool {
 	return strings.IndexByte(v, 0) >= 0 || !utf8.ValidString(v)
 }
 
+// The search bound (spec cpe-source, "Search runs within a concurrency
+// bound"; harden-serve-http design D5, O3). rankTitles already spreads one
+// search over every core, so 2 at once saturate the CPUs while the 6
+// CPU-second worst case stays at most 2 deep. 2 s is about two maximal
+// searches' time; Retry-After 1 s is shorter than one. 503, not 429: the
+// bound is global, not per client (RFC 9110 15.6.4, RFC 6585 4).
+//
+// The bound sits on top of the module's capped serve pool (db.PoolConns, 4
+// connections shared by every operation): a search holds its slot through
+// its reads, so at most 2 of those 4 connections are ever held by searches.
+const (
+	searchSlots = 2
+	searchWait  = 2 * time.Second
+	retryAfter  = "1"
+)
+
+// slotWait is the wait for a search slot; a variable so a test can shorten it.
+var slotWait = searchWait
+
+// searchGate holds one token per running search.
+type searchGate chan struct{}
+
+// acquire takes a slot, waiting up to slotWait. It returns the release func,
+// errBusy when the wait ran out, or ctx's error when the request ended first.
+func (g searchGate) acquire(ctx context.Context) (func(), error) {
+	release := func() { <-g }
+	select {
+	case g <- struct{}{}:
+		return release, nil
+	default:
+	}
+	timer := time.NewTimer(slotWait)
+	defer timer.Stop()
+	select {
+	case g <- struct{}{}:
+		return release, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-timer.C:
+		return nil, errBusy
+	}
+}
+
+// errBusy is acquire's answer when no slot freed within the wait.
+var errBusy = errors.New("CPE search is busy")
+
 // Register returns the registration of the CPE operations (tag cpe):
 // listCpeVendorProducts, listCpes and searchCpes. spec passes a nil reader:
 // the operations are the same, and a call answers 503.
 func Register(r Reader, logger *slog.Logger) api.Module {
 	logger = logger.With("source", Name)
+	gate := make(searchGate, searchSlots)
 	return func(a huma.API) {
 		huma.Register(a, huma.Operation{
 			OperationID: "listCpeVendorProducts",
@@ -142,6 +191,18 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 			if r == nil {
 				return nil, api.Unavailable(ErrUnavailable)
 			}
+			release, err := gate.acquire(ctx)
+			switch {
+			case errors.Is(err, errBusy):
+				return nil, huma.ErrorWithHeaders(
+					huma.Error503ServiceUnavailable("CPE search is busy; retry shortly"),
+					http.Header{"Retry-After": {retryAfter}})
+			case err != nil:
+				// The request's own context ended while it waited: the client
+				// left (ReadError answers 499 at DEBUG).
+				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CPE")
+			}
+			defer release()
 			matches, err := r.Search(ctx, in.Title, in.Limit)
 			if err != nil {
 				return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CPE")
