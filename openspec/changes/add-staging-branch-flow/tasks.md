@@ -13,7 +13,7 @@ No spec delta (`skip_specs: true`). Commit messages start with `add-staging-bran
 
 ## 3. Pre-commit rules
 
-- [ ] 3.1 `.githooks/pre-commit` and `make git-hooks` (D5). Verify in a throwaway clone with the hook enabled: a staged made-up token is refused; a staged unformatted Go file is refused with a message naming `golangci-lint fmt`; an untidy staged `go.mod` is refused; a clean commit passes; `--no-verify` skips it.
+- [x] 3.1 `.githooks/pre-commit` and `make git-hooks` (D5). Verify in a throwaway clone with the hook enabled: a staged made-up token is refused; a staged unformatted Go file is refused with a message naming `golangci-lint fmt`; an untidy staged `go.mod` is refused; a clean commit passes; `--no-verify` skips it.
 - [ ] 3.2 Enable it in this repository (`make git-hooks`) and confirm a commit from this worktree runs it.
 
 ## 4. Documentation

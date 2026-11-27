@@ -70,6 +70,11 @@ api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yam
 	fi; \
 	$(OASDIFF) breaking "$$base" "$(REVISION)" --fail-on MISSING-VERSION-BUMP
 
+# The pre-commit rules (add-staging-branch-flow D5) live in .githooks/; this
+# points the clone's git at them. Undo: git config --unset core.hooksPath.
+git-hooks: ## git-hooks: enable the pre-commit rules in .githooks (staged secret scan, Go format, go mod tidy)
+	git config core.hooksPath .githooks
+
 hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hooks
 	.claude/hooks/test/run.sh
 
