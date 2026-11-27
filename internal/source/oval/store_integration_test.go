@@ -5,13 +5,9 @@ package oval
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"maps"
-	"net"
-	"net/url"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -194,96 +190,20 @@ func TestStoreUnavailable(t *testing.T) {
 func TestStoreRecoversAfterOutage(t *testing.T) {
 	pg, ingestDSN := loadDB(t)
 	loadFixtures(t, ingestDSN)
-	u, err := url.Parse(pg.ServeDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fw := startForwarder(t, u.Host)
-	u.Host = fw.addr
-	s := serveStore(t, u.String())
+	dsn, fw := dbtest.ViaForwarder(t, pg.ServeDSN)
+	s := serveStore(t, dsn)
 
 	if loaded, err := everyRead(t, s); err != nil || loaded == 0 {
 		t.Fatalf("reads before the outage = %d loaded, %v", loaded, err)
 	}
-	fw.cut(t)
+	fw.Cut(t)
 	for i := range 2 {
 		if _, err := everyRead(t, s); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("read %d during the outage: err = %v, want ErrUnavailable", i+1, err)
 		}
 	}
-	fw.restore(t)
+	fw.Restore(t)
 	if loaded, err := everyRead(t, s); err != nil || loaded == 0 {
 		t.Errorf("reads after the database is back = %d loaded, %v; want data", loaded, err)
 	}
-}
-
-// forwarder relays TCP connections from addr to target until cut (as the
-// msrc module's tests do; modules share no code).
-type forwarder struct {
-	addr, target string
-
-	mu    sync.Mutex
-	ln    net.Listener
-	conns []net.Conn
-}
-
-func startForwarder(t *testing.T, target string) *forwarder {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := &forwarder{addr: ln.Addr().String(), target: target}
-	f.serve(ln)
-	t.Cleanup(func() { f.cut(t) })
-	return f
-}
-
-func (f *forwarder) serve(ln net.Listener) {
-	f.mu.Lock()
-	f.ln = ln
-	f.mu.Unlock()
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			up, err := net.Dial("tcp", f.target)
-			if err != nil {
-				_ = c.Close()
-				continue
-			}
-			f.mu.Lock()
-			f.conns = append(f.conns, c, up)
-			f.mu.Unlock()
-			go func() { _, _ = io.Copy(up, c); _ = up.Close() }()
-			go func() { _, _ = io.Copy(c, up); _ = c.Close() }()
-		}
-	}()
-}
-
-// cut stops listening and drops every relayed connection.
-func (f *forwarder) cut(t *testing.T) {
-	t.Helper()
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.ln != nil {
-		_ = f.ln.Close()
-		f.ln = nil
-	}
-	for _, c := range f.conns {
-		_ = c.Close()
-	}
-	f.conns = nil
-}
-
-// restore listens again on the same address.
-func (f *forwarder) restore(t *testing.T) {
-	t.Helper()
-	ln, err := net.Listen("tcp", f.addr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.serve(ln)
 }

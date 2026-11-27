@@ -78,7 +78,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 5. Recovery and the OVAL CLI case (CR-051; design D6)
 
-- [ ] 5.1 Move the forwarder to `internal/db/dbtest/forwarder.go` (`integration` tag): `StartForwarder`, `Addr`, `Cut`, `Restore` and `ViaForwarder`. Replace the copies in `internal/source/msrc/store_integration_test.go` and `internal/source/oval/store_integration_test.go`. Verify:
+- [x] 5.1 Move the forwarder to `internal/db/dbtest/forwarder.go` (`integration` tag): `StartForwarder`, `Addr`, `Cut`, `Restore` and `ViaForwarder`. Replace the copies in `internal/source/msrc/store_integration_test.go` and `internal/source/oval/store_integration_test.go`. Verify:
   - `go test -race -tags integration ./internal/source/msrc/ ./internal/source/oval/ -run 'Outage|Recover'` passes;
   - `grep -rn 'type forwarder' internal/source` finds nothing.
 - [ ] 5.2 Add `TestStoreCveRecoversAfterOutage` (`internal/source/cve/store_integration_test.go`) and `TestStoreCpeRecoversAfterOutage` (`internal/source/cpe/rows_integration_test.go`). Each goes through a forwarder: read, cut, the read fails as unavailable or unreachable, restore, and the same store reads again. Verify:
