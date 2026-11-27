@@ -40,13 +40,15 @@ compose() { $COMPOSE -p "$PROJECT" -f deploy/compose.yaml --env-file "$envfile" 
 # directory they are copied into.
 created=()
 docdir=$(mktemp -d)
+# Inventories and a jq-less PATH for the examples checks (add-examples).
+exdir=$(mktemp -d)
 cleanup() {
 	compose --profile ingest down -v >/dev/null 2>&1 || true
 	if [ "${#created[@]}" -gt 0 ]; then
 		$ENGINE rm -f "${created[@]}" >/dev/null 2>&1 || true
 	fi
 	rm -f "$envfile" "$cfgfile"
-	rm -rf "$docdir"
+	rm -rf "$docdir" "$exdir"
 }
 trap cleanup EXIT
 
@@ -332,6 +334,97 @@ check "GET /v1/msrc/vulnerabilities/CVE-2099-0000001 is 404" \
 	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/msrc/vulnerabilities/CVE-2099-0000001")" = 404
 check "GET /v1/msrc/kbs/99999999/supersedence is 404" \
 	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/msrc/kbs/99999999/supersedence")" = 404
+
+# >>> examples (add-examples)
+# Spec api-examples (design D6): every script in examples/ runs against the
+# data loaded above. Its inputs come from the loaded rows, or from the API's
+# answer for them, never from a hard-coded upstream record.
+ex() { # ex <want exit> <ERE the output must hold, or ''> <script> [args...]
+	local want=$1 pat=$2 script=examples/$3 out code=0
+	shift 3
+	out=$(VULNFEED_URL=$base "$script" "$@" 2>&1) || code=$?
+	if [ "$code" != "$want" ]; then
+		printf '      exit %s, want %s; last lines:\n' "$code" "$want"
+		printf '%s\n' "$out" | tail -5 | sed 's/^/      /'
+		return 1
+	fi
+	if [ -n "$pat" ] && ! grep -Eq -- "$pat" <<<"$out"; then
+		printf '      output lacks /%s/; last lines:\n' "$pat"
+		printf '%s\n' "$out" | tail -5 | sed 's/^/      /'
+		return 1
+	fi
+}
+ere() { sed 's/[][\.*^$+?(){}|/]/\\&/g' <<<"$1"; }
+ex_cpe=$(psql_one "SELECT p.uri FROM cve.paloalto_products p JOIN cve.paloaltos a ON p.paloalto_id = a.id
+	WHERE a.cve_id = '$cve_id' AND p.uri LIKE 'cpe:/%' ORDER BY p.uri LIMIT 1" | tr -d '[:space:]')
+# A CVE with a numbered fixing KB that something supersedes, that KB, and its
+# first successor. The only read of the upstream record shape (D6).
+kb_row=$(psql_one "SELECT v.cve_id || ' ' || (a.article #>> '{}') || ' ' || s.superseded_by[1]
+	FROM msrc.vulnerabilities v
+	CROSS JOIN LATERAL jsonb_path_query(v.record, '\$.Products[*].KBs[*].Article') AS a(article)
+	JOIN msrc.kb_supersedence s ON s.kb_id = a.article #>> '{}'
+	WHERE v.cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' AND cardinality(s.superseded_by) > 0 ORDER BY 1 LIMIT 1")
+read -r kb_cve kb_fix kb_next <<<"$kb_row" || true
+# A product fixed by that KB whose name no other product's name contains, so
+# --product selects it alone.
+kb_product=$(curl -sf "$base/v1/msrc/vulnerabilities/${kb_cve:-none}" | jq -r --arg k "${kb_fix:-}" '
+	[.products[].name | ascii_downcase] as $all
+	| first(.products[] | select(any(.kbs[]?; .article == $k)) | .name
+		| select(ascii_downcase as $n | [$all[] | select(contains($n))] | length == 1))' || true)
+adv=$(curl -sf "$base/v1/cves/$cve_id" | jq -r '.paloalto[0].advisoryId // empty' || true)
+check "examples: inputs from the loaded rows (cpe '$ex_cpe'; '$kb_cve' fixed by KB$kb_fix, superseded by KB$kb_next, product '$kb_product'; advisory '$adv')" \
+	bash -c '[[ $1 == cpe:/* ]] && [[ $2 =~ ^CVE- ]] && [[ $3 =~ ^[0-9]{5,8}$ ]] && [[ $4 =~ ^[0-9]{5,8}$ ]] && [ -n "$5" ] && [ -n "$6" ]' \
+	_ "$ex_cpe" "${kb_cve:-}" "${kb_fix:-}" "${kb_next:-}" "$kb_product" "$adv"
+for s in check-sources.sh cve-card.sh cpe-exposure.sh oval-package-fix.sh kb-coverage.sh; do
+	check "examples: $s --help prints usage and exits 2" ex 2 '^usage: ' "$s" --help
+done
+for s in cve-card.sh oval-package-fix.sh kb-coverage.sh; do
+	check "examples: $s with no arguments prints usage and exits 2" ex 2 '^usage: ' "$s"
+done
+mkdir -p "$exdir/bin"
+ln -s "$(command -v curl)" "$exdir/bin/curl"
+check "examples: check-sources.sh without jq on the PATH names jq and exits 2" \
+	bash -c 'out=$(PATH=$1 /bin/bash examples/check-sources.sh 2>&1); [ $? = 2 ] && grep -q jq <<<"$out"' _ "$exdir/bin"
+
+check "examples: check-sources.sh exits 1 with alpine 3.99 unavailable" \
+	ex 1 '^oval +alpine +3\.99 +unavailable' check-sources.sh
+check "examples: check-sources.sh --source msrc exits 0" ex 0 '^msrc +' check-sources.sh --source msrc
+check "examples: check-sources.sh --source msrc prints only msrc rows" \
+	bash -c 'set -o pipefail; VULNFEED_URL=$1 examples/check-sources.sh --source msrc 2>/dev/null |
+		awk "NR > 1 {rows++; if (\$1 != \"msrc\") bad = 1} END {exit bad || rows == 0}"' _ "$base"
+
+check "examples: cve-card.sh $cve_id names the CVE" ex 0 "^$cve_id\$" cve-card.sh "$cve_id"
+check "examples: cve-card.sh $cve_id shows advisory $adv" \
+	ex 0 "^  paloalto +$(ere "$adv")" cve-card.sh "$cve_id"
+check "examples: cve-card.sh $oval_cve --oval alpine/3.24 lists a definition's packages" \
+	ex 0 '^    [^ ].*  (fixed in |no fix)' cve-card.sh "$oval_cve" --oval alpine/3.24
+check "examples: cve-card.sh CVE-2099-0000001 exits 3" ex 3 '' cve-card.sh CVE-2099-0000001
+check "examples: cve-card.sh cve-2024-3400 reports the 422 and exits 2" ex 2 '^422 ' cve-card.sh cve-2024-3400
+
+printf '# e2e inventory\n\n%s\n' "$ex_cpe" >"$exdir/inventory"
+printf '# nothing matches\n\ncpe:/a:vulnfeed-e2e:none  # made up\n' >"$exdir/none"
+check "examples: cpe-exposure.sh lists $cve_id for $ex_cpe and exits 1" \
+	ex 1 "$(printf '\t%s\t' "$cve_id")" cpe-exposure.sh "$exdir/inventory"
+check "examples: cpe-exposure.sh with VULNFEED_PAGE_LIMIT=1 lists the same CVEs" \
+	bash -c 'a=$(VULNFEED_URL=$1 examples/cpe-exposure.sh "$2" 2>/dev/null)
+		b=$(VULNFEED_URL=$1 VULNFEED_PAGE_LIMIT=1 examples/cpe-exposure.sh "$2" 2>/dev/null)
+		[ "$(wc -l <<<"$a")" -gt 2 ] && [ "$a" = "$b" ]' _ "$base" "$exdir/inventory"
+check "examples: cpe-exposure.sh on an inventory with no match exits 0" \
+	ex 0 ': 0 matching CVEs' cpe-exposure.sh "$exdir/none"
+check "examples: cpe-exposure.sh --search '$title' finds it" \
+	ex 0 "$(ere "$title")" cpe-exposure.sh --search "$title" --limit 1
+
+check "examples: oval-package-fix.sh alpine 3.24 $oval_pkg lists definitions" \
+	ex 0 ': [1-9][0-9]* entries for ' oval-package-fix.sh alpine 3.24 "$oval_pkg"
+check "examples: oval-package-fix.sh debian 11 openssl exits 3" ex 3 '' oval-package-fix.sh debian 11 openssl
+
+check "examples: kb-coverage.sh $kb_cve KB$kb_next is covered through supersedence" \
+	ex 0 "^COVERED .*KB${kb_next:-x} \\(supersedes fix KB${kb_fix:-x}\\)" \
+	kb-coverage.sh "${kb_cve:-x}" "${kb_next:-1}" --product "$kb_product"
+check "examples: kb-coverage.sh $kb_cve 99999999 is not covered and exits 1" \
+	ex 1 "^NOT COVERED .*KB${kb_fix:-x}" kb-coverage.sh "${kb_cve:-x}" 99999999 --product "$kb_product"
+check "examples: kb-coverage.sh CVE-2099-0000001 exits 3" ex 3 '' kb-coverage.sh CVE-2099-0000001 99999999
+# <<< examples (add-examples)
 
 # Serve holds no ingest credentials.
 serve_id=$(compose ps -q vulnfeed)
