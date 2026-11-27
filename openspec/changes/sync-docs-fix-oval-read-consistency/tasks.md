@@ -28,7 +28,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
   - the Status line, the Decision and the earlier notes are unchanged in `git diff`;
   - the new note sits after the "Commit check" bullet and before the MSRC bullet;
   - every test named exists.
-- [ ] 3.2 ADR-005: the Status line, the OVAL Advisories and Packages amendments, "six kinds of read" with its sixth sub-bullet, and the validation bullet. Verify:
+- [x] 3.2 ADR-005: the Status line, the OVAL Advisories and Packages amendments, "six kinds of read" with its sixth sub-bullet, and the validation bullet. Verify:
   - the Status line ends with "; OVAL reads amended 2026-11-27, `fix-oval-read-consistency` O1)" and keeps every earlier entry;
   - `grep -n 'five kinds' docs/architecture/adr/ADR-005-cursor-pagination.md` finds nothing, and "Option 3's SQL is used in two places" is unchanged;
   - every test named exists.
