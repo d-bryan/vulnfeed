@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/d-bryan/vulnfeed/internal/buildinfo"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
@@ -249,6 +250,109 @@ func TestLoadSkipsUnchangedCommit(t *testing.T) {
 	}
 	if s.LoadedVersion(s.Items()[0]) != shaA {
 		t.Errorf("LoadedVersion = %q, want %s", s.LoadedVersion(s.Items()[0]), shaA)
+	}
+}
+
+// loadMeta reads the three values the skip rule compares.
+func (e *loadEnv) loadMeta(t *testing.T) (commit, code string, schemaVersion int) {
+	t.Helper()
+	conn := connect(t, e.serve)
+	err := conn.QueryRow(context.Background(), `SELECT commit_sha, code_version, schema_version FROM load_meta`).Scan(&commit, &code, &schemaVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return commit, code, schemaVersion
+}
+
+// setLoadMeta overwrites the recorded code version and schema version, as the
+// ingest role, to stand in for data loaded by another binary.
+func (e *loadEnv) setLoadMeta(t *testing.T, code string, schemaVersion int) {
+	t.Helper()
+	conn := connect(t, e.pg.IngestDSN)
+	if _, err := conn.Exec(context.Background(), `UPDATE load_meta SET code_version = $1, schema_version = $2`, code, schemaVersion); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// reloaded runs a load with s and reports whether it downloaded both files
+// and left every row as commit A's, with the item recorded at commit A.
+func (e *loadEnv) reloaded(t *testing.T, s *Source) bool {
+	t.Helper()
+	gets := e.upstream.FileRequests()
+	if err := e.load(t, s); err != nil {
+		t.Fatal(err)
+	}
+	got := e.upstream.FileRequests() - gets
+	if got != 0 && got != 2 {
+		t.Fatalf("%d file requests in one load, want 0 or 2", got)
+	}
+	if snap := e.snapshot(t); !snap.equal(snapshotA) {
+		t.Errorf("rows after the load = %+v, want commit A's", snap)
+	}
+	if s.LoadedVersion(s.Items()[0]) != shaA {
+		t.Errorf("LoadedVersion = %q, want %s", s.LoadedVersion(s.Items()[0]), shaA)
+	}
+	return got == 2
+}
+
+// Spec msrc-source, "An unchanged commit is not reloaded", scenario "New code
+// pin" (fix-api-data-edge-cases D5, O2): the same commit under another
+// windows-vuln-feed pin is downloaded and replaced, and recorded with the pin.
+func TestLoadReloadsOnNewCodePin(t *testing.T) {
+	e := newLoadEnv(t)
+	if !e.reloaded(t, e.source("main", withCodeVersion("v0.0.0-pin1"))) {
+		t.Fatal("the first load did not download")
+	}
+	if e.reloaded(t, e.source("main", withCodeVersion("v0.0.0-pin1"))) {
+		t.Error("the same pin reloaded")
+	}
+	if !e.reloaded(t, e.source("main", withCodeVersion("v0.0.0-pin2"))) {
+		t.Error("a new pin did not reload")
+	}
+	if commit, code, v := e.loadMeta(t); commit != shaA || code != "v0.0.0-pin2" || v != latestVersion() {
+		t.Errorf("load_meta = %q, %q, %d; want %s, v0.0.0-pin2, %d", commit, code, v, shaA, latestVersion())
+	}
+	if e.reloaded(t, e.source("main", withCodeVersion("v0.0.0-pin2"))) {
+		t.Error("the new pin reloaded twice")
+	}
+}
+
+// Scenario "New schema version": data stored at an older MSRC schema version
+// is reloaded, and the row then holds the binary's own.
+func TestLoadReloadsOnNewSchemaVersion(t *testing.T) {
+	e := newLoadEnv(t)
+	e.reloaded(t, e.source("main"))
+	e.setLoadMeta(t, upstreamVersion(), latestVersion()-1)
+	if !e.reloaded(t, e.source("main")) {
+		t.Error("data stored at an older schema version did not reload")
+	}
+	if _, _, v := e.loadMeta(t); v != latestVersion() {
+		t.Errorf("schema_version = %d after the reload, want %d", v, latestVersion())
+	}
+}
+
+// Scenario "Data stored before the pin was recorded": a row holding ” and 0
+// reloads once, then the same binary skips.
+func TestLoadReloadsDataStoredBeforePinOnce(t *testing.T) {
+	e := newLoadEnv(t)
+	e.reloaded(t, e.source("main"))
+	e.setLoadMeta(t, "", 0)
+	if !e.reloaded(t, e.source("main")) {
+		t.Error("a row without a recorded pin did not reload")
+	}
+	if e.reloaded(t, e.source("main")) {
+		t.Error("the row reloaded a second time")
+	}
+}
+
+// A binary without build info reports its pin as buildinfo.Unknown, which
+// matches nothing, so it always reloads.
+func TestLoadAlwaysReloadsWithUnknownCodeVersion(t *testing.T) {
+	e := newLoadEnv(t)
+	for i := range 2 {
+		if !e.reloaded(t, e.source("main", withCodeVersion(buildinfo.Unknown))) {
+			t.Errorf("run %d with an unknown code version skipped", i+1)
+		}
 	}
 }
 

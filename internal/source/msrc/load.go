@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/d-bryan/vulnfeed/internal/buildinfo"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
@@ -18,11 +19,13 @@ import (
 //
 //  1. migrate the msrc tables (D5);
 //  2. resolve sources.msrc.ref to a commit (D2);
-//  3. if that commit is the one loaded, record it and stop (O8);
+//  3. if that commit, this binary's windows-vuln-feed code pin and the msrc
+//     schema version are all those the loaded data was stored with, record
+//     the commit and stop (O8; fix-api-data-edge-cases D5, O2);
 //  4. download both files at that commit, before any transaction opens;
 //  5. in one transaction, delete every row and copy in both files through
 //     the streaming decoders, which check each record (D3), then record the
-//     commit and commit;
+//     commit, code pin and schema version, and commit;
 //  6. report the commit as the loaded version (D7).
 //
 // Any error before the commit leaves the earlier rows as they were (spec
@@ -46,11 +49,16 @@ func (s *Source) Load(ctx context.Context, sourceDSN string, _ ingest.Item) erro
 		return err
 	}
 
-	loaded, err := loadedCommit(ctx, conn)
+	loaded, err := readLoadMeta(ctx, conn)
 	if err != nil {
 		return err
 	}
-	if loaded == sha {
+	// The stored rows are json.Marshal of upstream's model, so a new code
+	// pin, or a change to what Load stores (a new migration step), can change
+	// what a load would store while the commit stays. A code version of
+	// buildinfo.Unknown never matches: a binary without build info reloads.
+	// A row stored before migration 2 holds '' and 0, which match nothing.
+	if loaded == (loadMeta{sha, s.codeVersion, latestVersion()}) && s.codeVersion != buildinfo.Unknown {
 		s.setLoaded(sha)
 		return nil
 	}
@@ -83,17 +91,26 @@ func (s *Source) setLoaded(sha string) {
 	s.loaded = sha
 }
 
-// loadedCommit is the commit of the data in the tables, or "" if none.
-func loadedCommit(ctx context.Context, conn *pgx.Conn) (string, error) {
-	var sha string
-	err := conn.QueryRow(ctx, `SELECT commit_sha FROM load_meta`).Scan(&sha)
+// loadMeta is what the tables' last load recorded: the data commit, the
+// windows-vuln-feed code pin that loaded it and the msrc schema version.
+type loadMeta struct {
+	commit        string
+	codeVersion   string
+	schemaVersion int
+}
+
+// readLoadMeta reads load_meta, the zero value if no load has run.
+func readLoadMeta(ctx context.Context, conn *pgx.Conn) (loadMeta, error) {
+	var m loadMeta
+	err := conn.QueryRow(ctx, `SELECT commit_sha, code_version, schema_version FROM load_meta`).
+		Scan(&m.commit, &m.codeVersion, &m.schemaVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		return loadMeta{}, nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("read the loaded msrc commit: %w", err)
+		return loadMeta{}, fmt.Errorf("read the loaded msrc commit: %w", err)
 	}
-	return sha, nil
+	return m, nil
 }
 
 // replace swaps every MSRC row for the two files' contents in one
@@ -123,8 +140,11 @@ func (s *Source) replace(ctx context.Context, conn *pgx.Conn, sha, vulnPath, sup
 		if err := copySupersedence(ctx, tx, sf); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO load_meta (singleton, commit_sha, loaded_at) VALUES (true, $1, now())
-			ON CONFLICT (singleton) DO UPDATE SET commit_sha = EXCLUDED.commit_sha, loaded_at = EXCLUDED.loaded_at`, sha); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO load_meta (singleton, commit_sha, loaded_at, code_version, schema_version)
+			VALUES (true, $1, now(), $2, $3)
+			ON CONFLICT (singleton) DO UPDATE SET commit_sha = EXCLUDED.commit_sha, loaded_at = EXCLUDED.loaded_at,
+			  code_version = EXCLUDED.code_version, schema_version = EXCLUDED.schema_version`,
+			sha, s.codeVersion, latestVersion()); err != nil {
 			return err
 		}
 		if s.beforeCommit != nil {

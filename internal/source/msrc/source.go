@@ -34,6 +34,11 @@ type Source struct {
 	// constant, except in this package's tests, which lower it through
 	// withMaxDecompressed (fix-integration-test-budget design D1).
 	maxDecompressed int64
+	// codeVersion is the windows-vuln-feed code pin recorded with the loaded
+	// data and compared by the skip rule. It is always upstreamVersion(),
+	// except in this package's tests, which set it through withCodeVersion to
+	// simulate a bump (fix-api-data-edge-cases D5).
+	codeVersion string
 
 	mu sync.Mutex
 	// loaded is the commit SHA the last successful Load loaded (design D7).
@@ -63,6 +68,12 @@ func withMaxDecompressed(n int64) Option {
 	return func(s *Source) { s.maxDecompressed = n }
 }
 
+// withCodeVersion replaces the code pin the load records and compares. It is
+// unexported: only this package's tests simulate a dependency bump with it.
+func withCodeVersion(v string) Option {
+	return func(s *Source) { s.codeVersion = v }
+}
+
 // NewSource returns the msrc source for the sources.msrc settings.
 // httpProxy is ingest.http_proxy; empty means the environment's proxy
 // settings (design D2).
@@ -71,6 +82,7 @@ func NewSource(cfg config.MSRCSource, httpProxy string, opts ...Option) *Source 
 		cfg: cfg, httpProxy: httpProxy,
 		apiBase: defaultAPIBase, rawBase: defaultRawBase,
 		maxDecompressed: maxDecompressed,
+		codeVersion:     upstreamVersion(),
 	}
 	for _, o := range opts {
 		o(s)

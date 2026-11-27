@@ -105,7 +105,7 @@ Integration tests run against PostgreSQL through testcontainers on Podman, with 
     - `TestMigrateNewerSchemaFails` uses version 3.
   - **Code:** migration 2 in `migrate.go`, plus the comment that a change to what `Load` stores needs a new migration step.
   - **Verify:** the migrate tests pass.
-- [ ] 7.2 Skip only when the commit, code pin and schema version all match.
+- [x] 7.2 Skip only when the commit, code pin and schema version all match.
   - **Test first** (`load_integration_test.go`):
     - `TestLoadSkipsUnchangedCommit` still skips with the same binary.
     - New tests reload when:
