@@ -12,7 +12,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
   - the new block sits between the OVAL block and "Huma settings", in the form of the other blocks;
   - `git diff` touches only `listCveIds`, `listCveAdvisories`, the CPE never-loaded bullet, `getKbSupersedence` and the new block;
   - `grep -n 'ascending order (O3)' docs/architecture/06-ARCHITECTURE.md` finds nothing.
-- [ ] 1.3 In "Pagination", extend the Cache bullet; then the "Never loaded" bullet and "The cache stamp" bullet (design D3). Verify:
+- [x] 1.3 In "Pagination", extend the Cache bullet; then the "Never loaded" bullet and "The cache stamp" bullet (design D3). Verify:
   - `grep -n 'dropped when `cpe.fetch_meta.LastFetchedAt` changes' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - the number 8 matches `replacedMax` in `internal/cache/lists.go`;
   - `git diff` touches only those three bullets.
