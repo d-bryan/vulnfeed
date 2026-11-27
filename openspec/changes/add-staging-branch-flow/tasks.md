@@ -5,7 +5,7 @@ No spec delta (`skip_specs: true`). Commit messages start with `add-staging-bran
 ## 1. Breaking-change check (TEST-006)
 
 - [x] 1.1 Pin oasdiff v1.41.0 in `tools/oasdiff/go.mod` (design D3). Verify: `go list -modfile=tools/oasdiff/go.mod -m github.com/oasdiff/oasdiff` prints `v1.41.0`, and `go tool -modfile=tools/oasdiff/go.mod oasdiff breaking --help` lists `--fail-on`.
-- [ ] 1.2 Add `make api-breaking BASE=<ref>` (D3). Verify: against `HEAD` it exits 0; against a throwaway copy of the spec with an operation removed and the version unchanged it exits 1 with the "violated" verdict; with that copy's major (minor, below 1.0.0) raised it exits 0.
+- [x] 1.2 Add `make api-breaking BASE=<ref>` (D3). Verify: against `HEAD` it exits 0; against a throwaway copy of the spec with an operation removed and the version unchanged it exits 1 with the "violated" verdict; with that copy's major (minor, below 1.0.0) raised it exits 0.
 
 ## 2. CI workflow
 

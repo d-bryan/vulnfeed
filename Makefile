@@ -9,6 +9,11 @@ GOLANGCI_LINT := go tool -modfile=tools/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move
 # golangci-lint's (add-secret-scan D2).
 GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
+# oasdiff too has its own module file (add-staging-branch-flow D3).
+OASDIFF := go tool -modfile=tools/oasdiff/go.mod oasdiff
+# api-breaking compares REVISION with BASE's committed api/openapi-3.0.yaml.
+BASE ?= master
+REVISION ?= api/openapi-3.0.yaml
 
 # Integration tests need a container engine. With Podman and no DOCKER_HOST,
 # point testcontainers at the Podman machine's socket and disable Ryuk, which
@@ -21,7 +26,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -52,6 +57,18 @@ spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 secret-scan: ## secret-scan: gitleaks over the whole git history (pinned in tools/gitleaks/go.mod)
 	$(GITLEAKS) git --log-opts=--all --redact --no-banner --verbose \
 		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" .
+
+# TEST-006 (add-staging-branch-flow D3): a breaking change to the 3.0.3
+# contract fails unless info.version got a major increase (oasdiff's
+# MISSING-VERSION-BUMP; below 1.0.0 oasdiff counts the minor as the major).
+# CI passes BASE: a pull request's target branch, or master for a push to
+# staging. A BASE without the file has nothing to compare and passes.
+api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yaml against BASE (default master) need a major version bump
+	@base=$$(mktemp) && trap 'rm -f "$$base"' EXIT; \
+	if ! git show "$(BASE):api/openapi-3.0.yaml" >"$$base" 2>/dev/null; then \
+		echo "api-breaking: $(BASE) has no api/openapi-3.0.yaml; nothing to compare"; exit 0; \
+	fi; \
+	$(OASDIFF) breaking "$$base" "$(REVISION)" --fail-on MISSING-VERSION-BUMP
 
 hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hooks
 	.claude/hooks/test/run.sh
