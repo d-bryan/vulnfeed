@@ -141,10 +141,30 @@ func TestCpeListsBadInput(t *testing.T) {
 		"/v1/cpes/golang/go?limit=51":                "query.limit",
 		"/v1/cpes/golang/go?cursor=" + foreign:       "query.cursor",
 		"/v1/cpes/golang/go?cursor=%25%25":           "query.cursor",
+		// Spec cpe-source, "Pair path value limits": scenario "Value too long".
+		"/v1/cpes/" + strings.Repeat("v", 256) + "/go": "path.vendor",
+		"/v1/cpes/golang/" + strings.Repeat("p", 256):  "path.product",
+		"/v1/cpes/" + strings.Repeat("é", 256) + "/go": "path.vendor",
 	} {
 		rec := get(t, a, path)
 		if rec.Code != http.StatusUnprocessableEntity || !isProblem(rec) || !strings.Contains(rec.Body.String(), param) {
 			t.Errorf("%s: status %d, body %s; want 422 problem+json naming %s", path, rec.Code, rec.Body, param)
+		}
+	}
+}
+
+// Spec cpe-source, "Pair path value limits": scenario "Longest accepted
+// value", counted in characters, as PostgreSQL's varchar(255) counts them.
+func TestListCpesLongestValue(t *testing.T) {
+	for name, v := range map[string]string{
+		"ASCII":     strings.Repeat("v", 255),
+		"multibyte": strings.Repeat("é", 255),
+	} {
+		for _, path := range []string{"/v1/cpes/" + v + "/go", "/v1/cpes/golang/" + v} {
+			rec := get(t, cpeAPI(t, &fakeReader{}), path)
+			if rec.Code != http.StatusOK {
+				t.Errorf("%s value: status %d, body %.200s; want 200", name, rec.Code, rec.Body)
+			}
 		}
 	}
 }
@@ -239,6 +259,27 @@ func TestCpeOperations(t *testing.T) {
 		}
 		if item.Get.OperationID != id || !slices.Equal(item.Get.Tags, []string{"cpe"}) {
 			t.Errorf("GET %s = %s %v, want %s tagged cpe", path, item.Get.OperationID, item.Get.Tags, id)
+		}
+	}
+}
+
+// Spec cpe-source, "Pair path value limits": scenario "Limit in the
+// contract".
+func TestListCpesMaxLengthInContract(t *testing.T) {
+	op := cpeAPI(t, nil).OpenAPI().Paths["/v1/cpes/{vendor}/{product}"].Get
+	for _, name := range []string{"vendor", "product"} {
+		var found bool
+		for _, p := range op.Parameters {
+			if p.Name != name {
+				continue
+			}
+			found = true
+			if p.Schema == nil || p.Schema.MaxLength == nil || *p.Schema.MaxLength != 255 {
+				t.Errorf("listCpes parameter %s: schema %+v, want maxLength 255", name, p.Schema)
+			}
+		}
+		if !found {
+			t.Errorf("listCpes has no parameter %s", name)
 		}
 	}
 }

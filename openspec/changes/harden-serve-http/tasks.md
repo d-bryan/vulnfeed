@@ -73,7 +73,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 5. `listCpes` input limits (spec cpe-source, "Pair path value limits"; design D4)
 
-- [ ] 5.1 Add `maxLength:"255"` to both path parameters.
+- [x] 5.1 Add `maxLength:"255"` to both path parameters.
   - **Test first:** in `internal/source/cpe/api_test.go`:
     - `TestCpeListsBadInput` gains a 256-character `vendor` and `product` (422 naming `path.vendor` and `path.product`);
     - a new case shows that a 255-character value (multibyte runes included) answers 200;

@@ -30,9 +30,13 @@ type listCpeVendorProductsOutput struct {
 	Body api.Page[CpeVendorProduct]
 }
 
+// vendor and product have the stored columns' width, varchar(255) in
+// go-cpe-dictionary v0.10.0. Huma counts characters, as PostgreSQL does, and
+// answers 422 before the handler runs (spec cpe-source, "Pair path value
+// limits"; harden-serve-http design D4).
 type listCpesInput struct {
-	Vendor  string `path:"vendor" example:"golang" doc:"The vendor, exactly as listCpeVendorProducts returns it."`
-	Product string `path:"product" example:"go" doc:"The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."`
+	Vendor  string `path:"vendor" maxLength:"255" example:"golang" doc:"The vendor, exactly as listCpeVendorProducts returns it."`
+	Product string `path:"product" maxLength:"255" example:"go" doc:"The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."`
 	api.IDPageQuery
 }
 
