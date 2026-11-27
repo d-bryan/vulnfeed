@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -100,8 +101,8 @@ func TestIngestAllNoSources(t *testing.T) {
 	}
 }
 
-// Spec ingest-runs, "Ingest all": scenario "A busy source does not stop the
-// others", and all sources run in order.
+// Spec ingest-runs, "Ingest all": a failed source does not stop the others,
+// and the run exits 3. The busy case is TestIngestAllBusySourceExit3.
 func TestIngestAllRunsEverySource(t *testing.T) {
 	ingestDB(t)
 	s := ingesttest.New("s", ingesttest.Feeds("a"))
@@ -114,6 +115,54 @@ func TestIngestAllRunsEverySource(t *testing.T) {
 	}
 	if len(u.Loaded()) != 1 {
 		t.Errorf("u loaded %v after s failed", u.Loaded())
+	}
+}
+
+// Spec ingest-runs, "Ingest all": scenario "A busy source does not stop the
+// others" (CR-020; strengthen-test-suite design D2). Another session holds
+// s's advisory lock, as a concurrent run would: ingest all skips s, still
+// loads r before it and t after it, and exits 3 (Q-002).
+func TestIngestAllBusySourceExit3(t *testing.T) {
+	pg := ingestDB(t)
+	ctx := context.Background()
+	holder, err := pgx.Connect(ctx, pg.IngestDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Close(context.Background()) })
+	k1, k2 := ingest.LockKeys("s")
+	if _, err := holder.Exec(ctx, `SELECT pg_advisory_lock($1, $2)`, k1, k2); err != nil {
+		t.Fatal(err)
+	}
+
+	first := ingesttest.New("r", ingesttest.Feeds("a"))
+	busy := ingesttest.New("s", ingesttest.Feeds("a"))
+	last := ingesttest.New("t", ingesttest.Feeds("a"))
+	withSources(t, first, busy, last)
+	code, _, stderr := runCLI(t, "ingest", "all")
+	if code != 3 {
+		t.Fatalf("exit code = %d, want 3 (r and t loaded, s busy); stderr:\n%s", code, stderr)
+	}
+	if !slices.Equal(first.Loaded(), []string{"a"}) || !slices.Equal(last.Loaded(), []string{"a"}) {
+		t.Errorf("loaded: r %v, t %v; want [a] each", first.Loaded(), last.Loaded())
+	}
+	if len(busy.Loaded()) != 0 {
+		t.Errorf("busy s loaded %v", busy.Loaded())
+	}
+
+	const busyMsg = "source is already being ingested by another run; nothing loaded"
+	var events []string
+	for line := range strings.SplitSeq(stderr, "\n") {
+		var l struct{ Msg, Source string }
+		if json.Unmarshal([]byte(line), &l) != nil {
+			continue
+		}
+		if l.Msg == "item loaded" || l.Msg == busyMsg {
+			events = append(events, l.Source+": "+l.Msg)
+		}
+	}
+	if want := []string{"r: item loaded", "s: " + busyMsg, "t: item loaded"}; !slices.Equal(events, want) {
+		t.Errorf("events in order = %q, want %q; stderr:\n%s", events, want, stderr)
 	}
 }
 

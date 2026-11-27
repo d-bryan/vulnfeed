@@ -33,7 +33,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 3. Ingest and status (CR-020, CR-021; design D2, D3)
 
-- [ ] 3.1 Add `TestIngestAllBusySourceExit3` to `cmd/vulnfeed/ingest_integration_test.go`:
+- [x] 3.1 Add `TestIngestAllBusySourceExit3` to `cmd/vulnfeed/ingest_integration_test.go`:
   - fakes `r`, `s` and `t`;
   - `s`'s lock is held through `pg_advisory_lock` with `ingest.LockKeys("s")` on a second connection;
   - it expects exit 3, `r` and `t` loaded, `s` not loaded, and stderr order `r` loaded → `s` busy → `t` loaded.
