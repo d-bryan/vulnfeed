@@ -77,7 +77,7 @@ func TestServeConnectTimeoutDefault(t *testing.T) {
 		defer cancel()
 		start := time.Now()
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/cves/CVE-2024-3400", nil))
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1/v1/cves/CVE-2024-3400", nil))
 		if d := time.Since(start); d > 2*time.Second {
 			t.Errorf("a request whose client left after 1 s returned after %v, want about 1 s", d)
 		}
@@ -85,7 +85,7 @@ func TestServeConnectTimeoutDefault(t *testing.T) {
 
 	start := time.Now()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/cves/CVE-2024-3400", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1/v1/cves/CVE-2024-3400", nil))
 	elapsed := time.Since(start)
 	wg.Wait()
 

@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/internal/config"
 )
 
 // syncBuffer is a goroutine-safe log sink.
@@ -488,5 +491,58 @@ func TestServeSecondSignal(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Error("the held connection was not closed")
+	}
+}
+
+// Spec api-contract, "Requests for unknown host names are refused": the
+// handler serve runs checks Host whatever the listen address, including the
+// 0.0.0.0 compose sets inside the container (harden-serve-http O1 c).
+func TestServeHandlerChecksHost(t *testing.T) {
+	for _, listen := range []string{"0.0.0.0:0", "127.0.0.1:0"} {
+		t.Run(listen, func(t *testing.T) {
+			cfg := config.Config{
+				Server:   config.Server{Listen: listen, AllowedHosts: []string{"vulnfeed.lan"}},
+				Database: config.Database{ServeDSN: secretServeDSN},
+			}
+			h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer closeDB()
+			for host, want := range map[string]int{
+				"attacker.example":      http.StatusMisdirectedRequest,
+				"attacker.example:8080": http.StatusMisdirectedRequest,
+				"127.0.0.1":             http.StatusOK,
+				"192.0.2.10:8080":       http.StatusOK,
+				"localhost:8080":        http.StatusOK,
+				"vulnfeed.lan:8080":     http.StatusOK,
+				"VULNFEED.LAN":          http.StatusOK,
+			} {
+				req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+				req.Host = host
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != want {
+					t.Errorf("GET /healthz with Host %q = %d, want %d", host, rec.Code, want)
+				}
+			}
+		})
+	}
+}
+
+// Without server.allowed_hosts, a configured name is refused.
+func TestServeHandlerUnlistedHost(t *testing.T) {
+	cfg := config.Config{Database: config.Database{ServeDSN: secretServeDSN}}
+	h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Host = "vulnfeed.lan"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusMisdirectedRequest {
+		t.Errorf("GET /healthz with an unlisted Host = %d, want 421", rec.Code)
 	}
 }

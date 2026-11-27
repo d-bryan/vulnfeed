@@ -58,7 +58,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
     Also assert that a refusal logs one INFO line.
   - **Code:** `internal/api/host.go`, `CheckHost(next, allowed, logger)`, using `writeProblem` and `huma.Error421MisdirectedRequest`.
   - **Verify:** the test passes; `TestModuleBoundaries` (archtest) and depguard pass.
-- [ ] 4.3 Wire the check into `serve`.
+- [x] 4.3 Wire the check into `serve`.
   - **Test first:** in `cmd/vulnfeed`, a test builds the handler through `newServeHandler` with `server.listen` `0.0.0.0:0` and with `127.0.0.1:0`. On both, `GET /healthz` answers 421 with `Host: attacker.example` and 200 with `Host: 127.0.0.1`. With `server.allowed_hosts: [vulnfeed.lan]`, `Host: vulnfeed.lan` answers 200.
   - **Code:** `newServeHandler` returns `api.CheckHost(a.Handler(), cfg.Server.AllowedHosts, logger)`. `spec` is unchanged.
   - **Verify:**

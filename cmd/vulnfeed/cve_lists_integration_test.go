@@ -77,7 +77,7 @@ func TestServeCveListsDatabaseDown(t *testing.T) {
 		secrets = append(secrets, pw)
 	}
 	for _, path := range cveListPaths {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1"+path, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusServiceUnavailable || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") {

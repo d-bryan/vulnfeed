@@ -69,7 +69,7 @@ func cpeHandler(t *testing.T) http.Handler {
 func getJSON[T any](t *testing.T, h http.Handler, path string) T {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1"+path, nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s: status %d, body %s", path, rec.Code, rec.Body)
 	}
@@ -272,7 +272,7 @@ func TestServeCpeDatabaseDown(t *testing.T) {
 			}
 			for _, path := range cpePaths {
 				rec := httptest.NewRecorder()
-				h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+				h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1"+path, nil))
 				if rec.Code != http.StatusServiceUnavailable || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") {
 					t.Errorf("%s: status %d, body %s; want 503 problem+json", path, rec.Code, rec.Body)
 				}

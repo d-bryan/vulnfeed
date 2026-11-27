@@ -94,7 +94,7 @@ func serveCve(t *testing.T, method, path, body string) *httptest.ResponseRecorde
 		t.Fatal(err)
 	}
 	defer closeDB()
-	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), method, "http://127.0.0.1"+path, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}

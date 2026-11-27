@@ -180,7 +180,10 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 		closeAll()
 		return nil, nil, fmt.Errorf("build API: %w", err)
 	}
-	return a.Handler(), closeAll, nil
+	// The Host check wraps the whole API, /healthz included, whatever the
+	// listen address (harden-serve-http design D3). spec builds the API
+	// without it, so the contract never depends on the setting.
+	return api.CheckHost(a.Handler(), cfg.Server.AllowedHosts, logger), closeAll, nil
 }
 
 // configPath returns the global --config flag's value.
