@@ -16,7 +16,7 @@ No spec delta (`skip_specs: true`), so each task's check is a command or the sca
 ## 3. Gate and documentation
 
 - [x] 3.1 Add `secret-scan` to the `check` target's prerequisites and update the `check` help line and the Makefile header comment (design D5). Measure the scan's time on this history and note it in the Makefile comment. Verify: `make check` passes and its output shows the scan.
-- [ ] 3.2 Update `CLAUDE.md`: a repository-map row for `tools/gitleaks/go.mod` beside the other tool module files (with why it is separate), the `make check` description, and a command-list line for `make secret-scan` (design D7). Verify: every path and command named exists (`ls`, `make help`).
+- [x] 3.2 Update `CLAUDE.md`: a repository-map row for `tools/gitleaks/go.mod` beside the other tool module files (with why it is separate), the `make check` description, and a command-list line for `make secret-scan` (design D7). Verify: every path and command named exists (`ls`, `make help`).
 
 ## 4. Final checks
 
