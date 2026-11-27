@@ -84,7 +84,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 - [x] 5.2 Add `TestStoreCveRecoversAfterOutage` (`internal/source/cve/store_integration_test.go`) and `TestStoreCpeRecoversAfterOutage` (`internal/source/cpe/rows_integration_test.go`). Each goes through a forwarder: read, cut, the read fails as unavailable or unreachable, restore, and the same store reads again. Verify:
   - `go test -race -tags integration ./internal/source/cve/ ./internal/source/cpe/ -run RecoversAfterOutage` passes;
   - mutation: skipping `Restore` fails the final read.
-- [ ] 5.3 Add `TestServeReadyzRecovers` (`cmd/vulnfeed/readiness_integration_test.go`) with two subtests:
+- [x] 5.3 Add `TestServeReadyzRecovers` (`cmd/vulnfeed/readiness_integration_test.go`) with two subtests:
   - 200 → cut → 503 → restore → 200;
   - cut before `newServeHandler` → 503 → restore → 200.
 
