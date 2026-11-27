@@ -13,7 +13,7 @@ Doc edits only (design D1). Commit messages start with `sync-docs-add-staging-br
 
 ## 3. Final checks
 
-- [ ] 3.1 `make check` and `openspec validate --all --strict` pass.
+- [x] 3.1 `make check` and `openspec validate --all --strict` pass.
 
 ## Workflow follow-up
 
