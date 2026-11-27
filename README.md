@@ -96,6 +96,8 @@ You need Podman or Docker with Compose, and network access for the downloads. Th
 
 The full contract, with parameters, page sizes and response types, is [`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1) and [`api/openapi-3.0.yaml`](api/openapi-3.0.yaml) (3.0.3).
 
+[`examples/`](examples/README.md) has five small bash, curl and jq scripts that use the API for a task: whether the data is fit to use, everything about one CVE, the CVEs matching an inventory of CPEs, a package's fixed versions on a distribution release, and whether given Windows KBs include a CVE's fix.
+
 ## Security
 
 - **The API has no authentication.** It is meant for one machine or a trusted network. `serve` listens on `127.0.0.1` by default and compose publishes it on `127.0.0.1` only; both are settings, changed only on purpose ([ADR-008](docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md)).

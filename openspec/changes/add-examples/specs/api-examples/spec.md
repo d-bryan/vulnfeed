@@ -68,9 +68,13 @@ An example that reads a paged list SHALL request the next page with the previous
 - **WHEN** `cve-card.sh` is given a CVE that only the Palo Alto feed holds, and `getMsrcVulnerability` answers 404
 - **THEN** the card shows the Palo Alto advisory ID, has no Microsoft section, and the example exits 0
 
+#### Scenario: CVE known only outside the CVE feeds
+- **WHEN** `getCve` answers 404 but `getMsrcVulnerability` has the CVE, or a `--oval` release's definitions name it
+- **THEN** the card says that no enabled CVE feed has a record, shows what the other sources hold, and the example exits 0
+
 #### Scenario: Unknown CVE
-- **WHEN** `getCve` answers 404
-- **THEN** `cve-card.sh` prints that the CVE is not known and exits 3
+- **WHEN** `getCve` and `getMsrcVulnerability` answer 404 and no `--oval` release names the CVE
+- **THEN** `cve-card.sh` prints that no source has a record and exits 3
 
 #### Scenario: OVAL release given
 - **WHEN** `--oval alpine/3.24` is given for a CVE that the release's definitions name
