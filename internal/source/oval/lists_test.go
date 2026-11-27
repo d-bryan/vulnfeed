@@ -1,11 +1,13 @@
 package oval
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -47,11 +49,20 @@ type fakeDriver struct {
 	stampErr   error
 	advisories map[string]map[string][]string
 	builds     atomic.Int32
+	// stampSeq, when not empty, gives the stamps of successive
+	// GetLastModified calls, whatever the release; the last one repeats.
+	stampSeq []time.Time
+	stampN   int
 }
 
 func (f *fakeDriver) GetLastModified(family, osVer string) (time.Time, error) {
 	if f.stampErr != nil {
 		return time.Time{}, f.stampErr
+	}
+	if len(f.stampSeq) > 0 {
+		at := f.stampSeq[min(f.stampN, len(f.stampSeq)-1)]
+		f.stampN++
+		return at, nil
 	}
 	if at, ok := f.stamps[family+"/"+osVer]; ok {
 		return at, nil
@@ -105,6 +116,55 @@ func TestAdvisoryCacheStamp(t *testing.T) {
 	read("oracle")
 	if n := drv.builds.Load(); n != 3 {
 		t.Errorf("%d builds after one release's stamp changed, want 3 (that key only)", n)
+	}
+}
+
+// fix-oval-read-consistency design D3: after a build the stamp is read
+// again. A stamp that moved during the build keeps nothing and builds once
+// more under the new stamp; a second move answers ErrUnavailable, keeps
+// nothing and logs a warning naming the release.
+func TestAdvisoryStampCheck(t *testing.T) {
+	t1 := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
+	t2, t3 := t1.Add(time.Hour), t1.Add(2*time.Hour)
+	advisories := map[string]map[string][]string{"redhat/9": {"RHSA-2022:1728": {"CVE-2022-21426"}}}
+	for _, c := range []struct {
+		name       string
+		seq        []time.Time
+		wantErr    error
+		wantBuilds int32
+		kept       []time.Time // stamps the cache must hold the list under
+		notKept    []time.Time
+	}{
+		{"unchanged", []time.Time{t1, t1}, nil, 1, []time.Time{t1}, nil},
+		{"moved once", []time.Time{t1, t2, t2}, nil, 2, []time.Time{t2}, []time.Time{t1}},
+		{"moved twice", []time.Time{t1, t2, t3}, ErrUnavailable, 2, nil, []time.Time{t1, t2, t3}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			drv := &fakeDriver{stampSeq: c.seq, advisories: advisories}
+			var logs bytes.Buffer
+			s := newStore(secretDSN, defaultOVAL, slog.New(slog.NewJSONHandler(&logs, nil)), func(string) (ovaldb.DB, error) { return drv, nil })
+			got, err := s.Advisories(context.Background(), "redhat", "9")
+			if !errors.Is(err, c.wantErr) || (c.wantErr == nil && len(got) != 1) {
+				t.Fatalf("Advisories = %+v, %v; want %v", got, err, c.wantErr)
+			}
+			if n := drv.builds.Load(); n != c.wantBuilds {
+				t.Errorf("%d builds, want %d", n, c.wantBuilds)
+			}
+			for _, at := range c.kept {
+				if _, ok := s.advisories.lookup("redhat/9", at); !ok {
+					t.Errorf("the list is not kept under %v", at)
+				}
+			}
+			for _, at := range c.notKept {
+				if _, ok := s.advisories.lookup("redhat/9", at); ok {
+					t.Errorf("the list is kept under %v", at)
+				}
+			}
+			warned := strings.Contains(logs.String(), `"level":"WARN"`) && strings.Contains(logs.String(), "redhat/9")
+			if warned != (c.wantErr != nil) {
+				t.Errorf("warning naming redhat/9 logged: %v, want %v; logs:\n%s", warned, c.wantErr != nil, logs.String())
+			}
+		})
 	}
 }
 

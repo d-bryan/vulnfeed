@@ -3,6 +3,7 @@ package oval
 import (
 	"container/list"
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -153,38 +154,96 @@ func (c *advisoryCache) len() int {
 // empty list; an unconfigured family or release is a NotConfiguredError; an
 // unreachable database is ErrUnavailable. The slice is shared: callers must
 // not change it.
+//
+// A list is kept only under a stamp read both before and after its build
+// (fix-oval-read-consistency design D3): goval replaces a root in one
+// transaction and stamps every load anew, and loads never overlap, so two
+// equal readings bracket no commit of that root. A stamp that moved keeps
+// nothing and builds once more under the new stamp; a second move answers
+// ErrUnavailable (503) and logs a warning naming the release.
 func (s *Store) Advisories(ctx context.Context, family, release string) ([]OvalAdvisoryCves, error) {
 	gfam, rel, err := s.resolve(family, release)
 	if err != nil {
 		return nil, err
 	}
-	var stamp time.Time
-	loaded, err := s.query(ctx, "advisory list stamp", func(d ovaldb.DB) (err error) {
-		stamp, err = d.GetLastModified(gfam, rel)
-		return err
-	})
+	stamp, loaded, err := s.stamp(ctx, gfam, rel)
 	if err != nil {
 		return nil, err
 	}
-	if !loaded || stamp.Before(neverLoadedBefore) {
+	if !loaded {
 		return []OvalAdvisoryCves{}, nil
 	}
-	return s.advisories.get(ctx, gfam+"/"+rel, stamp, func(ctx context.Context) ([]OvalAdvisoryCves, error) {
-		var m map[string][]string
-		if gfam == ovalconfig.Debian {
-			m, _, err = s.debianAdvisories(ctx, rel)
-		} else {
-			_, err = s.query(ctx, "advisories", func(d ovaldb.DB) (err error) {
-				m, err = d.GetAdvisories(gfam, rel)
-				return err
-			})
+	key := gfam + "/" + rel
+	for range 2 {
+		items, err := s.advisories.get(ctx, key, stamp, func(ctx context.Context) ([]OvalAdvisoryCves, error) {
+			items, err := s.buildAdvisories(ctx, gfam, rel)
+			if err != nil {
+				return nil, err
+			}
+			if s.afterAdvisoryBuild != nil {
+				s.afterAdvisoryBuild()
+			}
+			now, loaded, err := s.stamp(ctx, gfam, rel)
+			if err != nil {
+				return nil, err
+			}
+			if !loaded || !now.Equal(stamp) {
+				return nil, &stampMovedError{stamp: now, loaded: loaded}
+			}
+			return items, nil
+		})
+		var moved *stampMovedError
+		if !errors.As(err, &moved) {
+			return items, err
 		}
-		if err != nil {
-			return nil, err
+		if !moved.loaded {
+			return []OvalAdvisoryCves{}, nil
 		}
-		if s.afterAdvisoryBuild != nil {
-			s.afterAdvisoryBuild()
-		}
-		return sortAdvisories(m), nil
+		stamp = moved.stamp
+	}
+	s.logger.WarnContext(ctx, "an OVAL advisory list changed twice while it was built; the request answers 503", "release", key)
+	return nil, ErrUnavailable
+}
+
+// stampMovedError is a build whose release stamp changed while it ran: its
+// list is not kept. stamp is the new one; loaded is false when the release
+// no longer has a root.
+type stampMovedError struct {
+	stamp  time.Time
+	loaded bool
+}
+
+func (e *stampMovedError) Error() string { return "the OVAL release was reloaded during the build" }
+
+// stamp returns the release's load time from goval's GetLastModified;
+// loaded is false when the schema or the release was never loaded.
+func (s *Store) stamp(ctx context.Context, gfam, rel string) (stamp time.Time, loaded bool, err error) {
+	loaded, err = s.query(ctx, "advisory list stamp", func(d ovaldb.DB) (err error) {
+		stamp, err = d.GetLastModified(gfam, rel)
+		return err
 	})
+	if err != nil || !loaded || stamp.Before(neverLoadedBefore) {
+		return time.Time{}, false, err
+	}
+	return stamp, true, nil
+}
+
+// buildAdvisories reads the release's advisory map, Debian's through our
+// own read (debian_advisories.go) and the others' through goval's
+// GetAdvisories, and sorts it.
+func (s *Store) buildAdvisories(ctx context.Context, gfam, rel string) ([]OvalAdvisoryCves, error) {
+	var m map[string][]string
+	var err error
+	if gfam == ovalconfig.Debian {
+		m, _, err = s.debianAdvisories(ctx, rel)
+	} else {
+		_, err = s.query(ctx, "advisories", func(d ovaldb.DB) (err error) {
+			m, err = d.GetAdvisories(gfam, rel)
+			return err
+		})
+	}
+	if err != nil {
+		return nil, err
+	}
+	return sortAdvisories(m), nil
 }

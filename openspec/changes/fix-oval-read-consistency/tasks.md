@@ -44,7 +44,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
 ## 5. Advisory builds check the stamp (design D3)
 
-- [ ] 5.1 In `lists.go`, after each build, read `GetLastModified` again:
+- [x] 5.1 In `lists.go`, after each build, read `GetLastModified` again:
   - equal to the build's stamp: keep the list;
   - different: cache nothing and build once more under the new stamp, checked the same way;
   - a second mismatch: return `ErrUnavailable` and log a warning naming the release.
