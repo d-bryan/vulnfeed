@@ -1,25 +1,29 @@
-# CI for the staging flow (add-staging-branch-flow D1; CON-006): features
-# reach staging by pull request, and staging reaches the protected master by
-# pull request. Every job runs on pull requests into staging and on pushes to
-# staging and master. A staging -> master pull request's head is staging's
-# tip, whose push run already reported every check, so it needs no second
-# run. Actions are pinned by commit SHA, with the release in a comment;
-# versions were checked on 2026-11-24 (add-service-foundation design, version
-# table) and again on 2026-11-27 (all still the latest release).
+# CI (simplify-ci-release): checks that need no database, then, on a version
+# tag, the container images and the GitHub release. Nothing here starts
+# PostgreSQL: the integration tests and e2e stay `make test-integration` and
+# `make e2e`, run by hand.
+#
+# Pull requests into staging and pushes to staging and master run the five
+# checks; a staging -> master pull request's head is staging's tip, whose push
+# run already reported them (add-staging-branch-flow D1). A tag vX.Y.Z runs
+# the checks, then publishes. Actions are pinned by commit SHA, with the
+# release in a comment; checked 2026-11-27 (all the latest release).
 name: ci
 
 on:
   push:
     branches: [staging, master]
+    tags: ["v*"]
   pull_request:
     branches: [staging]
   # A manual re-run. It does not satisfy a ruleset's required checks.
   workflow_dispatch:
 
-# A newer push or pull request update cancels the run it supersedes.
+# A newer push or pull request update cancels the run it supersedes; a tag
+# run is never cancelled, so a release is not cut half-way.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: read
@@ -38,16 +42,11 @@ jobs:
           go-version-file: go.mod
       - name: golangci-lint (pinned in tools/golangci-lint/go.mod)
         run: go tool -modfile=tools/golangci-lint/go.mod golangci-lint run
-      # Module hygiene (strengthen-test-suite design D8, CR-042): go.mod and
-      # go.sum are tidy, and the module cache matches go.sum.
-      - name: go mod tidy -diff
-        run: go mod tidy -diff
-      - name: go mod verify
-        run: go mod verify
-      - name: Claude Code hook tests
-        run: .claude/hooks/test/run.sh
 
   test:
+    # Unit tests only: every test that starts PostgreSQL is behind the
+    # integration build tag.
+    needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -59,40 +58,9 @@ jobs:
           go-version-file: go.mod
       - run: go test -race ./...
 
-  integration:
-    # Tests against PostgreSQL through testcontainers, on the runner's Docker.
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      # Same budget as `make test-integration` (fix-integration-test-budget D3).
-      - run: go test -race -tags integration -timeout 15m ./...
-
-  e2e:
-    # TEST-018: compose comes up, serves on loopback only, PostgreSQL unpublished.
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The licence check reads the module cache and the image binary's
-      # module list (untrack-spikes-generate-licences D4).
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Compose end-to-end check
-        env:
-          COMPOSE: docker compose
-        run: deploy/e2e.sh
-
   spec:
-    # TEST-005: the committed contract must match what spec generates.
+    # TEST-005: the committed contract must match what spec generates; spec
+    # needs no database.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -107,18 +75,17 @@ jobs:
         run: git diff --exit-code api/
 
   breaking-change:
-    # TEST-006 (add-staging-branch-flow D3): a breaking change to the 3.0.3
+    # TEST-006 (simplify-ci-release D3): a breaking change to the 3.0.3
     # contract needs a major info.version increase. The base is a pull
-    # request's target branch, or master for a push to staging (what a
-    # promotion would change). A push to master skips the job, which counts
-    # as success.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/staging'
+    # request's target branch, master for a push to staging, and the
+    # previous master commit (HEAD^1) for a push to master or a tag, so the
+    # job never skips and never blocks the publishing jobs.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Every branch, so the base branch is there to compare with.
+          # Every branch and the history, so the base exists.
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -126,11 +93,11 @@ jobs:
           go-version-file: go.mod
       - name: oasdiff breaking --fail-on MISSING-VERSION-BUMP (pinned in tools/oasdiff/go.mod)
         env:
-          BASE_BRANCH: ${{ github.event_name == 'pull_request' && github.base_ref || 'master' }}
-        run: make api-breaking BASE="origin/$BASE_BRANCH"
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.ref == 'refs/heads/staging' && 'origin/master' || 'HEAD^1') }}
+        run: make api-breaking BASE="$BASE"
 
   secret-scan:
-    # add-secret-scan D3, D5: gitleaks over every commit of every ref.
+    # add-secret-scan D3: gitleaks over every commit of every ref.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -145,16 +112,73 @@ jobs:
       - name: gitleaks (pinned in tools/gitleaks/go.mod)
         run: make secret-scan
 
-  openspec:
+  images:
+    # On a version tag, after every check: the serve and ingest images for
+    # linux/amd64 and linux/arm64, pushed to GHCR, tagged with the version
+    # and its minor, never latest (simplify-ci-release D1, D2, D4).
+    needs: [test, spec, breaking-change, secret-scan]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - target: serve
+            image: vulnfeed
+          - target: ingest
+            image: vulnfeed-ingest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          # @fission-ai/openspec 2.2.0 needs Node >= 22.20.0.
-          node-version: 24
-      # The version planning and make check use (add-staging-branch-flow D4).
-      - run: npx --yes @fission-ai/openspec@2.2.0 validate --all --strict
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          flavor: |
+            latest=false
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    # On a version tag, after every check: goreleaser builds the six archives
+    # and checksums.txt and creates the GitHub release (release.disable is
+    # false in Actions; simplify-ci-release D6).
+    needs: [test, spec, breaking-change, secret-scan]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # goreleaser needs the tag and the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: goreleaser release (pinned in tools/goreleaser/go.mod)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: go tool -modfile=tools/goreleaser/go.mod goreleaser release --clean

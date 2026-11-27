@@ -16,7 +16,7 @@ Commit messages start with `simplify-ci-release:`. Nothing here pushes, tags or 
 
 ## 4. Workflow
 
-- [ ] 4.1 Rewrite `ci.yml` to the seven jobs (D1 to D3). Verify: the YAML parses to exactly `lint`, `test`, `spec`, `breaking-change`, `secret-scan`, `images`, `release`; `test` needs `lint`; both publishing jobs need `test`, `spec`, `breaking-change` and `secret-scan` and run only on `v*` tags; no job starts a database or declares a service container; `breaking-change` has no `if:`; every `uses:` is pinned by SHA (the `pin-check` hook passes); no `${{ }}` event data appears in a `run:`; each check job's command passes locally (`make lint`, `go test ./...`, `go run ./cmd/vulnfeed spec && git diff --exit-code api/`, `make api-breaking`, `make secret-scan`).
+- [x] 4.1 Rewrite `ci.yml` to the seven jobs (D1 to D3). Verify: the YAML parses to exactly `lint`, `test`, `spec`, `breaking-change`, `secret-scan`, `images`, `release`; `test` needs `lint`; both publishing jobs need `test`, `spec`, `breaking-change` and `secret-scan` and run only on `v*` tags; no job starts a database or declares a service container; `breaking-change` has no `if:`; every `uses:` is pinned by SHA (the `pin-check` hook passes); no `${{ }}` event data appears in a `run:`; each check job's command passes locally (`make lint`, `go test ./...`, `go run ./cmd/vulnfeed spec && git diff --exit-code api/`, `make api-breaking`, `make secret-scan`).
 
 ## 5. Documentation
 
