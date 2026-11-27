@@ -116,7 +116,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 6. MSRC per-record budget (design D6, O3 a)
 
-- [ ] 6.1 **Measure the largest raw record.**
+- [x] 6.1 **Measure the largest raw record.**
   - With a throwaway script in the scratch directory (not committed), stream the current `vulnerability.json.gz` and `supercedence.json.gz` at the commit `main` resolves to, and find the largest record in bytes, counting the whitespace before it.
   - Record the commit, both maxima and the date in `measurements.md`.
   - **If the largest is over 1 MiB, stop for the owner** before fixing 16 MiB.
