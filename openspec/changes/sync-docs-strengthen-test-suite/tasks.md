@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
 
 ## 1. `06-ARCHITECTURE.md` and `07-DESIGN-PATTERNS.md` (design D1, D2)
 
-- [ ] 1.1 `06`: the new `internal/linkcheck` component row, the shared-package list, the "`serve` drivers" sentence and the store-recovery sentence (design D1). Verify:
+- [x] 1.1 `06`: the new `internal/linkcheck` component row, the shared-package list, the "`serve` drivers" sentence and the store-recovery sentence (design D1). Verify:
   - the new row has the table's five columns (six pipes), and every other row of the components table keeps its pipe count;
   - `Signatures`, `ModuleDir`, `TestLinknameSignatures`, `TestStoreCveRecoversAfterOutage`, `TestStoreCpeRecoversAfterOutage` and `TestServeReadyzRecovers` exist on `master`, and "run go mod download" is in `internal/linkcheck/linkcheck.go`;
   - `git diff` shows one added row and three changed lines (44, 352, 395), each with only text added.
