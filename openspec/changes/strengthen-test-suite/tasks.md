@@ -162,7 +162,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 
 ## 9. Final checks
 
-- [ ] 9.1 Run the full set. Verify:
+- [x] 9.1 Run the full set. Verify:
   - `go tool -modfile=tools/go.mod golangci-lint run` is clean;
   - `make check` passes;
   - `make test-integration` passes;
