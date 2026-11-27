@@ -189,4 +189,19 @@ Update 2026-11-27, `fix-oval-read-consistency`:
 - **No OpenAPI change.** `make e2e` was not run.
 - **No gate moves.**
 
+Update 2026-11-27, `harden-ingest-fetch`:
+- **The ingest-fetch findings are fixed** (review CR-008, CR-009, CR-010, CR-038, CR-043, CR-053; NFR-006, CON-007, ADR-006, ADR-007):
+  - `ingest` replaces Go's default HTTP transport at start with a bounded clone (a 2-minute idle deadline, 60 s for response headers), so a stalled fetch fails its item and the run and its source lock move on; this resolves `add-oval-module` D3's known limit, goval fetches with no timeout;
+  - `ingest.http_proxy` goes on that transport and upstream's `http-proxy` key is empty, so the proxy reaches every fetch, go-cpe's GHCR fetch included;
+  - `TestHTTPPathsMatchUpstream` in `cve`, `cpe` and `oval` fails a bump that changes or adds an upstream HTTP client path;
+  - archive entries must have local names (`tarinsecurepath=0`, `zipinsecurepath=0`), and a full real `ingest cve` and `ingest cpe` showed every default artifact loads with it;
+  - `ingest` sets the ingest image's git environment itself, so `add-cve-module` D15's mitigations also apply on the host route;
+  - each MSRC record has a 16 MiB budget, which makes `add-msrc-module` D3's memory claim true, and MSRC redirects stay on the first request's scheme and host;
+  - Amazon Linux `1` is refused at configuration load.
+- **The owner's decisions:** one bounded transport for every fetch, with `http-proxy` empty and the bump guard (O1 b); 2 minutes idle and 60 s for headers, as constants (O2 a); a 16 MiB record budget, after the largest raw record measured 245,372 bytes (O3 a); Amazon `1` refused, and AL2's uncapped plain-HTTP catalog added to `add-oval-module` D5's exception record (O4 a). At apply, on 2026-11-27: the full real ingest runs on a new, reusable compose project, `vulnfeed-test` (`deploy/tests/`, `make full-ingest`), an owner-approved scope addition (task 4.3).
+- **TEST-019 has new CVE and CPE figures** from that run: `cve` 1,315 s, 6.53 GiB `memory.peak`, 10.17 GiB under `/tmp`; `cpe` 393 s, 8.71 GiB, 8.66 GiB (`09-VALIDATION-PLAN.md`).
+- **`review-security-pass` takes up the residuals** the change records: trickle feeds, body-size caps on the HTTPS vendor feeds, a lazy fetch by a tampered artifact, and a host git too old for the git environment. It still carries the two accepted exceptions, AL2's now with the uncapped catalog.
+- **No OpenAPI change.** `make e2e` passed (39 checks).
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
