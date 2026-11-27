@@ -37,7 +37,7 @@ Every task is one commit, and each message starts with `sync-docs-strengthen-tes
 
 ## 5. `CLAUDE.md` and `openspec/config.yaml` (design D7)
 
-- [ ] 5.1 `CLAUDE.md`: the hooks row and the "Local environment" bullet with the residual limits, the two from the fourth review included. Verify:
+- [x] 5.1 `CLAUDE.md`: the hooks row and the "Local environment" bullet with the residual limits, the two from the fourth review included. Verify:
   - the hooks row keeps two columns;
   - `git diff` touches only that row and adds one bullet with its sub-bullets after line 154;
   - each guard behaviour written matches `.claude/hooks/bash-guard.sh` and `lib.sh` (`re_wrapper`, `re_cd`, `ours_args`, `segments`);
