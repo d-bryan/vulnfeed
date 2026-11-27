@@ -23,7 +23,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 3. Shutdown outcome (spec service-cli, "Serve starts the API"; design D2, O2)
 
-- [ ] 3.1 Close the connections when a shutdown overruns.
+- [x] 3.1 Close the connections when a shutdown overruns.
   - **Test first:** `TestServeShutdownOverrun` stands in for SIGTERM, keeps a handler running past a shortened shutdown budget (a test hook), and expects:
     - `serve` returns nil (exit 0);
     - a WARN line saying the shutdown ran out of time;

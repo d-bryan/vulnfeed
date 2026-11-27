@@ -194,8 +194,9 @@ func loadConfig(path string) (config.Config, error) {
 }
 
 // serve runs the HTTP server on ln until ctx ends, then stops accepting
-// connections and lets in-flight requests finish within shutdownTimeout. It
-// returns nil after a clean shutdown.
+// connections and lets in-flight requests finish within shutdownTimeout. When
+// they do not, it closes the remaining connections. It returns nil after
+// either.
 func serve(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Logger) error {
 	warnIfExposed(logger, ln.Addr())
 	logger.Info("listening", "address", ln.Addr().String())
@@ -211,9 +212,17 @@ func serve(ctx context.Context, ln net.Listener, h http.Handler, logger *slog.Lo
 	}
 
 	logger.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limits.shutdown)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
+	if err := srv.Shutdown(shutdownCtx); errors.Is(err, context.DeadlineExceeded) {
+		// In-flight requests did not finish within the budget: close their
+		// connections, which cancels their contexts, and exit 0 like any
+		// other stop (harden-serve-http design D2, O2 a). closeDB runs after
+		// this, never under a running handler.
+		logger.Warn("shutdown ran out of time; closing the remaining connections",
+			"timeout", limits.shutdown.String())
+		_ = srv.Close()
+	} else if err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {

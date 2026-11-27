@@ -351,3 +351,80 @@ func TestServeWriteTimeout(t *testing.T) {
 		t.Errorf("GET /fast after the timeout = %d %q, want 200 body", code, body)
 	}
 }
+
+// blockingHandler holds every request until its context ends, and reports
+// that on cancelled. started gets one value per request that reached it.
+func blockingHandler(started chan<- struct{}, cancelled chan<- struct{}) http.Handler {
+	return http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		started <- struct{}{}
+		select {
+		case <-r.Context().Done():
+			cancelled <- struct{}{}
+		case <-time.After(10 * time.Second):
+		}
+	})
+}
+
+// warnLine reports whether the log holds a WARN line whose message contains
+// want.
+func warnLine(t *testing.T, logs string, want string) bool {
+	t.Helper()
+	for _, l := range decodeLogLines(t, bytes.NewBufferString(logs)) {
+		if l["level"] == "WARN" && strings.Contains(l["msg"].(string), want) {
+			return true
+		}
+	}
+	return false
+}
+
+// Spec service-cli, "Shutdown overruns its budget": serve logs a WARN line,
+// closes the remaining connections, cancels the running request and still
+// returns nil (harden-serve-http O2 a).
+func TestServeShutdownOverrun(t *testing.T) {
+	withLimits(t, func(l *httpLimits) { l.shutdown = 300 * time.Millisecond })
+	started := make(chan struct{}, 1)
+	cancelled := make(chan struct{}, 1)
+	logs := newSyncBuffer()
+	url, cancel, done := startServe(t, blockingHandler(started, cancelled), logs)
+
+	clientErr := make(chan error, 1)
+	go func() {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, url+"/", nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		clientErr <- err
+	}()
+	<-started
+	begin := time.Now()
+	cancel() // stands in for SIGTERM
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve returned %v, want nil", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("serve did not return after the shutdown budget")
+	}
+	if took := time.Since(begin); took < 250*time.Millisecond {
+		t.Errorf("serve returned after %v, before the shutdown budget", took)
+	}
+	if !warnLine(t, logs.String(), "ran out of time") {
+		t.Errorf("no WARN line saying the shutdown ran out of time:\n%s", logs.String())
+	}
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Error("the handler's request context was not cancelled")
+	}
+	select {
+	case err := <-clientErr:
+		if err == nil {
+			t.Error("the held request completed, want its connection closed")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the held connection was not closed")
+	}
+}
