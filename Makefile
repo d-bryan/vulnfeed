@@ -5,6 +5,9 @@
 # --strict, which a change paused mid-planning would fail.
 
 GOLANGCI_LINT := go tool -modfile=tools/go.mod golangci-lint
+# gitleaks has its own module file so its dependencies never move
+# golangci-lint's (add-secret-scan D2).
+GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 
 # Integration tests need a container engine. With Podman and no DOCKER_HOST,
 # point testcontainers at the Podman machine's socket and disable Ryuk, which
@@ -17,7 +20,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -37,6 +40,15 @@ lint: ## lint: golangci-lint at the version pinned in tools/go.mod
 
 spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 	go run ./cmd/vulnfeed spec
+
+# Every commit of every ref, secret values redacted, the report outside the
+# repository (add-secret-scan D3). Any finding not in .gitleaksignore fails it.
+# Triage rule (D4, D6): a false positive gets a "#" line with its reason and
+# then its fingerprint in .gitleaksignore; a real credential is rotated first,
+# and any history rewrite is the owner's decision.
+secret-scan: ## secret-scan: gitleaks over the whole git history (pinned in tools/gitleaks/go.mod)
+	$(GITLEAKS) git --log-opts=--all --redact --no-banner --verbose \
+		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" .
 
 hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hooks
 	.claude/hooks/test/run.sh
