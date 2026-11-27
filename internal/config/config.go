@@ -173,10 +173,11 @@ var sourceSettings = []struct {
 
 // Ingest holds the settings only ingest uses.
 type Ingest struct {
-	// HTTPProxy is passed to the upstream libraries' http-proxy key
-	// (add-ingest-framework design D7). Empty means no explicit proxy; the
-	// upstream fetchers then use Go's default transport, which honours
-	// HTTPS_PROXY.
+	// HTTPProxy is the proxy ingest's fetches go through. It is set on the
+	// bounded http.DefaultTransport at ingest start, while the upstream
+	// libraries' http-proxy key is always left empty, so every upstream fetch
+	// path uses that transport (harden-ingest-fetch design D1, D3). Empty
+	// means no explicit proxy; the transport then honours HTTPS_PROXY.
 	HTTPProxy string `mapstructure:"http_proxy"`
 }
 

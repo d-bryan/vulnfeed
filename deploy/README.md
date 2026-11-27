@@ -97,9 +97,12 @@ type `docker compose`.
 
    - Amazon Linux 2's extras catalog is fetched over plain HTTP
      (`http://amazonlinux.default.amazonaws.com/2/extras-catalog.json`; the
-     host has no HTTPS endpoint). Someone on the network path could hide
-     extras topics from the load, though not change advisory data, which
-     comes over HTTPS. Drop `"2"` from `sources.oval.amazon` to avoid it.
+     host has no HTTPS endpoint), and its size is not capped. Someone on the
+     network path could hide extras topics from the load, though not change
+     advisory data, which comes over HTTPS. Drop `"2"` from
+     `sources.oval.amazon` to avoid it. Amazon Linux 1 is refused when the
+     settings load: goval fetches its mirror list, mirrors and advisory data
+     over plain HTTP.
    - For Ubuntu, `notFixedYet` also marks packages Canonical says "might be
      affected", which includes ones it is still triaging.
    - To turn a family off, set its list to `[]` in the settings file. An
