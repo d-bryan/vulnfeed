@@ -178,4 +178,15 @@ Update 2026-11-27, `harden-deployment-config`:
 - **No OpenAPI change.** `make e2e` passed (38 checks, the address check skipped).
 - **No gate moves.**
 
+Update 2026-11-27, `fix-oval-read-consistency`:
+- **The OVAL read-consistency findings are fixed** (review CR-012, CR-014, CR-044; FR-007, FR-008, ADR-001, ADR-005, NFR-006):
+  - a package page and a CVE lookup read in one read-only REPEATABLE READ snapshot, so a reload never shows half a root;
+  - `listOvalByCve` reads goval's tables itself instead of calling `GetByCveID`, held equal to goval by a test, and runs on the oval read pool;
+  - an advisory list is kept only under a stamp unchanged across its build, and a second change during one request answers 503;
+  - a load fails before any write when one root repeats a definition ID, which keeps `listOvalByPackage`'s cursor key unique;
+  - each load deletes the `components` rows a reload left behind.
+- **The owner's decisions:** our own snapshot read for `listOvalByCve` and a stamp check for the advisory builds (O1 a); delete the orphan components, after `TestReloadOrphans` confirmed 4 per reload of the Red Hat fixture (O2 A). Both amend ADR-001's bounded couplings, and O1 also ADR-005's, without superseding either.
+- **No OpenAPI change.** `make e2e` was not run.
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.

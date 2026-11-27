@@ -39,7 +39,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - the TEST-011 and TEST-012 rows keep their column counts;
   - the header's new sentence sits after the `harden-deployment-config` sentence and before the CI-typed one.
-- [ ] 4.2 `08-IMPLEMENTATION-ROADMAP.md`: "Update 2026-11-27, `fix-oval-read-consistency`" after the `harden-deployment-config` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
+- [x] 4.2 `08-IMPLEMENTATION-ROADMAP.md`: "Update 2026-11-27, `fix-oval-read-consistency`" after the `harden-deployment-config` note. Verify that `git diff` shows only added lines and that the closing estimates paragraph stays last.
 
 ## 5. `CLAUDE.md` and `openspec/config.yaml` (design D10, D11)
 
