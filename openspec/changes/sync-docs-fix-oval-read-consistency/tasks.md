@@ -12,7 +12,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-oval-read-
   - `grep -n 'itself in two places' docs/architecture/06-ARCHITECTURE.md` finds nothing;
   - `cveDefinitions`, `deleteOrphanComponents` and `snapshot` exist in `internal/source/oval`, and every test named exists (`grep -rn 'func <name>(' internal cmd`);
   - the upstream lines cited (`db/rdb.go:254-258`, gorm `callbacks/delete.go:44-75`) match the module cache.
-- [ ] 1.3 "Serve's connection bounds" (Bound) and "Consistency" (design D4). Verify:
+- [x] 1.3 "Serve's connection bounds" (Bound) and "Consistency" (design D4). Verify:
   - `grep -n "serve's reads open no transaction" docs/architecture/06-ARCHITECTURE.md` finds nothing, and "oval 8 (each against 12)" is still there;
   - the warning quoted matches `lists.go`;
   - the MSRC sentences and the two panic sub-bullets are unchanged in `git diff`, and the "Empty loads" bullet is untouched.
