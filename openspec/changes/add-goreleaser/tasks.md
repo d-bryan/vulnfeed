@@ -18,7 +18,7 @@ Applies after `untrack-spikes-generate-licences` (`make licences`). Commit messa
 
 ## 4. Final checks
 
-- [ ] 4.1 Lint, `go test ./...`, `make check`, `openspec validate --all --strict`.
+- [x] 4.1 Lint, `go test ./...`, `make check`, `openspec validate --all --strict`.
 
 ## Workflow follow-up
 
