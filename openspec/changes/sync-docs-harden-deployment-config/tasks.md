@@ -56,7 +56,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-deploym
 
 ## 5. Final checks
 
-- [ ] 5.1 Each verified by the command exiting 0:
+- [x] 5.1 Each verified by the command exiting 0:
   - `make check`;
   - `openspec validate sync-docs-harden-deployment-config --strict`.
 
