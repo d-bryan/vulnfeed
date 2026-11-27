@@ -32,6 +32,7 @@ Option 1:
   - *Note, 2026-11-25 (owner, `add-msrc-module` O1):* the windows-vuln-feed pin is a code pin, the pseudo-version `v0.0.0-20261125090156-eaf98924d2a7` in `go.mod`. Code and data share one repository, and upstream commits new data to `main` every day. MSRC data therefore comes from `sources.msrc.ref` (default `main`). Each run resolves the ref once to a commit, and `/v1/sources` records that commit as `upstreamVersion`. Setting the ref to a commit SHA pins the data; that is also the rollback.
 - **Bump PRs:** must pass the golden tests, the spec diff and the SDK compile gate.
 - **Releases:** listed in config.
+  - *Note, 2026-11-27 (owner, `harden-ingest-fetch` O4 a, D9):* configuration refuses one value, Amazon Linux `1`, at load (exit 2), because goval reads its mirror list over plain HTTP and then the mirrors that list names, so an on-path attacker could choose the advisory data. Releases stay configuration, and adding one still needs no code change; the refusal is a trust-boundary rule, as the release format already is. The decision is unchanged.
 
 ## Consequences
 

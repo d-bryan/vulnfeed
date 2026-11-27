@@ -52,7 +52,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
 
 ## 4. ADRs (design D10)
 
-- [ ] 4.1 The dated notes in ADR-001 (Consequences, after the `fix-oval-read-consistency` note) and ADR-007 (under "**Releases:** listed in config."). Verify:
+- [x] 4.1 The dated notes in ADR-001 (Consequences, after the `fix-oval-read-consistency` note) and ADR-007 (under "**Releases:** listed in config."). Verify:
   - `git diff` shows one added bullet in each file and no other line;
   - neither Status line changes (`git diff` on the `- Status:` lines is empty).
 
