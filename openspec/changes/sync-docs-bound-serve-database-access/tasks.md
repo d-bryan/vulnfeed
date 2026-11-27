@@ -4,7 +4,7 @@ Every task is one commit, and each message starts with `sync-docs-bound-serve-da
 
 ## 1. `06-ARCHITECTURE.md` (design D1 to D5)
 
-- [ ] 1.1 Update the `internal/db`, `internal/api` and `internal/source/cve` component rows (design D1). Verify:
+- [x] 1.1 Update the `internal/db`, `internal/api` and `internal/source/cve` component rows (design D1). Verify:
   - every name added (`IsOverloaded`, `ServeDSN`, `Do`, `DriverCalls`, `PoolConfig`, `PoolConns`, `recovered`) exists in the code at `149d387` (`grep -rn` over `internal`);
   - each row keeps its column count.
 - [ ] 1.2 Add the overload (503, WARN) and cancelled-request (499, DEBUG) lines to the CVE, CPE, MSRC and OVAL error lists. Add the stamp rule for a missing table after the first load to the CVE and CPE lists (design D2). Verify:
