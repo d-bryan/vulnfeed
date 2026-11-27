@@ -27,7 +27,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 - [x] 2.2 Add `linkname_test.go` with `TestLinknameSignatures` calling `linkcheck.Signatures(t, ".")` in `internal/source/cve` (4 linknames), `cpe` (1) and `oval` (1). Switch oval's `upstreamDir` to `linkcheck.ModuleDir`. Verify:
   - `go test ./internal/source/{cve,cpe,oval}/ -run 'TestLinknameSignatures|TestFedoraPortMatchesUpstream|TestUbuntuPortMatchesUpstream|TestReleaseRulesMatchUpstream'` passes;
   - mutation: adding a parameter to `samePVP`'s declaration in `cve/driver.go` (it still links) makes `TestLinknameSignatures` fail.
-- [ ] 2.3 Correct the comments in `cve/driver.go:17-19`, `cpe/driver.go:16-18`, `oval/driver.go:16-18` and `cve/driver_test.go:10-13`: a rename fails the link, a signature change fails `TestLinknameSignatures`, and the `TestNewDBName`/`*Linkname` tests pin the meaning. Make `TestMatchRowLinkname` assert each of the three booleans per case, adding the expected exact, rough and vendor-product values. Verify:
+- [x] 2.3 Correct the comments in `cve/driver.go:17-19`, `cpe/driver.go:16-18`, `oval/driver.go:16-18` and `cve/driver_test.go:10-13`: a rename fails the link, a signature change fails `TestLinknameSignatures`, and the `TestNewDBName`/`*Linkname` tests pin the meaning. Make `TestMatchRowLinkname` assert each of the three booleans per case, adding the expected exact, rough and vendor-product values. Verify:
   - `go test ./internal/source/cve/ -run Linkname` passes;
   - `grep -rn "changed signature upstream fails the link" internal/source` finds nothing.
 

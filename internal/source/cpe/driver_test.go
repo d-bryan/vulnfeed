@@ -4,8 +4,9 @@ import "testing"
 
 // TEST-021 for cpe (S4 decision D1): upstream's unexported db.newDB, pulled
 // in by the linkname in driver.go, builds a driver whose dialect is set, so
-// OpenDB accepts it without NewDB's migration. A rename or signature change
-// in an upstream bump fails the link; a changed meaning fails here.
+// OpenDB accepts it without NewDB's migration. On an upstream bump a
+// rename fails the link, a changed signature fails TestLinknameSignatures,
+// and a changed meaning fails here.
 func TestNewDBName(t *testing.T) {
 	drv, err := newDB(dialect)
 	if err != nil {

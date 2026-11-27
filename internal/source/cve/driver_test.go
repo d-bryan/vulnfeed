@@ -9,8 +9,9 @@ import (
 
 // TEST-021 (S4 decision D1): upstream's unexported db.newDB, pulled in by
 // the linkname in driver.go, builds a driver whose dialect is set, so OpenDB
-// accepts it without NewDB's migration. A rename or signature change in an upstream
-// bump fails the link; a changed meaning fails here.
+// accepts it without NewDB's migration. On an upstream bump a rename fails
+// the link, a changed signature fails TestLinknameSignatures, and a changed
+// meaning fails here.
 func TestNewDBName(t *testing.T) {
 	drv, err := newDB(dialect)
 	if err != nil {
@@ -42,25 +43,34 @@ func TestFilterByCpeLinkname(t *testing.T) {
 
 // speed-up-cpe-matching design D3: upstream's unexported db.match, pulled
 // in by linkname as matchRow, decides one CPE row against the requested
-// URI, version ranges included.
+// URI, version ranges included, and says which kind of match it is: exact
+// (a semver range or an equal version), rough (an RPM-style range) or
+// vendor-product only (no version on one side). Each flag is checked, so a
+// bump that moves a match from one kind to another fails here.
 func TestMatchRowLinkname(t *testing.T) {
 	kernel := models.CpeBase{URI: "cpe:/o:linux:linux_kernel", VersionEndExcluding: "6.2"}
+	rpm := models.CpeBase{URI: "cpe:/a:redhat:openssl", VersionEndExcluding: "1:1.1.1k-7.el8_6"}
 	cases := []struct {
-		uri  string
-		row  models.CpeBase
-		want bool
+		uri                         string
+		row                         models.CpeBase
+		exact, rough, vendorProduct bool
 	}{
-		{"cpe:/o:linux:linux_kernel:6.1", kernel, true},
-		{"cpe:/o:linux:linux_kernel:6.3", kernel, false},
-		{"cpe:/o:linux:other_kernel:6.1", kernel, false},
+		{"cpe:/o:linux:linux_kernel:6.1", kernel, true, false, false},
+		{"cpe:/o:linux:linux_kernel:6.3", kernel, false, false, false},
+		{"cpe:/o:linux:other_kernel:6.1", kernel, false, false, false},
+		{"cpe:/o:linux:linux_kernel:6.1", models.CpeBase{URI: "cpe:/o:linux:linux_kernel:6.1"}, true, false, false},
+		{"cpe:/a:redhat:openssl:1.1.1k-5.el8_5", rpm, false, true, false},
+		{"cpe:/o:linux:linux_kernel", kernel, false, false, true},
+		{"cpe:/o:linux:linux_kernel:6.1", models.CpeBase{URI: "cpe:/o:linux:linux_kernel:-"}, false, false, true},
 	}
 	for _, c := range cases {
 		exact, rough, vendorProduct, err := matchRow(c.uri, c.row)
 		if err != nil {
 			t.Fatalf("matchRow(%s): %v", c.uri, err)
 		}
-		if got := exact || rough || vendorProduct; got != c.want {
-			t.Errorf("matchRow(%s, <%s before 6.2>) = %v, %v, %v; want a match: %v", c.uri, c.row.URI, exact, rough, vendorProduct, c.want)
+		if exact != c.exact || rough != c.rough || vendorProduct != c.vendorProduct {
+			t.Errorf("matchRow(%s, %+v) = exact %v, rough %v, vendor-product %v; want %v, %v, %v",
+				c.uri, c.row, exact, rough, vendorProduct, c.exact, c.rough, c.vendorProduct)
 		}
 	}
 }

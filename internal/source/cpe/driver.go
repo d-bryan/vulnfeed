@@ -14,8 +14,9 @@ import (
 // calls OpenDB only, as the read-only role.
 //
 // The declaration is bodyless; the empty driver.s lets it compile. A rename
-// or a changed signature upstream fails the link, and TestNewDBName
-// (TEST-021) pins the behaviour.
+// upstream fails the link; a changed signature links, and
+// TestLinknameSignatures fails on it. TestNewDBName (TEST-021) pins the
+// behaviour.
 //
 //go:linkname newDB github.com/vulsio/go-cpe-dictionary/db.newDB
 func newDB(dbType string) (cpedb.DB, error)
