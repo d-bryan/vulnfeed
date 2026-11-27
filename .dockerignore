@@ -1,5 +1,6 @@
-# The image builds from go.mod, go.sum, cmd/, internal/ and third_party/ only.
+# The image builds from go.mod, go.sum, cmd/, internal/, third_party/ and LICENSE only.
 *
+!LICENSE
 !go.mod
 !go.sum
 !cmd/

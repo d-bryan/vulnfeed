@@ -9,7 +9,7 @@ Commit messages start with `add-readme-and-license:`. Before any compose run, ch
 ## 2. Licence in both images (spec `local-deployment`, "Images carry the project licence")
 
 - [x] 2.1 Add the image check to `deploy/e2e.sh` (design D3): for each of `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`, `$ENGINE create` a container, `$ENGINE cp` `/usr/share/doc/vulnfeed/.` into a temporary directory, `cmp` it against `LICENSE` and each `third_party/<upstream>/LICENSE`, and remove the container in the script's `cleanup`. One `check` line per image, citing the three scenarios. Verify it fails first: `make e2e` reports both new checks failing on the missing `LICENSE` (the upstream files already match), and every other check still passes.
-- [ ] 2.2 Add `COPY LICENSE /usr/share/doc/vulnfeed/LICENSE` to the `serve` and `ingest` stages of the `Dockerfile`, next to the `third_party` copy, with a comment naming the requirement (design D2). Verify: `make e2e` passes, with its total two checks higher than before; the `serve` image still has no shell or git (existing checks).
+- [x] 2.2 Add `COPY LICENSE /usr/share/doc/vulnfeed/LICENSE` to the `serve` and `ingest` stages of the `Dockerfile`, next to the `third_party` copy, with a comment naming the requirement (design D2). Verify: `make e2e` passes, with its total two checks higher than before; the `serve` image still has no shell or git (existing checks).
 
 ## 3. README
 
