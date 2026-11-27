@@ -69,7 +69,7 @@ No task changes the OpenAPI output, so `api/` stays unchanged and `spec` leaves 
 
 ## 3. Bump guard on the upstream HTTP paths (design D8)
 
-- [ ] 3.1 **Guard each module's upstream client code.**
+- [x] 3.1 **Guard each module's upstream client code.**
   - **Test first:** each module gets a test, with the mechanism of `TestFedoraPortMatchesUpstream` (`go list -m -json`, AST byte-range hashes):
     - `internal/source/cve` `TestHTTPPathsMatchUpstream` hashes go-cve's `fetcher.fetchFile`, `fetcher.FetchFromGHCR` and `fetcher/jvn.collectCertLinks`;
     - `internal/source/cpe` hashes go-cpe's `fetcher/util.fetchFile` and `fetcher/nvd.fetch`;
