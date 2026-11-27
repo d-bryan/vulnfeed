@@ -11,10 +11,12 @@ import (
 // names are the tables and columns of goval's models that our own SQL
 // uses: Debian's advisories (debian_advisories.go; design D9, owner decision
 // O4 a), the matching definitions of listOvalByPackage's pages (pages.go;
-// design D16, O9), and ingest's delete of the components a reload leaves
-// behind (load.go; fix-oval-read-consistency D6, O2 A). They are checked on
-// every goval bump (TestOvalTableNames, TestDebianAdvisoriesMatchUpstream,
-// TestPackagePagesMatchUpstream, TestReloadOrphans).
+// design D16, O9) and of listOvalByCve (pages.go; fix-oval-read-consistency
+// D2, O1 a), and ingest's delete of the components a reload leaves behind
+// (load.go; fix-oval-read-consistency D6, O2 A). They are checked on every
+// goval bump (TestOvalTableNames, TestDebianAdvisoriesMatchUpstream,
+// TestPackagePagesMatchUpstream, TestCveLookupMatchesUpstream,
+// TestReloadOrphans).
 type names struct {
 	roots, rootID, family, osVersion                      string
 	definitions, definitionRowID, definitionRoot, defID   string

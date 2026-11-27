@@ -34,8 +34,11 @@ func (e *NotConfiguredError) Error() string { return e.msg }
 
 // Store is serve's read side of the oval schema. It opens goval's driver
 // through the read-only role with OpenDB only, never NewDB or MigrateDB
-// (ADR-001; spike S4 decision D1; design D7), and reads Debian's advisories
-// through a read-only pool (design D9).
+// (ADR-001; spike S4 decision D1; design D7), for the advisory lists'
+// stamps and goval's GetAdvisories. It reads goval's tables itself through
+// a read-only pool: Debian's advisories (design D9), and, in one snapshot
+// each, the package pages and the CVE lookup (pages.go; design D16;
+// fix-oval-read-consistency design D1, D2).
 type Store struct {
 	cfg    config.OVALSource
 	logger *slog.Logger
@@ -43,16 +46,16 @@ type Store struct {
 	// drv and pool open on first use and retry after a failure
 	// (lift-shared-module-code design D3).
 	drv  *db.LazyDriver[ovaldb.DB]
-	pool *db.LazyPool // our own reads (Debian's advisories, package pages)
+	pool *db.LazyPool // our own reads (Debian's advisories, package pages, CVE lookup)
 
 	gormMu sync.Mutex // guards sqlDB and gorm
 	sqlDB  *sql.DB    // database/sql over pool, for GORM (pages.go)
-	gorm   *gorm.DB   // a page's definitions, with goval's models (pages.go)
+	gorm   *gorm.DB   // the snapshot reads, with goval's models (pages.go)
 
 	advisories *advisoryCache // the sorted lists listOvalAdvisories pages (lists.go)
 
 	// betweenReads, when set, runs after a read's ID query and before it
-	// loads the definitions (pages.go). Only this package's tests set it, to
+	// loads the definitions (PackagePage, ByCve). Only this package's tests set it, to
 	// commit a reload while a read is in progress (fix-oval-read-consistency
 	// design D5).
 	betweenReads func()
@@ -152,27 +155,45 @@ func neverLoaded(err error) bool {
 // definitions by CVE"; design D7). arch narrows the packages for amazon,
 // oracle and fedora, as goval applies it; other families ignore it. An
 // unconfigured family or release is a NotConfiguredError, a never-loaded
-// schema an empty list. Package lookups are paged (PackagePage, pages.go).
+// schema an empty list. It reads goval's tables itself, the matching IDs
+// and then the definitions, in one snapshot (pages.go;
+// fix-oval-read-consistency design D2, owner decision O1 a), so a reload
+// that commits meanwhile is wholly outside the answer.
+// TestCveLookupMatchesUpstream holds it to goval's GetByCveID.
 func (s *Store) ByCve(ctx context.Context, family, release, cveID, arch string) ([]OvalDefinition, error) {
 	gfam, rel, err := s.resolve(family, release)
 	if err != nil {
 		return nil, err
 	}
+	rel = normalizeRelease(gfam, rel)
+	if !slices.Contains(archFamilies, gfam) {
+		arch = ""
+	}
 	var defs []models.Definition
-	if _, err := s.query(ctx, "definitions by CVE", func(d ovaldb.DB) (err error) {
-		defs, err = d.GetByCveID(gfam, rel, cveID, arch)
+	err = s.snapshot(ctx, func(tx *gorm.DB) error {
+		keys, err := s.cveDefinitions(ctx, tx, gfam, rel, cveID)
+		if err != nil {
+			return err
+		}
+		if s.betweenReads != nil {
+			s.betweenReads()
+		}
+		defs, err = s.loadModels(ctx, tx, gfam, rel, arch, "definitions by CVE", keys)
 		return err
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	return definitions(defs), nil
 }
 
-// definitions deduplicates goval's rows by the definition's row ID (its
-// joins repeat a definition once per matching package or CVE row for
-// non-SUSE families), orders them by definitionId, then row ID, in byte
-// order, and maps them (design D7). The result is never nil. It is also the
-// unpaged answer TestPackagePagesMatchUpstream compares pages with.
+// definitions deduplicates definition rows by their row ID (goval's joins
+// repeat a definition once per matching package or CVE row for non-SUSE
+// families), orders them by definitionId, then row ID, in byte order, and
+// maps them (design D7). The result is never nil. ByCve maps its snapshot
+// read through it, and it gives the upstream answers
+// TestPackagePagesMatchUpstream and TestCveLookupMatchesUpstream compare
+// with.
 func definitions(defs []models.Definition) []OvalDefinition {
 	seen := make(map[uint]bool, len(defs))
 	unique := defs[:0:0]
