@@ -102,24 +102,40 @@ check "the serve image has no shell" \
 
 # Spec local-deployment, "Images carry the project licence" (scenarios
 # "Project licence in both images", "Upstream licences still beside it" and
-# "Read without a shell") and "Images carry the upstream licences". The files
-# are copied out of a created, never-started container, because the serve
-# image has no shell to cat them with.
+# "Read without a shell") and "Images carry the upstream licences" (scenarios
+# "Licence texts in both images", "Every linked module is covered"). The
+# licences are generated at image build (untrack-spikes-generate-licences D2,
+# D4). The files are copied out of a created, never-started container,
+# because the serve image has no shell to cat them with. Needs Go on the host
+# for the module cache and `go version -m`.
 licences_match() { # licences_match <image>
-	local image=$1 id out
+	local image=$1 id out m dir f missing
 	id=$($ENGINE create "$image") || return 1
 	created+=("$id")
 	out=$docdir/${image//[^a-zA-Z0-9]/_}
 	mkdir -p "$out"
 	$ENGINE cp "$id:/usr/share/doc/vulnfeed/." "$out" || return 1
 	cmp LICENSE "$out/LICENSE" || return 1
-	for up in go-cve-dictionary go-cpe-dictionary goval-dictionary windows-vuln-feed; do
-		cmp "third_party/$up/LICENSE" "$out/third_party/$up/LICENSE" || return 1
+	# The four upstreams: the file the image carries is the module's own
+	# LICENSE at the pinned version (go-licenses may file it under a package
+	# directory of the module).
+	for m in go-cve-dictionary go-cpe-dictionary goval-dictionary windows-vuln-feed; do
+		dir=$(go list -m -f '{{.Dir}}' "github.com/vulsio/$m") || return 1
+		f=$(find "$out/third_party/github.com/vulsio/$m" -type f -name 'LICENSE*' 2>/dev/null | head -n1)
+		[ -n "$f" ] && cmp "$dir/LICENSE" "$f" || return 1
 	done
+	# Every module linked into the image's own binary has a licence directory.
+	$ENGINE cp "$id:/usr/local/bin/vulnfeed" "$out/vulnfeed" || return 1
+	missing=$(go version -m "$out/vulnfeed" | awk '$1 == "dep" {print $2}' |
+		while read -r m; do [ -d "$out/third_party/$m" ] || echo "$m"; done)
+	if [ -n "$missing" ]; then
+		echo "no licence for: $missing" >&2
+		return 1
+	fi
 }
-check "the serve image carries the project and upstream licences" \
+check "the serve image carries the project licence and every linked module's" \
 	licences_match localhost/vulnfeed:local
-check "the ingest image carries the project and upstream licences" \
+check "the ingest image carries the project licence and every linked module's" \
 	licences_match localhost/vulnfeed-ingest:local
 check "the ingest image overrides a repository's fsmonitor and hooks settings" \
 	bash -c "out=\$($ENGINE run --rm --entrypoint sh localhost/vulnfeed-ingest:local -c '

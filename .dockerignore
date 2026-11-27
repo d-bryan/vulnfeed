@@ -1,11 +1,14 @@
-# The image builds from go.mod, go.sum, cmd/, internal/, third_party/ and LICENSE only.
+# The image builds from go.mod, go.sum, cmd/, internal/ and LICENSE, plus the
+# Makefile and tools/go-licenses/ that generate the third-party licences
+# (untrack-spikes-generate-licences D2).
 *
 !LICENSE
 !go.mod
 !go.sum
 !cmd/
 !internal/
-!third_party/
+!Makefile
+!tools/go-licenses/
 # Never in the build context (untrack-spikes-generate-licences D1); the
 # allowlist above already leaves it out.
 spikes/
