@@ -36,7 +36,7 @@ Every task is one commit, and each message starts with `sync-docs-fix-api-data-e
 
 ## 3. `09` and `08` (design D7)
 
-- [ ] 3.1 `09-VALIDATION-PLAN.md`: the header sentence and the TEST-012 addition. Verify:
+- [x] 3.1 `09-VALIDATION-PLAN.md`: the header sentence and the TEST-012 addition. Verify:
   - every test name written exists on `master` (`grep -rn 'func <name>(' internal cmd`);
   - the TEST-012 row keeps its column count;
   - the TEST-008, TEST-011 and TEST-017 rows are unchanged in `git diff`.
