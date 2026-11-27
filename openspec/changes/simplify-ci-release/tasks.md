@@ -16,11 +16,11 @@ Commit messages start with `simplify-ci-release:`. Nothing here pushes, tags or 
 
 ## 4. Workflow
 
-- [ ] 4.1 Rewrite `ci.yml` to the three jobs (D1, D2). Verify: the YAML parses to exactly `test`, `images`, `release`; no job starts a database or a service container; every `uses:` is pinned by SHA (the `pin-check` hook passes); no `${{ }}` event data appears in a `run:`.
+- [ ] 4.1 Rewrite `ci.yml` to the four jobs (D1, D2). Verify: the YAML parses to exactly `lint`, `test`, `images`, `release`, with `test` needing `lint` and both publishing jobs needing `test`; `make lint` passes as the `lint` job runs it; no job starts a database or a service container; every `uses:` is pinned by SHA (the `pin-check` hook passes); no `${{ }}` event data appears in a `run:`.
 
 ## 5. Documentation
 
-- [ ] 5.1 `CONTRIBUTING.md` (required check `test`, releases by tag, run `make check` and `make e2e` before a pull request or a tag), `README.md` (published images and releases), `CLAUDE.md` (repo map row for CI, "CI fails on any diff" becomes `make check`). Verify: every command named runs.
+- [ ] 5.1 `CONTRIBUTING.md` (required checks `lint` and `test`, releases by tag, run `make check` and `make e2e` before a pull request or a tag), `README.md` (published images and releases), `CLAUDE.md` (repo map row for CI, "CI fails on any diff" becomes `make check`). Verify: every command named runs.
 
 ## 6. Final checks
 

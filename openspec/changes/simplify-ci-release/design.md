@@ -30,10 +30,13 @@ on:
 permissions:
   contents: read
 jobs:
-  test:      # every event: checkout, setup-go, go test -race ./...
+  lint:      # every event: checkout, setup-go, go tool -modfile=tools/golangci-lint/go.mod golangci-lint run
+  test:      # needs lint; checkout, setup-go, go test -race ./...
   images:    # needs test; if: startsWith(github.ref, 'refs/tags/v'); permissions packages: write
   release:   # needs test; same if; permissions contents: write
 ```
+
+- `lint` runs first and `test` waits for it (`needs: lint`), so the publishing jobs, which need `test`, also run only on lint-clean code (owner decision O4). It is the golangci-lint step only; the old `lint` job's `go mod tidy -diff`, `go mod verify` and hook tests stay in `make check` (D4).
 
 - `images` is a matrix over `{target: serve, image: vulnfeed}` and `{target: ingest, image: vulnfeed-ingest}`: QEMU, Buildx, GHCR login with `GITHUB_TOKEN`, metadata for `ghcr.io/${{ github.repository_owner }}/<image>` with `type=semver,pattern={{version}}` and `type=semver,pattern={{major}}.{{minor}}` and `flavor: latest=false` (the project never publishes `latest`), then build-push with `target`, `platforms: linux/amd64,linux/arm64`, `push: true`.
 - `release`: checkout with `fetch-depth: 0` (goreleaser needs the tag and history), setup-go, `go tool -modfile=tools/goreleaser/go.mod goreleaser release --clean` with `GITHUB_TOKEN`. The `before` hook (`make licences`) runs on the runner, which has `make`.
@@ -42,7 +45,7 @@ jobs:
 
 ### D2. Publishing on version tags only (owner decision O1)
 
-A tag `vX.Y.Z` runs `test`, then both publishing jobs. Ordinary pushes and pull requests run `test` only. Not chosen: images on every `master` push.
+A tag `vX.Y.Z` runs `lint`, `test`, then both publishing jobs. Ordinary pushes and pull requests run `lint` and `test` only. Not chosen: images on every `master` push.
 
 ### D3. amd64 and arm64 images (owner decision O2)
 
@@ -50,7 +53,7 @@ The build stage becomes `FROM --platform=$BUILDPLATFORM golang… AS build` and 
 
 ### D4. The dropped checks stay local (owner decision O3)
 
-`make check` gains `api-breaking`, so TEST-006 runs there against `master` (on `master` itself it compares with itself and passes). `make check` then covers lint, unit and hook tests, the spec diff (TEST-005), TEST-006, tidiness, OpenSpec validation and the secret scan. `make test-integration` and `make e2e` stay manual. The `api-contract` requirement "Committed spec is current" moves from CI to `make check` (spec delta).
+`make check` gains `api-breaking`, so TEST-006 runs there against `master` (on `master` itself it compares with itself and passes). `make check` then covers lint (also in CI), unit (also in CI) and hook tests, the spec diff (TEST-005), TEST-006, tidiness, OpenSpec validation and the secret scan. `make test-integration` and `make e2e` stay manual. The `api-contract` requirement "Committed spec is current" moves from CI to `make check` (spec delta).
 
 ### D5. goreleaser publishes from CI
 
@@ -58,17 +61,17 @@ The build stage becomes `FROM --platform=$BUILDPLATFORM golang… AS build` and 
 
 ### D6. Branch protection
 
-The required check becomes `test` for `staging` and `master` (`CONTRIBUTING.md`); a promotion still reuses `staging`'s push-run `test` (`add-staging-branch-flow` O4). Pushing tags is the owner's action.
+The required checks become `lint` and `test` for `staging` and `master` (`CONTRIBUTING.md`); a promotion still reuses `staging`'s push-run checks (`add-staging-branch-flow` O4). Pushing tags is the owner's action.
 
 ## Risks / Trade-offs
 
-- [Lint, the spec diff, TEST-006 and the secret scan are no longer enforced on GitHub] → They run in `make check` and the pre-commit hook; a contributor who skips them is caught only in review. Accepted by the owner (O3).
+- [The spec diff, TEST-006, tidiness and the secret scan are no longer enforced on GitHub] → They run in `make check` and the pre-commit hook; a contributor who skips them is caught only in review. Accepted by the owner (O3).
 - [The images are not exercised before publishing (no e2e in CI)] → Run `make e2e` before tagging; the README and `CONTRIBUTING.md` say so.
 - [The multi-arch build has never run] → Its first run is the first tag; a local `docker buildx` or `podman build --platform` run is a task.
 
 ## Owner decisions
 
-Taken 2026-11-27: O1 publish on version tags only; O2 amd64 and arm64 images; O3 dropped checks stay local in `make check`, with `api-breaking` added.
+Taken 2026-11-27: O1 publish on version tags only; O2 amd64 and arm64 images; O3 dropped checks stay local in `make check`, with `api-breaking` added; O4 (after the first plan) lint back in CI, as its own job before `test`.
 
 CON-006 holds (branch flow unchanged). TEST-005 and TEST-006 change from CI to local (recorded for the doc follow-up). No ADR is touched.
 
