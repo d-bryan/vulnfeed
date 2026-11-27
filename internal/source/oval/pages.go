@@ -11,6 +11,7 @@ package oval
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
@@ -31,8 +32,11 @@ import (
 // GetByPackName preloads every matching definition at once (215.6 MB for
 // SLES 15.7's largest package, measurements.md), so the store reads in two
 // steps, as the read-only role: the matching definitions' IDs, then one
-// page's definitions with goval's models and preloads.
-// TestPackagePagesMatchUpstream holds every page walk to GetByPackName.
+// page's definitions with goval's models and preloads. Both steps run in
+// one read-only REPEATABLE READ transaction (snapshot), so a reload that
+// commits between them is wholly outside the page (fix-oval-read-consistency
+// design D1). TestPackagePagesMatchUpstream holds every page walk to
+// GetByPackName; TestPackagePageDuringReload holds the snapshot.
 
 // defKey is one matching definition: its row ID and definitionId, the page
 // order's key, unique within a root.
@@ -67,33 +71,57 @@ func (s *Store) PackagePage(ctx context.Context, family, release, name, arch, cu
 	if !slices.Contains(archFamilies, gfam) {
 		arch = ""
 	}
-	keys, err := s.matchingDefinitions(ctx, gfam, rel, name, arch)
+	var out api.Page[OvalDefinition]
+	err = s.snapshot(ctx, func(tx *gorm.DB) error {
+		keys, err := s.matchingDefinitions(ctx, tx, gfam, rel, name, arch)
+		if err != nil {
+			return err
+		}
+		page, err := api.Paginate(keys, defKeyOrder, cursor, limit)
+		if err != nil {
+			return err
+		}
+		if s.betweenReads != nil {
+			s.betweenReads()
+		}
+		defs, err := s.loadDefinitions(ctx, tx, gfam, rel, arch, page.Items)
+		if err != nil {
+			return err
+		}
+		out = api.Page[OvalDefinition]{Items: defs, NextCursor: page.NextCursor}
+		return nil
+	})
 	if err != nil {
 		return api.Page[OvalDefinition]{}, err
 	}
-	page, err := api.Paginate(keys, defKeyOrder, cursor, limit)
+	return out, nil
+}
+
+// snapshot runs read on one read-only REPEATABLE READ transaction through
+// GORM over the read pool, so every statement read runs sees the snapshot
+// its first statement takes (fix-oval-read-consistency design D1). The
+// transaction holds one of the pool's db.PoolConns connections until read
+// returns, and is always rolled back: it wrote nothing. A transaction that
+// cannot begin goes through db.ReadFailure; read's own errors pass as they
+// are. A 42P01 inside read aborts the transaction, which the rollback ends.
+func (s *Store) snapshot(ctx context.Context, read func(tx *gorm.DB) error) error {
+	gdb, err := s.gormDB(ctx)
 	if err != nil {
-		return api.Page[OvalDefinition]{}, err
+		return err
 	}
-	if s.betweenReads != nil {
-		s.betweenReads()
+	tx := gdb.WithContext(ctx).Begin(&sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if tx.Error != nil {
+		return db.ReadFailure(ctx, s.logger, tx.Error, ErrUnavailable, schema, "oval snapshot")
 	}
-	defs, err := s.loadDefinitions(ctx, gfam, rel, arch, page.Items)
-	if err != nil {
-		return api.Page[OvalDefinition]{}, err
-	}
-	return api.Page[OvalDefinition]{Items: defs, NextCursor: page.NextCursor}, nil
+	defer tx.Rollback()
+	return read(tx)
 }
 
 // matchingDefinitions returns, sorted by definitionId, the definitions of
 // the gfam/rel root with a package called name (and arch, when given), as
-// GetByPackName joins them. A never-loaded schema gives none.
-func (s *Store) matchingDefinitions(ctx context.Context, gfam, rel, name, arch string) ([]defKey, error) {
+// GetByPackName joins them, read on tx. A never-loaded schema gives none.
+func (s *Store) matchingDefinitions(ctx context.Context, tx *gorm.DB, gfam, rel, name, arch string) ([]defKey, error) {
 	n, err := tableNames()
-	if err != nil {
-		return nil, err
-	}
-	pool, err := s.pool.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +130,7 @@ func (s *Store) matchingDefinitions(ctx context.Context, gfam, rel, name, arch s
 		FROM %s
 		JOIN %s ON %s = %s
 		JOIN %s ON %s = %s
-		WHERE %s = $1 AND %s = $2 AND %s = $3`,
+		WHERE %s = ? AND %s = ? AND %s = ?`,
 		id(n.definitions, n.definitionRowID), id(n.definitions, n.defID),
 		pgx.Identifier{n.definitions}.Sanitize(),
 		pgx.Identifier{n.roots}.Sanitize(), id(n.roots, n.rootID), id(n.definitions, n.definitionRoot),
@@ -110,45 +138,51 @@ func (s *Store) matchingDefinitions(ctx context.Context, gfam, rel, name, arch s
 		id(n.roots, n.family), id(n.roots, n.osVersion), id(n.packages, n.packageName))
 	args := []any{gfam, rel, name}
 	if arch != "" {
-		q += fmt.Sprintf(" AND %s = $4", id(n.packages, n.packageArch))
+		q += fmt.Sprintf(" AND %s = ?", id(n.packages, n.packageArch))
 		args = append(args, arch)
 	}
-	rows, err := pool.Query(ctx, q, args...)
+	return s.definitionKeys(ctx, tx, "definition IDs by package", q, args...)
+}
+
+// definitionKeys runs q on tx, a query of definitions' row ID and
+// definitionId, and returns them sorted by definitionId. A never-loaded
+// schema gives none; other failures go through db.ReadFailure naming what.
+func (s *Store) definitionKeys(ctx context.Context, tx *gorm.DB, what, q string, args ...any) (keys []defKey, err error) {
+	rows, err := tx.Raw(q, args...).Rows()
 	if err != nil {
 		if neverLoaded(err) {
 			return nil, nil
 		}
-		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "definition IDs by package")
+		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, what)
 	}
-	keys, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (defKey, error) {
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
 		var k defKey
 		var rowID int64
-		err := r.Scan(&rowID, &k.definitionID)
+		if err := rows.Scan(&rowID, &k.definitionID); err != nil {
+			return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, what)
+		}
 		k.rowID = uint(rowID) //nolint:gosec // G115: a serial row ID, never negative
-		return k, err
-	})
-	if err != nil {
+		keys = append(keys, k)
+	}
+	if err := rows.Err(); err != nil {
 		if neverLoaded(err) {
 			return nil, nil
 		}
-		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, "definition IDs by package")
+		return nil, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, schema, what)
 	}
 	slices.SortFunc(keys, func(a, b defKey) int { return strings.Compare(a.definitionID, b.definitionID) })
 	return keys, nil
 }
 
-// loadDefinitions loads the definitions of keys, with the preloads goval's
-// GetByPackName uses for gfam, and maps them in keys' order. Red Hat's
-// packages go through filterByRedHatMajor, as there.
-func (s *Store) loadDefinitions(ctx context.Context, gfam, rel, arch string, keys []defKey) ([]OvalDefinition, error) {
+// loadDefinitions loads the definitions of keys on tx, with the preloads
+// goval's GetByPackName uses for gfam, and maps them in keys' order. Red
+// Hat's packages go through filterByRedHatMajor, as there.
+func (s *Store) loadDefinitions(ctx context.Context, tx *gorm.DB, gfam, rel, arch string, keys []defKey) ([]OvalDefinition, error) {
 	if len(keys) == 0 {
 		return []OvalDefinition{}, nil
 	}
-	gdb, err := s.gormDB(ctx)
-	if err != nil {
-		return nil, err
-	}
-	q := gdb.WithContext(ctx).
+	q := tx.
 		Preload("Advisory").
 		Preload("Advisory.Cves").
 		Preload("Advisory.Bugzillas").
@@ -184,7 +218,9 @@ func (s *Store) loadDefinitions(ctx context.Context, gfam, rel, arch string, key
 	}
 	out := make([]OvalDefinition, 0, len(keys))
 	for _, k := range keys {
-		if d, ok := byID[k.rowID]; ok { // a definition replaced between the reads is left out
+		// keys and defs come from one snapshot, so every key has its
+		// definition; a missing one is skipped rather than mapped empty.
+		if d, ok := byID[k.rowID]; ok {
 			out = append(out, mapDefinition(d))
 		}
 	}

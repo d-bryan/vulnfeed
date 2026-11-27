@@ -34,7 +34,7 @@ Commit after each task: `fix-oval-read-consistency: <step>`. Run the integration
 
 ## 3. Package pages in one snapshot (design D1)
 
-- [ ] 3.1 In `pages.go`, run the ID query and `loadDefinitions` on one transaction from the store's GORM handle, `Begin(&sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})`, always rolled back. Keep the `neverLoaded` handling and correct the "left out" comment. Verify: `TestPackagePageDuringReload`, `TestPackagePagesMatchUpstream`, `TestPackagePagesEmpty`, `TestByPackageDedupAndOrder`, `TestByPackageArch`, `TestByPackageServicePack`, `TestServeReadsReadOnly`, `TestStoreNeverLoaded`, `TestStoreUnavailable` and `TestStoreRecoversAfterOutage` pass.
+- [x] 3.1 In `pages.go`, run the ID query and `loadDefinitions` on one transaction from the store's GORM handle, `Begin(&sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})`, always rolled back. Keep the `neverLoaded` handling and correct the "left out" comment. Verify: `TestPackagePageDuringReload`, `TestPackagePagesMatchUpstream`, `TestPackagePagesEmpty`, `TestByPackageDedupAndOrder`, `TestByPackageArch`, `TestByPackageServicePack`, `TestServeReadsReadOnly`, `TestStoreNeverLoaded`, `TestStoreUnavailable` and `TestStoreRecoversAfterOutage` pass.
 
 ## 4. `listOvalByCve` through our own snapshot read (design D2, owner decision O1 a)
 
