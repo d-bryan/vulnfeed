@@ -144,7 +144,7 @@ If a new test fails on unmutated code, it has exposed a real defect. Stop and ha
 - [x] 8.2 In `.github/workflows/ci.yml`, add `go mod tidy -diff` and `go mod verify` steps to the lint job after golangci-lint. Verify:
   - the pin-check hook passes on the edit (no new action);
   - both commands exit 0 locally (`go mod tidy -diff; go mod verify`).
-- [ ] 8.3 Update `CLAUDE.md`:
+- [x] 8.3 Update `CLAUDE.md`:
   - reword the `make check` line ("same as CI"): lint, test, hooks-test, spec, `go mod tidy -diff`, OpenSpec validation of specs and planning-complete changes. CI also runs integration, e2e, `go mod verify` and `openspec validate --all --strict`;
   - add `internal/linkcheck` and dbtest's forwarder to the repo map;
   - add `TestLinknameSignatures` to the cve, cpe and goval bump checklists.
