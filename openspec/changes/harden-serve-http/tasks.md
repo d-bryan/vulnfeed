@@ -132,7 +132,7 @@ Integration tests run on Podman with the `CLAUDE.md` settings. No task edits `do
 
 ## 9. Final checks
 
-- [ ] 9.1 Run the full set and record the results in the commit message:
+- [x] 9.1 Run the full set and record the results in the commit message:
   - `go tool -modfile=tools/go.mod golangci-lint run`;
   - `make check`, which runs lint, `go test ./...`, hooks-test and the spec diff;
   - `make test-integration`;
