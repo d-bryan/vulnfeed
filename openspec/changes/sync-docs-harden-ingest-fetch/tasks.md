@@ -35,7 +35,7 @@ Every task is one commit, and each message starts with `sync-docs-harden-ingest-
   - each row keeps its column count;
   - the NFR-003 figures match `measurements.md`;
   - `git diff` touches only those two rows.
-- [ ] 2.2 `03-QUALITY-ATTRIBUTES.md` line 10 and `04-DOMAIN-MODEL.md` line 73. Verify:
+- [x] 2.2 `03-QUALITY-ATTRIBUTES.md` line 10 and `04-DOMAIN-MODEL.md` line 73. Verify:
   - each row keeps its column count;
   - `git diff` shows one added clause in each, and the status column of `03` is unchanged.
 
