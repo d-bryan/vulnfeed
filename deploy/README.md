@@ -82,8 +82,9 @@ type `docker compose`.
    and 8, Oracle 10 and 9, Amazon 2023 and 2, Fedora 45 and 44, SLES 15 and
    12, openSUSE Leap 16.0 and 15.6. `--family` and `--release` pick some of
    them. Each release downloads its vendor's own feed: Oracle's is one file
-   of about 288 MB for every release, and SLES 15's peaks near 7 GiB of
-   memory while it loads. A release only `sources.oval` lists is served;
+   of about 288 MB for every release, and SLES 15's peaks near 5 GiB of
+   memory while it loads on its own (near 7.7 GiB inside `ingest all`, under
+   `ingest`'s 8 GiB soft limit). A release only `sources.oval` lists is served;
    any other answers 404, even if its rows remain from an earlier
    configuration. A configured SLES release such as `15` also serves its
    service packs (`15.7`). Package lookups and advisory lists come 25 at a

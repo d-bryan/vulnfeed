@@ -72,6 +72,20 @@ measurement. The script prints the cgroup's anonymous memory (`anon`) beside
 it. Earlier full runs of the other sources (TEST-019): `ingest oval` about
 6.5 min, 3.8 GB and a 6.7 GiB peak; `ingest msrc` a few seconds and 80 MB.
 
+Measured again on 2026-11-28 (`bound-ingest-memory` `measurements.md`), on
+the same 8 vCPUs with 16 GiB, with `ingest`'s soft memory limit
+(`GOMEMLIMIT=8GiB`) and the smaller SLES 15 load:
+
+| Run | Time | Peak `anon` | Peak `memory.peak` | Peak `/tmp` | Database afterwards |
+|---|---|---|---|---|---|
+| `ingest oval` (18 releases) | about 6.5 min (380 s) | 4.9 GiB (6.8 GiB before) | 4.9 GiB | 0 | 3.8 GB (`oval`) |
+| `ingest all` (cve, cpe, oval, msrc) | about 34.5 min (2,065 s) | 7.65 GiB, during SLES 15 | 9.5 GiB | 10.2 GiB | 12.1 GB in all |
+
+Before the limit, a full `ingest all` was killed for memory at 10.4 GiB on a
+12 GiB machine: Go let the heap grow toward twice its live data. With it,
+`ingest all` stays under the 8 GiB limit, which fits 12 GiB beside
+PostgreSQL. `VULNFEED_INGEST_GOMEMLIMIT` changes it (`deploy/README.md`).
+
 The machine needs room for the largest of these at once: an ingest
 container's peak memory beside PostgreSQL, and the database plus the largest
 unpacked artifact on disk.
