@@ -26,18 +26,26 @@ import (
 // root per release it names: SLES 15's file holds 15 and 15.1 to 15.7, one
 // per service pack (spike S3).
 //
-// One change from upstream: the roots come back in release order (15, 15.1,
-// ..., 15.10), where upstream inserts them in map order, so a load that
-// fails part way leaves a predictable set of service packs replaced (spec
-// oval-source, scenario "SUSE service pack fails part way").
+// Two changes from upstream. The roots come back in release order (15,
+// 15.1, ..., 15.10), where upstream inserts them in map order, so a load
+// that fails part way leaves a predictable set of service packs replaced
+// (spec oval-source, scenario "SUSE service pack fails part way"). And each
+// fetched file's Body is cleared once parsed, so SLES 15's raw XML is not
+// live while ConvertToModel runs (bound-ingest-memory design D2).
 func buildSUSE(suseType string) buildStep {
 	return func(_ string, f Fetched) ([]models.Root, error) {
 		var roots []models.Root
-		for _, r := range f.Files {
+		for i := range f.Files {
+			r := f.Files[i]
 			ovalroot := suse.Root{}
 			if err := xml.Unmarshal(r.Body, &ovalroot); err != nil {
 				return nil, fmt.Errorf("Failed to unmarshal xml. url: %s, err: %w", r.URL, err) //nolint:staticcheck // ST1005: upstream's wording
 			}
+			// Drop the raw XML before the converter builds the roots
+			// (bound-ingest-memory design D2): f.Files shares its array
+			// with the caller's Fetched, so clear the element too.
+			f.Files[i].Body = nil
+			r.Body = nil
 			filename := fileName(r.URL)
 			log15.Info("Fetched", "File", filename, "Count", len(ovalroot.Definitions.Definitions), "Timestamp", ovalroot.Generator.Timestamp)
 			ts, err := time.Parse("2006-01-02T15:04:05", ovalroot.Generator.Timestamp)

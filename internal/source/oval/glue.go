@@ -13,7 +13,9 @@ package oval
 // Changes from upstream, and only these: no cobra command, no log.SetLogger
 // (log15's root logger is routed into our JSON log), no viper reads; the
 // release is an argument; errors use fmt.Errorf with upstream's wording; and
-// roots are returned instead of inserted one by one.
+// roots are returned instead of inserted one by one. A family's own changes
+// are named in its file: glue_suse.go returns its roots in release order and
+// clears each fetched file's Body once parsed (bound-ingest-memory design D2).
 
 import (
 	"strings"
@@ -24,7 +26,9 @@ import (
 )
 
 // buildStep turns one release's fetched files into the roots its load
-// inserts. It reads no network and writes nothing.
+// inserts. It reads no network and writes nothing, except that it may clear
+// the Body of a fetched file it has parsed, to release the raw bytes early
+// (bound-ingest-memory design D2); load calls it once per Fetched.
 type buildStep func(release string, f Fetched) ([]models.Root, error)
 
 // fileName is the last path segment of a feed URL, as upstream logs it.
