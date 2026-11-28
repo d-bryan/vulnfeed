@@ -27,10 +27,10 @@
 | ID | Question | Options | Chosen |
 |---|---|---|---|
 | O1 | How to fix the OOM kill? | a. Soft limit plus code trims. b. Soft limit only. c. Documentation only (a 16 GiB machine). d. One process per source in `make sync` | **a** (owner, 2026-11-28, before planning) |
-| O2 | Default of `VULNFEED_INGEST_GOMEMLIMIT` (D1) | a. `8GiB`. b. `10GiB`. c. No compose default; computed at `ingest` start from the machine's memory | **pending** |
-| O3 | Which build steps drop the raw file after parsing (D2) | a. SUSE only. b. Every build step that unmarshals a whole file | **pending** |
+| O2 | Default of `VULNFEED_INGEST_GOMEMLIMIT` (D1) | a. `8GiB`. b. `10GiB`. c. No compose default; computed at `ingest` start from the machine's memory | **a**, `8GiB` (owner, 2026-11-28) |
+| O3 | Which build steps drop the raw file after parsing (D2) | a. SUSE only. b. Every build step that unmarshals a whole file | **a**, SUSE only (owner, 2026-11-28) |
 
-### D1. `GOMEMLIMIT` for `ingest` in compose (O1 a; default per O2)
+### D1. `GOMEMLIMIT` for `ingest` in compose (O1 a; default `8GiB`, O2 a)
 
 `deploy/compose.yaml`, `ingest.environment`:
 
@@ -38,7 +38,7 @@
       # Go's soft memory limit (bound-ingest-memory D1): the GC collects
       # before the heap doubles past its live data. Not a mem_limit (O1 of
       # harden-deployment-config): above it ingest slows and goes on.
-      GOMEMLIMIT: ${VULNFEED_INGEST_GOMEMLIMIT:-<O2>}
+      GOMEMLIMIT: ${VULNFEED_INGEST_GOMEMLIMIT:-8GiB}
 ```
 
 `${VAR:-default}` gives the default for an unset or empty variable, as for serve. `deploy/tests/compose.yaml` overrides only the image tag, so `vulnfeed-test` inherits it. The `ingest` image's Dockerfile stage is not changed: a binary run outside compose (`make build`) has no limit, and `deploy/README.md` says so.
@@ -46,7 +46,7 @@
 This supersedes D3's GOMEMLIMIT line, which is a design remark of `harden-deployment-config`, not an ADR. The 10.4 GiB kill against a ~7 GiB live peak shows that the margin above the live heap is garbage the pacer allows, not live data. O1 itself (no `mem_limit`) stands, and the "No hard limit on ingest" scenario keeps it in the spec.
 
 **O2 options.** The evidence: the SLES 15 live peak is about 6.8 GiB before D2 (S3 `HeapInuse`), and the CVE and CPE processes peak under 6.5 GiB and 4.8 GiB. PostgreSQL shares the machine: shared buffers plus backends on the measured runs. The page cache of `/tmp` is reclaimable and does not count.
-- **a. `8GiB` (recommended).** About 1.2 GiB above today's largest live peak, more after D2. On 12 GiB it leaves about 4 GiB for PostgreSQL, the kernel and the other containers. Near the peak the GC runs more often; the cost is CPU during SLES 15 only, which the measurement records (`ingest oval` time before and after).
+- **a. `8GiB` (recommended; chosen by the owner).** About 1.2 GiB above today's largest live peak, more after D2. On 12 GiB it leaves about 4 GiB for PostgreSQL, the kernel and the other containers. Near the peak the GC runs more often; the cost is CPU during SLES 15 only, which the measurement records (`ingest oval` time before and after).
 - **b. `10GiB`.** Less GC work near the peak, but on a 12 GiB machine 10 GiB of Go memory plus PostgreSQL leaves little room, which is how the 2026-11-27 run died.
 - **c. Computed at start** (for example 75% of the cgroup or machine memory, applied with `debug.SetMemoryLimit` unless `GOMEMLIMIT` is set). It adapts to the machine, but it is new code in `cmd/vulnfeed` and a new setting to document, and `ingest` would read `/proc` or cgroup files to find its memory. Go 1.25+ sizes `GOMAXPROCS` from the cgroup but sets no memory limit (UNVERIFIED for go1.27.4: no such runtime default was found in `mgcpacer.go`'s `readGOMEMLIMIT`, which reads only the variable).
 
@@ -70,7 +70,7 @@ for i := range f.Files {
 `f` is a copy of `Fetched`, but `Files` shares its backing array with `load`'s `fetched`, which is dead after `f.build` returns. Clearing the element and the loop copy makes the bytes unreachable. The error paths after it use only `r.URL`. glue.go's header says a build step "reads no network and writes nothing", and its list of changes from upstream says "and only these". Both are amended: a build step may clear the bodies it has parsed, and the SUSE change is listed. `TestCopiedFilesCarryNotice` is not affected (the notice header is unchanged). TEST-009's goldens build each sample once per test (`slesSamples(t)` returns a fresh `Fetched`), so clearing does not affect them.
 
 **O3 options.**
-- **a. SUSE only (recommended).** SLES sets the peak (S3: SLES 15 6,979 MiB, SLES 12 3,000 MiB, the rest under 1.3 GiB). Each ported glue file stays as close to upstream as it is now.
+- **a. SUSE only (recommended; chosen by the owner).** SLES sets the peak (S3: SLES 15 6,979 MiB, SLES 12 3,000 MiB, the rest under 1.3 GiB). Each ported glue file stays as close to upstream as it is now.
 - **b. Every build step that unmarshals a whole body** (`glue_redhat.go`, `glue_oracle.go`, `glue_ubuntu.go`, `glue_alpine.go`; Debian decodes from a reader over the body). Uniform, a few lines each, but it touches four more ports for peaks that are not the problem, and Red Hat's and Ubuntu's bodies are an order of magnitude smaller than SLES 15's.
 
 ### D3. The load drops each root once stored
@@ -101,13 +101,13 @@ goval v0.15.3's `db.DB` declares `InsertOval(*models.Root) error` (`db/db.go:27`
 - `TestBuildSUSEDropsBodies` (unit, `glue_suse_test.go`): build the SLES 15 sample, then assert every `Files[i].Body` is nil, and the roots equal those of a build from a fresh copy (the TEST-009 golden comparison).
 - `TestInsertRootsDropsStored` (unit, `load_test.go`): a fake `rootInserter` records, at each call, that every earlier element is the zero `models.Root` and the current one is whole. A second case fails on the third root: two calls succeed, the error names that root's release, and roots three onward are untouched.
 - The existing integration tests (`TestLoad*`, `TestReload*`, `TestLoadStampsEachReload`) run unchanged against PostgreSQL.
-- e2e (TEST-017): `compose run --rm --no-deps --entrypoint printenv ingest GOMEMLIMIT` prints the O2 default. The e2e env file sets no `VULNFEED_INGEST_GOMEMLIMIT`, so this is the default path. `--rm`, `--no-deps` and `--entrypoint` are in `docker-compose run --help` (Docker Compose v5.6.1); Podman's external compose provider passes them through.
+- e2e (TEST-017): `compose run --rm --no-deps --entrypoint printenv ingest GOMEMLIMIT` prints `8GiB`. The e2e env file sets no `VULNFEED_INGEST_GOMEMLIMIT`, so this is the default path. `--rm`, `--no-deps` and `--entrypoint` are in `docker-compose run --help` (Docker Compose v5.6.1); Podman's external compose provider passes them through.
 
 ### D5. Measurement (TEST-019)
 
 On `vulnfeed-test` (`make full-ingest`, which samples the cgroup's `memory.peak` and `anon`):
 - `SOURCES=oval`, before the change (from `master`) and after;
-- `ingest all` after the change, with the default releases. The spec's 12 GiB scenario is shown by a peak `anon` at or below the O2 value plus 1 GiB, which fits 12 GiB with PostgreSQL, on whatever machine the owner runs. The machine's size is recorded.
+- `ingest all` after the change, with the default releases. The spec's 12 GiB scenario is shown by a peak `anon` at or below 9 GiB (the `8GiB` default plus 1 GiB), which fits 12 GiB with PostgreSQL, on whatever machine the owner runs. The machine's size is recorded.
 
 Recorded in `measurements.md`: peak `anon`, `memory.peak`, the SLES 15 item time (GC cost of the limit), and the whole-run time.
 
@@ -148,4 +148,4 @@ None. A new compose variable with a default; existing `deploy/.env` files work u
 ## Open Questions
 
 - **Q IDs touched:** none.
-- **New:** O2 and O3 above, for the owner.
+- **New:** none; O2 and O3 were answered on 2026-11-28.

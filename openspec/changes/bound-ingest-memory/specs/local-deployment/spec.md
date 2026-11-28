@@ -16,12 +16,12 @@ Compose SHALL set the Go runtime's soft memory limit, `GOMEMLIMIT`, in the `vuln
 ## ADDED Requirements
 
 ### Requirement: Ingest has a soft memory limit
-Compose SHALL set `GOMEMLIMIT` in the `ingest` container to `VULNFEED_INGEST_GOMEMLIMIT`, with the default the design records, so the garbage collector keeps the process near its live data instead of letting it grow toward twice that between collections. The limit SHALL be soft: compose SHALL set no hard memory limit on `ingest`, and a run whose live data exceeds the value SHALL go on. This is new behaviour. (NFR-003, NFR-004, ADR-006)
+Compose SHALL set `GOMEMLIMIT` in the `ingest` container to `VULNFEED_INGEST_GOMEMLIMIT`, default `8GiB`, so the garbage collector keeps the process near its live data instead of letting it grow toward twice that between collections. The limit SHALL be soft: compose SHALL set no hard memory limit on `ingest`, and a run whose live data exceeds the value SHALL go on. This is new behaviour. (NFR-003, NFR-004, ADR-006)
 
 #### Scenario: Default ingest memory limit
 - **GIVEN** `VULNFEED_INGEST_GOMEMLIMIT` is not set
 - **WHEN** the user runs `podman compose -f deploy/compose.yaml run --rm ingest <source>`
-- **THEN** the `ingest` container's environment holds `GOMEMLIMIT` with the default value (TEST-017)
+- **THEN** the `ingest` container's environment holds `GOMEMLIMIT=8GiB` (TEST-017)
 
 #### Scenario: Ingest memory limit changed on purpose
 - **GIVEN** `deploy/.env` sets `VULNFEED_INGEST_GOMEMLIMIT=12GiB`
@@ -40,4 +40,4 @@ Compose SHALL set `GOMEMLIMIT` in the `ingest` container to `VULNFEED_INGEST_GOM
 #### Scenario: Full sync fits the measured machine
 - **GIVEN** the default soft limit and the default oval releases, SLES 15 included
 - **WHEN** a full `ingest all` runs on the `vulnfeed-test` project
-- **THEN** the run exits 0 or 3, and the ingest container's peak anonymous memory is at most the default limit plus 1 GiB, which fits the 8-vCPU, 12 GiB machine NFR-003's figures were measured on beside PostgreSQL (TEST-019)
+- **THEN** the run exits 0 or 3, and the ingest container's peak anonymous memory is at most 9 GiB (the default limit plus 1 GiB), which fits the 8-vCPU, 12 GiB machine NFR-003's figures were measured on beside PostgreSQL (TEST-019)
