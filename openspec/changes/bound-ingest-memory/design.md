@@ -138,7 +138,7 @@ Recorded in `measurements.md`: peak `anon`, `memory.peak`, the SLES 15 item time
 - **[The default is below a future live peak]** The GC then runs at up to ~50% CPU during that item and ingest slows; it does not fail. → D5 records the SLES time; `VULNFEED_INGEST_GOMEMLIMIT` raises it or turns it `off` without a rebuild.
 - **[A malformed value]** The Go runtime stops ingest at start → `make sync` fails at once with the runtime's message; `.env.example` shows the format.
 - **[The soft limit does not bound memory outside the Go runtime]** git, run by the GHCR fetchers, is a separate process, and the page cache is not counted → both were present in the measured runs; the kill was the Go process.
-- **[Clearing an input breaks a caller that reuses a `Fetched`]** Only `load` calls a build step, once. Tests build from fresh samples. → the glue.go header states it.
+- **[Clearing an input breaks a caller that reuses a `Fetched`]** Only `load` calls a build step, once, and each real fetch step returns newly fetched files. → the glue.go header states it. *At apply:* the integration helper `filesStep` returned the same slice on every call, so `TestStalledFetchFailsItem`'s second run found SLES's body cleared and failed; `filesStep` now returns `slices.Clone(files)` per call, as a real fetch does.
 - **[D2's saving is smaller than hoped]** The raw XML's size is not measured yet → D5 measures before and after; D1 alone closes the overshoot.
 
 ## Migration Plan

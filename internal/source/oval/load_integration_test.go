@@ -45,9 +45,12 @@ func loadDB(t *testing.T) (pg *dbtest.Postgres, sourceDSN string) {
 	return pg, sourceDSN
 }
 
-// filesStep is a fetch step that returns files, whatever the release.
+// filesStep is a fetch step that returns files, whatever the release. Each
+// call returns its own slice, as a real fetch does: a build step may clear a
+// parsed file's Body (bound-ingest-memory design D2), which must not reach
+// the next call.
 func filesStep(files ...fetchFile) FetchStep {
-	return func(string) (Fetched, error) { return Fetched{Files: files}, nil }
+	return func(string) (Fetched, error) { return Fetched{Files: slices.Clone(files)}, nil }
 }
 
 // failStep is a fetch step that fails as a missing URL does.
