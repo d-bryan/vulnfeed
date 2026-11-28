@@ -4,7 +4,7 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 1. Baseline (D5; spec "SLES 15 peak memory")
 
-- [ ] 1.1 Before any code change, from this branch's base (`22e5e0f`, no code changes yet), run `make full-ingest SOURCES="oval"` with the default releases and record the SLES 15 item's time, the peak cgroup `anon` and `memory.peak`, the whole run's time and the machine's size in `measurements.md` (new, in this change's directory). Note that the owner's machine is now 16 GiB, where the reference figures were taken on 12 GiB.
+- [x] 1.1 Before any code change, from this branch's base (`22e5e0f`, no code changes yet), run `make full-ingest SOURCES="oval"` with the default releases and record the SLES 15 item's time, the peak cgroup `anon` and `memory.peak`, the whole run's time and the machine's size in `measurements.md` (new, in this change's directory). Note that the owner's machine is now 16 GiB, where the reference figures were taken on 12 GiB.
 
 ## 2. Load drops each stored root (D3; spec "Stored roots released during the load", "A failed insert keeps the earlier service packs' outcome")
 
