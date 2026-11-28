@@ -185,6 +185,14 @@ else
 	echo "SKIP  API refused on the host's network address (no non-loopback address found)"
 fi
 
+# Spec local-deployment, "Ingest has a soft memory limit": scenario "Default
+# ingest memory limit" (bound-ingest-memory D4). The env file sets no
+# VULNFEED_INGEST_GOMEMLIMIT, so compose's default applies.
+set +e
+ingest_memlimit=$(compose run --rm --no-deps -T --entrypoint printenv ingest GOMEMLIMIT 2>/dev/null)
+set -e
+check "the ingest container's GOMEMLIMIT defaults to 8GiB" test "$ingest_memlimit" = 8GiB
+
 # TEST-017, CVE part (add-cve-module design D13): ingest runs as its own
 # one-shot service and loads the smallest CVE feed (Palo Alto, about 2 MB on
 # GHCR, so this needs the network); serve then reads it back. The CVE ID
