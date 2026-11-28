@@ -149,3 +149,32 @@ None. A new compose variable with a default; existing `deploy/.env` files work u
 
 - **Q IDs touched:** none.
 - **New:** none; O2 and O3 were answered on 2026-11-28.
+
+## Apply notes
+
+Applied 2026-11-28 on branch `bound-ingest-memory` (from `master` at `22e5e0f`; no `staging` yet).
+
+### Owner decisions at apply
+
+- **Local stack (owner, 2026-11-28):** the owner stopped the running `make sync` and, for `make e2e` (port 8080), had `vulnfeed-local` removed with `make clean-all` and `make down`, run in the main checkout, which holds `deploy/.env`. Its `vulnfeed-local_pgdata` volume is gone, so the owner's next `make up` and `make sync` start from empty.
+- **`deploy/config.yaml` (owner, 2026-11-28):** `TestLoadComposeConfigFile` and `TestComposeConfigFileOVALBlock` fail on `master` since `22e5e0f` ("configured deploy/config.yaml"), which made the shipped settings file active (spec `local-deployment`, Q-009: it ships all commented out). Out of this change's scope; a separate fix follows.
+
+### Choices and deviations
+
+- **`filesStep` (design D2 risk):** the integration helper returned one slice on every call, so `TestStalledFetchFailsItem`'s second run found SLES's body already cleared. It now returns `slices.Clone(files)`, as a real fetch step returns new files (`ceac8b9`). The design's risk note is corrected.
+- **Task 4.1:** the failure before the compose change was shown by running the check's own `compose run --rm --no-deps -T --entrypoint printenv ingest GOMEMLIMIT` under `vulnfeed-e2e` (exit 1, nothing printed), because `vulnfeed-local` held port 8080 at the time. The check passes in the full `make e2e` below. `-T` was added to the design's command so no pseudo-TTY adds a carriage return.
+- **Measurements on 16 GiB:** the owner's machine was 16 GiB during apply. The 12 GiB scenario is shown by the spec's measurable bound (peak `anon` at most 9 GiB), as design D5 planned.
+
+### Final checks (task 6.1)
+
+- `golangci-lint run`: 0 issues.
+- `go test ./...`: every package passes except `internal/config` (the two tests above, from `22e5e0f`).
+- `make test-integration`: every package passes except `internal/config` (the same two); `internal/source/oval` and `cmd/vulnfeed` pass under `-race`.
+- `make e2e`: 68 checks passed, none failed or skipped, among them "the ingest container's GOMEMLIMIT defaults to 8GiB".
+- `make -k check`: every step passes except `test` (the same two): lint, hooks-test (175), `spec` (no diff in `api/`), `api-breaking` (no breaking change), `go mod tidy -diff`, OpenSpec validation, secret-scan (no leaks).
+- `openspec validate --all --strict`: 15 of 15 passed.
+- Measurements (`measurements.md`): standalone `ingest oval` peak `anon` 6.84 → 4.90 GiB; a full `ingest all` exits 0 with all 28 enabled items `ok` and a peak `anon` of 7.65 GiB.
+
+### For `sync-docs-bound-ingest-memory`
+
+The `docs/architecture/` updates in "Doc updates this change implies" above, with these figures: NFR-003 and TEST-019 gain the 2026-11-28 oval (4.90 GiB, 380 s) and `ingest all` (7.65 GiB `anon`, 9.53 GiB `memory.peak`, 2,065 s, 16 GiB machine) figures; TEST-017's e2e count is 68 with the new GOMEMLIMIT check.

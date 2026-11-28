@@ -29,4 +29,4 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 6. Final checks
 
-- [ ] 6.1 Run `go tool -modfile=tools/golangci-lint/go.mod golangci-lint run`, `go test ./...`, `make test-integration`, `make e2e`, `make check` and `openspec validate --all --strict`; `go run ./cmd/vulnfeed spec` leaves `api/` with no diff (no API change). Record the results and list, in the change's apply notes, the `docs/architecture/` updates from design "Doc updates this change implies" for `sync-docs-bound-ingest-memory`.
+- [x] 6.1 Run `go tool -modfile=tools/golangci-lint/go.mod golangci-lint run`, `go test ./...`, `make test-integration`, `make e2e`, `make check` and `openspec validate --all --strict`; `go run ./cmd/vulnfeed spec` leaves `api/` with no diff (no API change). Record the results and list, in the change's apply notes, the `docs/architecture/` updates from design "Doc updates this change implies" for `sync-docs-bound-ingest-memory`.
