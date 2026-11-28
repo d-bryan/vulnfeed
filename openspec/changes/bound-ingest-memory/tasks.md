@@ -8,7 +8,7 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 2. Load drops each stored root (D3; spec "Stored roots released during the load", "A failed insert keeps the earlier service packs' outcome")
 
-- [ ] 2.1 Add `TestInsertRootsDropsStored` to `internal/source/oval/load_test.go` (design D4): a fake `rootInserter` checks at each call that every earlier root is `models.Root{}` and the current one is whole (its `OSVersion` and definition count as given); a second case fails on the third of five roots and checks two successful calls, an error naming release and `OSVersion`, and roots three to five unchanged. Verify that it does not compile (no `insertRoots` yet).
+- [x] 2.1 Add `TestInsertRootsDropsStored` to `internal/source/oval/load_test.go` (design D4): a fake `rootInserter` checks at each call that every earlier root is `models.Root{}` and the current one is whole (its `OSVersion` and definition count as given); a second case fails on the third of five roots and checks two successful calls, an error naming release and `OSVersion`, and roots three to five unchanged. Verify that it does not compile (no `insertRoots` yet).
 - [ ] 2.2 In `load.go`, add `rootInserter` and `insertRoots`, and replace the insert loop in `load` with a call to it (design D3), keeping the error wording. Verify `TestInsertRootsDropsStored` passes, and with `make test-integration` that `TestLoad*`, `TestReload*` and `TestLoadStampsEachReload` in `internal/source/oval` still pass.
 
 ## 3. SUSE build drops each raw file (D2, O3 a; spec "Raw SUSE file released after parsing")
