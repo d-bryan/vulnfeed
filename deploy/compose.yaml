@@ -14,6 +14,8 @@ name: vulnfeed-local
 services:
   postgres:
     image: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    hostname: vulnfeed-db
+    container_name: vulnfeed-db
     environment:
       POSTGRES_DB: vulnfeed
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set; see deploy/.env.example}
@@ -31,6 +33,8 @@ services:
       timeout: 3s
       retries: 30
     restart: unless-stopped
+    networks:
+      - vulnfeed
 
   vulnfeed:
     build:
@@ -38,6 +42,8 @@ services:
       dockerfile: Dockerfile
       target: serve
     image: localhost/vulnfeed:local
+    hostname: vulnfeed-serve
+    container_name: vulnfeed-serve
     # serve runs as UID 65532 and writes no file, so it needs no capability and
     # no writable root filesystem (harden-deployment-config D1, D2).
     security_opt:
@@ -56,7 +62,7 @@ services:
       # side of the port mapping below is what keeps the default safe.
       VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
       # serve holds only the read-only role's credentials.
-      VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:${VULNFEED_SERVE_PASSWORD:?VULNFEED_SERVE_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
+      VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:${VULNFEED_SERVE_PASSWORD:?VULNFEED_SERVE_PASSWORD must be set; see deploy/.env.example}@vulnfeed-db:5432/vulnfeed?sslmode=disable
       # Empty means the built-in default, 168h (7 days).
       VULNFEED_STALE_AFTER: ${VULNFEED_STALE_AFTER:-}
       # Go's soft memory limit (CR-055; harden-deployment-config D4): the GC
@@ -71,6 +77,8 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    networks:
+      - vulnfeed
 
   # One-shot ingest, the only service with the ingest role's credentials:
   #   podman compose -f deploy/compose.yaml run --rm ingest <source>
@@ -80,12 +88,19 @@ services:
   ingest:
     profiles: ["ingest"]
     image: localhost/vulnfeed-ingest:local
+    hostname: vulnfeed-ingest
+    container_name: vulnfeed-ingest
     build:
       context: ..
       dockerfile: Dockerfile
       target: ingest
     # `run --rm ingest <source> [flags]` appends its arguments.
-    entrypoint: ["/usr/local/bin/vulnfeed", "ingest", "--config=/etc/vulnfeed/config.yaml"]
+    entrypoint:
+      [
+        "/usr/local/bin/vulnfeed",
+        "ingest",
+        "--config=/etc/vulnfeed/config.yaml",
+      ]
     command: []
     # ingest runs as UID 65532 and needs no capability, but it writes several
     # GiB under /tmp, so its root filesystem stays writable (D1).
@@ -100,7 +115,7 @@ services:
     volumes:
       - ${VULNFEED_CONFIG_FILE:-./config.yaml}:/etc/vulnfeed/config.yaml:ro
     environment:
-      VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
+      VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@vulnfeed-db:5432/vulnfeed?sslmode=disable
       # Empty means no explicit proxy.
       VULNFEED_INGEST_HTTP_PROXY: ${VULNFEED_INGEST_HTTP_PROXY:-}
       # Go's soft memory limit (bound-ingest-memory D1, O2): the GC collects
@@ -112,6 +127,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - vulnfeed
 
 volumes:
   pgdata:
+    driver: local
+
+networks:
+  vulnfeed:
+    driver: bridge
