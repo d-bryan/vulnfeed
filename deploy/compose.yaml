@@ -93,15 +93,22 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    # No mem_limit on purpose (owner decision O1, design D3): the measured peaks
-    # are 4.8 to 6.7 GiB, and a limit near them would turn feed growth into an
-    # OOM kill that skips ADR-006's skip-and-flag. Size the machine instead.
+    # No mem_limit on purpose (harden-deployment-config O1, D3): the measured
+    # peaks are 4.8 to 6.7 GiB, and a hard limit near them would turn feed
+    # growth into an OOM kill that skips ADR-006's skip-and-flag. Size the
+    # machine instead. GOMEMLIMIT below is Go's soft limit, not a mem_limit.
     volumes:
       - ${VULNFEED_CONFIG_FILE:-./config.yaml}:/etc/vulnfeed/config.yaml:ro
     environment:
       VULNFEED_DATABASE_INGEST_DSN: postgres://vulnfeed_ingest:${VULNFEED_INGEST_PASSWORD:?VULNFEED_INGEST_PASSWORD must be set; see deploy/.env.example}@postgres:5432/vulnfeed?sslmode=disable
       # Empty means no explicit proxy.
       VULNFEED_INGEST_HTTP_PROXY: ${VULNFEED_INGEST_HTTP_PROXY:-}
+      # Go's soft memory limit (bound-ingest-memory D1, O2): the GC collects
+      # before the heap grows toward twice its live data, which killed a full
+      # sync on a 12 GiB machine at 10.4 GiB. Above it ingest slows and goes
+      # on. Default 8GiB; "off" disables it; a malformed value stops ingest at
+      # start. An empty variable gives the default too.
+      GOMEMLIMIT: ${VULNFEED_INGEST_GOMEMLIMIT:-8GiB}
     depends_on:
       postgres:
         condition: service_healthy
