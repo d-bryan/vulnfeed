@@ -31,7 +31,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up sync down clean-all clean-image
+.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up sync down clean clean-image
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -159,7 +159,7 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 down: ## down: stop the stack; the data volume is kept
 	$(COMPOSE) down
 
-clean-all: ## clean-all: stop the stack and delete its data volume (every loaded source and the roles) and bin/
+clean: ## clean: stop the stack and delete its data volume (every loaded source and the roles) and bin/
 	$(COMPOSE) down -v
 	rm -rf bin
 
@@ -167,5 +167,6 @@ clean-all: ## clean-all: stop the stack and delete its data volume (every loaded
 # running stack recreates serve. -r: GNU xargs would otherwise run rmi once
 # with no image when none exists; BSD xargs accepts it and skips anyway.
 clean-image: ## clean-image: remove the built vulnfeed images
-	$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed | xargs -r $(ENGINE) rmi --force
+	@echo "Removing vulnfeed images..."
+	@$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed | xargs -r $(ENGINE) rmi --force
 
