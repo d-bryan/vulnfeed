@@ -63,6 +63,23 @@ func TestBuildSUSE(t *testing.T) {
 	golden(t, "build/opensuse-leap-16.0", summarize(leap))
 }
 
+// bound-ingest-memory D2: the SUSE build drops each file's raw XML once it
+// is parsed, so the bytes are not live while the converter builds the roots,
+// and builds the same roots as before (TEST-009's golden).
+func TestBuildSUSEDropsBodies(t *testing.T) {
+	f := slesSamples(t)
+	roots, err := buildSUSE(ovalconfig.SUSEEnterpriseServer)("15", f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, r := range f.Files {
+		if r.Body != nil {
+			t.Errorf("file %d (%s) still holds %d bytes of raw XML", i, r.URL, len(r.Body))
+		}
+	}
+	golden(t, "build/suse-enterprise-server-15", summarize(roots))
+}
+
 func TestBuildSUSEBadTimestamp(t *testing.T) {
 	f := slesSamples(t)
 	f.Files[0] = withBody(t, f.Files[0], "2026-11-26T05:04:06", "yesterday")

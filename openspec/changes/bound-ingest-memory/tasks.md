@@ -13,7 +13,7 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 3. SUSE build drops each raw file (D2, O3 a; spec "Raw SUSE file released after parsing")
 
-- [ ] 3.1 Add `TestBuildSUSEDropsBodies` to `internal/source/oval/glue_suse_test.go` (design D4): build `slesSamples(t)`, then assert every `Files[i].Body` is nil and the roots deep-equal those of a build from a second `slesSamples(t)` taken before (compare against the existing golden). Verify that it fails on the nil check.
+- [x] 3.1 Add `TestBuildSUSEDropsBodies` to `internal/source/oval/glue_suse_test.go` (design D4): build `slesSamples(t)`, then assert every `Files[i].Body` is nil and the roots deep-equal those of a build from a second `slesSamples(t)` taken before (compare against the existing golden). Verify that it fails on the nil check.
 - [ ] 3.2 In `glue_suse.go` `buildSUSE`, loop by index and clear `f.Files[i].Body` and the loop copy's `Body` right after a successful `xml.Unmarshal` (design D2), with a comment naming D2. Amend `glue.go`'s header: a build step may clear the bodies it has parsed, and the list of changes from upstream names the SUSE body clearing. Verify `TestBuildSUSEDropsBodies` and the SUSE goldens pass, and that `TestCopiedFilesCarryNotice` still passes (`go test ./internal/source/oval/...`).
 
 ## 4. Soft limit for ingest (D1, O2 a; specs "Ingest has a soft memory limit", "Serve has a soft memory limit")
