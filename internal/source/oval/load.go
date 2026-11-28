@@ -96,10 +96,8 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 		return err
 	}
 
-	for i := range roots {
-		if err := drv.InsertOval(&roots[i]); err != nil {
-			return fmt.Errorf("insert oval %s %s (release %s): %w", f.name, rel, roots[i].OSVersion, err)
-		}
+	if err := insertRoots(drv, f, rel, roots); err != nil {
+		return err
 	}
 
 	if err := deleteOrphanComponents(ctx, sourceDSN); err != nil {
@@ -109,6 +107,28 @@ func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch Fe
 	meta.LastFetchedAt = time.Now()
 	if err := drv.UpsertFetchMeta(meta); err != nil {
 		return fmt.Errorf("write oval fetch metadata: %w", err)
+	}
+	return nil
+}
+
+// rootInserter is the part of goval's db.DB that insertRoots uses
+// (InsertOval(*models.Root) error at v0.15.3, db/db.go).
+type rootInserter interface {
+	InsertOval(root *models.Root) error
+}
+
+// insertRoots stores roots in order, one InsertOval (one transaction) each,
+// and drops each root once it is stored, so a SUSE release's inserted
+// service packs can be collected while the next one inserts
+// (bound-ingest-memory design D3). InsertOval keeps no reference to a root
+// after it returns. The first error stops it; the roots after the failed one
+// are left as they were, and nothing reads roots afterwards.
+func insertRoots(drv rootInserter, f *family, rel string, roots []models.Root) error {
+	for i := range roots {
+		if err := drv.InsertOval(&roots[i]); err != nil {
+			return fmt.Errorf("insert oval %s %s (release %s): %w", f.name, rel, roots[i].OSVersion, err)
+		}
+		roots[i] = models.Root{}
 	}
 	return nil
 }
