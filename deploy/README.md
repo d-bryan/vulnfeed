@@ -231,11 +231,22 @@ Both vulnfeed services (`vulnfeed`, the API, and `ingest`) run with
 [ALL]`); they run as UID 65532 and need none. The API's root filesystem is
 read-only (`read_only: true`), because it writes no file; the settings file is
 mounted read-only as well. `ingest` keeps a writable root filesystem, because
-it unpacks several GiB of feed data under `/tmp`. `ingest` also has no memory
-limit: its measured peaks are 4.8 to 6.7 GiB, a limit near them would end a
-run with an out-of-memory kill instead of flagging the item, and the Podman
-machine's own memory is the bound (see above). The `postgres` service is the
-official image, unchanged by these settings.
+it unpacks several GiB of feed data under `/tmp`. `ingest` also has no hard
+memory limit: its measured peaks are 4.8 to 6.7 GiB, a limit near them would
+end a run with an out-of-memory kill instead of flagging the item, and the
+Podman machine's own memory is the bound (see above). The `postgres` service
+is the official image, unchanged by these settings.
+
+`ingest` does set Go's soft memory limit, `GOMEMLIMIT`, to `8GiB`. Without it
+Go lets the heap grow toward twice its live data between collections: a full
+`make sync` was killed for memory at 10.4 GiB on a 12 GiB machine while the
+SLES 15 OVAL release, about 7 GiB of live data, loaded. With the limit the
+garbage collector works harder near 8 GiB; if a run's live data goes above
+it, ingest slows down and goes on, it is not stopped. Set
+`VULNFEED_INGEST_GOMEMLIMIT` in `deploy/.env` to change it, in the same format
+as the API's below, or `off`. A malformed value stops `ingest` at start. The
+limit is set by compose: a `vulnfeed ingest` run outside compose has none
+unless `GOMEMLIMIT` is set in its environment.
 
 The API container sets Go's soft memory limit, `GOMEMLIMIT`, to `1GiB`. The
 caches `serve` builds in memory (CVE, CPE and OVAL lists) add up to about
