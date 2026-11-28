@@ -24,8 +24,8 @@ Integration tests run through testcontainers on Podman (`make test-integration`,
 
 ## 5. Measurement (D5, TEST-019; specs "SLES 15 peak memory", "Full sync fits the measured machine")
 
-- [ ] 5.1 With the change, rebuild the `:test` images and run `make full-ingest SOURCES="oval"`, then `make full-ingest SOURCES=all` (one `ingest all` container on `vulnfeed-test`, with the settings file compose mounts, `deploy/config.yaml` unless `VULNFEED_CONFIG_FILE` names another; record which). Record in `measurements.md` the same figures as 1.1, plus the full run's per-source peaks. Check: the SLES 15 peak `anon` is not above 1.1's, and the full run's peak `anon` is at most 9 GiB with exit 0 or 3. If either fails, stop and report to the owner before going on.
-- [ ] 5.2 Update `deploy/tests/README.md`'s "What a full run costs" with the new oval and `ingest all` rows and the soft limit's effect, citing `measurements.md`.
+- [x] 5.1 With the change, rebuild the `:test` images and run `make full-ingest SOURCES="oval"`, then `make full-ingest SOURCES=all` (one `ingest all` container on `vulnfeed-test`, with the settings file compose mounts, `deploy/config.yaml` unless `VULNFEED_CONFIG_FILE` names another; record which). Record in `measurements.md` the same figures as 1.1, plus the full run's per-source peaks. Check: the SLES 15 peak `anon` is not above 1.1's, and the full run's peak `anon` is at most 9 GiB with exit 0 or 3. If either fails, stop and report to the owner before going on.
+- [x] 5.2 Update `deploy/tests/README.md`'s "What a full run costs" with the new oval and `ingest all` rows and the soft limit's effect, citing `measurements.md`.
 
 ## 6. Final checks
 
