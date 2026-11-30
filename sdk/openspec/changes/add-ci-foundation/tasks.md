@@ -34,7 +34,7 @@
 
 ## 7. Final checks
 
-- [ ] 7.1 Run `openspec validate add-ci-foundation --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards
+- [x] 7.1 Run `openspec validate add-ci-foundation --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards
 
 ## Workflow follow-up
 
