@@ -57,4 +57,5 @@ The last task runs `make release-prep VERSION=0.1.0` and commits the result as t
 
 - [A shallow clone has no tags, so every check sees a first release] → CI fetches full history; locally a clone has its tags.
 - [The changelog target rule depends on the tag not existing yet] → once `v<VERSION>` is tagged, the next tooling change goes to `## Unreleased`, as intended.
+- [Only the Tooling lines are rebuilt, so a hand edit elsewhere in `CHANGELOG.md` (an API changes block of `make pin`, the first-release line) passes the drift check] → rebuilding those would mean rerunning oasdiff over every pin in history; the requirement now names the Tooling lines, and review covers the rest.
 - [Breaking detection relies on oasdiff's rules] → the same tool `make pin` already uses for the API changes block, pinned by digest.

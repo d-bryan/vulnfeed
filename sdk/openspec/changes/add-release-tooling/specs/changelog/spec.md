@@ -50,9 +50,9 @@ When `spec/spec.lock` records source `local`, `make release-prep` SHALL exit non
 - **THEN** `git tag` lists no new tag
 
 ### Requirement: Changelog drift is checked
-`make check` SHALL run `make changelog` and fail when `CHANGELOG.md` differs from the commit.
+`make check` SHALL run `make changelog` and fail when `CHANGELOG.md` differs from the commit. The generated Tooling lines are rebuilt each time; the API changes blocks come from `make pin` and are not rebuilt.
 
 #### Scenario: Hand edited changelog
-- **GIVEN** a commit that edits `CHANGELOG.md` by hand
+- **GIVEN** a commit that edits the Tooling lines of `CHANGELOG.md` by hand
 - **WHEN** `make check` is run
 - **THEN** it fails and prints the diff
