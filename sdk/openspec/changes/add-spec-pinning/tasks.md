@@ -34,7 +34,7 @@
 
 - [x] 7.1 Run `make pin TAG=v0.1.0` against `d-bryan/vulnfeed` (needs `gh` and `podman login ghcr.io`); verify `spec/spec.lock` holds source `release`, commit `efc64b5`, the two spec hashes recorded in `docs/m0-findings.md`, both role file hashes and both image digests, and that `make spec` passed
 - [x] 7.2 Run `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` in a scratch copy of the repository and check the local lock shape, then discard the copy; verify the lock records source `local` and the local image IDs
-- [ ] 7.3 Run `openspec validate add-spec-pinning --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards
+- [x] 7.3 Run `openspec validate add-spec-pinning --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards
 
 ## Workflow follow-up
 
