@@ -1,11 +1,11 @@
-# SPEC-001: Spec pipeline (pin, convert, validate, report)
+# SPEC-001: Spec pipeline (pin, check, derive)
 
 Status: Design reference
-Related: ADR-0001, ADR-0002, ADR-0003, ADR-0005, ADR-0013, ADR-0014
+Related: ADR-0002, ADR-0005, ADR-0013, ADR-0014, ADR-0015, ADR-0016
 
 ## 1. Purpose
 
-Turn one tagged server release into the inputs every other step uses: an exact copy of the server's OpenAPI 3.1 document (for contract tests and the changelog), an OpenAPI 3.0.3 version (for SDK and doc generation), and a report of what the conversion lost.
+Turn one tagged `d-bryan/vulnfeed` release into the inputs every other step uses: an exact copy of the server's OpenAPI 3.1 document (for contract tests and the changelog), an exact copy of the server's OpenAPI 3.0.3 document (for SDK and doc generation), and the checks that both are fit for generation.
 
 ## 2. Capabilities
 
@@ -13,7 +13,7 @@ Turn one tagged server release into the inputs every other step uses: an exact c
 |---|---|---|
 | `spec-pinning` | `add-spec-pinning` | `openspec/changes/add-spec-pinning/specs/spec-pinning/spec.md`, then `openspec/specs/spec-pinning/spec.md` once archived |
 | `spec-subset-rules` | `add-spec-pinning` | `openspec/changes/add-spec-pinning/specs/spec-subset-rules/spec.md`, then `openspec/specs/spec-subset-rules/spec.md` once archived |
-| `spec-conversion` | `add-spec-conversion` | `openspec/changes/add-spec-conversion/specs/spec-conversion/spec.md`, then `openspec/specs/spec-conversion/spec.md` once archived |
+| `spec-intake` | `add-spec-intake` | `openspec/changes/add-spec-intake/specs/spec-intake/spec.md`, then `openspec/specs/spec-intake/spec.md` once archived |
 
 ## 3. Requirements
 
@@ -25,25 +25,41 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 
 ```yaml
 server:
-  repo: d-bryan/vulnerability-feed
+  repo: d-bryan/vulnfeed
   source: release
   tag: v0.1.0
+  commit: "<40 hex>"
 openapi:
   path: spec/upstream/openapi.yaml
   sha256: "<64 hex>"
   info_version: "0.1.0"
-fixtures:
-  asset: fixtures.dump
+openapi30:
+  path: spec/upstream/openapi-3.0.yaml
   sha256: "<64 hex>"
-image:
-  name: ghcr.io/d-bryan/vulnerability-feed
-  digest: "sha256:<64 hex>"
-pinned_at: "2026-11-20"
+roles:
+  path: deploy/initdb/10-roles.sh
+  sha256: "<64 hex>"
+images:
+  serve:
+    name: ghcr.io/d-bryan/vulnfeed
+    digest: "sha256:<64 hex>"
+  ingest:
+    name: ghcr.io/d-bryan/vulnfeed-ingest
+    digest: "sha256:<64 hex>"
+pinned_at: "2026-11-30"
 ```
 
-Tool versions and image digests are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1). `fixtures.dump` is not committed; `test/fixtures/fixtures.dump` is in `.gitignore`.
+- `openapi` and `openapi30` are the server's `api/openapi.yaml` and `api/openapi-3.0.yaml` at the tagged commit, stored byte for byte under `spec/upstream/`. `roles` is the server's database roles script at the same commit; the integration snapshot uses it (ADR-0017, SPEC-003 section 4.4a). Only its hash is recorded here; `make fixtures` reads it again at the pinned commit and checks the hash.
+- `make pin` refuses a spec whose `info.version` differs from the tag without its `v`.
+- There is no fixture entry. Integration data is built by this repo (ADR-0017).
+- Tool versions and the PostgreSQL image digest are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1).
 
-Pin implementation notes: release assets come from `gh release download <tag> -R d-bryan/vulnerability-feed -p openapi.yaml -p fixtures.dump`; the image digest from `skopeo inspect` or `$(ENGINE) manifest inspect`.
+Pin implementation notes:
+
+- The release must exist: `gh release view <tag> -R d-bryan/vulnfeed`.
+- The commit: `gh api repos/d-bryan/vulnfeed/commits/<tag> --jq .sha`.
+- The files, at the tagged commit: `gh api -H 'Accept: application/vnd.github.raw' repos/d-bryan/vulnfeed/contents/<path>?ref=<tag>`. The release does not attach the spec files; if a later release does (`DEPENDENCIES.md`, recommended), `make pin` may read the assets instead and check them against the release's `checksums.txt`.
+- The image digests: `skopeo inspect` or `$(ENGINE) manifest inspect` on `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, where `<version>` is the tag without its `v`.
 
 #### Local pin (ADR-0014, development only)
 
@@ -51,88 +67,90 @@ Pin implementation notes: release assets come from `gh release download <tag> -R
 
 ```yaml
 server:
-  repo: d-bryan/vulnerability-feed
+  repo: d-bryan/vulnfeed
   source: local
-  tag: v0.3.0
+  tag: v0.2.0
   commit: "<40 hex>"
 openapi:
   path: spec/upstream/openapi.yaml
   sha256: "<64 hex>"
-  info_version: "0.3.0"
-image:
-  name: localhost/vulnfeed:dev
-  id: "sha256:<64 hex>"
-pinned_at: "2026-11-22"
+  info_version: "0.2.0"
+openapi30:
+  path: spec/upstream/openapi-3.0.yaml
+  sha256: "<64 hex>"
+roles:
+  path: deploy/initdb/10-roles.sh
+  sha256: "<64 hex>"
+images:
+  serve:
+    name: localhost/vulnfeed:local
+    id: "sha256:<64 hex>"
+  ingest:
+    name: localhost/vulnfeed-ingest:local
+    id: "sha256:<64 hex>"
+pinned_at: "2026-11-30"
 ```
 
-- There is no `fixtures` entry; `make fixtures` refuses a local lock until `DECISIONS_NEEDED.md` D3 is decided.
-- `image` holds a local image ID (`id`), not a registry `digest`, and is left out when the container engine has no image named by `SERVER_IMAGE` (default `localhost/vulnfeed:dev`, the tag the server's `make image` builds).
+- Each image holds a local image ID (`id`), not a registry `digest`. An image is left out when the container engine has no image named by `SERVER_IMAGE` (default `localhost/vulnfeed:local`) or `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`), the tags the server's `make image` builds.
 - The local path is not recorded.
-- Implementation notes: `git -C <path> rev-parse <tag>^{commit}` for the commit, `git -C <path> show <tag>:api/openapi.yaml` for the file, `$(ENGINE) image inspect --format '{{.Id}}' <image>` for the image ID.
+- Implementation notes: `git -C <path> rev-parse <tag>^{commit}` for the commit, `git -C <path> show <tag>:<file>` for each file, `$(ENGINE) image inspect --format '{{.Id}}' <image>` for each image ID.
 - `make check` with `CI=true` and `make release-prep` refuse a lock with `source: local`.
 
 ### 4.2 Subset ruleset
 
-Spectral, extending `spectral:oas`, with one custom rule per requirement of capability `spec-subset-rules`. Each rule has a fixture spec under `spec/rules/testdata/` that breaks it exactly once, and a test asserting the rule fires once.
+Spectral, extending `spectral:oas`, run on `spec/upstream/openapi.yaml`, with one custom rule per requirement of capability `spec-subset-rules`. Each rule has a fixture spec under `spec/rules/testdata/` that breaks it exactly once, and a test asserting the rule fires once. The rules check what the SDKs depend on, worded so that `vulnfeed` v0.1.0 passes (ADR-0015).
 
 | Rule (requirement in `spec-subset-rules`) | Why |
 |---|---|
-| One tag per operation | Tags become API classes. Untagged operations land in a `DefaultApi`. `service` holds `/healthz`, `/readyz`, `/metrics`. |
-| Stable operation identifiers | operationIds become method names in every SDK. Acronyms are allowed (`getCVE`, `listCVEsOfCPE`) because the server's operationIds are frozen in that form; M0 checks that each generator turns them into idiomatic names (`get_cve`, `GetCVE`). |
+| One tag per operation | Tags become API classes. Untagged operations land in a `DefaultApi`. The tags are `cve`, `cpe`, `oval`, `msrc` and `meta`; `meta` holds `health`, `ready` and `listSources`. |
+| Stable operation identifiers | operationIds become method names in every SDK. `vulnfeed` freezes them in lower camel case (`getCve`, `listOvalByPackage`); acronyms stay allowed. M0 checks the generated method names. |
 | Named schemas only | Inline schemas get generated names such as `getCve_200_response`. |
-| Named enums only | Named enum types in every SDK. |
+| Named enums only | Enums declared outside `components/schemas` get generated names per operation. |
 | Camel case path parameters | `cveID` becomes `cve_i_d` in some generators. URLs do not change when a parameter is renamed. |
-| Problem responses for errors | Typed errors in every SDK. |
-| Declared cache headers | Header scenarios and docs depend on declared headers. |
-| Nullable values use type lists | Breaks `typescript-fetch` and complicates conversion. Use type arrays instead. |
+| Problem responses for errors | Typed errors in every SDK. Every 4xx, 5xx and `default` response uses `application/problem+json` with `#/components/schemas/ErrorModel`. |
+| Nullable values use type lists | A `oneOf` or `anyOf` with a `null` member breaks `typescript-fetch`. Use type lists instead. |
 | Supported keywords only | Disallowed keywords: `$defs`, `if`, `then`, `else`, `prefixItems`, `unevaluatedProperties`, `dependentSchemas`, `dependentRequired`, `contentEncoding`, `contentMediaType`, `webhooks`, `components/pathItems`, and `$ref` siblings other than `description` and `summary`. |
-| Examples on every response | Prism serves static examples to the contract suite. Only responses with a body are checked; a `304` has none. |
 
-The server repo should run the same ruleset in its own CI (`DEPENDENCIES.md`).
+The server repo should run the same ruleset in its own CI (`DEPENDENCIES.md`, recommended).
 
-### 4.3 Conversion rules (3.1 to 3.0.3)
+### 4.3 Parity check
 
-| Rule | 3.1 | 3.0.3 | Lossy |
-|---|---|---|---|
-| C1 | `openapi: 3.1.x` | `openapi: 3.0.3` | No |
-| C2 | `type: [T, 'null']` | `type: T` plus `nullable: true` | No |
-| C3 | `const: v` | `enum: [v]` | No |
-| C4 | Numeric `exclusiveMinimum: n` | `minimum: n`, `exclusiveMinimum: true` | No |
-| C5 | Numeric `exclusiveMaximum: n` | `maximum: n`, `exclusiveMaximum: true` | No |
-| C6 | Schema `examples: [a, b]` | `example: a` | Yes, later examples dropped |
-| C7 | `$ref` with `description` or `summary` siblings | `$ref` alone | Yes |
-| C8 | `info.license.identifier` | removed, `name` and `url` kept | Yes |
-| C9 | `info.summary` | removed | Yes |
+`sdktool parity` compares `spec/upstream/openapi.yaml` and `spec/upstream/openapi-3.0.yaml` and fails when they differ in any of:
 
-ADR-0003 decides which tool applies them: openapi-down-convert 0.14.2 by default, `sdktool convert` as the fallback.
+- the set of paths, and the methods under each path;
+- each operation's `operationId`, tags, and parameters (name, location, required);
+- each operation's response status codes;
+- the set of component schema names.
+
+Each difference is printed with the JSON Pointer of the item in the file that has it. Schema bodies are not compared: the server's conversion legitimately rewrites them (type lists to `nullable`, `examples` to `example`).
 
 ### 4.4 Residual list
 
-The converted output must not contain: `openapi: 3.1`, a type array, `const`, a schema level `examples` array, or a numeric `exclusiveMinimum` or `exclusiveMaximum`. Implemented as `sdktool check30`.
+The 3.0 file must not contain: `openapi: 3.1`, a type array, `const`, a schema level `examples` array, or a numeric `exclusiveMinimum` or `exclusiveMaximum`. Implemented as `sdktool check30`.
 
 ### 4.5 Derived file header
 
 ```yaml
-# Generated by `make spec` from spec/upstream/openapi.yaml
-# Server release <tag>, sha256 <hex>. Do not edit.
+# Generated by `make spec` from spec/upstream/openapi-3.0.yaml
+# Server d-bryan/vulnfeed <tag>, sha256 <hex>. Do not edit.
 ```
 
-### 4.6 Loss report format
+### 4.6 Loss report
 
-One table, grouped by rule (C6 to C9), rows sorted by JSON Pointer:
-
-```
-| Pointer | Rule | Lost |
-|---|---|---|
-| /components/schemas/CveDetail/properties/nvd | C7 | description "NVD part of the combined view" |
-```
-
-The `.adoc` version holds the same rows in AsciiDoc table syntax and is included by the AsciiDoc docs (SPEC-004).
+Removed by ADR-0016. The server converts its own contract; nothing is converted here.
 
 ### 4.7 Pipeline order
 
-`make spec` runs: hash check, convert to `build/openapi-3.0.raw.yaml`, validate, residual check, write the derived file with its header, write the loss reports. Any failure stops the run before `spec/derived/` changes.
+`make spec` runs:
 
-## 5. Open questions
+1. Hash check of `spec/upstream/openapi.yaml` and `spec/upstream/openapi-3.0.yaml` against `spec/spec.lock`.
+2. OpenAPI 3.0 validation of `spec/upstream/openapi-3.0.yaml`.
+3. Residual check (section 4.4).
+4. Parity check (section 4.3).
+5. Write `spec/derived/openapi-3.0.yaml`: the upstream 3.0 file with the header of section 4.5 prepended, otherwise byte identical.
 
-- Does openapi-down-convert 0.14.2 apply C1 to C9 correctly on the real server spec? (M0, decides ADR-0003)
+Any failure stops the run before `spec/derived/` changes.
+
+## 5. Open questions (M0)
+
+- Does Prism build usable mock bodies from `vulnfeed`'s schema-level `examples`, given that no response carries a media-type `example` or `examples`? If not, M0 proposes the fix (Prism dynamic mode, or a recommended server change) with `/opsx:update`.

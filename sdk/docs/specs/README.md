@@ -21,7 +21,7 @@ The milestone plan is already written as OpenSpec changes, each with a proposal 
 |---|---|---|---|
 | 1 | `add-ci-foundation` | M1 | `ci-pipeline`, `repo-tooling` |
 | 2 | `add-spec-pinning` | M1 | `spec-pinning`, `spec-subset-rules` |
-| 3 | `add-spec-conversion` | M1 | `spec-conversion` |
+| 3 | `add-spec-intake` | M1 | `spec-intake` |
 | 4 | `add-sdk-generation` | M2 | `sdk-generation`, `sdk-build-gates` |
 | 5 | `add-contract-testing` | M3 | `contract-testing`, `scenario-coverage` |
 | 6 | `add-integration-testing` | M3b | `integration-testing`, `sdk-scenarios`, `sdk-examples` |
@@ -37,14 +37,14 @@ Each capability is created by exactly one change. New behaviour for an existing 
 |---|---|---|
 | `ci-pipeline` | When CI runs, what it always checks, what it never does | SPEC-005 section 4.5 |
 | `repo-tooling` | Output and error conventions of `sdktool` | SPEC-005 section 4.2 |
-| `spec-pinning` | Pinning a server release and its fixture data, or a local server tag for development | SPEC-001 section 4.1 |
+| `spec-pinning` | Pinning a `d-bryan/vulnfeed` release, or a local server tag for development | SPEC-001 section 4.1 |
 | `spec-subset-rules` | Rules a server spec must meet before it is accepted | SPEC-001 section 4.2 |
-| `spec-conversion` | The OpenAPI 3.0 document and its loss report | SPEC-001 sections 4.3 to 4.7 |
+| `spec-intake` | The OpenAPI 3.0 document taken from the server, and its checks | SPEC-001 sections 4.3 to 4.7 |
 | `sdk-generation` | Generating the five SDKs and what they contain | SPEC-002 sections 4.1 to 4.5, 4.7 |
 | `sdk-build-gates` | Proving each SDK compiles and packages | SPEC-003 section 4.1 |
-| `contract-testing` | SDKs against a mock of the 3.1 contract | SPEC-003 sections 4.2, 4.3 |
+| `contract-testing` | SDKs against a mock of the 3.1 contract, and tolerance of added fields | SPEC-003 sections 4.2, 4.3, 4.3a |
 | `scenario-coverage` | Every client scenario tested in every SDK | SPEC-003 sections 4.2, 4.5 |
-| `integration-testing` | The fixture stack and how the suite runs | SPEC-003 section 4.4 |
+| `integration-testing` | The local fixture snapshot and stack, and how the suite runs | SPEC-003 sections 4.4, 4.4a |
 | `sdk-scenarios` | Client behaviour every SDK must show | SPEC-003 sections 4.5, 4.6 |
 | `sdk-examples` | The `kb-superseded` example programs | SPEC-003 section 4.7 |
 | `sdk-customization` | Shaping SDKs beyond generator defaults | SPEC-002 sections 4.4 to 4.6, 4.8 |
@@ -61,12 +61,12 @@ OpenSpec's format, as its `spec-driven` schema and "Writing Good Specs" guide de
 
 ```markdown
 ### Requirement: Upstream spec integrity
-`make spec` SHALL convert `spec/upstream/openapi.yaml` only when its SHA-256 matches `spec/spec.lock`.
+`make spec` SHALL use `spec/upstream/openapi.yaml` only when its SHA-256 matches `spec/spec.lock`.
 
 #### Scenario: Edited upstream file stops the pipeline
 - **GIVEN** `spec/upstream/openapi.yaml` was edited after `make pin`
 - **WHEN** `make spec` is run
-- **THEN** it exits non-zero before conversion
+- **THEN** it exits non-zero before any check runs
 - **AND** prints the expected and the actual hash
 ```
 
