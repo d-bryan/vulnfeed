@@ -18,8 +18,8 @@
 
 ## 4. Sources and images
 
-- [ ] 4.1 Write `tools/sdktool/internal/source/source_test.go` first: the local source against a temporary git repository with tag `v0.1.0` returns the committed file even with an uncommitted edit, fails on an unknown tag naming the tag and path, and fails on a non-repository naming the path; the release source with the fake runner maps `gh` answers to "Unknown release tag", "Tag without a release" and a missing file; then `internal/source` (design D2); verify with `go test ./internal/source`
-- [ ] 4.2 Write `tools/sdktool/internal/images/images_test.go` first: release digests from fake `pull` and `image inspect` output; the login failure message names `ghcr.io` and `podman login ghcr.io`; a missing manifest names the image and version; local image IDs, with a missing image left out and reported; then `internal/images` (design D3); verify with `go test ./internal/images`
+- [x] 4.1 Write `tools/sdktool/internal/source/source_test.go` first: the local source against a temporary git repository with tag `v0.1.0` returns the committed file even with an uncommitted edit, fails on an unknown tag naming the tag and path, and fails on a non-repository naming the path; the release source with the fake runner maps `gh` answers to "Unknown release tag", "Tag without a release" and a missing file; then `internal/source` (design D2); verify with `go test ./internal/source`
+- [x] 4.2 Write `tools/sdktool/internal/images/images_test.go` first: release digests from fake `pull` and `image inspect` output; the login failure message names `ghcr.io` and `podman login ghcr.io`; a missing manifest names the image and version; local image IDs, with a missing image left out and reported; then `internal/images` (design D3); verify with `go test ./internal/images`
 
 ## 5. Pin
 
