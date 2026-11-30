@@ -24,8 +24,13 @@ const sub = "render-config"
 // SDKs are the five SDK targets (SPEC-002 section 4.1).
 var SDKs = []string{"typescript-fetch", "typescript-angular", "go", "java", "python"}
 
-// layers returns the config files for a target, lowest precedence first.
+// layers returns the config files for a target, lowest precedence first. A
+// docs target ("docs-html2", "docs-asciidoc") skips sdk-common.yaml, so the
+// operation filter does not apply to the references (add-api-docs design D1).
 func layers(target string) []string {
+	if strings.HasPrefix(target, "docs-") {
+		return []string{"config/common.yaml", "config/" + target + ".yaml"}
+	}
 	return []string{"config/common.yaml", "config/sdk-common.yaml", "config/sdk-" + target + ".yaml"}
 }
 
@@ -60,7 +65,8 @@ func Render(root, target string) ([]byte, []string, error) {
 
 	generator, _ := merged["generator"].(string)
 	if generator == "" {
-		return nil, nil, cli.Fail(sub, layers(target)[2], "has no generator")
+		all := layers(target)
+		return nil, nil, cli.Fail(sub, all[len(all)-1], "has no generator")
 	}
 	cfg := map[string]any{}
 	for _, k := range []string{"additionalProperties", "templateDir", "files"} {

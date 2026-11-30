@@ -135,6 +135,28 @@ func TestWriteIsReproducible(t *testing.T) {
 	})
 }
 
+// Docs targets merge common.yaml and their own file, never sdk-common.yaml, so
+// the operation filter does not apply (add-api-docs design D1).
+func TestDocsTargetsSkipTheSDKLayer(t *testing.T) {
+	files := copyBase()
+	files["config/docs-asciidoc.yaml"] = "generator: asciidoc\nadditionalProperties: {useMethodAndPath: true}\n"
+	cfg, args, err := Render(tree(t, files), "docs-asciidoc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := string(cfg) + strings.Join(args, " ")
+	for _, banned := range []string{"FILTER", "apiTests", "d-bryan"} {
+		if strings.Contains(all, banned) {
+			t.Errorf("docs-asciidoc rendered %q from sdk-common.yaml:\n%s", banned, all)
+		}
+	}
+	for _, want := range []string{"-g asciidoc", "useMethodAndPath: true", "appName: vulnfeed", "KEEP_ONLY_FIRST_TAG_IN_OPERATION=true"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("docs-asciidoc lacks %q:\n%s", want, all)
+		}
+	}
+}
+
 // Scenario: Operation added by a new pin
 func TestNewOperationIsKeptByTheFilter(t *testing.T) {
 	files := copyBase()

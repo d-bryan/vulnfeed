@@ -2,7 +2,7 @@
 
 ## 1. Generation
 
-- [ ] 1.1 Write `tools/sdktool/internal/genconfig/genconfig_test.go` cases first: `docs-html2` and `docs-asciidoc` merge `config/common.yaml` and their own file only, with no operation filter (design D1); then the code; verify with `go test ./internal/genconfig`
+- [x] 1.1 Write `tools/sdktool/internal/genconfig/genconfig_test.go` cases first: `docs-html2` and `docs-asciidoc` merge `config/common.yaml` and their own file only, with no operation filter (design D1); then the code; verify with `go test ./internal/genconfig`
 - [ ] 1.2 Add `config/docs-html2.yaml` and `config/docs-asciidoc.yaml` (SPEC-004 section 4.1), the asciidoctor image and digest in `tools/versions.env`, the five handwritten sections under `docs/asciidoc/includes/` (design D5), and `make docs` generating both references (design D2); verify with `make docs` that `docs/api/html/index.html` and `docs/api/asciidoc/index.adoc` exist (scenario "Both formats written")
 
 ## 2. Checks
