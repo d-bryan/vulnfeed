@@ -1,0 +1,12 @@
+# Scratch output
+build/
+
+# Local integration snapshot (ADR-0017)
+test/fixtures/*.dump
+test/fixtures/snapshot.json
+
+# Toolchain folders
+node_modules/
+target/
+dist/
+.venv/

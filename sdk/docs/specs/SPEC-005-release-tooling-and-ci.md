@@ -68,8 +68,8 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `compat` | `compatibility-table` |
 | `changelog-tooling` | `changelog` |
 | `bump-check` | `release-versioning` |
-
-| `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps) |
+| `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps, no write permissions, no `-latest` runner) |
+| `drift` | `ci-pipeline` (regenerated files, tracked or untracked, must match the commit) |
 
 Repository checks that are tests rather than subcommands (no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, contract coverage, docs coverage) live in `tools/sdktool/repocheck/` and run in the CI job for their capability.
 
@@ -105,7 +105,7 @@ Values come from `VERSION`, `spec/spec.lock`, `tools/versions.env` and the gener
 
 ### 4.5 CI jobs
 
-All on `ubuntu-latest` with `ENGINE=docker`.
+All on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`) with `ENGINE=docker`. Every job loads `tools/versions.env` into `$GITHUB_ENV` and then only calls `make` targets; `make check` runs the same targets in the same order (`add-ci-foundation` design D1).
 
 | Job | Runs | Depends on | Capability |
 |---|---|---|---|

@@ -46,7 +46,7 @@ Tools without a toolchain of their own:
 | Tool | How it runs | Pin |
 |---|---|---|
 | OpenSpec CLI | `npx --yes @fission-ai/openspec@$(OPENSPEC_VERSION)` | `OPENSPEC_VERSION=2.1.1` (`DEPENDENCIES.md`); a locally installed `openspec` of another version is never used by `make` |
-| golangci-lint | `go tool -modfile=tools/golangci-lint/go.mod golangci-lint` | the module version in that `go.mod` and `go.sum`, the pattern `vulnfeed` uses |
+| golangci-lint | `go tool -modfile=../golangci-lint/go.mod golangci-lint`, run from `tools/sdktool` (the repo root has no `go.mod`, so `-modfile` needs a main module there) | v2.15.0, the module version in that `go.mod` and `go.sum`, the version `vulnfeed` uses |
 | `gopkg.in/yaml.v3` | `tools/sdktool/go.mod` | module version and `go.sum` |
 
 Alternative: `mise` in CI (`jdx/mise-action`). Rejected for now: SPEC-005 already names `tools/versions.env` and setup actions; the parity test keeps both files honest.

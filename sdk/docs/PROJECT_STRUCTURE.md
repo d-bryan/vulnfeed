@@ -54,9 +54,11 @@ vulnfeed-sdk/
 |   `-- PROJECT_STRUCTURE.md
 |-- tools/
 |   |-- versions.env                    pinned tool versions and image digests
+|   |-- golangci-lint/go.mod            golangci-lint pinned as a Go tool
 |   `-- sdktool/                        Go helper (SPEC-005 section 4.2)
 |-- build/                              scratch output, not committed
-|-- .github/workflows/ci.yml
+|-- .github/workflows/ci.yml          CI; jobs only call make targets
+|-- .gitignore
 |-- Makefile
 |-- mise.toml                           pinned local toolchains (mise install); same versions as tools/versions.env
 |-- VERSION

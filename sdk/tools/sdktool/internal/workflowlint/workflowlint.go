@@ -1,0 +1,216 @@
+// Package workflowlint implements `sdktool workflow-lint` (capability ci-pipeline:
+// "Actions pinned by commit", "No publishing or tagging"; design D3 and D7).
+//
+// It prints one line per finding, "<file>: <job>: <step>: <message>", with "-"
+// where a finding has no job or step, and fails when there is any finding.
+package workflowlint
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
+)
+
+const name = "workflow-lint"
+
+type workflow struct {
+	Permissions yaml.Node      `yaml:"permissions"`
+	Jobs        map[string]job `yaml:"jobs"`
+}
+
+type job struct {
+	RunsOn      yaml.Node `yaml:"runs-on"`
+	Permissions yaml.Node `yaml:"permissions"`
+	Uses        string    `yaml:"uses"`
+	Steps       []step    `yaml:"steps"`
+}
+
+type step struct {
+	Name string         `yaml:"name"`
+	Uses string         `yaml:"uses"`
+	Run  string         `yaml:"run"`
+	With map[string]any `yaml:"with"`
+}
+
+// pinned is owner/repo[/path]@<40 hex>.
+var pinned = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[^@]+)?@[0-9a-f]{40}$`)
+
+// publishCommands are run lines that publish a package or create or push a tag.
+var publishCommands = []struct {
+	re   *regexp.Regexp
+	what string
+}{
+	{regexp.MustCompile(`\b(npm|pnpm) publish\b`), "npm publish"},
+	{regexp.MustCompile(`\byarn( npm)? publish\b`), "yarn publish"},
+	{regexp.MustCompile(`\bmvn\b.*\bdeploy\b`), "mvn deploy"},
+	{regexp.MustCompile(`\bgradlew?\b.*\bpublish`), "gradle publish"},
+	{regexp.MustCompile(`\btwine upload\b|\bpython3? -m twine\b`), "twine upload"},
+	{regexp.MustCompile(`\bgh release create\b`), "gh release create"},
+	{regexp.MustCompile(`\bgit tag\b`), "git tag"},
+	{regexp.MustCompile(`\bgit push\b.*(--tags|refs/tags/)`), "git push of tags"},
+	{regexp.MustCompile(`\b(docker|podman) push\b`), "image push"},
+}
+
+// publishActions are actions whose purpose is publishing.
+var publishActions = []string{"softprops/action-gh-release", "pypa/gh-action-pypi-publish", "JS-DevTools/npm-publish"}
+
+var writeScopes = map[string]bool{"contents": true, "packages": true, "id-token": true}
+
+// Run lints every workflow in the directory given by -dir.
+func Run(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dir := fs.String("dir", ".github/workflows", "workflow directory")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return cli.Usage(name, "workflow-lint [-dir <dir>]")
+	}
+	entries, err := os.ReadDir(*dir)
+	if err != nil {
+		return cli.Fail(name, *dir, "cannot read the workflow directory: "+err.Error())
+	}
+	var findings []string
+	for _, e := range entries {
+		if e.IsDir() || (!strings.HasSuffix(e.Name(), ".yml") && !strings.HasSuffix(e.Name(), ".yaml")) {
+			continue
+		}
+		path := filepath.Join(*dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return cli.Fail(name, path, err.Error())
+		}
+		var wf workflow
+		if err := yaml.Unmarshal(data, &wf); err != nil {
+			return cli.Fail(name, path, "not valid YAML: "+err.Error())
+		}
+		findings = append(findings, lint(e.Name(), wf)...)
+	}
+	if len(findings) > 0 {
+		if _, err := io.WriteString(stdout, strings.Join(findings, "\n")+"\n"); err != nil {
+			return cli.Fail(name, "stdout", "cannot write the findings: "+err.Error())
+		}
+	}
+	if len(findings) > 0 {
+		return cli.Fail(name, *dir, fmt.Sprintf("%d finding(s)", len(findings)))
+	}
+	return nil
+}
+
+func lint(file string, wf workflow) []string {
+	var out []string
+	add := func(job, stepName, msg string) {
+		out = append(out, fmt.Sprintf("%s: %s: %s: %s", file, job, stepName, msg))
+	}
+	for _, msg := range permissionFindings(wf.Permissions) {
+		add("-", "-", msg)
+	}
+	ids := make([]string, 0, len(wf.Jobs))
+	for id := range wf.Jobs {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		j := wf.Jobs[id]
+		for _, msg := range permissionFindings(j.Permissions) {
+			add(id, "-", msg)
+		}
+		for _, runner := range scalars(j.RunsOn) {
+			if strings.HasSuffix(runner, "-latest") {
+				add(id, "-", fmt.Sprintf("runs-on %s: use a fixed runner image, not -latest", runner))
+			}
+		}
+		if j.Uses != "" {
+			if msg := usesFinding(j.Uses, nil); msg != "" {
+				add(id, "-", msg)
+			}
+		}
+		for i, s := range j.Steps {
+			label := s.Name
+			if label == "" {
+				label = fmt.Sprintf("step %d", i+1)
+			}
+			if s.Uses != "" {
+				if msg := usesFinding(s.Uses, s.With); msg != "" {
+					add(id, label, msg)
+				}
+			}
+			for _, c := range publishCommands {
+				if c.re.MatchString(s.Run) {
+					add(id, label, "publishes or tags ("+c.what+"); CI must never publish or tag")
+				}
+			}
+		}
+	}
+	return out
+}
+
+func usesFinding(uses string, with map[string]any) string {
+	if strings.HasPrefix(uses, "./") {
+		return ""
+	}
+	if strings.HasPrefix(uses, "docker://") {
+		if !strings.Contains(uses, "@sha256:") {
+			return "uses " + uses + ": pin the image by digest"
+		}
+		return ""
+	}
+	repo := uses
+	if i := strings.Index(uses, "@"); i >= 0 {
+		repo = uses[:i]
+	}
+	for _, a := range publishActions {
+		if strings.EqualFold(repo, a) {
+			return "uses " + repo + ": a publishing action; CI must never publish or tag"
+		}
+	}
+	if strings.EqualFold(repo, "docker/build-push-action") && fmt.Sprint(with["push"]) == "true" {
+		return "uses docker/build-push-action with push: true; CI must never publish"
+	}
+	if !pinned.MatchString(uses) {
+		return "uses " + uses + ": reference the action by a full commit SHA"
+	}
+	return ""
+}
+
+func permissionFindings(n yaml.Node) []string {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		if n.Value == "write-all" {
+			return []string{"permissions: write-all; grant read only"}
+		}
+	case yaml.MappingNode:
+		var out []string
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key, val := n.Content[i].Value, n.Content[i+1].Value
+			if writeScopes[key] && val == "write" {
+				out = append(out, "permissions "+key+": write; grant read only")
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func scalars(n yaml.Node) []string {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		return []string{n.Value}
+	case yaml.SequenceNode:
+		var out []string
+		for _, c := range n.Content {
+			if c.Kind == yaml.ScalarNode {
+				out = append(out, c.Value)
+			}
+		}
+		return out
+	}
+	return nil
+}
