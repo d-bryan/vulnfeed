@@ -34,11 +34,16 @@ Defines how every generated SDK is tested against a mock server built from the o
 - **WHEN** `make test-contract` is run
 - **THEN** it fails and names `getAdvisory` and `python`
 
+#### Scenario: Paged operation is called once
+- **GIVEN** the mock server answers `listCveIds` with a page whose `nextCursor` is a placeholder value
+- **WHEN** the contract test for `listCveIds` runs
+- **THEN** it makes exactly one call and does not follow `nextCursor`
+
 ### Requirement: Responses parse into documented types
 A contract test SHALL fail when the SDK cannot parse a mock response into the type the spec documents for it.
 
 #### Scenario: Unparseable response
-- **GIVEN** an SDK model that rejects a field the spec's example contains
+- **GIVEN** an SDK model that rejects a field the mock response contains
 - **WHEN** the contract test for that operation runs
 - **THEN** the test fails and names the operation
 
@@ -51,13 +56,13 @@ A contract test SHALL fail when the mock server reports that the SDK's request b
 - **THEN** the mock server rejects the request and the test fails
 
 ### Requirement: Errors surface as typed problems
-When the mock server returns a documented `404` response, each SDK SHALL surface it as a typed `ErrorModel` and report the HTTP status `404` to the caller.
+When the mock server returns a documented `404` response, each SDK SHALL give the caller the HTTP status `404` and a typed `ErrorModel`, directly or through its typed error access (capability `sdk-generation`).
 
 #### Scenario: Documented not found response
 - **GIVEN** the test asks the mock server for the documented `404` response of `getCve`
 - **WHEN** the SDK calls its method for `getCve`
-- **THEN** the SDK raises or returns a typed `ErrorModel` whose `title` is readable by the caller
-- **AND** the SDK reports the HTTP status `404`, whatever the mock body's `status` field holds
+- **THEN** the caller obtains, directly or through the SDK's typed error access, an `ErrorModel` whose `title` is readable
+- **AND** the caller obtains the HTTP status `404`, whatever the mock body's `status` field holds
 
 ### Requirement: Added response fields are tolerated
 Each SDK SHALL decode a response that carries fields the pinned spec does not declare, without error, keeping every declared field's value.
