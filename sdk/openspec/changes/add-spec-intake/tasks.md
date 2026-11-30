@@ -23,7 +23,7 @@
 
 ## 6. Final checks
 
-- [ ] 6.1 Run `openspec validate add-spec-intake --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards
+- [x] 6.1 Run `openspec validate add-spec-intake --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards
 
 ## Workflow follow-up
 
