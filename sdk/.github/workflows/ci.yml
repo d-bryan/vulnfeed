@@ -184,3 +184,21 @@ jobs:
           cache-dependency-path: tools/sdktool/go.sum
       - name: API references, render and link checks, drift
         run: make docs-check
+
+  release-files:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout with tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: tools/sdktool/go.sum
+      - name: compatibility table, changelog, version rules
+        run: make release-files

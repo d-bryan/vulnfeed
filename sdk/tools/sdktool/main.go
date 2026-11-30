@@ -22,6 +22,7 @@ import (
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/intake"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/pin"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/release"
 	cmdrun "github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/scenarios"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/snapshot"
@@ -39,6 +40,10 @@ var subcommands = map[string]subcommand{
 	"lock verify":       lockVerify,
 	"lock image":        lockImage,
 	"fixtures":          fixturesCmd,
+	"bump-check":        bumpCheckCmd,
+	"changelog-tooling": changelogToolingCmd,
+	"release-prep":      releasePrepCmd,
+	"compat":            compatCmd,
 	"docs-check":        docsCheckCmd,
 	"snapshot-check":    snapshotCheckCmd,
 	"pin":               pinCmd,
@@ -251,6 +256,61 @@ func docsCheckCmd(args []string, stdout io.Writer) error {
 		return err
 	}
 	return report("docs-check", *rendered, "missing section(s)", docscheck.Sections(out), stdout)
+}
+
+// bumpCheckCmd checks VERSION against the latest release tag (capability release-versioning).
+func bumpCheckCmd(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("bump-check", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	r := release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}
+	fs.StringVar(&r.Engine, "engine", "podman", "container engine")
+	fs.StringVar(&r.Oasdiff, "oasdiff", "", "oasdiff image by digest")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || r.Oasdiff == "" {
+		return cli.Usage("bump-check", "bump-check --oasdiff <image@digest> [--engine <engine>]")
+	}
+	msg, err := release.BumpCheck(r)
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(stdout, msg); err != nil {
+		return cli.Fail("bump-check", "stdout", err.Error())
+	}
+	return nil
+}
+
+// changelogToolingCmd writes the Tooling lines into CHANGELOG.md (capability changelog).
+func changelogToolingCmd(args []string, stdout io.Writer) error {
+	if len(args) != 0 {
+		return cli.Usage("changelog-tooling", "changelog-tooling")
+	}
+	return release.ChangelogTooling(release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}})
+}
+
+// releasePrepCmd prepares CHANGELOG.md and VERSION for a release (capability changelog).
+func releasePrepCmd(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("release-prep", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	version := fs.String("version", "", "release version x.y.z")
+	date := fs.String("date", time.Now().Format("2006-01-02"), "release date")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *version == "" {
+		return cli.Usage("release-prep", "release-prep --version <x.y.z> [--date <YYYY-MM-DD>]")
+	}
+	msg, err := release.Prep(release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}, *version, *date)
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(stdout, msg); err != nil {
+		return cli.Fail("release-prep", "stdout", err.Error())
+	}
+	return nil
+}
+
+// compatCmd regenerates the README compatibility table (capability compatibility-table).
+func compatCmd(args []string, stdout io.Writer) error {
+	if len(args) != 0 {
+		return cli.Usage("compat", "compat")
+	}
+	return release.Compat(".")
 }
 
 // lockImage prints the runnable reference of the pinned serve or ingest image.

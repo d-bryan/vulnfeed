@@ -11,7 +11,7 @@
 
 ## 3. Compatibility table
 
-- [ ] 3.1 Write `tools/sdktool/internal/release/compat_test.go` first with fixture SDK files: five rows with the versions (scenario "Table after a release prep"); Java 11 from `pom.xml` (scenario "Java minimum"); a missing end marker fails leaving `README.md` unchanged (scenario "End marker deleted"); a stale Python version fails naming `python` (scenario "Stale Python version"); then `compat` (design D5); verify with `go test ./internal/release`
+- [x] 3.1 Write `tools/sdktool/internal/release/compat_test.go` first with fixture SDK files: five rows with the versions (scenario "Table after a release prep"); Java 11 from `pom.xml` (scenario "Java minimum"); a missing end marker fails leaving `README.md` unchanged (scenario "End marker deleted"); a stale Python version fails naming `python` (scenario "Stale Python version"); then `compat` (design D5); verify with `go test ./internal/release`
 
 ## 4. Make, CI and documentation
 

@@ -25,6 +25,8 @@ else
 SELECTED := $(SDK_TARGETS)
 endif
 unexport LANG
+# make release-prep VERSION=x.y.z: only a command line VERSION names a release.
+RELEASE := $(if $(filter command line,$(origin VERSION)),$(VERSION))
 CHECK_LANG = @if [ -n "$(filter-out $(SDK_TARGETS),$(SELECTED))" ]; then \
 	echo "unknown target \"$(SELECTED)\"; valid targets: $(SDK_TARGETS)" >&2; exit 2; fi
 
@@ -36,9 +38,9 @@ MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check
+CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs
+.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -216,6 +218,29 @@ docs: $(SDKTOOL)
 ## docs-check: regenerate the API references and fail on drift (job docs)
 docs-check: docs
 	$(SDKTOOL) drift docs/api
+
+## bump-check: VERSION grew enough for the changes since the latest v* tag (ADR-0010)
+bump-check: $(SDKTOOL)
+	$(SDKTOOL) bump-check --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
+
+## changelog: the Tooling lines of CHANGELOG.md since the latest tag
+changelog: $(SDKTOOL)
+	$(SDKTOOL) changelog-tooling
+
+## compat: the README compatibility table
+compat: $(SDKTOOL)
+	$(SDKTOOL) compat
+
+## release-files: changelog, table and version rules, failing on drift (job release-files)
+release-files: compat changelog bump-check
+	$(SDKTOOL) drift README.md CHANGELOG.md
+
+## release-prep: prepare the release commit of VERSION=x.y.z; it never tags (the owner tags)
+release-prep: $(SDKTOOL)
+	@test -n "$(RELEASE)" || { echo "usage: make release-prep VERSION=x.y.z" >&2; exit 2; }
+	$(SDKTOOL) release-prep --version $(RELEASE)$(if $(RELEASE_DATE), --date $(RELEASE_DATE))
+	$(MAKE) --no-print-directory generate docs compat
+	@echo "release-prep: $(RELEASE) prepared, not tagged; run make test-integration before tagging v$(RELEASE)"
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate
