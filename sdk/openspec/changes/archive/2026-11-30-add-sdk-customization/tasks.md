@@ -16,7 +16,7 @@
 
 ## 4. Final checks
 
-- [ ] 4.1 Run `openspec validate add-sdk-customization --strict`, `openspec validate --all --strict`, `make check` and `make test-integration` (with the snapshot cloned from the main checkout), and confirm `git status --porcelain` is empty afterwards
+- [x] 4.1 Run `openspec validate add-sdk-customization --strict`, `openspec validate --all --strict`, `make check` and `make test-integration` (with the snapshot cloned from the main checkout), and confirm `git status --porcelain` is empty afterwards
 
 ## Workflow follow-up
 
