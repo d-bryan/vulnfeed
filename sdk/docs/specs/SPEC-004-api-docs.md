@@ -23,10 +23,10 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 
 | Target | `additionalProperties` |
 |---|---|
-| `html2` | `appDescription` set explicitly in `config/docs-html2.yaml` (`vulnfeed` has no `info.description`, so the generator would fall back to its placeholder); `packageName` and `pythonPackageName` set to the SDK names in SPEC-002 section 4.5, in case the output shows snippets |
-| `asciidoc` | `useMethodAndPath: true`, `useIntroduction: true`, `useTableTitles: true`, `headerAttributes: true`, `skipExamples: false`, `snippetDir` and `specDir` pointing at `docs/asciidoc/includes/` (layout confirmed in M0) |
+| `html2` | `infoEmail: ""`, which keeps the generator's own address out of the page (`vulnfeed` has no `info.contact`); `packageName` and `pythonPackageName` set to the SDK names in SPEC-002 section 4.5, in case the output shows snippets. `appDescription` is not set: without `info.description` openapi-generator 7.25.0 writes its placeholder whatever the setting says (found in M5; recommended server work in `DEPENDENCIES.md`) |
+| `asciidoc` | `useMethodAndPath: true`, `useIntroduction: true`, `useTableTitles: true`, `headerAttributes: true`, `skipExamples: false`, `infoEmail: ""`, `snippetDir` and `specDir` set to `/local/docs/asciidoc/includes/`, the path inside the generator container (layout confirmed in M0) |
 
-Both inherit `config/common.yaml` (SPEC-002 section 4.4) but not `config/sdk-common.yaml`, so the operation filter does not apply and `health` and `ready` are documented.
+Both inherit `config/common.yaml` (SPEC-002 section 4.4) but not `config/sdk-common.yaml`, so the operation filter does not apply and `health` and `ready` are documented: `sdktool render-config docs-html2` and `docs-asciidoc` merge two layers, not three.
 
 ### 4.2 Handwritten AsciiDoc sections
 
@@ -40,14 +40,15 @@ Files in `docs/asciidoc/includes/`, never generated:
 | `errors.adoc` | Errors | `ErrorModel` on `application/problem+json`: `422` for validation with `errors[]`, `404` for unknown IDs, families and releases, `503` while the database is unreachable. |
 | `oval-releases.adoc` | OVAL families and releases | Which family and release values are valid, that only configured releases are served (`404` otherwise), and that version comparison is left to the client. |
 
-The generator has one global include hook, `{specDir}intro.adoc` (written only when the file exists at generation time; otherwise it leaves a "markup not found" comment), plus per-operation `spec.adoc`, `implementation.adoc`, `http-request.adoc` and `http-response.adoc` hooks under `{specDir}` or `{snippetDir}` and the path and method (M0). `intro.adoc` therefore holds the introduction and includes the other four files with relative `include::` lines; no template override is needed.
+The generator has one global include hook, `{specDir}intro.adoc` (written only when the file exists at generation time; otherwise it leaves a "markup not found" comment), plus per-operation `spec.adoc`, `implementation.adoc`, `http-request.adoc` and `http-response.adoc` hooks under `{specDir}` or `{snippetDir}` and the path and method (M0). `intro.adoc` therefore holds the introduction and includes the other four files with relative `include::` lines; no template override is needed. It has no heading of its own: the generator writes `== Introduction` (`useIntroduction`) and includes the file below it.
 
 `specDir` and `snippetDir` are written into `index.adoc` as document attributes holding the path the generator saw, which inside the generator container is not the path from `docs/api/asciidoc/`. The render check therefore sets them on the command line (`asciidoctor -a specDir=../../asciidoc/includes/ -a snippetDir=../../asciidoc/includes/`), which takes precedence over the document's values.
 
 ### 4.3 Checks
 
-- AsciiDoc render: `asciidoctor` (pinned container) renders `docs/api/asciidoc/index.adoc` to a throwaway file with `--failure-level WARN`.
-- HTML link check: sdktool or a pinned link checker, internal anchors only.
+- AsciiDoc render: `asciidoctor` (`docker.io/asciidoctor/docker-asciidoctor:1.108.1`, pinned by digest in `tools/versions.env`) renders `docs/api/asciidoc/index.adoc` to `build/docs/asciidoc.html` with `--failure-level WARN`; a missing include fails it. The generator's hook for `intro.adoc` is optional, so a missing introduction raises no warning; the section check below catches it.
+- `sdktool docs-check`: every internal link of `docs/api/html/index.html` has its anchor, and the rendered AsciiDoc has the five section titles (ignoring section numbers).
+- `make docs-check` (in `make check`, CI job `docs`): `make docs`, then `sdktool drift docs/api`. `tools/sdktool/repocheck/docs_test.go` checks that both references document `/healthz`, `/readyz` and the pinned release.
 
 ### 4.4 Hosting
 

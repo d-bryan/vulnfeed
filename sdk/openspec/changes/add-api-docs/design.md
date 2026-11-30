@@ -53,5 +53,5 @@ Endpoint coverage (both references contain `/healthz` and `/readyz` and the pinn
 
 ## Risks / Trade-offs
 
-- [The container paths in `index.adoc` make a plain `asciidoctor index.adoc` miss the includes] → documented in `docs/api/asciidoc/README` through SPEC-004 4.2 and in the repository README, with the command line to use; GitHub's renderer does not process includes at all, so readers there see the generated operation pages without the handwritten sections.
+- [The container paths in `index.adoc` make a plain `asciidoctor index.adoc` miss the includes] → the repository README gives the command line to render with the includes (SPEC-004 section 4.2); GitHub's renderer does not process includes at all, so readers there see the generated operation pages without the handwritten sections.
 - [html2's output embeds generator scripts and styles] → committed as generated output and drift-checked; nothing is loaded from the network at view time beyond what html2 itself writes.

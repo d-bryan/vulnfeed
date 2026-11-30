@@ -13,8 +13,8 @@
 
 ## 3. Make, CI and documentation
 
-- [ ] 3.1 Add `docs-check` to `CHECK_TARGETS` and CI job `docs` (design D6); verify with `go test ./repocheck`, `sdktool workflow-lint`, and that a hand edit under `docs/api/` makes `make docs-check` fail with the diff (scenario "Stale reference")
-- [ ] 3.2 Update `README.md` (where the references are, how to render the AsciiDoc with its includes), SPEC-004 sections 4.1 to 4.3 where design D1 to D4 settled them, and `docs/PROJECT_STRUCTURE.md`; verify with `openspec validate --all --strict`
+- [x] 3.1 Add `docs-check` to `CHECK_TARGETS` and CI job `docs` (design D6); verify with `go test ./repocheck`, `sdktool workflow-lint`, and that a hand edit under `docs/api/` makes `make docs-check` fail with the diff (scenario "Stale reference")
+- [x] 3.2 Update `README.md` (where the references are, how to render the AsciiDoc with its includes), SPEC-004 sections 4.1 to 4.3 where design D1 to D4 settled them, and `docs/PROJECT_STRUCTURE.md`; verify with `openspec validate --all --strict`
 
 ## 4. Final checks
 
