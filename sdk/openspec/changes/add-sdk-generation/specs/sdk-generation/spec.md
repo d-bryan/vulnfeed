@@ -108,6 +108,32 @@ Both TypeScript SDKs SHALL build to ES modules whose relative imports carry `.js
 - **WHEN** the fetch SDK is built
 - **THEN** its output uses `import` statements with `.js` extensions on relative paths
 
+### Requirement: Typed error access
+Each generated SDK SHALL offer one documented way to obtain, from any failed call whose response is `application/problem+json`, the HTTP status and the body as the SDK's `ErrorModel`, including for a status the operation does not declare.
+
+#### Scenario: Declared not found
+- **GIVEN** a call to `getCve` answered `404` with an `ErrorModel` body
+- **WHEN** the caller handles the failure in the SDK's documented way
+- **THEN** it obtains status `404` and an `ErrorModel` whose `title` and `detail` hold the body's values
+
+#### Scenario: Undeclared status
+- **GIVEN** a call to `getCve` answered `418`, a status the operation does not declare, with an `ErrorModel` body
+- **WHEN** the caller handles the failure in the SDK's documented way
+- **THEN** it obtains status `418` and an `ErrorModel` with the body's `title`
+
+#### Scenario: Body that is not a problem
+- **GIVEN** a call answered `502` with a plain text body
+- **WHEN** the caller handles the failure in the SDK's documented way
+- **THEN** it obtains status `502` and no `ErrorModel`, without a second error being raised
+
+### Requirement: Go module path
+The Go SDK's `go.mod` SHALL declare the module `github.com/d-bryan/vulnfeed-sdk/sdks/go`.
+
+#### Scenario: Module line after generation
+- **WHEN** the Go SDK is generated
+- **THEN** the first line of `sdks/go/go.mod` is `module github.com/d-bryan/vulnfeed-sdk/sdks/go`
+- **AND** no file under `sdks/go/` contains `GIT_USER_ID` or `GIT_REPO_ID`
+
 ### Requirement: Reproducible SDKs
 `make generate` SHALL produce byte identical SDK folders for identical inputs.
 

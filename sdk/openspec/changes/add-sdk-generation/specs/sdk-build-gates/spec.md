@@ -19,6 +19,11 @@ Defines how each generated SDK is proven to compile and package with its languag
 - **WHEN** `make build` is run
 - **THEN** it exits non-zero and names `typescript-fetch`
 
+#### Scenario: Python type check with third party stubs
+- **GIVEN** the generated Python SDK imports `dateutil`
+- **WHEN** the Python gate runs `mypy` on `vulnfeed_sdk`
+- **THEN** `mypy` reports no error, because the gate installs `types-python-dateutil` with `mypy`
+
 ### Requirement: Build one SDK
 `make build LANG=<target>` SHALL run only that target's build gate.
 
