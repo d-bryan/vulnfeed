@@ -94,7 +94,7 @@ Repository checks that are tests rather than subcommands (no `health` or `ready`
 ## 0.1.0 - 2026-12-01
 ```
 
-API changes come from `make pin`. Nobody edits `CHANGELOG.md` by hand.
+API changes come from `make pin`. The Tooling lines come from `make changelog` (`sdktool changelog-tooling`): every key of `tools/versions.env` and each serve and ingest image digest of `spec/spec.lock` that changed since the latest `v*` tag, a version as `<name> <old> to <new>` and a digest as `<name> image digest <old> to <new>` (12 characters each). They go under the prepared release's heading while that release is untagged, else under `## Unreleased`. `make release-prep VERSION=x.y.z` renames `## Unreleased` to `## x.y.z - <date>`, or adds that heading with one line for a release without changes ("First release, generated from `d-bryan/vulnfeed` <tag>." when there is no tag yet). Only the Tooling lines are rebuilt by `make check`, so a hand edit elsewhere is not caught; nobody edits `CHANGELOG.md` by hand.
 
 ### 4.4 Compatibility table
 
@@ -106,7 +106,9 @@ API changes come from `make pin`. Nobody edits `CHANGELOG.md` by hand.
 | java | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Java from `pom.xml` (11 or later for `native`) |
 | python | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Python from `pyproject.toml` |
 
-Values come from `VERSION`, `spec/spec.lock`, `tools/versions.env` and the generated build files. Only the current release is shown.
+Values come from `VERSION`, `spec/spec.lock` (`openapi.info_version` and `server.tag`), `tools/versions.env` and the generated build files: `go.mod`'s `go` line, `pom.xml`'s `maven.compiler.source`, `pyproject.toml`'s `requires-python`, the `@angular/core` peer range, and `engines.node` for typescript-fetch, which the generator does not write, so the table says "not declared". Only the current release is shown. `make compat` fails, writing nothing, when a marker is missing or an SDK's package version differs from `VERSION`.
+
+`make bump-check` takes the highest `v*` tag reachable from `HEAD` as the latest release. Without one, or with `VERSION` equal to it, it passes; so it runs in `make check` on every branch and judges only a branch that bumps `VERSION`. CI job `release-files` checks out the full history for the tags.
 
 ### 4.5 CI jobs
 

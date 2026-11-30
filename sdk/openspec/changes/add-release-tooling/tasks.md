@@ -15,8 +15,8 @@
 
 ## 4. Make, CI and documentation
 
-- [ ] 4.1 Add `make bump-check`, `make changelog`, `make compat`, `make release-prep` and `release-files` in `CHECK_TARGETS`, and CI job `release-files` with full history (design D6); verify with `go test ./repocheck`, `sdktool workflow-lint`, `make release-files`, and in a scratch copy that a hand edit to `CHANGELOG.md` or a `VERSION` change without regenerating the table makes `make release-files` fail with the diff (scenarios "Hand edited changelog", "Stale table"), and that `make release-prep` on a local pin changes nothing and prints the reminder otherwise (scenarios "Local pin at release time", "Reminder after preparation")
-- [ ] 4.2 Update `README.md` (how a release is prepared), SPEC-005 sections 4.3 and 4.4 where design D2 to D5 settled them, and `CLAUDE.md` commands if needed; verify with `openspec validate --all --strict`
+- [x] 4.1 Add `make bump-check`, `make changelog`, `make compat`, `make release-prep` and `release-files` in `CHECK_TARGETS`, and CI job `release-files` with full history (design D6); verify with `go test ./repocheck`, `sdktool workflow-lint`, `make release-files`, and in a scratch copy that a hand edit to `CHANGELOG.md` or a `VERSION` change without regenerating the table makes `make release-files` fail with the diff (scenarios "Hand edited changelog", "Stale table"), and that `make release-prep` on a local pin changes nothing and prints the reminder otherwise (scenarios "Local pin at release time", "Reminder after preparation")
+- [x] 4.2 Update `README.md` (how a release is prepared), SPEC-005 sections 4.3 and 4.4 where design D2 to D5 settled them, and `CLAUDE.md` commands if needed; verify with `openspec validate --all --strict`
 
 ## 5. Release commit and final checks
 

@@ -98,7 +98,18 @@ Design: [ADRs](docs/adr/README.md), [requirements (OpenSpec)](openspec/), [plann
 
 ## Changelog
 
-[CHANGELOG.md](CHANGELOG.md) is generated from the difference between pinned server specs.
+[CHANGELOG.md](CHANGELOG.md) is generated: `make pin` adds the API changes between pinned server specs, and `make changelog` the Tooling lines (tool versions and image digests changed since the latest tag). Nobody edits it by hand.
+
+## Releases
+
+One version, in `VERSION`, covers all five SDKs (ADR-0010). Since the latest `v*` tag, a breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` enforces it. To prepare a release:
+
+```sh
+make release-prep VERSION=x.y.z   # changelog heading, VERSION, SDKs, docs, compatibility table; never tags
+make test-integration             # local only; CI does not run it
+```
+
+`make release-prep` refuses a local pin: a release is built from a GitHub release of `d-bryan/vulnfeed`. The owner commits the result and tags `vx.y.z` on `master`. Nothing is published to a package registry.
 
 ## License
 
