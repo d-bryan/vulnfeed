@@ -15,6 +15,7 @@ import (
 
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/contract"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/docscheck"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/drift"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/fixtures"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
@@ -38,6 +39,7 @@ var subcommands = map[string]subcommand{
 	"lock verify":       lockVerify,
 	"lock image":        lockImage,
 	"fixtures":          fixturesCmd,
+	"docs-check":        docsCheckCmd,
 	"snapshot-check":    snapshotCheckCmd,
 	"pin":               pinCmd,
 	"render-config":     renderConfigCmd,
@@ -225,6 +227,30 @@ func snapshotCheckCmd(args []string, stdout io.Writer) error {
 		return cli.Usage("snapshot-check", "snapshot-check")
 	}
 	return snapshot.Check(".")
+}
+
+// docsCheckCmd fails on a dangling internal link of the HTML reference and on a
+// handwritten section missing from the rendered AsciiDoc reference (capability api-docs).
+func docsCheckCmd(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("docs-check", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	htmlRef := fs.String("html", "", "HTML reference")
+	rendered := fs.String("rendered", "", "rendered AsciiDoc reference")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *htmlRef == "" || *rendered == "" {
+		return cli.Usage("docs-check", "docs-check --html <index.html> --rendered <asciidoc.html>")
+	}
+	page, err := os.ReadFile(*htmlRef)
+	if err != nil {
+		return cli.Fail("docs-check", *htmlRef, "file is missing")
+	}
+	out, err := os.ReadFile(*rendered)
+	if err != nil {
+		return cli.Fail("docs-check", *rendered, "file is missing")
+	}
+	if err := report("docs-check", *htmlRef, "dangling internal link(s)", docscheck.Anchors(page), stdout); err != nil {
+		return err
+	}
+	return report("docs-check", *rendered, "missing section(s)", docscheck.Sections(out), stdout)
 }
 
 // lockImage prints the runnable reference of the pinned serve or ingest image.

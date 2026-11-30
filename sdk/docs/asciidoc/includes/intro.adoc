@@ -1,7 +1,5 @@
-// Handwritten (SPEC-004 section 4.2). The generator includes this file as the
-// introduction; it includes the other four sections.
-
-== Introduction
+// Handwritten (SPEC-004 section 4.2). The generator includes this file under its
+// Introduction heading (useIntroduction); it includes the other four sections.
 
 vulnfeed (https://github.com/d-bryan/vulnfeed) collects public vulnerability data from four sources into PostgreSQL and serves it through this REST API.
 Each source is loaded by `vulnfeed ingest` and read by `vulnfeed serve`; the API never changes data.

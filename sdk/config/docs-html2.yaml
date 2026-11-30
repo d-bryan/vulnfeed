@@ -2,8 +2,11 @@
 # so the operation filter does not apply and health and ready are documented.
 generator: html2
 additionalProperties:
-  # vulnfeed's spec has no info.description; without this the generator prints its placeholder.
-  appDescription: REST API of vulnfeed, which serves CVE, CPE, OVAL and MSRC vulnerability data from PostgreSQL. This reference is generated from the pinned server release; the SDKs in d-bryan/vulnfeed-sdk call the same operations, except the health and ready probes.
+  # vulnfeed's spec has no info.contact; an empty address keeps the generator's own
+  # (team@openapitools.org) out of the page. The description cannot be set here:
+  # without info.description the generator always writes its placeholder
+  # (recommended server work, DEPENDENCIES.md).
+  infoEmail: ""
   # The SDK names (SPEC-002 section 4.5), in case the output shows snippets.
   packageName: vulnfeed
   pythonPackageName: vulnfeed_sdk

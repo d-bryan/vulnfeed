@@ -29,6 +29,7 @@ CHECK_LANG = @if [ -n "$(filter-out $(SDK_TARGETS),$(SELECTED))" ]; then \
 	echo "unknown target \"$(SELECTED)\"; valid targets: $(SDK_TARGETS)" >&2; exit 2; fi
 
 GENERATOR := $(OPENAPI_GENERATOR_IMAGE)@$(OPENAPI_GENERATOR_DIGEST)
+ASCIIDOCTOR := $(ASCIIDOCTOR_IMAGE)@$(ASCIIDOCTOR_DIGEST)
 # Locally, toolchains come from mise.toml; in CI the setup actions put them on PATH.
 MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 # Docker writes as root unless told otherwise; rootless Podman maps to the caller.
@@ -205,6 +206,12 @@ docs: $(SDKTOOL)
 			|| { tail -20 build/docs/generate-$$gen.log; echo "docs: $$gen failed" >&2; exit 1; }; \
 		echo "docs: $$gen"; \
 	done
+	@$(ENGINE) run --rm $(USER_FLAG) -v $(CURDIR):/documents -w /documents/docs/api/asciidoc $(ASCIIDOCTOR) \
+		asciidoctor --failure-level WARN -a specDir=../../asciidoc/includes/ -a snippetDir=../../asciidoc/includes/ \
+		-o /documents/build/docs/asciidoc.html index.adoc \
+		|| { echo "docs: the AsciiDoc reference renders with warnings" >&2; exit 1; }
+	@echo "docs: rendered build/docs/asciidoc.html"
+	$(SDKTOOL) docs-check --html docs/api/html/index.html --rendered build/docs/asciidoc.html
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate

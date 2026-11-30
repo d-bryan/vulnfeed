@@ -2,6 +2,9 @@
 # only, so the operation filter does not apply and health and ready are documented.
 generator: asciidoc
 additionalProperties:
+  # vulnfeed's spec has no info.contact; an empty address keeps the generator's own
+  # out of the header. The description cannot be set here (see docs-html2.yaml).
+  infoEmail: ""
   useMethodAndPath: true
   useIntroduction: true
   useTableTitles: true

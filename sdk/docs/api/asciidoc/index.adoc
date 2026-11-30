@@ -1,5 +1,5 @@
 = vulnfeed
-team@openapitools.org
+
 0.1.0
 :toc: left
 :numbered:
