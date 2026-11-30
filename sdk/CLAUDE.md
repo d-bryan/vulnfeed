@@ -25,7 +25,7 @@ All development runs through OpenSpec (ADR-0013). The nine planned changes alrea
 | Step | Workflow | Notes |
 |---|---|---|
 | Investigate | `/opsx:explore` | M0, and any time the right approach is unclear. Produces no change. |
-| Plan the next change | `/opsx:continue <change>` | The proposal and specs exist, so this creates `design.md`, then `tasks.md`. Stop after each for the owner to review. |
+| Plan the next change | `/opsx:continue <change>` | The proposal and specs exist, so this creates `design.md`, then `tasks.md`. Continue straight on; no stop for review between artifacts. |
 | Fix planning | `/opsx:update <change>` | Planning artifacts only. Use it when M0 or implementation shows a requirement is wrong. |
 | Build | `/opsx:apply <change>` | Works through `tasks.md`: test first, then the code that satisfies it. |
 | Check | `/opsx:verify <change>` | Before every archive. |
@@ -87,6 +87,8 @@ Each command exists from the change that introduces it. `ENGINE ?= podman`. Use 
 ## Milestones
 
 One pull request per OpenSpec change, branching from `master`. A milestone is done when its changes are archived and CI is green.
+
+**Owner approval:** a change runs from design through tasks, apply, verify and archive without stopping for review. The owner approves once, before the change is merged into `master`.
 
 | Milestone | OpenSpec changes | Scope |
 |---|---|---|
