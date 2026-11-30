@@ -12,7 +12,7 @@ Each SDK SHALL return the status of every configured source, feed and release wh
 #### Scenario: Every configured source is listed
 - **GIVEN** the full fixture server
 - **WHEN** the caller lists sources
-- **THEN** every source and feed that `test/fixtures/ingest-config.yaml` enables is listed with `status` `ok`
+- **THEN** every source and feed that `test/fixtures/vulnfeed-config.yaml` enables is listed with `status` `ok`
 - **AND** every feed it disables is listed with `status` `disabled`
 
 ### Requirement: CVE lookup
@@ -21,7 +21,7 @@ Each SDK SHALL look up a CVE by ID in one call, returning one array of records p
 #### Scenario: Known CVE has records from its feeds
 - **GIVEN** the known CVE from `expected.yaml`
 - **WHEN** the caller looks it up
-- **THEN** the SDK returns non-empty arrays for the feeds `expected.yaml` names for it and empty arrays for the feeds `ingest-config.yaml` disables
+- **THEN** the SDK returns non-empty arrays for the feeds `expected.yaml` names for it and empty or null arrays for the feeds `vulnfeed-config.yaml` disables
 
 #### Scenario: Unknown CVE ID is not found
 - **GIVEN** a well formed CVE ID that no feed contains
@@ -79,7 +79,7 @@ Each SDK SHALL return the OVAL definitions of a configured distribution release 
 - **THEN** the SDK returns definitions whose `definitionId` values are the expected ones
 
 #### Scenario: Unconfigured release is not found
-- **GIVEN** a release of the known family that `ingest-config.yaml` does not configure
+- **GIVEN** a release of the known family that `vulnfeed-config.yaml` does not configure
 - **WHEN** the caller queries a package in it
 - **THEN** the SDK raises a typed `ErrorModel` with `status` `404`
 
@@ -123,7 +123,7 @@ Each SDK SHALL let the caller see that a source has never been loaded, and recei
 #### Scenario: Partial server reports OVAL never loaded
 - **GIVEN** the partial fixture server, where OVAL was never ingested
 - **WHEN** the caller lists sources
-- **THEN** the OVAL release `ingest-config.yaml` enables is listed with `status` `never-loaded`
+- **THEN** the OVAL release `vulnfeed-config.yaml` enables is listed with `status` `never-loaded`
 
 #### Scenario: OVAL query before load is empty
 - **GIVEN** the partial fixture server

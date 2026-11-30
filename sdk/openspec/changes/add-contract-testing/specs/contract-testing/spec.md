@@ -51,12 +51,13 @@ A contract test SHALL fail when the mock server reports that the SDK's request b
 - **THEN** the mock server rejects the request and the test fails
 
 ### Requirement: Errors surface as typed problems
-When the mock server returns a documented `404` response, each SDK SHALL surface it as a typed `ErrorModel` with its `status` and `title` fields readable.
+When the mock server returns a documented `404` response, each SDK SHALL surface it as a typed `ErrorModel` and report the HTTP status `404` to the caller.
 
 #### Scenario: Documented not found response
 - **GIVEN** the test asks the mock server for the documented `404` response of `getCve`
 - **WHEN** the SDK calls its method for `getCve`
-- **THEN** the SDK raises or returns an `ErrorModel` whose `status` is `404` and whose `title` is readable by the caller
+- **THEN** the SDK raises or returns a typed `ErrorModel` whose `title` is readable by the caller
+- **AND** the SDK reports the HTTP status `404`, whatever the mock body's `status` field holds
 
 ### Requirement: Added response fields are tolerated
 Each SDK SHALL decode a response that carries fields the pinned spec does not declare, without error, keeping every declared field's value.

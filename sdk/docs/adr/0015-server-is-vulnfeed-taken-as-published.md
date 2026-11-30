@@ -26,7 +26,7 @@ Option A (owner, 2026-11-30). The separate-repo decision of ADR-0001 stands; the
 
 - The server is `d-bryan/vulnfeed`. The SDK repo is `d-bryan/vulnfeed-sdk`.
 - `make pin TAG=<tag>` requires the GitHub release `<tag>` to exist and reads `api/openapi.yaml` (OpenAPI 3.1, the contract) and `api/openapi-3.0.yaml` (OpenAPI 3.0.3, the generation input, ADR-0016) from the commit the tag points to.
-- `spec/spec.lock` records the tag, its commit, the SHA-256 of both spec files, `info.version`, the digests of `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` for the tag, and the SHA-256 of the server's roles script `deploy/initdb/10-roles.sh`. It records no fixture asset; integration data is built by this repo (ADR-0017).
+- `spec/spec.lock` records the tag, its commit, the SHA-256 of both spec files, `info.version`, the digests of `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` for the tag, and the SHA-256 of the server's database role files `deploy/initdb/10-roles.sh` and `deploy/sql/roles.sql`, which `make pin` copies to `spec/upstream/roles/`. It records no fixture asset; integration data is built by this repo (ADR-0017).
 - A pin whose `info.version` differs from the tag without its `v` is refused.
 - Carried over from the old decision log: D7 (generate from the server's 3.0 file, ADR-0016), D8 (an SDK maps an undeclared problem+json status to the error model where its generator can) and D12 (the version check above). The other items concerned renaming parts of the old server, or headers and enums `vulnfeed` does not have, and are retired.
 

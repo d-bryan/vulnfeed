@@ -61,7 +61,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `render-config` | `sdk-generation`, `sdk-customization` |
 | `scenarios-check` | `scenario-coverage`, `integration-testing` |
 | `fixtures` | `integration-testing` (builds the local snapshot, SPEC-003 section 4.4a) |
-| `snapshot-check` | `integration-testing` (compares the local snapshot with `test/fixtures/sources.json`) |
+| `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
 | `compat` | `compatibility-table` |
 | `changelog-tooling` | `changelog` |
 | `bump-check` | `release-versioning` |

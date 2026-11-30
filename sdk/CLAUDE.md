@@ -46,7 +46,7 @@ Rules:
 
 ## Hard rules
 
-- **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec (as a prerequisite in `DEPENDENCIES.md`), the conversion, `config/`, or `templates/`.
+- **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec (as recommended server work in `DEPENDENCIES.md`), `config/`, or `templates/`.
 - **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`, or `make pin TAG=<server tag> SERVER_REPO=<path>` for a local development pin.
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. No `latest` tags, no unpinned GitHub Actions.
@@ -93,7 +93,7 @@ One pull request per OpenSpec change, branching from `master`. A milestone is do
 | **M1 Skeleton** | `add-ci-foundation`, `add-spec-pinning`, `add-spec-intake` | CI workflow, `make check`, `tools/versions.env`, `sdktool`, `LICENSE`, `VERSION`, README skeleton; `make pin`, subset rules; `make spec` with its parity and residual checks. |
 | **M2 Generate and build** | `add-sdk-generation` | Five SDK configs, ignore files, `make generate`, `make build`. |
 | **M3 Contract tests** | `add-contract-testing` | Mock server, contract tests, added-field tests (`vulnfeed` TEST-020), `make scenarios-check`. |
-| **M3b Integration** | `add-integration-testing` | `make fixtures` snapshot, local fixture stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml` and `sources.json`, the five examples. Local only. |
+| **M3b Integration** | `add-integration-testing` | `make fixtures` snapshot, local fixture stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml` with the snapshot it describes, the five examples. Local only. |
 | **M4 Customization** | `add-sdk-customization` | Operation filter (`health` and `ready` out), user agent, spec version file. |
 | **M5 Docs** | `add-api-docs` | HTML and AsciiDoc references with the handwritten sections. |
 | **M6 Release tooling** | `add-release-tooling` | Bump check, changelog, release prep, compatibility table. A release commit for `0.1.0` is ready for the owner to tag. |
@@ -105,5 +105,5 @@ One pull request per OpenSpec change, branching from `master`. A milestone is do
 - Markdown, PlantUML and Confluence doc generators.
 - Languages beyond the five targets (C# and PowerShell are noted in ADR-0006 for later).
 - Custom generators built with `meta`, schema mappings, import mappings.
-- Changes to server code. Anything the server must change goes into `DEPENDENCIES.md` as a prerequisite.
+- Changes to server code. Anything the server should change goes into `DEPENDENCIES.md` as recommended server work; the API is taken as published (ADR-0015).
 - A docs hosting workflow, until the owner decides (`DEPENDENCIES.md`).

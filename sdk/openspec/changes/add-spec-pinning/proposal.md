@@ -8,7 +8,7 @@ During local development a server contract may exist only as a tag in a checkout
 
 ## What Changes
 
-- Add `make pin TAG=<server tag>`: check that the GitHub release exists, read `api/openapi.yaml` and `api/openapi-3.0.yaml` from the tagged commit, check the 3.1 file against the subset rules and its `info.version` against the tag, record the tag, commit, file hashes, roles script hash and both image digests in `spec/spec.lock`, report breaking changes and API changelog entries, then run the spec pipeline. ADR-0015 (Proposed) supersedes ADR-0001 for the new server.
+- Add `make pin TAG=<server tag>`: check that the GitHub release exists, read `api/openapi.yaml` and `api/openapi-3.0.yaml` from the tagged commit, check the 3.1 file against the subset rules and its `info.version` against the tag, copy the server's two database role files to `spec/upstream/roles/`, record the tag, commit, file hashes and both image digests in `spec/spec.lock`, report breaking changes and API changelog entries, then run the spec pipeline. ADR-0015 (Proposed) supersedes ADR-0001 for the new server.
 - Add the local pin mode, `make pin TAG=<server tag> SERVER_REPO=<path>`: read the same files at that tag from a local server checkout, record source `local` and the commit SHA, and record the locally built serve and ingest images when they exist. `make check` refuses a local lock when `CI` is `true`. ADR-0014 (Proposed) amends ADR-0015.
 - Add the subset rules for the server spec (`spec/rules/`), with one fixture spec per rule, worded so that `vulnfeed` v0.1.0 passes.
 

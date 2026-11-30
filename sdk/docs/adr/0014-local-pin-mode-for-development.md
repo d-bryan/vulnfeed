@@ -7,7 +7,7 @@
 
 ## Context
 
-ADR-0015 pins the SDK repo to one GitHub release of `d-bryan/vulnfeed`: its two spec files read at the tagged commit, its roles script, and the digests of its `ghcr.io` serve and ingest images (SPEC-001 section 4.1).
+ADR-0015 pins the SDK repo to one GitHub release of `d-bryan/vulnfeed`: its two spec files and two role files read at the tagged commit, and the digests of its `ghcr.io` serve and ingest images (SPEC-001 section 4.1).
 
 During development both repositories live on one machine. The server's next contract may exist only as a local tag, and its `make image` builds `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`. Waiting for a release to try that contract blocks work for no technical reason. A release pin still matters for CI, for anyone else who clones the repo, and for releases, because a published release and a registry digest cannot change while a local tag can be moved and a local image has no registry digest.
 
@@ -23,7 +23,7 @@ During development both repositories live on one machine. The server's next cont
 
 Option C.
 
-- `make pin TAG=<tag> SERVER_REPO=<path>` reads `api/openapi.yaml`, `api/openapi-3.0.yaml` and `deploy/initdb/10-roles.sh` at `<tag>` from the git repository at `<path>`, ignoring uncommitted edits, and runs the same subset rules, version check and spec pipeline as a release pin.
+- `make pin TAG=<tag> SERVER_REPO=<path>` reads `api/openapi.yaml`, `api/openapi-3.0.yaml`, `deploy/initdb/10-roles.sh` and `deploy/sql/roles.sql` at `<tag>` from the git repository at `<path>`, ignoring uncommitted edits, and runs the same subset rules, version check and spec pipeline as a release pin.
 - `spec/spec.lock` records `source: local` and the full commit SHA of the tag. Release pins record `source: release`. The local path is not recorded, because it differs per machine.
 - If the container engine holds `SERVER_IMAGE` (default `localhost/vulnfeed:local`) or `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`), the lock records each one's name and local image ID. An image that is missing has no entry.
 - A local pin builds its integration snapshot (ADR-0017) with the local ingest image, so `make fixtures` and `make test-integration` work from a local pin when that image is present.

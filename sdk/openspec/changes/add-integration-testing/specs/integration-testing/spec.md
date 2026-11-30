@@ -7,17 +7,31 @@ Defines how the local integration snapshot is built from the pinned `vulnfeed` i
 ## ADDED Requirements
 
 ### Requirement: Snapshot has a full and a partial database
-`make fixtures` SHALL build `test/fixtures/fixtures-partial.dump` after ingesting `cve`, `cpe` and `msrc` with the ingest image recorded in `spec/spec.lock` and `test/fixtures/ingest-config.yaml`, and then `test/fixtures/fixtures.dump` after also ingesting `oval`.
+`make fixtures` SHALL build `test/fixtures/fixtures-partial.dump` after ingesting `cve`, `cpe` and `msrc` with the ingest image recorded in `spec/spec.lock` and `test/fixtures/vulnfeed-config.yaml`, and then `test/fixtures/fixtures.dump` after also ingesting `oval`.
 
 #### Scenario: First build
 - **GIVEN** no dump exists under `test/fixtures/`
 - **WHEN** `make fixtures` is run
-- **THEN** both dumps exist and `test/fixtures/sources.json` holds the full snapshot's source list
+- **THEN** both dumps exist
+- **AND** the git-ignored `test/fixtures/snapshot.json` holds the SHA-256 of both dumps and the full snapshot's source list
 
-#### Scenario: Roles script changed since the pin
-- **GIVEN** the server's roles script at the pinned commit does not match its hash in `spec/spec.lock`
+#### Scenario: Edited role file stops the build
+- **GIVEN** `spec/upstream/roles/roles.sql` no longer matches its hash in `spec/spec.lock`
 - **WHEN** `make fixtures` is run
 - **THEN** it exits non-zero before starting any ingest and prints both hashes
+
+#### Scenario: Local pin without an ingest image
+- **GIVEN** `spec/spec.lock` records source `local` and has no ingest image entry
+- **WHEN** `make fixtures` is run
+- **THEN** it exits non-zero before starting any container and names the missing ingest image
+
+### Requirement: Failed ingest keeps no snapshot
+If any source, feed or release that `test/fixtures/vulnfeed-config.yaml` enables is not `ok` after the ingest runs, `make fixtures` SHALL exit non-zero, print those items with their status, and keep no dump.
+
+#### Scenario: Upstream download failed
+- **GIVEN** the OVAL release's download fails, so `listSources` reports it `unavailable`
+- **WHEN** `make fixtures` finishes its ingest runs
+- **THEN** it exits non-zero, prints the OVAL release with status `unavailable`, and no dump exists under `test/fixtures/`
 
 ### Requirement: Snapshot is built once
 When either dump already exists, `make fixtures` SHALL leave both dumps unchanged and exit non-zero unless `REBUILD=1` is given.
@@ -30,14 +44,23 @@ When either dump already exists, `make fixtures` SHALL leave both dumps unchange
 #### Scenario: Deliberate rebuild
 - **GIVEN** both dumps exist
 - **WHEN** `make fixtures REBUILD=1` is run
-- **THEN** both dumps and `test/fixtures/sources.json` are written again
+- **THEN** both dumps and `test/fixtures/snapshot.json` are written again
+- **AND** `test/fixtures/expected.yaml` is unchanged
 
 ### Requirement: Fixture databases
 The integration stack SHALL restore `test/fixtures/fixtures.dump` into the database `vulnfeed` and `test/fixtures/fixtures-partial.dump` into the database `vulnfeed_partial`.
 
 #### Scenario: Partial database
 - **WHEN** the integration stack starts
-- **THEN** the API instance on `vulnfeed_partial` reports its OVAL release as `never-loaded` and its CVE, CPE and MSRC sources as `ok`
+- **THEN** the API instance on `vulnfeed_partial` reports its OVAL release as `never-loaded` and every CVE, CPE and MSRC item that `test/fixtures/vulnfeed-config.yaml` enables as `ok`
+
+### Requirement: Ingest and serve share one settings file
+The snapshot build's ingest runs and both API instances of the integration stack SHALL read the same settings file, `test/fixtures/vulnfeed-config.yaml`.
+
+#### Scenario: Disabled OVAL family
+- **GIVEN** `test/fixtures/vulnfeed-config.yaml` sets the OVAL family `ubuntu` to `[]`
+- **WHEN** the integration stack starts
+- **THEN** neither API instance lists an `ubuntu` release in `listSources`
 
 ### Requirement: Pinned server image
 The integration stack SHALL run the serve image recorded in `spec/spec.lock` for both API instances.
@@ -48,15 +71,20 @@ The integration stack SHALL run the serve image recorded in `spec/spec.lock` for
 - **THEN** both API instances run the image with that digest
 
 ### Requirement: Snapshot mismatch stops the suite
-If the upstream versions in the local snapshot's source list differ from `test/fixtures/sources.json`, `make test-integration` SHALL exit non-zero before any test runs, naming each differing source.
+If the SHA-256 of the local dumps differs from the `snapshot:` hashes in `test/fixtures/expected.yaml`, or no dump exists, `make test-integration` SHALL exit non-zero before starting the stack.
 
-#### Scenario: Snapshot rebuilt on another day
-- **GIVEN** the local snapshot's `cve` source reports an upstream version that differs from `test/fixtures/sources.json`
+#### Scenario: Snapshot rebuilt since expected values were written
+- **GIVEN** `test/fixtures/fixtures.dump` was rebuilt, so its SHA-256 differs from the one under `snapshot:` in `expected.yaml`
 - **WHEN** `make test-integration` is run
-- **THEN** it exits non-zero before any test, names `cve`, and prints that `expected.yaml` and `sources.json` must be refreshed together from the local snapshot
+- **THEN** it exits non-zero before any test, prints both hashes, and prints that `expected.yaml` must be refreshed, values and `snapshot:` together, from the local snapshot
+
+#### Scenario: No snapshot yet
+- **GIVEN** no dump exists under `test/fixtures/`
+- **WHEN** `make test-integration` is run
+- **THEN** it exits non-zero before any test and prints that `make fixtures` builds the snapshot
 
 #### Scenario: Matching snapshot
-- **GIVEN** the local snapshot's source list matches `test/fixtures/sources.json`
+- **GIVEN** the SHA-256 of both local dumps match the `snapshot:` hashes in `expected.yaml`
 - **WHEN** `make test-integration` is run
 - **THEN** the snapshot check passes and the stack starts
 

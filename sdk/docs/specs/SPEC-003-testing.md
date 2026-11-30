@@ -77,11 +77,11 @@ Integration tests run on a developer machine only (ADR-0017). CI has no integrat
 
 | Service | Image | Notes |
 |---|---|---|
-| `postgres` | `postgres:18-alpine` (digest in `tools/versions.env`) | Init scripts in `test/postgres/init/` create the server's roles (the script pinned in `spec/spec.lock`) and restore `test/fixtures/fixtures.dump` into `vulnfeed` and `test/fixtures/fixtures-partial.dump` into `vulnfeed_partial`. |
+| `postgres` | `postgres:18-alpine` (digest in `tools/versions.env`) | Init scripts in `test/postgres/init/` create the databases `vulnfeed` and `vulnfeed_partial`, run the pinned `spec/upstream/roles/roles.sql` once per database (it grants on the database named by the `psql` variable `DBNAME`) with `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` set to throwaway values, then restore `test/fixtures/fixtures.dump` into `vulnfeed` and `test/fixtures/fixtures-partial.dump` into `vulnfeed_partial`. |
 | `api` | `images.serve` from `spec/spec.lock` | `vulnfeed serve` with the serve role's connection string for `vulnfeed` and a listen address of `0.0.0.0:8080` inside the container, set through `vulnfeed`'s settings (names read from its `deploy/compose.yaml` and `deploy/.env.example` at the pinned tag). Published at `127.0.0.1:8080`. |
 | `api-partial` | same image | Same, for `vulnfeed_partial`. Published at `127.0.0.1:8081`. |
 
-Both API instances read `test/fixtures/serve-config.yaml`, which sets `stale_after` far beyond any snapshot's age (for example `87600h`), so a snapshot older than the server's default of 168h still reports its sources as `ok`. The API instances are reached as `localhost` or `127.0.0.1`, which the server accepts without an `allowed_hosts` entry.
+Both API instances read `test/fixtures/vulnfeed-config.yaml`, the same settings file the snapshot build gives the ingest image (section 4.4a). This matters because serve builds the `listSources` answer from its own configured sources, feeds and releases, answers empty arrays for CVE feeds its configuration disables, and answers `404` for OVAL releases it does not configure; ingest and serve must agree. The file also sets `stale_after` far beyond any snapshot's age (for example `87600h`), so a snapshot older than the server's default of 168h still reports its sources as `ok`. The API instances are reached as `localhost` or `127.0.0.1`, which the server accepts without an `allowed_hosts` entry.
 
 `ENGINE ?= podman`.
 
@@ -89,26 +89,28 @@ Both API instances read `test/fixtures/serve-config.yaml`, which sets `stale_aft
 
 `make fixtures` builds the two dumps on the developer's machine:
 
-1. Start PostgreSQL 18 and create the server's roles with the roles script, read at the pinned commit and checked against its hash in `spec/spec.lock`.
-2. Run the pinned ingest image (`images.ingest` from the lock) with `test/fixtures/ingest-config.yaml` for `cve`, then `cpe`, then `msrc`.
-3. `pg_dump --format=custom` to `test/fixtures/fixtures-partial.dump`.
-4. Run the ingest image for `oval`.
-5. `pg_dump --format=custom` to `test/fixtures/fixtures.dump`.
-6. Start the pinned serve image on the full database and write its `listSources` answer to `test/fixtures/sources.json`.
+1. Check `spec/upstream/roles/10-roles.sh` and `spec/upstream/roles/roles.sql` against their hashes in `spec/spec.lock`.
+2. Start PostgreSQL 18 and create the server's roles with the pinned `roles.sql`, as in section 4.4.
+3. Run the pinned ingest image (`images.ingest` from the lock) with `test/fixtures/vulnfeed-config.yaml` for `cve`, then `cpe`, then `msrc`.
+4. `pg_dump --format=custom` to `test/fixtures/fixtures-partial.dump`.
+5. Run the ingest image for `oval`.
+6. Start the pinned serve image on the full database with the same settings file and read `listSources`. If any item the file enables is not `ok` (for example `unavailable` after a failed download), stop, print those items and keep no dump.
+7. `pg_dump --format=custom` to `test/fixtures/fixtures.dump`.
+8. Write `test/fixtures/snapshot.json`: the SHA-256 of both dumps and the `listSources` answer.
 
 Rules:
 
-- The dumps are git-ignored. `make fixtures` refuses to replace existing dumps unless `REBUILD=1` is given.
-- `test/fixtures/ingest-config.yaml` is handwritten and committed. MSRC is pinned to a commit SHA through `sources.msrc.ref`; exactly one OVAL family with one release is enabled; the CVE and CPE feeds are the smallest set that still gives a CVE with records in at least two feeds, a CPE matched by at least three CVEs, and a KB with supersedence. The exact feeds are chosen in `add-integration-testing`'s design after M0 measures time and size. CVE, CPE and OVAL data come from rolling upstream sources, so every rebuild can differ.
-- From a local pin (ADR-0014), `make fixtures` uses the local ingest and serve images recorded in the lock.
+- The dumps and `test/fixtures/snapshot.json` are git-ignored: they describe the local snapshot only. `make fixtures` refuses to replace existing dumps unless `REBUILD=1` is given.
+- `test/fixtures/vulnfeed-config.yaml` is handwritten and committed, and is the one settings file for both the ingest runs and the stack's API instances. MSRC is pinned to a commit SHA through `sources.msrc.ref`; exactly one OVAL family with one release is enabled, and every other OVAL family is set to `[]` (`vulnfeed` enables nine families by default, and only the file can turn one off); the CVE and CPE feeds are the smallest set that still gives a CVE with records in at least two feeds, a CPE matched by at least three CVEs, and a KB with supersedence. The exact feeds are chosen in `add-integration-testing`'s design after M0 measures time and size. CVE, CPE and OVAL data come from rolling upstream sources, so every rebuild can differ.
+- From a local pin (ADR-0014), `make fixtures` uses the local ingest and serve images recorded in the lock, and exits non-zero, naming the image, when the lock has no entry for one of them. The role files come from `spec/upstream/roles/`, so `SERVER_REPO` is not needed again.
 
 ### 4.5 Scenario source and expected values
 
 The scenario list is the capability `sdk-scenarios` itself: `openspec/specs/sdk-scenarios/spec.md`, or the delta in an active change before archive. There is no separate scenario file. `sdktool scenarios-check` reads the `#### Scenario:` titles from there and matches them to test markers. Which API instance a scenario uses (`api` or `api-partial`) follows from its GIVEN step and is set in the test.
 
-`test/fixtures/expected.yaml` holds the known CVE (with the feeds that have records for it), the known CPE and its CVE IDs, the CPE title query, the known OVAL package with its definition IDs, the known KB with its superseding KBs, the current KB without supersedence, and the known MSRC CVE with a product and KB. Values are exact and describe one snapshot: the one `test/fixtures/sources.json` was written from. Both files are committed together.
+`test/fixtures/expected.yaml` holds the known CVE (with the feeds that have records for it), the known CPE and its CVE IDs, the CPE title query, the known OVAL package with its definition IDs, the known KB with its superseding KBs, the current KB without supersedence, and the known MSRC CVE with a product and KB. Values are exact and describe one snapshot. `expected.yaml` records which one under `snapshot:`, as the SHA-256 of `fixtures.dump` and of `fixtures-partial.dump` it was written from. Every build of the snapshot gives new dumps, even from the same pinned images, because CVE, CPE and OVAL data roll upstream; the dump hashes are therefore the snapshot's identity. (The `upstreamVersion` that `listSources` reports cannot serve: for CVE, CPE and OVAL it is the version of the library linked into the image, which only a new pin changes.)
 
-Before any test, `make test-integration` runs `sdktool snapshot-check`: it compares the upstream versions in the local snapshot's `listSources` answer with `test/fixtures/sources.json` and stops, naming the differing sources, if they differ. The fix is to refresh `expected.yaml` and `sources.json` from the local snapshot in one commit, or to use the snapshot they were written from.
+Before any test, `make test-integration` runs `sdktool snapshot-check`. It exits non-zero, before starting the stack, when no dump exists (telling the caller to run `make fixtures`), or when the local dumps' SHA-256 differ from `snapshot:` in `expected.yaml`. In the second case it prints both hashes and says to refresh `expected.yaml`, values and `snapshot:` together, from the local snapshot in one commit. `make fixtures` never writes `expected.yaml`; a person refreshes it deliberately, reading values from the local snapshot.
 
 The scenario check flags CVE and KB literals in `tests/` that match values in `expected.yaml`.
 

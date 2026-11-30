@@ -6,8 +6,8 @@ Contract tests use a mock, so they cannot show real server behaviour: paging thr
 
 ## What Changes
 
-- Add `make fixtures`: build the local snapshot (two PostgreSQL dumps and `test/fixtures/sources.json`) from `test/fixtures/ingest-config.yaml` with the pinned images; refuse to replace an existing snapshot without `REBUILD=1`.
-- Add `make test-integration`: check that the local snapshot matches `test/fixtures/sources.json`, start a local stack with the pinned serve image over a full and a partial database, and run the suite.
+- Add `make fixtures`: build the local snapshot (two PostgreSQL dumps and the git-ignored `test/fixtures/snapshot.json`) from `test/fixtures/vulnfeed-config.yaml` with the pinned images and the pinned role files; keep no dump when an enabled item failed to load; refuse to replace an existing snapshot without `REBUILD=1`.
+- Add `make test-integration`: check that the local dumps' SHA-256 match the `snapshot:` hashes in `test/fixtures/expected.yaml`, start a local stack with the pinned serve image and the same settings file over a full and a partial database, and run the suite.
 - Add the client scenarios every SDK must pass, with exact expected values in `test/fixtures/expected.yaml`.
 - Add one `kb-superseded` example per SDK, run as part of the suite.
 
@@ -26,4 +26,4 @@ None.
 
 ## Impact
 
-New: `test/compose.yaml`, `test/postgres/init/`, `test/fixtures/ingest-config.yaml`, `test/fixtures/serve-config.yaml`, `test/fixtures/sources.json`, `test/fixtures/expected.yaml`, `sdktool fixtures`, `sdktool snapshot-check`, `make fixtures`, integration tests in `tests/<target>/`, `examples/<target>/kb-superseded/`, `tests/README.md`. The dumps under `test/fixtures/` are git-ignored. Building the snapshot needs network access to the upstream feeds and a machine that can run `vulnfeed`'s ingest. Design references: SPEC-003 sections 4.2 and 4.4 to 4.8; ADR-0008, ADR-0014, ADR-0017.
+New: `test/compose.yaml`, `test/postgres/init/`, `test/fixtures/vulnfeed-config.yaml`, `test/fixtures/expected.yaml`, `sdktool fixtures`, `sdktool snapshot-check`, `make fixtures`, integration tests in `tests/<target>/`, `examples/<target>/kb-superseded/`, `tests/README.md`. The dumps under `test/fixtures/` are git-ignored. Building the snapshot needs network access to the upstream feeds and a machine that can run `vulnfeed`'s ingest. Design references: SPEC-003 sections 4.2 and 4.4 to 4.8; ADR-0008, ADR-0014, ADR-0017.

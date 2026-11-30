@@ -37,8 +37,12 @@ openapi30:
   path: spec/upstream/openapi-3.0.yaml
   sha256: "<64 hex>"
 roles:
-  path: deploy/initdb/10-roles.sh
-  sha256: "<64 hex>"
+  script:
+    path: spec/upstream/roles/10-roles.sh
+    sha256: "<64 hex>"
+  sql:
+    path: spec/upstream/roles/roles.sql
+    sha256: "<64 hex>"
 images:
   serve:
     name: ghcr.io/d-bryan/vulnfeed
@@ -49,7 +53,8 @@ images:
 pinned_at: "2026-11-30"
 ```
 
-- `openapi` and `openapi30` are the server's `api/openapi.yaml` and `api/openapi-3.0.yaml` at the tagged commit, stored byte for byte under `spec/upstream/`. `roles` is the server's database roles script at the same commit; the integration snapshot uses it (ADR-0017, SPEC-003 section 4.4a). Only its hash is recorded here; `make fixtures` reads it again at the pinned commit and checks the hash.
+- `openapi` and `openapi30` are the server's `api/openapi.yaml` and `api/openapi-3.0.yaml` at the tagged commit, stored byte for byte under `spec/upstream/`.
+- `roles` holds the server's database role setup at the same commit, stored byte for byte under `spec/upstream/roles/`: `deploy/initdb/10-roles.sh`, a wrapper that needs `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` and runs `roles.sql` with `psql`, and `deploy/sql/roles.sql`, the role definitions, which grant on the database named by the `psql` variable `DBNAME`. The integration snapshot and stack use both (ADR-0017, SPEC-003 sections 4.4 and 4.4a), so neither needs the server repo after the pin, and a local pin needs no second read of `SERVER_REPO`.
 - `make pin` refuses a spec whose `info.version` differs from the tag without its `v`.
 - There is no fixture entry. Integration data is built by this repo (ADR-0017).
 - Tool versions and the PostgreSQL image digest are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1).
@@ -79,8 +84,12 @@ openapi30:
   path: spec/upstream/openapi-3.0.yaml
   sha256: "<64 hex>"
 roles:
-  path: deploy/initdb/10-roles.sh
-  sha256: "<64 hex>"
+  script:
+    path: spec/upstream/roles/10-roles.sh
+    sha256: "<64 hex>"
+  sql:
+    path: spec/upstream/roles/roles.sql
+    sha256: "<64 hex>"
 images:
   serve:
     name: localhost/vulnfeed:local
@@ -93,7 +102,7 @@ pinned_at: "2026-11-30"
 
 - Each image holds a local image ID (`id`), not a registry `digest`. An image is left out when the container engine has no image named by `SERVER_IMAGE` (default `localhost/vulnfeed:local`) or `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`), the tags the server's `make image` builds.
 - The local path is not recorded.
-- Implementation notes: `git -C <path> rev-parse <tag>^{commit}` for the commit, `git -C <path> show <tag>:<file>` for each file, `$(ENGINE) image inspect --format '{{.Id}}' <image>` for each image ID.
+- Implementation notes: `git -C <path> rev-parse <tag>^{commit}` for the commit, `git -C <path> show <tag>:<file>` for each of the four files, `$(ENGINE) image inspect --format '{{.Id}}' <image>` for each image ID.
 - `make check` with `CI=true` and `make release-prep` refuse a lock with `source: local`.
 
 ### 4.2 Subset ruleset
@@ -110,6 +119,8 @@ Spectral, extending `spectral:oas`, run on `spec/upstream/openapi.yaml`, with on
 | Problem responses for errors | Typed errors in every SDK. Every 4xx, 5xx and `default` response uses `application/problem+json` with `#/components/schemas/ErrorModel`. |
 | Nullable values use type lists | A `oneOf` or `anyOf` with a `null` member breaks `typescript-fetch`. Use type lists instead. |
 | Supported keywords only | Disallowed keywords: `$defs`, `if`, `then`, `else`, `prefixItems`, `unevaluatedProperties`, `dependentSchemas`, `dependentRequired`, `contentEncoding`, `contentMediaType`, `webhooks`, `components/pathItems`, and `$ref` siblings other than `description` and `summary`. |
+
+`make pin` rejects a spec only on findings of severity `error`, which every custom rule above uses. Four `spectral:oas` rules that `vulnfeed` v0.1.0 does not meet, and that no SDK depends on, are turned off in `spec/rules/.spectral.yaml`: `openapi-tags` and `operation-tag-defined` (there is no top-level `tags` list; the one-tag rule above covers what the SDKs need), `info-description` and `info-contact`. Remaining `spectral:oas` warnings are printed and do not reject the pin.
 
 The server repo should run the same ruleset in its own CI (`DEPENDENCIES.md`, recommended).
 
