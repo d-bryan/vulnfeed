@@ -7,7 +7,7 @@ Without publishing, a reader still needs to know which SDK version matches which
 ## What Changes
 
 - Add `make bump-check`, enforcing the version rules against the latest tag.
-- Add `make changelog` for tooling changes, and `make release-prep VERSION=x.y.z` to prepare a release commit. Release preparation refuses a local pin (ADR-0014), so every release is built from a GitHub release of the server.
+- Add `make changelog` for tooling changes, and `make release-prep VERSION=x.y.z` to prepare a release commit. Release preparation refuses a local pin (ADR-0014), so every release is built from a GitHub release of `d-bryan/vulnfeed`, and prints a reminder to run the local integration suite, which CI does not run (ADR-0017).
 - Add `make compat`, generating the README compatibility table.
 - Add the CI `release-files` job and the related drift checks to `make check`.
 
