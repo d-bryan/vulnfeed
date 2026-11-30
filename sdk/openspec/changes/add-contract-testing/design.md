@@ -64,14 +64,14 @@ The markers and frameworks are SPEC-003 section 4.2's. The mock's URL comes from
 
 ### D4. What one contract test does
 
-One test per operation, its name containing the `operationId`, with `op: <operationId>` in the comment directly above it. It calls the SDK method once with valid inputs taken from the spec's examples (`CVE-2024-3094`, `KB5034441` and the like) and asserts that the call succeeds and returns the documented type, for example a page whose `items` is a list. A failure therefore names the operation, whether the SDK could not parse the body ("Responses parse into documented types") or Prism answered `422` to a request that breaks the spec ("Requests conform to the contract"). No SDK follows `nextCursor` on its own, so a paged operation is one call; the test never reads the cursor back.
+One test per operation, its name containing the `operationId`, with `op: <operationId>` in the comment directly above it. It calls the SDK method once with valid inputs taken from the spec's examples (`CVE-2024-3094`, `KB5034441` and the like) and asserts that the call succeeds and returns the documented type: `isinstance` in Python, the generated `instanceOfX` guard in typescript-fetch, the typed result in Go and Java, and, because Angular models are interfaces with no runtime decoder, the documented type's first required property in Angular. A failure therefore names the operation, whether the SDK could not parse the body ("Responses parse into documented types") or Prism answered `422` to a request that breaks the spec ("Requests conform to the contract"). No SDK follows `nextCursor` on its own, so a paged operation is one call; the test never reads the cursor back.
 
 The documented `404` test (marker `op: getCve`) asks Prism for that response with the header `Prefer: code=404`, set the way each SDK allows:
 
 | Target | Header set through | Status and `ErrorModel` read through |
 |---|---|---|
 | `typescript-fetch` | the call's `initOverrides` `{ headers: { Prefer: 'code=404' } }` | `toProblem(e)` |
-| `typescript-angular` | an `HttpInterceptorFn` in `provideHttpClient(withFetch(), withInterceptors([preferNotFound]))` | `toProblem(e)` |
+| `typescript-angular` | an `HttpContextToken` in the call's `options.context`, turned into the header by an `HttpInterceptorFn` in `provideHttpClient(withFetch(), withInterceptors([preferInterceptor]))`; `options.httpHeaderAccept` for the 404 | `toProblem(e)` |
 | `go` | `cfg.AddDefaultHeader("Prefer", "code=404")` | `AsProblem(err, resp)` |
 | `java` | the call's `headers` map, `Map.of("Prefer", "code=404")` (every generated method has that overload) | `Problems.status(e)`, `Problems.errorModel(e)` |
 | `python` | `_headers={"Prefer": "code=404"}` on the call | `to_problem(e)` |

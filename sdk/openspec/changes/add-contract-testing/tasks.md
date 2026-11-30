@@ -21,8 +21,8 @@
 - [x] 4.2 Write `tests/go/contract/contract_test.go`: one test per operation with its `op:` marker (design D4), the documented `404` test (scenario "Documented not found response"), and the two added-field tests (scenarios "Added page-level field is ignored", "Added item-level field is ignored"); fix any SDK failure through config in ADR-0007 order; verify with `make test-contract LANG=go`
 - [x] 4.3 Same for Python in `tests/python/contract/test_contract.py`; verify with `make test-contract LANG=python`
 - [x] 4.4 Same for Java in `tests/java/src/test/java/io/github/dbryan/vulnfeed/tests/contract/ContractTest.java`; verify with `make test-contract LANG=java`
-- [ ] 4.5 Same for typescript-fetch in `tests/typescript-fetch/contract/contract.test.ts`; verify with `make test-contract LANG=typescript-fetch`
-- [ ] 4.6 Same for typescript-angular in `tests/typescript-angular/contract/contract.test.ts`; verify with `make test-contract LANG=typescript-angular`
+- [x] 4.5 Same for typescript-fetch in `tests/typescript-fetch/contract/contract.test.ts`; verify with `make test-contract LANG=typescript-fetch`
+- [x] 4.6 Same for typescript-angular in `tests/typescript-angular/contract/contract.test.ts`; verify with `make test-contract LANG=typescript-angular`
 - [ ] 4.7 In a scratch copy, check the failure paths: a `searchCpes` request without `title` is answered `422` by the mock and each SDK raises on it (scenario "Required parameter not sent"); a contract test made to fail exits `make test-contract` non-zero, names the operation and leaves no process on port 4010 (scenarios "Failing run", "Unparseable response"); the `listCveIds` test makes one request (scenario "Paged operation is called once", from the mock log); record any difference between targets in `tests/README.md`; verify with `make test-contract`
 
 ## 5. Scenario check, CI and documentation
