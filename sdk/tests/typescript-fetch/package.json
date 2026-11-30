@@ -1,0 +1,14 @@
+{
+  "name": "vulnfeed-sdk-tests-typescript-fetch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@d-bryan/vulnfeed-sdk-fetch": "file:../../sdks/typescript-fetch"
+  },
+  "devDependencies": {
+    "vitest": "3.2.7"
+  }
+}

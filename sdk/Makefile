@@ -29,13 +29,15 @@ CHECK_LANG = @if [ -n "$(filter-out $(SDK_TARGETS),$(SELECTED))" ]; then \
 	echo "unknown target \"$(SELECTED)\"; valid targets: $(SDK_TARGETS)" >&2; exit 2; fi
 
 GENERATOR := $(OPENAPI_GENERATOR_IMAGE)@$(OPENAPI_GENERATOR_DIGEST)
+# Locally, toolchains come from mise.toml; in CI the setup actions put them on PATH.
+MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 # Docker writes as root unless told otherwise; rootless Podman maps to the caller.
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := openspec-check sdktool-check spec-check
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source generate generate-check
+.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS))
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -93,6 +95,52 @@ generate: $(SDKTOOL)
 			|| { tail -20 build/generate-$$t.log; echo "generate: $$t failed" >&2; exit 1; }; \
 		echo "generate: $$t"; \
 	done
+
+## build: the build gate of each SDK (SPEC-003 section 4.1; LANG=<target> for one)
+build:
+	$(CHECK_LANG)
+	@set -e; for t in $(SELECTED); do \
+		$(MAKE) --no-print-directory build-$$t || { echo "build: $$t failed" >&2; exit 1; }; \
+		echo "build: $$t"; \
+	done
+
+build-typescript-fetch:
+	cd sdks/typescript-fetch && $(MISE) npm install --no-package-lock --no-audit --no-fund --silent && $(MISE) npx tsc --noEmit && $(MISE) npm run build --silent
+
+build-typescript-angular:
+	cd sdks/typescript-angular && $(MISE) npm install --no-package-lock --no-audit --no-fund --silent && $(MISE) npm run build --silent
+
+build-go:
+	cd sdks/go && $(MISE) go vet ./... && $(MISE) go build ./...
+
+build-java:
+	cd sdks/java && $(MISE) mvn -B -q install -DskipTests
+
+build-python:
+	$(MISE) python -m venv build/venv-python
+	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./sdks/python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION)
+	build/venv-python/bin/mypy sdks/python/vulnfeed_sdk
+	build/venv-python/bin/python -c "import vulnfeed_sdk"
+
+## test-unit: the typed error helper tests in tests/<target>/ (LANG=<target> for one; after build)
+test-unit:
+	$(CHECK_LANG)
+	@set -e; for t in $(SELECTED); do \
+		$(MAKE) --no-print-directory test-unit-$$t || { echo "test-unit: $$t failed" >&2; exit 1; }; \
+		echo "test-unit: $$t"; \
+	done
+
+test-unit-typescript-fetch test-unit-typescript-angular: test-unit-%:
+	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run
+
+test-unit-go:
+	cd tests/go && $(MISE) go test -count=1 ./...
+
+test-unit-java:
+	cd tests/java && $(MISE) mvn -B -q test
+
+test-unit-python:
+	build/venv-python/bin/pytest -q tests/python
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate

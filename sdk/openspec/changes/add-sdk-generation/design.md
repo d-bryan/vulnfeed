@@ -73,7 +73,7 @@ Each decodes the body as `ErrorModel` only when it parses as a JSON object, and 
 |---|---|
 | `typescript-fetch` | `npm install`, `npx tsc --noEmit`, `npm run build` in `sdks/typescript-fetch` |
 | `typescript-angular` | `npm install`, `npm run build` |
-| `go` | `go mod tidy` check (no change), `go vet ./...`, `go build ./...` |
+| `go` | `go vet ./...`, `go build ./...` (no tidy check: the generated `go.mod` and `go.sum` carry stale entries the generator writes, and tidying would change generated files) |
 | `java` | `mvn -B -q install -DskipTests` (install, so `tests/java` can depend on it) |
 | `python` | a venv in `build/venv-python`, `pip install sdks/python mypy types-python-dateutil`, `mypy sdks/python/vulnfeed_sdk`, `python -c "import vulnfeed_sdk"` |
 
