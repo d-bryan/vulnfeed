@@ -104,6 +104,7 @@ Notes:
 - `excludeOperations` is this repo's key, not a generator option. The tag `meta` holds `health`, `ready` and `listSources`, so a tag filter cannot drop the probes and keep `listSources`. `sdktool render-config` reads every `operationId` from the pinned spec, removes the excluded ones, and writes the rest as the normalizer rule `FILTER: "operationId:<id-1>|<id-2>"`, one `|`-separated entry per kept operation, into `build/config/<target>.args`. An operation added by a later pin is therefore kept, not silently dropped. An `excludeOperations` entry that names no operation in the spec fails `render-config`.
 - Default normalizer rules in 7.x (`SIMPLIFY_ONEOF_ANYOF`, `SIMPLIFY_BOOLEAN_ENUM`, `SIMPLIFY_ONEOF_ANYOF_ENUM`, `REFACTOR_ALLOF_WITH_PROPERTIES_ONLY`) stay on. `DISABLE_ALL` and `REMOVE_X_INTERNAL=true` are never set; the second would cancel the operation filter.
 - `FILTER` syntax for an `operationId` list was confirmed in M0 (section 5).
+- The Go and Java generators also write `api/openapi.yaml`, the input spec before the filter, which still lists the excluded probes; both `.openapi-generator-ignore` files leave it out, as nothing reads it at runtime.
 - `enumNameMappings` is empty: `vulnfeed`'s three enums (`HealthStatus.status`, `ReadyStatus.status`, `SourceStatus.status`) have plain string values, and CVSS versions are plain strings, not enums.
 - `parameterNameMappings` and `inlineSchemaNameMappings` stay empty while the server spec meets the subset rules for named schemas and camel case path parameters. Mappings are not validated by the generator, so each one added needs a build gate or test.
 
@@ -129,7 +130,7 @@ Decisions: `hideGenerationTimestamp: true` makes Java generation deterministic (
 | Target | Template | Destination |
 |---|---|---|
 | `typescript-fetch` | `templates/typescript-fetch/specVersion.mustache` | `src/specVersion.ts` |
-| `typescript-angular` | `templates/typescript-angular/specVersion.mustache` | `specVersion.ts` |
+| `typescript-angular` | `templates/typescript-angular/specVersion.mustache`, `spec-version-ng-package.mustache` | `spec-version/index.ts` and `spec-version/ng-package.json`, the secondary entry point `@d-bryan/vulnfeed-sdk-angular/spec-version` (a root file is not part of the package's public API) |
 | `go` | `templates/go/spec_version.mustache` | `spec_version.go` |
 | `java` | `templates/java/SpecVersion.mustache` | `src/main/java/io/github/dbryan/vulnfeed/SpecVersion.java` |
 | `python` | `templates/python/spec_version.mustache` | `vulnfeed_sdk/spec_version.py` |
@@ -144,7 +145,9 @@ files:
     destinationFilename: spec_version.go
 ```
 
-Template file names must not match a default template name, or they replace it. Destination paths are confirmed when M4 adds the templates.
+Each file declares `SERVER_TAG` (`server.tag` in `spec/spec.lock`), `SPEC_SHA256` (`openapi30.sha256`, the 3.0 file the SDK is generated from), `SDK_VERSION` (`VERSION`) and `GENERATOR_VERSION` (the tag of `OPENAPI_GENERATOR_IMAGE`). `sdktool render-config` passes them to the templates as the `additionalProperties` `vulnfeedServerTag`, `vulnfeedSpecSha256`, `vulnfeedSdkVersion` and `vulnfeedGeneratorVersion`, so a pin, a version bump or a generator update shows in the next generation. typescript-fetch's file is imported as `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`.
+
+Template file names must not match a default template name, or they replace it.
 
 ### 4.6a Typed error helper (user defined template, M2)
 

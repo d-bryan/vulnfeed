@@ -20,6 +20,10 @@ Each example does the same thing: ask whether a Microsoft KB has been superseded
 
 The SDKs are not published to package registries. Use them from a local checkout; each SDK folder's README shows how. `make generate` regenerates them from the pinned spec and `make build` runs each SDK's build gate (`LANG=<target>` for one).
 
+### Contract version
+
+Every SDK exposes `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`: the `d-bryan/vulnfeed` release, the SHA-256 of its OpenAPI 3.0 file, the SDK version and the openapi-generator version it was generated from (Go `vulnfeed.SERVER_TAG`, Java `SpecVersion.SERVER_TAG`, Python `vulnfeed_sdk.spec_version`, fetch `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`, Angular `@d-bryan/vulnfeed-sdk-angular/spec-version`). The SDKs leave out the server's `health` and `ready` probes.
+
 ### Errors
 
 Every SDK has one way to read a failed call as its HTTP status plus the server's `ErrorModel`, for any status, declared or not; a body that is not a problem document gives a status and no model:
