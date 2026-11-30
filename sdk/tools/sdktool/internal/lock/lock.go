@@ -91,13 +91,13 @@ func (l Lock) ImageRef(which string) (string, error) {
 	}
 	switch {
 	case img == nil:
-		return "", fmt.Errorf("%s records no %s image; pin a tag whose %s image exists (make pin)", Path, which, which)
+		return "", fmt.Errorf("records no %s image; pin a tag whose %s image exists (make pin)", which, which)
 	case img.Digest != "":
 		return img.Name + "@" + string(img.Digest), nil
 	case img.ID != "":
 		return string(img.ID), nil
 	default:
-		return "", fmt.Errorf("%s records the %s image %s without a digest or ID", Path, which, img.Name)
+		return "", fmt.Errorf("records the %s image %s without a digest or ID", which, img.Name)
 	}
 }
 

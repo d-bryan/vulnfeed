@@ -119,7 +119,7 @@ func TestImageRefWithoutAnEntryNamesTheImage(t *testing.T) {
 	l.Server.Source = "local"
 	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
 	_, err := l.ImageRef("ingest")
-	if err == nil || !strings.Contains(err.Error(), "ingest image") || !strings.Contains(err.Error(), Path) {
+	if err == nil || !strings.Contains(err.Error(), "no ingest image") {
 		t.Fatalf("ImageRef(ingest) = %v", err)
 	}
 	if _, err := l.ImageRef("other"); err == nil {

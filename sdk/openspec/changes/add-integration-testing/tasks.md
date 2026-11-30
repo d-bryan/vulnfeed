@@ -14,7 +14,7 @@
 ## 3. Snapshot
 
 - [ ] 3.1 Add `make fixtures` (`ENGINE`, `REBUILD`) and run it; verify both dumps and `snapshot.json` exist and every item the settings enable is `ok` (scenario "First build"), that a second `make fixtures` refuses and changes no file, and record the wall time and dump sizes for `tests/README.md`
-- [ ] 3.2 In a scratch copy, check the refusals against the real engine: edited `roles.sql`, a lock without an ingest entry, and (with `REGISTRY_AUTH_FILE` pointing at an empty file and the image renamed away) a missing login; each exits non-zero before any container starts; verify with `make fixtures` in the copy
+- [x] 3.2 In a scratch copy, check the refusals against the real engine: edited `roles.sql`, a lock without an ingest entry, and (with `REGISTRY_AUTH_FILE` pointing at an empty file and the image renamed away) a missing login; each exits non-zero before any container starts; verify with `make fixtures` in the copy
 
 ## 4. Integration stack
 
