@@ -65,7 +65,8 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |
 | `derive` | `spec-intake` (writes `spec/derived/openapi-3.0.yaml`, the last step of `make spec`) |
 | `render-config` | `sdk-generation`, `sdk-customization` |
-| `scenarios-check` | `scenario-coverage`, `integration-testing` |
+| `scenarios-check` | `scenario-coverage`, `integration-testing` (scenarios from the main spec and from active changes that have a `tasks.md`) |
+| `contract-coverage` | `contract-testing` (every operation the SDKs expose has an `op:` marked contract test in each target) |
 | `fixtures` | `integration-testing` (builds the local snapshot, SPEC-003 section 4.4a) |
 | `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
 | `compat` | `compatibility-table` |
@@ -74,7 +75,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps, no write permissions, no `-latest` runner) |
 | `drift` | `ci-pipeline` (regenerated files, tracked or untracked, must match the commit) |
 
-Repository checks that are tests rather than subcommands (no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, contract coverage, docs coverage) live in `tools/sdktool/repocheck/` and run in the CI job for their capability.
+Repository checks that are tests rather than subcommands (no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, the Prism version, docs coverage) live in `tools/sdktool/repocheck/` and run in the CI job for their capability.
 
 ### 4.3 `CHANGELOG.md`
 
@@ -116,8 +117,8 @@ All on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`) with `E
 | `sdktool` | `go vet`, `golangci-lint`, `go test` in `tools/sdktool` | none | `repo-tooling` |
 | `spec` | `make spec`, `git diff --exit-code` | `sdktool` | `spec-pinning`, `spec-intake` |
 | `generate` | `make generate docs`, `git diff --exit-code` | `spec` | `sdk-generation`, `sdk-customization`, `api-docs` |
-| `build` | matrix of five targets, `make build LANG=<target>` | `generate` | `sdk-build-gates` |
-| `contract` | matrix, `make test-contract LANG=<target>` (includes the added-field tests, `vulnfeed` TEST-020) | `build` | `contract-testing` |
+| `build` | matrix of five targets, `make build test-unit LANG=<target>` | `generate` | `sdk-build-gates` |
+| `contract` | matrix, `make build test-contract LANG=<target>` (Prism from `test/prism/`, ADR-0018; includes the added-field tests, `vulnfeed` TEST-020) | `build` | `contract-testing` |
 | `scenarios` | `make scenarios-check` | none | `scenario-coverage` |
 | `docs` | AsciiDoc render with warnings as errors, HTML link check | `generate` | `api-docs` |
 | `release-files` | `make compat changelog`, `git diff --exit-code`; `make bump-check` when `VERSION` changed | `generate` | `release-versioning`, `changelog`, `compatibility-table` |

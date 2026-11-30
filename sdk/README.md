@@ -72,6 +72,8 @@ d-bryan/vulnfeed release (tag)
 - **Setup:** `mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are private, so `make pin` and `make fixtures` need `podman login ghcr.io` with a token that can read them.
 - **Locally only:** `make fixtures` builds a data snapshot by running the pinned `vulnfeed-ingest` image against live upstream feeds (network access and a machine that can run the ingest are needed), and `make test-integration` runs every client scenario in every SDK against it. Run it before preparing a release.
 
+**Commands:** after `make build`, `make test-unit` runs the typed error helper tests, `make test-contract` the contract and added-field tests against a Prism mock it starts and stops itself, and `make scenarios-check` prints which client scenario each SDK implements. `LANG=<target>` runs one SDK. [tests/README.md](tests/README.md) explains the layout, the markers and where the SDKs differ.
+
 **Checks:** `make check` runs exactly what CI runs, in the same order; run it before opening a pull request.
 
 Design: [ADRs](docs/adr/README.md), [requirements (OpenSpec)](openspec/), [planned changes and design](docs/specs/README.md), [project structure](docs/PROJECT_STRUCTURE.md).

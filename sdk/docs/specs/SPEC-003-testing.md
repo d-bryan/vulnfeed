@@ -50,10 +50,12 @@ Handwritten tests live outside the generated folders and use the SDK through a l
 | `java` | `tests/java/` | JUnit 5, Maven profiles `contract` and `integration` | SDK installed in the local Maven repository by `make build` |
 | `python` | `tests/python/` | pytest, markers `contract` and `integration` | `pip install -e ../../sdks/python` |
 
+Contract tests sit in a `contract` folder of each test project (Java: package `io.github.dbryan.vulnfeed.tests.contract`), and the frameworks keep the layers apart: Vitest `--exclude 'contract/**'` for unit runs and `vitest run contract/` for contract runs, Go build tag `contract`, Maven profile `contract`, pytest marker `contract` registered in `tests/python/pytest.ini` (`add-contract-testing` design D3).
+
 Markers, one per line in a comment directly above the test:
 
 - `scenario: <exact scenario title>` for tests that implement a scenario of capability `sdk-scenarios`
-- `op: <operationId>` for contract tests
+- `op: <operationId>` for contract tests; `sdktool contract-coverage` requires one per operation the SDKs expose (the derived spec's operations minus `excludeOperations`) in each target's `contract` folder
 
 Example in Go:
 
@@ -74,7 +76,7 @@ Prism 5.16.0 runs from npm (`@stoplight/prism-cli`, exact version in `test/prism
 
 ### 4.3a Added-field test (TEST-020)
 
-`vulnfeed` sets `additionalProperties: true` on every object so that an SDK generated from an older spec accepts fields added later (its NFR-001), and hands the proof to this repo as TEST-020. Prism serves only what the spec declares, so these tests serve a doctored response instead: a small stub per test run, or a recorded body fed to the SDK's HTTP layer, decided in `add-contract-testing`'s design. Two cases, each in all five SDKs with an `op:` marker:
+`vulnfeed` sets `additionalProperties: true` on every object so that an SDK generated from an older spec accepts fields added later (its NFR-001), and hands the proof to this repo as TEST-020. Prism serves only what the spec declares, so these tests serve a doctored response instead: each test starts a local HTTP server that serves a recorded body from `test/contract/added-fields/` (`list-cve-ids.json`, `get-cve.json`, each with the undeclared field `addedLater`), and checks the declared values. Two cases, each in all five SDKs with an `op:` marker, run by `make test-contract`:
 
 - a `listCveIds` page with one extra top-level field next to `items` and `nextCursor`;
 - a `getCve` body with one extra field inside an `nvd` record.

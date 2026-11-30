@@ -29,7 +29,7 @@
 
 - [x] 5.1 Add `make scenarios-check`; verify it prints an empty table and exits 0 on this tree, where `add-integration-testing` has no `tasks.md`
 - [x] 5.2 Teach the CI parity test to compare targets in order of first appearance (test first in `tools/sdktool/repocheck/ci_parity_test.go`); set `CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check`; add CI jobs `contract` (matrix, `make build test-contract LANG=${{ matrix.target }}`, `jdx/mise-action`) and `scenarios` (`make scenarios-check`, `actions/setup-go`); verify with `go test ./repocheck` and `sdktool workflow-lint`
-- [ ] 5.3 Write `tests/README.md` (layout, markers, how to run each layer, differences between targets) and update `README.md` (testing commands), SPEC-003 sections 4.2 and 4.3a (contract folders, the stub and its bodies) and `docs/PROJECT_STRUCTURE.md` (`test/prism/`, `test/contract/`); verify with `openspec validate --all --strict`
+- [x] 5.3 Write `tests/README.md` (layout, markers, how to run each layer, differences between targets) and update `README.md` (testing commands), SPEC-003 sections 4.2 and 4.3a (contract folders, the stub and its bodies) and `docs/PROJECT_STRUCTURE.md` (`test/prism/`, `test/contract/`); verify with `openspec validate --all --strict`
 
 ## 6. Final checks
 

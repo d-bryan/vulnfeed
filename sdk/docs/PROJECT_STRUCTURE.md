@@ -39,6 +39,7 @@ vulnfeed-sdk/
 |-- test/
 |   |-- compose.yaml                    integration stack (local only)
 |   |-- prism/                          Prism 5.16.0 from npm (package.json, lockfile) and with-mock.sh
+|   |-- contract/added-fields/          handwritten response bodies with an undeclared field (TEST-020)
 |   |-- postgres/init/                  roles and restore scripts
 |   `-- fixtures/
 |       |-- vulnfeed-config.yaml        handwritten vulnfeed settings, shared by the snapshot's ingest runs and the stack's API instances
