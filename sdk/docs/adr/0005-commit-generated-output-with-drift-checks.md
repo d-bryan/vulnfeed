@@ -1,6 +1,6 @@
 # ADR-0005: Commit generated output, and fail CI on drift
 
-- Status: Accepted
+- Status: Accepted, amended by ADR-0016
 - Date: 2026-11-20
 
 ## Context

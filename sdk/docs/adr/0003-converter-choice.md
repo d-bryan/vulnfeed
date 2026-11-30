@@ -1,6 +1,6 @@
 # ADR-0003: Converter: openapi-down-convert pinned, own converter as fallback
 
-- Status: Accepted, to be confirmed by M0
+- Status: Superseded by ADR-0016
 - Date: 2026-11-20
 
 ## Context

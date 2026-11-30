@@ -1,6 +1,6 @@
 # ADR-0001: Separate SDK repo, pinned to one server release
 
-- Status: Accepted
+- Status: Superseded by ADR-0015
 - Date: 2026-11-20
 
 ## Context
