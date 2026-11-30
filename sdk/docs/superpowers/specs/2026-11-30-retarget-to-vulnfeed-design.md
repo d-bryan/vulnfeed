@@ -1,7 +1,7 @@
 # Retarget the SDK plans from vulnerability-feed to vulnfeed
 
 Date: 2026-11-30
-Status: Draft for owner review
+Status: Approved by the owner, 2026-11-30
 
 ## 1. Intent
 
@@ -164,7 +164,7 @@ Each removed requirement disappears from the delta (the capability is not archiv
 
 - One API class or module per tag: `cve`, `cpe`, `oval`, `msrc`, `meta`. The scenario "Windows operations" becomes "MSRC operations". The model documentation scenario names `ErrorModel` instead of `Problem`.
 - `config/common.yaml`: `infoUrl: https://github.com/d-bryan/vulnfeed`. The CVSS `enumNameMappings` (`"4.0": V4_0` and the rest) are removed: CVSS versions are plain strings in `vulnfeed`, so owner answer D11 is moot.
-- SDK package names, npm names, Maven coordinates and the Go module path are unchanged (they name the SDK repo, not the server). See section 7, item 1.
+- The SDK repo is renamed `d-bryan/vulnfeed-sdk` (owner decision, 2026-11-30). The Go module path becomes `github.com/d-bryan/vulnfeed-sdk/sdks/go`. The npm names (`@d-bryan/vulnfeed-sdk-fetch`, `@d-bryan/vulnfeed-sdk-angular`), Maven coordinates (`io.github.dbryan:vulnfeed-sdk`) and Python names (`vulnfeed_sdk`, `vulnfeed-sdk`) already use `vulnfeed-sdk` and stay. See section 6.12.
 - New M0 questions for SPEC-002 section 5: how each generator models `additionalProperties: true` on every object; how each handles nullable arrays; method names from `getCve`, `listOvalByPackage` and the rest before any mapping.
 
 ### 6.6 Customization (`sdk-customization`, SPEC-002 sections 4.4 to 4.6)
@@ -261,6 +261,7 @@ openapi-down-convert leaves the M0 scope and `DEPENDENCIES.md` tool list.
 - `DEPENDENCIES.md`: no blocking server prerequisites. Recommended, non-blocking: attach both spec files to each release and list them in `checksums.txt` (then `make pin` may prefer the assets); keep the GHCR images public; adopt `spec/rules/.spectral.yaml` in the server's CI. Assumptions and tool versions updated per sections 6.3 and 6.11.
 - `CLAUDE.md`, `README.md`, `openspec/config.yaml` context, `docs/PROJECT_STRUCTURE.md` (adds `docs/history/`, `spec/upstream/openapi-3.0.yaml`, `test/fixtures/ingest-config.yaml` and `sources.json`, drops the loss reports), `docs/specs/README.md` (capability map, change list with `add-spec-intake`).
 - Every `../vulnerability-feed` becomes `../vulnfeed`, every `ghcr.io/d-bryan/vulnerability-feed` becomes the two `vulnfeed` images.
+- Every `d-bryan/vulnerability-feed-sdk` and `vulnerability-feed-sdk` becomes `d-bryan/vulnfeed-sdk` and `vulnfeed-sdk` (`CLAUDE.md`, `README.md` title, `docs/PROJECT_STRUCTURE.md` tree root, ADR-0015 decision, SPEC-002 Go module path). The local checkout is already `vulnfeed-sdk`; there is no remote to rename.
 
 ### 6.13 Order of work and commits
 
@@ -270,11 +271,11 @@ One branch from `master`. A commit per area, each message naming its change wher
 2. SPEC-001 to SPEC-005 and `docs/specs/README.md`.
 3. One commit per planned change, in plan order (`add-spec-pinning: retarget to vulnfeed`, `add-spec-intake: rename from add-spec-conversion and take the server's 3.0 file`, and so on).
 4. `DEPENDENCIES.md`, decision files to `docs/history/`, `CLAUDE.md`, `README.md`, `openspec/config.yaml`, `docs/PROJECT_STRUCTURE.md`.
-5. Final check: `openspec validate --all --strict`, and a grep showing no remaining `vulnerability-feed` (other than the SDK repo's own name, section 7 item 1), `X-Cache`, `X-Feed-Generation`, `Redis`, `invalid_params`, `windows` tag, `KB5034441` or `LOSS_REPORT` outside `docs/history/` and superseded ADRs.
+5. Final check: `openspec validate --all --strict`, and a grep showing no remaining `vulnerability-feed`, `X-Cache`, `X-Feed-Generation`, `Redis`, `invalid_params`, `windows` tag, `KB5034441` or `LOSS_REPORT` outside `docs/history/` and superseded ADRs.
 
 ## 7. Left to the builder, and open items
 
-1. **SDK repo name.** `CLAUDE.md` and `README.md` call this repo `d-bryan/vulnerability-feed-sdk`, and the Go module path, npm scopes and Maven coordinates follow from it. The local directory is `vulnfeed-sdk`. This design keeps the SDK names unchanged unless the owner decides otherwise.
+1. SDK repo name: decided, `vulnfeed-sdk` (section 6.5).
 2. Exact wording of each requirement and scenario, within section 6 and the rules in `openspec/config.yaml`.
 3. Which ingest feeds the snapshot uses: settled in `add-integration-testing`'s design after M0, within section 6.7's constraints.
 4. Anything M0 disproves is corrected by M0 itself through `/opsx:update`, as `CLAUDE.md` already requires.
