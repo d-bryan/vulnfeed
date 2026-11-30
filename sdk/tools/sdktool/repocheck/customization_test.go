@@ -23,7 +23,7 @@ func TestNoSDKHasTheProbeOperations(t *testing.T) {
 				return err
 			}
 			if d.IsDir() {
-				if d.Name() == "node_modules" || d.Name() == "target" || d.Name() == "dist" {
+				if buildOutput(d.Name()) {
 					return filepath.SkipDir
 				}
 				return nil

@@ -14,6 +14,17 @@ import (
 
 var sdkTargets = []string{"typescript-fetch", "typescript-angular", "go", "java", "python"}
 
+// buildOutput reports a folder that building or installing an SDK writes and
+// git ignores (dependencies, compiled output, Python build and egg-info); the
+// checks read what make generate wrote, never these.
+func buildOutput(name string) bool {
+	switch name {
+	case "node_modules", "target", "dist", "build", "__pycache__", ".venv":
+		return true
+	}
+	return strings.HasSuffix(name, ".egg-info")
+}
+
 func sdkFile(t *testing.T, target, rel string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root(), "sdks", target, rel))
@@ -36,7 +47,7 @@ func TestNoForeignCIFilesOrTestStubs(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if d.Name() == "node_modules" || d.Name() == "target" || d.Name() == "dist" {
+			if d.IsDir() && buildOutput(d.Name()) {
 				return filepath.SkipDir
 			}
 			if banned[d.Name()] {
