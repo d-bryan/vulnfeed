@@ -76,7 +76,7 @@ func Compat(root string) error {
 	b.WriteString("| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |\n")
 	b.WriteString("|---|---|---|---|---|---|\n")
 	for _, target := range []string{"typescript-fetch", "typescript-angular", "go", "java", "python"} {
-		b.WriteString(fmt.Sprintf("| %s | %s | %s | %s | %s | %s |\n", target, facts[target].version, l.OpenAPI.InfoVersion, l.Server.Tag, generator, facts[target].runtime))
+		_, _ = fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", target, facts[target].version, l.OpenAPI.InfoVersion, l.Server.Tag, generator, facts[target].runtime)
 	}
 
 	text, err := read(readmeFile)
