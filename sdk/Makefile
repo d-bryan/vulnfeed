@@ -36,7 +36,7 @@ MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check
+CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check
 
 .PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs
 
@@ -212,6 +212,10 @@ docs: $(SDKTOOL)
 		|| { echo "docs: the AsciiDoc reference renders with warnings" >&2; exit 1; }
 	@echo "docs: rendered build/docs/asciidoc.html"
 	$(SDKTOOL) docs-check --html docs/api/html/index.html --rendered build/docs/asciidoc.html
+
+## docs-check: regenerate the API references and fail on drift (job docs)
+docs-check: docs
+	$(SDKTOOL) drift docs/api
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate

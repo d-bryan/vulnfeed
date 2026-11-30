@@ -49,7 +49,7 @@ Endpoint coverage (both references contain `/healthz` and `/readyz` and the pinn
 
 ### D6. Make and CI
 
-`CHECK_TARGETS` gains `docs-check` (`make docs`, then `sdktool drift docs/api`), after `generate-check`. CI gains job `docs` running `make docs-check` with `actions/setup-go` (the generator and asciidoctor run in containers, as in job `generate`).
+`CHECK_TARGETS` gains `docs-check` (`make docs`, then `sdktool drift docs/api`), last, matching the order of the CI jobs. CI gains job `docs` running `make docs-check` with `actions/setup-go` (the generator and asciidoctor run in containers, as in job `generate`).
 
 ## Risks / Trade-offs
 
