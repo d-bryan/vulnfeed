@@ -14,26 +14,18 @@ Defines the API reference generated in HTML and AsciiDoc from the derived spec, 
 - **THEN** both entry files exist and describe the pinned server release
 
 ### Requirement: Complete endpoint coverage
-Both references SHALL document every operation in `spec/upstream/openapi.yaml`, including the operations tagged `service`.
+Both references SHALL document every operation in `spec/upstream/openapi.yaml`, including `health` and `ready`.
 
-#### Scenario: Metrics endpoint documented
+#### Scenario: Probe endpoints documented
 - **WHEN** `make docs` is run
-- **THEN** both references contain `/metrics`, even though no SDK exposes it
+- **THEN** both references contain `/healthz` and `/readyz`, even though no SDK exposes them
 
 ### Requirement: Handwritten sections included
-The AsciiDoc reference SHALL include the handwritten sections Introduction, Generations and caching, Update channels, and What the 3.0 conversion loses.
+The AsciiDoc reference SHALL include the handwritten sections Introduction, Sources and staleness, Paging, Errors, and OVAL families and releases.
 
 #### Scenario: Rendered sections
 - **WHEN** the AsciiDoc reference is rendered
-- **THEN** the output contains all four section titles
-
-### Requirement: Current loss report included
-The AsciiDoc reference SHALL include the current `spec/derived/LOSS_REPORT.adoc`.
-
-#### Scenario: New loss after a pin
-- **GIVEN** a new pin adds one entry to the loss report
-- **WHEN** `make docs` is run
-- **THEN** the rendered AsciiDoc reference shows that entry
+- **THEN** the output contains all five section titles
 
 ### Requirement: Render warnings fail the build
 `make docs` SHALL exit non-zero when rendering the AsciiDoc reference produces any warning.
