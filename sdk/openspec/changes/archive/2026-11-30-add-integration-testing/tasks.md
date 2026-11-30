@@ -42,7 +42,7 @@
 
 ## 8. Final checks
 
-- [ ] 8.1 Run `openspec validate add-integration-testing --strict`, `openspec validate --all --strict`, `make check` and `make test-integration`, and confirm `git status --porcelain` is empty afterwards
+- [x] 8.1 Run `openspec validate add-integration-testing --strict`, `openspec validate --all --strict`, `make check` and `make test-integration`, and confirm `git status --porcelain` is empty afterwards
 
 ## Workflow follow-up
 
