@@ -18,7 +18,7 @@
 
 ## 4. Final checks
 
-- [ ] 4.1 Run `openspec validate add-api-docs --strict`, `openspec validate --all --strict` and `make check`, and confirm `git status --porcelain` is empty afterwards
+- [x] 4.1 Run `openspec validate add-api-docs --strict`, `openspec validate --all --strict` and `make check`, and confirm `git status --porcelain` is empty afterwards
 
 ## Workflow follow-up
 
