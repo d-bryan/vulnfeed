@@ -1,0 +1,38 @@
+// Handwritten (SPEC-004 section 4.2). The generator includes this file as the
+// introduction; it includes the other four sections.
+
+== Introduction
+
+vulnfeed (https://github.com/d-bryan/vulnfeed) collects public vulnerability data from four sources into PostgreSQL and serves it through this REST API.
+Each source is loaded by `vulnfeed ingest` and read by `vulnfeed serve`; the API never changes data.
+
+[cols="1,3",options="header"]
+|===
+| Source | Data
+
+| CVE
+| CVE records from NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN, one array of records per feed, through go-cve-dictionary.
+
+| CPE
+| The NVD, vuls and JVN CPE dictionaries, with vendor and product listing and title search, through go-cpe-dictionary.
+
+| OVAL
+| Distribution advisories for Debian, Ubuntu, Alpine, RHEL, Oracle Linux, Amazon Linux, Fedora, SUSE Linux Enterprise and openSUSE Leap, by package, CVE or advisory, through goval-dictionary.
+
+| MSRC
+| Microsoft's security updates and KB supersedence, from windows-vuln-feed.
+|===
+
+vulnfeed embeds go-cve-dictionary, go-cpe-dictionary and goval-dictionary (Apache License 2.0) and windows-vuln-feed (MIT License).
+The data comes from each upstream feed under that feed's own terms.
+This product uses data from the NVD API but is not endorsed or certified by the NVD.
+
+The client SDKs of d-bryan/vulnfeed-sdk call every operation documented here except `health` and `ready`, the server's liveness and readiness probes.
+
+include::sources-and-staleness.adoc[]
+
+include::paging.adoc[]
+
+include::errors.adoc[]
+
+include::oval-releases.adoc[]

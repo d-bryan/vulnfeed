@@ -1,0 +1,37 @@
+// Handwritten (SPEC-004 section 4.2), included by intro.adoc.
+
+== Errors
+
+Errors are RFC 9457 problem details: an `ErrorModel` body with media type `application/problem+json`, holding `title`, `status` and `detail`, and for validation errors an `errors` array whose entries name the `location` (such as `path.cveId`) and the `message`.
+
+[cols="1,3",options="header"]
+|===
+| Status | When
+
+| `400`
+| The request body of `getCvesBatch` is missing or is JSON that does not parse.
+
+| `404`
+| No enabled feed has the CVE, the KB has no supersedence, or the OVAL family or release is not configured.
+
+| `408`
+| The request body was not received within 5 seconds.
+
+| `413`
+| The request body is larger than 1 MiB.
+
+| `415`
+| The request body's `Content-Type` is one the server cannot decode; send `application/json`.
+
+| `422`
+| A parameter or body breaks the contract: a malformed CVE or KB ID, a `limit` out of range, more than 50 IDs in a batch.
+
+| `500`
+| An unexpected server error.
+
+| `503`
+| The database cannot be reached.
+|===
+
+The HTTP status is authoritative; read it from the response rather than from the body.
+Each SDK gives a failed call's status and `ErrorModel` through its typed error access (the repository README, "Errors").

@@ -37,7 +37,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS))
+.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -190,6 +190,21 @@ test-integration-python:
 ## fixtures: build the local integration snapshot (local only, ADR-0017; REBUILD=1 replaces one)
 fixtures: $(SDKTOOL)
 	$(SDKTOOL) fixtures --engine $(ENGINE) --postgres $(POSTGRES_IMAGE)@$(POSTGRES_DIGEST)$(if $(filter 1,$(REBUILD)), --rebuild)
+
+## docs: the HTML and AsciiDoc API references from spec/derived/openapi-3.0.yaml (SPEC-004)
+docs: $(SDKTOOL)
+	@mkdir -p build/docs
+	@set -e; for f in html2:html asciidoc:asciidoc; do \
+		gen=$${f%%:*}; dir=docs/api/$${f##*:}; \
+		$(SDKTOOL) render-config docs-$$gen; \
+		mkdir -p $$dir; \
+		find $$dir -mindepth 1 -maxdepth 1 ! -name .openapi-generator-ignore -exec rm -rf {} +; \
+		$(ENGINE) run --rm $(USER_FLAG) -v $(CURDIR):/local -w /local $(GENERATOR) generate \
+			-i /local/spec/derived/openapi-3.0.yaml -o /local/$$dir \
+			-c /local/build/config/docs-$$gen.yaml $$(cat build/config/docs-$$gen.args) > build/docs/generate-$$gen.log 2>&1 \
+			|| { tail -20 build/docs/generate-$$gen.log; echo "docs: $$gen failed" >&2; exit 1; }; \
+		echo "docs: $$gen"; \
+	done
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate

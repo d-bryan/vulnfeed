@@ -1,0 +1,14 @@
+# AsciiDoc API reference (SPEC-004 section 4.1). Merged over config/common.yaml
+# only, so the operation filter does not apply and health and ready are documented.
+generator: asciidoc
+additionalProperties:
+  useMethodAndPath: true
+  useIntroduction: true
+  useTableTitles: true
+  headerAttributes: true
+  skipExamples: false
+  # The generator writes an include hook only for files it finds here at
+  # generation time, so these name the container path of the handwritten
+  # sections; the render check overrides them (SPEC-004 section 4.2).
+  specDir: /local/docs/asciidoc/includes/
+  snippetDir: /local/docs/asciidoc/includes/

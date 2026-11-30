@@ -1,0 +1,24 @@
+// Handwritten (SPEC-004 section 4.2), included by intro.adoc.
+
+== Paging
+
+Long lists are cursor-paginated.
+A page has `items` and, when more follow, `nextCursor`.
+To read the whole list, send the same request again with `cursor` set to the last `nextCursor`, until a page has no `nextCursor`.
+The cursor is opaque: pass it back unchanged and do not build one.
+
+`limit` sets the page size, from 1 to the operation's maximum, which is also its default:
+
+[cols="2,1",options="header"]
+|===
+| Operation | Maximum `limit`
+
+| `searchCpes`, `listCpeVendorProducts`, `listCpes`, `listCveIds`
+| 50
+
+| `listCveAdvisories`, `listCvesByCpe`, `listOvalAdvisories`, `listOvalByPackage`
+| 25
+|===
+
+A `limit` outside that range answers `422`.
+`getCvesBatch` is not paged: it takes 1 to 50 CVE IDs in one request body.
