@@ -35,7 +35,7 @@ MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit
+CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check
 
 .PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS))
 
@@ -162,6 +162,10 @@ test-contract-java:
 
 test-contract-python:
 	build/venv-python/bin/pytest -q -m contract tests/python
+
+## scenarios-check: every sdk-scenarios scenario has a marked test in all five targets (job scenarios)
+scenarios-check: $(SDKTOOL)
+	$(SDKTOOL) scenarios-check
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate

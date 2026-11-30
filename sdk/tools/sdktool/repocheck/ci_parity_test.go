@@ -26,6 +26,16 @@ func ciMakeTargets(t *testing.T, workflow []byte) []string {
 	// NAME=value arguments (such as LANG=${{ matrix.target }}) select, they are not targets.
 	variable := regexp.MustCompile(`\S+=(\$\{\{[^}]*\}\}|\S*)`)
 	var targets []string
+	// A target two jobs call (build) is one target of make check, at its first appearance.
+	seen := map[string]bool{}
+	add := func(names []string) {
+		for _, n := range names {
+			if !seen[n] {
+				seen[n] = true
+				targets = append(targets, n)
+			}
+		}
+	}
 	for i := 1; i < len(jobs.Content); i += 2 {
 		steps := mappingValue(jobs.Content[i], "steps")
 		if steps == nil {
@@ -38,7 +48,7 @@ func ciMakeTargets(t *testing.T, workflow []byte) []string {
 			}
 			for _, line := range strings.Split(run.Value, "\n") {
 				if m := makeCall.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-					targets = append(targets, strings.Fields(variable.ReplaceAllString(m[1], ""))...)
+					add(strings.Fields(variable.ReplaceAllString(m[1], "")))
 				}
 			}
 		}
@@ -88,6 +98,14 @@ func TestMatrixJobCountsAsItsTargets(t *testing.T) {
 	workflow := []byte("jobs:\n  b:\n    steps:\n      - run: make build test-unit LANG=${{ matrix.target }}\n")
 	if got := ciMakeTargets(t, workflow); strings.Join(got, " ") != "build test-unit" {
 		t.Fatalf("targets = %q, want [build test-unit]", got)
+	}
+}
+
+// Jobs build and contract both call build; make check runs it once.
+func TestRepeatedTargetCountsOnceAtFirstAppearance(t *testing.T) {
+	workflow := []byte("jobs:\n  b:\n    steps:\n      - run: make build test-unit LANG=${{ matrix.target }}\n  c:\n    steps:\n      - run: make build test-contract LANG=${{ matrix.target }}\n")
+	if got := ciMakeTargets(t, workflow); strings.Join(got, " ") != "build test-unit test-contract" {
+		t.Fatalf("targets = %q, want [build test-unit test-contract]", got)
 	}
 }
 
