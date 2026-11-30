@@ -79,6 +79,7 @@ src/main/java/io/github/dbryan/vulnfeed/ApiResponse.java
 src/main/java/io/github/dbryan/vulnfeed/Configuration.java
 src/main/java/io/github/dbryan/vulnfeed/JSON.java
 src/main/java/io/github/dbryan/vulnfeed/Pair.java
+src/main/java/io/github/dbryan/vulnfeed/Problems.java
 src/main/java/io/github/dbryan/vulnfeed/RFC3339DateFormat.java
 src/main/java/io/github/dbryan/vulnfeed/RFC3339InstantDeserializer.java
 src/main/java/io/github/dbryan/vulnfeed/RFC3339JavaTimeModule.java

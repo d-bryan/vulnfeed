@@ -14,7 +14,7 @@
 ## 3. Typed error helper
 
 - [x] 3.1 Write the helper tests first (design D6): `tests/typescript-fetch/problem.test.ts`, `tests/typescript-angular/problem.test.ts` with its Vitest dedupe config, `tests/go/problem_test.go`, `tests/java/src/test/java/io/github/dbryan/vulnfeed/tests/ProblemTest.java` with `tests/java/pom.xml`, `tests/python/test_problem.py`; each covers scenarios "Declared not found", "Undeclared status" and "Body that is not a problem" with the marker `op: getCve`; add `make test-unit` with `LANG`; verify the tests fail before the helpers exist
-- [ ] 3.2 Add the helper templates under `templates/<target>/` and their `files` entries in the target configs (design D4), regenerate, and make the tests pass; verify with `make generate` and `make test-unit`
+- [x] 3.2 Add the helper templates under `templates/<target>/` and their `files` entries in the target configs (design D4), regenerate, and make the tests pass; verify with `make generate` and `make test-unit`
 
 ## 4. Build gates
 

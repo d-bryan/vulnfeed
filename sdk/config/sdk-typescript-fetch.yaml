@@ -6,3 +6,10 @@ additionalProperties:
   importFileExtension: ".js"
   stringEnums: true
   useSingleRequestParameter: true
+# Typed error helper (SPEC-002 section 4.6a).
+templateDir: templates/typescript-fetch
+files:
+  problem.mustache:
+    templateType: SupportingFiles
+    folder: src
+    destinationFilename: problem.ts

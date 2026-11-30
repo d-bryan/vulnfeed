@@ -4,3 +4,10 @@ additionalProperties:
   packageName: vulnfeed_sdk
   projectName: vulnfeed-sdk
   packageVersion: ${VERSION}
+# Typed error helper (SPEC-002 section 4.6a).
+templateDir: templates/python
+files:
+  problem.mustache:
+    templateType: SupportingFiles
+    folder: vulnfeed_sdk
+    destinationFilename: problem.py

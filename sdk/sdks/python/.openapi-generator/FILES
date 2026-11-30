@@ -151,5 +151,6 @@ vulnfeed_sdk/models/ready_status.py
 vulnfeed_sdk/models/source_list.py
 vulnfeed_sdk/models/source_status.py
 vulnfeed_sdk/models/vuln_check_record.py
+vulnfeed_sdk/problem.py
 vulnfeed_sdk/py.typed
 vulnfeed_sdk/rest.py

@@ -6,3 +6,14 @@ additionalProperties:
   ngVersion: 22.0.0
   fileNaming: kebab-case
   stringEnums: true
+# Typed error helper, an ng-packagr secondary entry point (SPEC-002 section 4.6a).
+templateDir: templates/typescript-angular
+files:
+  problem.mustache:
+    templateType: SupportingFiles
+    folder: problem
+    destinationFilename: index.ts
+  problem-ng-package.mustache:
+    templateType: SupportingFiles
+    folder: problem
+    destinationFilename: ng-package.json

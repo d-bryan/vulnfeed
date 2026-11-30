@@ -6,3 +6,9 @@ additionalProperties:
   packageVersion: ${VERSION}
 git:
   repoId: vulnfeed-sdk/sdks/go
+# Typed error helper (SPEC-002 section 4.6a).
+templateDir: templates/go
+files:
+  problem.mustache:
+    templateType: SupportingFiles
+    destinationFilename: problem.go

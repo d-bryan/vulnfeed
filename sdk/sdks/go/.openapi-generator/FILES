@@ -145,5 +145,6 @@ model_ready_status.go
 model_source_list.go
 model_source_status.go
 model_vuln_check_record.go
+problem.go
 response.go
 utils.go

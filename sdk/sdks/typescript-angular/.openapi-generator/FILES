@@ -80,6 +80,8 @@ model/vuln-check-record.ts
 ng-package.json
 package.json
 param.ts
+problem/index.ts
+problem/ng-package.json
 provide-api.ts
 query.params.ts
 tsconfig.json

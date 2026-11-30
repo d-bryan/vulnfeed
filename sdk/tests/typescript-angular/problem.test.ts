@@ -11,7 +11,7 @@ import { firstValueFrom } from 'rxjs';
 import { BASE_PATH, CveService } from '@d-bryan/vulnfeed-sdk-angular';
 import { toProblem } from '@d-bryan/vulnfeed-sdk-angular/problem';
 
-TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting(), { teardown: { destroyAfterEach: false } });
 
 const answers: Record<string, [number, string, string]> = {
   '/v1/cves/CVE-2024-0404': [404, 'application/problem+json', '{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2024-0404"}'],
@@ -29,12 +29,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   basePath = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-});
-
-afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
-
-async function failure(cveId: string): Promise<HttpErrorResponse> {
-  TestBed.resetTestingModule();
+  // Configured once: resetting TestBed between tests runs DOM teardown, and Node has no document.
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
@@ -42,6 +37,11 @@ async function failure(cveId: string): Promise<HttpErrorResponse> {
       { provide: BASE_PATH, useValue: basePath },
     ],
   });
+});
+
+afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+async function failure(cveId: string): Promise<HttpErrorResponse> {
   try {
     await firstValueFrom(TestBed.inject(CveService).getCve(cveId));
   } catch (e) {
