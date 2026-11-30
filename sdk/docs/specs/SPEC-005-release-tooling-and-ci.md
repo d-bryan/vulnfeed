@@ -1,7 +1,7 @@
 # SPEC-005: Release tooling, sdktool and CI
 
 Status: Design reference
-Related: ADR-0004, ADR-0005, ADR-0010, ADR-0013
+Related: ADR-0004, ADR-0005, ADR-0010, ADR-0013, ADR-0015, ADR-0017
 
 ## 1. Purpose
 
@@ -31,9 +31,7 @@ Fill at implementation time with the latest stable release, images by digest, an
 OPENAPI_GENERATOR_VERSION=7.25.0
 OPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0
 OPENAPI_GENERATOR_DIGEST=sha256:<fill>
-CONVERTER=openapi-down-convert
 OPENSPEC_VERSION=2.1.1
-DOWN_CONVERT_VERSION=0.14.2
 SPECTRAL_VERSION=<fill>
 PRISM_IMAGE=docker.io/stoplight/prism:<fill>
 PRISM_DIGEST=sha256:<fill>
@@ -43,15 +41,13 @@ ASCIIDOCTOR_IMAGE=docker.io/asciidoctor/docker-asciidoctor:<fill>
 ASCIIDOCTOR_DIGEST=sha256:<fill>
 POSTGRES_IMAGE=docker.io/library/postgres:18-alpine
 POSTGRES_DIGEST=sha256:<fill>
-REDIS_IMAGE=docker.io/library/redis:8-alpine
-REDIS_DIGEST=sha256:<fill>
 NODE_VERSION=<fill, current LTS>
 GO_VERSION=1.27
 JDK_VERSION=<fill>
 PYTHON_VERSION=<fill>
 ```
 
-`CONVERTER` selects the converter that `make spec` runs (`openapi-down-convert` or `sdktool`), so callers never name it.
+PostgreSQL follows the server's major version (18, `vulnfeed`'s `deploy/compose.yaml`). The server's own images are not listed here: their digests come from `spec/spec.lock` (SPEC-001 section 4.1).
 
 ### 4.2 sdktool subcommands
 
@@ -59,19 +55,20 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 
 | Subcommand | Serves capability |
 |---|---|
-| `lock verify`, `lock write` | `spec-pinning`, `spec-conversion` |
-| `check30` | `spec-conversion` |
-| `loss-report` | `spec-conversion` |
-| `convert` (only if ADR-0003 is superseded) | `spec-conversion` |
-| `render-config` | `sdk-generation` |
+| `lock verify`, `lock write` | `spec-pinning`, `spec-intake` |
+| `check30` | `spec-intake` |
+| `parity` | `spec-intake` |
+| `render-config` | `sdk-generation`, `sdk-customization` |
 | `scenarios-check` | `scenario-coverage`, `integration-testing` |
+| `fixtures` | `integration-testing` (builds the local snapshot, SPEC-003 section 4.4a) |
+| `snapshot-check` | `integration-testing` (compares the local snapshot with `test/fixtures/sources.json`) |
 | `compat` | `compatibility-table` |
 | `changelog-tooling` | `changelog` |
 | `bump-check` | `release-versioning` |
 
 | `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps) |
 
-Repository checks that are tests rather than subcommands (no service operations, no CI files or test stubs in SDKs, spec version files, contract coverage, docs coverage) live in `tools/sdktool/repocheck/` and run in the CI job for their capability.
+Repository checks that are tests rather than subcommands (no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, contract coverage, docs coverage) live in `tools/sdktool/repocheck/` and run in the CI job for their capability.
 
 ### 4.3 `CHANGELOG.md`
 
@@ -93,7 +90,7 @@ API changes come from `make pin`. Nobody edits `CHANGELOG.md` by hand.
 
 ### 4.4 Compatibility table
 
-| SDK | SDK version | Spec version | Server release | Generator | Minimum runtime |
+| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |
 |---|---|---|---|---|---|
 | typescript-fetch | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Node from `package.json` engines |
 | typescript-angular | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Angular range from `package.json` peer dependencies |
@@ -111,13 +108,12 @@ All on `ubuntu-latest` with `ENGINE=docker`.
 |---|---|---|---|
 | `openspec` | `openspec validate --all --strict`, `openspec validate --archived`, `sdktool workflow-lint` | none | `ci-pipeline` |
 | `sdktool` | `go vet`, `golangci-lint`, `go test` in `tools/sdktool` | none | `repo-tooling` |
-| `spec` | `make spec`, `git diff --exit-code` | `sdktool` | `spec-pinning`, `spec-conversion` |
+| `spec` | `make spec`, `git diff --exit-code` | `sdktool` | `spec-pinning`, `spec-intake` |
 | `generate` | `make generate docs`, `git diff --exit-code` | `spec` | `sdk-generation`, `sdk-customization`, `api-docs` |
 | `build` | matrix of five targets, `make build LANG=<target>` | `generate` | `sdk-build-gates` |
-| `contract` | matrix, `make test-contract LANG=<target>` | `build` | `contract-testing` |
-| `integration` | matrix, `make test-integration LANG=<target>` with `GITHUB_TOKEN` for the fixture download | `build` | `integration-testing`, `sdk-scenarios`, `sdk-examples` |
+| `contract` | matrix, `make test-contract LANG=<target>` (includes the added-field tests, `vulnfeed` TEST-020) | `build` | `contract-testing` |
 | `scenarios` | `make scenarios-check` | none | `scenario-coverage` |
 | `docs` | AsciiDoc render with warnings as errors, HTML link check | `generate` | `api-docs` |
 | `release-files` | `make compat changelog`, `git diff --exit-code`; `make bump-check` when `VERSION` changed | `generate` | `release-versioning`, `changelog`, `compatibility-table` |
 
-No publish job, no tag job (`ci-pipeline`). Each job is added by the change that creates its capability; `add-ci-foundation` starts with `openspec` and `sdktool`.
+No publish job, no tag job (`ci-pipeline`). No integration job: integration tests run locally only (ADR-0017), because the snapshot needs live upstream feeds and a large machine. Each job is added by the change that creates its capability; `add-ci-foundation` starts with `openspec` and `sdktool`.

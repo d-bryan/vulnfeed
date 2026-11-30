@@ -1,7 +1,7 @@
 # SPEC-002: Generation and customization
 
 Status: Design reference
-Related: ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0009, ADR-0013
+Related: ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0009, ADR-0013, ADR-0015, ADR-0016
 
 ## 1. Purpose
 
@@ -76,14 +76,10 @@ $(ENGINE) run --rm -v $(CURDIR):/local:Z $(OPENAPI_GENERATOR_IMAGE)@$(OPENAPI_GE
 ```yaml
 normalizer:
   KEEP_ONLY_FIRST_TAG_IN_OPERATION: true
-enumNameMappings:
-  "4.0": V4_0
-  "3.1": V3_1
-  "3.0": V3_0
-  "2.0": V2_0
+enumNameMappings: {}
 additionalProperties:
   appName: vulnfeed
-  infoUrl: https://github.com/d-bryan/vulnerability-feed
+  infoUrl: https://github.com/d-bryan/vulnfeed
   licenseInfo: Apache-2.0
   licenseUrl: https://www.apache.org/licenses/LICENSE-2.0
 ```
@@ -91,8 +87,7 @@ additionalProperties:
 `config/sdk-common.yaml`:
 
 ```yaml
-normalizer:
-  FILTER: "tag:cves|cpes|oval|windows|feeds"
+excludeOperations: [health, ready]
 globalProperties:
   apiTests: false
   modelTests: false
@@ -102,8 +97,10 @@ globalProperties:
 
 Notes:
 
-- Default normalizer rules in 7.x (`SIMPLIFY_ONEOF_ANYOF`, `SIMPLIFY_BOOLEAN_ENUM`, `SIMPLIFY_ONEOF_ANYOF_ENUM`, `REFACTOR_ALLOF_WITH_PROPERTIES_ONLY`) stay on. `DISABLE_ALL` and `REMOVE_X_INTERNAL=true` are never set; the second would cancel the operation filter that removes `service` operations.
-- `FILTER` syntax for several tags is confirmed in M0.
+- `excludeOperations` is this repo's key, not a generator option. The tag `meta` holds `health`, `ready` and `listSources`, so a tag filter cannot drop the probes and keep `listSources`. `sdktool render-config` reads every `operationId` from the pinned spec, removes the excluded ones, and writes the rest as the normalizer rule `FILTER: "operationId:<id>|<id>|..."` into `build/config/<target>.args`. An operation added by a later pin is therefore kept, not silently dropped. An `excludeOperations` entry that names no operation in the spec fails `render-config`.
+- Default normalizer rules in 7.x (`SIMPLIFY_ONEOF_ANYOF`, `SIMPLIFY_BOOLEAN_ENUM`, `SIMPLIFY_ONEOF_ANYOF_ENUM`, `REFACTOR_ALLOF_WITH_PROPERTIES_ONLY`) stay on. `DISABLE_ALL` and `REMOVE_X_INTERNAL=true` are never set; the second would cancel the operation filter.
+- `FILTER` syntax for an `operationId` list is confirmed in M0.
+- `enumNameMappings` is empty: `vulnfeed`'s three enums (`HealthStatus.status`, `ReadyStatus.status`, `SourceStatus.status`) have plain string values, and CVSS versions are plain strings, not enums.
 - `parameterNameMappings` and `inlineSchemaNameMappings` stay empty while the server spec meets the subset rules for named schemas and camel case path parameters. Mappings are not validated by the generator, so each one added needs a build gate or test.
 
 ### 4.5 Per target settings
@@ -114,7 +111,7 @@ Values marked "confirm" are checked with `config-help -g <generator>` in M0.
 |---|---|
 | `typescript-fetch` | `npmName: "@d-bryan/vulnfeed-sdk-fetch"`, `npmVersion: <VERSION>`, `supportsES6: true`, `importFileExtension: ".js"`, `stringEnums: true`, `useSingleRequestParameter: true` |
 | `typescript-angular` | `npmName: "@d-bryan/vulnfeed-sdk-angular"`, `npmVersion: <VERSION>`, `ngVersion` (confirm name) set to the Angular major in the compatibility table, `fileNaming: kebab-case`, `stringEnums: true` |
-| `go` | `packageName: vulnfeed`, `packageVersion: <VERSION>`, module path `github.com/d-bryan/vulnerability-feed-sdk/sdks/go` (confirm how `gitUserId`, `gitRepoId` and any submodule option shape `go.mod`) |
+| `go` | `packageName: vulnfeed`, `packageVersion: <VERSION>`, module path `github.com/d-bryan/vulnfeed-sdk/sdks/go` (confirm how `gitUserId`, `gitRepoId` and any submodule option shape `go.mod`) |
 | `java` | `library: native`, `serializationLibrary: jackson`, `dateLibrary: java8`, `useJakartaEe: true`, `openApiNullable: false`, `groupId: io.github.dbryan`, `artifactId: vulnfeed-sdk`, `artifactVersion: <VERSION>`, `invokerPackage: io.github.dbryan.vulnfeed`, `apiPackage: io.github.dbryan.vulnfeed.api`, `modelPackage: io.github.dbryan.vulnfeed.model` |
 | `python` | `packageName: vulnfeed_sdk`, `projectName: vulnfeed-sdk`, `packageVersion: <VERSION>` |
 | All SDKs | `httpUserAgent: "vulnfeed-sdk-<target>/<VERSION>"` where the generator supports it (confirm per generator) |
@@ -166,10 +163,12 @@ None. Each override added later gets a row: target, template path, upstream vers
 
 Record answers in `docs/m0-findings.md`, then turn each answer into a design note here, or into a change to the relevant OpenSpec change with `/opsx:update`:
 
-- How each generator handles `application/problem+json` errors: typed or untyped.
-- How each generator handles the `POST /v1/cves/batch` response, whose `items` is a map from CVE ID to CVE.
-- How each SDK surfaces a `304`: return value, exception, or raw response only.
+- How each generator handles `application/problem+json` errors: whether `ErrorModel` is a typed error, including for a status the operation does not declare (owner answer D8, ADR-0015).
+- How each generator models `additionalProperties: true`, which `vulnfeed` sets on every object, and whether the SDK then decodes a response with an undeclared field (`vulnfeed` TEST-020, capability `contract-testing`). A generator that rejects unknown fields needs a fix through the ADR-0007 order before M3 closes.
+- How each generator handles nullable arrays (`nullable: true` on every array in the 3.0 file).
+- Generated method names for the 16 operations (`getCve`, `listOvalByPackage`, `getKbSupersedence` and the rest), and whether any needs `operationIdNameMappings`.
+- Whether each generator validates path parameter patterns (`cveId`, `kbId`) and `maxItems` (the 50-ID batch) on the client side, before sending.
 - Which generators accept `httpUserAgent`.
-- The `FILTER` syntax for several tags.
+- The `FILTER` syntax for an `operationId` list.
 - Generated enum and model names before any mapping.
 - Minimum runtimes in generated build files, for the compatibility table.

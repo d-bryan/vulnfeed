@@ -1,11 +1,11 @@
 # SPEC-003: Build gates, contract tests, integration tests and examples
 
 Status: Design reference
-Related: ADR-0005, ADR-0008, ADR-0013
+Related: ADR-0005, ADR-0008, ADR-0013, ADR-0015, ADR-0017
 
 ## 1. Purpose
 
-Prove that every SDK builds, matches the contract, and works against the real server loaded with known data, at the same level of coverage in all five languages.
+Prove that every SDK builds, matches the contract, tolerates fields added to responses later, and works against the real `vulnfeed` server loaded with known data, at the same level of coverage in all five languages.
 
 ## 2. Capabilities
 
@@ -34,7 +34,7 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 | `java` | `mvn -B verify -DskipTests` |
 | `python` | install in a fresh virtual environment, `mypy` on the package, `python -c "import vulnfeed_sdk"` |
 
-Toolchain versions are pinned in `tools/versions.env`.
+Toolchain versions are pinned in `tools/versions.env`. These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
 
 ### 4.2 Test code layout
 
@@ -62,34 +62,70 @@ func TestUnknownCveIsNotFound(t *testing.T) {
 
 ### 4.3 Prism
 
-`test/prism/compose.yaml` runs `stoplight/prism` (pinned by digest) with `mock /spec/openapi.yaml`, mounting `spec/upstream/openapi.yaml`. Request validation that fails the call and the `Prefer: code=404` header are confirmed in M0.
+`test/prism/compose.yaml` runs `stoplight/prism` (pinned by digest) with `mock /spec/openapi.yaml`, mounting `spec/upstream/openapi.yaml`. Request validation that fails the call and the `Prefer: code=404` header are confirmed in M0. `vulnfeed` puts examples on schema properties, not on responses; whether Prism builds usable bodies from them is an M0 question (SPEC-001 section 5).
+
+### 4.3a Added-field test (TEST-020)
+
+`vulnfeed` sets `additionalProperties: true` on every object so that an SDK generated from an older spec accepts fields added later (its NFR-001), and hands the proof to this repo as TEST-020. Prism serves only what the spec declares, so these tests serve a doctored response instead: a small stub per test run, or a recorded body fed to the SDK's HTTP layer, decided in `add-contract-testing`'s design. Two cases, each in all five SDKs with an `op:` marker:
+
+- a `listCveIds` page with one extra top-level field next to `items` and `nextCursor`;
+- a `getCve` body with one extra field inside an `nvd` record.
 
 ### 4.4 Integration stack
 
+Integration tests run on a developer machine only (ADR-0017). CI has no integration job.
+
 | Service | Image | Notes |
 |---|---|---|
-| `postgres` | `postgres:18-alpine` (digest) | Init scripts in `test/postgres/init/` restore the dump into `vulnfeed` and `vulnfeed_partial`, then run `UPDATE core.feed SET active_generation = NULL WHERE name = 'oval';` in `vulnfeed_partial`. |
-| `redis` | `redis:8-alpine` (digest) | Default config. |
-| `api` | `ghcr.io/d-bryan/vulnerability-feed@<digest>` | `serve`, DSN to `vulnfeed`, `VF_REDIS_URL` set, `VF_HTTP_ADDR=0.0.0.0:8080` because the server binds to `127.0.0.1` by default. Published at `127.0.0.1:8080`. |
-| `api-partial` | same image | DSN to `vulnfeed_partial`, no Redis. Published at `127.0.0.1:8081`. |
+| `postgres` | `postgres:18-alpine` (digest in `tools/versions.env`) | Init scripts in `test/postgres/init/` create the server's roles (the script pinned in `spec/spec.lock`) and restore `test/fixtures/fixtures.dump` into `vulnfeed` and `test/fixtures/fixtures-partial.dump` into `vulnfeed_partial`. |
+| `api` | `images.serve` from `spec/spec.lock` | `vulnfeed serve` with the serve role's connection string for `vulnfeed` and a listen address of `0.0.0.0:8080` inside the container, set through `vulnfeed`'s settings (names read from its `deploy/compose.yaml` and `deploy/.env.example` at the pinned tag). Published at `127.0.0.1:8080`. |
+| `api-partial` | same image | Same, for `vulnfeed_partial`. Published at `127.0.0.1:8081`. |
 
-`ENGINE ?= podman`; CI uses `ENGINE=docker`. The SQL in the init script follows the server's `core` schema at the pinned tag.
+Both API instances read `test/fixtures/serve-config.yaml`, which sets `stale_after` far beyond any snapshot's age (for example `87600h`), so a snapshot older than the server's default of 168h still reports its sources as `ok`. The API instances are reached as `localhost` or `127.0.0.1`, which the server accepts without an `allowed_hosts` entry.
+
+`ENGINE ?= podman`.
+
+### 4.4a Snapshot build
+
+`make fixtures` builds the two dumps on the developer's machine:
+
+1. Start PostgreSQL 18 and create the server's roles with the roles script, read at the pinned commit and checked against its hash in `spec/spec.lock`.
+2. Run the pinned ingest image (`images.ingest` from the lock) with `test/fixtures/ingest-config.yaml` for `cve`, then `cpe`, then `msrc`.
+3. `pg_dump --format=custom` to `test/fixtures/fixtures-partial.dump`.
+4. Run the ingest image for `oval`.
+5. `pg_dump --format=custom` to `test/fixtures/fixtures.dump`.
+6. Start the pinned serve image on the full database and write its `listSources` answer to `test/fixtures/sources.json`.
+
+Rules:
+
+- The dumps are git-ignored. `make fixtures` refuses to replace existing dumps unless `REBUILD=1` is given.
+- `test/fixtures/ingest-config.yaml` is handwritten and committed. MSRC is pinned to a commit SHA through `sources.msrc.ref`; exactly one OVAL family with one release is enabled; the CVE and CPE feeds are the smallest set that still gives a CVE with records in at least two feeds, a CPE matched by at least three CVEs, and a KB with supersedence. The exact feeds are chosen in `add-integration-testing`'s design after M0 measures time and size. CVE, CPE and OVAL data come from rolling upstream sources, so every rebuild can differ.
+- From a local pin (ADR-0014), `make fixtures` uses the local ingest and serve images recorded in the lock.
 
 ### 4.5 Scenario source and expected values
 
 The scenario list is the capability `sdk-scenarios` itself: `openspec/specs/sdk-scenarios/spec.md`, or the delta in an active change before archive. There is no separate scenario file. `sdktool scenarios-check` reads the `#### Scenario:` titles from there and matches them to test markers. Which API instance a scenario uses (`api` or `api-partial`) follows from its GIVEN step and is set in the test.
 
-`test/fixtures/expected.yaml` holds the known CVE, product, CPE, OVAL package and version, KB chain and current KB. It is written in M3b from the fixture data, and updated in the same commit as any `make pin` that changes the fixtures. The scenario check flags CVE and KB literals in `tests/` that match values in `expected.yaml`.
+`test/fixtures/expected.yaml` holds the known CVE (with the feeds that have records for it), the known CPE and its CVE IDs, the CPE title query, the known OVAL package with its definition IDs, the known KB with its superseding KBs, the current KB without supersedence, and the known MSRC CVE with a product and KB. Values are exact and describe one snapshot: the one `test/fixtures/sources.json` was written from. Both files are committed together.
+
+Before any test, `make test-integration` runs `sdktool snapshot-check`: it compares the upstream versions in the local snapshot's `listSources` answer with `test/fixtures/sources.json` and stops, naming the differing sources, if they differ. The fix is to refresh `expected.yaml` and `sources.json` from the local snapshot in one commit, or to use the snapshot they were written from.
+
+The scenario check flags CVE and KB literals in `tests/` that match values in `expected.yaml`.
 
 ### 4.6 Behaviour differences
 
-Where SDKs cannot behave the same (for example how a `304` surfaces), `tests/README.md` records the difference per target with the reason. A scenario is never skipped silently.
+Where SDKs cannot behave the same (for example a generator that rejects a malformed CVE ID or a 51-ID batch on the client side instead of sending it), `tests/README.md` records the difference per target with the reason. A scenario is never skipped silently.
 
 ### 4.7 Examples
 
-`examples/<target>/kb-superseded/`, under about 40 lines each. Arguments: the KB (default the known KB from `expected.yaml`, preferably `KB5034441` if the fixtures contain it). The README links all five.
+`examples/<target>/kb-superseded/`, under about 40 lines each, calling `getKbSupersedence`. Argument: a KB number, digits only (default the known KB from `expected.yaml`). The README links all five.
+
+### 4.8 Release reminder
+
+`make release-prep` does not run the integration suite. It prints one line reminding the owner to run `make test-integration` before tagging.
 
 ## 5. Open questions (M0)
 
 - Does Angular's HttpClient run under Vitest in Node with `provideHttpClient(withFetch())`? If not, use a minimal Angular test app and update section 4.2.
-- Prism flags for request validation and for the `Prefer: code=404` header.
+- Prism flags for request validation and for the `Prefer: code=404` header, and mock bodies from schema-level examples.
+- Time, peak memory and disk of the snapshot build on a developer machine, and whether the chosen feeds meet the content rules of section 4.4a.
