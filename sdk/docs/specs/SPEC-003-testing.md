@@ -28,13 +28,15 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 
 | Target | Gate |
 |---|---|
-| `typescript-fetch` | `npm ci`, `tsc --noEmit`, `npm run build` |
-| `typescript-angular` | `npm ci`, `npm run build` |
-| `go` | `go vet ./...`, `go build ./...` |
+| `typescript-fetch` | `npm install`, `tsc --noEmit`, `npm run build` |
+| `typescript-angular` | `npm install`, `npm run build` (ng-packagr) |
+| `go` | `go mod tidy`, `go vet ./...`, `go build ./...` |
 | `java` | `mvn -B verify -DskipTests` |
-| `python` | install in a fresh virtual environment, `mypy` on the package, `python -c "import vulnfeed_sdk"` |
+| `python` | install in a fresh virtual environment with `mypy` and `types-python-dateutil`, `mypy` on the package, `python -c "import vulnfeed_sdk"` |
 
-Toolchain versions are pinned in `tools/versions.env`. These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
+The generator writes no lockfile, so the TypeScript gates use `npm install`, not `npm ci`. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
+
+Toolchain versions are pinned in `tools/versions.env` and, for local work, in `mise.toml` (`mise install`). These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
 
 ### 4.2 Test code layout
 
@@ -62,7 +64,13 @@ func TestUnknownCveIsNotFound(t *testing.T) {
 
 ### 4.3 Prism
 
-`test/prism/compose.yaml` runs `stoplight/prism` (pinned by digest) with `mock /spec/openapi.yaml`, mounting `spec/upstream/openapi.yaml`. Request validation that fails the call and the `Prefer: code=404` header are confirmed in M0. `vulnfeed` puts examples on schema properties, not on responses; whether Prism builds usable bodies from them is an M0 question (SPEC-001 section 5).
+`test/prism/compose.yaml` runs `stoplight/prism` 5.16.0 (pinned by digest) with `mock /spec/openapi.yaml`, mounting `spec/upstream/openapi.yaml`. M0 confirmed on the 3.1 file:
+
+- Static mocks are built from `vulnfeed`'s schema-level `examples` and type placeholders (`"string"`), which is enough for shape and status assertions.
+- `Prefer: code=404` is honoured. The body is built from the `ErrorModel` examples, so its `status` field reads `400`; tests assert the HTTP status, not the body's `status`.
+- Invalid requests (a missing required parameter, a pattern mismatch, `limit=0`, a 51-ID batch) are answered `422` with a problem body.
+- `nextCursor` in a static mock is the literal `"string"`; a contract test never follows it.
+- Dynamic mode (`Prefer: dynamic=true`) adds random undeclared properties to objects; the added-field tests (section 4.3a) use a deterministic doctored response instead.
 
 ### 4.3a Added-field test (TEST-020)
 
@@ -83,7 +91,7 @@ Integration tests run on a developer machine only (ADR-0017). CI has no integrat
 
 Both API instances read `test/fixtures/vulnfeed-config.yaml`, the same settings file the snapshot build gives the ingest image (section 4.4a). This matters because serve builds the `listSources` answer from its own configured sources, feeds and releases, answers empty arrays for CVE feeds its configuration disables, and answers `404` for OVAL releases it does not configure; ingest and serve must agree. The file also sets `stale_after` far beyond any snapshot's age (for example `87600h`), so a snapshot older than the server's default of 168h still reports its sources as `ok`. The API instances are reached as `localhost` or `127.0.0.1`, which the server accepts without an `allowed_hosts` entry.
 
-`ENGINE ?= podman`.
+`ENGINE ?= podman`. The server's images are private on `ghcr.io` (owner decision, 2026-11-30): `make fixtures` and a stack start that has to pull them need a `podman login ghcr.io` with a token that can read the packages, and fail with that instruction when the login is missing.
 
 ### 4.4a Snapshot build
 
@@ -101,14 +109,14 @@ Both API instances read `test/fixtures/vulnfeed-config.yaml`, the same settings 
 Rules:
 
 - The dumps and `test/fixtures/snapshot.json` are git-ignored: they describe the local snapshot only. `make fixtures` refuses to replace existing dumps unless `REBUILD=1` is given.
-- `test/fixtures/vulnfeed-config.yaml` is handwritten and committed, and is the one settings file for both the ingest runs and the stack's API instances. MSRC is pinned to a commit SHA through `sources.msrc.ref`; exactly one OVAL family with one release is enabled, and every other OVAL family is set to `[]` (`vulnfeed` enables nine families by default, and only the file can turn one off); the CVE and CPE feeds are the smallest set that still gives a CVE with records in at least two feeds, a CPE matched by at least three CVEs, and a KB with supersedence. The exact feeds are chosen in `add-integration-testing`'s design after M0 measures time and size. CVE, CPE and OVAL data come from rolling upstream sources, so every rebuild can differ.
+- `test/fixtures/vulnfeed-config.yaml` is handwritten and committed, and is the one settings file for both the ingest runs and the stack's API instances. MSRC is pinned to a commit SHA through `sources.msrc.ref`; exactly one OVAL family with one release is enabled, and every other OVAL family is set to `[]` (`vulnfeed` enables nine families by default, and only the file can turn one off); the CVE and CPE feeds are the smallest set that still gives a CVE with records in at least two feeds, a CPE matched by at least three CVEs, and a KB with supersedence. M0 measured a set that meets these needs: CVE feeds `nvd` and `paloalto`, CPE feed `nvd`, OVAL `debian` `["12"]`, MSRC at a pinned commit. It took about 13.5 minutes (CVE 345 s, CPE 398 s, OVAL 16 s, MSRC 6 s), peaked at 4.4 GB (the CPE ingest), and gave a 3.5 GB database with dumps of about 300 MB each (`docs/m0-findings.md` section 9). It is the starting point for `add-integration-testing`'s design. CVE, CPE and OVAL data come from rolling upstream sources, so every rebuild can differ.
 - From a local pin (ADR-0014), `make fixtures` uses the local ingest and serve images recorded in the lock, and exits non-zero, naming the image, when the lock has no entry for one of them. The role files come from `spec/upstream/roles/`, so `SERVER_REPO` is not needed again.
 
 ### 4.5 Scenario source and expected values
 
 The scenario list is the capability `sdk-scenarios` itself: `openspec/specs/sdk-scenarios/spec.md`, or the delta in an active change before archive. There is no separate scenario file. `sdktool scenarios-check` reads the `#### Scenario:` titles from there and matches them to test markers. Which API instance a scenario uses (`api` or `api-partial`) follows from its GIVEN step and is set in the test.
 
-`test/fixtures/expected.yaml` holds the known CVE (with the feeds that have records for it), the known CPE and its CVE IDs, the CPE title query, the known OVAL package with its definition IDs, the known KB with its superseding KBs, the current KB without supersedence, and the known MSRC CVE with a product and KB. Values are exact and describe one snapshot. `expected.yaml` records which one under `snapshot:`, as the SHA-256 of `fixtures.dump` and of `fixtures-partial.dump` it was written from. Every build of the snapshot gives new dumps, even from the same pinned images, because CVE, CPE and OVAL data roll upstream; the dump hashes are therefore the snapshot's identity. (The `upstreamVersion` that `listSources` reports cannot serve: for CVE, CPE and OVAL it is the version of the library linked into the image, which only a new pin changes.)
+`test/fixtures/expected.yaml` holds the known CVE (with the feeds that have records for it), the known CPE and its CVE IDs, the CPE title query (the CPE's full product title, such as `Palo Alto Networks PAN-OS`; M0 showed that short queries rank other products first), the known OVAL package with its definition IDs, the known KB with its superseding KBs, the current KB without supersedence, and the known MSRC CVE with a product and KB. Values are exact and describe one snapshot. `expected.yaml` records which one under `snapshot:`, as the SHA-256 of `fixtures.dump` and of `fixtures-partial.dump` it was written from. Every build of the snapshot gives new dumps, even from the same pinned images, because CVE, CPE and OVAL data roll upstream; the dump hashes are therefore the snapshot's identity. (The `upstreamVersion` that `listSources` reports cannot serve: for CVE, CPE and OVAL it is the version of the library linked into the image, which only a new pin changes.)
 
 Before any test, `make test-integration` runs `sdktool snapshot-check`. It exits non-zero, before starting the stack, when no dump exists (telling the caller to run `make fixtures`), or when the local dumps' SHA-256 differ from `snapshot:` in `expected.yaml`. In the second case it prints both hashes and says to refresh `expected.yaml`, values and `snapshot:` together, from the local snapshot in one commit. `make fixtures` never writes `expected.yaml`; a person refreshes it deliberately, reading values from the local snapshot.
 
@@ -126,8 +134,10 @@ Where SDKs cannot behave the same (for example a generator that rejects a malfor
 
 `make release-prep` does not run the integration suite. It prints one line reminding the owner to run `make test-integration` before tagging.
 
-## 5. Open questions (M0)
+## 5. Answers from M0
 
-- Does Angular's HttpClient run under Vitest in Node with `provideHttpClient(withFetch())`? If not, use a minimal Angular test app and update section 4.2.
-- Prism flags for request validation and for the `Prefer: code=404` header, and mock bodies from schema-level examples.
-- Time, peak memory and disk of the snapshot build on a developer machine, and whether the chosen feeds meet the content rules of section 4.4a.
+All answered in `docs/m0-findings.md` (2026-11-30):
+
+- Angular under Vitest in Node works without a test app: `TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting())`, providers `provideZonelessChangeDetection()`, `provideHttpClient(withFetch())` and `BASE_PATH`, and `import '@angular/compiler'` first (the SDK is partially compiled by ng-packagr). Because the SDK is linked from its build folder, which has its own `node_modules`, `tests/typescript-angular/vitest.config` sets `resolve.dedupe` for `@angular/core`, `@angular/common`, `@angular/platform-browser` and `rxjs`, and `server.deps.inline` for the SDK; without it, two Angular copies give `NG0203`.
+- Prism: section 4.3.
+- Snapshot build: section 4.4a.

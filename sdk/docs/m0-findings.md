@@ -23,6 +23,7 @@ M0 is a throwaway spike (CLAUDE.md). Everything it generated lived in a scratch 
 | Go module path | Needs `--git-host`, `--git-user-id`, `--git-repo-id` CLI flags | SPEC-002 4.2 and 4.5 |
 | Prism on the 3.1 contract | Usable static mocks, `Prefer: code` honoured, invalid requests answered `422` | Contract test must not follow `nextCursor` |
 | asciidoc include layout | Fits through `intro.adoc`; no template override | SPEC-004 4.2 |
+| Angular under Vitest in Node | Works with zoneless change detection and a Vitest dedupe config | SPEC-003 5 |
 | Trimmed snapshot ingest | See section 9 | See section 9 |
 
 ## 2. Spec intake (SPEC-001 sections 4.3, 4.4; ADR-0016)
@@ -80,7 +81,7 @@ Raw access exists everywhere: `*Raw` (fetch), `observe: 'response'` (Angular), t
 
 The planned requirements say every SDK raises a **typed** `ErrorModel` (contract-testing "Errors surface as typed problems"; eight `sdk-scenarios` scenarios). Three generators do not do that by default. Owner answer D8 (map undeclared statuses to the error model "where M0 shows the generator can") is met by none for undeclared statuses, except operations that declare `default` (`health`, `ready`, `listSources`).
 
-This needs an owner decision before M3 (section 10, question 1).
+Owner decision (section 10, question 1): a generated typed error helper per SDK (SPEC-002 4.6a), added in `add-sdk-generation`.
 
 ## 5. Added fields (TEST-020), nullable arrays, enums
 
@@ -117,6 +118,10 @@ asciidoc (`specDir`, `snippetDir`):
 - There is one global hook, `intro.adoc`. The five handwritten sections fit without a template override: `intro.adoc` holds the introduction and includes the other four files. SPEC-004 4.2 should say so.
 - `specDir` and `snippetDir` are written into `index.adoc` as attributes with the path the generator saw (a container path). The render step must override them (`asciidoctor -a specDir=<path>`), or generation must use a path that also resolves from `docs/api/asciidoc/`.
 - The html2 `appDescription` default comes from `info.description`, which `vulnfeed` lacks; set it in `config/docs-html2.yaml`.
+
+## 8a. Angular under Vitest in Node
+
+The generated Angular 22 SDK runs under Vitest 3 in Node against the Prism mock without a test app: `TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting())`, providers `provideZonelessChangeDetection()`, `provideHttpClient(withFetch())` and `BASE_PATH`, and `import '@angular/compiler'` first, because ng-packagr publishes a partially compiled library. With the SDK linked from its build folder (its own `node_modules`), the first run failed with `NG0203`: two copies of `@angular/core`. A `vitest.config` with `resolve.dedupe` for `@angular/core`, `@angular/common`, `@angular/platform-browser` and `rxjs`, and `server.deps.inline` for the SDK, fixed it. Recorded in SPEC-003 section 5.
 
 ## 9. Trimmed snapshot ingest
 
@@ -163,15 +168,12 @@ Not measured: the partial server's answers. The partial dump was taken before th
 
 ## 10. Questions for the owner
 
-1. **How should the three SDKs without a typed error expose `ErrorModel`?** (section 4; blocks M3 and M3b wording)
-   - (a) **A generated helper file per SDK** (recommended). A user defined template, the same tier as the spec version file (ADR-0007 tier 5, before any template override), adds one function per SDK that turns the SDK's error into `ErrorModel` plus the HTTP status: for example `toErrorModel(e: ResponseError)` in fetch, `asErrorModel(err: HttpErrorResponse)` in Angular, `ErrorModels.from(ApiException)` in Java, and thin wrappers over what Go and Python already give. Requirements then say every SDK *offers* a typed `ErrorModel` through its error or that helper. All five behave alike, including for undeclared statuses (D8).
-   - (b) **Relax the requirement** to "each SDK reports the HTTP status and the body decodes into the SDK's `ErrorModel` model". No new files; tests decode by hand in three languages; callers of those SDKs do the same.
-   - (c) **Template overrides** so the three generators throw typed errors. Closest to a native SDK, but three overrides to re-check at every generator upgrade (SPEC-002 4.8).
-2. **May `make pin` and `make fixtures` require a registry login?** `ghcr.io/d-bryan/vulnfeed` and `vulnfeed-ingest` are private: an anonymous token request is refused. CI never needs the images (it runs neither command), so a `podman login ghcr.io` prerequisite for those two local commands works. Recommended: keep the images private, document the login in `DEPENDENCIES.md` and the README, and drop "public images" from the recommended server work. The alternative is to make both packages public.
+1. **Typed errors in the three SDKs without one.** Answer (owner, 2026-11-30): (a), a generated helper file per SDK through a user defined template. Applied: requirement "Typed error access" in capability `sdk-generation` (`add-sdk-generation`), SPEC-002 section 4.6a; `contract-testing` and `sdk-scenarios` accept the `ErrorModel` "directly or through the SDK's typed error access".
+2. **Registry login.** Answer (owner, 2026-11-30): the images stay private for now; making them public is not decided. Applied: `make pin` and `make fixtures` need `podman login ghcr.io` and fail with that instruction without it (scenarios in `spec-pinning` and `integration-testing`); `DEPENDENCIES.md` lists it as a local prerequisite and no longer recommends public images.
 
 ## 11. Plan corrections to make with `/opsx:update`
 
-Independent of the questions above:
+Applied on 2026-11-30 together with the answers above (`/opsx:update` on `add-sdk-generation`, `add-contract-testing`, `add-integration-testing`, `add-spec-pinning` and `add-sdk-customization`, plus the SPEC, ADR-0015 and repo documents):
 
 | Where | Correction |
 |---|---|
@@ -184,8 +186,9 @@ Independent of the questions above:
 | SPEC-003 4.4a | Record the measured trimmed set (`nvd` and `paloalto` CVE feeds, `nvd` CPE, `debian` `12`, MSRC pinned) as the starting point for `test/fixtures/vulnfeed-config.yaml`, with the measurements |
 | SPEC-003 4.5 | `expected.yaml` stores a full CPE title for the search scenario |
 | SPEC-004 4.1, 4.2 | Set html2 `appDescription` explicitly; `intro.adoc` includes the other four sections; render overrides `specDir` |
-| SPEC-001 5, DEPENDENCIES.md | Close the Prism question (no response-level examples needed); drop that recommended server item; tick the M0 assumptions answered here |
+| SPEC-001 5, SPEC-003 5, SPEC-004 5, DEPENDENCIES.md | Close the open questions (no response-level examples needed); drop that recommended server item; tick every M0 assumption |
 | SPEC-005 4.1 | `tools/versions.env` lists the `mise.toml` versions; Prism 5.16.0 |
-| `add-sdk-generation` | Scenario "Version 0.1.0" also holds for `go.mod`'s module path; add the Go module path scenario |
+| `add-sdk-generation` | Requirement "Go module path" |
+| `add-sdk-customization` | Requirement "Unknown enum values are accepted" |
 
 ADR-0015, ADR-0016 and ADR-0017 are confirmed by M0: the server's 3.0 file is fit for generation, all five SDKs build from it, and the trimmed snapshot is practical on a developer machine. No superseding ADR is needed.

@@ -43,7 +43,7 @@ config/
   docs-asciidoc.yaml
 ```
 
-`sdktool render-config <target>` writes `build/config/<target>.yaml` (the `-c` file: `additionalProperties`, `templateDir`, `files`) and `build/config/<target>.args` (CLI flags for normalizer rules, mappings and global properties).
+`sdktool render-config <target>` writes `build/config/<target>.yaml` (the `-c` file: `additionalProperties`, `templateDir`, `files`) and `build/config/<target>.args` (CLI flags for normalizer rules, mappings, global properties and the git coordinates).
 
 Each config file uses this shape:
 
@@ -52,12 +52,16 @@ generator: go                  # target files only
 additionalProperties: {}       # in the -c file
 globalProperties: {}           # --global-property
 normalizer: {}                 # --openapi-normalizer
+excludeOperations: []          # sdk-common.yaml only; rendered into the normalizer FILTER (section 4.4)
 enumNameMappings: {}           # --enum-name-mappings
 parameterNameMappings: {}      # --parameter-name-mappings
 inlineSchemaNameMappings: {}   # --inline-schema-name-mappings
+git: {}                        # --git-host, --git-user-id, --git-repo-id (go only)
 templateDir: templates/go      # optional
 files: {}                      # optional, user defined templates
 ```
+
+M0 found that `gitHost`, `gitUserId` and `gitRepoId` given as additional properties are ignored (the Go SDK then declares `module github.com/GIT_USER_ID/GIT_REPO_ID`); only the CLI flags set them, hence the `git` key.
 
 ### 4.3 Invocation
 
@@ -99,26 +103,26 @@ Notes:
 
 - `excludeOperations` is this repo's key, not a generator option. The tag `meta` holds `health`, `ready` and `listSources`, so a tag filter cannot drop the probes and keep `listSources`. `sdktool render-config` reads every `operationId` from the pinned spec, removes the excluded ones, and writes the rest as the normalizer rule `FILTER: "operationId:<id-1>|<id-2>"`, one `|`-separated entry per kept operation, into `build/config/<target>.args`. An operation added by a later pin is therefore kept, not silently dropped. An `excludeOperations` entry that names no operation in the spec fails `render-config`.
 - Default normalizer rules in 7.x (`SIMPLIFY_ONEOF_ANYOF`, `SIMPLIFY_BOOLEAN_ENUM`, `SIMPLIFY_ONEOF_ANYOF_ENUM`, `REFACTOR_ALLOF_WITH_PROPERTIES_ONLY`) stay on. `DISABLE_ALL` and `REMOVE_X_INTERNAL=true` are never set; the second would cancel the operation filter.
-- `FILTER` syntax for an `operationId` list is confirmed in M0.
+- `FILTER` syntax for an `operationId` list was confirmed in M0 (section 5).
 - `enumNameMappings` is empty: `vulnfeed`'s three enums (`HealthStatus.status`, `ReadyStatus.status`, `SourceStatus.status`) have plain string values, and CVSS versions are plain strings, not enums.
 - `parameterNameMappings` and `inlineSchemaNameMappings` stay empty while the server spec meets the subset rules for named schemas and camel case path parameters. Mappings are not validated by the generator, so each one added needs a build gate or test.
 
 ### 4.5 Per target settings
 
-Values marked "confirm" are checked with `config-help -g <generator>` in M0.
+Option names confirmed with `config-help -g <generator>` at 7.25.0 in M0 (`docs/m0-findings.md`).
 
 | Target | `additionalProperties` |
 |---|---|
-| `typescript-fetch` | `npmName: "@d-bryan/vulnfeed-sdk-fetch"`, `npmVersion: <VERSION>`, `supportsES6: true`, `importFileExtension: ".js"`, `stringEnums: true`, `useSingleRequestParameter: true` |
-| `typescript-angular` | `npmName: "@d-bryan/vulnfeed-sdk-angular"`, `npmVersion: <VERSION>`, `ngVersion` (confirm name) set to the Angular major in the compatibility table, `fileNaming: kebab-case`, `stringEnums: true` |
-| `go` | `packageName: vulnfeed`, `packageVersion: <VERSION>`, module path `github.com/d-bryan/vulnfeed-sdk/sdks/go` (confirm how `gitUserId`, `gitRepoId` and any submodule option shape `go.mod`) |
-| `java` | `library: native`, `serializationLibrary: jackson`, `dateLibrary: java8`, `useJakartaEe: true`, `openApiNullable: false`, `groupId: io.github.dbryan`, `artifactId: vulnfeed-sdk`, `artifactVersion: <VERSION>`, `invokerPackage: io.github.dbryan.vulnfeed`, `apiPackage: io.github.dbryan.vulnfeed.api`, `modelPackage: io.github.dbryan.vulnfeed.model` |
-| `python` | `packageName: vulnfeed_sdk`, `projectName: vulnfeed-sdk`, `packageVersion: <VERSION>` |
-| All SDKs | `httpUserAgent: "vulnfeed-sdk-<target>/<VERSION>"` where the generator supports it (confirm per generator) |
+| `typescript-fetch` | `npmName: "@d-bryan/vulnfeed-sdk-fetch"`, `npmVersion: <VERSION>`, `importFileExtension: ".js"`, `stringEnums: true`, `useSingleRequestParameter: true`, `enumUnknownDefaultCase: true` (M4). `supportsES6` is no longer an option in 7.25.0 and is not set. |
+| `typescript-angular` | `npmName: "@d-bryan/vulnfeed-sdk-angular"`, `npmVersion: <VERSION>`, `ngVersion: 22.0.0` (the generator's default and the current Angular major; 20, 21 and 22 all build), `fileNaming: kebab-case`, `stringEnums: true`, `enumUnknownDefaultCase: true` (M4) |
+| `go` | `packageName: vulnfeed`, `packageVersion: <VERSION>`, `enumUnknownDefaultCase: true` (M4); `git: {host: github.com, userId: d-bryan, repoId: vulnfeed-sdk/sdks/go}`, giving `module github.com/d-bryan/vulnfeed-sdk/sdks/go` |
+| `java` | `library: native`, `serializationLibrary: jackson`, `dateLibrary: java8`, `useJakartaEe: true`, `openApiNullable: false`, `hideGenerationTimestamp: true`, `groupId: io.github.dbryan`, `artifactId: vulnfeed-sdk`, `artifactVersion: <VERSION>`, `invokerPackage: io.github.dbryan.vulnfeed`, `apiPackage: io.github.dbryan.vulnfeed.api`, `modelPackage: io.github.dbryan.vulnfeed.model`, `enumUnknownDefaultCase: true` (M4) |
+| `python` | `packageName: vulnfeed_sdk`, `projectName: vulnfeed-sdk`, `packageVersion: <VERSION>`. No `enumUnknownDefaultCase` option: Python rejects unknown enum values, recorded in `tests/README.md`. |
+| All SDKs | `httpUserAgent: "vulnfeed-sdk-<target>/<VERSION>"` (M4). It is a general property, not listed by any `config-help`; Go and Python honour it, `typescript-fetch` and Java (`native`) ignore it, and Angular runs in browsers, which forbid the header. The three are recorded in `tests/README.md`. |
 
 Docs target settings are in SPEC-004 section 4.1.
 
-Decisions: `openApiNullable: false` avoids an extra dependency. `defaultToEmptyContainer` is not set, because only Java supports it and the five SDKs should behave the same.
+Decisions: `hideGenerationTimestamp: true` makes Java generation deterministic (M0: two runs otherwise differ in 83 files, only in the `@Generated` date; the other four targets are deterministic by default). `openApiNullable: false` avoids an extra dependency. `defaultToEmptyContainer` is not set, because only Java supports it and the five SDKs should behave the same.
 
 ### 4.6 Spec version file (user defined template)
 
@@ -140,7 +144,21 @@ files:
     destinationFilename: spec_version.go
 ```
 
-Template file names must not match a default template name, or they replace it. M0 confirms destination paths for each generator.
+Template file names must not match a default template name, or they replace it. Destination paths are confirmed when M4 adds the templates.
+
+### 4.6a Typed error helper (user defined template, M2)
+
+M0 found that only Go (`GenericOpenAPIError.Model()`) and Python (`ApiException.data`) decode a problem+json error body into `ErrorModel`; `typescript-fetch` (`ResponseError`), `typescript-angular` (`HttpErrorResponse`) and Java (`ApiException` with a `String` body) leave it raw, and none decodes it for a status the operation does not declare. The owner chose a generated helper over relaxing the requirement or overriding templates (2026-11-30). Each SDK gets one supporting file, added in `add-sdk-generation` so the M3 contract tests can use it:
+
+| Target | Template | Destination | Offers |
+|---|---|---|---|
+| `typescript-fetch` | `templates/typescript-fetch/problem.mustache` | `src/problem.ts` | `async function toProblem(e: unknown): Promise<{status: number, error?: ErrorModel}>`, reading `ResponseError.response` |
+| `typescript-angular` | `templates/typescript-angular/problem.mustache` | `problem.ts` | `function toProblem(e: HttpErrorResponse): {status: number, error?: ErrorModel}` |
+| `go` | `templates/go/problem.mustache` | `problem.go` | `func AsProblem(err error, resp *http.Response) (status int, model *ErrorModel, ok bool)`, decoding `Body()` when `Model()` is nil |
+| `java` | `templates/java/Problems.mustache` | `src/main/java/io/github/dbryan/vulnfeed/Problems.java` | `static Optional<ErrorModel> errorModel(ApiException e)` with Jackson, status from `e.getCode()` |
+| `python` | `templates/python/problem.mustache` | `vulnfeed_sdk/problem.py` | `def to_problem(e: ApiException) -> tuple[int, ErrorModel \| None]`, decoding `e.body` when `e.data` is `None` |
+
+Each helper returns no `ErrorModel`, rather than raising, when the body is not a problem document. Names and signatures are settled in `add-sdk-generation`'s design; the requirement is "Typed error access" in capability `sdk-generation`.
 
 ### 4.7 Ignore files
 
@@ -159,16 +177,16 @@ M0 adds any other generator CI file it finds. Upstream rules to remember: the fi
 
 None. Each override added later gets a row: target, template path, upstream version copied from, reason, and the requirement and test that cover it. Review before every generator upgrade.
 
-## 5. Open questions (M0)
+## 5. Answers from M0
 
-Record answers in `docs/m0-findings.md`, then turn each answer into a design note here, or into a change to the relevant OpenSpec change with `/opsx:update`:
+M0 answered every open question of this section (`docs/m0-findings.md`, 2026-11-30):
 
-- How each generator handles `application/problem+json` errors: whether `ErrorModel` is a typed error, including for a status the operation does not declare (owner answer D8, ADR-0015).
-- How each generator models `additionalProperties: true`, which `vulnfeed` sets on every object, and whether the SDK then decodes a response with an undeclared field (`vulnfeed` TEST-020, capability `contract-testing`). A generator that rejects unknown fields needs a fix through the ADR-0007 order before M3 closes.
-- How each generator handles nullable arrays (`nullable: true` on every array in the 3.0 file).
-- Generated method names for the 16 operations (`getCve`, `listOvalByPackage`, `getKbSupersedence` and the rest), and whether any needs `operationIdNameMappings`.
-- Whether each generator validates path parameter patterns (`cveId`, `kbId`) and `maxItems` (the 50-ID batch) on the client side, before sending.
-- Which generators accept `httpUserAgent`.
-- The `FILTER` syntax for an `operationId` list.
-- Generated enum and model names before any mapping.
-- Minimum runtimes in generated build files, for the compatibility table.
+- Errors: typed `ErrorModel` only in Go and Python, and only for declared statuses; closed by the typed error helper (section 4.6a).
+- `additionalProperties: true`: modelled as an index signature (TypeScript), an `AdditionalProperties` map (Go), `@JsonAnySetter` with `FAIL_ON_UNKNOWN_PROPERTIES` off (Java) and `additional_properties` (Python). Every SDK decodes undeclared fields; TEST-020 needs no fix.
+- Nullable arrays: decode JSON `null` in all five.
+- Method names: idiomatic in all five (`getCve`, `GetCve`, `get_cve`); no `operationIdNameMappings`.
+- Client-side validation: no target checks the `cveId` or `kbId` patterns; only Python checks the batch `maxItems` (pydantic). The `sdk-scenarios` error scenarios allow the SDK's own validation error for exactly this.
+- `httpUserAgent`: Go and Python only (section 4.5).
+- `FILTER: "operationId:<id-1>|<id-2>"` keeps exactly the listed operations; with the 14 non-probe IDs, `health` and `ready` disappear and `listSources` stays (section 4.4).
+- Model names: exactly the 66 component schemas; the only extra names are the inline status enums (`SourceStatusStatusEnum` in TypeScript, `SourceStatus.StatusEnum` in Java). `enumNameMappings` stays empty.
+- Minimum runtimes in the generated build files: Java 11 (`maven.compiler.source`), Python 3.10 (`requires-python`), Go 1.23 (`go.mod`), `typescript-fetch` TypeScript 4 or 5, `typescript-angular` `@angular/core` `^22.0.0` with `ngVersion: 22.0.0`.

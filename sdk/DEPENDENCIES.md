@@ -1,6 +1,6 @@
 # Dependencies
 
-Last reviewed: 2026-11-30
+Last reviewed: 2026-11-30 (after M0)
 
 The server is `d-bryan/vulnfeed` (ADR-0015), taken as it publishes its API. Its first release, `v0.1.0`, has a GitHub release and serve and ingest images on `ghcr.io`.
 
@@ -8,14 +8,17 @@ The server is `d-bryan/vulnfeed` (ADR-0015), taken as it publishes its API. Its 
 
 None. Every milestone can run against `vulnfeed` `v0.1.0` as published. `make pin TAG=<tag> SERVER_REPO=../vulnfeed` pins an unreleased local tag for development only (ADR-0014).
 
+## Local prerequisites
+
+- **Toolchains:** `mise install` installs the versions pinned in `mise.toml` (Go, Temurin JDK, Maven, Node, Python).
+- **Registry login:** `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` are private (owner decision, 2026-11-30; making them public is not decided). `make pin` (image digests) and `make fixtures` (the ingest and serve images) need `podman login ghcr.io` with a token that can read the packages. CI runs neither command and needs no login.
+
 ## Recommended server work (not blocking)
 
 Work in `d-bryan/vulnfeed` that would make this repo simpler or safer. None of it is needed for M0 to M6.
 
 - [ ] **Spec files as release assets:** attach `api/openapi.yaml` and `api/openapi-3.0.yaml` to each GitHub release and list them in `checksums.txt`. Until then `make pin` reads them from the tagged commit (SPEC-001 section 4.1).
-- [ ] **Public images:** keep `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` public, so `make pin` and `make fixtures` need no registry login.
 - [ ] **Server CI adopts `spec/rules/.spectral.yaml`** from this repo, so a contract change that breaks a subset rule fails in the server's pull request instead of at pin time.
-- [ ] **Response-level examples:** if M0 shows Prism cannot build usable mock bodies from schema-level `examples`, a media-type `example` on each response body would let the contract suite use static mocks.
 
 ## Tests this repo runs for the server
 
@@ -24,29 +27,33 @@ Work in `d-bryan/vulnfeed` that would make this repo simpler or safer. None of i
 - **TEST-007**, the five SDKs compile from `openapi-3.0.yaml`: capability `sdk-build-gates` (`add-sdk-generation`).
 - **TEST-020**, an SDK generated from the current spec decodes a response with an added page-level field and an added item-level field: capability `contract-testing` (`add-contract-testing`).
 
-## Assumptions to check in M0
+## Assumptions checked in M0
 
-- [ ] All five SDK generators at 7.25.0 produce code that builds from `vulnfeed`'s `api/openapi-3.0.yaml` *(if false: fix through the ADR-0007 order and record each fix)*
-- [ ] The 3.0 and 3.1 files pass the parity and residual checks of SPEC-001 sections 4.3 and 4.4 *(if false: report to the server as a defect in its own conversion)*
-- [ ] `application/problem+json` error bodies deserialize into a typed `ErrorModel` in each SDK, including for a status the operation does not declare *(if false: per target workaround, recorded in SPEC-002 section 5)*
-- [ ] Each SDK decodes objects with undeclared fields, given `additionalProperties: true` on every object *(if false: a fix through the ADR-0007 order before M3 closes, because TEST-020 depends on it)*
-- [ ] Each generator handles nullable arrays without wrapper types or decode failures on `null`
-- [ ] The `FILTER` normalizer accepts an `operationId` list, so `health` and `ready` can be dropped while `listSources` stays *(if false: mark the probes with `x-internal` in a normalizer step, or document them as present)*
-- [ ] Each generator turns `vulnfeed`'s operationIds (`getCve`, `listOvalByPackage`, `getKbSupersedence`) into idiomatic method names *(if false: set `operationIdNameMappings` per target, recorded in SPEC-002)*
-- [ ] Which generators validate path patterns and `maxItems` on the client side *(decides the alternative outcomes in the `sdk-scenarios` error scenarios)*
-- [ ] Each generator's user agent option exists under the name `httpUserAgent` *(if false: set the header in tests and examples)*
-- [ ] Angular's HttpClient runs under Vitest in Node with `provideHttpClient(withFetch())` *(if false: minimal Angular test app)*
-- [ ] Prism can reject invalid requests, honour `Prefer: code=404`, and build bodies from schema-level `examples` against the 3.1 spec *(if false: Prism dynamic mode, or the recommended server change above)*
-- [ ] A trimmed snapshot ingest (SPEC-003 section 4.4a) fits a developer machine, and its feeds meet the content rules *(record time, peak memory and disk)*
-- [ ] The `asciidoc` generator's include layout for `snippetDir` and `specDir` fits the five handwritten sections *(if false: candidate template override, recorded first)*
-- [ ] Generation is deterministic: two runs give identical output *(if false: find and fix the source before M2 closes)*
+All checked on 2026-11-30 against `vulnfeed` `v0.1.0`; details in `docs/m0-findings.md`.
+
+- [x] All five SDK generators at 7.25.0 produce code that builds from `vulnfeed`'s `api/openapi-3.0.yaml` *(true; the Python gate needs `types-python-dateutil`)*
+- [x] The 3.0 and 3.1 files pass the parity and residual checks of SPEC-001 sections 4.3 and 4.4 *(true, no finding)*
+- [x] `application/problem+json` error bodies deserialize into a typed `ErrorModel` in each SDK, including for undeclared statuses *(false: only Go and Python, and only for declared statuses; closed by the typed error helper, SPEC-002 section 4.6a, owner decision)*
+- [x] Each SDK decodes objects with undeclared fields *(true in all five)*
+- [x] Each generator handles nullable arrays without wrapper types or decode failures on `null` *(true)*
+- [x] The `FILTER` normalizer accepts an `operationId` list *(true)*
+- [x] Each generator turns `vulnfeed`'s operationIds into idiomatic method names *(true; no `operationIdNameMappings`)*
+- [x] Which generators validate path patterns and `maxItems` on the client side *(no pattern checks anywhere; Python checks `maxItems`)*
+- [x] Each generator's user agent option exists under the name `httpUserAgent` *(a general property; Go and Python honour it, the other three are recorded in `tests/README.md`)*
+- [x] Angular's HttpClient runs under Vitest in Node with `provideHttpClient(withFetch())` *(true, with zoneless change detection and a Vitest dedupe config; SPEC-003 section 5)*
+- [x] Prism can reject invalid requests, honour `Prefer: code=404`, and build bodies from schema-level `examples` against the 3.1 spec *(true; the `404` body's `status` field reads `400`)*
+- [x] A trimmed snapshot ingest fits a developer machine, and its feeds meet the content rules *(true: about 13.5 minutes, 4.4 GB peak, 3.5 GB database)*
+- [x] The `asciidoc` generator's include layout fits the five handwritten sections *(true through `intro.adoc`; no template override)*
+- [x] Generation is deterministic *(true with `hideGenerationTimestamp: true` for Java)*
 
 ## Tool versions
 
-- [ ] openapi-generator 7.25.0 *(latest stable on 2026-11-20, released 2026-08-24; 7.26.0 is announced with breaking changes)*
-- [ ] Spectral, Prism, oasdiff, asciidoctor, Node, JDK, Python *(fill in `tools/versions.env` with the latest stable at M1, by digest for images)*
+- [x] openapi-generator 7.25.0 *(image digest `sha256:7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e`, used in M0)*
+- [x] Node 24.22.3, Temurin JDK 21.0.13.1, Maven 3.10.2, Python 3.13.18 *(pinned in `mise.toml`, used in M0)*
+- [x] Prism 5.16.0 *(used in M0)*
+- [ ] Spectral, oasdiff, asciidoctor *(fill in `tools/versions.env` with the latest stable at M1, by digest for images)*
 - [ ] OpenSpec CLI 2.1.1 (`@fission-ai/openspec`) *(latest on npm, published 2026-11-19; after a version bump run `openspec update` to refresh the generated `.claude/` files)*
-- [ ] Go 1.27 *(matches the server)*
+- [x] Go 1.27.4 *(matches the server; pinned in `mise.toml`)*
 - [ ] PostgreSQL 18 image *(matches the server's runtime; used by the snapshot build and the integration stack)*
 
 ## Open decisions (owner)

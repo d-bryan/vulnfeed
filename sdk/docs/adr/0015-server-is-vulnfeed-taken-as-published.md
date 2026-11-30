@@ -32,7 +32,8 @@ Option A (owner, 2026-11-30). The separate-repo decision of ADR-0001 stands; the
 
 ## Consequences
 
-- No server prerequisite blocks M0 to M6. `DEPENDENCIES.md` lists server work only as recommended: attaching both spec files to each release, keeping the images public, and adopting this repo's Spectral ruleset in the server's CI.
+- The server's images are private on `ghcr.io` (owner decision, 2026-11-30), so `make pin` and `make fixtures` need a `podman login ghcr.io`; CI runs neither. M0 confirmed this decision's premises (`docs/m0-findings.md`).
+- No server prerequisite blocks M0 to M6. `DEPENDENCIES.md` lists server work only as recommended: attaching both spec files to each release and adopting this repo's Spectral ruleset in the server's CI.
 - The subset rules check what the SDKs depend on, worded so that `vulnfeed` v0.1.0 passes: tags `cve`, `cpe`, `oval`, `msrc`, `meta`; errors as `ErrorModel`; no cache header rule and no response example rule.
 - Every SDK scenario names behaviour `vulnfeed` declares: `ErrorModel` statuses instead of problem-type slugs, `cursor` and `nextCursor` paging, the 50-ID batch, MSRC KB supersedence.
 - `vulnfeed` handed two of its tests to this repo (its `docs/architecture/09-VALIDATION-PLAN.md`, owner, 2026-11-27): TEST-007, covered by capability `sdk-build-gates`, and TEST-020, covered by capability `contract-testing`.

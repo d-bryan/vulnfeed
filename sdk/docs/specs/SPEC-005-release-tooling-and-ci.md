@@ -30,10 +30,10 @@ Fill at implementation time with the latest stable release, images by digest, an
 ```
 OPENAPI_GENERATOR_VERSION=7.25.0
 OPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0
-OPENAPI_GENERATOR_DIGEST=sha256:<fill>
+OPENAPI_GENERATOR_DIGEST=sha256:7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e
 OPENSPEC_VERSION=2.1.1
 SPECTRAL_VERSION=<fill>
-PRISM_IMAGE=docker.io/stoplight/prism:<fill>
+PRISM_IMAGE=docker.io/stoplight/prism:5.16.0
 PRISM_DIGEST=sha256:<fill>
 OASDIFF_IMAGE=docker.io/tufin/oasdiff:<fill>
 OASDIFF_DIGEST=sha256:<fill>
@@ -41,11 +41,14 @@ ASCIIDOCTOR_IMAGE=docker.io/asciidoctor/docker-asciidoctor:<fill>
 ASCIIDOCTOR_DIGEST=sha256:<fill>
 POSTGRES_IMAGE=docker.io/library/postgres:18-alpine
 POSTGRES_DIGEST=sha256:<fill>
-NODE_VERSION=<fill, current LTS>
-GO_VERSION=1.27
-JDK_VERSION=<fill>
-PYTHON_VERSION=<fill>
+NODE_VERSION=24.22.3
+GO_VERSION=1.27.4
+JDK_VERSION=temurin-21.0.13.1+2.0.LTS
+MAVEN_VERSION=3.10.2
+PYTHON_VERSION=3.13.18
 ```
+
+The toolchain lines match `mise.toml`, which pins the same versions for local work (`mise install`); M0 built all five SDKs with them. A change to one file changes the other in the same commit. Prism 5.16.0 is the version M0 confirmed (SPEC-003 section 4.3).
 
 PostgreSQL follows the server's major version (18, `vulnfeed`'s `deploy/compose.yaml`). The server's own images are not listed here: their digests come from `spec/spec.lock` (SPEC-001 section 4.1).
 
