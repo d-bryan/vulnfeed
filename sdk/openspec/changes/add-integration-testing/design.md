@@ -43,7 +43,7 @@ A Go subcommand (testable through the `run.Runner` seam, like `pin`), run by `ma
 Then, with every container and the network removed again on every exit path:
 
 5. With `REBUILD=1`, delete the old dumps and `snapshot.json` first, so a failed rebuild leaves no snapshot (requirement "Failed ingest keeps no snapshot").
-6. Network `vulnfeed-sdk-fixtures`; PostgreSQL with the pinned `10-roles.sh` and `roles.sql` mounted exactly as the server's deployment mounts them, and throwaway passwords; wait until `pg_isready -h 127.0.0.1` succeeds (TCP, so the init phase is over).
+6. Network `vulnfeed-sdk-fixtures`; PostgreSQL with throwaway passwords, the pinned `roles.sql` at `/vulnfeed/sql/roles.sql` as in the server's deployment, and the pinned `10-roles.sh` at `/vulnfeed/initdb/10-roles.sh`. The init script is the committed, executable `test/postgres/init/10-roles.sh`, which runs the pinned script with `bash`: the pin writes role files with mode 644, and the PostgreSQL entrypoint would source a non-executable script into its own shell, `set -u` included. Wait until `pg_isready -h 127.0.0.1` succeeds (TCP, so the init phase is over).
 7. `ingest cve`, `ingest cpe`, `ingest msrc` with the settings file, the ingest DSN and `GOMEMLIMIT=8GiB`; a non-zero exit stops the build with the container log's tail.
 8. `pg_dump --format=custom` of `vulnfeed` to `build/fixtures/fixtures-partial.dump`.
 9. `ingest oval`.
@@ -55,7 +55,7 @@ Then, with every container and the network removed again on every exit path:
 
 `test/compose.yaml`, project name `vulnfeed-sdk-test`:
 
-- `postgres`: `${POSTGRES_IMAGE}@${POSTGRES_DIGEST}`, not published. Init scripts: the pinned `spec/upstream/roles/10-roles.sh` (roles and grants on `vulnfeed`) and the handwritten `test/postgres/init/20-fixtures.sh`, which creates `vulnfeed_partial`, runs the pinned `roles.sql` on it, and restores `fixtures.dump` into `vulnfeed` and `fixtures-partial.dump` into `vulnfeed_partial` with `pg_restore --exit-on-error`. Its health check is `pg_isready -h 127.0.0.1`, which passes only after the init scripts, with enough retries for the restore.
+- `postgres`: `${POSTGRES_IMAGE}@${POSTGRES_DIGEST}`, not published. Init scripts: `test/postgres/init/10-roles.sh` (runs the pinned `10-roles.sh`, as in D2: roles and grants on `vulnfeed`) and the handwritten `test/postgres/init/20-fixtures.sh`, which creates `vulnfeed_partial`, runs the pinned `roles.sql` on it, and restores `fixtures.dump` into `vulnfeed` and `fixtures-partial.dump` into `vulnfeed_partial` with `pg_restore --exit-on-error`. Its health check is `pg_isready -h 127.0.0.1`, which passes only after the init scripts, with enough retries for the restore.
 - `api` and `api-partial`: `${VULNFEED_SERVE_IMAGE}`, `--config=/etc/vulnfeed/config.yaml serve`, the shared settings file mounted read-only, `VULNFEED_SERVER_LISTEN=0.0.0.0:8080`, the serve DSN for their database, the server deployment's hardening (`read_only`, `cap_drop: ALL`, `no-new-privileges`), published on `127.0.0.1:8080` and `127.0.0.1:8081`, starting once `postgres` is healthy.
 
 `test/stack.sh <command>` is the counterpart of `with-mock.sh`: it refuses if `8080` or `8081` already answer, runs `compose up -d`, waits up to 120 seconds for `/readyz` to answer `200` on both instances, prints every service log and exits non-zero on timeout or on a failed `up`, runs the command, and always runs `compose down --volumes`.

@@ -91,6 +91,42 @@ func write(t *testing.T, path string, b []byte) {
 	}
 }
 
+func TestImageRefOfAReleasePinIsNameAtDigest(t *testing.T) {
+	l := releaseLock()
+	l.Images = &Images{
+		Serve:  &Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:dd9f"},
+		Ingest: &Image{Name: "ghcr.io/d-bryan/vulnfeed-ingest", Digest: "sha256:3d6d"},
+	}
+	got, err := l.ImageRef("ingest")
+	if err != nil || got != "ghcr.io/d-bryan/vulnfeed-ingest@sha256:3d6d" {
+		t.Fatalf("ImageRef(ingest) = %q, %v", got, err)
+	}
+}
+
+func TestImageRefOfALocalPinIsTheImageID(t *testing.T) {
+	l := releaseLock()
+	l.Server.Source = "local"
+	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+	got, err := l.ImageRef("serve")
+	if err != nil || got != "sha256:33" {
+		t.Fatalf("ImageRef(serve) = %q, %v", got, err)
+	}
+}
+
+// Scenario: Local pin without an ingest image
+func TestImageRefWithoutAnEntryNamesTheImage(t *testing.T) {
+	l := releaseLock()
+	l.Server.Source = "local"
+	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+	_, err := l.ImageRef("ingest")
+	if err == nil || !strings.Contains(err.Error(), "ingest image") || !strings.Contains(err.Error(), Path) {
+		t.Fatalf("ImageRef(ingest) = %v", err)
+	}
+	if _, err := l.ImageRef("other"); err == nil {
+		t.Fatal("ImageRef(other) succeeded")
+	}
+}
+
 func TestVerifyPassesOnMatchingFiles(t *testing.T) {
 	if err := Verify(repo(t)); err != nil {
 		t.Fatalf("Verify = %v", err)

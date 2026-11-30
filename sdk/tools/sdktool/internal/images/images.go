@@ -40,7 +40,7 @@ func Release(r run.Runner, engine, version string) (Ref, Ref, error) {
 
 func digest(r run.Runner, engine, image string) (string, error) {
 	if _, err := r.Run(engine, []string{"pull", "--quiet", image}); err != nil {
-		return "", classify(engine, image, err)
+		return "", classify(sub, engine, image, err)
 	}
 	// Podman's .Digest is the digest the tag resolved to (the multi-arch index);
 	// Docker has no such field, and its first RepoDigest is that index instead.
@@ -60,8 +60,8 @@ func digest(r run.Runner, engine, image string) (string, error) {
 	return d, nil
 }
 
-// classify turns a pull failure into the message the scenarios name.
-func classify(engine, image string, err error) error {
+// classify turns a pull failure of subcommand sub into the message the scenarios name.
+func classify(sub, engine, image string, err error) error {
 	msg := strings.ToLower(err.Error())
 	switch {
 	case strings.Contains(msg, "unauthorized"), strings.Contains(msg, "authentication required"), strings.Contains(msg, "denied"):
@@ -75,6 +75,19 @@ func classify(engine, image string, err error) error {
 	default:
 		return cli.Fail(sub, image, "pull failed: "+err.Error())
 	}
+}
+
+// Ensure leaves ref alone when the local store has it, and pulls it otherwise;
+// a refused pull is reported for subcommand sub (capability integration-testing,
+// "No registry login for a private image").
+func Ensure(r run.Runner, engine, sub, ref string) error {
+	if _, err := r.Run(engine, []string{"image", "inspect", "--format", "{{.Id}}", ref}); err == nil {
+		return nil
+	}
+	if _, err := r.Run(engine, []string{"pull", "--quiet", ref}); err != nil {
+		return classify(sub, engine, ref, err)
+	}
+	return nil
 }
 
 // Local returns the local image IDs of serve and ingest; a missing image is nil

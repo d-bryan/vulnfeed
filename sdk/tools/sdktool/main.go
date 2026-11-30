@@ -34,6 +34,7 @@ var subcommands = map[string]subcommand{
 	"drift":             drift.Run,
 	"lock source":       lockSource,
 	"lock verify":       lockVerify,
+	"lock image":        lockImage,
 	"pin":               pinCmd,
 	"render-config":     renderConfigCmd,
 	"validate30":        validate30Cmd,
@@ -196,6 +197,25 @@ func lockSource(args []string, stdout io.Writer) error {
 		}
 	}
 	return err
+}
+
+// lockImage prints the runnable reference of the pinned serve or ingest image.
+func lockImage(args []string, stdout io.Writer) error {
+	if len(args) != 1 {
+		return cli.Usage("lock image", "lock image serve|ingest")
+	}
+	l, err := lock.Read(lock.Path)
+	if err != nil {
+		return cli.Fail("lock image", lock.Path, "cannot be read: "+err.Error())
+	}
+	ref, err := l.ImageRef(args[0])
+	if err != nil {
+		return cli.Fail("lock image", lock.Path, err.Error())
+	}
+	if _, err := fmt.Fprintln(stdout, ref); err != nil {
+		return cli.Fail("lock image", "stdout", err.Error())
+	}
+	return nil
 }
 
 func main() {

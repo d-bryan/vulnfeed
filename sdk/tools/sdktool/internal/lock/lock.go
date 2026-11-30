@@ -73,6 +73,34 @@ type Image struct {
 	ID     Quoted `yaml:"id,omitempty"`
 }
 
+// ImageRef returns the runnable reference of the "serve" or "ingest" image:
+// name@digest for a release pin, the image ID for a local pin.
+func (l Lock) ImageRef(which string) (string, error) {
+	var img *Image
+	if l.Images != nil {
+		switch which {
+		case "serve":
+			img = l.Images.Serve
+		case "ingest":
+			img = l.Images.Ingest
+		default:
+			return "", fmt.Errorf("no image %q; the lock has serve and ingest", which)
+		}
+	} else if which != "serve" && which != "ingest" {
+		return "", fmt.Errorf("no image %q; the lock has serve and ingest", which)
+	}
+	switch {
+	case img == nil:
+		return "", fmt.Errorf("%s records no %s image; pin a tag whose %s image exists (make pin)", Path, which, which)
+	case img.Digest != "":
+		return img.Name + "@" + string(img.Digest), nil
+	case img.ID != "":
+		return string(img.ID), nil
+	default:
+		return "", fmt.Errorf("%s records the %s image %s without a digest or ID", Path, which, img.Name)
+	}
+}
+
 // Marshal renders the lock deterministically.
 func Marshal(l Lock) []byte {
 	var buf bytes.Buffer
