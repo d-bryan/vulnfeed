@@ -18,8 +18,8 @@
 
 ## 4. Build gates
 
-- [ ] 4.1 Add `make build` with `LANG` running the gates of design D5 and naming a failing target, and extend `.gitignore` with `*.egg-info/`; verify `make build` passes for all five SDKs, `make build LANG=java` runs only the Java gate, and a deliberate type error in a scratch copy of the fetch SDK makes `make build LANG=typescript-fetch` fail naming `typescript-fetch` (scenarios "All gates pass", "Type error in one SDK", "Only Java", "Python type check with third party stubs")
-- [ ] 4.2 Write a `repocheck` test first that `make` targets `generate`, `build` and `test-unit` reject an unknown `LANG` and accept each of the five targets (scenarios "Unknown target", "Only Go"), then make it pass; verify with `go test ./repocheck`
+- [x] 4.1 Add `make build` with `LANG` running the gates of design D5 and naming a failing target, and extend `.gitignore` with `*.egg-info/`; verify `make build` passes for all five SDKs, `make build LANG=java` runs only the Java gate, and a deliberate type error in a scratch copy of the fetch SDK makes `make build LANG=typescript-fetch` fail naming `typescript-fetch` (scenarios "All gates pass", "Type error in one SDK", "Only Java", "Python type check with third party stubs")
+- [x] 4.2 Write a `repocheck` test first that `make` targets `generate`, `build` and `test-unit` reject an unknown `LANG` and accept each of the five targets (scenarios "Unknown target", "Only Go"), then make it pass; verify with `go test ./repocheck`
 
 ## 5. CI and documentation
 

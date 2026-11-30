@@ -37,7 +37,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := openspec-check sdktool-check spec-check
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS))
+.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS))
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -81,9 +81,12 @@ pin: $(SDKTOOL)
 		--serve-image $(SERVER_IMAGE) --ingest-image $(SERVER_INGEST_IMAGE)
 	$(MAKE) spec
 
-## generate: generate the SDKs from spec/derived/openapi-3.0.yaml (LANG=<target> for one)
-generate: $(SDKTOOL)
+## check-lang: fail on a LANG that is not an SDK target
+check-lang:
 	$(CHECK_LANG)
+
+## generate: generate the SDKs from spec/derived/openapi-3.0.yaml (LANG=<target> for one)
+generate: $(SDKTOOL) check-lang
 	@mkdir -p build
 	@set -e; for t in $(SELECTED); do \
 		$(SDKTOOL) render-config $$t; \
@@ -97,8 +100,7 @@ generate: $(SDKTOOL)
 	done
 
 ## build: the build gate of each SDK (SPEC-003 section 4.1; LANG=<target> for one)
-build:
-	$(CHECK_LANG)
+build: check-lang
 	@set -e; for t in $(SELECTED); do \
 		$(MAKE) --no-print-directory build-$$t || { echo "build: $$t failed" >&2; exit 1; }; \
 		echo "build: $$t"; \
@@ -123,8 +125,7 @@ build-python:
 	build/venv-python/bin/python -c "import vulnfeed_sdk"
 
 ## test-unit: the typed error helper tests in tests/<target>/ (LANG=<target> for one; after build)
-test-unit:
-	$(CHECK_LANG)
+test-unit: check-lang
 	@set -e; for t in $(SELECTED); do \
 		$(MAKE) --no-print-directory test-unit-$$t || { echo "test-unit: $$t failed" >&2; exit 1; }; \
 		echo "test-unit: $$t"; \
