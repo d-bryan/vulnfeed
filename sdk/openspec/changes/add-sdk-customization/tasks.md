@@ -11,7 +11,7 @@
 
 ## 3. Behaviour tests
 
-- [ ] 3.1 Write `tests/go/customization_test.go` and `tests/python/test_customization.py`: the request carries `User-Agent: vulnfeed-sdk-<target>/0.1.0` (scenario "Go SDK request"); write unknown-status tests for Java, Go, typescript-fetch and typescript-angular decoding a `listSources` item with status `paused` (scenario "New source status"); verify with `make test-unit`
+- [x] 3.1 Write `tests/go/customization_test.go` and `tests/python/test_customization.py`: the request carries `User-Agent: vulnfeed-sdk-<target>/0.1.0` (scenario "Go SDK request"); write unknown-status tests for Java, Go, typescript-fetch and typescript-angular decoding a `listSources` item with status `paused` (scenario "New source status"); verify with `make test-unit`
 - [ ] 3.2 Record in `tests/README.md` the SDKs without a user agent option (fetch, Java, Angular) and Python rejecting unknown enum values (scenario "Generator without the option"); update SPEC-002 sections 4.4 to 4.6 (Angular secondary entry point, the constants' sources) and `README.md` (the version constants); verify with `openspec validate --all --strict`
 
 ## 4. Final checks
