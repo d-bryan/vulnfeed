@@ -34,6 +34,16 @@ When the spec files of a release are accepted, `make pin` SHALL write `spec/spec
 - **THEN** `spec/spec.lock` holds source `release`, the tag, the commit SHA, both spec hashes, the `info.version`, both role file hashes and both image digests
 - **AND** `spec/upstream/openapi.yaml` and `spec/upstream/openapi-3.0.yaml` are byte identical to the files at the tagged commit
 
+#### Scenario: Image missing for the tag
+- **GIVEN** `ghcr.io/d-bryan/vulnfeed-ingest` has no image for the tag's version
+- **WHEN** `make pin` is run for that tag
+- **THEN** it exits non-zero, names the image and the version, and changes no committed file
+
+#### Scenario: No registry login for private images
+- **GIVEN** the container engine has no login for `ghcr.io`, where the server's images are private
+- **WHEN** `make pin TAG=v0.1.0` is run
+- **THEN** it exits non-zero, names `ghcr.io`, prints `podman login ghcr.io` as the fix, and changes no committed file
+
 ### Requirement: Pin copies the role files
 When a pin is accepted, `make pin` SHALL write the server's `deploy/initdb/10-roles.sh` and `deploy/sql/roles.sql` at the pinned commit, byte for byte, to `spec/upstream/roles/10-roles.sh` and `spec/upstream/roles/roles.sql`.
 
@@ -46,16 +56,6 @@ When a pin is accepted, `make pin` SHALL write the server's `deploy/initdb/10-ro
 - **GIVEN** the tagged commit has no `deploy/sql/roles.sql`
 - **WHEN** `make pin` is run for that tag
 - **THEN** it exits non-zero, names the missing file and changes no committed file
-
-#### Scenario: Image missing for the tag
-- **GIVEN** `ghcr.io/d-bryan/vulnfeed-ingest` has no image for the tag's version
-- **WHEN** `make pin` is run for that tag
-- **THEN** it exits non-zero, names the image and the version, and changes no committed file
-
-#### Scenario: No registry login for private images
-- **GIVEN** the container engine has no login for `ghcr.io`, where the server's images are private
-- **WHEN** `make pin TAG=v0.1.0` is run
-- **THEN** it exits non-zero, names `ghcr.io`, prints `podman login ghcr.io` as the fix, and changes no committed file
 
 ### Requirement: Pin refuses a version mismatch
 If the `info.version` of `api/openapi.yaml` differs from the tag without its leading `v`, `make pin` SHALL exit non-zero, print both values and change no committed file.
