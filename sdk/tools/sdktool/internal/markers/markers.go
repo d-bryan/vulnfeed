@@ -50,6 +50,52 @@ var (
 // Scan returns the markers in the source files under root/dir, in path and line order.
 func Scan(root, dir string) ([]Marker, error) {
 	var out []Marker
+	err := walk(root, dir, func(path, rel string) error {
+		found, err := scanFile(path, rel)
+		out = append(out, found...)
+		return err
+	})
+	return out, err
+}
+
+// Hit is one literal occurrence of a value in a source file.
+type Hit struct {
+	Value string
+	File  string
+	Line  int
+}
+
+// Literals returns every line of the source files under root/dir that holds one
+// of values as a whole token (a KB number also right after "KB").
+func Literals(root, dir string, values []string) ([]Hit, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	patterns := make([]*regexp.Regexp, len(values))
+	for i, v := range values {
+		patterns[i] = regexp.MustCompile(`(^|[^0-9A-Za-z_]|KB)` + regexp.QuoteMeta(v) + `($|[^0-9A-Za-z_])`)
+	}
+	var out []Hit
+	err := walk(root, dir, func(path, rel string) error {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for n, text := range strings.Split(string(data), "\n") {
+			for i, p := range patterns {
+				if p.MatchString(text) {
+					out = append(out, Hit{Value: values[i], File: rel, Line: n + 1})
+				}
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// walk calls fn for each source file under root/dir, skipping dependency and
+// output folders; a missing dir is empty.
+func walk(root, dir string, fn func(path, rel string) error) error {
 	base := filepath.Join(root, filepath.FromSlash(dir))
 	err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -68,14 +114,12 @@ func Scan(root, dir string) ([]Marker, error) {
 		if err != nil {
 			return err
 		}
-		found, err := scanFile(p, filepath.ToSlash(rel))
-		out = append(out, found...)
-		return err
+		return fn(p, filepath.ToSlash(rel))
 	})
 	if os.IsNotExist(err) {
-		return nil, nil
+		return nil
 	}
-	return out, err
+	return err
 }
 
 func scanFile(path, rel string) ([]Marker, error) {

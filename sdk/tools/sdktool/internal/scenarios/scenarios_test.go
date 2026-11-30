@@ -188,6 +188,50 @@ func TestRenamedRequirementKeepsItsScenarios(t *testing.T) {
 	}
 }
 
+const expectedYAML = `snapshot:
+  fixtures: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+cve:
+  known: CVE-2017-7529
+cpe:
+  known: cpe:/o:paloaltonetworks:pan-os
+oval:
+  release: "12"
+kb:
+  known: "5034441"
+  supersededBy: ["5042320"]
+`
+
+// Scenario: Hardcoded CVE identifier
+func TestHardcodedFixtureValuesAreFlagged(t *testing.T) {
+	files := marked(map[string]string{
+		"openspec/specs/sdk-scenarios/spec.md": mainSpec,
+		"test/fixtures/expected.yaml":          expectedYAML,
+	}, three...)
+	files["tests/go/integration/i_test.go"] = "package i\n\nconst id = \"CVE-2017-7529\"\nconst longer = \"CVE-2017-75290\"\nvar kb = 5042320\nvar release = \"12\"\n"
+	files["tests/python/integration/test_i.py"] = "CPE = 'cpe:/o:paloaltonetworks:pan-os'\n"
+	r, err := Check(tree(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`tests/go/integration/i_test.go:3: "CVE-2017-7529" is a value of test/fixtures/expected.yaml; read it from there`,
+		`tests/go/integration/i_test.go:5: "5042320" is a value of test/fixtures/expected.yaml; read it from there`,
+		`tests/python/integration/test_i.py:1: "cpe:/o:paloaltonetworks:pan-os" is a value of test/fixtures/expected.yaml; read it from there`,
+	}
+	if !reflect.DeepEqual(r.Problems, want) {
+		t.Fatalf("Problems =\n%s\nwant\n%s", strings.Join(r.Problems, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestNoExpectedFileChecksNoLiterals(t *testing.T) {
+	files := marked(map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}, three...)
+	files["tests/go/integration/i_test.go"] = "const id = \"CVE-2017-7529\"\n"
+	r, err := Check(tree(t, files))
+	if err != nil || len(r.Problems) != 0 {
+		t.Fatalf("Check = %v, %v", r.Problems, err)
+	}
+}
+
 // Scenario: Table output
 func TestTableHasARowPerScenarioAndAColumnPerTarget(t *testing.T) {
 	files := marked(map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}, three...)

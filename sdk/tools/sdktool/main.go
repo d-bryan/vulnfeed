@@ -23,6 +23,7 @@ import (
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/pin"
 	cmdrun "github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/scenarios"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/snapshot"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/source"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/workflowlint"
 )
@@ -37,6 +38,7 @@ var subcommands = map[string]subcommand{
 	"lock verify":       lockVerify,
 	"lock image":        lockImage,
 	"fixtures":          fixturesCmd,
+	"snapshot-check":    snapshotCheckCmd,
 	"pin":               pinCmd,
 	"render-config":     renderConfigCmd,
 	"validate30":        validate30Cmd,
@@ -214,6 +216,15 @@ func fixturesCmd(args []string, stdout io.Writer) error {
 		return cli.Usage("fixtures", synopsis)
 	}
 	return fixtures.Build(cmdrun.Exec{Dir: "."}, o)
+}
+
+// snapshotCheckCmd stops the integration suite when the local dumps are not the
+// snapshot expected.yaml describes.
+func snapshotCheckCmd(args []string, stdout io.Writer) error {
+	if len(args) != 0 {
+		return cli.Usage("snapshot-check", "snapshot-check")
+	}
+	return snapshot.Check(".")
 }
 
 // lockImage prints the runnable reference of the pinned serve or ingest image.

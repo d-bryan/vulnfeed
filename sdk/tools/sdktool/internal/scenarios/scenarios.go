@@ -16,6 +16,7 @@ import (
 
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/markers"
+	"gopkg.in/yaml.v3"
 )
 
 // Capability is the capability whose scenarios every SDK implements.
@@ -196,7 +197,70 @@ func Check(root string) (Result, error) {
 		}
 	}
 	r.Problems = append(r.Problems, unknown...)
+	values, err := fixtureValues(root)
+	if err != nil {
+		return Result{}, err
+	}
+	hits, err := markers.Literals(root, "tests", values)
+	if err != nil {
+		return Result{}, err
+	}
+	for _, h := range hits {
+		r.Problems = append(r.Problems, fmt.Sprintf("%s:%d: %q is a value of %s; read it from there", h.File, h.Line, h.Value, expectedFile))
+	}
 	return r, nil
+}
+
+// expectedFile holds the integration tests' identifiers and values (SPEC-003 4.5).
+const expectedFile = "test/fixtures/expected.yaml"
+
+var (
+	cveID    = regexp.MustCompile(`^CVE-\d{4}-\d{4,}$`)
+	kbNumber = regexp.MustCompile(`^\d{5,8}$`)
+)
+
+// fixtureValues returns the CVE IDs, CPE URIs and KB numbers in expected.yaml,
+// which no test may write out (capability integration-testing, "Shared
+// expected values"); without the file there are none.
+func fixtureValues(root string) ([]string, error) {
+	raw, err := os.ReadFile(filepath.Join(root, expectedFile))
+	if err != nil {
+		return nil, nil
+	}
+	var doc any
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("%s: %v", expectedFile, err)
+	}
+	seen := map[string]bool{}
+	var out []string
+	var visit func(v any)
+	visit = func(v any) {
+		switch t := v.(type) {
+		case map[string]any:
+			keys := make([]string, 0, len(t))
+			for k := range t {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				if k != "snapshot" {
+					visit(t[k])
+				}
+			}
+		case []any:
+			for _, e := range t {
+				visit(e)
+			}
+		default:
+			s := fmt.Sprint(t)
+			if (cveID.MatchString(s) || strings.HasPrefix(s, "cpe:") || kbNumber.MatchString(s)) && !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+	}
+	visit(doc)
+	return out, nil
 }
 
 // Table renders one row per scenario and one column per target, "yes" or "-".
