@@ -87,7 +87,7 @@ Integration tests run on a developer machine only (ADR-0017). CI has no integrat
 
 | Service | Image | Notes |
 |---|---|---|
-| `postgres` | `postgres:18-alpine` (digest in `tools/versions.env`) | Init scripts in `test/postgres/init/` create the databases `vulnfeed` and `vulnfeed_partial`, run the pinned `spec/upstream/roles/roles.sql` once per database (it grants on the database named by the `psql` variable `DBNAME`) with `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` set to throwaway values, then restore `test/fixtures/fixtures.dump` into `vulnfeed` and `test/fixtures/fixtures-partial.dump` into `vulnfeed_partial`. |
+| `postgres` | `postgres:18.7-trixie`, the server deployment's own image (digest in `tools/versions.env`) | Init scripts in `test/postgres/init/` create the databases `vulnfeed` and `vulnfeed_partial`, run the pinned `spec/upstream/roles/roles.sql` once per database (it grants on the database named by the `psql` variable `DBNAME`) with `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` set to throwaway values, then restore `test/fixtures/fixtures.dump` into `vulnfeed` and `test/fixtures/fixtures-partial.dump` into `vulnfeed_partial`. |
 | `api` | `images.serve` from `spec/spec.lock` | `vulnfeed serve` with the serve role's connection string for `vulnfeed` and a listen address of `0.0.0.0:8080` inside the container, set through `vulnfeed`'s settings (names read from its `deploy/compose.yaml` and `deploy/.env.example` at the pinned tag). Published at `127.0.0.1:8080`. |
 | `api-partial` | same image | Same, for `vulnfeed_partial`. Published at `127.0.0.1:8081`. |
 
@@ -130,7 +130,7 @@ Where SDKs cannot behave the same (for example a generator that rejects a malfor
 
 ### 4.7 Examples
 
-`examples/<target>/kb-superseded/`, under about 40 lines each, calling `getKbSupersedence`. Argument: a KB number, digits only (default the known KB from `expected.yaml`). The README links all five.
+`examples/<target>/kb-superseded/`, under about 40 lines each, calling `getKbSupersedence`. Argument: a KB number, digits only, with no default, so no example repeats a value from `expected.yaml`; without it the example prints its usage and exits 2. The README links all five.
 
 ### 4.8 Release reminder
 

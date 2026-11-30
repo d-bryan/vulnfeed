@@ -2,7 +2,7 @@
 
 ## 1. Settings and pins
 
-- [ ] 1.1 Add `test/fixtures/vulnfeed-config.yaml` (design D1), `POSTGRES_IMAGE` and `POSTGRES_DIGEST` in `tools/versions.env`, and `test/fixtures/*.dump`, `test/fixtures/snapshot.json` in `.gitignore`; update SPEC-003 section 4.4 (the server's `postgres:18.7-trixie` image) and section 4.7 (the KB argument has no default); verify with `make print-POSTGRES_DIGEST` and `openspec validate --all --strict`
+- [x] 1.1 Add `test/fixtures/vulnfeed-config.yaml` (design D1), `POSTGRES_IMAGE` and `POSTGRES_DIGEST` in `tools/versions.env`, and `test/fixtures/*.dump`, `test/fixtures/snapshot.json` in `.gitignore`; update SPEC-003 section 4.4 (the server's `postgres:18.7-trixie` image) and section 4.7 (the KB argument has no default); verify with `make print-POSTGRES_DIGEST` and `openspec validate --all --strict`
 
 ## 2. Lock and snapshot tooling
 

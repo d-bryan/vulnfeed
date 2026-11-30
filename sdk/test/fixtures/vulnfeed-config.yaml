@@ -1,0 +1,40 @@
+# vulnfeed settings for the local integration snapshot (SPEC-003 section 4.4a;
+# add-integration-testing design D1). One file for both: make fixtures gives it
+# to every ingest run, and the stack's two API instances serve with it, because
+# serve builds listSources, empty CVE feed arrays and OVAL 404s from its own
+# settings. The smallest set that meets every client scenario (docs/m0-findings.md
+# section 9). Keep credentials out of it.
+
+# Far beyond any snapshot's age, so an old snapshot still reports "ok".
+stale_after: 87600h
+
+sources:
+  cve:
+    nvd: true
+    vulncheck: false
+    euvd: false
+    cisco: false
+    paloalto: true
+    mitre: false
+    fortinet: false
+    jvn: false
+  cpe:
+    nvd: true
+    vuls: false
+    jvn: false
+  oval:
+    # Only this file can turn a family off: an empty list.
+    debian: ["12"]
+    ubuntu: []
+    alpine: []
+    redhat: []
+    oracle: []
+    amazon: []
+    fedora: []
+    suse:
+      suse-enterprise-server: []
+      opensuse-leap: []
+  msrc:
+    enabled: true
+    # A commit SHA of vulsio/windows-vuln-feed pins the MSRC data.
+    ref: be0cda9a1595f6a83bfaa57ca6efa47dbc52a506
