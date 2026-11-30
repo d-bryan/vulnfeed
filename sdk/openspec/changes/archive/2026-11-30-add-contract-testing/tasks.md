@@ -17,7 +17,7 @@
 
 ## 4. Contract tests
 
-- [ ] 4.1 Move unit selection to design D3 (Vitest `--exclude 'contract/**'`, Go tag `contract`, surefire excludes and Maven profile `contract` in `tests/java/pom.xml`, pytest marker `contract` registered in `tests/python/pytest.ini`), add `make test-contract` (design D8: `contract-coverage`, then `with-mock.sh` around `test-contract-<target>`), and `test/contract/added-fields/list-cve-ids.json` and `get-cve.json` (design D6); verify `make test-unit` still passes and `make test-contract LANG=go` fails listing all 16 operations for `go`
+- [x] 4.1 Move unit selection to design D3 (Vitest `--exclude 'contract/**'`, Go tag `contract`, surefire excludes and Maven profile `contract` in `tests/java/pom.xml`, pytest marker `contract` registered in `tests/python/pytest.ini`), add `make test-contract` (design D8: `contract-coverage`, then `with-mock.sh` around `test-contract-<target>`), and `test/contract/added-fields/list-cve-ids.json` and `get-cve.json` (design D6); verify `make test-unit` still passes and `make test-contract LANG=go` fails listing all 16 operations for `go`
 - [x] 4.2 Write `tests/go/contract/contract_test.go`: one test per operation with its `op:` marker (design D4), the documented `404` test (scenario "Documented not found response"), and the two added-field tests (scenarios "Added page-level field is ignored", "Added item-level field is ignored"); fix any SDK failure through config in ADR-0007 order; verify with `make test-contract LANG=go`
 - [x] 4.3 Same for Python in `tests/python/contract/test_contract.py`; verify with `make test-contract LANG=python`
 - [x] 4.4 Same for Java in `tests/java/src/test/java/io/github/dbryan/vulnfeed/tests/contract/ContractTest.java`; verify with `make test-contract LANG=java`
@@ -33,7 +33,7 @@
 
 ## 6. Final checks
 
-- [ ] 6.1 Run `openspec validate add-contract-testing --strict`, `openspec validate --all --strict` and `make check`, and confirm `git status --porcelain` is empty afterwards (no regeneration drift, no test leftovers)
+- [x] 6.1 Run `openspec validate add-contract-testing --strict`, `openspec validate --all --strict` and `make check`, and confirm `git status --porcelain` is empty afterwards (no regeneration drift, no test leftovers)
 
 ## Workflow follow-up
 
