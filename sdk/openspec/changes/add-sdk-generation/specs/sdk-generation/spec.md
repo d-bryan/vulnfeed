@@ -99,13 +99,6 @@ The Java SDK SHALL send requests with the JDK's own HTTP client, with no third p
 - **WHEN** the Java SDK is generated
 - **THEN** `sdks/java/pom.xml` lists no OkHttp or Apache HttpClient dependency
 
-### Requirement: Java SDK without nullable wrapper
-The Java SDK SHALL NOT depend on `jackson-databind-nullable`.
-
-#### Scenario: Nullable dependency absent
-- **WHEN** the Java SDK is generated
-- **THEN** `sdks/java/pom.xml` lists no `jackson-databind-nullable` dependency
-
 ### Requirement: TypeScript SDKs are ES modules
 Both TypeScript SDKs SHALL build to ES modules whose relative imports carry `.js` extensions.
 

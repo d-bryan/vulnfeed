@@ -122,7 +122,7 @@ Option names confirmed with `config-help -g <generator>` at 7.25.0 in M0 (`docs/
 
 Docs target settings are in SPEC-004 section 4.1.
 
-Decisions: `hideGenerationTimestamp: true` makes Java generation deterministic (M0: two runs otherwise differ in 83 files, only in the `@Generated` date; the other four targets are deterministic by default). `openApiNullable: false` avoids an extra dependency. `defaultToEmptyContainer` is not set, because only Java supports it and the five SDKs should behave the same.
+Decisions: `hideGenerationTimestamp: true` makes Java generation deterministic (M0: two runs otherwise differ in 83 files, only in the `@Generated` date; the other four targets are deterministic by default). `openApiNullable: false` keeps `JsonNullable` wrappers out of the model types. The `native` library's `pom.mustache` still declares `jackson-databind-nullable` unconditionally (7.25.0), unused by the generated code; the owner accepted that over a template override (2026-11-30), so there is no requirement against it. `defaultToEmptyContainer` is not set, because only Java supports it and the five SDKs should behave the same.
 
 ### 4.6 Spec version file (user defined template)
 
