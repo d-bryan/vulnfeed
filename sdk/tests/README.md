@@ -8,13 +8,21 @@ Handwritten tests of the five generated SDKs (SPEC-003). Each folder is one targ
 |---|---|---|---|
 | Unit: typed error helper | `tests/<target>/` outside `contract/` | `make test-unit` | `make build` |
 | Contract: every operation against a Prism mock of `spec/upstream/openapi.yaml`, plus the added-field tests | `tests/<target>/contract/` (Java: `src/test/java/io/github/dbryan/vulnfeed/tests/contract/`) | `make test-contract` | `make build`, Node (Prism runs from `test/prism/`) |
-| Integration: client scenarios against the local fixture stack | arrives with `add-integration-testing` | `make test-integration` | `make fixtures` |
+| Integration: every `sdk-scenarios` scenario and the `kb-superseded` example against the local fixture stack | `tests/<target>/integration/` (Java: `src/test/java/io/github/dbryan/vulnfeed/tests/integration/`) | `make test-integration` (local only, ADR-0017) | `make build`, `make fixtures`, and `test/fixtures/expected.yaml` written from that snapshot |
 
 `LANG=<target>` runs one target, for example `make build test-contract LANG=go`.
 
-How each framework keeps the layers apart: Vitest runs `contract/` only for `test-contract` and excludes it otherwise; Go contract files carry the build tag `contract`; Maven profile `contract` includes only `**/contract/**`; pytest marker `contract` (registered in `tests/python/pytest.ini`).
+How each framework keeps the layers apart: Vitest runs `contract/` or `integration/` for those layers and excludes both from unit runs; Go files carry the build tag `contract` or `integration`; Maven profiles `contract` and `integration` include only their folder; pytest markers `contract` and `integration` (registered in `tests/python/pytest.ini`).
 
 `make test-contract` first runs `sdktool contract-coverage`, which fails, naming the operation and the target, if an operation the SDKs expose has no contract test. It then starts Prism on `127.0.0.1:4010` with `test/prism/with-mock.sh`, which stops it again on every exit path. `VULNFEED_MOCK_URL` points the tests at another mock.
+
+## The integration layer
+
+`make fixtures` builds the snapshot once (design D2 of `add-integration-testing`): PostgreSQL with the pinned role files, the pinned ingest image for `cve`, `cpe` and `msrc`, a partial dump, `oval`, a check through the pinned serve image that every item `test/fixtures/vulnfeed-config.yaml` enables is `ok`, then the full dump. It checks the lock, the role files and the images (and a `ghcr.io` login when one has to be pulled) before starting any container, and refuses to replace a snapshot without `REBUILD=1`. Measured on this machine (Podman, 8 CPUs, 15.5 GiB): 13 min 22 s in all (CVE 5 min 0 s, CPE 7 min 18 s, MSRC 4 s, OVAL 13 s), dumps of 307 MB (full) and 293 MB (partial).
+
+`make test-integration` runs `sdktool snapshot-check`, then `test/stack.sh`, which starts `test/compose.yaml`: PostgreSQL restores both dumps (66 s here), and two API instances of the pinned serve image answer on `127.0.0.1:8080` (full) and `127.0.0.1:8081` (partial). The stack stops on every exit path, and after 120 seconds without both instances ready it prints every service log and stops. Where something else already serves `8080` (such as the server's own `deploy/compose.yaml`), `VULNFEED_FULL_PORT=18080 VULNFEED_PARTIAL_PORT=18081 make test-integration` moves the stack; the tests and examples follow through `VULNFEED_URL` and `VULNFEED_PARTIAL_URL`.
+
+Every identifier and expected value comes from `test/fixtures/expected.yaml`, which describes one snapshot, named by its dumps' SHA-256 under `snapshot:`. Another machine's `make fixtures` gives other dumps (CVE, CPE and OVAL data roll upstream), and `snapshot-check` then stops the suite until `expected.yaml` is refreshed from the new snapshot, values and `snapshot:` together, in one commit. `make scenarios-check` rejects a test that writes out one of its CVE IDs, CPE URIs or KB numbers.
 
 ## Markers
 
@@ -22,6 +30,7 @@ One per line, in a comment directly above the test:
 
 - `op: <operationId>` marks a contract test. Only files under a `contract` folder count for `contract-coverage`.
 - `scenario: <exact scenario title>` marks a test of a scenario of capability `sdk-scenarios`; `make scenarios-check` requires one in every target and rejects a title the capability does not have.
+- `sdk-examples: <title>` marks the tests that run a target's `kb-superseded` example.
 
 The helper tests use `sdk-generation: <title>` and the contract tests `scenario of contract-testing: <title>` to name the scenarios of their own capabilities without being read as `sdk-scenarios` markers.
 
@@ -35,4 +44,7 @@ The helper tests use `sdk-generation: <title>` and the contract tests `scenario 
 - **The documented 404 needs `Accept: application/problem+json`.** Prism serves a response only in a media type the request accepts and otherwise falls back to the 200. Go, Python and Angular ask for `application/json` only, so their 404 tests add `application/problem+json`; Java sends both and fetch sends `*/*`, so theirs need nothing extra. The real server does not negotiate.
 - **Angular checks the body's shape.** Its models are TypeScript interfaces and `HttpClient` only parses JSON, so its contract tests check the documented type's first required property; the other targets check the decoded type (Python `isinstance`, fetch `instanceOfX`, typed results in Go and Java).
 - **Go error messages print pointer addresses.** The generator's `formatErrorMessage` prints `ErrorModel`'s pointer fields `Title` and `Detail` with `%s`, so `err.Error()` reads `422 Unprocessable Entity %!s(*string=0x78c14ef93e40)`. Use `vulnfeed.AsProblem` for the status and the `ErrorModel`. Fixing the text needs a template override (ADR-0007, last resort); not done.
+- **Batch over the limit, Python.** The Python SDK checks `maxItems` before sending, so a 51-ID batch raises its own `pydantic.ValidationError` and never reaches the server; the other four SDKs send it and get the server's `422`. The scenario allows both.
+- **Angular outside a component tree.** The Angular example builds its injector with `createApplication`, calls `enableProdMode()` (the development-mode checks read the DOM, which Node lacks), and is installed with `install-links=true`, because a linked SDK resolves a second copy of `@angular/core` (`NG0203`).
+- **Examples run as built programs.** Go's test builds the example and runs the binary, because `go run` reports every failing exit as `1`; Java runs it as a single-file program on the test JVM's class path; the TypeScript examples run with `node main.ts` (Node 24 strips types).
 - **Headers per call.** fetch `initOverrides`, Python `_headers`, Java's `headers` overload of every method, Go a client with `AddDefaultHeader`, Angular an `HttpContextToken` read by an interceptor.

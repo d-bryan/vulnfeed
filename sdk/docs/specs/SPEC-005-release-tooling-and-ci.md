@@ -60,6 +60,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 |---|---|
 | `pin` | `spec-pinning` (reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
 | `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses a local pin when `CI=true`) |
+| `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`, or a local pin's image ID) |
 | `check30` | `spec-intake` |
 | `parity` | `spec-intake` |
 | `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |

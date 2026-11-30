@@ -1,0 +1,54 @@
+# Expected values of the integration scenarios (SPEC-003 section 4.5;
+# add-integration-testing design D5). Exact values describe one local snapshot,
+# the one whose dumps have the SHA-256 under snapshot:. make test-integration
+# stops when the local dumps differ. After `make fixtures REBUILD=1`, refresh
+# every value and snapshot: together, from the new snapshot, in one commit;
+# make fixtures never writes this file. Tests read every identifier from here.
+
+snapshot:
+  fixtures: 8773cc9f2b766155928b7cc1e5fc00759bd16f90679902a9162f9be72eefbda5
+  partial: a04cd002b93a2024fbe710256bac51925e7831a8ead6e4230076ed3c5bfa9609
+
+# listSources items as source/feed/release, from test/fixtures/vulnfeed-config.yaml.
+sources:
+  enabled: [cve/nvd, cve/paloalto, cpe/nvd, oval/debian/12, msrc]
+  disabled: [cve/vulncheck, cve/euvd, cve/cisco, cve/mitre, cve/fortinet, cve/jvn, cpe/vuls, cpe/jvn]
+
+cve:
+  # Records in two feeds.
+  known: CVE-2017-7529
+  feeds: [nvd, paloalto]
+  # Well formed; no feed has it.
+  unknown: CVE-1999-99999
+
+cpe:
+  # Matched by four CVEs, so limit=2 pages twice.
+  known: cpe:/a:paloaltonetworks:prisma_cloud
+  cveIds: [CVE-2021-3033, CVE-2021-3039, CVE-2021-3043, CVE-2024-5906]
+  # A full product title; shorter queries rank other entries first.
+  title: Palo Alto Networks Prisma Cloud 32 Compute Edition
+  firstMatch: cpe:/a:paloaltonetworks:prisma_cloud:32::~~compute~~~
+
+oval:
+  family: debian
+  release: "12"
+  package: xz-utils
+  definitionIds:
+    - oval:org.debian:def:184200259934943266581499392066748872554
+    - oval:org.debian:def:24658216336061002269230670964112154004
+    - oval:org.debian:def:292167872209511450412175147727463395914
+    - oval:org.debian:def:308857370885234392298352395103210826020
+  # A release of the family the settings do not configure.
+  unconfiguredRelease: "11"
+
+kb:
+  known: "5034441"
+  # Ascending numeric order.
+  supersededBy: ["5042320", "5046400"]
+  # Nothing supersedes it (the server answers 404).
+  current: "5046400"
+
+msrc:
+  cve: CVE-2024-21412
+  product: Windows 10 Version 1809 for x64-based Systems
+  article: "5034768"

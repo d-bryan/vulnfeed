@@ -38,6 +38,7 @@ vulnfeed-sdk/
 |-- examples/<target>/kb-superseded/    handwritten, one per target
 |-- test/
 |   |-- compose.yaml                    integration stack (local only)
+|   |-- stack.sh                        starts the stack around a command and always stops it
 |   |-- prism/                          Prism 5.16.0 from npm (package.json, lockfile) and with-mock.sh
 |   |-- contract/added-fields/          handwritten response bodies with an undeclared field (TEST-020)
 |   |-- postgres/init/                  roles and restore scripts

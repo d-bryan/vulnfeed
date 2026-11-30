@@ -15,3 +15,4 @@ test/prism/node_modules/
 # The local integration snapshot (ADR-0017): built by make fixtures, never committed.
 test/fixtures/*.dump
 test/fixtures/snapshot.json
+__pycache__/
