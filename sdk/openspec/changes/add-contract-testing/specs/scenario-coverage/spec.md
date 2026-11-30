@@ -7,7 +7,7 @@ Defines how the repo proves that every client scenario in capability sdk-scenari
 ## ADDED Requirements
 
 ### Requirement: Every scenario in every SDK
-`make scenarios-check` SHALL fail when a scenario of capability `sdk-scenarios`, in `openspec/specs/` or in an active change, has no test in some target carrying the marker `scenario: <exact scenario title>`.
+`make scenarios-check` SHALL fail when a scenario of capability `sdk-scenarios`, in `openspec/specs/` or in an active change that has a `tasks.md`, has no test in some target carrying the marker `scenario: <exact scenario title>`.
 
 #### Scenario: Missing implementation
 - **GIVEN** the Java tests have no test marked with the title of an `sdk-scenarios` scenario
@@ -18,6 +18,11 @@ Defines how the repo proves that every client scenario in capability sdk-scenari
 - **GIVEN** every scenario title is marked in all five targets
 - **WHEN** `make scenarios-check` is run
 - **THEN** it exits zero
+
+#### Scenario: Planned change not started
+- **GIVEN** an active change without a `tasks.md` adds a scenario to capability `sdk-scenarios`
+- **WHEN** `make scenarios-check` is run
+- **THEN** that scenario is not required and the run exits zero
 
 ### Requirement: Unknown markers are rejected
 If a test carries a `scenario:` marker whose title matches no scenario of capability `sdk-scenarios`, `make scenarios-check` SHALL exit non-zero and print the file and line.
