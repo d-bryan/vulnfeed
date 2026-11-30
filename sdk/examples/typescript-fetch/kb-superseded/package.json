@@ -1,0 +1,11 @@
+{
+  "name": "vulnfeed-sdk-example-typescript-fetch-kb-superseded",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.ts"
+  },
+  "dependencies": {
+    "@d-bryan/vulnfeed-sdk-fetch": "file:../../../sdks/typescript-fetch"
+  }
+}

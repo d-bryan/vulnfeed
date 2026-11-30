@@ -37,7 +37,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures
+.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS))
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -120,7 +120,7 @@ build-java:
 
 build-python:
 	$(MISE) python -m venv build/venv-python
-	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./sdks/python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION)
+	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./sdks/python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION) pyyaml==$(PYYAML_VERSION)
 	build/venv-python/bin/mypy sdks/python/vulnfeed_sdk
 	build/venv-python/bin/python -c "import vulnfeed_sdk"
 
@@ -132,7 +132,7 @@ test-unit: check-lang
 	done
 
 test-unit-typescript-fetch test-unit-typescript-angular: test-unit-%:
-	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run --exclude 'contract/**'
+	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run --exclude 'contract/**' --exclude 'integration/**'
 
 test-unit-go:
 	cd tests/go && $(MISE) go test -count=1 ./...
@@ -166,6 +166,26 @@ test-contract-python:
 ## scenarios-check: every sdk-scenarios scenario has a marked test in all five targets (job scenarios)
 scenarios-check: $(SDKTOOL)
 	$(SDKTOOL) scenarios-check
+
+## test-integration: every scenario and example against the local stack (local only, ADR-0017; LANG=<target> for one; after build and fixtures)
+test-integration: check-lang $(SDKTOOL)
+	$(SDKTOOL) snapshot-check
+	@ENGINE=$(ENGINE) test/stack.sh sh -c 'set -e; for t in $(SELECTED); do \
+		$(MAKE) --no-print-directory test-integration-$$t || { echo "test-integration: $$t failed" >&2; exit 1; }; \
+		echo "test-integration: $$t"; \
+	done'
+
+test-integration-typescript-fetch test-integration-typescript-angular: test-integration-%:
+	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run integration/
+
+test-integration-go:
+	cd tests/go && $(MISE) go test -count=1 -tags integration ./integration/...
+
+test-integration-java:
+	cd tests/java && $(MISE) mvn -B -q test -Pintegration
+
+test-integration-python:
+	build/venv-python/bin/pytest -q -m integration tests/python
 
 ## fixtures: build the local integration snapshot (local only, ADR-0017; REBUILD=1 replaces one)
 fixtures: $(SDKTOOL)

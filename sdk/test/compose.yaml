@@ -1,0 +1,64 @@
+# Local integration stack (SPEC-003 section 4.4; add-integration-testing design D3).
+# Local only (ADR-0017). Started and always stopped by test/stack.sh, which sets
+# VULNFEED_SERVE_IMAGE from spec/spec.lock and POSTGRES_IMAGE and
+# POSTGRES_DIGEST from tools/versions.env. Every port is published on 127.0.0.1:
+# 8080 and 8081 unless VULNFEED_FULL_PORT and VULNFEED_PARTIAL_PORT say otherwise.
+
+name: vulnfeed-sdk-test
+
+x-api: &api
+  image: ${VULNFEED_SERVE_IMAGE:?set by test/stack.sh from spec/spec.lock}
+  # The image's CMD is ["serve"]; the settings file comes first.
+  command: ["--config=/etc/vulnfeed/config.yaml", "serve"]
+  # The server deployment's hardening: serve writes no file and needs no capability.
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+  volumes:
+    # The same settings file the snapshot's ingest runs used.
+    - ./fixtures/vulnfeed-config.yaml:/etc/vulnfeed/config.yaml:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?set by test/stack.sh}@${POSTGRES_DIGEST:?set by test/stack.sh}
+    environment:
+      POSTGRES_DB: vulnfeed
+      # Throwaway passwords: the database lives only as long as the stack.
+      POSTGRES_PASSWORD: stack-admin
+      VULNFEED_INGEST_PASSWORD: stack-ingest
+      VULNFEED_SERVE_PASSWORD: stack-serve
+    volumes:
+      - ./postgres/init/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+      - ./postgres/init/20-fixtures.sh:/docker-entrypoint-initdb.d/20-fixtures.sh:ro
+      - ../spec/upstream/roles/10-roles.sh:/vulnfeed/initdb/10-roles.sh:ro
+      - ../spec/upstream/roles/roles.sql:/vulnfeed/sql/roles.sql:ro
+      - ./fixtures/fixtures.dump:/fixtures/fixtures.dump:ro
+      - ./fixtures/fixtures-partial.dump:/fixtures/fixtures-partial.dump:ro
+    healthcheck:
+      # Over TCP: during the init scripts PostgreSQL listens on its socket only,
+      # so this passes once both dumps are restored.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 --username postgres --dbname vulnfeed"]
+      interval: 5s
+      timeout: 3s
+      retries: 180
+
+  api:
+    <<: *api
+    environment:
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:stack-serve@postgres:5432/vulnfeed?sslmode=disable
+    ports:
+      - "127.0.0.1:${VULNFEED_FULL_PORT:-8080}:8080"
+
+  api-partial:
+    <<: *api
+    environment:
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_DATABASE_SERVE_DSN: postgres://vulnfeed_serve:stack-serve@postgres:5432/vulnfeed_partial?sslmode=disable
+    ports:
+      - "127.0.0.1:${VULNFEED_PARTIAL_PORT:-8081}:8080"

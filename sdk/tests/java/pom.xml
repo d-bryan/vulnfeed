@@ -26,6 +26,13 @@
       <artifactId>vulnfeed-sdk</artifactId>
       <version>${vulnfeed-sdk.version}</version>
     </dependency>
+    <!-- Reads test/fixtures/expected.yaml; the SDK's Jackson version. -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-yaml</artifactId>
+      <version>2.21.5</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
@@ -54,6 +61,13 @@
   </build>
 
   <profiles>
+    <profile>
+      <id>integration</id>
+      <properties>
+        <tests.include>**/integration/**/*Test.java</tests.include>
+        <tests.exclude.b>**/contract/**</tests.exclude.b>
+      </properties>
+    </profile>
     <profile>
       <id>contract</id>
       <properties>

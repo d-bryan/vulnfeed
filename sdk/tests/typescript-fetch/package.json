@@ -9,6 +9,7 @@
     "@d-bryan/vulnfeed-sdk-fetch": "file:../../sdks/typescript-fetch"
   },
   "devDependencies": {
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "yaml": "2.9.1"
   }
 }
