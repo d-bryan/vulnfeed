@@ -1,0 +1,13 @@
+# Files the generator writes that this repo does not want (SPEC-002 section 4.7).
+git_push.sh
+.travis.yml
+.gitlab-ci.yml
+.github/**
+# Java builds with Maven only; the native library also writes Gradle and SBT files.
+build.gradle
+settings.gradle
+gradle.properties
+gradlew
+gradlew.bat
+gradle/**
+build.sbt

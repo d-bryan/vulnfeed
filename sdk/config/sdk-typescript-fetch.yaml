@@ -1,0 +1,8 @@
+# typescript-fetch SDK (SPEC-002 section 4.5).
+generator: typescript-fetch
+additionalProperties:
+  npmName: "@d-bryan/vulnfeed-sdk-fetch"
+  npmVersion: ${VERSION}
+  importFileExtension: ".js"
+  stringEnums: true
+  useSingleRequestParameter: true

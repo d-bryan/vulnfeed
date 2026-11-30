@@ -1,0 +1,8 @@
+# go SDK (SPEC-002 section 4.5). The module path needs the git CLI flags (M0):
+# repoId includes the folder, giving github.com/d-bryan/vulnfeed-sdk/sdks/go.
+generator: go
+additionalProperties:
+  packageName: vulnfeed
+  packageVersion: ${VERSION}
+git:
+  repoId: vulnfeed-sdk/sdks/go

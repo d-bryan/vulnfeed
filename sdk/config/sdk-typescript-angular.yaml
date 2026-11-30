@@ -1,0 +1,8 @@
+# typescript-angular SDK (SPEC-002 section 4.5).
+generator: typescript-angular
+additionalProperties:
+  npmName: "@d-bryan/vulnfeed-sdk-angular"
+  npmVersion: ${VERSION}
+  ngVersion: 22.0.0
+  fileNaming: kebab-case
+  stringEnums: true

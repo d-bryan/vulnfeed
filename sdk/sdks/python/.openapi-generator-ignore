@@ -1,0 +1,8 @@
+# Files the generator writes that this repo does not want (SPEC-002 section 4.7).
+git_push.sh
+.travis.yml
+.gitlab-ci.yml
+.github/**
+# Test tooling for a test folder the repo does not generate (apiTests and modelTests are false).
+tox.ini
+test-requirements.txt

@@ -1,0 +1,12 @@
+# Settings for the five SDK targets (SPEC-002 section 4.4).
+# The operation filter (excludeOperations) arrives with add-sdk-customization (M4).
+globalProperties:
+  apiTests: false
+  modelTests: false
+  apiDocs: true
+  modelDocs: true
+# Repository coordinates for package metadata (repository URLs, the Go module path).
+git:
+  host: github.com
+  userId: d-bryan
+  repoId: vulnfeed-sdk

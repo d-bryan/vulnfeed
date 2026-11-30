@@ -1,0 +1,6 @@
+# python SDK (SPEC-002 section 4.5).
+generator: python
+additionalProperties:
+  packageName: vulnfeed_sdk
+  projectName: vulnfeed-sdk
+  packageVersion: ${VERSION}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/drift"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/intake"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/pin"
@@ -30,6 +31,7 @@ var subcommands = map[string]subcommand{
 	"lock source":   lockSource,
 	"lock verify":   lockVerify,
 	"pin":           pinCmd,
+	"render-config": renderConfigCmd,
 	"validate30":    validate30Cmd,
 	"check30":       check30Cmd,
 	"parity":        parityCmd,
@@ -74,6 +76,14 @@ func parityCmd(args []string, stdout io.Writer) error {
 		return cli.Fail("parity", intake.Upstream30, "file is missing")
 	}
 	return report("parity", intake.Upstream30, "difference(s) from "+intake.Upstream31, intake.Parity(a, b), stdout)
+}
+
+// renderConfigCmd writes build/config/<target>.yaml and .args (capability sdk-generation).
+func renderConfigCmd(args []string, stdout io.Writer) error {
+	if len(args) != 1 {
+		return cli.Usage("render-config", "render-config <target>")
+	}
+	return genconfig.Write(".", args[0])
 }
 
 // deriveCmd writes spec/derived/openapi-3.0.yaml.
