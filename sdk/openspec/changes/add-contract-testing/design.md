@@ -73,7 +73,7 @@ The documented `404` test (marker `op: getCve`) asks Prism for that response wit
 | `typescript-fetch` | the call's `initOverrides` `{ headers: { Prefer: 'code=404' } }` | `toProblem(e)` |
 | `typescript-angular` | an `HttpInterceptorFn` in `provideHttpClient(withFetch(), withInterceptors([preferNotFound]))` | `toProblem(e)` |
 | `go` | `cfg.AddDefaultHeader("Prefer", "code=404")` | `AsProblem(err, resp)` |
-| `java` | `ApiClient.setRequestInterceptor(b -> b.header("Prefer", "code=404"))` | `Problems.status(e)`, `Problems.errorModel(e)` |
+| `java` | the call's `headers` map, `Map.of("Prefer", "code=404")` (every generated method has that overload) | `Problems.status(e)`, `Problems.errorModel(e)` |
 | `python` | `_headers={"Prefer": "code=404"}` on the call | `to_problem(e)` |
 
 It asserts status `404` and a readable `title`, never the body's `status` field, which Prism fills from the schema example (`400`). The 404 request also accepts `application/problem+json`: the generated SDKs ask for `application/json` only, and Prism serves the documented 404 only to a request that accepts its media type, otherwise falling back to the 200.
