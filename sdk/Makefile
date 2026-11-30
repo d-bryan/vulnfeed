@@ -37,7 +37,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS))
+.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS))
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -132,7 +132,7 @@ test-unit: check-lang
 	done
 
 test-unit-typescript-fetch test-unit-typescript-angular: test-unit-%:
-	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run
+	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run --exclude 'contract/**'
 
 test-unit-go:
 	cd tests/go && $(MISE) go test -count=1 ./...
@@ -141,7 +141,27 @@ test-unit-java:
 	cd tests/java && $(MISE) mvn -B -q test
 
 test-unit-python:
-	build/venv-python/bin/pytest -q tests/python
+	build/venv-python/bin/pytest -q -m 'not contract and not integration' tests/python
+
+## test-contract: contract tests against the Prism mock of the 3.1 spec (LANG=<target> for one; after build)
+test-contract: check-lang $(SDKTOOL)
+	$(SDKTOOL) contract-coverage --targets "$(SELECTED)"
+	@test/prism/with-mock.sh sh -c 'set -e; for t in $(SELECTED); do \
+		$(MAKE) --no-print-directory test-contract-$$t || { echo "test-contract: $$t failed" >&2; exit 1; }; \
+		echo "test-contract: $$t"; \
+	done'
+
+test-contract-typescript-fetch test-contract-typescript-angular: test-contract-%:
+	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run contract/
+
+test-contract-go:
+	cd tests/go && $(MISE) go test -count=1 -tags contract ./contract/...
+
+test-contract-java:
+	cd tests/java && $(MISE) mvn -B -q test -Pcontract
+
+test-contract-python:
+	build/venv-python/bin/pytest -q -m contract tests/python
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate

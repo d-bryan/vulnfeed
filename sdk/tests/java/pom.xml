@@ -14,6 +14,10 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <vulnfeed-sdk.version>0.1.0</vulnfeed-sdk.version>
+    <!-- Test selection (SPEC-003 section 4.2): unit tests by default, profile contract for contract tests. -->
+    <tests.include>**/*Test.java</tests.include>
+    <tests.exclude.a>**/contract/**</tests.exclude.a>
+    <tests.exclude.b>**/integration/**</tests.exclude.b>
   </properties>
 
   <dependencies>
@@ -36,7 +40,26 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
+        <configuration>
+          <includes>
+            <include>${tests.include}</include>
+          </includes>
+          <excludes>
+            <exclude>${tests.exclude.a}</exclude>
+            <exclude>${tests.exclude.b}</exclude>
+          </excludes>
+        </configuration>
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <profile>
+      <id>contract</id>
+      <properties>
+        <tests.include>**/contract/**/*Test.java</tests.include>
+        <tests.exclude.a>**/integration/**</tests.exclude.a>
+      </properties>
+    </profile>
+  </profiles>
 </project>
