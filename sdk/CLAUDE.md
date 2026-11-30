@@ -1,10 +1,10 @@
 # CLAUDE.md
 
-Instructions for coding agents working in `d-bryan/vulnerability-feed-sdk`.
+Instructions for coding agents working in `d-bryan/vulnfeed-sdk`.
 
 ## What this repo is
 
-Client SDKs and API reference docs for the vulnfeed HTTP API served by [d-bryan/vulnerability-feed](https://github.com/d-bryan/vulnerability-feed). Everything is generated with openapi-generator from one pinned server release. The server's OpenAPI 3.1 document is converted down to OpenAPI 3.0 first, and generation runs on the 3.0 file.
+Client SDKs and API reference docs for the vulnfeed HTTP API served by [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed) (local checkout `../vulnfeed`). Everything is generated with openapi-generator from one pinned server release. The server publishes its contract as OpenAPI 3.1 and also as OpenAPI 3.0.3; generation runs on the server's 3.0 file (ADR-0016). The API is taken as the server publishes it (ADR-0015). `d-bryan/vulnerability-feed`, the server this repo was first planned for, is retired; its decision log is in `docs/history/`.
 
 Outputs: five SDKs (`typescript-fetch`, `typescript-angular`, `go`, `java`, `python`) and two doc formats (HTML through `html2`, AsciiDoc). It is a demo project. Nothing is published to package registries.
 
@@ -16,7 +16,7 @@ Outputs: five SDKs (`typescript-fetch`, `typescript-angular`, `go`, `java`, `pyt
 4. `docs/adr/README.md` and every ADR it lists.
 5. The design sections in `docs/specs/SPEC-001` to `SPEC-005` that the change's capabilities point to.
 6. `docs/PROJECT_STRUCTURE.md`: which paths are generated and which are handwritten.
-7. `DEPENDENCIES.md`: server prerequisites and the assumptions M0 must check.
+7. `DEPENDENCIES.md`: recommended server work and the assumptions M0 must check.
 
 ## Working with OpenSpec
 
@@ -65,14 +65,14 @@ Rules:
 | `openspec validate --all --strict` | OpenSpec structure of every spec and active change |
 | `openspec validate --archived` | Archived changes with unticked tasks |
 | `openspec status --change <change>` | Which artifacts of a change exist and what comes next |
-| `make pin TAG=vX.Y.Z` | Download server release assets, check them, update `spec/spec.lock` and the changelog, run `make spec` |
-| `make pin TAG=vX.Y.Z SERVER_REPO=../vulnerability-feed` | Local development only (ADR-0014): pin a tag from a local server checkout. CI and `make release-prep` refuse the result |
-| `make fixtures` | Download `fixtures.dump` for the pinned tag and verify it. Refuses a local pin |
-| `make spec` | Verify, convert to 3.0, validate, residual check, loss report |
+| `make pin TAG=vX.Y.Z` | Read both spec files of a `d-bryan/vulnfeed` release at its tag, check them, record tag, commit, hashes and image digests in `spec/spec.lock`, update the changelog, run `make spec` |
+| `make pin TAG=vX.Y.Z SERVER_REPO=../vulnfeed` | Local development only (ADR-0014): pin a tag from a local server checkout. CI and `make release-prep` refuse the result |
+| `make fixtures` | Build the local integration snapshot with the pinned ingest image (ADR-0017). `REBUILD=1` to replace an existing one. Needs network access to the upstream feeds |
+| `make spec` | Verify both spec files, validate the 3.0 file, residual and parity checks, write `spec/derived/` |
 | `make generate` | All SDKs. `LANG=<target>` for one |
 | `make build` | Build gates. `LANG=<target>` for one |
 | `make test-contract` | SDK tests against the mock server |
-| `make test-integration` | SDK tests and examples against the fixture stack |
+| `make test-integration` | SDK tests and examples against the local fixture stack. Local only, never in CI or `make check` |
 | `make scenarios-check` | Scenario coverage across targets |
 | `make docs` | HTML and AsciiDoc references, render and link checks |
 | `make compat` | Regenerate the README compatibility table |
@@ -89,12 +89,12 @@ One pull request per OpenSpec change, branching from `master`. A milestone is do
 
 | Milestone | OpenSpec changes | Scope |
 |---|---|---|
-| **M0 Spike** | none (`/opsx:explore`) | Throwaway, not merged except `docs/m0-findings.md`. Get the server spec at its latest tag (or the current `api/openapi.yaml` if no release exists yet). Convert with openapi-down-convert 0.14.2. Run all five SDK generators and `html2` and `asciidoc` at 7.25.0 on the 3.0 output, and on the original 3.1 for comparison. Try building each SDK. Answer every Open questions section in SPEC-001 to SPEC-004 and the assumptions in `DEPENDENCIES.md`. Done when the findings file is written, ADR-0003 is confirmed or a superseding ADR is proposed, and every planned change M0 proved wrong is corrected with `/opsx:update`. |
-| **M1 Skeleton** | `add-ci-foundation`, `add-spec-pinning`, `add-spec-conversion` | CI workflow, `make check`, `tools/versions.env`, `sdktool`, `LICENSE`, `VERSION`, README skeleton; `make pin`, `make fixtures`, subset rules; `make spec` and the loss report. |
+| **M0 Spike** | none (`/opsx:explore`) | Throwaway, not merged except `docs/m0-findings.md`. Take `api/openapi.yaml` and `api/openapi-3.0.yaml` of `d-bryan/vulnfeed` at tag `v0.1.0` (or a later tag). Run all five SDK generators and `html2` and `asciidoc` at 7.25.0 on the 3.0 file, and on the 3.1 file for comparison. Try building each SDK. Measure a trimmed snapshot ingest. Answer every Open questions section in SPEC-001 to SPEC-004 and the assumptions in `DEPENDENCIES.md`. Done when the findings file is written, ADR-0015 to ADR-0017 are confirmed or superseding ADRs are proposed, and every planned change M0 proved wrong is corrected with `/opsx:update`. |
+| **M1 Skeleton** | `add-ci-foundation`, `add-spec-pinning`, `add-spec-intake` | CI workflow, `make check`, `tools/versions.env`, `sdktool`, `LICENSE`, `VERSION`, README skeleton; `make pin`, subset rules; `make spec` with its parity and residual checks. |
 | **M2 Generate and build** | `add-sdk-generation` | Five SDK configs, ignore files, `make generate`, `make build`. |
-| **M3 Contract tests** | `add-contract-testing` | Mock server, contract tests, `make scenarios-check`. |
-| **M3b Integration** | `add-integration-testing` | Fixture stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml`, the five examples. |
-| **M4 Customization** | `add-sdk-customization` | Operation filter, enum names, user agent, spec version file. |
+| **M3 Contract tests** | `add-contract-testing` | Mock server, contract tests, added-field tests (`vulnfeed` TEST-020), `make scenarios-check`. |
+| **M3b Integration** | `add-integration-testing` | `make fixtures` snapshot, local fixture stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml` and `sources.json`, the five examples. Local only. |
+| **M4 Customization** | `add-sdk-customization` | Operation filter (`health` and `ready` out), user agent, spec version file. |
 | **M5 Docs** | `add-api-docs` | HTML and AsciiDoc references with the handwritten sections. |
 | **M6 Release tooling** | `add-release-tooling` | Bump check, changelog, release prep, compatibility table. A release commit for `0.1.0` is ready for the owner to tag. |
 

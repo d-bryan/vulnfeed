@@ -1,5 +1,7 @@
 # Decisions needed: server contract versus SDK prerequisites
 
+> Historical. These decisions concern `d-bryan/vulnerability-feed`, which `d-bryan/vulnfeed` replaced. ADR-0015 lists what carried over.
+
 Written 2026-11-22 from a read-only review of the server repository (`../vulnerability-feed`, local `master` 66efb2d) against this repository's prerequisites (`DEPENDENCIES.md` lines 9 to 20) and the subset rules of `openspec/changes/add-spec-pinning/specs/spec-subset-rules/spec.md`.
 
 **Summary.**

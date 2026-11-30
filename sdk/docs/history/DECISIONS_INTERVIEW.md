@@ -1,5 +1,7 @@
 # Decisions interview: server contract versus SDK prerequisites
 
+> Historical. These decisions concern `d-bryan/vulnerability-feed`, which `d-bryan/vulnfeed` replaced. ADR-0015 lists what carried over.
+
 Written 2026-11-24 from the open items in `DECISIONS_NEEDED.md` (D1 to D12), re-checked against the server's local `master` b075469 (that file was written against 66efb2d).
 
 **Status: answered by the owner on 2026-11-24.** The biggest change from the plan: the SDK generates from the server's OpenAPI 3.0 document and drops openapi-down-convert (Q7.1).

@@ -7,9 +7,11 @@ skillsScope: project
 context: |
   This repo generates five client SDKs (typescript-fetch, typescript-angular,
   go, java, python) and HTML and AsciiDoc API docs from one pinned release of
-  d-bryan/vulnerability-feed. The server's OpenAPI 3.1 file is converted to
-  OpenAPI 3.0 and openapi-generator runs on the 3.0 file. It is a demo
-  project: nothing is published to package registries and agents never
+  d-bryan/vulnfeed, whose API is taken as published (ADR-0015). The server
+  publishes OpenAPI 3.1 and OpenAPI 3.0.3 files; openapi-generator runs on
+  the server's 3.0 file (ADR-0016). Integration tests run on a developer
+  machine against a locally built snapshot, never in CI (ADR-0017). It is a
+  demo project: nothing is published to package registries and agents never
   create or push git tags.
 
   Default branch is master. Generated paths (spec/derived/, sdks/<target>/
@@ -20,8 +22,8 @@ context: |
   examples/<target>/, never inside sdks/.
 
   Every tool version and container image digest is pinned in
-  tools/versions.env. Server changes this repo needs are recorded as
-  prerequisites in DEPENDENCIES.md, never made here.
+  tools/versions.env. Server changes this repo would like are recorded as
+  recommendations in DEPENDENCIES.md, never made here.
 
   The milestone plan is a sequence of OpenSpec changes, listed in order in
   docs/specs/README.md with the capabilities each one creates. Durable design
@@ -67,7 +69,7 @@ operations:
       - 'Branch from master. Commit messages name the change, for example "add-spec-pinning: verify upstream hash".'
       - 'Run the focused target (for example make test-contract LANG=go) before make check.'
       - 'If a requirement cannot be met as written, stop and revise the change with /opsx:update instead of diverging from the spec.'
-      - 'Never edit generated files to make a test pass. Change the input (server spec prerequisite, config/, templates/, converter) and regenerate.'
+      - 'Never edit generated files to make a test pass. Change the input (recommended server spec change, config/, templates/) and regenerate.'
   archive:
     guidance:
       - 'Run /opsx:verify and openspec validate <change> --strict before archiving, and stop if either reports a problem.'
