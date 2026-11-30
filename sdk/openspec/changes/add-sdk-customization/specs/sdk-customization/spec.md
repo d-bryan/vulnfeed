@@ -31,6 +31,19 @@ Each SDK SHALL expose every operation of the pinned spec that the exclusion list
 - **WHEN** `make generate` is run
 - **THEN** it exits non-zero and names `getMetrics`
 
+### Requirement: Unknown enum values are accepted
+Each SDK whose generator offers an unknown enum default case SHALL decode a response carrying an enum value the pinned spec does not list, without error. An SDK whose generator has no such option is listed in `tests/README.md` with that reason.
+
+#### Scenario: New source status
+- **GIVEN** a `listSources` response with an item whose `status` is `paused`, a value the pinned spec does not list
+- **WHEN** the Java SDK decodes it
+- **THEN** the call succeeds and the item's status is the SDK's unknown value
+
+#### Scenario: Generator without the option
+- **GIVEN** the Python generator offers no unknown enum default case
+- **WHEN** `tests/README.md` is read
+- **THEN** it lists `python` as rejecting unknown enum values, with that reason
+
 ### Requirement: Project user agent
 Each SDK whose generator supports a user agent option SHALL send `vulnfeed-sdk-<target>/<VERSION>` as its `User-Agent` header. An SDK whose generator has no such option is listed in `tests/README.md` with that reason.
 
