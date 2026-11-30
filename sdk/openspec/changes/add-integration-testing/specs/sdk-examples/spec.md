@@ -33,8 +33,8 @@ Each example SHALL use `VULNFEED_URL` as the API base URL when it is set, and `h
 - **THEN** it calls the API at `http://127.0.0.1:8080`
 
 ### Requirement: Minimal dependencies
-Each example SHALL import only its SDK and the language's standard library.
+Each example SHALL import only its SDK, the framework the SDK requires to run, and the language's standard library.
 
 #### Scenario: Import review
 - **WHEN** the imports of any example are listed
-- **THEN** each one is the SDK or part of the standard library
+- **THEN** each one is the SDK, a package of the framework the SDK requires (Angular and RxJS for the Angular SDK, none for the others), or part of the standard library
