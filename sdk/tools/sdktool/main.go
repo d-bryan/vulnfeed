@@ -16,6 +16,7 @@ import (
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/contract"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/drift"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/fixtures"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/intake"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
@@ -35,6 +36,7 @@ var subcommands = map[string]subcommand{
 	"lock source":       lockSource,
 	"lock verify":       lockVerify,
 	"lock image":        lockImage,
+	"fixtures":          fixturesCmd,
 	"pin":               pinCmd,
 	"render-config":     renderConfigCmd,
 	"validate30":        validate30Cmd,
@@ -197,6 +199,21 @@ func lockSource(args []string, stdout io.Writer) error {
 		}
 	}
 	return err
+}
+
+// fixturesCmd builds the local integration snapshot (capability integration-testing).
+func fixturesCmd(args []string, stdout io.Writer) error {
+	const synopsis = "fixtures --postgres <image@digest> [--engine <engine>] [--rebuild]"
+	fs := flag.NewFlagSet("fixtures", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	o := fixtures.Options{Root: ".", Out: stdout}
+	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
+	fs.StringVar(&o.Postgres, "postgres", "", "PostgreSQL image by digest")
+	fs.BoolVar(&o.Rebuild, "rebuild", false, "replace an existing snapshot")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.Postgres == "" {
+		return cli.Usage("fixtures", synopsis)
+	}
+	return fixtures.Build(cmdrun.Exec{Dir: "."}, o)
 }
 
 // lockImage prints the runnable reference of the pinned serve or ingest image.
