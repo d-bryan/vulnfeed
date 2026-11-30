@@ -7,9 +7,9 @@
 
 ## 2. Checks
 
-- [ ] 2.1 Write `tools/sdktool/internal/docscheck/docscheck_test.go` first: a link to a missing anchor fails and prints the link (scenario "Dangling anchor"), a rendered document lacking a section title fails naming it, a complete one passes; then `sdktool docs-check` (design D4); verify with `go test ./internal/docscheck`
-- [ ] 2.2 Add the render check and `docs-check` to `make docs` (design D3, D4); verify `make docs` passes, and in a scratch copy that deleting `paging.adoc` makes it fail printing the warning (scenario "Missing include file") and that the rendered output holds all five titles (scenario "Rendered sections")
-- [ ] 2.3 Write `tools/sdktool/repocheck/docs_test.go` first: both references contain `/healthz`, `/readyz` and the pinned release version (scenarios "Probe endpoints documented", "Both formats written"); verify with `go test ./repocheck`
+- [x] 2.1 Write `tools/sdktool/internal/docscheck/docscheck_test.go` first: a link to a missing anchor fails and prints the link (scenario "Dangling anchor"), a rendered document lacking a section title fails naming it, a complete one passes; then `sdktool docs-check` (design D4); verify with `go test ./internal/docscheck`
+- [x] 2.2 Add the render check and `docs-check` to `make docs` (design D3, D4); verify `make docs` passes, and in a scratch copy that deleting `paging.adoc` makes it fail printing the warning (scenario "Missing include file") and that the rendered output holds all five titles (scenario "Rendered sections")
+- [x] 2.3 Write `tools/sdktool/repocheck/docs_test.go` first: both references contain `/healthz`, `/readyz` and the pinned release version (scenarios "Probe endpoints documented", "Both formats written"); verify with `go test ./repocheck`
 
 ## 3. Make, CI and documentation
 
