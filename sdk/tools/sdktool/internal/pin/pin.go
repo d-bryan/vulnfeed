@@ -188,7 +188,12 @@ func infoVersion(spec []byte) (string, error) {
 
 // oasdiffRun compares the pinned 3.1 spec with the staged one.
 func oasdiffRun(r run.Runner, o Options, command string, extra ...string) ([]byte, error) {
-	args := []string{"run", "--rm", "-v", o.Root + ":/repo:ro", "-w", "/repo", o.Oasdiff, command,
+	// A bind mount needs an absolute host path; make pin passes Root ".".
+	root, err := filepath.Abs(o.Root)
+	if err != nil {
+		return nil, cli.Fail(sub, o.Root, err.Error())
+	}
+	args := []string{"run", "--rm", "-v", root + ":/repo:ro", "-w", "/repo", o.Oasdiff, command,
 		"spec/upstream/openapi.yaml", filepath.ToSlash(filepath.Join(staging, "spec/upstream/openapi.yaml"))}
 	out, err := r.Run(o.Engine, append(args, extra...))
 	if err != nil {
@@ -205,7 +210,15 @@ func withChangelog(path, tag, previous string, md []byte) ([]byte, error) {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	block := fmt.Sprintf("\n### API changes (server %s, from %s)\n\n%s", tag, previous, md)
+	// oasdiff opens with its own "# API Changelog" title; the block has its own heading.
+	var body []string
+	for _, line := range strings.Split(string(md), "\n") {
+		if strings.HasPrefix(line, "# ") {
+			continue
+		}
+		body = append(body, line)
+	}
+	block := fmt.Sprintf("\n### API changes (server %s, from %s)\n\n%s", tag, previous, strings.TrimLeft(strings.Join(body, "\n"), "\n"))
 	if !strings.HasSuffix(block, "\n") {
 		block += "\n"
 	}

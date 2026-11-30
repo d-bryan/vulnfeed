@@ -131,7 +131,7 @@ func TestSecondPinReportsBreakingChangesAndChangelog(t *testing.T) {
 	f.On(spectral, []byte("[]"), nil)
 	mount := "podman run --rm -v " + root + ":/repo:ro -w /repo " + oasdiff + " "
 	f.On(mount+"breaking spec/upstream/openapi.yaml build/pin/spec/upstream/openapi.yaml", []byte("error [api-path-removed-without-deprecation] GET /v1/old\n"), nil)
-	f.On(mount+"changelog spec/upstream/openapi.yaml build/pin/spec/upstream/openapi.yaml --format markdown", []byte("- added GET /v1/new\n"), nil)
+	f.On(mount+"changelog spec/upstream/openapi.yaml build/pin/spec/upstream/openapi.yaml --format markdown", []byte("# API Changelog 0.1.0 vs. 0.2.0\n\n- added GET /v1/new\n"), nil)
 	if err := Run(f, source.Release(f, repo), opts(root, "v0.2.0"), &bytes.Buffer{}); err != nil {
 		t.Fatalf("Run = %v", err)
 	}
@@ -143,6 +143,23 @@ func TestSecondPinReportsBreakingChangesAndChangelog(t *testing.T) {
 	want := "# Changelog\n\n## Unreleased\n\n### API changes (server v0.2.0, from v0.1.0)\n\n- added GET /v1/new\n"
 	if !strings.HasPrefix(string(changelog), want) {
 		t.Fatalf("CHANGELOG.md =\n%s\nwant prefix\n%s", changelog, want)
+	}
+}
+
+// A relative root (make pin runs with Root ".") is mounted into oasdiff as an absolute path.
+func TestOasdiffMountsTheAbsoluteRoot(t *testing.T) {
+	root, _ := accepted(t)
+	t.Chdir(root)
+	f := run.NewFake()
+	server(f, "v0.2.0", spec("0.2.0", ""))
+	registryImages(f, "0.2.0")
+	f.On(spectral, []byte("[]"), nil)
+	abs, _ := os.Getwd()
+	mount := "podman run --rm -v " + abs + ":/repo:ro -w /repo " + oasdiff + " "
+	f.On(mount+"breaking spec/upstream/openapi.yaml build/pin/spec/upstream/openapi.yaml", []byte(""), nil)
+	f.On(mount+"changelog spec/upstream/openapi.yaml build/pin/spec/upstream/openapi.yaml --format markdown", []byte(""), nil)
+	if err := Run(f, source.Release(f, repo), opts(".", "v0.2.0"), &bytes.Buffer{}); err != nil {
+		t.Fatalf("Run with root \".\" = %v", err)
 	}
 }
 
