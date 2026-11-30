@@ -97,7 +97,7 @@ globalProperties:
 
 Notes:
 
-- `excludeOperations` is this repo's key, not a generator option. The tag `meta` holds `health`, `ready` and `listSources`, so a tag filter cannot drop the probes and keep `listSources`. `sdktool render-config` reads every `operationId` from the pinned spec, removes the excluded ones, and writes the rest as the normalizer rule `FILTER: "operationId:<id>|<id>|..."` into `build/config/<target>.args`. An operation added by a later pin is therefore kept, not silently dropped. An `excludeOperations` entry that names no operation in the spec fails `render-config`.
+- `excludeOperations` is this repo's key, not a generator option. The tag `meta` holds `health`, `ready` and `listSources`, so a tag filter cannot drop the probes and keep `listSources`. `sdktool render-config` reads every `operationId` from the pinned spec, removes the excluded ones, and writes the rest as the normalizer rule `FILTER: "operationId:<id-1>|<id-2>"`, one `|`-separated entry per kept operation, into `build/config/<target>.args`. An operation added by a later pin is therefore kept, not silently dropped. An `excludeOperations` entry that names no operation in the spec fails `render-config`.
 - Default normalizer rules in 7.x (`SIMPLIFY_ONEOF_ANYOF`, `SIMPLIFY_BOOLEAN_ENUM`, `SIMPLIFY_ONEOF_ANYOF_ENUM`, `REFACTOR_ALLOF_WITH_PROPERTIES_ONLY`) stay on. `DISABLE_ALL` and `REMOVE_X_INTERNAL=true` are never set; the second would cancel the operation filter.
 - `FILTER` syntax for an `operationId` list is confirmed in M0.
 - `enumNameMappings` is empty: `vulnfeed`'s three enums (`HealthStatus.status`, `ReadyStatus.status`, `SourceStatus.status`) have plain string values, and CVSS versions are plain strings, not enums.
