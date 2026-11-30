@@ -2,21 +2,21 @@
 
 ## Why
 
-Contract tests use a mock, so they cannot show real server behaviour: pagination, cache headers, `304` revalidation, or a feed that is not loaded. This change runs every SDK against the pinned server image loaded with the release's fixture data, through one shared list of client scenarios (ADR-0008). Milestone M3b.
+Contract tests use a mock, so they cannot show real server behaviour: paging through real data, a source that was never loaded, or what the server actually answers for a malformed ID. This change runs every SDK against the pinned `d-bryan/vulnfeed` serve image, loaded with a snapshot this repo builds itself with the pinned ingest image, through one shared list of client scenarios (ADR-0008, ADR-0017). `vulnfeed` publishes no fixture data and loads data only from live upstream feeds, and a snapshot build is too heavy and too variable for CI, so the suite runs on a developer machine only. Milestone M3b.
 
 ## What Changes
 
-- Add `make test-integration`: a local stack with the pinned server image, PostgreSQL restored from `fixtures.dump` into a full and a partial database, and Redis.
-- Add the client scenarios every SDK must pass, with expected values in `test/fixtures/expected.yaml`.
+- Add `make fixtures`: build the local snapshot (two PostgreSQL dumps and `test/fixtures/sources.json`) from `test/fixtures/ingest-config.yaml` with the pinned images; refuse to replace an existing snapshot without `REBUILD=1`.
+- Add `make test-integration`: check that the local snapshot matches `test/fixtures/sources.json`, start a local stack with the pinned serve image over a full and a partial database, and run the suite.
+- Add the client scenarios every SDK must pass, with exact expected values in `test/fixtures/expected.yaml`.
 - Add one `kb-superseded` example per SDK, run as part of the suite.
-- Add the CI `integration` job.
 
-Out of scope: tests against live upstream vulnerability data (the server repo's weekly smoke test), and any change to the server's fixture content, which is a prerequisite in `DEPENDENCIES.md`.
+Out of scope: a CI integration job (ADR-0017), tests against a live `vulnfeed` deployment, and any change to the server.
 
 ## Capabilities
 
 ### New Capabilities
-- `integration-testing`: the fixture stack and how the suite runs against it.
+- `integration-testing`: the local snapshot, the fixture stack, and how the suite runs against it.
 - `sdk-scenarios`: client behaviour every SDK must show against the fixture server.
 - `sdk-examples`: the side by side `kb-superseded` example programs.
 
@@ -26,4 +26,4 @@ None.
 
 ## Impact
 
-New: `test/compose.yaml`, `test/postgres/init/`, `test/fixtures/expected.yaml`, integration tests in `tests/<target>/`, `examples/<target>/kb-superseded/`, `tests/README.md`. Needs the server image and `fixtures.dump` per release (`DEPENDENCIES.md`). Design references: SPEC-003 sections 4.2 and 4.4 to 4.7; ADR-0008.
+New: `test/compose.yaml`, `test/postgres/init/`, `test/fixtures/ingest-config.yaml`, `test/fixtures/serve-config.yaml`, `test/fixtures/sources.json`, `test/fixtures/expected.yaml`, `sdktool fixtures`, `sdktool snapshot-check`, `make fixtures`, integration tests in `tests/<target>/`, `examples/<target>/kb-superseded/`, `tests/README.md`. The dumps under `test/fixtures/` are git-ignored. Building the snapshot needs network access to the upstream feeds and a machine that can run `vulnfeed`'s ingest. Design references: SPEC-003 sections 4.2 and 4.4 to 4.8; ADR-0008, ADR-0014, ADR-0017.

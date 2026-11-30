@@ -2,24 +2,63 @@
 
 ## Purpose
 
-Defines the local fixture stack and how the integration suite runs every SDK against the pinned server release loaded with known data.
+Defines how the local integration snapshot is built from the pinned `vulnfeed` images, the local stack that serves it, and how the integration suite runs every SDK against it on a developer machine.
 
 ## ADDED Requirements
 
+### Requirement: Snapshot has a full and a partial database
+`make fixtures` SHALL build `test/fixtures/fixtures-partial.dump` after ingesting `cve`, `cpe` and `msrc` with the ingest image recorded in `spec/spec.lock` and `test/fixtures/ingest-config.yaml`, and then `test/fixtures/fixtures.dump` after also ingesting `oval`.
+
+#### Scenario: First build
+- **GIVEN** no dump exists under `test/fixtures/`
+- **WHEN** `make fixtures` is run
+- **THEN** both dumps exist and `test/fixtures/sources.json` holds the full snapshot's source list
+
+#### Scenario: Roles script changed since the pin
+- **GIVEN** the server's roles script at the pinned commit does not match its hash in `spec/spec.lock`
+- **WHEN** `make fixtures` is run
+- **THEN** it exits non-zero before starting any ingest and prints both hashes
+
+### Requirement: Snapshot is built once
+When either dump already exists, `make fixtures` SHALL leave both dumps unchanged and exit non-zero unless `REBUILD=1` is given.
+
+#### Scenario: Existing snapshot
+- **GIVEN** both dumps exist
+- **WHEN** `make fixtures` is run without `REBUILD=1`
+- **THEN** it exits non-zero, prints that a snapshot exists and how to rebuild it, and changes no file
+
+#### Scenario: Deliberate rebuild
+- **GIVEN** both dumps exist
+- **WHEN** `make fixtures REBUILD=1` is run
+- **THEN** both dumps and `test/fixtures/sources.json` are written again
+
 ### Requirement: Fixture databases
-The integration stack SHALL restore `test/fixtures/fixtures.dump` into two databases, `vulnfeed` with every feed loaded and `vulnfeed_partial` with the `oval` feed not loaded.
+The integration stack SHALL restore `test/fixtures/fixtures.dump` into the database `vulnfeed` and `test/fixtures/fixtures-partial.dump` into the database `vulnfeed_partial`.
 
 #### Scenario: Partial database
 - **WHEN** the integration stack starts
-- **THEN** the API instance on `vulnfeed_partial` reports the `oval` feed as not loaded and the other three feeds as loaded
+- **THEN** the API instance on `vulnfeed_partial` reports its OVAL release as `never-loaded` and its CVE, CPE and MSRC sources as `ok`
 
 ### Requirement: Pinned server image
-The integration stack SHALL run the server container image whose digest is recorded in `spec/spec.lock`.
+The integration stack SHALL run the serve image recorded in `spec/spec.lock` for both API instances.
 
 #### Scenario: New pin
-- **GIVEN** `make pin` recorded a new image digest
+- **GIVEN** `make pin` recorded a new serve image digest
 - **WHEN** the integration stack starts
 - **THEN** both API instances run the image with that digest
+
+### Requirement: Snapshot mismatch stops the suite
+If the upstream versions in the local snapshot's source list differ from `test/fixtures/sources.json`, `make test-integration` SHALL exit non-zero before any test runs, naming each differing source.
+
+#### Scenario: Snapshot rebuilt on another day
+- **GIVEN** the local snapshot's `cve` source reports an upstream version that differs from `test/fixtures/sources.json`
+- **WHEN** `make test-integration` is run
+- **THEN** it exits non-zero before any test, names `cve`, and prints that `expected.yaml` and `sources.json` must be refreshed together from the local snapshot
+
+#### Scenario: Matching snapshot
+- **GIVEN** the local snapshot's source list matches `test/fixtures/sources.json`
+- **WHEN** `make test-integration` is run
+- **THEN** the snapshot check passes and the stack starts
 
 ### Requirement: Local ports only
 The integration stack SHALL publish its ports on `127.0.0.1` only: the full API on `8080` and the partial API on `8081`.
@@ -71,10 +110,10 @@ Integration tests SHALL take fixture identifiers and expected values only from `
 - **WHEN** the run ends
 - **THEN** no container from the stack is running
 
-### Requirement: Cache outage does not break clients
-While Redis is unavailable, every scenario of capability `sdk-scenarios` except the cache hit scenario SHALL pass.
+### Requirement: Integration suite stays out of CI
+`make check` SHALL NOT run `make fixtures` or `make test-integration`.
 
-#### Scenario: Redis stopped
-- **GIVEN** the Redis container is stopped after the stack is ready
-- **WHEN** the integration suite runs
-- **THEN** only the scenario titled `Second identical request is a cache hit` fails, reporting `X-Cache: bypass`
+#### Scenario: Check without a snapshot
+- **GIVEN** a checkout with no dump under `test/fixtures/`
+- **WHEN** `make check` is run
+- **THEN** it builds no snapshot, starts no integration stack, and its result does not depend on the missing dumps
