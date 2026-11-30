@@ -2,13 +2,13 @@
 
 ## 1. Pins and command seam
 
-- [ ] 1.1 Add `SPECTRAL_VERSION=6.17.1`, `OASDIFF_IMAGE=docker.io/tufin/oasdiff:v1.41.0` and `OASDIFF_DIGEST=sha256:ea90f31bc5f17979c2774d8ae4205f3a280e7329c081464b23aa76e0769f340e` to `tools/versions.env`; verify with `make print-SPECTRAL_VERSION` and `go test ./repocheck` in `tools/sdktool`
-- [ ] 1.2 Write `tools/sdktool/internal/run/run_test.go` first (the fake runner returns canned output and errors keyed on the command line, and records calls), then `internal/run` with the real exec runner and the fake (design D11); verify with `go test ./internal/run`
+- [x] 1.1 Add `SPECTRAL_VERSION=6.17.1`, `OASDIFF_IMAGE=docker.io/tufin/oasdiff:v1.41.0` and `OASDIFF_DIGEST=sha256:ea90f31bc5f17979c2774d8ae4205f3a280e7329c081464b23aa76e0769f340e` to `tools/versions.env`; verify with `make print-SPECTRAL_VERSION` and `go test ./repocheck` in `tools/sdktool`
+- [x] 1.2 Write `tools/sdktool/internal/run/run_test.go` first (the fake runner returns canned output and errors keyed on the command line, and records calls), then `internal/run` with the real exec runner and the fake (design D11); verify with `go test ./internal/run`
 
 ## 2. Lock file
 
-- [ ] 2.1 Write `tools/sdktool/internal/lock/lock_test.go` first: a release lock and a local lock round-trip byte for byte in the SPEC-001 4.1 field order; `Verify` passes on matching files, and on an edited file fails naming the file and printing both hashes; `Source` with `CI=true` fails on `source: local` and passes on `release` or a missing lock (scenarios "Local lock in CI", "Release lock in CI", "Local lock on a development machine"); then `internal/lock` (design D8, D9); verify with `go test ./internal/lock`
-- [ ] 2.2 Add subcommands `lock verify` and `lock source` to `sdktool` with tests in `main_test.go` that they are dispatched and use the `cli` error format; verify with `go test ./...`
+- [x] 2.1 Write `tools/sdktool/internal/lock/lock_test.go` first: a release lock and a local lock round-trip byte for byte in the SPEC-001 4.1 field order; `Verify` passes on matching files, and on an edited file fails naming the file and printing both hashes; `Source` with `CI=true` fails on `source: local` and passes on `release` or a missing lock (scenarios "Local lock in CI", "Release lock in CI", "Local lock on a development machine"); then `internal/lock` (design D8, D9); verify with `go test ./internal/lock`
+- [x] 2.2 Add subcommands `lock verify` and `lock source` to `sdktool` with tests in `main_test.go` that they are dispatched and use the `cli` error format; verify with `go test ./...`
 
 ## 3. Subset rules
 

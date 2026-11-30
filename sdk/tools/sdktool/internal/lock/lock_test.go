@@ -1,0 +1,145 @@
+package lock
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func sum(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+func releaseLock() Lock {
+	return Lock{
+		Server:    Server{Repo: "d-bryan/vulnfeed", Source: "release", Tag: "v0.1.0", Commit: "efc64b598de8c5bff0836d06195494d6bfb46018"},
+		OpenAPI:   File{Path: "spec/upstream/openapi.yaml", SHA256: "aa", InfoVersion: "0.1.0"},
+		OpenAPI30: File{Path: "spec/upstream/openapi-3.0.yaml", SHA256: "bb"},
+		Roles: Roles{
+			Script: File{Path: "spec/upstream/roles/10-roles.sh", SHA256: "cc"},
+			SQL:    File{Path: "spec/upstream/roles/roles.sql", SHA256: "dd"},
+		},
+		Images: &Images{
+			Serve:  &Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:11"},
+			Ingest: &Image{Name: "ghcr.io/d-bryan/vulnfeed-ingest", Digest: "sha256:22"},
+		},
+		PinnedAt: "2026-11-30",
+	}
+}
+
+func TestReleaseLockRoundTripsInSpecOrder(t *testing.T) {
+	first := Marshal(releaseLock())
+	l, err := Unmarshal(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second := Marshal(l); string(second) != string(first) {
+		t.Fatalf("round trip changed the file:\n%s\nvs\n%s", first, second)
+	}
+	text := string(first)
+	last := -1
+	for _, key := range []string{"server:", "  repo:", "  source:", "  tag:", "  commit:", "openapi:", "openapi30:", "roles:", "  script:", "  sql:", "images:", "  serve:", "  ingest:", "pinned_at:"} {
+		i := strings.Index(text, "\n"+key)
+		if key == "server:" {
+			i = strings.Index(text, key)
+		}
+		if i <= last {
+			t.Fatalf("%q is missing or out of SPEC-001 order:\n%s", key, text)
+		}
+		last = i
+	}
+	if !strings.Contains(text, `sha256: "aa"`) || !strings.Contains(text, `digest: "sha256:11"`) {
+		t.Fatalf("hashes and digests are not quoted:\n%s", text)
+	}
+}
+
+func TestLocalLockHasImageIDsAndMayLackAnImage(t *testing.T) {
+	l := releaseLock()
+	l.Server.Source = "local"
+	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+	text := string(Marshal(l))
+	if !strings.Contains(text, `id: "sha256:33"`) || strings.Contains(text, "ingest:") || strings.Contains(text, "digest:") {
+		t.Fatalf("unexpected local lock:\n%s", text)
+	}
+}
+
+// repo writes a lock and the four files it names, all matching.
+func repo(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	l := releaseLock()
+	for _, f := range []*File{&l.OpenAPI, &l.OpenAPI30, &l.Roles.Script, &l.Roles.SQL} {
+		content := []byte("content of " + f.Path + "\n")
+		write(t, filepath.Join(root, f.Path), content)
+		f.SHA256 = Quoted(sum(content))
+	}
+	write(t, filepath.Join(root, Path), Marshal(l))
+	return root
+}
+
+func write(t *testing.T, path string, b []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestVerifyPassesOnMatchingFiles(t *testing.T) {
+	if err := Verify(repo(t)); err != nil {
+		t.Fatalf("Verify = %v", err)
+	}
+}
+
+func TestVerifyNamesAnEditedFileAndBothHashes(t *testing.T) {
+	root := repo(t)
+	edited := []byte("edited\n")
+	write(t, filepath.Join(root, "spec/upstream/openapi.yaml"), edited)
+	err := Verify(root)
+	if err == nil {
+		t.Fatal("Verify = nil, want a failure")
+	}
+	for _, want := range []string{"lock verify", "spec/upstream/openapi.yaml", sum(edited), sum([]byte("content of spec/upstream/openapi.yaml\n"))} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q does not contain %q", err, want)
+		}
+	}
+}
+
+// Scenario (repo-tooling): Missing input file
+func TestVerifyNamesAMissingLock(t *testing.T) {
+	err := Verify(t.TempDir())
+	if err == nil || err.Error() != "sdktool lock verify: spec/spec.lock: file is missing" {
+		t.Fatalf("Verify = %v", err)
+	}
+}
+
+// Scenarios: Local lock in CI; Release lock in CI; Local lock on a development machine
+func TestSourceRefusesALocalLockOnlyInCI(t *testing.T) {
+	root := repo(t)
+	if _, err := Source(root, true); err != nil {
+		t.Fatalf("release lock in CI: %v", err)
+	}
+	l, _ := Read(filepath.Join(root, Path))
+	l.Server.Source = "local"
+	write(t, filepath.Join(root, Path), Marshal(l))
+	if _, err := Source(root, false); err != nil {
+		t.Fatalf("local lock outside CI: %v", err)
+	}
+	_, err := Source(root, true)
+	if err == nil || !strings.Contains(err.Error(), "local") || !strings.Contains(err.Error(), "v0.1.0") {
+		t.Fatalf("local lock in CI: %v, want a failure naming the source and the tag", err)
+	}
+}
+
+func TestSourcePassesWithoutALock(t *testing.T) {
+	if _, err := Source(t.TempDir(), true); err != nil {
+		t.Fatalf("Source = %v", err)
+	}
+}

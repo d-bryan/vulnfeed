@@ -32,6 +32,25 @@ func TestWorkflowLintIsDispatched(t *testing.T) {
 	}
 }
 
+// Scenario (repo-tooling): Missing input file
+func TestLockVerifyNamesAMissingLock(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var out, errOut bytes.Buffer
+	code := run([]string{"lock", "verify"}, &out, &errOut)
+	if code != 1 || errOut.String() != "sdktool lock verify: spec/spec.lock: file is missing\n" {
+		t.Fatalf("exit %d, stderr %q", code, errOut.String())
+	}
+}
+
+func TestLockSourceWithoutALockPasses(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("CI", "true")
+	var out, errOut bytes.Buffer
+	if code := run([]string{"lock", "source"}, &out, &errOut); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errOut.String())
+	}
+}
+
 func TestDriftWithoutPathsIsAUsageError(t *testing.T) {
 	var out, errOut bytes.Buffer
 	code := run([]string{"drift"}, &out, &errOut)
