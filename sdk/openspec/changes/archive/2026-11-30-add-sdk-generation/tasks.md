@@ -28,7 +28,7 @@
 
 ## 6. Final checks
 
-- [ ] 6.1 Run `openspec validate add-sdk-generation --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards (scenario "Regeneration from a clean checkout")
+- [x] 6.1 Run `openspec validate add-sdk-generation --strict` and `make check`; verify both exit zero and `git status --porcelain` is empty afterwards (scenario "Regeneration from a clean checkout")
 
 ## Workflow follow-up
 
