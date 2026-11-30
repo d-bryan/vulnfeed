@@ -26,4 +26,4 @@ None.
 
 ## Impact
 
-New: `spec/spec.lock`, `spec/upstream/openapi.yaml`, `spec/upstream/openapi-3.0.yaml`, `spec/rules/`, `make pin`, `sdktool lock`, `docs/adr/0014-local-pin-mode-for-development.md`, `docs/adr/0015-server-is-vulnfeed-taken-as-published.md`. Release pins need a `vulnfeed` GitHub release and its published images; local pins need only a server checkout with tags. Design references: SPEC-001 sections 4.1 and 4.2; ADR-0014; ADR-0015.
+New: `spec/spec.lock`, `spec/upstream/openapi.yaml`, `spec/upstream/openapi-3.0.yaml`, `spec/rules/`, `make pin`, `sdktool lock`, `docs/adr/0014-local-pin-mode-for-development.md`, `docs/adr/0015-server-is-vulnfeed-taken-as-published.md`. Release pins need a `vulnfeed` GitHub release and its published images, which are private (owner decision 2026-11-30), so `make pin` needs a `podman login ghcr.io` with a token that can read the packages; local pins need only a server checkout with tags. CI never runs `make pin`. Design references: SPEC-001 sections 4.1 and 4.2; ADR-0014; ADR-0015.

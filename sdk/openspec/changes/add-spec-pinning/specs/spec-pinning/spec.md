@@ -52,6 +52,11 @@ When a pin is accepted, `make pin` SHALL write the server's `deploy/initdb/10-ro
 - **WHEN** `make pin` is run for that tag
 - **THEN** it exits non-zero, names the image and the version, and changes no committed file
 
+#### Scenario: No registry login for private images
+- **GIVEN** the container engine has no login for `ghcr.io`, where the server's images are private
+- **WHEN** `make pin TAG=v0.1.0` is run
+- **THEN** it exits non-zero, names `ghcr.io`, prints `podman login ghcr.io` as the fix, and changes no committed file
+
 ### Requirement: Pin refuses a version mismatch
 If the `info.version` of `api/openapi.yaml` differs from the tag without its leading `v`, `make pin` SHALL exit non-zero, print both values and change no committed file.
 
