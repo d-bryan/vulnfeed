@@ -1,0 +1,97 @@
+# Subset rules for the pinned server spec (capability spec-subset-rules; SPEC-001 section 4.2).
+# Every custom rule is severity error and works on the unresolved document;
+# make pin rejects a spec only on errors. Tested by spec/rules/testdata with make rules-check.
+extends: [["spectral:oas", "recommended"]]
+functionsDir: ./functions
+functions:
+  - vfOneTag
+  - vfOperationId
+  - vfNamedSchemas
+  - vfNamedEnums
+  - vfCamelPathParams
+  - vfProblemResponses
+  - vfNullableTypeLists
+  - vfSupportedKeywords
+
+rules:
+  # vulnfeed has no top-level tags list; vf-one-tag covers what the SDKs need.
+  openapi-tags: off
+  operation-tag-defined: off
+  info-description: off
+  info-contact: off
+  # vf-operation-id reports duplicates, naming every operation involved.
+  operation-operationId-unique: off
+
+  vf-one-tag:
+    description: Each operation has exactly one tag from cve, cpe, oval, msrc, meta.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfOneTag
+      functionOptions:
+        allowed: [cve, cpe, oval, msrc, meta]
+
+  vf-operation-id:
+    description: Each operation has a unique lower camel case operationId.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfOperationId
+
+  vf-named-schemas:
+    description: Request and response bodies reference a named schema.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfNamedSchemas
+
+  vf-named-enums:
+    description: Enums are declared only under components/schemas.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfNamedEnums
+
+  vf-camel-path-params:
+    description: Path parameter names are lower camel case without runs of capitals.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfCamelPathParams
+
+  vf-problem-responses:
+    description: Every 4xx, 5xx and default response is application/problem+json with ErrorModel.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfProblemResponses
+
+  vf-nullable-type-lists:
+    description: Nullable values use a type list, not oneOf or anyOf with a null member.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfNullableTypeLists
+
+  vf-supported-keywords:
+    description: Only keywords the 3.0 conversion and the generators support.
+    severity: error
+    message: "{{error}}"
+    resolved: false
+    given: "$"
+    then:
+      function: vfSupportedKeywords
