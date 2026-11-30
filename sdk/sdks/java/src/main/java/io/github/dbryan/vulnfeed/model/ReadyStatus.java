@@ -45,7 +45,9 @@ public class ReadyStatus {
    * Always ready in a 200 response.
    */
   public enum StatusEnum {
-    READY(String.valueOf("ready"));
+    READY(String.valueOf("ready")),
+    
+    UNKNOWN_DEFAULT_OPEN_API(String.valueOf("unknown_default_open_api"));
 
     private String value;
 
@@ -70,7 +72,7 @@ public class ReadyStatus {
           return b;
         }
       }
-      throw new IllegalArgumentException("Unexpected value '" + value + "'");
+      return UNKNOWN_DEFAULT_OPEN_API;
     }
   }
 

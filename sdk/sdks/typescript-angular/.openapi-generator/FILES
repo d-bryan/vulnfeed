@@ -84,5 +84,7 @@ problem/index.ts
 problem/ng-package.json
 provide-api.ts
 query.params.ts
+spec-version/index.ts
+spec-version/ng-package.json
 tsconfig.json
 variables.ts

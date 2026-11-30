@@ -55,7 +55,8 @@ export enum SourceStatusStatusEnum {
     NeverLoaded = 'never-loaded',
     Ok = 'ok',
     Stale = 'stale',
-    Unavailable = 'unavailable'
+    Unavailable = 'unavailable',
+    UnknownDefaultOpenApi = '11184809'
 };
 
 

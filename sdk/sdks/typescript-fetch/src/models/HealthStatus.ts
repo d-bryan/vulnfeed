@@ -31,7 +31,8 @@ export interface HealthStatus {
 * @enum {string}
 */
 export enum HealthStatusStatusEnum {
-    Ok = 'ok'
+    Ok = 'ok',
+    UnknownDefaultOpenApi = '11184809'
 }
 
 

@@ -80,9 +80,7 @@ Class | Method | HTTP request | Description
 *CveAPI* | [**ListCveAdvisories**](docs/CveAPI.md#listcveadvisories) | **Get** /v1/cves/advisories/{feed} | List a feed&#39;s advisory-to-CVE mappings
 *CveAPI* | [**ListCveIds**](docs/CveAPI.md#listcveids) | **Get** /v1/cves/ids | List CVE IDs
 *CveAPI* | [**ListCvesByCpe**](docs/CveAPI.md#listcvesbycpe) | **Get** /v1/cves/by-cpe | List CVEs matching a CPE
-*MetaAPI* | [**Health**](docs/MetaAPI.md#health) | **Get** /healthz | Liveness
 *MetaAPI* | [**ListSources**](docs/MetaAPI.md#listsources) | **Get** /v1/sources | List sources
-*MetaAPI* | [**Ready**](docs/MetaAPI.md#ready) | **Get** /readyz | Readiness
 *MsrcAPI* | [**GetKbSupersedence**](docs/MsrcAPI.md#getkbsupersedence) | **Get** /v1/msrc/kbs/{kbId}/supersedence | Get the updates that supersede a KB
 *MsrcAPI* | [**GetMsrcVulnerability**](docs/MsrcAPI.md#getmsrcvulnerability) | **Get** /v1/msrc/vulnerabilities/{cveId} | Get a Microsoft vulnerability
 *OvalAPI* | [**ListOvalAdvisories**](docs/OvalAPI.md#listovaladvisories) | **Get** /v1/oval/{family}/{release}/advisories | List a release&#39;s OVAL advisories with their CVEs

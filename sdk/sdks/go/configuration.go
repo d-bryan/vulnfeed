@@ -86,7 +86,7 @@ type Configuration struct {
 func NewConfiguration() *Configuration {
 	cfg := &Configuration{
 		DefaultHeader:    make(map[string]string),
-		UserAgent:        "OpenAPI-Generator/0.1.0/go",
+		UserAgent:        "vulnfeed-sdk-go/0.1.0",
 		Debug:            false,
 		Servers:          ServerConfigurations{
 			{

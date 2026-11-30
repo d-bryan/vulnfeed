@@ -125,12 +125,8 @@ Class | Method | HTTP request | Description
 *CveApi* | [**listCveIdsWithHttpInfo**](docs/CveApi.md#listCveIdsWithHttpInfo) | **GET** /v1/cves/ids | List CVE IDs
 *CveApi* | [**listCvesByCpe**](docs/CveApi.md#listCvesByCpe) | **GET** /v1/cves/by-cpe | List CVEs matching a CPE
 *CveApi* | [**listCvesByCpeWithHttpInfo**](docs/CveApi.md#listCvesByCpeWithHttpInfo) | **GET** /v1/cves/by-cpe | List CVEs matching a CPE
-*MetaApi* | [**health**](docs/MetaApi.md#health) | **GET** /healthz | Liveness
-*MetaApi* | [**healthWithHttpInfo**](docs/MetaApi.md#healthWithHttpInfo) | **GET** /healthz | Liveness
 *MetaApi* | [**listSources**](docs/MetaApi.md#listSources) | **GET** /v1/sources | List sources
 *MetaApi* | [**listSourcesWithHttpInfo**](docs/MetaApi.md#listSourcesWithHttpInfo) | **GET** /v1/sources | List sources
-*MetaApi* | [**ready**](docs/MetaApi.md#ready) | **GET** /readyz | Readiness
-*MetaApi* | [**readyWithHttpInfo**](docs/MetaApi.md#readyWithHttpInfo) | **GET** /readyz | Readiness
 *MsrcApi* | [**getKbSupersedence**](docs/MsrcApi.md#getKbSupersedence) | **GET** /v1/msrc/kbs/{kbId}/supersedence | Get the updates that supersede a KB
 *MsrcApi* | [**getKbSupersedenceWithHttpInfo**](docs/MsrcApi.md#getKbSupersedenceWithHttpInfo) | **GET** /v1/msrc/kbs/{kbId}/supersedence | Get the updates that supersede a KB
 *MsrcApi* | [**getMsrcVulnerability**](docs/MsrcApi.md#getMsrcVulnerability) | **GET** /v1/msrc/vulnerabilities/{cveId} | Get a Microsoft vulnerability

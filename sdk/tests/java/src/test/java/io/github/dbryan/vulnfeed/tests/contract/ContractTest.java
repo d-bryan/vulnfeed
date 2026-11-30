@@ -67,18 +67,6 @@ class ContractTest {
     T run() throws ApiException;
   }
 
-  // op: health
-  @Test
-  void health() {
-    ok("health", META::health);
-  }
-
-  // op: ready
-  @Test
-  void ready() {
-    ok("ready", META::ready);
-  }
-
   // op: listSources
   @Test
   void listSources() {

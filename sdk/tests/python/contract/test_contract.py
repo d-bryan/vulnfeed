@@ -42,16 +42,6 @@ def ok(op, value, documented):
     return value
 
 
-# op: health
-def test_contract_health(apis):
-    ok("health", apis["meta"].health(), vf.HealthStatus)
-
-
-# op: ready
-def test_contract_ready(apis):
-    ok("ready", apis["meta"].ready(), vf.ReadyStatus)
-
-
 # op: listSources
 def test_contract_list_sources(apis):
     ok("listSources", apis["meta"].list_sources(), vf.SourceList)

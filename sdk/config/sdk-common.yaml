@@ -1,5 +1,8 @@
 # Settings for the five SDK targets (SPEC-002 section 4.4).
-# The operation filter (excludeOperations) arrives with add-sdk-customization (M4).
+# Operations left out of every SDK: the server's liveness and readiness probes.
+# render-config turns this into the normalizer's operationId filter, keeping every
+# other operation of the pinned spec (add-sdk-customization design D1).
+excludeOperations: [health, ready]
 globalProperties:
   apiTests: false
   modelTests: false

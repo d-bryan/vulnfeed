@@ -16,7 +16,6 @@ import {
   instanceOfCpeSearchResult,
   instanceOfCveBatch,
   instanceOfCveDetail,
-  instanceOfHealthStatus,
   instanceOfKbSupersedence,
   instanceOfMsrcVulnerability,
   instanceOfOvalDefinitions,
@@ -27,7 +26,6 @@ import {
   instanceOfPageOvalAdvisoryCves,
   instanceOfPageOvalDefinition,
   instanceOfPageString,
-  instanceOfReadyStatus,
   instanceOfSourceList,
 } from '@d-bryan/vulnfeed-sdk-fetch';
 import { toProblem } from '@d-bryan/vulnfeed-sdk-fetch/dist/problem.js';
@@ -55,12 +53,6 @@ async function ok<T extends object>(op: string, call: Promise<T>, documented: (v
 }
 
 describe('contract', () => {
-  // op: health
-  it('health', () => ok('health', meta.health(), instanceOfHealthStatus));
-
-  // op: ready
-  it('ready', () => ok('ready', meta.ready(), instanceOfReadyStatus));
-
   // op: listSources
   it('listSources', () => ok('listSources', meta.listSources(), instanceOfSourceList));
 

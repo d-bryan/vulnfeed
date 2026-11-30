@@ -1,6 +1,5 @@
 .gitignore
 README.md
-api/openapi.yaml
 docs/AdvisoryCves.md
 docs/CiscoRecord.md
 docs/CpeApi.md
@@ -85,6 +84,7 @@ src/main/java/io/github/dbryan/vulnfeed/RFC3339InstantDeserializer.java
 src/main/java/io/github/dbryan/vulnfeed/RFC3339JavaTimeModule.java
 src/main/java/io/github/dbryan/vulnfeed/ServerConfiguration.java
 src/main/java/io/github/dbryan/vulnfeed/ServerVariable.java
+src/main/java/io/github/dbryan/vulnfeed/SpecVersion.java
 src/main/java/io/github/dbryan/vulnfeed/api/CpeApi.java
 src/main/java/io/github/dbryan/vulnfeed/api/CveApi.java
 src/main/java/io/github/dbryan/vulnfeed/api/MetaApi.java

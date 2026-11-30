@@ -53,18 +53,6 @@ func ok[T any](t *testing.T, op string, v *T, resp *http.Response, err error) *T
 	return v
 }
 
-// op: health
-func TestContractHealth(t *testing.T) {
-	v, resp, err := api.MetaAPI.Health(ctx).Execute()
-	ok(t, "health", v, resp, err)
-}
-
-// op: ready
-func TestContractReady(t *testing.T) {
-	v, resp, err := api.MetaAPI.Ready(ctx).Execute()
-	ok(t, "ready", v, resp, err)
-}
-
 // op: listSources
 func TestContractListSources(t *testing.T) {
 	v, resp, err := api.MetaAPI.ListSources(ctx).Execute()

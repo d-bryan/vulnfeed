@@ -19,16 +19,6 @@ import {
     ErrorModelToJSON,
 } from '../models/ErrorModel.js';
 import {
-    type HealthStatus,
-    HealthStatusFromJSON,
-    HealthStatusToJSON,
-} from '../models/HealthStatus.js';
-import {
-    type ReadyStatus,
-    ReadyStatusFromJSON,
-    ReadyStatusToJSON,
-} from '../models/ReadyStatus.js';
-import {
     type SourceList,
     SourceListFromJSON,
     SourceListToJSON,
@@ -38,45 +28,6 @@ import {
  * 
  */
 export class MetaApi extends runtime.BaseAPI {
-
-    /**
-     * Creates request options for health without sending the request
-     */
-    async healthRequestOpts(): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/healthz`;
-
-        return {
-            path: urlPath,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * Returns 200 while the serve process runs.
-     * Liveness
-     */
-    async healthRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<HealthStatus>> {
-        const requestOptions = await this.healthRequestOpts();
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => HealthStatusFromJSON(jsonValue));
-    }
-
-    /**
-     * Returns 200 while the serve process runs.
-     * Liveness
-     */
-    async health(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<HealthStatus> {
-        const response = await this.healthRaw(initOverrides);
-        return await response.value();
-    }
 
     /**
      * Creates request options for listSources without sending the request
@@ -114,45 +65,6 @@ export class MetaApi extends runtime.BaseAPI {
      */
     async listSources(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SourceList> {
         const response = await this.listSourcesRaw(initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for ready without sending the request
-     */
-    async readyRequestOpts(): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/readyz`;
-
-        return {
-            path: urlPath,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * Returns 200 when the database answers on serve\'s read-only connection, 503 otherwise.
-     * Readiness
-     */
-    async readyRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReadyStatus>> {
-        const requestOptions = await this.readyRequestOpts();
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => ReadyStatusFromJSON(jsonValue));
-    }
-
-    /**
-     * Returns 200 when the database answers on serve\'s read-only connection, 503 otherwise.
-     * Readiness
-     */
-    async ready(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReadyStatus> {
-        const response = await this.readyRaw(initOverrides);
         return await response.value();
     }
 

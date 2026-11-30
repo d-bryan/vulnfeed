@@ -19,7 +19,8 @@ export interface ReadyStatus {
     status: ReadyStatusStatusEnum;
 }
 export enum ReadyStatusStatusEnum {
-    Ready = 'ready'
+    Ready = 'ready',
+    UnknownDefaultOpenApi = '11184809'
 };
 
 

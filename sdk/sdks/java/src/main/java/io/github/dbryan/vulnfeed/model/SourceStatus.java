@@ -90,7 +90,9 @@ public class SourceStatus {
     
     STALE(String.valueOf("stale")),
     
-    UNAVAILABLE(String.valueOf("unavailable"));
+    UNAVAILABLE(String.valueOf("unavailable")),
+    
+    UNKNOWN_DEFAULT_OPEN_API(String.valueOf("unknown_default_open_api"));
 
     private String value;
 
@@ -115,7 +117,7 @@ public class SourceStatus {
           return b;
         }
       }
-      throw new IllegalArgumentException("Unexpected value '" + value + "'");
+      return UNKNOWN_DEFAULT_OPEN_API;
     }
   }
 

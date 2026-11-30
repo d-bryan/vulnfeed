@@ -6,6 +6,8 @@ additionalProperties:
   ngVersion: 22.0.0
   fileNaming: kebab-case
   stringEnums: true
+  httpUserAgent: vulnfeed-sdk-typescript-angular/${VERSION}
+  enumUnknownDefaultCase: true
 # Typed error helper, an ng-packagr secondary entry point (SPEC-002 section 4.6a).
 templateDir: templates/typescript-angular
 files:
@@ -16,4 +18,12 @@ files:
   problem-ng-package.mustache:
     templateType: SupportingFiles
     folder: problem
+    destinationFilename: ng-package.json
+  specVersion.mustache:
+    templateType: SupportingFiles
+    folder: spec-version
+    destinationFilename: index.ts
+  spec-version-ng-package.mustache:
+    templateType: SupportingFiles
+    folder: spec-version
     destinationFilename: ng-package.json

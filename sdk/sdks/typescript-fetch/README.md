@@ -60,9 +60,7 @@ All URIs are relative to *http://127.0.0.1:8080*
 *CveApi* | [**listCveAdvisories**](docs/CveApi.md#listcveadvisories) | **GET** /v1/cves/advisories/{feed} | List a feed\&#39;s advisory-to-CVE mappings
 *CveApi* | [**listCveIds**](docs/CveApi.md#listcveids) | **GET** /v1/cves/ids | List CVE IDs
 *CveApi* | [**listCvesByCpe**](docs/CveApi.md#listcvesbycpe) | **GET** /v1/cves/by-cpe | List CVEs matching a CPE
-*MetaApi* | [**health**](docs/MetaApi.md#health) | **GET** /healthz | Liveness
 *MetaApi* | [**listSources**](docs/MetaApi.md#listsources) | **GET** /v1/sources | List sources
-*MetaApi* | [**ready**](docs/MetaApi.md#ready) | **GET** /readyz | Readiness
 *MsrcApi* | [**getKbSupersedence**](docs/MsrcApi.md#getkbsupersedence) | **GET** /v1/msrc/kbs/{kbId}/supersedence | Get the updates that supersede a KB
 *MsrcApi* | [**getMsrcVulnerability**](docs/MsrcApi.md#getmsrcvulnerability) | **GET** /v1/msrc/vulnerabilities/{cveId} | Get a Microsoft vulnerability
 *OvalApi* | [**listOvalAdvisories**](docs/OvalApi.md#listovaladvisories) | **GET** /v1/oval/{family}/{release}/advisories | List a release\&#39;s OVAL advisories with their CVEs

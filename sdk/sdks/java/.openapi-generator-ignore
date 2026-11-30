@@ -11,3 +11,6 @@ gradlew
 gradlew.bat
 gradle/**
 build.sbt
+# The input spec as the generator received it, before the operation filter; unused at
+# runtime, and it would still list the excluded probes (add-sdk-customization D1).
+api/openapi.yaml

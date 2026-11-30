@@ -154,3 +154,4 @@ vulnfeed_sdk/models/vuln_check_record.py
 vulnfeed_sdk/problem.py
 vulnfeed_sdk/py.typed
 vulnfeed_sdk/rest.py
+vulnfeed_sdk/spec_version.py

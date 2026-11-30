@@ -19,7 +19,8 @@ export interface HealthStatus {
     status: HealthStatusStatusEnum;
 }
 export enum HealthStatusStatusEnum {
-    Ok = 'ok'
+    Ok = 'ok',
+    UnknownDefaultOpenApi = '11184809'
 };
 
 

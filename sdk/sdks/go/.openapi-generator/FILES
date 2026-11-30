@@ -1,6 +1,5 @@
 .gitignore
 README.md
-api/openapi.yaml
 api_cpe.go
 api_cve.go
 api_meta.go
@@ -147,4 +146,5 @@ model_source_status.go
 model_vuln_check_record.go
 problem.go
 response.go
+spec_version.go
 utils.go

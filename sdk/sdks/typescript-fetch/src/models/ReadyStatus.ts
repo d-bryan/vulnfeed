@@ -31,7 +31,8 @@ export interface ReadyStatus {
 * @enum {string}
 */
 export enum ReadyStatusStatusEnum {
-    Ready = 'ready'
+    Ready = 'ready',
+    UnknownDefaultOpenApi = '11184809'
 }
 
 

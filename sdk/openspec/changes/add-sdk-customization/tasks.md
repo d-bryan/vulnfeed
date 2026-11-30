@@ -6,8 +6,8 @@
 
 ## 2. Configuration and templates
 
-- [ ] 2.1 Write the `repocheck` tests first in `tools/sdktool/repocheck/sdks_test.go`: no SDK contains `/healthz` or `/readyz` (scenario "Probes absent") and every SDK still has `listSources` (scenario "Source listing kept"); each SDK's spec version file holds `SERVER_TAG` `v0.1.0`, the lock's 3.0 hash, `SDK_VERSION` `0.1.0` and `GENERATOR_VERSION` `7.25.0` (scenario "Constants after a pin"); verify they fail with `go test ./repocheck`
-- [ ] 2.2 Add `excludeOperations`, `httpUserAgent`, `enumUnknownDefaultCase` and the spec version templates and `files` entries (design D1 to D4); delete the `health` and `ready` contract tests in five languages; regenerate; verify with `make generate`, `go test ./repocheck`, `make build` and `make test-contract`
+- [x] 2.1 Write the `repocheck` tests first in `tools/sdktool/repocheck/sdks_test.go`: no SDK contains `/healthz` or `/readyz` (scenario "Probes absent") and every SDK still has `listSources` (scenario "Source listing kept"); each SDK's spec version file holds `SERVER_TAG` `v0.1.0`, the lock's 3.0 hash, `SDK_VERSION` `0.1.0` and `GENERATOR_VERSION` `7.25.0` (scenario "Constants after a pin"); verify they fail with `go test ./repocheck`
+- [x] 2.2 Add `excludeOperations`, `httpUserAgent`, `enumUnknownDefaultCase` and the spec version templates and `files` entries (design D1 to D4); delete the `health` and `ready` contract tests in five languages; regenerate; verify with `make generate`, `go test ./repocheck`, `make build` and `make test-contract`
 
 ## 3. Behaviour tests
 

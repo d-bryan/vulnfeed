@@ -45,7 +45,9 @@ public class HealthStatus {
    * Always ok while the process runs.
    */
   public enum StatusEnum {
-    OK(String.valueOf("ok"));
+    OK(String.valueOf("ok")),
+    
+    UNKNOWN_DEFAULT_OPEN_API(String.valueOf("unknown_default_open_api"));
 
     private String value;
 
@@ -70,7 +72,7 @@ public class HealthStatus {
           return b;
         }
       }
-      throw new IllegalArgumentException("Unexpected value '" + value + "'");
+      return UNKNOWN_DEFAULT_OPEN_API;
     }
   }
 

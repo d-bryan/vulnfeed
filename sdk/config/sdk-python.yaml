@@ -4,6 +4,7 @@ additionalProperties:
   packageName: vulnfeed_sdk
   projectName: vulnfeed-sdk
   packageVersion: ${VERSION}
+  httpUserAgent: vulnfeed-sdk-python/${VERSION}
 # Typed error helper (SPEC-002 section 4.6a).
 templateDir: templates/python
 files:
@@ -11,3 +12,7 @@ files:
     templateType: SupportingFiles
     folder: vulnfeed_sdk
     destinationFilename: problem.py
+  spec_version.mustache:
+    templateType: SupportingFiles
+    folder: vulnfeed_sdk
+    destinationFilename: spec_version.py

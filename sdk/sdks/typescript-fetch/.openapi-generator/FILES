@@ -147,5 +147,6 @@ src/models/VulnCheckRecord.ts
 src/models/index.ts
 src/problem.ts
 src/runtime.ts
+src/specVersion.ts
 tsconfig.esm.json
 tsconfig.json

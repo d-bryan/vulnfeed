@@ -6,6 +6,8 @@ additionalProperties:
   importFileExtension: ".js"
   stringEnums: true
   useSingleRequestParameter: true
+  httpUserAgent: vulnfeed-sdk-typescript-fetch/${VERSION}
+  enumUnknownDefaultCase: true
 # Typed error helper (SPEC-002 section 4.6a).
 templateDir: templates/typescript-fetch
 files:
@@ -13,3 +15,7 @@ files:
     templateType: SupportingFiles
     folder: src
     destinationFilename: problem.ts
+  specVersion.mustache:
+    templateType: SupportingFiles
+    folder: src
+    destinationFilename: specVersion.ts

@@ -74,12 +74,6 @@ async function ok<T>(op: string, call: Observable<T>, required: string): Promise
 }
 
 describe('contract', () => {
-  // op: health
-  it('health', () => ok('health', meta().health(), 'status'));
-
-  // op: ready
-  it('ready', () => ok('ready', meta().ready(), 'status'));
-
   // op: listSources
   it('listSources', () => ok('listSources', meta().listSources(), 'items'));
 

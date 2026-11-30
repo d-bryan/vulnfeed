@@ -13,6 +13,8 @@ additionalProperties:
   invokerPackage: io.github.dbryan.vulnfeed
   apiPackage: io.github.dbryan.vulnfeed.api
   modelPackage: io.github.dbryan.vulnfeed.model
+  httpUserAgent: vulnfeed-sdk-java/${VERSION}
+  enumUnknownDefaultCase: true
 # Typed error helper (SPEC-002 section 4.6a).
 templateDir: templates/java
 files:
@@ -20,3 +22,7 @@ files:
     templateType: SupportingFiles
     folder: src/main/java/io/github/dbryan/vulnfeed
     destinationFilename: Problems.java
+  SpecVersion.mustache:
+    templateType: SupportingFiles
+    folder: src/main/java/io/github/dbryan/vulnfeed
+    destinationFilename: SpecVersion.java
