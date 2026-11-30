@@ -1,0 +1,10 @@
+# Toolchains for building and testing the five SDKs locally.
+# Exact versions only (CLAUDE.md, "Pin everything"). Install with `mise install`.
+# tools/versions.env (SPEC-005 section 4.1) must name the same versions once it exists.
+
+[tools]
+go = "1.27.4"                       # matches d-bryan/vulnfeed
+java = "temurin-21.0.13.1+2.0.LTS"  # Java SDK, library native (needs 11 or later)
+maven = "3.10.2"
+node = "24.22.3"                    # current LTS, both TypeScript SDKs
+python = "3.13.18"
