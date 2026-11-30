@@ -97,7 +97,7 @@ This needs an owner decision before M3 (section 10, question 1).
 ## 7. Operation filter, determinism, Go module path
 
 - `--openapi-normalizer FILTER=operationId:<list of 14>` removes `health` and `ready` from the Go SDK and keeps `ListSources` in `MetaAPIService`. SPEC-002 4.4's `excludeOperations` design works.
-- Determinism: two runs give identical output for `typescript-fetch`, `typescript-angular`, `go` and `python`. Java differs in 83 files, only in the `@Generated(date=...)` annotation and the README build date; `hideGenerationTimestamp=true` makes two Java runs identical.
+- Determinism: two runs give identical output for `typescript-fetch`, `typescript-angular`, `go` and `python`. Java differs in 83 files, only in the `date` of the `@Generated` annotation and the README build date; `hideGenerationTimestamp=true` makes two Java runs identical.
 - Go module path: `gitHost`, `gitUserId` and `gitRepoId` passed as additional properties are ignored, giving `module github.com/GIT_USER_ID/GIT_REPO_ID`. The CLI flags `--git-host github.com --git-user-id d-bryan --git-repo-id vulnfeed-sdk/sdks/go` give `module github.com/d-bryan/vulnfeed-sdk/sdks/go`. SPEC-002 4.2 config shape needs a place for these flags (they go into `build/config/go.args`). Package name `vulnfeed` as planned.
 - Log noise: Python logs "Failed to get the schema name: null" once, with no visible effect (all 66 models generated). asciidoc logs "base part for include markup lambda not found" when `specDir` and `snippetDir` are unset.
 
