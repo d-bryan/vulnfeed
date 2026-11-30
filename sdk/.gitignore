@@ -11,3 +11,4 @@ target/
 dist/
 .venv/
 *.egg-info/
+test/prism/node_modules/

@@ -1,6 +1,6 @@
 # ADR-0008: Two test layers: contract tests against Prism, integration tests against a fixture stack
 
-- Status: Accepted, amended by ADR-0013 and ADR-0017
+- Status: Accepted, amended by ADR-0013, ADR-0017 and ADR-0018
 - Date: 2026-11-20
 
 ## Context
@@ -14,7 +14,7 @@ A mock server answers the first, cheaply. It cannot answer the second, because i
 
 ## Decision
 
-- **Contract layer.** Prism (`stoplight/prism`, pinned by digest) serves the original 3.1 `spec/upstream/openapi.yaml`. Each SDK calls every operation it exposes with valid inputs and must parse the response. Run on every pull request.
+- **Contract layer.** Prism (pinned; from npm by lockfile since ADR-0018) serves the original 3.1 `spec/upstream/openapi.yaml`. Each SDK calls every operation it exposes with valid inputs and must parse the response. Run on every pull request.
 - **Integration layer.** `test/compose.yaml` runs the pinned server image against PostgreSQL restored from the pinned `fixtures.dump`, plus Redis. A second API instance points at a database where one feed is not loaded. Each SDK runs every scenario in `test/scenarios.yaml`. Run on every pull request.
 - **Shared scenario list.** `test/scenarios.yaml` lists scenario IDs. Expected values come from `test/fixtures/expected.yaml`, so no language hardcodes them. `make scenarios-check` fails if any SDK is missing a scenario.
 - **Examples are tests.** Each `examples/<lang>/kb-superseded` program runs in the integration job as scenario `example.kb-superseded`.

@@ -33,7 +33,7 @@ OPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0
 OPENAPI_GENERATOR_DIGEST=sha256:7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e
 OPENSPEC_VERSION=2.1.1
 SPECTRAL_VERSION=6.17.1
-PRISM_IMAGE=docker.io/stoplight/prism:5.16.0
+PRISM_VERSION=5.16.0
 PRISM_DIGEST=sha256:<fill>
 OASDIFF_IMAGE=docker.io/tufin/oasdiff:v1.41.0
 OASDIFF_DIGEST=sha256:ea90f31bc5f17979c2774d8ae4205f3a280e7329c081464b23aa76e0769f340e
@@ -48,7 +48,7 @@ MAVEN_VERSION=3.10.2
 PYTHON_VERSION=3.13.18
 ```
 
-The toolchain lines match `mise.toml`, which pins the same versions for local work (`mise install`); M0 built all five SDKs with them. A change to one file changes the other in the same commit. Prism 5.16.0 is the version M0 confirmed (SPEC-003 section 4.3).
+The toolchain lines match `mise.toml`, which pins the same versions for local work (`mise install`); M0 built all five SDKs with them. A change to one file changes the other in the same commit. Prism 5.16.0 is the version M0 confirmed (SPEC-003 section 4.3); it runs from npm, pinned by `test/prism/package-lock.json`, because no 5.16.0 image exists (ADR-0018).
 
 PostgreSQL follows the server's major version (18, `vulnfeed`'s `deploy/compose.yaml`). The server's own images are not listed here: their digests come from `spec/spec.lock` (SPEC-001 section 4.1).
 

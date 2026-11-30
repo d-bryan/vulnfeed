@@ -2,12 +2,12 @@
 
 ## 1. Decision record
 
-- [ ] 1.1 Add `docs/adr/0018-prism-from-npm-pinned-by-lockfile.md` with status Proposed (design D1), its row in `docs/adr/README.md`, and an "amended by ADR-0018" note on ADR-0008; update SPEC-003 section 4.3 (Prism from npm, `with-mock.sh`, no compose) and the Prism lines of `DEPENDENCIES.md` and SPEC-005; verify with `openspec validate --all --strict`
+- [x] 1.1 Add `docs/adr/0018-prism-from-npm-pinned-by-lockfile.md` with status Proposed (design D1), its row in `docs/adr/README.md`, and an "amended by ADR-0018" note on ADR-0008; update SPEC-003 section 4.3 (Prism from npm, `with-mock.sh`, no compose) and the Prism lines of `DEPENDENCIES.md` and SPEC-005; verify with `openspec validate --all --strict`
 
 ## 2. Mock server
 
-- [ ] 2.1 Write `tools/sdktool/repocheck/prism_test.go` first: `tools/versions.env` has `PRISM_VERSION` equal to the exact `@stoplight/prism-cli` version in `test/prism/package.json`, and no `PRISM_IMAGE`; then add `test/prism/package.json`, `test/prism/package-lock.json` (from `npm install --package-lock-only`), `PRISM_VERSION=5.16.0` and `test/prism/node_modules/` in `.gitignore`; verify with `go test ./repocheck`
-- [ ] 2.2 Add `test/prism/with-mock.sh` (design D2); verify that `test/prism/with-mock.sh curl -fsS http://127.0.0.1:4010/v1/sources` prints a body and exits 0, that `with-mock.sh false` exits non-zero, that after each no process listens on port 4010 (scenarios "Passing run", "Failing run"), that `build/prism.log` shows `spec/upstream/openapi.yaml` loaded (scenario "Mock serves the 3.1 file"), and that a second run while a server holds port 4010 refuses and names the port
+- [x] 2.1 Write `tools/sdktool/repocheck/prism_test.go` first: `tools/versions.env` has `PRISM_VERSION` equal to the exact `@stoplight/prism-cli` version in `test/prism/package.json`, and no `PRISM_IMAGE`; then add `test/prism/package.json`, `test/prism/package-lock.json` (from `npm install --package-lock-only`), `PRISM_VERSION=5.16.0` and `test/prism/node_modules/` in `.gitignore`; verify with `go test ./repocheck`
+- [x] 2.2 Add `test/prism/with-mock.sh` (design D2); verify that `test/prism/with-mock.sh curl -fsS http://127.0.0.1:4010/v1/sources` prints a body and exits 0, that `with-mock.sh false` exits non-zero, that after each no process listens on port 4010 (scenarios "Passing run", "Failing run"), that `build/prism.log` shows `spec/upstream/openapi.yaml` loaded (scenario "Mock serves the 3.1 file"), and that a second run while a server holds port 4010 refuses and names the port
 
 ## 3. Coverage tooling
 

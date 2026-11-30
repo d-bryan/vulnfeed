@@ -50,7 +50,7 @@ All checked on 2026-11-30 against `vulnfeed` `v0.1.0`; details in `docs/m0-findi
 
 - [x] openapi-generator 7.25.0 *(image digest `sha256:7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e`, used in M0)*
 - [x] Node 24.22.3, Temurin JDK 21.0.13.1, Maven 3.10.2, Python 3.13.18 *(pinned in `mise.toml`, used in M0)*
-- [x] Prism 5.16.0 *(used in M0)*
+- [x] Prism 5.16.0 *(used in M0; npm package only, no image, so it runs from npm, ADR-0018)*
 - [ ] Spectral, oasdiff, asciidoctor *(fill in `tools/versions.env` with the latest stable at M1, by digest for images)*
 - [ ] OpenSpec CLI 2.1.1 (`@fission-ai/openspec`) *(latest on npm, published 2026-11-19; after a version bump run `openspec update` to refresh the generated `.claude/` files)*
 - [x] Go 1.27.4 *(matches the server; pinned in `mise.toml`)*

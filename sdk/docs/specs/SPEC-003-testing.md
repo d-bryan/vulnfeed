@@ -64,7 +64,7 @@ func TestUnknownCveIsNotFound(t *testing.T) {
 
 ### 4.3 Prism
 
-`test/prism/compose.yaml` runs `stoplight/prism` 5.16.0 (pinned by digest) with `mock /spec/openapi.yaml`, mounting `spec/upstream/openapi.yaml`. M0 confirmed on the 3.1 file:
+Prism 5.16.0 runs from npm (`@stoplight/prism-cli`, exact version in `test/prism/package.json`, pinned by `test/prism/package-lock.json`, ADR-0018): Docker Hub has no 5.16.0 image. `test/prism/with-mock.sh` starts `prism mock` on `127.0.0.1:4010` with `spec/upstream/openapi.yaml`, waits until it answers, runs the contract tests, and stops it on every exit path. M0 confirmed on the 3.1 file:
 
 - Static mocks are built from `vulnfeed`'s schema-level `examples` and type placeholders (`"string"`), which is enough for shape and status assertions.
 - `Prefer: code=404` is honoured. The body is built from the `ErrorModel` examples, so its `status` field reads `400`; tests assert the HTTP status, not the body's `status`.
