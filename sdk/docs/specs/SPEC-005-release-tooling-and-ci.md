@@ -32,11 +32,11 @@ OPENAPI_GENERATOR_VERSION=7.25.0
 OPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0
 OPENAPI_GENERATOR_DIGEST=sha256:7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e
 OPENSPEC_VERSION=2.1.1
-SPECTRAL_VERSION=<fill>
+SPECTRAL_VERSION=6.17.1
 PRISM_IMAGE=docker.io/stoplight/prism:5.16.0
 PRISM_DIGEST=sha256:<fill>
-OASDIFF_IMAGE=docker.io/tufin/oasdiff:<fill>
-OASDIFF_DIGEST=sha256:<fill>
+OASDIFF_IMAGE=docker.io/tufin/oasdiff:v1.41.0
+OASDIFF_DIGEST=sha256:ea90f31bc5f17979c2774d8ae4205f3a280e7329c081464b23aa76e0769f340e
 ASCIIDOCTOR_IMAGE=docker.io/asciidoctor/docker-asciidoctor:<fill>
 ASCIIDOCTOR_DIGEST=sha256:<fill>
 POSTGRES_IMAGE=docker.io/library/postgres:18-alpine
@@ -58,7 +58,8 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 
 | Subcommand | Serves capability |
 |---|---|
-| `lock verify`, `lock write` | `spec-pinning`, `spec-intake` |
+| `pin` | `spec-pinning` (reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
+| `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses a local pin when `CI=true`) |
 | `check30` | `spec-intake` |
 | `parity` | `spec-intake` |
 | `render-config` | `sdk-generation`, `sdk-customization` |

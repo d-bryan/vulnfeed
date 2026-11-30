@@ -27,8 +27,8 @@
 
 ## 6. Makefile, CI and documentation
 
-- [ ] 6.1 Add Makefile targets `pin` (design D1, running `make spec` afterwards), `spec` (`sdktool lock verify`, design D6), `rules-check` (`go test -tags spectral ./internal/subset`), `lock-source`, and `spec-check` (`rules-check lock-source spec` then `sdktool drift spec CHANGELOG.md`); set `CHECK_TARGETS := openspec-check sdktool-check spec-check`; add CI job `spec` (Node and Go from `tools/versions.env`, `make spec-check`); verify `go test ./repocheck` (CI parity) and `sdktool workflow-lint` pass
-- [ ] 6.2 Update `docs/PROJECT_STRUCTURE.md` (`spec/rules/functions/`, `spec/rules/testdata/`), SPEC-005 4.1 (`SPECTRAL_VERSION`, oasdiff pins) and 4.2 (`lock source`, `pin` rows), SPEC-001 4.2 (rule codes `vf-*`), and the README "Checks" line if needed; verify with `openspec validate --all --strict`
+- [x] 6.1 Add Makefile targets `pin` (design D1, running `make spec` afterwards), `spec` (`sdktool lock verify`, design D6), `rules-check` (`go test -tags spectral ./internal/subset`), `lock-source`, and `spec-check` (`rules-check lock-source spec` then `sdktool drift spec CHANGELOG.md`); set `CHECK_TARGETS := openspec-check sdktool-check spec-check`; add CI job `spec` (Node and Go from `tools/versions.env`, `make spec-check`); verify `go test ./repocheck` (CI parity) and `sdktool workflow-lint` pass
+- [x] 6.2 Update `docs/PROJECT_STRUCTURE.md` (`spec/rules/functions/`, `spec/rules/testdata/`), SPEC-005 4.1 (`SPECTRAL_VERSION`, oasdiff pins) and 4.2 (`lock source`, `pin` rows), SPEC-001 4.2 (rule codes `vf-*`), and the README "Checks" line if needed; verify with `openspec validate --all --strict`
 
 ## 7. Real pin and final checks
 

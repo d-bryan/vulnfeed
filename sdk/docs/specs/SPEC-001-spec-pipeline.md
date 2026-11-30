@@ -111,14 +111,14 @@ Spectral, extending `spectral:oas`, run on `spec/upstream/openapi.yaml`, with on
 
 | Rule (requirement in `spec-subset-rules`) | Why |
 |---|---|
-| One tag per operation | Tags become API classes. Untagged operations land in a `DefaultApi`. The tags are `cve`, `cpe`, `oval`, `msrc` and `meta`; `meta` holds `health`, `ready` and `listSources`. |
-| Stable operation identifiers | operationIds become method names in every SDK. `vulnfeed` freezes them in lower camel case (`getCve`, `listOvalByPackage`); acronyms stay allowed. M0 checks the generated method names. |
-| Named schemas only | Inline schemas get generated names such as `getCve_200_response`. |
-| Named enums only | Enums declared outside `components/schemas` get generated names per operation. |
-| Camel case path parameters | `cveID` becomes `cve_i_d` in some generators. URLs do not change when a parameter is renamed. |
-| Problem responses for errors | Typed errors in every SDK. Every 4xx, 5xx and `default` response uses `application/problem+json` with `#/components/schemas/ErrorModel`. |
-| Nullable values use type lists | A `oneOf` or `anyOf` with a `null` member breaks `typescript-fetch`. Use type lists instead. |
-| Supported keywords only | Disallowed keywords: `$defs`, `if`, `then`, `else`, `prefixItems`, `unevaluatedProperties`, `dependentSchemas`, `dependentRequired`, `contentEncoding`, `contentMediaType`, `webhooks`, `components/pathItems`, and `$ref` siblings other than `description` and `summary`. |
+| One tag per operation (`vf-one-tag`) | Tags become API classes. Untagged operations land in a `DefaultApi`. The tags are `cve`, `cpe`, `oval`, `msrc` and `meta`; `meta` holds `health`, `ready` and `listSources`. |
+| Stable operation identifiers (`vf-operation-id`) | operationIds become method names in every SDK. `vulnfeed` freezes them in lower camel case (`getCve`, `listOvalByPackage`); acronyms stay allowed. M0 checks the generated method names. |
+| Named schemas only (`vf-named-schemas`) | Inline schemas get generated names such as `getCve_200_response`. |
+| Named enums only (`vf-named-enums`) | Enums declared outside `components/schemas` get generated names per operation. |
+| Camel case path parameters (`vf-camel-path-params`) | `cveID` becomes `cve_i_d` in some generators. URLs do not change when a parameter is renamed. |
+| Problem responses for errors (`vf-problem-responses`) | Typed errors in every SDK. Every 4xx, 5xx and `default` response uses `application/problem+json` with `#/components/schemas/ErrorModel`. |
+| Nullable values use type lists (`vf-nullable-type-lists`) | A `oneOf` or `anyOf` with a `null` member breaks `typescript-fetch`. Use type lists instead. |
+| Supported keywords only (`vf-supported-keywords`) | Disallowed keywords: `$defs`, `if`, `then`, `else`, `prefixItems`, `unevaluatedProperties`, `dependentSchemas`, `dependentRequired`, `contentEncoding`, `contentMediaType`, `webhooks`, `components/pathItems`, and `$ref` siblings other than `description` and `summary`. |
 
 `make pin` rejects a spec only on findings of severity `error`, which every custom rule above uses. Four `spectral:oas` rules that `vulnfeed` v0.1.0 does not meet, and that no SDK depends on, are turned off in `spec/rules/.spectral.yaml`: `openapi-tags` and `operation-tag-defined` (there is no top-level `tags` list; the one-tag rule above covers what the SDKs need), `info-description` and `info-contact`. Remaining `spectral:oas` warnings are printed and do not reject the pin.
 
