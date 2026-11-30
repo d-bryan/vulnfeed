@@ -44,12 +44,17 @@ If the generator fails for a target, `make generate` SHALL exit non-zero and nam
 - **THEN** it exits non-zero and the output names `java`
 
 ### Requirement: Operations grouped by tag
-Each generated SDK SHALL expose one API class or module for each of the tags `cves`, `cpes`, `oval`, `windows` and `feeds`.
+Each generated SDK SHALL expose one API class or module for each of the tags `cve`, `cpe`, `oval`, `msrc` and `meta`.
 
-#### Scenario: Windows operations
-- **GIVEN** the spec has operations tagged `windows`
+#### Scenario: MSRC operations
+- **GIVEN** the spec has the operations `getKbSupersedence` and `getMsrcVulnerability` tagged `msrc`
 - **WHEN** the SDKs are generated
-- **THEN** each SDK has a Windows API class or module holding exactly those operations
+- **THEN** each SDK has an MSRC API class or module holding exactly those two operations
+
+#### Scenario: Meta operations
+- **GIVEN** the spec has the operation `listSources` tagged `meta`
+- **WHEN** the SDKs are generated
+- **THEN** each SDK has a meta API class or module that holds `listSources`
 
 ### Requirement: Package version follows VERSION
 Each generated SDK SHALL declare the value of `VERSION` as its package version.
@@ -80,7 +85,7 @@ Each generated SDK SHALL include generated Markdown documentation for its API cl
 
 #### Scenario: Model docs
 - **WHEN** the SDKs are generated
-- **THEN** each SDK folder contains a Markdown page for the `Problem` model
+- **THEN** each SDK folder contains a Markdown page for the `ErrorModel` model
 
 ### Requirement: Java SDK uses the JDK HTTP client
 The Java SDK SHALL send requests with the JDK's own HTTP client, with no third party HTTP client library among its dependencies.

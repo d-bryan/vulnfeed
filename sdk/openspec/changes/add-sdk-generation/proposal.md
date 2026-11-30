@@ -2,7 +2,7 @@
 
 ## Why
 
-The repo exists to produce client SDKs. This change generates all five from the derived 3.0 spec with the pinned generator, shapes their packaging, and proves each one builds. Milestone M2.
+The repo exists to produce client SDKs for `d-bryan/vulnfeed`. This change generates all five from the derived 3.0 spec with the pinned generator, shapes their packaging, and proves each one builds. The build gates are also `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015). Milestone M2.
 
 ## What Changes
 
@@ -24,4 +24,4 @@ None.
 
 ## Impact
 
-New: `config/`, `sdks/<target>/`, `sdktool render-config`, `make generate`, `make build`. Design references: SPEC-002 sections 4.1 to 4.5 and 4.7, SPEC-003 section 4.1; ADR-0004 to ADR-0007.
+New: `config/`, `sdks/<target>/`, `sdktool render-config`, `make generate`, `make build`. The Go SDK's module path is `github.com/d-bryan/vulnfeed-sdk/sdks/go`. Design references: SPEC-002 sections 4.1 to 4.5 and 4.7, SPEC-003 section 4.1; ADR-0004 to ADR-0007, ADR-0015.
