@@ -152,13 +152,13 @@ M0 found that only Go (`GenericOpenAPIError.Model()`) and Python (`ApiException.
 
 | Target | Template | Destination | Offers |
 |---|---|---|---|
-| `typescript-fetch` | `templates/typescript-fetch/problem.mustache` | `src/problem.ts` | `async function toProblem(e: unknown): Promise<{status: number, error?: ErrorModel}>`, reading `ResponseError.response` |
-| `typescript-angular` | `templates/typescript-angular/problem.mustache` | `problem.ts` | `function toProblem(e: HttpErrorResponse): {status: number, error?: ErrorModel}` |
-| `go` | `templates/go/problem.mustache` | `problem.go` | `func AsProblem(err error, resp *http.Response) (status int, model *ErrorModel, ok bool)`, decoding `Body()` when `Model()` is nil |
-| `java` | `templates/java/Problems.mustache` | `src/main/java/io/github/dbryan/vulnfeed/Problems.java` | `static Optional<ErrorModel> errorModel(ApiException e)` with Jackson, status from `e.getCode()` |
-| `python` | `templates/python/problem.mustache` | `vulnfeed_sdk/problem.py` | `def to_problem(e: ApiException) -> tuple[int, ErrorModel \| None]`, decoding `e.body` when `e.data` is `None` |
+| `typescript-fetch` | `templates/typescript-fetch/problem.mustache` | `src/problem.ts`, imported as `@d-bryan/vulnfeed-sdk-fetch/dist/problem.js` | `async function toProblem(e: unknown): Promise<Problem>`, `Problem = { status: number; error?: ErrorModel }`; recognises a `ResponseError` by name, so the CommonJS and ESM builds both work, and rethrows anything else |
+| `typescript-angular` | `templates/typescript-angular/problem.mustache`, `problem-ng-package.mustache` | `problem/index.ts` and `problem/ng-package.json`: an ng-packagr secondary entry point, `@d-bryan/vulnfeed-sdk-angular/problem` (the primary `index.ts` cannot be extended without an override) | `function toProblem(e: HttpErrorResponse): Problem` |
+| `go` | `templates/go/problem.mustache` | `problem.go` | `func AsProblem(err error, resp *http.Response) (int, *ErrorModel)`, decoding `Body()` when `Model()` is not an `ErrorModel` |
+| `java` | `templates/java/Problems.mustache` | `src/main/java/io/github/dbryan/vulnfeed/Problems.java` | `static int status(ApiException e)`, `static Optional<ErrorModel> errorModel(ApiException e)` with the SDK's default `ObjectMapper` |
+| `python` | `templates/python/problem.mustache` | `vulnfeed_sdk/problem.py` | `def to_problem(e: ApiException) -> Tuple[int, Optional[ErrorModel]]`, decoding `e.body` when `e.data` is not an `ErrorModel` |
 
-Each helper returns no `ErrorModel`, rather than raising, when the body is not a problem document. Names and signatures are settled in `add-sdk-generation`'s design; the requirement is "Typed error access" in capability `sdk-generation`.
+Each helper returns no `ErrorModel`, rather than raising, when the body is not a problem document. The requirement is "Typed error access" in capability `sdk-generation`; `tests/<target>/` holds one test per SDK covering a declared `404`, an undeclared `418` and a plain text `502`.
 
 ### 4.7 Ignore files
 

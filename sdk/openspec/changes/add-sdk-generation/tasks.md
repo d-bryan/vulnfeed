@@ -24,7 +24,7 @@
 ## 5. CI and documentation
 
 - [x] 5.1 Set `CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit`; teach the CI parity test to ignore `NAME=value` arguments (test first); add CI jobs `generate` and `build` (matrix over the five targets, `make build test-unit LANG=${{ matrix.target }}`, toolchains from `tools/versions.env`, actions pinned by SHA); verify `go test ./repocheck` and `sdktool workflow-lint`
-- [ ] 5.2 Update `README.md` (the SDK table, how to import each typed error helper, Angular has no Markdown docs and points to the API reference), SPEC-002 4.6a (the Angular secondary entry point and final helper signatures), SPEC-003 4.1 (`mvn install`) and `docs/PROJECT_STRUCTURE.md` (`templates/`, `tests/<target>/`); verify with `openspec validate --all --strict`
+- [x] 5.2 Update `README.md` (the SDK table, how to import each typed error helper, Angular has no Markdown docs and points to the API reference), SPEC-002 4.6a (the Angular secondary entry point and final helper signatures), SPEC-003 4.1 (`mvn install`) and `docs/PROJECT_STRUCTURE.md` (`templates/`, `tests/<target>/`); verify with `openspec validate --all --strict`
 
 ## 6. Final checks
 

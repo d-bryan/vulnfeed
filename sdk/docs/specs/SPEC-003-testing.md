@@ -30,8 +30,8 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 |---|---|
 | `typescript-fetch` | `npm install`, `tsc --noEmit`, `npm run build` |
 | `typescript-angular` | `npm install`, `npm run build` (ng-packagr) |
-| `go` | `go mod tidy`, `go vet ./...`, `go build ./...` |
-| `java` | `mvn -B verify -DskipTests` |
+| `go` | `go vet ./...`, `go build ./...` (no `go mod tidy`: the generated `go.mod` and `go.sum` carry entries tidying would change) |
+| `java` | `mvn -B install -DskipTests` (install, so `tests/java` resolves the SDK from the local Maven repository) |
 | `python` | install in a fresh virtual environment with `mypy` and `types-python-dateutil`, `mypy` on the package, `python -c "import vulnfeed_sdk"` |
 
 The generator writes no lockfile, so the TypeScript gates use `npm install`, not `npm ci`. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.

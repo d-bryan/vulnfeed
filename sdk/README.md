@@ -18,7 +18,23 @@ Everything in this repo is generated from one pinned server release. The server 
 
 Each example does the same thing: ask whether a Microsoft KB has been superseded, and print the newest KB that supersedes it. Read them side by side to compare the SDKs.
 
-The SDKs are not published to package registries. Use them from a local checkout; each SDK folder's README shows how.
+The SDKs are not published to package registries. Use them from a local checkout; each SDK folder's README shows how. `make generate` regenerates them from the pinned spec and `make build` runs each SDK's build gate (`LANG=<target>` for one).
+
+### Errors
+
+Every SDK has one way to read a failed call as its HTTP status plus the server's `ErrorModel`, for any status, declared or not; a body that is not a problem document gives a status and no model:
+
+| SDK | Helper |
+|---|---|
+| TypeScript (fetch) | `import { toProblem } from '@d-bryan/vulnfeed-sdk-fetch/dist/problem.js'`; `await toProblem(e)` returns `{ status, error? }` |
+| TypeScript (Angular) | `import { toProblem } from '@d-bryan/vulnfeed-sdk-angular/problem'`; `toProblem(e: HttpErrorResponse)` returns `{ status, error? }` |
+| Go | `status, model := vulnfeed.AsProblem(err, resp)` with the error and `*http.Response` from `Execute()` |
+| Java | `Problems.status(e)` and `Problems.errorModel(e)` (an `Optional<ErrorModel>`) for an `ApiException e` |
+| Python | `status, model = to_problem(e)` from `vulnfeed_sdk.problem`, for an `ApiException e` |
+
+### Generated docs
+
+The fetch, Go, Java and Python SDKs include generated Markdown docs under `docs/`. The `typescript-angular` generator writes none; for Angular, use the API reference (HTML and AsciiDoc, capability `api-docs`).
 
 ## Compatibility
 
