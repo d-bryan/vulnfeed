@@ -23,7 +23,7 @@
 
 ## 5. Pin
 
-- [ ] 5.1 Write `tools/sdktool/internal/pin/pin_test.go` first, against a temporary repository with fake runner answers, one test per scenario of `spec-pinning` that `sdktool pin` serves: accepted release pin (lock fields, byte identical upstream and role files), version mismatch, rejected spec, missing role file, image missing, no registry login, local pin (source `local`, commit, local image IDs, missing ingest image line), first pin writes no breaking report or changelog, a second pin writes `build/breaking.txt` and a `### API changes (server <new>, from <old>)` block under `## Unreleased`; each failure case asserts every committed file is unchanged; then `internal/pin` (design D1, D5, D7) and the `pin` subcommand; verify with `go test ./internal/pin`
+- [x] 5.1 Write `tools/sdktool/internal/pin/pin_test.go` first, against a temporary repository with fake runner answers, one test per scenario of `spec-pinning` that `sdktool pin` serves: accepted release pin (lock fields, byte identical upstream and role files), version mismatch, rejected spec, missing role file, image missing, no registry login, local pin (source `local`, commit, local image IDs, missing ingest image line), first pin writes no breaking report or changelog, a second pin writes `build/breaking.txt` and a `### API changes (server <new>, from <old>)` block under `## Unreleased`; each failure case asserts every committed file is unchanged; then `internal/pin` (design D1, D5, D7) and the `pin` subcommand; verify with `go test ./internal/pin`
 
 ## 6. Makefile, CI and documentation
 

@@ -51,6 +51,14 @@ func TestLockSourceWithoutALockPasses(t *testing.T) {
 	}
 }
 
+func TestPinWithoutATagIsAUsageError(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := run([]string{"pin"}, &out, &errOut)
+	if code != 2 || !strings.HasPrefix(errOut.String(), "sdktool pin: usage:") {
+		t.Fatalf("exit %d, stderr %q", code, errOut.String())
+	}
+}
+
 func TestDriftWithoutPathsIsAUsageError(t *testing.T) {
 	var out, errOut bytes.Buffer
 	code := run([]string{"drift"}, &out, &errOut)
