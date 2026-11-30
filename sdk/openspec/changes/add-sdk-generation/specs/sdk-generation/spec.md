@@ -81,11 +81,16 @@ Each generated SDK folder SHALL contain no generated test stubs.
 - **THEN** `sdks/python/` contains no generated test module
 
 ### Requirement: Generated API documentation
-Each generated SDK SHALL include generated Markdown documentation for its API classes and models.
+Each generated SDK whose generator writes Markdown documentation SHALL include it for its API classes and models; an SDK whose generator writes none is listed in the SDKs section of `README.md` with that reason.
 
 #### Scenario: Model docs
 - **WHEN** the SDKs are generated
-- **THEN** each SDK folder contains a Markdown page for the `ErrorModel` model
+- **THEN** the `typescript-fetch`, `go`, `java` and `python` folders each contain `docs/ErrorModel.md`
+
+#### Scenario: Generator without Markdown docs
+- **GIVEN** the `typescript-angular` generator writes no Markdown documentation
+- **WHEN** the SDKs section of `README.md` is read
+- **THEN** it lists `typescript-angular` with that reason and points to the API reference of capability `api-docs`
 
 ### Requirement: Java SDK uses the JDK HTTP client
 The Java SDK SHALL send requests with the JDK's own HTTP client, with no third party HTTP client library among its dependencies.
