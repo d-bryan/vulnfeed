@@ -2,7 +2,7 @@
 
 ## 1. Rendering
 
-- [ ] 1.1 Extend `tools/sdktool/internal/genconfig/genconfig_test.go` first: the `FILTER` normalizer lists every operation of a fixture spec except the excluded ones, sorted, including `listMsrcKbs` added by a new pin (scenario "Operation added by a new pin"); `excludeOperations` naming `getMetrics` fails naming it (scenario "Exclusion names an unknown operation"); `excludeOperations` is not passed to the generator; the four `vulnfeed*` properties come from the lock, `VERSION` and `versions.env` (design D1, D2); then the code; verify with `go test ./internal/genconfig`
+- [x] 1.1 Extend `tools/sdktool/internal/genconfig/genconfig_test.go` first: the `FILTER` normalizer lists every operation of a fixture spec except the excluded ones, sorted, including `listMsrcKbs` added by a new pin (scenario "Operation added by a new pin"); `excludeOperations` naming `getMetrics` fails naming it (scenario "Exclusion names an unknown operation"); `excludeOperations` is not passed to the generator; the four `vulnfeed*` properties come from the lock, `VERSION` and `versions.env` (design D1, D2); then the code; verify with `go test ./internal/genconfig`
 
 ## 2. Configuration and templates
 

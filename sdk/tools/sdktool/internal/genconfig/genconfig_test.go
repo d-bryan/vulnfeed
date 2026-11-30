@@ -29,8 +29,26 @@ var base = map[string]string{
 enumNameMappings: {}
 additionalProperties: {appName: vulnfeed, licenseInfo: Apache-2.0}
 `,
-	"config/sdk-common.yaml": `globalProperties: {apiTests: false, modelTests: false, apiDocs: true}
+	"config/sdk-common.yaml": `excludeOperations: [health, ready]
+globalProperties: {apiTests: false, modelTests: false, apiDocs: true}
 `,
+	"spec/derived/openapi-3.0.yaml": `openapi: 3.0.3
+paths:
+  /healthz:
+    get: {operationId: health}
+  /readyz:
+    get: {operationId: ready}
+  /v1/sources:
+    get: {operationId: listSources}
+  /v1/cves/{cveId}:
+    parameters: []
+    get: {operationId: getCve}
+`,
+	"spec/spec.lock": `server: {repo: d-bryan/vulnfeed, source: release, tag: v0.1.0, commit: "efc6"}
+openapi: {path: spec/upstream/openapi.yaml, sha256: "aaaa"}
+openapi30: {path: spec/upstream/openapi-3.0.yaml, sha256: "bbbb"}
+`,
+	"tools/versions.env": "GO_VERSION=1.27.4\nOPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0\n",
 	"config/sdk-go.yaml": `generator: go
 additionalProperties: {packageName: vulnfeed, packageVersion: "${VERSION}", appName: vulnfeed-go}
 git: {host: github.com, userId: d-bryan, repoId: vulnfeed-sdk/sdks/go}
@@ -57,14 +75,15 @@ func TestGoRendersMergedFileAndArgs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "additionalProperties:\n  appName: vulnfeed-go\n  licenseInfo: Apache-2.0\n  packageName: vulnfeed\n  packageVersion: 0.1.0\n"
+	want := "additionalProperties:\n  appName: vulnfeed-go\n  licenseInfo: Apache-2.0\n  packageName: vulnfeed\n  packageVersion: 0.1.0\n" +
+		"  vulnfeedGeneratorVersion: 7.25.0\n  vulnfeedSdkVersion: 0.1.0\n  vulnfeedServerTag: v0.1.0\n  vulnfeedSpecSha256: bbbb\n"
 	if string(cfg) != want {
 		t.Fatalf("config =\n%s\nwant\n%s", cfg, want)
 	}
 	wantArgs := []string{
 		"-g", "go",
 		"--global-property", "apiDocs=true,apiTests=false,modelTests=false",
-		"--openapi-normalizer", "KEEP_ONLY_FIRST_TAG_IN_OPERATION=true",
+		"--openapi-normalizer", "FILTER=operationId:getCve|listSources,KEEP_ONLY_FIRST_TAG_IN_OPERATION=true",
 		"--git-host", "github.com", "--git-user-id", "d-bryan", "--git-repo-id", "vulnfeed-sdk/sdks/go",
 	}
 	if strings.Join(args, " ") != strings.Join(wantArgs, " ") {
@@ -114,4 +133,57 @@ func TestWriteIsReproducible(t *testing.T) {
 		args, err := os.ReadFile(filepath.Join(root, "build/config/go.args"))
 		return append(cfg, args...), err
 	})
+}
+
+// Scenario: Operation added by a new pin
+func TestNewOperationIsKeptByTheFilter(t *testing.T) {
+	files := copyBase()
+	files["spec/derived/openapi-3.0.yaml"] += "  /v1/msrc/kbs:\n    get: {operationId: listMsrcKbs}\n"
+	_, args, err := Render(tree(t, files), "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(args, " "), "FILTER=operationId:getCve|listMsrcKbs|listSources,") {
+		t.Fatalf("args = %q", args)
+	}
+}
+
+// Scenario: Exclusion names an unknown operation
+func TestExclusionOfAnUnknownOperationFails(t *testing.T) {
+	files := copyBase()
+	files["config/sdk-common.yaml"] = "excludeOperations: [health, getMetrics]\n"
+	_, _, err := Render(tree(t, files), "go")
+	if err == nil || !strings.Contains(err.Error(), "getMetrics") {
+		t.Fatalf("Render = %v, want getMetrics named", err)
+	}
+}
+
+func TestExcludeOperationsIsNotPassedToTheGenerator(t *testing.T) {
+	cfg, args, err := Render(tree(t, copyBase()), "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(cfg)+strings.Join(args, " "), "excludeOperations") {
+		t.Fatalf("excludeOperations reached the generator:\n%s\n%q", cfg, args)
+	}
+}
+
+func TestNoExclusionListMeansNoFilter(t *testing.T) {
+	files := copyBase()
+	files["config/sdk-common.yaml"] = "globalProperties: {apiTests: false}\n"
+	_, args, err := Render(tree(t, files), "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(args, " "), "FILTER") {
+		t.Fatalf("args = %q", args)
+	}
+}
+
+func TestMissingLockIsAnError(t *testing.T) {
+	files := copyBase()
+	delete(files, "spec/spec.lock")
+	if _, _, err := Render(tree(t, files), "go"); err == nil || !strings.Contains(err.Error(), "spec/spec.lock") {
+		t.Fatalf("Render = %v", err)
+	}
 }

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/markers"
@@ -16,55 +15,33 @@ import (
 
 const (
 	// Spec is the generation input; its operations are the ones the SDKs expose.
-	Spec = "spec/derived/openapi-3.0.yaml"
+	Spec = genconfig.Spec
 	// Common holds excludeOperations, the operations filtered out of the SDKs.
 	Common = "config/sdk-common.yaml"
 )
 
-var methods = map[string]bool{"get": true, "put": true, "post": true, "delete": true, "patch": true, "head": true, "options": true, "trace": true}
-
 // Operations returns the operationIds of the derived spec minus excludeOperations, sorted.
 func Operations(root string) ([]string, error) {
-	raw, err := os.ReadFile(filepath.Join(root, Spec))
+	all, err := genconfig.SpecOperations(root)
 	if err != nil {
-		return nil, fmt.Errorf("%s: file is missing", Spec)
-	}
-	var doc struct {
-		Paths map[string]map[string]yaml.Node `yaml:"paths"`
-	}
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %v", Spec, err)
+		return nil, err
 	}
 	excluded := map[string]bool{}
 	if raw, err := os.ReadFile(filepath.Join(root, Common)); err == nil {
-		var common struct {
-			ExcludeOperations []string `yaml:"excludeOperations"`
-		}
+		var common map[string]any
 		if err := yaml.Unmarshal(raw, &common); err != nil {
 			return nil, fmt.Errorf("%s: %v", Common, err)
 		}
-		for _, id := range common.ExcludeOperations {
+		for _, id := range genconfig.Excluded(common) {
 			excluded[id] = true
 		}
 	}
 	var ops []string
-	for _, item := range doc.Paths {
-		for method, node := range item {
-			if !methods[method] {
-				continue
-			}
-			var op struct {
-				OperationID string `yaml:"operationId"`
-			}
-			if err := node.Decode(&op); err != nil {
-				return nil, fmt.Errorf("%s: %v", Spec, err)
-			}
-			if op.OperationID != "" && !excluded[op.OperationID] {
-				ops = append(ops, op.OperationID)
-			}
+	for _, op := range all {
+		if !excluded[op] {
+			ops = append(ops, op)
 		}
 	}
-	sort.Strings(ops)
 	return ops, nil
 }
 
