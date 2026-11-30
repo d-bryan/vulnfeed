@@ -62,6 +62,8 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses a local pin when `CI=true`) |
 | `check30` | `spec-intake` |
 | `parity` | `spec-intake` |
+| `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |
+| `derive` | `spec-intake` (writes `spec/derived/openapi-3.0.yaml`, the last step of `make spec`) |
 | `render-config` | `sdk-generation`, `sdk-customization` |
 | `scenarios-check` | `scenario-coverage`, `integration-testing` |
 | `fixtures` | `integration-testing` (builds the local snapshot, SPEC-003 section 4.4a) |

@@ -13,6 +13,7 @@ import (
 
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/drift"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/intake"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/pin"
 	cmdrun "github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
@@ -29,7 +30,69 @@ var subcommands = map[string]subcommand{
 	"lock source":   lockSource,
 	"lock verify":   lockVerify,
 	"pin":           pinCmd,
+	"validate30":    validate30Cmd,
+	"check30":       check30Cmd,
+	"parity":        parityCmd,
+	"derive":        deriveCmd,
 	"workflow-lint": workflowlint.Run,
+}
+
+// validate30Cmd validates the pinned 3.0 file as OpenAPI 3.0 (capability spec-intake).
+func validate30Cmd(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("validate30", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	version := fs.String("spectral-version", "", "pinned Spectral CLI version")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *version == "" {
+		return cli.Usage("validate30", "validate30 --spectral-version <v>")
+	}
+	return intake.Validate30(cmdrun.Exec{Dir: "."}, *version, stdout)
+}
+
+// check30Cmd reports 3.1 constructs left in the pinned 3.0 file.
+func check30Cmd(args []string, stdout io.Writer) error {
+	if len(args) != 0 {
+		return cli.Usage("check30", "check30")
+	}
+	b, err := os.ReadFile(intake.Upstream30)
+	if err != nil {
+		return cli.Fail("check30", intake.Upstream30, "file is missing")
+	}
+	return report("check30", intake.Upstream30, "3.1 construct(s) left", intake.Check30(b), stdout)
+}
+
+// parityCmd compares the pinned 3.1 and 3.0 files.
+func parityCmd(args []string, stdout io.Writer) error {
+	if len(args) != 0 {
+		return cli.Usage("parity", "parity")
+	}
+	a, err := os.ReadFile(intake.Upstream31)
+	if err != nil {
+		return cli.Fail("parity", intake.Upstream31, "file is missing")
+	}
+	b, err := os.ReadFile(intake.Upstream30)
+	if err != nil {
+		return cli.Fail("parity", intake.Upstream30, "file is missing")
+	}
+	return report("parity", intake.Upstream30, "difference(s) from "+intake.Upstream31, intake.Parity(a, b), stdout)
+}
+
+// deriveCmd writes spec/derived/openapi-3.0.yaml.
+func deriveCmd(args []string, stdout io.Writer) error {
+	if len(args) != 0 {
+		return cli.Usage("derive", "derive")
+	}
+	return intake.Derive(".")
+}
+
+// report prints findings, one per line, and fails when there is any.
+func report(sub, file, what string, findings []string, stdout io.Writer) error {
+	if len(findings) == 0 {
+		return nil
+	}
+	if _, err := io.WriteString(stdout, strings.Join(findings, "\n")+"\n"); err != nil {
+		return cli.Fail(sub, "stdout", err.Error())
+	}
+	return cli.Fail(sub, file, fmt.Sprintf("%d %s", len(findings), what))
 }
 
 // pinCmd pins a server tag from its GitHub release, or from a local checkout

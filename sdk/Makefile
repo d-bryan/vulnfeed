@@ -46,9 +46,13 @@ rules-check:
 lock-source: $(SDKTOOL)
 	$(SDKTOOL) lock source
 
-## spec: the spec pipeline; here the hash check of every pinned file (add-spec-intake extends it)
+## spec: hashes, OpenAPI 3.0 validation, 3.1 leftovers, parity, then write spec/derived/ (SPEC-001 4.7)
 spec: $(SDKTOOL)
 	$(SDKTOOL) lock verify
+	$(SDKTOOL) validate30 --spectral-version $(SPECTRAL_VERSION)
+	$(SDKTOOL) check30
+	$(SDKTOOL) parity
+	$(SDKTOOL) derive
 
 ## pin: pin a d-bryan/vulnfeed release, make pin TAG=vX.Y.Z, or a local tag with SERVER_REPO=<path>
 pin: $(SDKTOOL)

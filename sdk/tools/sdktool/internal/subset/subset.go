@@ -29,10 +29,16 @@ type finding struct {
 	Severity int    `json:"severity"`
 }
 
-// Check lints file (relative to the runner's directory) with the pinned Spectral.
+// Check lints file (relative to the runner's directory) with the pinned Spectral
+// and the subset ruleset.
 func Check(r run.Runner, spectralVersion, file string) (Result, error) {
+	return CheckWith(r, spectralVersion, Ruleset, file)
+}
+
+// CheckWith lints file with the pinned Spectral and the given ruleset.
+func CheckWith(r run.Runner, spectralVersion, ruleset, file string) (Result, error) {
 	args := []string{"--yes", "@stoplight/spectral-cli@" + spectralVersion, "lint",
-		"-r", Ruleset, "-f", "json", "--fail-severity", "error", file}
+		"-r", ruleset, "-f", "json", "--fail-severity", "error", file}
 	out, runErr := r.Run("npx", args)
 	// Spectral may print a "No results" line after the JSON array; read only the array.
 	var findings []finding
