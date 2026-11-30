@@ -25,6 +25,11 @@ Defines how the local integration snapshot is built from the pinned `vulnfeed` i
 - **WHEN** `make fixtures` is run
 - **THEN** it exits non-zero before starting any container and names the missing ingest image
 
+#### Scenario: No registry login for a private image
+- **GIVEN** `spec/spec.lock` records source `release`, the ingest image is not in the local image store, and the container engine has no login for `ghcr.io`
+- **WHEN** `make fixtures` is run
+- **THEN** it exits non-zero before starting any ingest, names `ghcr.io`, and prints `podman login ghcr.io` as the fix
+
 ### Requirement: Failed ingest keeps no snapshot
 If any source, feed or release that `test/fixtures/vulnfeed-config.yaml` enables is not `ok` after the ingest runs, `make fixtures` SHALL exit non-zero, print those items with their status, and keep no dump.
 

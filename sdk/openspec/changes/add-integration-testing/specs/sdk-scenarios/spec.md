@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the client behaviour every generated SDK must show against the local `vulnfeed` fixture server. Each scenario title is implemented once in every SDK, matched by its title.
+Defines the client behaviour every generated SDK must show against the local `vulnfeed` fixture server. Each scenario title is implemented once in every SDK, matched by its title. "The SDK raises a typed `ErrorModel` with `status` N" means the caller obtains the HTTP status N and the body as the SDK's `ErrorModel`, directly or through the SDK's typed error access (capability `sdk-generation`).
 
 ## ADDED Requirements
 
@@ -58,7 +58,7 @@ Each SDK SHALL let the caller page through the CVE IDs that match a CPE by follo
 Each SDK SHALL return CPE dictionary entries ranked by title similarity for a search query.
 
 #### Scenario: Title search finds the known CPE
-- **GIVEN** the known title query from `expected.yaml`
+- **GIVEN** the known title query from `expected.yaml`, which is the known CPE's full product title
 - **WHEN** the caller searches CPEs
 - **THEN** the first entry of `matches` is the known CPE
 
