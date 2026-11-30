@@ -2,23 +2,34 @@
 
 ## Purpose
 
-Defines how the generated SDKs are shaped beyond generator defaults: which operations they expose, how enums are named, how they identify themselves, and how they record their source contract.
+Defines how the generated SDKs are shaped beyond generator defaults: which operations they expose, how they identify themselves, and how they record their source contract.
 
 ## ADDED Requirements
 
-### Requirement: Service endpoints excluded
-The SDKs SHALL NOT expose the operations tagged `service`: `/healthz`, `/readyz` and `/metrics`.
+### Requirement: SDKs omit the probe operations
+The SDKs SHALL NOT expose the operations `health` and `ready`.
 
-#### Scenario: Health endpoint absent
+#### Scenario: Probes absent
 - **WHEN** the SDKs are generated
-- **THEN** no SDK contains an operation for `/healthz`, `/readyz` or `/metrics`
+- **THEN** no SDK contains an operation for `/healthz` or `/readyz`
 
-### Requirement: Readable CVSS version names
-Each SDK SHALL name the CVSS version enum members `V4_0`, `V3_1`, `V3_0` and `V2_0`, adjusted only to the language's naming convention.
+#### Scenario: Source listing kept
+- **GIVEN** `listSources` shares the tag `meta` with `health` and `ready`
+- **WHEN** the SDKs are generated
+- **THEN** every SDK contains an operation for `listSources`
 
-#### Scenario: Version 3.1 in Python
-- **WHEN** the Python SDK is generated
-- **THEN** its CVSS version enum has a member named `V3_1` whose value is `3.1`
+### Requirement: A newly pinned operation is kept
+Each SDK SHALL expose every operation of the pinned spec that the exclusion list in `config/sdk-common.yaml` does not name.
+
+#### Scenario: Operation added by a new pin
+- **GIVEN** a newly pinned spec adds the operation `listMsrcKbs`, which the exclusion list does not name
+- **WHEN** the SDKs are generated
+- **THEN** every SDK contains an operation for `listMsrcKbs`
+
+#### Scenario: Exclusion names an unknown operation
+- **GIVEN** the exclusion list names `getMetrics`, which the pinned spec does not declare
+- **WHEN** `make generate` is run
+- **THEN** it exits non-zero and names `getMetrics`
 
 ### Requirement: Project user agent
 Each SDK whose generator supports a user agent option SHALL send `vulnfeed-sdk-<target>/<VERSION>` as its `User-Agent` header. An SDK whose generator has no such option is listed in `tests/README.md` with that reason.
