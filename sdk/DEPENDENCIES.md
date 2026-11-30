@@ -19,6 +19,7 @@ Work in `d-bryan/vulnfeed` that would make this repo simpler or safer. None of i
 
 - [ ] **Spec files as release assets:** attach `api/openapi.yaml` and `api/openapi-3.0.yaml` to each GitHub release and list them in `checksums.txt`. Until then `make pin` reads them from the tagged commit (SPEC-001 section 4.1).
 - [ ] **Server CI adopts `spec/rules/.spectral.yaml`** from this repo, so a contract change that breaks a subset rule fails in the server's pull request instead of at pin time.
+- [ ] **Bounds on `CpeMatch.score`:** the description says "above 0 and at most 1", but the schema (`number`, `float`) has no `exclusiveMinimum`, `maximum` or example, so Prism's static mock fills it with `-3.4028236692e+38`, outside float32's range, and the Go SDK cannot decode it. Until then the `searchCpes` contract test asks Prism for a seeded dynamic body (`tests/README.md`).
 
 ## Tests this repo runs for the server
 

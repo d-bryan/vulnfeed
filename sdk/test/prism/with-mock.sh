@@ -34,9 +34,12 @@ fi
 
 mkdir -p "$root/build"
 spec=spec/upstream/openapi.yaml
-echo "with-mock: prism mock $spec on $host:$port" >"$log"
+# The seed makes "Prefer: dynamic=true" answers repeatable; only searchCpes asks
+# for one (tests/README.md, "searchCpes uses a dynamic mock body").
+seed=vulnfeed-sdk
+echo "with-mock: prism mock $spec on $host:$port, seed $seed" >"$log"
 (cd "$root" && exec $run node "$here/node_modules/@stoplight/prism-cli/dist/index.js" \
-	mock -h "$host" -p "$port" "$spec") >>"$log" 2>&1 &
+	mock -h "$host" -p "$port" --seed "$seed" "$spec") >>"$log" 2>&1 &
 pid=$!
 
 stop() {

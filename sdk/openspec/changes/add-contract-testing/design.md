@@ -40,7 +40,7 @@ Alternatives: the `5.15.10` image by digest (keeps the container rule, but is a 
 
 1. fails at once if something already answers on `127.0.0.1:4010`, naming the port;
 2. runs `npm ci` in `test/prism/` when `node_modules` is missing or older than the lockfile;
-3. starts `prism mock -h 127.0.0.1 -p 4010 spec/upstream/openapi.yaml` in the background, logging to `build/prism.log`;
+3. starts `prism mock -h 127.0.0.1 -p 4010 --seed vulnfeed-sdk spec/upstream/openapi.yaml` in the background, logging to `build/prism.log`; the seed makes a `Prefer: dynamic=true` answer the same on every run (see D4);
 4. sets `trap` on `EXIT`, `INT` and `TERM` to stop that process and wait for it;
 5. polls `GET /v1/sources` for up to 60 seconds, and on timeout prints the log tail and exits non-zero;
 6. runs the command and exits with its status.
@@ -76,7 +76,9 @@ The documented `404` test (marker `op: getCve`) asks Prism for that response wit
 | `java` | `ApiClient.setRequestInterceptor(b -> b.header("Prefer", "code=404"))` | `Problems.status(e)`, `Problems.errorModel(e)` |
 | `python` | `_headers={"Prefer": "code=404"}` on the call | `to_problem(e)` |
 
-It asserts status `404` and a readable `title`, never the body's `status` field, which Prism fills from the schema example (`400`).
+It asserts status `404` and a readable `title`, never the body's `status` field, which Prism fills from the schema example (`400`). The 404 request also accepts `application/problem+json`: the generated SDKs ask for `application/json` only, and Prism serves the documented 404 only to a request that accepts its media type, otherwise falling back to the 200.
+
+`searchCpes` asks Prism for a dynamic body (`Prefer: dynamic=true`, deterministic through the seed) in all five SDKs. Its static body fills the `number`/`float` field `CpeMatch.score` with `-3.4028236692e+38`, just outside float32's range, which the Go SDK's `float32` field rightly refuses; the server documents the score as above 0 and at most 1 without schema bounds. Recommended server work in `DEPENDENCIES.md`: bounds or an example on `CpeMatch.score`.
 
 ### D5. Operation coverage from the spec (`sdktool contract-coverage`)
 
