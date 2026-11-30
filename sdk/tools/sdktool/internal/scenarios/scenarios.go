@@ -5,6 +5,7 @@ package scenarios
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,16 +36,15 @@ var (
 // parse splits a spec or delta file into its "## " sections, each a list of
 // requirements with their scenarios; RENAMED pairs come back as from, to.
 func parse(path string) (map[string][]requirement, [][2]string, error) {
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer f.Close()
 	sections := map[string][]requirement{}
 	var renames [][2]string
 	current := ""
 	var from string
-	s := bufio.NewScanner(f)
+	s := bufio.NewScanner(bytes.NewReader(data))
 	for s.Scan() {
 		line := s.Text()
 		if m := section.FindStringSubmatch(line); m != nil && !strings.HasPrefix(line, "###") {
@@ -203,7 +203,8 @@ func Check(root string) (Result, error) {
 func (r Result) Table() string {
 	var b strings.Builder
 	w := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "scenario\t"+strings.Join(r.Targets, "\t"))
+	// Writes to a strings.Builder cannot fail.
+	_, _ = fmt.Fprintln(w, "scenario\t"+strings.Join(r.Targets, "\t"))
 	for _, title := range r.Titles {
 		cells := []string{title}
 		for _, target := range r.Targets {
@@ -213,8 +214,8 @@ func (r Result) Table() string {
 				cells = append(cells, "-")
 			}
 		}
-		fmt.Fprintln(w, strings.Join(cells, "\t"))
+		_, _ = fmt.Fprintln(w, strings.Join(cells, "\t"))
 	}
-	w.Flush()
+	_ = w.Flush()
 	return b.String()
 }

@@ -5,6 +5,7 @@ package markers
 
 import (
 	"bufio"
+	"bytes"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -78,13 +79,12 @@ func Scan(root, dir string) ([]Marker, error) {
 }
 
 func scanFile(path, rel string) ([]Marker, error) {
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	var out []Marker
-	s := bufio.NewScanner(f)
+	s := bufio.NewScanner(bytes.NewReader(data))
 	s.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for n := 1; s.Scan(); n++ {
 		if m := line.FindStringSubmatch(s.Text()); m != nil && m[2] != "" {
