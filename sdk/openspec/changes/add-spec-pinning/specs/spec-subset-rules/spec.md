@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Defines the rules a server OpenAPI document must meet before this repo accepts it, so that conversion and generation produce usable SDKs.
+Defines the rules the pinned `d-bryan/vulnfeed` OpenAPI 3.1 document must meet before this repo accepts it, so that generation produces usable SDKs.
 
 ## ADDED Requirements
 
 ### Requirement: One tag per operation
-The subset rules SHALL report an error for each operation that does not have exactly one tag from `cves`, `cpes`, `oval`, `windows`, `feeds` and `service`.
+The subset rules SHALL report an error for each operation that does not have exactly one tag from `cve`, `cpe`, `oval`, `msrc` and `meta`.
 
 #### Scenario: Untagged operation
 - **GIVEN** an operation with no tags
@@ -20,7 +20,7 @@ The subset rules SHALL report an error for each operation that does not have exa
 - **THEN** an error names the operation and the tag
 
 ### Requirement: Stable operation identifiers
-The subset rules SHALL report an error for each operation whose `operationId` is missing, duplicated or does not match `^[a-z][a-zA-Z0-9]*$`. This is lower camel case that allows consecutive capitals for acronyms, such as `getCVE` and `listCVEsOfCPE`.
+The subset rules SHALL report an error for each operation whose `operationId` is missing, duplicated or does not match `^[a-z][a-zA-Z0-9]*$`. This is lower camel case, such as `getCve` and `listOvalByPackage`; consecutive capitals for acronyms are allowed.
 
 #### Scenario: Missing operationId
 - **GIVEN** an operation without an `operationId`
@@ -28,7 +28,7 @@ The subset rules SHALL report an error for each operation whose `operationId` is
 - **THEN** an error names the operation
 
 #### Scenario: Duplicate operationId
-- **GIVEN** two operations with `operationId` `getCVE`
+- **GIVEN** two operations with `operationId` `getCve`
 - **WHEN** the subset rules run
 - **THEN** an error names both operations
 
@@ -38,7 +38,7 @@ The subset rules SHALL report an error for each operation whose `operationId` is
 - **THEN** an error names the operation and the `operationId`
 
 #### Scenario: Acronym in operationId
-- **GIVEN** an operation with `operationId` `getCVE`
+- **GIVEN** an operation with `operationId` `getCVEList`
 - **WHEN** the subset rules run
 - **THEN** no operation identifier error is reported for it
 
@@ -67,20 +67,12 @@ The subset rules SHALL report an error for each path parameter whose name is not
 - **THEN** an error names the parameter and suggests `cveId`
 
 ### Requirement: Problem responses for errors
-The subset rules SHALL report an error for each 4xx or 5xx response that does not use media type `application/problem+json` with the schema `#/components/schemas/Problem`.
+The subset rules SHALL report an error for each 4xx, 5xx or `default` response that does not use media type `application/problem+json` with the schema `#/components/schemas/ErrorModel`.
 
 #### Scenario: Plain JSON error
 - **GIVEN** a `404` response with media type `application/json`
 - **WHEN** the subset rules run
 - **THEN** an error names the response
-
-### Requirement: Declared cache headers
-The subset rules SHALL report an error for each 2xx or 304 response that does not declare the headers `ETag`, `X-Cache` and `X-Feed-Generation`.
-
-#### Scenario: Missing generation header
-- **GIVEN** a `200` response that declares `ETag` and `X-Cache` only
-- **WHEN** the subset rules run
-- **THEN** an error names the response and `X-Feed-Generation`
 
 ### Requirement: Nullable values use type lists
 The subset rules SHALL report an error for each `oneOf` or `anyOf` that contains a `type: 'null'` member.
@@ -97,16 +89,3 @@ The subset rules SHALL report an error for each use of a keyword on the disallow
 - **GIVEN** a schema that uses `if` and `then`
 - **WHEN** the subset rules run
 - **THEN** an error names the schema and the keyword
-
-### Requirement: Examples on every response
-The subset rules SHALL report an error for each response media type that has a schema but neither an `example` nor an `examples` entry. A response without a body, such as a `304`, is not checked.
-
-#### Scenario: Response body without example
-- **GIVEN** a `200` response with media type `application/json`, a schema and no example
-- **WHEN** the subset rules run
-- **THEN** an error names the response and the media type
-
-#### Scenario: Response without a body
-- **GIVEN** a `304` response with no `content`
-- **WHEN** the subset rules run
-- **THEN** no example error is reported for it

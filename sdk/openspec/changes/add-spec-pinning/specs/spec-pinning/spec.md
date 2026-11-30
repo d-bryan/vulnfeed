@@ -2,49 +2,74 @@
 
 ## Purpose
 
-Defines how one tagged server release is pinned as the single input for every generated output, and how its fixture data is fetched and verified.
+Defines how one tagged `d-bryan/vulnfeed` release is pinned as the single input for every generated output, and what the pin records about its spec files, its images and its source.
 
 ## ADDED Requirements
 
-### Requirement: Pin downloads the release spec
-When `SERVER_REPO` is not set, `make pin TAG=<tag>` SHALL download `openapi.yaml` from the GitHub release `<tag>` of `d-bryan/vulnerability-feed`.
+### Requirement: Pin reads the release's spec files
+When `SERVER_REPO` is not set, `make pin TAG=<tag>` SHALL require the GitHub release `<tag>` of `d-bryan/vulnfeed` to exist and read `api/openapi.yaml` and `api/openapi-3.0.yaml` from the commit that tag points to.
 
 #### Scenario: Existing release tag
-- **GIVEN** release `v0.1.0` has an `openapi.yaml` asset
+- **GIVEN** release `v0.1.0` of `d-bryan/vulnfeed` exists
 - **WHEN** `make pin TAG=v0.1.0` is run
-- **THEN** the spec is downloaded and checked against the subset rules
+- **THEN** both spec files are read at the tagged commit
+- **AND** `api/openapi.yaml` is checked against the subset rules
 
 #### Scenario: Unknown release tag
 - **GIVEN** no release `v9.9.9` exists
 - **WHEN** `make pin TAG=v9.9.9` is run
 - **THEN** it exits non-zero, names the tag and changes no committed file
 
+#### Scenario: Tag without a release
+- **GIVEN** the tag `v0.1.1` exists in `d-bryan/vulnfeed` but has no GitHub release
+- **WHEN** `make pin TAG=v0.1.1` is run
+- **THEN** it exits non-zero, prints that the tag has no release and changes no committed file
+
 ### Requirement: Pin records the release
-When a downloaded spec is accepted, `make pin` SHALL write `spec/spec.lock` with source `release`, the server tag, the SHA-256 of `openapi.yaml` and of `fixtures.dump`, the spec's `info.version` and the digest of the server container image for that tag.
+When the spec files of a release are accepted, `make pin` SHALL write `spec/spec.lock` with source `release`, the server tag, its commit SHA, the SHA-256 and path of both spec files, the spec's `info.version`, the SHA-256 of `deploy/initdb/10-roles.sh` at that commit, and the digests of `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` for that tag.
 
 #### Scenario: Accepted spec
 - **GIVEN** the spec for `v0.1.0` passes the subset rules
 - **WHEN** `make pin TAG=v0.1.0` finishes
-- **THEN** `spec/spec.lock` holds source `release`, the tag, both hashes, the `info.version` and the image digest
-- **AND** `spec/upstream/openapi.yaml` is byte identical to the downloaded file
+- **THEN** `spec/spec.lock` holds source `release`, the tag, the commit SHA, both spec hashes, the `info.version`, the roles script hash and both image digests
+- **AND** `spec/upstream/openapi.yaml` and `spec/upstream/openapi-3.0.yaml` are byte identical to the files at the tagged commit
+
+#### Scenario: Image missing for the tag
+- **GIVEN** `ghcr.io/d-bryan/vulnfeed-ingest` has no image for the tag's version
+- **WHEN** `make pin` is run for that tag
+- **THEN** it exits non-zero, names the image and the version, and changes no committed file
+
+### Requirement: Pin refuses a version mismatch
+If the `info.version` of `api/openapi.yaml` differs from the tag without its leading `v`, `make pin` SHALL exit non-zero, print both values and change no committed file.
+
+#### Scenario: Spec version behind the tag
+- **GIVEN** tag `v0.2.0` whose `api/openapi.yaml` declares `info.version` `0.1.0`
+- **WHEN** `make pin TAG=v0.2.0` is run
+- **THEN** it exits non-zero and prints `v0.2.0` and `0.1.0`
+- **AND** `spec/spec.lock` is unchanged
+
+#### Scenario: Matching version
+- **GIVEN** tag `v0.1.0` whose `api/openapi.yaml` declares `info.version` `0.1.0`
+- **WHEN** `make pin TAG=v0.1.0` is run
+- **THEN** the version check passes
 
 ### Requirement: Local pin reads a local server checkout
-When `SERVER_REPO=<path>` is set, `make pin TAG=<tag>` SHALL read `api/openapi.yaml` as committed at tag `<tag>` in the git repository at `<path>`, instead of downloading a release, and then apply the same subset rules, reports and spec pipeline as a release pin.
+When `SERVER_REPO=<path>` is set, `make pin TAG=<tag>` SHALL read `api/openapi.yaml`, `api/openapi-3.0.yaml` and `deploy/initdb/10-roles.sh` as committed at tag `<tag>` in the git repository at `<path>`, instead of reading a release, and then apply the same subset rules, version check and spec pipeline as a release pin.
 
 #### Scenario: Existing local tag
-- **GIVEN** the git repository `../vulnerability-feed` has tag `v0.3.0`
-- **WHEN** `make pin TAG=v0.3.0 SERVER_REPO=../vulnerability-feed` is run
+- **GIVEN** the git repository `../vulnfeed` has tag `v0.1.0`
+- **WHEN** `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` is run
 - **THEN** the spec is checked against the subset rules
-- **AND** once accepted, `spec/upstream/openapi.yaml` is byte identical to `api/openapi.yaml` at tag `v0.3.0`
+- **AND** once accepted, both files under `spec/upstream/` are byte identical to the files at tag `v0.1.0`
 
 #### Scenario: Uncommitted server edits are ignored
 - **GIVEN** the server checkout has uncommitted edits to `api/openapi.yaml`
-- **WHEN** `make pin TAG=v0.3.0 SERVER_REPO=../vulnerability-feed` is run
-- **THEN** the pinned file is the version committed at tag `v0.3.0`, not the working copy
+- **WHEN** `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` is run
+- **THEN** the pinned file is the version committed at tag `v0.1.0`, not the working copy
 
 #### Scenario: Unknown local tag
 - **GIVEN** the git repository at `SERVER_REPO` has no tag `v9.9.9`
-- **WHEN** `make pin TAG=v9.9.9 SERVER_REPO=../vulnerability-feed` is run
+- **WHEN** `make pin TAG=v9.9.9 SERVER_REPO=../vulnfeed` is run
 - **THEN** it exits non-zero, names the tag and the path, and changes no committed file
 
 #### Scenario: Path is not a git repository
@@ -53,26 +78,25 @@ When `SERVER_REPO=<path>` is set, `make pin TAG=<tag>` SHALL read `api/openapi.y
 - **THEN** it exits non-zero, names the path, and changes no committed file
 
 ### Requirement: Local pin records its source
-When a spec read from a local checkout is accepted, `make pin` SHALL write `spec/spec.lock` with source `local`, the server tag, the full commit SHA the tag points to, the SHA-256 of `openapi.yaml` and the spec's `info.version`, and with no fixture entry.
+When files read from a local checkout are accepted, `make pin` SHALL write `spec/spec.lock` with source `local`, the server tag, the full commit SHA the tag points to, the SHA-256 of both spec files and of the roles script, and the spec's `info.version`.
 
 #### Scenario: Accepted local spec
-- **GIVEN** the spec at local tag `v0.3.0` passes the subset rules
-- **WHEN** `make pin TAG=v0.3.0 SERVER_REPO=../vulnerability-feed` finishes
-- **THEN** `spec/spec.lock` holds source `local`, the tag, the commit SHA, the spec hash and the `info.version`
-- **AND** it has no `fixtures` entry
+- **GIVEN** the spec at local tag `v0.1.0` passes the subset rules
+- **WHEN** `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` finishes
+- **THEN** `spec/spec.lock` holds source `local`, the tag, the commit SHA, both spec hashes, the roles script hash and the `info.version`
 
-### Requirement: Local pin records a local image
-When `make pin` reads a local checkout and the container engine holds the image named by `SERVER_IMAGE` (default `localhost/vulnfeed:dev`), it SHALL record that image's name and local image ID in `spec/spec.lock`.
+### Requirement: Local pin records local images
+When `make pin` reads a local checkout, it SHALL record the name and local image ID of each image named by `SERVER_IMAGE` (default `localhost/vulnfeed:local`) and `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`) that the container engine holds.
 
-#### Scenario: Local image present
-- **GIVEN** the container engine holds `localhost/vulnfeed:dev`
+#### Scenario: Both local images present
+- **GIVEN** the container engine holds `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`
 - **WHEN** a local pin is accepted
-- **THEN** `spec/spec.lock` holds the image name `localhost/vulnfeed:dev` and its local image ID
+- **THEN** `spec/spec.lock` holds both image names with their local image IDs
 
-#### Scenario: Local image missing
-- **GIVEN** the container engine has no image named by `SERVER_IMAGE`
+#### Scenario: Local ingest image missing
+- **GIVEN** the container engine holds `localhost/vulnfeed:local` but no image named by `SERVER_INGEST_IMAGE`
 - **WHEN** a local pin is accepted
-- **THEN** `spec/spec.lock` has no `image` entry
+- **THEN** `spec/spec.lock` has a serve image entry and no ingest image entry
 - **AND** `make pin` prints one line naming the missing image and still exits zero
 
 ### Requirement: Local pins are refused in CI
@@ -94,13 +118,13 @@ When the environment variable `CI` is `true`, `make check` SHALL exit non-zero i
 - **THEN** the source check passes
 
 ### Requirement: Rejected spec changes nothing
-If a downloaded spec breaks any subset rule, `make pin` SHALL exit non-zero, print each broken rule with its JSON Pointer, and leave every committed file unchanged.
+If the pinned `api/openapi.yaml` breaks any subset rule, `make pin` SHALL exit non-zero, print each broken rule with its JSON Pointer, and leave every committed file unchanged.
 
 #### Scenario: Operation without a tag
 - **GIVEN** the release spec has an operation with no tag
 - **WHEN** `make pin` is run for that release
 - **THEN** it exits non-zero and prints the rule and the operation's JSON Pointer
-- **AND** `spec/spec.lock` and `spec/upstream/openapi.yaml` are unchanged
+- **AND** `spec/spec.lock` and both files under `spec/upstream/` are unchanged
 
 ### Requirement: Pin reports breaking changes
 When a previous `spec/upstream/openapi.yaml` exists, `make pin` SHALL write the breaking change comparison between the old and the new spec to `build/breaking.txt`.
@@ -130,24 +154,3 @@ After writing `spec/spec.lock`, `make pin` SHALL run `make spec` and exit with i
 - **GIVEN** `make pin` accepted a new spec
 - **WHEN** it has written `spec/spec.lock`
 - **THEN** `make spec` runs and its exit code is the exit code of `make pin`
-
-### Requirement: Fixture dump is verified
-`make fixtures` SHALL download `fixtures.dump` for the tag in `spec/spec.lock` to `test/fixtures/fixtures.dump` and keep it only if its SHA-256 matches the lock.
-
-#### Scenario: Matching hash
-- **GIVEN** the release asset matches the hash in `spec/spec.lock`
-- **WHEN** `make fixtures` is run
-- **THEN** `test/fixtures/fixtures.dump` exists and the command exits zero
-
-#### Scenario: Hash mismatch
-- **GIVEN** the release asset does not match the hash in `spec/spec.lock`
-- **WHEN** `make fixtures` is run
-- **THEN** the downloaded file is deleted and the command exits non-zero, printing both hashes
-
-### Requirement: Local pin has no fixture dump
-When `spec/spec.lock` records source `local`, `make fixtures` SHALL exit non-zero without writing `test/fixtures/fixtures.dump`, printing that the pin is local and has no fixture dump.
-
-#### Scenario: Fixtures for a local pin
-- **GIVEN** `spec/spec.lock` records source `local`
-- **WHEN** `make fixtures` is run
-- **THEN** it exits non-zero, prints that the pin is local and has no fixture dump, and writes no file
