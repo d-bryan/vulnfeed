@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how every generated SDK is tested against a mock server built from the original OpenAPI 3.1 contract.
+Defines how every generated SDK is tested against a mock server built from the original OpenAPI 3.1 contract, and how each SDK proves it accepts response fields added after it was generated.
 
 ## ADDED Requirements
 
@@ -45,15 +45,28 @@ A contract test SHALL fail when the SDK cannot parse a mock response into the ty
 ### Requirement: Requests conform to the contract
 A contract test SHALL fail when the mock server reports that the SDK's request breaks the spec.
 
-#### Scenario: Wrongly encoded parameter
-- **GIVEN** an SDK that sends the boolean query parameter `include_rejected` of `listCVEs` in a form the spec does not allow
-- **WHEN** the contract test calls `listCVEs`
+#### Scenario: Required parameter not sent
+- **GIVEN** an SDK that sends `searchCpes` without its required query parameter `title`
+- **WHEN** the contract test calls `searchCpes` with a title
 - **THEN** the mock server rejects the request and the test fails
 
 ### Requirement: Errors surface as typed problems
-When the mock server returns a documented `404` response, each SDK SHALL surface it as a typed `Problem` with its `type` field readable.
+When the mock server returns a documented `404` response, each SDK SHALL surface it as a typed `ErrorModel` with its `status` and `title` fields readable.
 
-#### Scenario: Documented not found example
-- **GIVEN** the test asks the mock server for the documented `404` example of `getCVE`
-- **WHEN** the SDK calls its method for `getCVE`
-- **THEN** the SDK raises or returns a `Problem` whose `type` is readable by the caller
+#### Scenario: Documented not found response
+- **GIVEN** the test asks the mock server for the documented `404` response of `getCve`
+- **WHEN** the SDK calls its method for `getCve`
+- **THEN** the SDK raises or returns an `ErrorModel` whose `status` is `404` and whose `title` is readable by the caller
+
+### Requirement: Added response fields are tolerated
+Each SDK SHALL decode a response that carries fields the pinned spec does not declare, without error, keeping every declared field's value.
+
+#### Scenario: Added page-level field is ignored
+- **GIVEN** a `listCveIds` response whose page has one field next to `items` and `nextCursor` that the spec does not declare
+- **WHEN** the SDK calls its method for `listCveIds`
+- **THEN** the call succeeds and returns the page's `items` and `nextCursor`
+
+#### Scenario: Added item-level field is ignored
+- **GIVEN** a `getCve` response with one undeclared field inside an `nvd` record
+- **WHEN** the SDK calls its method for `getCve`
+- **THEN** the call succeeds and returns the `cveId` and the `nvd` record
