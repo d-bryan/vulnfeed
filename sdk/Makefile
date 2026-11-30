@@ -35,7 +35,7 @@ MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := openspec-check sdktool-check spec-check
+CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit
 
 .PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS))
 

@@ -95,7 +95,7 @@ Each SDK gets one small test file under `tests/<target>/` (layout of SPEC-003 4.
 
 ### D7. Checks and CI
 
-`CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit`. CI adds job `generate` (`make generate-check`) and job `build`, a matrix over the five targets calling `make build test-unit LANG=${{ matrix.target }}` with Node, Go, Java (Temurin) and Python set up from `tools/versions.env`. The CI parity test ignores `NAME=value` arguments when it reads `make` calls, so a matrix job counts as its targets. `tools/versions.env` gains `OPENAPI_GENERATOR_IMAGE` and `OPENAPI_GENERATOR_DIGEST` (SPEC-005 4.1 values).
+`CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit`. CI adds job `generate` (`make generate-check`) and job `build`, a matrix over the five targets calling `make build test-unit LANG=${{ matrix.target }}`. The build job installs its toolchains from `mise.toml` with `jdx/mise-action` (pinned by SHA, mise itself pinned by `MISE_VERSION`), because `actions/setup-java` cannot take mise's Temurin version string and four setup actions would duplicate `mise.toml`; the earlier jobs keep their setup actions (D2 of `add-ci-foundation`). The CI parity test ignores `NAME=value` arguments when it reads `make` calls, so a matrix job counts as its targets. `tools/versions.env` gains `OPENAPI_GENERATOR_IMAGE` and `OPENAPI_GENERATOR_DIGEST` (SPEC-005 4.1 values).
 
 ## Risks / Trade-offs
 

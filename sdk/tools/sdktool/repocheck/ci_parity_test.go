@@ -23,6 +23,8 @@ func ciMakeTargets(t *testing.T, workflow []byte) []string {
 		t.Fatal("ci.yml has no jobs")
 	}
 	makeCall := regexp.MustCompile(`^make\s+(.+)$`)
+	// NAME=value arguments (such as LANG=${{ matrix.target }}) select, they are not targets.
+	variable := regexp.MustCompile(`\S+=(\$\{\{[^}]*\}\}|\S*)`)
 	var targets []string
 	for i := 1; i < len(jobs.Content); i += 2 {
 		steps := mappingValue(jobs.Content[i], "steps")
@@ -36,7 +38,7 @@ func ciMakeTargets(t *testing.T, workflow []byte) []string {
 			}
 			for _, line := range strings.Split(run.Value, "\n") {
 				if m := makeCall.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-					targets = append(targets, strings.Fields(m[1])...)
+					targets = append(targets, strings.Fields(variable.ReplaceAllString(m[1], ""))...)
 				}
 			}
 		}
@@ -79,6 +81,13 @@ func TestMakeCheckRunsWhatCIRuns(t *testing.T) {
 	ci, local := ciMakeTargets(t, workflow), checkTargets(t, makefile)
 	if !reflect.DeepEqual(ci, local) {
 		t.Fatalf("CI jobs call make %v, but CHECK_TARGETS is %v; keep them equal and in the same order", ci, local)
+	}
+}
+
+func TestMatrixJobCountsAsItsTargets(t *testing.T) {
+	workflow := []byte("jobs:\n  b:\n    steps:\n      - run: make build test-unit LANG=${{ matrix.target }}\n")
+	if got := ciMakeTargets(t, workflow); strings.Join(got, " ") != "build test-unit" {
+		t.Fatalf("targets = %q, want [build test-unit]", got)
 	}
 }
 
