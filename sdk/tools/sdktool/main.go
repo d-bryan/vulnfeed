@@ -7,17 +7,21 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/contract"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/drift"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/intake"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/pin"
 	cmdrun "github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/scenarios"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/source"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/workflowlint"
 )
@@ -27,16 +31,57 @@ type subcommand func(args []string, stdout io.Writer) error
 
 // subcommands maps a name, one or two words, to its implementation.
 var subcommands = map[string]subcommand{
-	"drift":         drift.Run,
-	"lock source":   lockSource,
-	"lock verify":   lockVerify,
-	"pin":           pinCmd,
-	"render-config": renderConfigCmd,
-	"validate30":    validate30Cmd,
-	"check30":       check30Cmd,
-	"parity":        parityCmd,
-	"derive":        deriveCmd,
-	"workflow-lint": workflowlint.Run,
+	"drift":             drift.Run,
+	"lock source":       lockSource,
+	"lock verify":       lockVerify,
+	"pin":               pinCmd,
+	"render-config":     renderConfigCmd,
+	"validate30":        validate30Cmd,
+	"check30":           check30Cmd,
+	"parity":            parityCmd,
+	"derive":            deriveCmd,
+	"workflow-lint":     workflowlint.Run,
+	"contract-coverage": contractCoverageCmd,
+	"scenarios-check":   scenariosCheckCmd,
+}
+
+// contractCoverageCmd fails when an operation the SDKs expose has no contract
+// test in a target (capability contract-testing).
+func contractCoverageCmd(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("contract-coverage", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	targets := fs.String("targets", "", "space or comma separated targets (default: all five)")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return cli.Usage("contract-coverage", "contract-coverage [--targets <t1,t2>]")
+	}
+	list := strings.FieldsFunc(*targets, func(r rune) bool { return r == ',' || r == ' ' })
+	for _, t := range list {
+		if !slices.Contains(genconfig.SDKs, t) {
+			return cli.Fail("contract-coverage", "--targets", "unknown target "+strconv.Quote(t))
+		}
+	}
+	gaps, err := contract.Check(".", list)
+	if err != nil {
+		return cli.Fail("contract-coverage", contract.Spec, err.Error())
+	}
+	return report("contract-coverage", "tests", "operation(s) without a contract test", gaps, stdout)
+}
+
+// scenariosCheckCmd prints the scenario by target table, then fails on a missing
+// test or an unknown scenario marker (capability scenario-coverage).
+func scenariosCheckCmd(args []string, stdout io.Writer) error {
+	if len(args) != 0 {
+		return cli.Usage("scenarios-check", "scenarios-check")
+	}
+	r, err := scenarios.Check(".")
+	if err != nil {
+		return cli.Fail("scenarios-check", "openspec", err.Error())
+	}
+	summary := fmt.Sprintf("%d scenario(s) of %s, %d target(s)\n", len(r.Titles), scenarios.Capability, len(r.Targets))
+	if _, err := io.WriteString(stdout, r.Table()+summary); err != nil {
+		return cli.Fail("scenarios-check", "stdout", err.Error())
+	}
+	return report("scenarios-check", "tests", "scenario coverage problem(s)", r.Problems, stdout)
 }
 
 // validate30Cmd validates the pinned 3.0 file as OpenAPI 3.0 (capability spec-intake).

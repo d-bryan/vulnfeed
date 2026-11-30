@@ -1,0 +1,95 @@
+// Package markers finds the test markers of SPEC-003 section 4.2: a comment line
+// `op: <operationId>` above a contract test and `scenario: <title>` above a test
+// that implements a scenario of capability sdk-scenarios.
+package markers
+
+import (
+	"bufio"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// Marker is one marker comment.
+type Marker struct {
+	Kind  string // "op" or "scenario"
+	Value string // the operationId or the scenario title
+	File  string // slash-separated, relative to the scanned root
+	Line  int
+}
+
+// InContract reports whether the marker's file sits in a "contract" folder.
+func (m Marker) InContract() bool {
+	parts := strings.Split(m.File, "/")
+	for _, p := range parts[:len(parts)-1] {
+		if p == "contract" {
+			return true
+		}
+	}
+	return false
+}
+
+// Target is the folder directly under tests/, the SDK target.
+func (m Marker) Target() string {
+	parts := strings.Split(m.File, "/")
+	if len(parts) > 2 && parts[0] == "tests" {
+		return parts[1]
+	}
+	return ""
+}
+
+var (
+	line    = regexp.MustCompile(`^\s*(?://|#)\s*(op|scenario):\s*(.*?)\s*$`)
+	skipped = map[string]bool{"node_modules": true, "target": true, "build": true, "dist": true, "__pycache__": true, ".venv": true, ".pytest_cache": true}
+	sources = map[string]bool{".go": true, ".ts": true, ".java": true, ".py": true}
+)
+
+// Scan returns the markers in the source files under root/dir, in path and line order.
+func Scan(root, dir string) ([]Marker, error) {
+	var out []Marker
+	base := filepath.Join(root, filepath.FromSlash(dir))
+	err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if skipped[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !sources[filepath.Ext(p)] {
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		found, err := scanFile(p, filepath.ToSlash(rel))
+		out = append(out, found...)
+		return err
+	})
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	return out, err
+}
+
+func scanFile(path, rel string) ([]Marker, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var out []Marker
+	s := bufio.NewScanner(f)
+	s.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for n := 1; s.Scan(); n++ {
+		if m := line.FindStringSubmatch(s.Text()); m != nil && m[2] != "" {
+			out = append(out, Marker{Kind: m[1], Value: m[2], File: rel, Line: n})
+		}
+	}
+	return out, s.Err()
+}
