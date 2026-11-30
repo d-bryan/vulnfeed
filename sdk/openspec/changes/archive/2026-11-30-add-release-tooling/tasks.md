@@ -20,7 +20,7 @@
 
 ## 5. Release commit and final checks
 
-- [ ] 5.1 Run `make release-prep VERSION=0.1.0`, commit the result as the release commit, then run `openspec validate add-release-tooling --strict`, `openspec validate --all --strict` and `make check`, and confirm `git status --porcelain` is empty and `git tag` lists no tag
+- [x] 5.1 Run `make release-prep VERSION=0.1.0`, commit the result as the release commit, then run `openspec validate add-release-tooling --strict`, `openspec validate --all --strict` and `make check`, and confirm `git status --porcelain` is empty and `git tag` lists no tag
 
 ## Workflow follow-up
 
