@@ -10,9 +10,18 @@
 # through: 1 (nothing loaded, or the source is busy) and 2 (bad config) fail
 # the Job.
 #
-# POSIX sh: it runs in the Debian-based ingest image. VULNFEED_BIN overrides
-# the binary for tests.
+# In the first-load Job, check-loaded leaves a marker when the database
+# already has data (files/data-state.sh). Every entry then skips, so a
+# re-created Job never loads again; the refresh CronJob has no marker.
+#
+# POSIX sh: it runs in the Debian-based ingest image. VULNFEED_BIN and
+# VULNFEED_LOADED_MARKER override the binary and the marker for tests.
 set -u
+
+if [ -e "${VULNFEED_LOADED_MARKER:-/run/vulnfeed/loaded}" ]; then
+	echo "skipped: $* (data already loaded)" >&2
+	exit 0
+fi
 
 rc=0
 "${VULNFEED_BIN:-/usr/local/bin/vulnfeed}" --config=/etc/vulnfeed/config.yaml ingest "$@" || rc=$?

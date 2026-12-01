@@ -45,4 +45,23 @@ else
 	fail=1
 fi
 
+# With the first-load marker present, nothing runs.
+rm -f "$tmp/args"
+: >"$tmp/loaded"
+VULNFEED_LOADED_MARKER="$tmp/loaded" STUB_RC=1 VULNFEED_BIN=$stub sh "$root/charts/vulnfeed/files/ingest-run.sh" cve --feed mitre 2>"$tmp/stderr"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+	echo "FAIL marker present: wrapper exited $rc, want 0"
+	fail=1
+elif ! grep -qx 'skipped: cve --feed mitre (data already loaded)' "$tmp/stderr"; then
+	echo "FAIL marker present: stderr lacks the skipped line:"
+	sed 's/^/     /' "$tmp/stderr"
+	fail=1
+elif [ -e "$tmp/args" ]; then
+	echo "FAIL marker present: vulnfeed ran anyway"
+	fail=1
+else
+	echo "ok   marker present: skipped without running vulnfeed"
+fi
+
 exit $fail

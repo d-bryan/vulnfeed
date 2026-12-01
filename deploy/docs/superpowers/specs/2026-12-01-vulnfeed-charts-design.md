@@ -193,7 +193,9 @@ Owner's intent: serve should not start on an empty database; a deployment that a
   - `schedule: "0 3 1,15 * *"` with `timeZone: Etc/UTC`, the closest cron gets to "every 14 days". Also `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`, and history limits of 1 successful and 2 failed runs. Each is a value under `ingest.refresh`.
   - A CronJob creates a new Job per run, so changing `ingest.jobs` just updates the CronJob, and `helm upgrade` works.
   - If a refresh fires while the first load is still running, vulnfeed's per-source lock makes its first overlapping load exit 1, and that run fails. The next schedule runs normally. This is rare, and accepted.
-- **Staleness:** the chart's default `config` sets `stale_after: 360h` (15 days). vulnfeed's own default is 7 days, which would report the data as stale for half of every 14-day cycle. The values comment ties the two together.
+  - Each run has `activeDeadlineSeconds: 21600` (6 hours; `ingest.refresh.activeDeadlineSeconds`). With `Forbid`, one hung run would otherwise block every later one.
+  - It is also the recovery after a failed load: `kubectl create job --from=cronjob/<fullname>-ingest-refresh <name>` always loads. Re-running the first-load Job skips everything once any load has succeeded.
+- **Staleness:** the chart's default `config` sets `stale_after: 432h` (18 days). vulnfeed's own default is 7 days, which would report the data as stale for half of every cycle. The schedule's gaps are 14 days, and 14 to 17 days from the 15th to the next 1st, so 18 days covers the longest gap plus a day for the run. (Approved as 360h, 15 days; corrected during Task 3b, since 15 days would show stale data for up to 2 days in every 30- or 31-day month.) The values comment ties the two together.
 
 ### `charts/vulnfeed-client`
 
@@ -318,6 +320,7 @@ Owner's intent: serve should not start on an empty database; a deployment that a
 
 ## Changes after approval
 
+- **`stale_after` default 432h (18 days) instead of the approved 360h**, and a 6-hour deadline on each refresh run (Task 3b; owner to confirm). The schedule's longest gap is 17 days, so 360h would have reported refreshed data as stale for up to 2 days in most months. The deadline keeps a hung run from blocking later ones under `concurrencyPolicy: Forbid`.
 - **First load skipped when data exists, serve gated on data, refresh every 14 days** (owner decision, 2026-12-01; see "Data: first load, gate and refresh"). An ingest CronJob is no longer a non-goal. Approaches considered:
   - **Config-driven `ingest all`** (vulnfeed's `config:` switches pick the sources) instead of `ingest.jobs`. The owner kept `ingest.jobs`.
   - **The first load as init containers in serve's pod.** Rejected: the pod would hold the ingest credentials and keep ingest's 2–6 GiB memory reservation for its lifetime, and would need internet egress.
