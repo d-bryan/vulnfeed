@@ -25,9 +25,11 @@ cmd=$(field .tool_input.command)
 why='this repo only owns the kind cluster "vulnfeed" (context kind-vulnfeed); the Podman machine and kubeconfig are shared with other projects'
 
 engine='(podman|docker)'
-re_prune="${engine}[[:space:]]+([a-z]+[[:space:]]+)?prune"
-re_reset="${engine}[[:space:]]+system[[:space:]]+reset"
-re_volrm="${engine}[[:space:]]+volume[[:space:]]+(rm|remove)"
+# Any tokens (global flags, stray words) may sit between the engine and the
+# dangerous subcommand, which must be its own token.
+re_prune="${engine}[[:space:]]+(.*[[:space:]])?prune([[:space:]]|$)"
+re_reset="${engine}[[:space:]]+(.*[[:space:]])?system[[:space:]]+reset([[:space:]]|$)"
+re_volrm="${engine}[[:space:]]+(.*[[:space:]])?volume[[:space:]]+(rm|remove)([[:space:]]|$)"
 re_machine='podman[[:space:]]+machine[[:space:]]+(rm|reset)'
 re_kind_all='kind[[:space:]]+delete[[:space:]]+clusters'
 re_kind='kind[[:space:]]+delete[[:space:]]+cluster([[:space:]]|$)'
@@ -43,7 +45,10 @@ re_kubeconfig='(--kubeconfig[[:space:]=]+|KUBECONFIG=)([^[:space:]]+)'
 # never decides where they go. Local-only forms are exempt.
 # Exemptions are anchored to the subcommand position: only flag tokens may sit
 # between the tool and its subcommand.
-flags='([[:space:]]+-[^[:space:]]+)*'
+# Only --flag=value (or --debug) may precede an exempt subcommand: a
+# value-taking flag written as "-n template" must not pass its value off as
+# the subcommand.
+flags='([[:space:]]+--[a-z][a-z-]*=[^[:space:]]+|[[:space:]]+--debug)*'
 re_kubectl='(^|[[:space:]/])kubectl([[:space:]]|$)'
 re_kubectl_local="(^|[[:space:]/])kubectl${flags}[[:space:]]+(config[[:space:]]+(view|current-context|get-contexts|get-clusters|get-users)|kustomize|completion|help)([[:space:]]|$)"
 re_kubectl_version="(^|[[:space:]/])kubectl${flags}[[:space:]]+version([[:space:]].*)?[[:space:]]--client(=true)?([[:space:]]|$)"
@@ -97,21 +102,30 @@ temp_paths() {
 	done
 }
 
+# once RE TEXT: true when RE matches TEXT exactly once, so a local-only
+# exemption for one call of a tool cannot cover a second call in the same part.
+once() {
+	local rest
+	[[ $2 =~ $1 ]] || return 1
+	rest=${2#*"${BASH_REMATCH[0]}"}
+	! [[ $rest =~ $1 ]]
+}
+
 # check SEGMENT: refuse one simple command.
 check() {
 	local seg=$1 gate rest name names=0 ok=1 ctx kc
-	# Two views of the segment. A # at a token start begins a comment the shell
-	# never runs, so both drop comments.
+	# Two views of the segment.
 	# - seg, for finding danger: quotes and backslashes dropped, so quoting
 	#   cannot hide a command or a flag (bash -c "podman system prune").
-	# - gate, for deciding a required --context is present: quoted strings
-	#   that contain spaces are removed first, so quoted text (-l "a --context
-	#   kind-vulnfeed") cannot stand in for the flag.
+	#   Comments are kept: extra text can only make this view stricter.
+	# - gate, for deciding a required --context is present (it can only
+	#   allow): quoted strings that contain spaces and comments are removed,
+	#   so neither quoted text (-l "a --context kind-vulnfeed") nor a comment
+	#   can stand in for the flag.
 	gate=$(printf '%s' "$seg" | sed -E "s/\"[^\"]*[[:space:]][^\"]*\"//g; s/'[^']*[[:space:]][^']*'//g")
 	gate=${gate//[\"\'\\]/}
 	gate=$(printf '%s' "$gate" | sed -E 's/(^|[[:space:]])#.*$//')
 	seg=${seg//[\"\'\\]/}
-	seg=$(printf '%s' "$seg" | sed -E 's/(^|[[:space:]])#.*$//')
 	[[ $seg =~ $re_prune ]] && block "Refused: prunes remove other projects' containers, images or volumes; $why. Remove the specific vulnfeed resource instead, or ask the owner."
 	[[ $seg =~ $re_reset ]] && block "Refused: podman/docker system reset wipes every project; $why."
 	[[ $seg =~ $re_volrm ]] && block "Refused: removing volumes by hand; $why. Use make down (it deletes only the vulnfeed cluster) or ask the owner."
@@ -129,11 +143,12 @@ check() {
 			block "Refused: kind delete cluster must name only the vulnfeed cluster (--name vulnfeed); $why."
 	fi
 	[[ $seg =~ $re_kcfg ]] && block "Refused: changing the kubeconfig (kubectl config ${BASH_REMATCH[2]}); $why. Pass --context kind-vulnfeed to the command instead."
-	if [[ $seg =~ $re_kubectl ]] && ! [[ $seg =~ $re_kubectl_local ]] &&
-		! [[ $seg =~ $re_kubectl_version ]] && ! [[ $gate =~ $re_ctx ]]; then
+	if [[ $seg =~ $re_kubectl ]] && ! [[ $gate =~ $re_ctx ]] &&
+		! { once "$re_kubectl" "$seg" && { [[ $seg =~ $re_kubectl_local ]] || [[ $seg =~ $re_kubectl_version ]]; }; }; then
 		block "Refused: kubectl without --context kind-vulnfeed would use the kubeconfig's current context; $why. Add --context kind-vulnfeed."
 	fi
-	if [[ $seg =~ $re_helm ]] && ! [[ $seg =~ $re_helm_local ]] && ! [[ $gate =~ $re_ctx ]]; then
+	if [[ $seg =~ $re_helm ]] && ! [[ $gate =~ $re_ctx ]] &&
+		! { once "$re_helm" "$seg" && [[ $seg =~ $re_helm_local ]]; }; then
 		block "Refused: helm without --kube-context kind-vulnfeed would use the kubeconfig's current context; $why. Add --kube-context kind-vulnfeed (template, lint, package, show and other local subcommands don't need it)."
 	fi
 	rest=$seg
@@ -151,8 +166,17 @@ check() {
 	return 0
 }
 
+re_tools='(^|[^[:alnum:]_-])(kubectl|helm|kind)([[:space:]]|$)'
+re_subst='`|\$\('
+
 check_all() {
 	local seg
+	# Command substitution can put any value behind a flag, and splitting the
+	# command around it can separate a flag from its value. With kubectl, helm
+	# or kind in play the guard does not try to reason about it: it refuses.
+	if [[ $cmd =~ $re_tools ]] && [[ $cmd =~ $re_subst ]]; then
+		block "Refused: kubectl, helm or kind together with command substitution (\` or \$( ); the guard can't see which context or cluster it ends up naming. Run the kubectl/helm/kind command directly, with literal --context kind-vulnfeed / --name vulnfeed."
+	fi
 	while IFS= read -r seg || [ -n "$seg" ]; do
 		check "$seg"
 	done < <(printf '%s\n' "$cmd" | awk '{ gsub(/\|\||&&|;|\||&|\(|\)|`/, "\n"); print }')

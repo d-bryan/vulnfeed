@@ -44,6 +44,11 @@ for c in 'podman system prune -af' 'docker volume prune' 'podman image prune' \
 	'kubectl get pods # --context kind-vulnfeed' 'kubectl get pods -l "a --context kind-vulnfeed"' \
 	'pods=$(kubectl get pods)' '(kubectl delete ns x)' 'echo `kubectl get pods`' '"kubectl" get pods' \
 	'kubectl delete ns x config view' 'kubectl delete ns x -h' 'kubectl version' \
+	'x=$(kubectl --context kind-vulnfeed get pods -o name)' 'kubectl --context=`echo prod` get pods' \
+	'kubectl --context $(echo kind-vulnfeed) get pods' 'kind delete cluster --name $(echo other)' \
+	'podman "#" system prune' 'podman --log-level=debug system prune -f' 'docker --context x volume rm v' \
+	'helm -n template uninstall x' 'kubectl delete ns x kubectl config view' \
+	'helm template x y helm uninstall z' 'kubectl --context kind-vulnfeed get pods # --context prod' \
 	'kubectl --context prod get pods' 'helm --kube-context=prod list' \
 	'kubectl get pods --context="work"' 'kubectl --kubeconfig ~/.kube/work get pods' \
 	'KUBECONFIG=$HOME/.kube/other kubectl get pods' 'helm list --kubeconfig=/etc/kube/admin.conf' \
@@ -66,7 +71,7 @@ for c in 'ls -la' 'make down' 'kind delete cluster --name vulnfeed' 'kind delete
 	'kind delete cluster -nvulnfeed' 'kind delete cluster -n=vulnfeed' 'kind delete cluster --name "vulnfeed"' \
 	'kubectl version --client' 'kubectl kustomize charts' 'kubectl help' 'kubectl config get-clusters' \
 	'helm version' 'helm dep update charts/vulnfeed' 'helm --debug template x charts/vulnfeed' \
-	'x=$(kubectl --context kind-vulnfeed get pods -o name)' 'echo "# not a comment" && ls' \
+	'echo "# not a comment" && ls' 'helm --namespace=x template y charts/z' 'echo $(date)' \
 	'kubectl --context kind-vulnfeed get pods # a note' 'kubectl --context "kind-vulnfeed" get pods' \
 	'helm template vulnfeed charts/vulnfeed' 'helm lint --strict charts/vulnfeed' 'helm package charts/vulnfeed -d dist' \
 	'helm unittest charts/vulnfeed' 'helm show values charts/vulnfeed' \
