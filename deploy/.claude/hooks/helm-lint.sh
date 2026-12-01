@@ -14,7 +14,7 @@ file=$(field '.tool_response.filePath // .tool_input.file_path')
 command -v helm >/dev/null 2>&1 || exit 0
 file=$(physical "$file")
 root=$(repo_of "$file")
-[ -n "$root" ] || exit 0
+[ -n "$root" ] && same_project "$root" || exit 0
 rel=${file#"$root"/}
 
 chart='' values=''

@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null) || r=$CLAUDE_PROJECT_DIR; f=\"$r/.claude/hooks/session-env.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/session-env.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
             "timeout": 30
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null) || r=$CLAUDE_PROJECT_DIR; f=\"$r/.claude/hooks/bash-guard.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/bash-guard.sh\"; [ -x \"$f\" ] || { echo \"Refused: bash guard not found at $f\" >&2; exit 2; }; exec \"$f\"",
             "timeout": 10
           }
         ]
@@ -39,13 +39,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null) || r=$CLAUDE_PROJECT_DIR; f=\"$r/.claude/hooks/pin-check.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/pin-check.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
             "timeout": 30,
             "statusMessage": "pin check"
           },
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null) || r=$CLAUDE_PROJECT_DIR; f=\"$r/.claude/hooks/helm-lint.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/helm-lint.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
             "timeout": 60,
             "statusMessage": "helm lint"
           }

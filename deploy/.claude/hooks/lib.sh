@@ -29,6 +29,16 @@ repo_of() {
 	git -C "$d" rev-parse --show-toplevel 2>/dev/null
 }
 
+# same_project ROOT: true when ROOT is this hook's own repo or one of its
+# worktrees (same git common dir). Hooks only run code from such a repo, never
+# from whatever repo an edited file happens to live in.
+same_project() {
+	local mine theirs
+	mine=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+	theirs=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+	[ -n "$mine" ] && [ "$(cd "$mine" && pwd -P)" = "$(cd "$theirs" && pwd -P)" ]
+}
+
 # block MESSAGE: report MESSAGE to Claude and stop (exit 2).
 block() {
 	printf '%s\n' "$*" >&2
