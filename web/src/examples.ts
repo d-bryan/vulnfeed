@@ -9,10 +9,14 @@ export const examples = {
   cpeSearch: 'pan-os',
   cpeVendor: 'paloaltonetworks',
   cpeProduct: 'pan-os',
-  cpeUri: 'cpe:/a:paloaltonetworks:pan-os',
+  /** Palo Alto's records name PAN-OS as an operating system (part o). */
+  cpeUri: 'cpe:/o:paloaltonetworks:pan-os',
   oval: { family: 'debian', release: '12', package: 'openssl' },
   msrcCveId: 'CVE-2024-38063',
   kbId: '5034441',
-  /** A CVE with CVE, Debian OVAL and MSRC data: the start of the tour. */
-  tourCveId: 'CVE-2024-3400',
+  /**
+   * A CVE with CVE, Debian 12 OVAL and MSRC data: the start of the tour
+   * (curl's SOCKS5 heap overflow, fixed in Debian and shipped in Windows).
+   */
+  tourCveId: 'CVE-2023-38545',
 };

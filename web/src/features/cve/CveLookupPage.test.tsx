@@ -45,6 +45,27 @@ describe('CveLookupPage', () => {
     );
   });
 
+  it('links to the CVE in every OVAL release with data loaded', async () => {
+    const fetchApi = vi.fn<typeof fetch>(async (url) =>
+      String(url).startsWith('/v1/cves/')
+        ? json(cveDetail('CVE-2023-38545', { nvd: [{ ...nvdRecord, cveId: 'CVE-2023-38545' }] }))
+        : json({
+            items: [
+              { source: 'oval', feed: 'alpine', release: '3.23', status: 'never-loaded', enabled: true },
+              { source: 'oval', feed: 'alpine', release: '3.24', status: 'ok', enabled: true },
+              { source: 'oval', feed: 'debian', release: '12', status: 'ok', enabled: true },
+            ],
+          }),
+    );
+    renderWithProviders(<App />, { route: '/cves/CVE-2023-38545', fetchApi });
+    expect(await screen.findByRole('link', { name: 'debian 12' })).toHaveAttribute(
+      'href',
+      '/oval?family=debian&release=12&tab=cve&cve=CVE-2023-38545',
+    );
+    expect(screen.getByRole('link', { name: 'alpine 3.24' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'alpine 3.23' })).not.toBeInTheDocument();
+  });
+
   it('shows an empty state when no loaded feed has the CVE', async () => {
     const fetchApi = server(() =>
       problem(404, { title: 'Not Found', detail: 'no enabled CVE feed has CVE-2024-3400' }),

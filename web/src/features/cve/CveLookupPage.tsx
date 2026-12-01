@@ -90,8 +90,10 @@ export function CveLookupPage() {
   const id = raw ? normalizeCveId(raw) : null;
   const { cveApi } = useApis();
   const sources = useSources();
-  const oval = preferredOvalRelease(ovalReleases(sources.data));
-  const firstOval = oval && { family: oval.family, release: oval.release };
+  const releases = ovalReleases(sources.data);
+  const loaded = releases.filter((r) => r.loaded);
+  // Every release with data; if none has loaded yet, the one OVAL would open on.
+  const ovalLinks = loaded.length ? loaded : [preferredOvalRelease(releases)].filter((r) => !!r);
   const params = { cveId: id ?? '' };
   const query = useSdkQuery(
     { api: cveApi, label: 'CveApi.getCve', params, run: (api) => api.getCve(params) },
@@ -112,18 +114,29 @@ export function CveLookupPage() {
             {(detail) => (
               <>
                 <CveHeader detail={detail} />
-                <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
+                <Stack
+                  direction="row"
+                  spacing={2}
+                  useFlexGap
+                  sx={{ mb: 2, flexWrap: 'wrap', alignItems: 'baseline' }}
+                >
                   <Link component={RouterLink} to={paths.msrcVuln(id)}>
                     MSRC for this CVE →
                   </Link>
-                  {firstOval && (
-                    <Link
-                      component={RouterLink}
-                      to={paths.oval({ ...firstOval, tab: 'cve', cve: id })}
-                    >
-                      OVAL ({firstOval.family} {firstOval.release}) for this CVE →
-                    </Link>
+                  {ovalLinks.length > 0 && (
+                    <Typography component="span" color="text.secondary">
+                      OVAL fixes in:
+                    </Typography>
                   )}
+                  {ovalLinks.map((r) => (
+                    <Link
+                      key={`${r.family}/${r.release}`}
+                      component={RouterLink}
+                      to={paths.oval({ family: r.family, release: r.release, tab: 'cve', cve: id })}
+                    >
+                      {r.family} {r.release}
+                    </Link>
+                  ))}
                 </Stack>
                 <CveSourceTabs detail={detail} />
                 <RawJson value={detail} />
