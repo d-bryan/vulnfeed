@@ -12,3 +12,6 @@ dist-ssr/
 .vscode/*
 !.vscode/extensions.json
 .playwright-mcp/
+
+# Personal Claude Code instructions
+CLAUDE.local.md
