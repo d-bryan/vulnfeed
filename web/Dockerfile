@@ -1,18 +1,21 @@
 # vulnfeed-client: the built app, served by an unprivileged nginx that proxies
 # /v1 to vulnfeed. Built by compose.yaml. The SDK comes from the vendored
-# tarball in vendor/ (npm run sdk:pack), so the build context is this repo only
+# tarball in vendor/ (pnpm sdk:pack), so the build context is this repo only
 # and any builder works, including Podman's classic one.
 
 # node:24-alpine
 FROM docker.io/library/node:24-alpine@sha256:199238858e367555d672fd76710f86c08a9209bca9d12913053979aa16eb8d3f AS build
 WORKDIR /src
-COPY package.json package-lock.json ./
+# pnpm at the version package.json's packageManager names, through corepack.
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable pnpm
+COPY package.json pnpm-lock.yaml ./
 COPY vendor ./vendor
-RUN npm ci --no-audit --no-fund
+RUN pnpm install --frozen-lockfile
 COPY . .
 # Only shown in the "could not be reached" message; nginx does the proxying.
 ENV VULNFEED_URL=http://vulnfeed:8080
-RUN npx vite build
+RUN pnpm exec vite build
 
 # nginxinc/nginx-unprivileged:stable-alpine (nginx 1.30.6); runs as UID 101 on 8080
 FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:4d831b13e3a78d153ba888f43a784a519944cb8f65a0fad07219a42e5db59456 AS web

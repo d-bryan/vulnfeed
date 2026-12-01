@@ -11,7 +11,7 @@
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "format": "prettier --write .",
-    "sdk:pack": "rm -f vendor/d-bryan-vulnfeed-sdk-fetch-*.tgz && npm pack ../vulnfeed-sdk/sdks/typescript-fetch --pack-destination vendor && npm install"
+    "sdk:pack": "rm -f vendor/d-bryan-vulnfeed-sdk-fetch-*.tgz && pnpm --dir ../vulnfeed-sdk/sdks/typescript-fetch pack --pack-destination \"$PWD/vendor\" && pnpm install"
   },
   "dependencies": {
     "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz",
@@ -39,5 +39,6 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
-  }
+  },
+  "packageManager": "pnpm@12.11.2"
 }

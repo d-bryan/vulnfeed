@@ -1,0 +1,3 @@
+# Toolchain for this repo. Exact versions; install with `mise install`.
+[tools]
+pnpm = "12.11.2"

@@ -6,25 +6,27 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 
 ## Commands
 
-- Single test file / test: `npx vitest run src/features/cve/CveListPages.test.tsx -t "refuses invalid IDs"`
-- Format check (no script for it): `npx prettier --check .` — `npm run format` writes.
-- Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 npm run dev` (:5173, `/v1` proxied).
+- Package manager is **pnpm 12** (pinned in `mise.toml` and `packageManager`). Never use npm/npx or create `package-lock.json`. Use `pnpm exec <bin>` for tools.
+- Single test file / test: `pnpm exec vitest run src/features/cve/CveListPages.test.tsx -t "refuses invalid IDs"`
+- Format check (no script for it): `pnpm exec prettier --check .` — `pnpm format` writes.
+- Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
 - See a change in the real stack (:3000): `podman compose up --build -d client` from the main checkout.
-- Refresh the SDK: `npm run sdk:pack` (needs `../vulnfeed-sdk`), then commit the new tarball in `vendor/`.
+- Refresh the SDK: `pnpm sdk:pack` (needs `../vulnfeed-sdk`), then commit the new tarball in `vendor/`.
+- pnpm refuses package versions published less than a day ago (default `minimumReleaseAge`); an install picking an older patch than expected is that, not a bug.
 
 ## Done gate
 
-A change is done only when typecheck, oxlint, all tests, `prettier --check .` and `npm run build` pass **and** UI changes have been checked in a browser against the running stack. Use `/verify-change`.
+A change is done only when typecheck, oxlint, all tests, `prettier --check .` and `pnpm build` pass **and** UI changes have been checked in a browser against the running stack. Use `/verify-change`.
 
 ## Git
 
 - Work on a feature branch; never commit to `master`. The user reviews and merges.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `style:`, `chore:`) with a body explaining why.
-- Worktrees under `.claude/worktrees/` work for npm scripts (node_modules resolves from the main checkout), but `../vulnfeed` and `../vulnfeed-sdk` don't resolve there: run compose and `sdk:pack` from the main checkout.
+- In a new worktree under `.claude/worktrees/`, run `pnpm install` first (`mise trust` if mise asks). `../vulnfeed` and `../vulnfeed-sdk` don't resolve there: run compose and `sdk:pack` from the main checkout.
 
 ## Stack quirks
 
-- The SDK is a vendored tarball (`file:vendor/...tgz`), not a `file:../` link. The spec and plan in `docs/superpowers/` predate this and still say ESLint; the code (oxlint, tarball) wins.
+- The SDK is a vendored tarball (`file:vendor/...tgz`), not a `file:../` link, so the container build needs only this repo. Linting is oxlint, not ESLint.
 - Routing is the `react-router` package (v8), not `react-router-dom`.
 - `verbatimModuleSyntax` + `erasableSyntaxOnly`: use `import type`, no enums or parameter properties.
 - Vitest globals are on: don't import `vi`/`describe`/`it`.

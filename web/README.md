@@ -103,21 +103,23 @@ Why these feeds:
 
 ## Develop
 
+pnpm 12 is pinned in [`mise.toml`](mise.toml) and `package.json`'s `packageManager` (`mise install` sets it up).
+
 ```sh
-npm install
-VULNFEED_URL=http://127.0.0.1:18080 npm run dev   # http://localhost:5173, /v1 proxied to the server
+pnpm install
+VULNFEED_URL=http://127.0.0.1:18080 pnpm dev   # http://localhost:5173, /v1 proxied to the server
 ```
 
-| Script              | What it does                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------- |
-| `npm run dev`       | Vite dev server; `/v1` is proxied to `VULNFEED_URL` (default `http://127.0.0.1:18080`) |
-| `npm test`          | Vitest and React Testing Library. Tests call the real SDK classes over a stub `fetch`  |
-| `npm run typecheck` | `tsc -b`                                                                               |
-| `npm run lint`      | oxlint                                                                                 |
-| `npm run build`     | type-check and production build into `dist/`                                           |
-| `npm run sdk:pack`  | refresh the vendored SDK from `../vulnfeed-sdk`                                        |
+| Script           | What it does                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `pnpm dev`       | Vite dev server; `/v1` is proxied to `VULNFEED_URL` (default `http://127.0.0.1:18080`) |
+| `pnpm test`      | Vitest and React Testing Library. Tests call the real SDK classes over a stub `fetch`  |
+| `pnpm typecheck` | `tsc -b`                                                                               |
+| `pnpm lint`      | oxlint                                                                                 |
+| `pnpm build`     | type-check and production build into `dist/`                                           |
+| `pnpm sdk:pack`  | refresh the vendored SDK from `../vulnfeed-sdk`                                        |
 
-The SDK isn't published to a registry. This repo vendors it as an `npm pack` tarball in [`vendor/`](vendor), and `package.json` depends on that file. The container build then needs nothing outside this repo, and works with any builder, including Podman's. After changing or regenerating the SDK, run `npm run sdk:pack` (it builds the SDK, packs it, and reinstalls) and commit the new tarball.
+The SDK isn't published to a registry. This repo vendors it as a `pnpm pack` tarball in [`vendor/`](vendor), and `package.json` depends on that file. The container build then needs nothing outside this repo, and works with any builder, including Podman's. After changing or regenerating the SDK, run `pnpm sdk:pack` (it builds the SDK, packs it, and reinstalls) and commit the new tarball.
 
 ## Layout
 

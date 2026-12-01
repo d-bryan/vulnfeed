@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -r '.tool_response.filePath // .tool_input.file_path // empty'); case \"$f\" in \"$CLAUDE_PROJECT_DIR\"/*) cd \"$CLAUDE_PROJECT_DIR\" && npx --no-install prettier --write --ignore-unknown --log-level warn \"$f\" ;; esac 2>/dev/null || true",
+            "command": "f=$(jq -r '.tool_response.filePath // .tool_input.file_path // empty'); case \"$f\" in \"$CLAUDE_PROJECT_DIR\"/*) cd \"$CLAUDE_PROJECT_DIR\" && pnpm exec prettier --write --ignore-unknown --log-level warn \"$f\" ;; esac 2>/dev/null || true",
             "timeout": 30,
             "statusMessage": "Prettier"
           }

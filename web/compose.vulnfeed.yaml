@@ -9,7 +9,7 @@ services:
   vulnfeed:
     container_name: vulnfeed-client-serve
     # Loopback only, like vulnfeed's default (the API has no authentication).
-    # Dev mode (npm run dev) proxies here; the client container does not need it.
+    # Dev mode (pnpm dev) proxies here; the client container does not need it.
     ports: !override
       - '127.0.0.1:${VULNFEED_CLIENT_API_PORT:-18080}:8080'
   ingest:

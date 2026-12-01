@@ -7,7 +7,7 @@
 # Needs the sibling checkout ../vulnfeed (the server is built from it) and
 # ../vulnfeed/deploy/.env with the three database passwords
 # (see ../vulnfeed/deploy/.env.example). Compose 2.20 or later (include).
-# The SDK is the vendored tarball in vendor/ (npm run sdk:pack refreshes it).
+# The SDK is the vendored tarball in vendor/ (pnpm sdk:pack refreshes it).
 name: vulnfeed-client
 
 include:
