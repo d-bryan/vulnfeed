@@ -63,6 +63,9 @@
 3. **The two `cve` entries in the default ingest set** (`paloalto`, `mitre`) would hit vulnfeed's per-source lock if run concurrently. Expected: they run strictly one after another. Pinned by the init-container order unit test in Task 3.
 4. **A sibling checkout that's missing, or a path that's wrong.** Expected: Tilt stops at load time naming the missing path and the env var that overrides it, rather than failing deep inside a build. Pinned by the `tiltfile-result` test in Task 5.
 5. **A current kube context that isn't `kind-vulnfeed`** (e.g. a work cluster). Expected: Tilt refuses to deploy. Pinned by the context test in Task 5.
+6. **The first-load Job re-created over a database that already has data** (after its TTL, an upgrade, or `tilt up` on an existing cluster). Expected: every entry logs `skipped: … (data already loaded)`, the Job completes, and nothing is loaded again. Pinned by the `loaded` case of `data-state.test.sh` and the marker case of `ingest-run.test.sh` (Task 3b).
+7. **A database that was never prepared** (no `meta.source_status`). Expected: it counts as no data. `check-loaded` doesn't fail, and `wait-for-data` keeps waiting. Pinned by the `no-table` case (Task 3b).
+8. **`ingest.enabled: false`.** Expected: serve gets no `wait-for-data`, so it never waits for a load that nothing will run. Pinned by serve_test (Task 3b).
 
 ---
 
@@ -271,6 +274,98 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
 
 ---
 
+### Task 3b: Data: first-load skip, serve gate, refresh CronJob (Phase 2b, branch `feat/ingest-refresh`)
+
+Implements the spec's "Data: first load, gate and refresh". It runs after Task 3 and before Task 4.
+
+**Files:**
+- Create: `charts/vulnfeed/files/data-state.sh`, `charts/vulnfeed/templates/ingest-refresh-cronjob.yaml`, `charts/vulnfeed/tests/refresh_test.yaml`, `scripts/tests/data-state.test.sh`
+- Modify:
+  - `charts/vulnfeed/templates/_helpers.tpl`: shared ingest pod spec, PG env.
+  - `templates/ingest-job.yaml`
+  - `templates/serve-deployment.yaml`
+  - `templates/configmap.yaml`: adds `data-state.sh`.
+  - `files/ingest-run.sh`
+  - `values.yaml`
+  - `values.schema.json`
+  - `tests/{ingest,serve}_test.yaml`
+  - `scripts/tests/ingest-run.test.sh`
+  - `README.md`: "Chart checks" stays; add one line on data loading.
+
+**Interfaces:**
+- Consumes:
+  - `vulnfeed.dbHost`, `vulnfeed.sslmode`, `vulnfeed.secretName` and `vulnfeed.dsn` (Task 2);
+  - `ingest.jobs`, the `wait-for-postgresql` step and `ingest-run.sh` (Task 3).
+- `files/data-state.sh` (POSIX sh, runs in the postgres image), contract:
+  - Connection comes from libpq env only: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` and `PGSSLMODE`. `${PSQL_BIN:-psql}` lets tests stub psql.
+  - "Has data": `to_regclass('meta.source_status')` is not null, **and** a row has `last_success_at IS NOT NULL`. A missing table means no data.
+  - `data-state.sh check <marker>`:
+    - data → creates `<marker>`, prints `data already loaded: skipping the first load`, exit 0;
+    - no data → prints `no data yet: loading`, exit 0, no marker;
+    - psql error → exit 2.
+  - `data-state.sh wait`:
+    - loops until there is data, then exits 0;
+    - sleeps `${WAIT_INTERVAL:-5}` s between tries;
+    - logs `waiting for data in <PGHOST>/<PGDATABASE>` at most once every 60 s;
+    - a psql error is logged and retried, not fatal.
+- `ingest-run.sh` addition: when `${VULNFEED_LOADED_MARKER:-/run/vulnfeed/loaded}` exists, it prints `skipped: <args> (data already loaded)` to stderr and exits 0 without running vulnfeed.
+- Helper `vulnfeed.ingestPod` takes `(dict "ctx" $ "skipIfLoaded" bool)` and returns the pod spec both workloads render.
+  - With `skipIfLoaded`, it adds `check-loaded` as the second init container:
+    - postgres image;
+    - command `["/bin/sh","/opt/vulnfeed/data-state.sh","check","/run/vulnfeed/loaded"]`;
+    - `PGUSER=vulnfeed_ingest`, `PGPASSWORD` from `ingest-password`.
+  - It also adds an `emptyDir` named `state`, mounted at `/run/vulnfeed` in `check-loaded` and in every load.
+- Values:
+  - `serve.waitForData` (true)
+  - `ingest.refresh.enabled` (true)
+  - `ingest.refresh.schedule` ("0 3 1,15 * *")
+  - `ingest.refresh.timeZone` ("Etc/UTC")
+  - `ingest.refresh.startingDeadlineSeconds` (3600)
+  - `ingest.refresh.successfulJobsHistoryLimit` (1)
+  - `ingest.refresh.failedJobsHistoryLimit` (2)
+  - `config` default becomes `{stale_after: 360h}`
+- Objects:
+  - Job `vulnfeed-ingest` gains `check-loaded`: init containers `wait-for-postgresql, check-loaded, <6 loads>`, 8 in all.
+  - CronJob `vulnfeed-ingest-refresh` with `concurrencyPolicy: Forbid`. Its pod has `wait-for-postgresql, <6 loads>`: no `check-loaded`, no `state`.
+  - serve gains init container `wait-for-data`:
+    - postgres image, rendered only when `ingest.enabled` and `serve.waitForData` are both true;
+    - command `["/bin/sh","/opt/vulnfeed/data-state.sh","wait"]`;
+    - `PGUSER=vulnfeed_serve`, `PGPASSWORD` from `serve-password`;
+    - same locked-down securityContext as serve.
+  - `data-state.sh` is mounted from `vulnfeed-config` at `/opt/vulnfeed/data-state.sh` in `check-loaded` and `wait-for-data`.
+
+- [ ] **Step 1: Write `scripts/tests/data-state.test.sh`.** It uses a stub `psql` driven by `STUB_MODE`. Cases:
+  - `no-table` → `check` exits 0, no marker, and prints `no data yet: loading`;
+  - `no-rows` → the same;
+  - `loaded` → `check` exits 0, the marker exists, and it prints `data already loaded: skipping the first load`;
+  - `error` → `check` exits 2, no marker;
+  - `wait` with a stub that reports no data on its first 2 calls, then data, and `WAIT_INTERVAL=0` → exits 0 after 3 calls;
+  - `wait` with a stub that errors once, then has data → exits 0.
+- [ ] **Step 2: Extend `scripts/tests/ingest-run.test.sh`:** with `VULNFEED_LOADED_MARKER` pointing at an existing file → rc 0, stderr `skipped: cve --feed mitre (data already loaded)`, and the stub was never called. Without the marker, the existing cases are unchanged.
+- [ ] **Step 3: Update and add the chart tests.**
+  - **ingest_test:**
+    - 8 init containers;
+    - `[1]` is `check-loaded` with the command, `PGUSER` and `PGPASSWORD` above;
+    - loads at `[2]`–`[7]`, in the same order with the same args;
+    - volume `state` is an `emptyDir`, and `[2]` mounts it at `/run/vulnfeed`.
+  - **refresh_test:**
+    - no CronJob by default;
+    - with `ingest.enabled: true`: name `vulnfeed-ingest-refresh`, `schedule: "0 3 1,15 * *"`, `timeZone: Etc/UTC`, `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`, history limits 1 and 2;
+    - `jobTemplate` has 7 init containers: `[0]` is `wait-for-postgresql`, `[1]` is `cve-paloalto`, there is no `check-loaded` and no `state` volume;
+    - `backoffLimit: 0`;
+    - with `ingest.refresh.enabled: false` → no CronJob.
+  - **serve_test:**
+    - no init containers by default;
+    - with `ingest.enabled: true`: `initContainers[0].name` is `wait-for-data`, with the postgres image, command `[..., "wait"]`, `PGUSER=vulnfeed_serve` and `PGPASSWORD` from `serve-password`;
+    - with `ingest.enabled: true, serve.waitForData: false` → no init containers;
+    - the ConfigMap's `config.yaml` is `stale_after: 360h\n` by default.
+- [ ] **Step 4: Run `make unit script-test`.** Expected: FAIL. Only the new and changed cases should fail.
+- [ ] **Step 5: Implement.** Move the pod spec into `vulnfeed.ingestPod`, so the Job and the CronJob share it. Add the values, with schema entries for each new key, and a comment on `ingest.refresh.schedule` saying cron can't express "every 14 days" and why `stale_after` is 360h.
+- [ ] **Step 6: Run `make lint render-check unit script-test sync-check`.** Expected: all pass. render-check now counts 9 resources with the dev values.
+- [ ] **Step 7: Commit** `feat(chart): skip loaded data, gate serve on it, refresh every 14 days`, then merge `feat/ingest-refresh` into `staging`.
+
+---
+
 ### Task 4: Client chart (Phase 3, branch `feat/client-chart`)
 
 **Files:**
@@ -329,7 +424,8 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
   - `vulnfeed-ingest`
   - `vulnfeed-client` (port-forward `3000:8080`)
   - `smoke` (local_resource)
-  - Dependency chain: postgresql → vulnfeed → ingest → client → smoke.
+  - `vulnfeed-ingest-refresh` (the CronJob, plus a manual-trigger `local_resource` running `kubectl --context kind-vulnfeed create job --from=cronjob/vulnfeed-ingest-refresh vulnfeed-ingest-refresh-manual-<unix time>`, with `auto_init=False`)
+  - Dependencies: postgresql → vulnfeed-ingest; postgresql → vulnfeed (its `wait-for-data` holds it until the first load has data); vulnfeed → vulnfeed-client; vulnfeed-ingest and vulnfeed-client → smoke. vulnfeed-ingest must not depend on vulnfeed, or the two would wait on each other forever (Task 3b).
 - `scripts/smoke.sh`, contract:
   - env: `API_URL` (default `http://127.0.0.1:18080`), `CLIENT_URL` (default `http://127.0.0.1:3000`), `VULNFEED_SRC`, `SDK_SRC`.
   - It runs:
@@ -354,7 +450,7 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
     - `e2e` = `cluster` + `tilt ci --timeout 45m`
   - If re-applying the changed `vulnfeed-ingest` Job fails as immutable, make Tilt replace it (e.g. `k8s_resource(..., trigger_mode=TRIGGER_MODE_MANUAL)` plus a delete step). Document what you used.
 - [ ] **Step 4: Run `bash scripts/tests/tiltfile.test.sh`.** Expected: PASS.
-- [ ] **Step 5: Run `CLIENT_SRC=<Task 0 worktree> make e2e`.** Expected: exit 0. The `smoke` log shows four `ok` lines and the ingest logs show six init containers completing. Then run `make down`; `kind get clusters` no longer lists `vulnfeed`.
+- [ ] **Step 5: Run `CLIENT_SRC=<Task 0 worktree> make e2e`.** Expected: exit 0. The `smoke` log shows four `ok` lines. The ingest pod's eight init containers complete: `wait-for-postgresql`, `check-loaded` printing `no data yet: loading`, then the six loads. Then run `tilt ci` once more on the same cluster (Review Focus 6). Expected: exit 0, `check-loaded` prints `data already loaded: skipping the first load`, and each load logs `skipped:`. Then run `make down`; `kind get clusters` no longer lists `vulnfeed`.
 - [ ] **Step 6: Commit** `feat: add the Tiltfile, make up/down/e2e and smoke checks`, then merge into `staging`.
 
 ---
@@ -444,6 +540,7 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
   - prerequisites (Podman machine, mise);
   - `make up/down/e2e`, and that Tilt builds all three images from the sibling checkouts;
   - `values/dev/ingest-all.yaml` (5–8 GiB);
+  - data loading: the first load skips a database that already has data; serve waits for data; the refresh CronJob runs on the 1st and 15th at 03:00 UTC, and `stale_after` is 360h because of it; Tilt's manual refresh trigger;
   - sibling-path overrides;
   - Tilt + kind on Podman notes;
   - the `make check` and `ci*` targets;
