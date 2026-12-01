@@ -51,6 +51,7 @@ describe('CpePage', () => {
     renderWithProviders(<App />, { route: '/cpes?tab=search&q=pan-os', fetchApi });
     expect(await screen.findByText('0.93')).toBeInTheDocument();
     expect(screen.getByText('Palo Alto Networks PAN-OS 10.2.9')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Raw JSON' })).toBeInTheDocument();
     expect(requestedUrls(fetchApi)).toContain('/v1/cpes/search?title=pan-os&limit=50');
   });
 

@@ -33,14 +33,47 @@ function problemText(p: ReturnType<typeof parseCveIdList>) {
   return ' ';
 }
 
-export function CveBatchPage() {
-  const [search] = useSearchParams();
+/**
+ * The ID list, seeded from the URL as typed (invalid tokens included, so they
+ * show), and keyed on it by the page so it follows Try chips and Back.
+ */
+function BatchForm({ initial }: { initial: string }) {
   const navigate = useNavigate();
-  const fromUrl = parseCveIdList(search.get('ids') ?? '');
-  const [text, setText] = useState(fromUrl.ids.join('\n'));
+  const [text, setText] = useState(initial);
   const typed = parseCveIdList(text);
   const canSubmit = typed.ids.length > 0 && !typed.invalid.length && !typed.tooMany;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (canSubmit) navigate(paths.cveBatch(typed.ids));
+  };
+  return (
+    <Box component="form" onSubmit={submit} sx={{ mb: 1 }}>
+      <TextField
+        label="CVE IDs"
+        multiline
+        minRows={3}
+        maxRows={10}
+        fullWidth
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        error={typed.invalid.length > 0 || typed.tooMany}
+        helperText={problemText(typed)}
+        placeholder="CVE-2024-3400, CVE-2024-38063"
+      />
+      <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
+        <Button type="submit" variant="contained" disabled={!canSubmit}>
+          Look up
+        </Button>
+        <TryChip label={examples.batch.join(', ')} to={paths.cveBatch(examples.batch)} />
+      </Stack>
+    </Box>
+  );
+}
 
+export function CveBatchPage() {
+  const [search] = useSearchParams();
+  const raw = search.get('ids') ?? '';
+  const fromUrl = parseCveIdList(raw);
   const ids = fromUrl.invalid.length || fromUrl.tooMany ? [] : fromUrl.ids;
   const { cveApi } = useApis();
   const params = { cveBatchRequest: { cveIds: ids } };
@@ -49,36 +82,12 @@ export function CveBatchPage() {
     { enabled: ids.length > 0 },
   );
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (canSubmit) navigate(paths.cveBatch(typed.ids));
-  };
-
   return (
     <Page
       title="CVE batch"
       subtitle={`Up to ${MAX_BATCH} CVEs in one POST. The server answers the ones it knows and leaves the rest out.`}
     >
-      <Box component="form" onSubmit={submit} sx={{ mb: 1 }}>
-        <TextField
-          label="CVE IDs"
-          multiline
-          minRows={3}
-          maxRows={10}
-          fullWidth
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          error={typed.invalid.length > 0 || typed.tooMany}
-          helperText={problemText(typed)}
-          placeholder="CVE-2024-3400, CVE-2024-38063"
-        />
-        <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
-          <Button type="submit" variant="contained" disabled={!canSubmit}>
-            Look up
-          </Button>
-          <TryChip label={examples.batch.join(', ')} to={paths.cveBatch(examples.batch)} />
-        </Stack>
-      </Box>
+      <BatchForm key={raw} initial={raw.split(',').filter(Boolean).join('\n')} />
       {ids.length > 0 && (
         <>
           <SdkCallCard label="CveApi.getCvesBatch" params={params} />

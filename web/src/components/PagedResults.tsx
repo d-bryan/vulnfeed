@@ -4,6 +4,7 @@ import type { SdkPaged } from '../query/useSdkInfiniteQuery';
 import { EmptyState } from './EmptyState';
 import { ErrorAlert } from './ErrorAlert';
 import { LoadMore } from './LoadMore';
+import { RawJson } from './RawJson';
 
 /** The states of a cursor-paged call, its items, and "Load more". */
 export function PagedResults<T>({
@@ -29,6 +30,7 @@ export function PagedResults<T>({
       {children(paged.items)}
       {paged.error ? <ErrorAlert error={paged.error} /> : null}
       <LoadMore paged={paged as SdkPaged<unknown>} />
+      <RawJson value={paged.pages} />
     </>
   );
 }

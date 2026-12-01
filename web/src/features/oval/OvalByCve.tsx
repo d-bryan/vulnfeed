@@ -1,6 +1,7 @@
 import { Alert } from '@mui/material';
 import { EmptyState } from '../../components/EmptyState';
 import { QueryState } from '../../components/QueryState';
+import { RawJson } from '../../components/RawJson';
 import { SdkCallCard } from '../../components/SdkCallCard';
 import { paths } from '../../paths';
 import { useSdkQuery } from '../../query/useSdkQuery';
@@ -29,13 +30,16 @@ export function OvalByCve({ family, release, cve }: { family: string; release: s
         <>
           <SdkCallCard label="OvalApi.listOvalByCve" params={params} />
           <QueryState query={query}>
-            {(result) =>
-              (result.definitions ?? []).length === 0 ? (
-                <EmptyState message={`No ${family} ${release} definition names ${id}.`} />
-              ) : (
-                <DefinitionsTable defs={result.definitions ?? []} />
-              )
-            }
+            {(result) => (
+              <>
+                {(result.definitions ?? []).length === 0 ? (
+                  <EmptyState message={`No ${family} ${release} definition names ${id}.`} />
+                ) : (
+                  <DefinitionsTable defs={result.definitions ?? []} />
+                )}
+                <RawJson value={result} />
+              </>
+            )}
           </QueryState>
         </>
       )}

@@ -18,6 +18,8 @@ type Page<TItem> = { items: TItem[] | null; nextCursor?: string };
 /** Every page loaded so far, flattened, and how to load the next. */
 export interface SdkPaged<TItem> {
   items: TItem[];
+  /** The pages exactly as the SDK returned them, for Raw JSON. */
+  pages: Page<TItem>[];
   hasNextPage: boolean;
   fetchNextPage: () => void;
   isFetchingNextPage: boolean;
@@ -47,6 +49,7 @@ export function useSdkInfiniteQuery<TApi extends BaseAPI, TItem>(
   });
   return {
     items: query.data?.pages.flatMap((p) => p.items ?? []) ?? [],
+    pages: query.data?.pages ?? [],
     hasNextPage: query.hasNextPage,
     fetchNextPage: () => void query.fetchNextPage(),
     isFetchingNextPage: query.isFetchingNextPage,

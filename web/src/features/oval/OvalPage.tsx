@@ -1,4 +1,4 @@
-import { Box, CircularProgress, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
+import { Alert, Box, CircularProgress, MenuItem, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorAlert } from '../../components/ErrorAlert';
@@ -64,8 +64,18 @@ export function OvalPage() {
     release,
   ]);
 
+  const unknownRelease =
+    sources.isSuccess && !releases.some((r) => r.family === family && r.release === release);
+
   return (
     <Page title="OVAL" subtitle={subtitle}>
+      {unknownRelease && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {`${family} ${release} is not an enabled OVAL release on this server, so its calls answer 404. Enabled: ${
+            releases.map((r) => `${r.family} ${r.release}`).join(', ') || 'none'
+          }.`}
+        </Alert>
+      )}
       <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
         <TextField
           select

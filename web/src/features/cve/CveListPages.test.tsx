@@ -35,6 +35,45 @@ describe('CveBatchPage', () => {
   });
 });
 
+describe('forms follow the URL', () => {
+  it('fills the CPE filter when a Try chip changes the URL', async () => {
+    const fetchApi = vi.fn<typeof fetch>(async () => json(page([])));
+    renderWithProviders(<App />, { route: '/cves/browse', fetchApi });
+    await userEvent.click(await screen.findByText('Try: cpe:/o:paloaltonetworks:pan-os'));
+    expect(await screen.findByLabelText('CPE filter (optional)')).toHaveValue(
+      'cpe:/o:paloaltonetworks:pan-os',
+    );
+  });
+
+  it('fills the batch list when a Try chip changes the URL', async () => {
+    const fetchApi = vi.fn<typeof fetch>(async () => json({ cves: [] }));
+    renderWithProviders(<App />, { route: '/cves/batch', fetchApi });
+    await userEvent.click(await screen.findByText(/^Try: CVE-2024-3400, /));
+    expect(screen.getByLabelText('CVE IDs')).toHaveValue(
+      'CVE-2024-3400\nCVE-2024-38063\nCVE-2099-0001',
+    );
+  });
+
+  it('shows the invalid IDs of a batch URL instead of dropping them', async () => {
+    const fetchApi = vi.fn<typeof fetch>(async () => json({ items: [] }));
+    renderWithProviders(<App />, { route: '/cves/batch?ids=CVE-2024-3400,foo', fetchApi });
+    expect(await screen.findByText('Not CVE IDs: foo')).toBeInTheDocument();
+    expect(requestedUrls(fetchApi)).not.toContain('/v1/cves/batch');
+  });
+});
+
+describe('Raw JSON on paged results', () => {
+  it('offers the pages the SDK returned', async () => {
+    const fetchApi = vi.fn<typeof fetch>(async (url) =>
+      String(url).startsWith('/v1/cves/ids') ? json(page(['CVE-2024-0001'], 'c1')) : json({ items: [] }),
+    );
+    renderWithProviders(<App />, { route: '/cves/browse', fetchApi });
+    await screen.findByRole('link', { name: 'CVE-2024-0001' });
+    await userEvent.click(screen.getByRole('button', { name: 'Raw JSON' }));
+    expect(screen.getByText(/"nextCursor": "c1"/)).toBeInTheDocument();
+  });
+});
+
 describe('CveBrowsePage', () => {
   it('pages through CVE IDs with the cursor', async () => {
     const fetchApi = vi.fn<typeof fetch>(async (url) => {

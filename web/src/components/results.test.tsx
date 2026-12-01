@@ -14,6 +14,7 @@ import { TryChip } from './TryChip';
 function paged(over: Partial<SdkPaged<unknown>>): SdkPaged<unknown> {
   return {
     items: [],
+    pages: [],
     hasNextPage: false,
     fetchNextPage: vi.fn(),
     isFetchingNextPage: false,

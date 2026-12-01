@@ -62,6 +62,26 @@ describe('OvalPage', () => {
     expect(within(screen.getByRole('listbox')).getByText('12')).toBeInTheDocument();
   });
 
+  it('warns when the URL names a release the server does not have', async () => {
+    const fetchApi = server({});
+    renderWithProviders(<App />, { route: '/oval?family=debian&release=11', fetchApi });
+    expect(
+      await screen.findByText(
+        'debian 11 is not an enabled OVAL release on this server, so its calls answer 404. Enabled: alpine 3.24, amazon 2023, debian 12.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('offers Raw JSON for a CVE lookup', async () => {
+    const fetchApi = server({ '/v1/oval/debian/12/cves/': () => json({ definitions: [definition] }) });
+    renderWithProviders(<App />, {
+      route: '/oval?family=debian&release=12&tab=cve&cve=CVE-2024-6119',
+      fetchApi,
+    });
+    await screen.findByText('DSA-5764-1 openssl - security update');
+    expect(screen.getByRole('button', { name: 'Raw JSON' })).toBeInTheDocument();
+  });
+
   it('offers an arch filter only for families whose feeds give one', async () => {
     const fetchApi = server({});
     const { unmount } = renderWithProviders(<App />, {
