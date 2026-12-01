@@ -39,10 +39,9 @@ ingest:
   # `helm install --wait` returns in minutes whatever jobs holds. Add
   # --wait-for-jobs (and a --timeout of 45m or more) to wait for the load.
   #
-  # Jobs are immutable. While the first-load Job exists
-  # (ttlSecondsAfterFinished), a `helm upgrade` that changes it fails with
-  # "field is immutable": delete it first (kubectl delete job
-  # <fullname>-ingest). Re-creating it is safe: it skips loaded data.
+  # Jobs are immutable, so each `helm upgrade` creates its own first-load Job
+  # (<fullname>-ingest-r<revision>); it skips the load in seconds once the
+  # database has data. Earlier ones are kept until their TTL removes them.
   enabled: false
   # Pinned by its multi-platform index digest (0.1.0). Tilt replaces it with
   # a local build.
@@ -62,13 +61,25 @@ ingest:
   # No memory limit by default, as in vulnfeed's compose file: a hard limit
   # near the measured peaks turns feed growth into an OOM kill. Size the node
   # instead: the request reserves most of what a full load uses.
+  # ephemeral-storage reserves node disk for /tmp (a full load peaked at
+  # about 10-11 GiB there); tmpSizeLimit below caps it, leaving room to grow.
   resources:
     requests:
       cpu: "1"
       memory: 6Gi
+      ephemeral-storage: 10Gi
   # Downloads and unpacked feeds go to an emptyDir at /tmp, shared by the
   # entries in turn.
   tmpSizeLimit: 16Gi
+  # Where load pods (the first load and every refresh) run. A large load is
+  # best kept off the nodes that serve traffic.
+  nodeSelector: {}
+  #  workload: batch
+  tolerations: []
+  #  - {key: batch, operator: Exists, effect: NoSchedule}
+  # Empty: prefer a node without this release's serve pod (soft, so a
+  # one-node cluster still schedules it). Anything set here replaces that.
+  affinity: {}
   # A failed load is not retried. Recover with a refresh run, which always
   # loads: kubectl create job --from=cronjob/<fullname>-ingest-refresh <name>.
   # (Re-running the first-load Job skips everything once any load succeeded.)

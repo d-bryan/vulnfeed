@@ -81,6 +81,18 @@
         "tmpSizeLimit": { "type": "string", "minLength": 1 },
         "backoffLimit": { "type": "integer", "minimum": 0 },
         "ttlSecondsAfterFinished": { "type": "integer", "minimum": 0 },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "tolerations": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "affinity": {
+          "type": "object",
+          "description": "A pod affinity block. Empty: prefer a node without this release's serve pod."
+        },
         "refresh": {
           "type": "object",
           "additionalProperties": false,

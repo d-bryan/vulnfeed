@@ -99,8 +99,18 @@ itself, in the background:
   `--wait-for-jobs` and a `--timeout` of 45m or more to wait for the load as
   well (about 35 minutes on 8 vCPUs; allow more on smaller machines).
 - **If serve stays empty**, check the first-load pod: it requests 6 GiB of
-  memory, and on a node without that much free it stays `Pending`, which
-  `--wait` doesn't report.
+  memory and 10 GiB of node disk (for `/tmp`, capped at 16 GiB), and on a
+  node without that much free it stays `Pending`, which `--wait` doesn't
+  report.
+- **Upgrades:** each `helm upgrade` creates its own first-load Job
+  (`vulnfeed-ingest-r<revision>`), so a changed Job never fails as immutable.
+  It skips the load in seconds when the database has data. Earlier Jobs are
+  kept until their TTL removes them, so a first load that's still running
+  finishes.
+- **Placement:** `ingest.nodeSelector`, `ingest.tolerations` and
+  `ingest.affinity` place every load pod, the refresh's included. By default
+  they prefer a node without serve; it's a soft preference, so a one-node
+  cluster still schedules them.
 - **Refresh:** a CronJob reloads at 03:00 UTC on the 1st and 15th
   (`ingest.refresh`). vulnfeed's `stale_after` is set to 18 days to match.
 

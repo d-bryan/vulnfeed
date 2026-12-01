@@ -2,12 +2,18 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  # The first load. A fixed name: Jobs are immutable, so a changed spec means
-  # deleting this Job before applying again (Tilt does that). Re-creating it
-  # is safe: check-loaded makes it skip a database that already has data.
-  name: {{ include "vulnfeed.fullname" . }}-ingest
+  # The first load. Jobs are immutable, so each Helm upgrade gets a Job of its
+  # own (<fullname>-ingest-r<revision>; just <fullname>-ingest on install, and
+  # always under Tilt, which renders revision 1 and replaces a changed Job
+  # itself). Every new Job's check-loaded step skips a database that already
+  # has data, so an upgrade never loads twice.
+  name: {{ include "vulnfeed.ingestJobName" . }}
   labels:
     {{- include "vulnfeed.labels" (dict "ctx" . "component" "ingest") | nindent 4 }}
+  annotations:
+    # Helm leaves an earlier revision's Job alone on upgrade instead of
+    # deleting it, so a first load still running finishes; its TTL removes it.
+    helm.sh/resource-policy: keep
 spec:
   backoffLimit: {{ .Values.ingest.backoffLimit }}
   ttlSecondsAfterFinished: {{ .Values.ingest.ttlSecondsAfterFinished }}
