@@ -25,25 +25,9 @@ spec:
       # Service links would inject VULNFEED_* variables, vulnfeed's own
       # settings prefix.
       enableServiceLinks: false
-      {{- if and .Values.ingest.enabled .Values.serve.waitForData }}
-      # Hold serve until the first load has data. Read-only, as the serve
-      # role: this pod never holds the ingest credentials.
-      initContainers:
-        - name: wait-for-data
-          image: {{ .Values.postgresql.image | quote }}
-          command: ["/bin/sh", "/opt/vulnfeed/data-state.sh", "wait"]
-          env:
-            {{- include "vulnfeed.pgEnv" (dict "ctx" . "user" "vulnfeed_serve" "passwordKey" "serve-password") | nindent 12 }}
-          resources:
-            {{- include "vulnfeed.helperResources" . | nindent 12 }}
-          securityContext:
-            {{- include "vulnfeed.restrictedSecurityContext" (dict "readOnlyRootFilesystem" true) | nindent 12 }}
-          volumeMounts:
-            - name: config
-              mountPath: /opt/vulnfeed/data-state.sh
-              subPath: data-state.sh
-              readOnly: true
-      {{- end }}
+      # serve never waits for data: it starts once PostgreSQL answers, and
+      # the first load fills the database in the background. /v1/sources
+      # shows what has loaded so far.
       containers:
         - name: serve
           image: {{ .Values.serve.image | quote }}

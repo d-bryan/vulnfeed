@@ -6,9 +6,29 @@ serve:
 
 ingest:
   image: localhost/vulnfeed-ingest:dev
-  # Load the chart's small default set (values.yaml ingest.jobs). Layer
-  # values/dev/ingest-all.yaml on top to load everything.
   enabled: true
+  # A small set (the client README's), so `make up` and `make e2e` load in
+  # minutes; the chart's default loads everything. The two cve entries run
+  # one after another. Layer values/dev/ingest-all.yaml on top to load
+  # everything here too.
+  jobs:
+    - name: cve-paloalto
+      args: [cve, --feed, paloalto]
+    - name: cve-mitre
+      args: [cve, --feed, mitre]
+    - name: oval-debian-12
+      args: [oval, --family, debian, --release, "12"]
+    - name: oval-alpine-3-24
+      args: [oval, --family, alpine, --release, "3.24"]
+    - name: msrc
+      args: [msrc]
+    - name: cpe-nvd
+      args: [cpe, --feed, nvd]
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+  tmpSizeLimit: 10Gi
 
 # Fixed, obviously-dev passwords. The chart never generates passwords: Tilt
 # renders with `helm template`, so a generated one would change on every

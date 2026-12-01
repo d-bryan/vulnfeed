@@ -134,47 +134,10 @@ tests:
       - notExists:
           path: spec.template.spec.initContainers
 
-  - it: waits for data, read-only, when the chart loads it
+  - it: starts at once while the first load runs in the background
     template: serve-deployment.yaml
     set:
       ingest.enabled: true
-    asserts:
-      - equal:
-          path: spec.template.spec.initContainers[0].name
-          value: wait-for-data
-      - equal:
-          path: spec.template.spec.initContainers[0].image
-          value: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
-      - equal:
-          path: spec.template.spec.initContainers[0].command
-          value: ["/bin/sh", "/opt/vulnfeed/data-state.sh", "wait"]
-      - contains:
-          path: spec.template.spec.initContainers[0].env
-          content:
-            name: PGUSER
-            value: vulnfeed_serve
-      - contains:
-          path: spec.template.spec.initContainers[0].env
-          content:
-            name: PGPASSWORD
-            valueFrom:
-              secretKeyRef:
-                name: vulnfeed-auth
-                key: serve-password
-      - isSubset:
-          path: spec.template.spec.initContainers[0].securityContext
-          content:
-            runAsNonRoot: true
-            runAsUser: 65532
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: [ALL]
-
-  - it: can start without waiting even when the chart loads data
-    template: serve-deployment.yaml
-    set:
-      ingest.enabled: true
-      serve.waitForData: false
     asserts:
       - notExists:
           path: spec.template.spec.initContainers

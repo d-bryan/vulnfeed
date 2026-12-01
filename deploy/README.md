@@ -55,9 +55,21 @@ make cluster-delete   # delete it
 ## Data loading
 
 With `ingest.enabled` (on in `values/dev/`), the server chart loads data
-itself. The first-load Job skips a database that already has data, serve
-waits until there is some, and a CronJob refreshes it at 03:00 UTC on the 1st
-and 15th (`ingest.refresh`). `ingest.jobs` lists what each run loads.
+itself, in the background:
+
+- **First load:** a Job that waits for PostgreSQL, then loads every source
+  (`ingest all`, the chart's default `ingest.jobs`). It skips everything when
+  the database already has data, so re-creating it never loads twice. A full
+  load takes about 35 minutes and needs 5–8 GiB of memory.
+- **serve and the client don't wait for it.** They come up as soon as
+  PostgreSQL answers, and fill in as sources finish; `/v1/sources` shows what
+  has loaded. So `helm install --wait` returns in minutes. Add
+  `--wait-for-jobs --timeout 45m` to wait for the load as well.
+- **Refresh:** a CronJob reloads at 03:00 UTC on the 1st and 15th
+  (`ingest.refresh`). vulnfeed's `stale_after` is set to 18 days to match.
+
+`values/dev/vulnfeed.yaml` loads a small set instead, so `make up` takes
+minutes; layer `values/dev/ingest-all.yaml` on top for everything.
 
 A failed load isn't retried. To recover without waiting for the schedule, run
 a refresh by hand. It always loads, whereas re-running the first-load Job

@@ -121,10 +121,33 @@ tests:
             name: state
             mountPath: /run/vulnfeed
 
-  - it: runs the default set in order after the checks
+  - it: loads everything by default, sized for it
     template: ingest-job.yaml
     set:
       ingest.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 3
+      - equal:
+          path: spec.template.spec.initContainers[2].name
+          value: all
+      - equal:
+          path: spec.template.spec.initContainers[2].args
+          value: [all]
+      - equal:
+          path: spec.template.spec.initContainers[2].resources.requests.memory
+          value: 6Gi
+      - contains:
+          path: spec.template.spec.initContainers[2].env
+          content:
+            name: GOMEMLIMIT
+            value: 8GiB
+
+  - it: runs the dev values' small set in order after the checks
+    template: ingest-job.yaml
+    values:
+      - ../../../values/dev/vulnfeed.yaml
     asserts:
       - equal:
           path: metadata.name
@@ -171,8 +194,8 @@ tests:
 
   - it: runs every entry through the wrapper
     template: ingest-job.yaml
-    set:
-      ingest.enabled: true
+    values:
+      - ../../../values/dev/vulnfeed.yaml
     asserts:
       # Every entry comes from the same range block; check the first and last.
       - equal:
@@ -202,12 +225,12 @@ tests:
       ingest.enabled: true
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[7].env
+          path: spec.template.spec.initContainers[2].env
           content:
             name: VULNFEED_DATABASE_INGEST_DSN
             value: postgres://vulnfeed_ingest@vulnfeed-postgresql:5432/vulnfeed?sslmode=disable
       - contains:
-          path: spec.template.spec.initContainers[7].env
+          path: spec.template.spec.initContainers[2].env
           content:
             name: PGPASSWORD
             valueFrom:
@@ -215,7 +238,7 @@ tests:
                 name: vulnfeed-auth
                 key: ingest-password
       - contains:
-          path: spec.template.spec.initContainers[7].env
+          path: spec.template.spec.initContainers[2].env
           content:
             name: XDG_CACHE_HOME
             value: /tmp/cache
@@ -230,9 +253,9 @@ tests:
           content:
             name: tmp
             emptyDir:
-              sizeLimit: 10Gi
+              sizeLimit: 16Gi
       - contains:
-          path: spec.template.spec.initContainers[4].volumeMounts
+          path: spec.template.spec.initContainers[2].volumeMounts
           content:
             name: tmp
             mountPath: /tmp

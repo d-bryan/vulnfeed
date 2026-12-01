@@ -45,8 +45,7 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "gomemlimit": { "type": "string", "minLength": 1 },
-        "resources": { "$ref": "#/definitions/resources" },
-        "waitForData": { "type": "boolean" }
+        "resources": { "$ref": "#/definitions/resources" }
       }
     },
     "ingest": {

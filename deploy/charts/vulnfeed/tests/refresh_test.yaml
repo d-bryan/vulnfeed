@@ -41,9 +41,20 @@ tests:
           path: spec.jobTemplate.spec.backoffLimit
           value: 0
 
-  - it: always loads, with the same ordered entries and no loaded check
+  - it: refreshes everything by default
     set:
       ingest.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.jobTemplate.spec.template.spec.initContainers
+          count: 2
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.initContainers[1].args
+          value: [all]
+
+  - it: always loads, with the same ordered entries and no loaded check
+    values:
+      - ../../../values/dev/vulnfeed.yaml
     asserts:
       - lengthEqual:
           path: spec.jobTemplate.spec.template.spec.initContainers
