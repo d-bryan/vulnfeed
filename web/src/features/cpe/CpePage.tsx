@@ -16,17 +16,33 @@ export function CpePage() {
   const q = search.get('q') || undefined;
   const cpe = search.get('cpe') || undefined;
   const go = (t: CpeTab) =>
-    navigate(t === 'browse' ? paths.cpeBrowse() : t === 'search' ? paths.cpeSearch(q ?? '') : paths.cpeCves(cpe ?? ''));
+    navigate(
+      t === 'browse'
+        ? paths.cpeBrowse()
+        : t === 'search'
+          ? paths.cpeSearch(q ?? '')
+          : paths.cpeCves(cpe ?? ''),
+    );
 
   return (
-    <Page title="CPE" subtitle="The CPE dictionaries: browse vendors and products, search titles, and find the CVEs for a CPE.">
-      <Tabs value={tab} onChange={(_, t: CpeTab) => go(t)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+    <Page
+      title="CPE"
+      subtitle="The CPE dictionaries: browse vendors and products, search titles, and find the CVEs for a CPE."
+    >
+      <Tabs
+        value={tab}
+        onChange={(_, t: CpeTab) => go(t)}
+        sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+      >
         <Tab value="browse" label="Browse" />
         <Tab value="search" label="Search" />
         <Tab value="cves" label="CVEs by CPE" />
       </Tabs>
       {tab === 'browse' && (
-        <CpeBrowse vendor={search.get('vendor') || undefined} product={search.get('product') || undefined} />
+        <CpeBrowse
+          vendor={search.get('vendor') || undefined}
+          product={search.get('product') || undefined}
+        />
       )}
       {tab === 'search' && <CpeSearch key={q} q={q} />}
       {tab === 'cves' && <CpeCves key={cpe} cpe={cpe} />}

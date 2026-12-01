@@ -7,10 +7,7 @@ export interface SdkPageSpec<TApi extends BaseAPI, TItem> {
   api: TApi;
   label: string;
   params: Record<string, unknown>;
-  run: (
-    api: TApi,
-    cursor: string | undefined,
-  ) => Promise<Page<TItem>>;
+  run: (api: TApi, cursor: string | undefined) => Promise<Page<TItem>>;
 }
 
 type Page<TItem> = { items: TItem[] | null; nextCursor?: string };

@@ -40,7 +40,7 @@ The SDK is the star. A plain vulnerability browser would hide it, so every scree
 - **No CORS on the server.** The browser cannot call vulnfeed from another origin. Whatever serves the app also proxies `/v1` to the server (nginx in the compose stack, Vite in dev mode), and the SDK is configured with `basePath: ''` so requests are same-origin.
 - **Host check.** vulnfeed answers 421 to a `Host` that is not `localhost`, an IP, or an allowed name. nginx sends `Host: localhost`; Vite's proxy uses `changeOrigin: true`, so `Host` becomes the target's `127.0.0.1:<port>`. Both pass.
 - **Port.** vulnfeed publishes on `127.0.0.1:8080` by default, which is taken on the author's machine by another stack. This repo's compose stack publishes the server on `127.0.0.1:18080` instead (see Running it), and dev mode's `VULNFEED_URL` defaults to that.
-- **Data is whatever was ingested.** The README lists an ingest set that lights up every screen *and* lets the cross-screen tour work end to end (decided with the author: a longer one-time setup is worth a tour with no dead ends):
+- **Data is whatever was ingested.** The README lists an ingest set that lights up every screen _and_ lets the cross-screen tour work end to end (decided with the author: a longer one-time setup is worth a tour with no dead ends):
   - `cve --feed paloalto` (~2 MB): vendor-advisory CVEs with CPE rows, and the `paloalto` advisories feed.
   - `cve --feed mitre` (~210 MB, cvelistV5): so nearly any CVE ID reached from OVAL or MSRC resolves in `getCve`. Without it, `getCve` answers 404 for CVEs no loaded feed has.
   - `oval --family debian --release 12`: Debian names advisories (DSA-…), so the OVAL Advisories tab has data; alpine answers an empty page by contract. Debian 12 is vulnfeed's own README example. The builder measures its size for the README.
@@ -49,6 +49,7 @@ The SDK is the star. A plain vulnerability browser would hide it, so every scree
   - CPE (dictionary; feeds the CPE tab only).
 
   The full `ingest all` (~3 GB, ~20 min) is not required; the README mentions it as optional. Cross-links can still land on genuinely empty results (e.g. a Palo Alto CVE has no Debian package); those show an empty state saying the loaded data has nothing for it, not an error. Note: `listCvesByCpe` matches against the CVE feeds' own CPE rows, not the CPE dictionary, so the CPE ingest only feeds the CPE Browse/Search tab. `deploy/README.md` gives no CPE size; the builder measures it.
+
 - **Contract limits** (from `api/openapi-3.0.yaml`): CPE lists and search, CVE ID list: page size up to 50. CVE by CPE, advisories, OVAL package and advisory lists: up to 25. Batch: 1 to 50 IDs matching `^CVE-\d{4}-\d{4,}$`. Advisory feeds: `euvd`, `fortinet`, `paloalto`, `cisco`. OVAL families: `debian`, `ubuntu`, `alpine`, `redhat`, `oracle`, `amazon`, `fedora`, `suse-enterprise-server`, `opensuse-leap`. `arch` applies only to amazon, oracle, fedora.
 - **Toolchain.** Node 24 (matches the SDK's `mise.toml`).
 
@@ -109,16 +110,16 @@ A permanent left drawer on desktop, temporary on narrow screens. Light/dark foll
 
 ### Screens and routes
 
-| Route | Screen | SDK operations |
-|---|---|---|
-| `/` | **Sources**: table of every configured item, grouped by source, status chip (`ok`, `stale`, `unavailable`, `never-loaded`, `disabled`), last success, last error, upstream version | `listSources` |
-| `/cves/:cveId?` | **CVE lookup**: header with ID and the best available summary, then one tab per source record present (`nvd`, `mitre`, `vulncheck`, `euvd`, `cisco`, `paloalto`, `fortinet`, `jvn`); links to OVAL-by-CVE and MSRC for the same ID | `getCve` |
-| `/cves/batch` | **Batch**: textarea of up to 50 IDs, client-side pattern check, results table marking which IDs were found and which were left out | `getCvesBatch` |
-| `/cves/browse` | **Browse IDs**: paged list of CVE IDs, optional CPE filter, each ID links to lookup | `listCveIds` |
-| `/cves/advisories/:feed?` | **Advisories**: feed select (euvd, fortinet, paloalto, cisco), paged advisory → CVE IDs table | `listCveAdvisories` |
-| `/cpes` | **CPE**: two tabs. *Browse*: paged vendor/product pairs → a pair's CPEs → a CPE's CVEs. *Search*: title search with scored matches; each CPE links to its CVEs | `listCpeVendorProducts`, `listCpes`, `searchCpes`, `listCvesByCpe` |
-| `/oval` | **OVAL**: family and release pickers filled from `listSources` (OVAL items that are enabled), then three tabs: *By package* (name, optional arch for amazon/oracle/fedora), *By CVE*, *Advisories* (paged) | `listOvalByPackage`, `listOvalByCve`, `listOvalAdvisories` |
-| `/msrc` | **MSRC**: two tabs. *Vulnerability* by CVE (title, products, KBs, revisions). *KB supersedence*: the full set of KBs that supersede a KB (the server returns the whole transitive set, not a chain), the highest KB number highlighted as newest, each clickable | `getMsrcVulnerability`, `getKbSupersedence` |
+| Route                     | Screen                                                                                                                                                                                                                                                           | SDK operations                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `/`                       | **Sources**: table of every configured item, grouped by source, status chip (`ok`, `stale`, `unavailable`, `never-loaded`, `disabled`), last success, last error, upstream version                                                                               | `listSources`                                                      |
+| `/cves/:cveId?`           | **CVE lookup**: header with ID and the best available summary, then one tab per source record present (`nvd`, `mitre`, `vulncheck`, `euvd`, `cisco`, `paloalto`, `fortinet`, `jvn`); links to OVAL-by-CVE and MSRC for the same ID                               | `getCve`                                                           |
+| `/cves/batch`             | **Batch**: textarea of up to 50 IDs, client-side pattern check, results table marking which IDs were found and which were left out                                                                                                                               | `getCvesBatch`                                                     |
+| `/cves/browse`            | **Browse IDs**: paged list of CVE IDs, optional CPE filter, each ID links to lookup                                                                                                                                                                              | `listCveIds`                                                       |
+| `/cves/advisories/:feed?` | **Advisories**: feed select (euvd, fortinet, paloalto, cisco), paged advisory → CVE IDs table                                                                                                                                                                    | `listCveAdvisories`                                                |
+| `/cpes`                   | **CPE**: two tabs. _Browse_: paged vendor/product pairs → a pair's CPEs → a CPE's CVEs. _Search_: title search with scored matches; each CPE links to its CVEs                                                                                                   | `listCpeVendorProducts`, `listCpes`, `searchCpes`, `listCvesByCpe` |
+| `/oval`                   | **OVAL**: family and release pickers filled from `listSources` (OVAL items that are enabled), then three tabs: _By package_ (name, optional arch for amazon/oracle/fedora), _By CVE_, _Advisories_ (paged)                                                       | `listOvalByPackage`, `listOvalByCve`, `listOvalAdvisories`         |
+| `/msrc`                   | **MSRC**: two tabs. _Vulnerability_ by CVE (title, products, KBs, revisions). _KB supersedence_: the full set of KBs that supersede a KB (the server returns the whole transitive set, not a chain), the highest KB number highlighted as newest, each clickable | `getMsrcVulnerability`, `getKbSupersedence`                        |
 
 Inputs live in the URL (path or query string), so every view is linkable and the back button works. CVE IDs, CPEs, KBs and advisories link across screens wherever they appear, so the demo can be walked as a tour (CPE → its CVEs → CVE detail → OVAL fix → MSRC KB).
 
@@ -151,11 +152,12 @@ Two ways, both documented in the README.
     vulnfeed:
       container_name: vulnfeed-client-serve
       ports: !override
-        - "127.0.0.1:${VULNFEED_CLIENT_API_PORT:-18080}:8080"
+        - '127.0.0.1:${VULNFEED_CLIENT_API_PORT:-18080}:8080'
     ingest: { container_name: vulnfeed-client-ingest }
   ```
 
   Verified with `docker compose --profile ingest config` on the author's machine: the containers are renamed, the only published server port is `127.0.0.1:18080`, and the volume is `vulnfeed-client_pgdata`. In-network hostnames (`vulnfeed-db`, `vulnfeed-serve`) stay as vulnfeed sets them; they're scoped to each stack's own network, so they don't clash. Consequences: the data set is ingested separately into this stack; both stacks tag their server images `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`, which is harmless since they're built from the same source.
+
 - The ingest set is loaded through the same file: `docker compose run --rm ingest cve --feed mitre`, and so on.
 - **`client` service:** built from a multi-stage `Dockerfile` in the client repo. Stage 1 (Node 24) gets the SDK through a Compose `additional_contexts` entry pointing at `../vulnfeed-sdk/sdks/typescript-fetch`, builds it (its `dist/` isn't committed), lays the client and SDK out so the `file:../vulnfeed-sdk/sdks/typescript-fetch` dependency resolves, then runs `npm ci && npm run build`. Stage 2 is an unprivileged nginx serving `dist/` with an SPA fallback to `index.html` and proxying `/v1/` to `http://vulnfeed:8080` (the service name, which Compose always resolves) with `Host: localhost` (to pass vulnfeed's Host check). It joins the included `vulnfeed` network and depends on the `vulnfeed` service.
 - The client is published on `127.0.0.1:${VULNFEED_CLIENT_PORT:-3000}`, loopback only like the server.

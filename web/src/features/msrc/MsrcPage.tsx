@@ -71,7 +71,11 @@ function KbTab({ kb }: { kb?: string }) {
   };
   return (
     <>
-      <Box component="form" onSubmit={submit} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', mb: 1 }}>
+      <Box
+        component="form"
+        onSubmit={submit}
+        sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', mb: 1 }}
+      >
         <TextField
           label="KB number"
           size="small"
@@ -116,7 +120,9 @@ export function MsrcPage() {
     >
       <Tabs
         value={tab}
-        onChange={(_, t: MsrcTab) => navigate(t === 'kb' ? paths.kb(kb ?? '') : paths.msrcVuln(cve ?? ''))}
+        onChange={(_, t: MsrcTab) =>
+          navigate(t === 'kb' ? paths.kb(kb ?? '') : paths.msrcVuln(cve ?? ''))
+        }
         sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
       >
         <Tab value="vuln" label="Vulnerability" />

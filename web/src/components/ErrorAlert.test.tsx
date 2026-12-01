@@ -31,9 +31,7 @@ describe('ErrorAlert', () => {
   });
 
   it('says the server could not be reached for a proxy 502', async () => {
-    const e = await failureFrom(
-      () => new Response('<html>Bad Gateway</html>', { status: 502 }),
-    );
+    const e = await failureFrom(() => new Response('<html>Bad Gateway</html>', { status: 502 }));
     renderWithProviders(<ErrorAlert error={e} />);
     expect(
       await screen.findByText('The vulnfeed server could not be reached.'),

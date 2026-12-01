@@ -26,7 +26,9 @@ describe('CpePage', () => {
       fetchApi,
     });
     const link = await screen.findByRole('link', { name: panos.formattedString });
-    expect(new URLSearchParams(link.getAttribute('href')!.split('?')[1]).get('cpe')).toBe(panos.uri);
+    expect(new URLSearchParams(link.getAttribute('href')!.split('?')[1]).get('cpe')).toBe(
+      panos.uri,
+    );
     expect(requestedUrls(fetchApi)).toContain('/v1/cpes/paloaltonetworks/pan-os?limit=50');
   });
 

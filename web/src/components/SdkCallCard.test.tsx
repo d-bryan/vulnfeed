@@ -22,9 +22,7 @@ describe('SdkCallCard', () => {
         .withMiddleware(recordCall(callKey('CveApi.getCve', params), 'CveApi.getCve'))
         .getCve(params),
     );
-    expect(
-      screen.getByText(/GET \/v1\/cves\/CVE-2024-3400 → 200 · \d+ ms/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/GET \/v1\/cves\/CVE-2024-3400 → 200 · \d+ ms/)).toBeInTheDocument();
   });
 
   it('shows a network error when no response came back', async () => {

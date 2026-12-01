@@ -87,7 +87,12 @@ export function CveAdvisoriesPage() {
                         <TableRow key={a.advisoryId}>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>{a.advisoryId}</TableCell>
                           <TableCell>
-                            <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                            <Stack
+                              direction="row"
+                              spacing={1.5}
+                              useFlexGap
+                              sx={{ flexWrap: 'wrap' }}
+                            >
                               {(a.cveIds ?? []).map((id) => (
                                 <CveLink key={id} cveId={id} />
                               ))}

@@ -11,12 +11,25 @@ import { CveIdForm } from '../cve/CveLookupPage';
 import { DefinitionsTable } from './DefinitionsTable';
 
 /** Every definition of a release whose advisory names the CVE (not paged). */
-export function OvalByCve({ family, release, cve }: { family: string; release: string; cve?: string }) {
+export function OvalByCve({
+  family,
+  release,
+  cve,
+}: {
+  family: string;
+  release: string;
+  cve?: string;
+}) {
   const id = cve ? normalizeCveId(cve) : null;
   const { ovalApi } = useApis();
   const params = { family, release, cveId: id ?? '' };
   const query = useSdkQuery(
-    { api: ovalApi, label: 'OvalApi.listOvalByCve', params, run: (api) => api.listOvalByCve(params) },
+    {
+      api: ovalApi,
+      label: 'OvalApi.listOvalByCve',
+      params,
+      run: (api) => api.listOvalByCve(params),
+    },
     { enabled: !!id },
   );
   return (

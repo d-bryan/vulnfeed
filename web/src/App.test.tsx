@@ -23,13 +23,24 @@ describe('App routes', () => {
   it('has a navigation entry for every screen', () => {
     renderWithProviders(<App />);
     const nav = screen.getAllByRole('navigation')[0];
-    for (const name of ['Sources', 'Lookup', 'Batch', 'Browse', 'Advisories', 'CPE', 'OVAL', 'MSRC']) {
+    for (const name of [
+      'Sources',
+      'Lookup',
+      'Batch',
+      'Browse',
+      'Advisories',
+      'CPE',
+      'OVAL',
+      'MSRC',
+    ]) {
       expect(nav).toHaveTextContent(name);
     }
   });
 
   it('shows the server as reachable when listSources succeeds', async () => {
-    renderWithProviders(<App />, { fetchApi: vi.fn<typeof fetch>(async () => json({ items: [] })) });
+    renderWithProviders(<App />, {
+      fetchApi: vi.fn<typeof fetch>(async () => json({ items: [] })),
+    });
     expect(await screen.findByLabelText('vulnfeed server: reachable')).toBeInTheDocument();
   });
 
@@ -37,7 +48,9 @@ describe('App routes', () => {
     renderWithProviders(<App />, {
       fetchApi: vi.fn<typeof fetch>(async () => new Response('', { status: 502 })),
     });
-    expect(await screen.findByLabelText('vulnfeed server: unreachable', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText('vulnfeed server: unreachable', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
   });
 
   it('shows the server as answering with an error for a problem document', async () => {

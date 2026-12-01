@@ -42,7 +42,11 @@ export function CveIdForm({
     if (id) navigate(to(id));
   };
   return (
-    <Box component="form" onSubmit={submit} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', mb: 1 }}>
+    <Box
+      component="form"
+      onSubmit={submit}
+      sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', mb: 1 }}
+    >
       <TextField
         label={label}
         size="small"
@@ -74,7 +78,9 @@ function CveHeader({ detail }: { detail: CveDetail }) {
             title={`${s.cvss.vector} (from ${CVE_SOURCE_NAMES[s.cvss.source]})`}
           />
         )}
-        {s.knownExploited && <Chip label="Known exploited (CISA KEV)" color="error" variant="outlined" />}
+        {s.knownExploited && (
+          <Chip label="Known exploited (CISA KEV)" color="error" variant="outlined" />
+        )}
         {s.cwes.map((c) => (
           <Chip key={c} label={c} variant="outlined" />
         ))}
@@ -101,7 +107,10 @@ export function CveLookupPage() {
   );
 
   return (
-    <Page title="CVE lookup" subtitle="What every loaded CVE feed says about one CVE, one tab per feed.">
+    <Page
+      title="CVE lookup"
+      subtitle="What every loaded CVE feed says about one CVE, one tab per feed."
+    >
       <CveIdForm key={id ?? raw ?? ''} initial={id ?? raw ?? ''} to={paths.cve} />
       <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
         <TryChip label={examples.cveId} to={paths.cve(examples.cveId)} />

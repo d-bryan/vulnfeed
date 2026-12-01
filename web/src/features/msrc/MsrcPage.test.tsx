@@ -19,7 +19,9 @@ const vulnerability = {
       kbs: [{ article: '5041585', fixedBuild: '10.0.22631.4037' }],
     },
   ],
-  revisions: [{ number: '1.0', date: '2024-08-13T07:00:00Z', description: 'Information published.' }],
+  revisions: [
+    { number: '1.0', date: '2024-08-13T07:00:00Z', description: 'Information published.' },
+  ],
 };
 
 function server(route: string, response: () => Response) {
@@ -35,18 +37,27 @@ describe('MsrcPage', () => {
       route: '/msrc?tab=vuln&cve=CVE-2024-38063',
       fetchApi,
     });
-    expect(await screen.findByText('Windows TCP/IP Remote Code Execution Vulnerability')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Windows TCP/IP Remote Code Execution Vulnerability'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Windows 11 Version 23H2 for x64-based Systems')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'KB5041585' })).toHaveAttribute('href', '/msrc?tab=kb&kb=5041585');
+    expect(screen.getByRole('link', { name: 'KB5041585' })).toHaveAttribute(
+      'href',
+      '/msrc?tab=kb&kb=5041585',
+    );
     expect(screen.getByText(/Remote code execution/)).toBeInTheDocument();
     expect(container.querySelector('script')).toBeNull();
     expect(requestedUrls(fetchApi)).toContain('/v1/msrc/vulnerabilities/CVE-2024-38063');
   });
 
   it("says when Microsoft's data has no record of a CVE", async () => {
-    const fetchApi = server('/v1/msrc/vulnerabilities/', () => problem(404, { title: 'Not Found' }));
+    const fetchApi = server('/v1/msrc/vulnerabilities/', () =>
+      problem(404, { title: 'Not Found' }),
+    );
     renderWithProviders(<App />, { route: '/msrc?tab=vuln&cve=cve-2024-3400', fetchApi });
-    expect(await screen.findByText("Microsoft's data has no record of CVE-2024-3400.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Microsoft's data has no record of CVE-2024-3400."),
+    ).toBeInTheDocument();
   });
 
   it('strips a KB prefix and marks the newest superseding KB', async () => {

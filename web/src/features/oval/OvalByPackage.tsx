@@ -29,7 +29,13 @@ export function OvalByPackage({
   const [archText, setArchText] = useState(arch ?? '');
   const withArch = ARCH_FAMILIES.includes(family);
   const { ovalApi } = useApis();
-  const params = { family, release, name: name ?? '', arch: withArch ? arch : undefined, limit: 25 };
+  const params = {
+    family,
+    release,
+    name: name ?? '',
+    arch: withArch ? arch : undefined,
+    limit: 25,
+  };
   const paged = useSdkInfiniteQuery(
     {
       api: ovalApi,
@@ -55,8 +61,17 @@ export function OvalByPackage({
   const tryPkg = family === examples.oval.family ? examples.oval.package : 'openssl';
   return (
     <>
-      <Box component="form" onSubmit={submit} sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-        <TextField label="Package name" size="small" value={pkg} onChange={(e) => setPkg(e.target.value)} />
+      <Box
+        component="form"
+        onSubmit={submit}
+        sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap' }}
+      >
+        <TextField
+          label="Package name"
+          size="small"
+          value={pkg}
+          onChange={(e) => setPkg(e.target.value)}
+        />
         {withArch && (
           <TextField
             label="Architecture (optional)"
@@ -69,12 +84,18 @@ export function OvalByPackage({
         <Button type="submit" variant="contained">
           Look up
         </Button>
-        <TryChip label={tryPkg} to={paths.oval({ family, release, tab: 'package', name: tryPkg })} />
+        <TryChip
+          label={tryPkg}
+          to={paths.oval({ family, release, tab: 'package', name: tryPkg })}
+        />
       </Box>
       {name && (
         <>
           <SdkCallCard label="OvalApi.listOvalByPackage" params={params} />
-          <PagedResults paged={paged} empty={`No ${family} ${release} definition affects a package named ${name}.`}>
+          <PagedResults
+            paged={paged}
+            empty={`No ${family} ${release} definition affects a package named ${name}.`}
+          >
             {(defs) => <DefinitionsTable defs={defs} packageName={name} />}
           </PagedResults>
         </>

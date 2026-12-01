@@ -40,7 +40,9 @@ function server(routes: Record<string, () => Response>) {
 
 describe('OvalPage', () => {
   it("lists a package's definitions with fixed versions and CVEs", async () => {
-    const fetchApi = server({ '/v1/oval/debian/12/packages/openssl': () => json(page([definition])) });
+    const fetchApi = server({
+      '/v1/oval/debian/12/packages/openssl': () => json(page([definition])),
+    });
     renderWithProviders(<App />, {
       route: '/oval?family=debian&release=12&tab=package&name=openssl',
       fetchApi,
@@ -56,7 +58,10 @@ describe('OvalPage', () => {
       '/v1/oval/debian/11/advisories': () =>
         problem(404, { title: 'Not Found', detail: 'release 11 is not configured' }),
     });
-    renderWithProviders(<App />, { route: '/oval?family=debian&release=11&tab=advisories', fetchApi });
+    renderWithProviders(<App />, {
+      route: '/oval?family=debian&release=11&tab=advisories',
+      fetchApi,
+    });
     expect(await screen.findByText('404 Not Found')).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('Release'));
     expect(within(screen.getByRole('listbox')).getByText('12')).toBeInTheDocument();
@@ -73,7 +78,9 @@ describe('OvalPage', () => {
   });
 
   it('offers Raw JSON for a CVE lookup', async () => {
-    const fetchApi = server({ '/v1/oval/debian/12/cves/': () => json({ definitions: [definition] }) });
+    const fetchApi = server({
+      '/v1/oval/debian/12/cves/': () => json({ definitions: [definition] }),
+    });
     renderWithProviders(<App />, {
       route: '/oval?family=debian&release=12&tab=cve&cve=CVE-2024-6119',
       fetchApi,
@@ -112,7 +119,10 @@ describe('OvalPage', () => {
       '/v1/oval/debian/12/advisories': () =>
         json(page([{ advisoryId: 'DSA-5764-1', cveIds: ['CVE-2024-6119'] }])),
     });
-    renderWithProviders(<App />, { route: '/oval?family=debian&release=12&tab=advisories', fetchApi });
+    renderWithProviders(<App />, {
+      route: '/oval?family=debian&release=12&tab=advisories',
+      fetchApi,
+    });
     expect(await screen.findByText('DSA-5764-1')).toBeInTheDocument();
     expect(requestedUrls(fetchApi)).toContain('/v1/oval/debian/12/advisories?limit=25');
   });

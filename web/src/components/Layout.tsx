@@ -114,7 +114,10 @@ export function Layout({ children }: { children: ReactNode }) {
       </Drawer>
       <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <Toolbar />
-        <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, md: 3 }, maxWidth: 1200, width: '100%' }}>
+        <Box
+          component="main"
+          sx={{ flexGrow: 1, p: { xs: 2, md: 3 }, maxWidth: 1200, width: '100%' }}
+        >
           {children}
         </Box>
         <VersionFooter />

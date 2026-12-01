@@ -85,10 +85,12 @@ Tests sit next to the file they test (`foo.ts` → `foo.test.ts`).
 ### Task 1: Scaffold the app and link the SDK
 
 **Files:**
+
 - Create: the Vite `react-ts` scaffold at repo root (keep `docs/`, `.gitignore`), `vite.config.ts`, `src/test/setup.ts`, `src/sdk/sdkLink.test.ts`, `.prettierrc.json`
 - Modify: `package.json` (deps, scripts), `.gitignore` (keep `node_modules/`, `dist/`, `.env`, `.remember/`; add `.claude/worktrees/`)
 
 **Interfaces:**
+
 - Produces: npm scripts `dev`, `build`, `preview`, `test` (`vitest run`), `typecheck` (`tsc -b --noEmit` or the template's equivalent), `lint`, `format`. A global `__VULNFEED_PROXY_TARGET__: string` (Vite `define`) declared in `src/vite-env.d.ts`.
 
 - [ ] **Step 1: Build the SDK.** Run `cd ../vulnfeed-sdk/sdks/typescript-fetch && npm install && ls dist/esm/problem.js dist/esm/specVersion.js`. Expected: both files listed.
@@ -102,8 +104,13 @@ import { Configuration, MetaApi } from '@d-bryan/vulnfeed-sdk-fetch';
 import { SDK_VERSION } from '@d-bryan/vulnfeed-sdk-fetch/dist/esm/specVersion.js';
 
 it('calls the API through the linked SDK with a same-origin base path', async () => {
-  const fetchApi = vi.fn(async () =>
-    new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+  const fetchApi = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ items: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  );
   const api = new MetaApi(new Configuration({ basePath: '', fetchApi }));
   await expect(api.listSources()).resolves.toEqual({ items: [] });
   expect(fetchApi.mock.calls[0][0]).toBe('/v1/sources');
@@ -121,10 +128,12 @@ it('calls the API through the linked SDK with a same-origin base path', async ()
 ### Task 2: SDK plumbing: APIs, call log, call text, errors
 
 **Files:**
+
 - Create: `src/sdk/client.ts`, `src/sdk/callLog.ts`, `src/sdk/formatCall.ts`, `src/sdk/errors.ts`, `src/sdk/versions.ts`, `src/test/fixtures.ts`
 - Test: `src/sdk/callLog.test.ts`, `src/sdk/formatCall.test.ts`, `src/sdk/errors.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `interface Apis { metaApi: MetaApi; cveApi: CveApi; cpeApi: CpeApi; ovalApi: OvalApi; msrcApi: MsrcApi }`
   - `createApis(config?: Configuration): Apis` (default `new Configuration({ basePath: '' })`)
@@ -142,20 +151,26 @@ it('calls the API through the linked SDK with a same-origin base path', async ()
 - [ ] **Step 1: Write the failing tests.**
 
 `formatCall.test.ts`:
+
 ```ts
-expect(formatCall('CveApi.getCve', { cveId: 'CVE-2024-3400' })).toBe('cveApi.getCve({ cveId: "CVE-2024-3400" })');
+expect(formatCall('CveApi.getCve', { cveId: 'CVE-2024-3400' })).toBe(
+  'cveApi.getCve({ cveId: "CVE-2024-3400" })',
+);
 expect(formatCall('MetaApi.listSources', {})).toBe('metaApi.listSources()');
-expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024-3400'] } }))
-  .toBe('cveApi.getCvesBatch({ cveBatchRequest: {"cveIds":["CVE-2024-3400"]} })');
+expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024-3400'] } })).toBe(
+  'cveApi.getCvesBatch({ cveBatchRequest: {"cveIds":["CVE-2024-3400"]} })',
+);
 ```
 
 `callLog.test.ts`: build `new CveApi(new Configuration({ basePath: '', fetchApi }))`, call `api.withMiddleware(recordCall(key, 'CveApi.getCve')).getCve({ cveId: 'CVE-2024-3400' })`, then:
+
 - `it('records method, url, status and duration')`: `latestCall(key)` matches `{ label: 'CveApi.getCve', method: 'GET', url: '/v1/cves/CVE-2024-3400', status: 200 }` and `durationMs >= 0`.
 - `it('records the status of a failed response')`: stub returns `problem(404, { title: 'Not Found' })`; the call rejects; record `status: 404`.
 - `it('records status null when the network fails')`: stub rejects with `new TypeError('Failed to fetch')`; record `status: null`.
 - `it('keeps only the latest record per key')`: two calls; `latestCall(key).id` is the second.
 
 `errors.test.ts`: each case drives a real SDK call with a stub `fetchApi` and passes the rejection to `describeError`:
+
 - problem 404 `{ title: 'Not Found', detail: 'no enabled CVE feed has CVE-2099-0001' }` → `{ kind: 'problem', status: 404, error: { title: 'Not Found', detail: … } }`
 - problem 400 with `errors: [{ location: 'body.cveIds[0]', message: 'expected pattern' }]` → `error.errors[0].message === 'expected pattern'`
 - 502 with body `<html>Bad Gateway</html>` → `{ kind: 'unreachable', status: 502 }`
@@ -174,10 +189,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 3: Query hooks
 
 **Files:**
+
 - Create: `src/query/useSdkQuery.ts`, `src/query/useSdkInfiniteQuery.ts`
 - Test: `src/query/useSdkQuery.test.tsx`, `src/query/useSdkInfiniteQuery.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `callKey`, `recordCall`, `describeError` (Task 2).
 - Produces:
   - `interface SdkCallSpec<TApi extends BaseAPI, TResult> { api: TApi; label: string; params: Record<string, unknown>; run: (api: TApi) => Promise<TResult> }`
@@ -200,10 +217,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 4: Result components and cross-links
 
 **Files:**
+
 - Create: `src/paths.ts`, `src/components/SdkCallCard.tsx`, `RawJson.tsx`, `ErrorAlert.tsx`, `EmptyState.tsx`, `LoadMore.tsx`, `TryChip.tsx`, `EntityLinks.tsx`, `QueryState.tsx`, `src/test/render.tsx`
 - Test: `src/paths.test.ts`, `src/components/SdkCallCard.test.tsx`, `src/components/ErrorAlert.test.tsx`
 
 **Interfaces:**
+
 - Consumes: Tasks 2 and 3.
 - Produces:
   - `paths`: `cve(id)` → `/cves/${id}`; `cveBatch(ids: string[])` → `/cves/batch?ids=…`; `cveBrowse(cpe?)`; `cveAdvisories(feed)`; `cpeProduct(vendor, product)` → `/cpes?tab=browse&vendor=…&product=…`; `cpeSearch(q)`; `cpeCves(uri)` → `/cpes?tab=cves&cpe=…`; `oval({ family, release, tab: 'package'|'cve'|'advisories', name?, arch?, cve? })`; `msrcVuln(cveId)` → `/msrc?tab=vuln&cve=…`; `kb(kbId)` → `/msrc?tab=kb&kb=…`. Query strings are built with `URLSearchParams`.
@@ -229,11 +248,13 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 5: App shell, routes, theme, status and version footer
 
 **Files:**
+
 - Create: `src/theme.ts`, `src/App.tsx`, `src/components/Layout.tsx`, `ServerStatus.tsx`, `VersionFooter.tsx`, `ColorModeToggle.tsx`, `src/features/sources/useSources.ts`, `src/examples.ts`, and one page component per route that renders only its `<h1>` (later tasks fill each in)
 - Modify: `src/main.tsx`
 - Test: `src/App.test.tsx`, `src/components/VersionFooter.test.tsx`
 
 **Interfaces:**
+
 - Consumes: Tasks 2 to 4.
 - Produces:
   - Routes and headings: `/` "Sources", `/cves/:cveId?` "CVE lookup", `/cves/batch` "CVE batch", `/cves/browse` "Browse CVE IDs", `/cves/advisories/:feed?` "CVE advisories", `/cpes` "CPE", `/oval` "OVAL", `/msrc` "MSRC".
@@ -256,9 +277,11 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 6: Compose stack (client + server) and data load
 
 **Files:**
+
 - Create: `Dockerfile`, `.dockerignore`, `nginx.conf`, `compose.yaml`, `compose.vulnfeed.yaml`, `.env.example`
 
 **Interfaces:**
+
 - Consumes: `npm run build` output (`dist/`); `../vulnfeed/deploy/compose.yaml` and its `.env`.
 - Produces: `docker compose up --build -d` (or `podman compose`) → app at `http://127.0.0.1:3000`, server at `http://127.0.0.1:18080`; `docker compose run --rm ingest …` loads data into `vulnfeed-client_pgdata`.
 
@@ -290,6 +313,7 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
   - `docker compose run --rm ingest cpe --feed nvd`
 
   Record the wall time and download size of the Debian 12 and CPE loads for the README. Expected: each exits 0; `curl -s 127.0.0.1:18080/v1/sources` then shows `ok` for each loaded item.
+
 - [ ] **Step 9: Commit** `feat: compose stack building client and vulnfeed server`.
 
 ---
@@ -297,10 +321,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 7: Sources page and CVE lookup
 
 **Files:**
+
 - Create: `src/features/cve/cveId.ts`, `summarizeCve.ts`, `CveSourceTabs.tsx`; fill in `src/features/sources/SourcesPage.tsx`, `src/features/cve/CveLookupPage.tsx`
 - Test: `cveId.test.ts`, `summarizeCve.test.ts`, `SourcesPage.test.tsx`, `CveLookupPage.test.tsx`
 
 **Interfaces:**
+
 - Consumes: Tasks 2 to 5.
 - Produces:
   - `normalizeCveId(input: string): string | null`: trim, upper-case, then match `^CVE-\d{4}-\d{4,}$`. Reused by Tasks 8, 10, 11.
@@ -340,10 +366,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 8: CVE batch, browse and advisories
 
 **Files:**
+
 - Create: `src/features/cve/batch.ts`; fill in `CveBatchPage.tsx`, `CveBrowsePage.tsx`, `CveAdvisoriesPage.tsx`
 - Test: `batch.test.ts`, `CveBatchPage.test.tsx`, `CveBrowsePage.test.tsx`, `CveAdvisoriesPage.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `normalizeCveId`, `summarizeCve` (Task 7); hooks and components.
 - Produces:
   - `parseCveIdList(text: string): { ids: string[]; invalid: string[]; tooMany: boolean }`: split on whitespace and commas, normalize, de-duplicate keeping first order, collect invalid tokens as typed; `tooMany` when `ids.length > 50`.
@@ -366,10 +394,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 9: CPE screen
 
 **Files:**
+
 - Fill in: `src/features/cpe/CpePage.tsx`; create `CpeBrowse.tsx`, `CpeSearch.tsx`, `CpeCves.tsx`
 - Test: `src/features/cpe/CpePage.test.tsx`
 
 **Interfaces:**
+
 - Consumes: hooks, components, `paths`, `summarizeCve`.
 - Produces: tabs driven by `?tab=browse|search|cves`.
   - **Browse:** `CpeApi.listCpeVendorProducts({ limit: 50, cursor })` as a vendor/product table with `LoadMore`. Selecting a row navigates to `paths.cpeProduct`. With `vendor` and `product` set, `CpeApi.listCpes({ vendor, product, limit: 50, cursor })` lists each `formattedString`, with a "deprecated" chip and a `CpeLink` on `uri`.
@@ -390,10 +420,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 10: OVAL screen
 
 **Files:**
+
 - Create: `src/features/oval/ovalReleases.ts`, `OvalByPackage.tsx`, `OvalByCve.tsx`, `OvalAdvisories.tsx`; fill in `OvalPage.tsx`
 - Test: `ovalReleases.test.ts`, `OvalPage.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `useSources` (Task 5), `normalizeCveId` (Task 7), hooks, components.
 - Produces:
   - `ovalReleases(list: SourceList | null): { family: string; release: string }[]`: items with `source === 'oval'`, `enabled`, and both `feed` (the family) and `release`, sorted by family then release; `null` gives `[]`.
@@ -420,10 +452,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 11: MSRC screen
 
 **Files:**
+
 - Create: `src/features/msrc/kb.ts`, `htmlToText.ts`, `MsrcVulnerabilityView.tsx`, `KbSupersedenceView.tsx`; fill in `MsrcPage.tsx`
 - Test: `kb.test.ts`, `htmlToText.test.ts`, `MsrcPage.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `normalizeCveId`, hooks, components, `paths.kb`.
 - Produces:
   - `normalizeKbId(input: string): string | null`: trim, strip a leading `KB`/`kb` and spaces; digits only, else `null`.
@@ -450,10 +484,12 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
 ### Task 12: Verify examples against real data, README, screenshot
 
 **Files:**
+
 - Modify: `src/examples.ts`, `src/features/sources/SourcesPage.tsx` (tour chip)
 - Create: `README.md`, `docs/screenshot.png`
 
 **Interfaces:**
+
 - Consumes: the running compose stack with the Task 6 data load finished.
 
 - [ ] **Step 1: Confirm the data.** `curl -s 127.0.0.1:18080/v1/sources | jq -r '.items[] | select(.enabled) | "\(.source) \(.feed // "") \(.release // "") \(.status)"'`. Expected: `ok` for cve paloalto, cve mitre, oval debian 12, oval alpine 3.24, msrc, cpe nvd.
@@ -466,6 +502,7 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
   - `/v1/cpes/paloaltonetworks/pan-os?limit=1` → 200
 
   Replace any value in `src/examples.ts` that fails with one taken from a list endpoint's first page.
+
 - [ ] **Step 3: Pick the tour CVE.** It needs a 200 from `getCve`, a non-empty `listOvalByCve` for debian 12, and a 200 from `getMsrcVulnerability`. Try `CVE-2023-38545` (curl) first. Otherwise loop over the CVE IDs from the first pages of `/v1/oval/debian/12/advisories` and stop at the first that also returns 200 from `/v1/msrc/vulnerabilities/{id}`. Set `examples.tourCveId`. Add a "Start the tour" `TryChip` to the Sources page linking `paths.cve(examples.tourCveId)`.
 - [ ] **Step 4: Manual walkthrough** at `http://127.0.0.1:3000`, ticking off each SDK operation in the call card:
   - `listSources`
@@ -475,6 +512,7 @@ expect(formatCall('CveApi.getCvesBatch', { cveBatchRequest: { cveIds: ['CVE-2024
   - MSRC: `getMsrcVulnerability`, `getKbSupersedence`
 
   Then do the tour from the tour CVE, and `docker compose stop vulnfeed` to see the "could not be reached" alert and the red status dot; then `docker compose start vulnfeed`. Expected: all 14 operations seen, no console errors.
+
 - [ ] **Step 5: Screenshot** the CVE lookup page for the tour CVE (Playwright MCP, 1440×900) to `docs/screenshot.png`.
 - [ ] **Step 6: Write `README.md`.**
   - What it is: a vulnfeed-sdk showcase, with the screenshot

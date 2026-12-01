@@ -13,7 +13,9 @@ function describe(r: AnyRecord): { heading?: string; text?: string; dates: [stri
   const descs = r.descriptions;
   let text: string | undefined;
   if (Array.isArray(descs)) {
-    const d = descs.find((x) => typeof x === 'string' || !x?.lang || String(x.lang).startsWith('en'));
+    const d = descs.find(
+      (x) => typeof x === 'string' || !x?.lang || String(x.lang).startsWith('en'),
+    );
     text = typeof d === 'string' ? d : d?.value;
   } else if (typeof descs === 'string') {
     text = descs;
@@ -46,7 +48,11 @@ function RecordView({ record }: { record: AnyRecord }) {
   const refs = record.references ?? [];
   return (
     <Paper variant="outlined" sx={{ p: 2, mb: 1.5 }}>
-      {heading && <Typography variant="h3" sx={{ mb: 0.5 }}>{heading}</Typography>}
+      {heading && (
+        <Typography variant="h3" sx={{ mb: 0.5 }}>
+          {heading}
+        </Typography>
+      )}
       {dates.length > 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           {dates.map(([label, d]) => `${label} ${formatDate(d)}`).join(' · ')}
@@ -57,7 +63,12 @@ function RecordView({ record }: { record: AnyRecord }) {
         <Box component="ul" sx={{ pl: 2.5, my: 0.5 }}>
           {refs.slice(0, 8).map((ref, i) => (
             <li key={i}>
-              <Link href={ref.link} target="_blank" rel="noreferrer" sx={{ overflowWrap: 'anywhere' }}>
+              <Link
+                href={ref.link}
+                target="_blank"
+                rel="noreferrer"
+                sx={{ overflowWrap: 'anywhere' }}
+              >
                 {ref.name || ref.link}
               </Link>
             </li>

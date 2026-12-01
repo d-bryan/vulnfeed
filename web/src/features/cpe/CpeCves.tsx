@@ -32,7 +32,11 @@ export function CpeCves({ cpe }: { cpe?: string }) {
   };
   return (
     <>
-      <Box component="form" onSubmit={submit} sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+      <Box
+        component="form"
+        onSubmit={submit}
+        sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap' }}
+      >
         <TextField
           label="CPE 2.2 URI"
           size="small"
@@ -47,8 +51,8 @@ export function CpeCves({ cpe }: { cpe?: string }) {
         <TryChip label={examples.cpeUri} to={paths.cpeCves(examples.cpeUri)} />
       </Box>
       <Alert severity="info" sx={{ mb: 2 }}>
-        Matches come from the CVE feeds' own CPE rows (part, vendor, product and, when the URI
-        gives one, version), not from the CPE dictionary.
+        Matches come from the CVE feeds' own CPE rows (part, vendor, product and, when the URI gives
+        one, version), not from the CPE dictionary.
       </Alert>
       {cpe && (
         <>

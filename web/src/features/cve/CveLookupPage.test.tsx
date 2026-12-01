@@ -51,7 +51,13 @@ describe('CveLookupPage', () => {
         ? json(cveDetail('CVE-2023-38545', { nvd: [{ ...nvdRecord, cveId: 'CVE-2023-38545' }] }))
         : json({
             items: [
-              { source: 'oval', feed: 'alpine', release: '3.23', status: 'never-loaded', enabled: true },
+              {
+                source: 'oval',
+                feed: 'alpine',
+                release: '3.23',
+                status: 'never-loaded',
+                enabled: true,
+              },
               { source: 'oval', feed: 'alpine', release: '3.24', status: 'ok', enabled: true },
               { source: 'oval', feed: 'debian', release: '12', status: 'ok', enabled: true },
             ],

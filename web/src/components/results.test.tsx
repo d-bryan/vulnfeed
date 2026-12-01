@@ -25,9 +25,13 @@ function paged(over: Partial<SdkPaged<unknown>>): SdkPaged<unknown> {
 }
 
 function query<T>(over: Partial<UseQueryResult<T | null>>) {
-  return { isPending: false, isError: false, data: undefined, error: null, ...over } as UseQueryResult<
-    T | null
-  >;
+  return {
+    isPending: false,
+    isError: false,
+    data: undefined,
+    error: null,
+    ...over,
+  } as UseQueryResult<T | null>;
 }
 
 describe('RawJson', () => {

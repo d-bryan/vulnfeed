@@ -19,7 +19,13 @@ import { monoFont } from '../../theme';
  * With `packageName`, only that package's rows are shown (version comparison
  * is left to the client, as the API says).
  */
-export function DefinitionsTable({ defs, packageName }: { defs: OvalDefinition[]; packageName?: string }) {
+export function DefinitionsTable({
+  defs,
+  packageName,
+}: {
+  defs: OvalDefinition[];
+  packageName?: string;
+}) {
   return (
     <TableContainer component={Paper} variant="outlined">
       <Table size="small">
@@ -33,12 +39,18 @@ export function DefinitionsTable({ defs, packageName }: { defs: OvalDefinition[]
         </TableHead>
         <TableBody>
           {defs.map((d) => {
-            const pkgs = (d.affectedPackages ?? []).filter((p) => !packageName || p.name === packageName);
+            const pkgs = (d.affectedPackages ?? []).filter(
+              (p) => !packageName || p.name === packageName,
+            );
             return (
               <TableRow key={d.definitionId} sx={{ verticalAlign: 'top' }}>
                 <TableCell>
                   <Typography variant="body2">{d.title ?? d.definitionId}</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontFamily: monoFont }}>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ fontFamily: monoFont }}
+                  >
                     {d.definitionId}
                   </Typography>
                 </TableCell>

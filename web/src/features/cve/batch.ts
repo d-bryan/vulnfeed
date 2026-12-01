@@ -7,7 +7,11 @@ export const MAX_BATCH = 50;
  * Reads a pasted list of CVE IDs (whitespace or comma separated): normalized,
  * de-duplicated in first-seen order, with the tokens that aren't CVE IDs.
  */
-export function parseCveIdList(text: string): { ids: string[]; invalid: string[]; tooMany: boolean } {
+export function parseCveIdList(text: string): {
+  ids: string[];
+  invalid: string[];
+  tooMany: boolean;
+} {
   const ids: string[] = [];
   const invalid: string[] = [];
   for (const token of text.split(/[\s,]+/).filter(Boolean)) {

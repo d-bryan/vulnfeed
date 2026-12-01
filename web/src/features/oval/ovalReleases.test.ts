@@ -36,7 +36,15 @@ describe('ovalReleases', () => {
       preferredOvalRelease(
         ovalReleases(
           SourceListFromJSON({
-            items: [{ source: 'oval', feed: 'alpine', release: '3.23', status: 'never-loaded', enabled: true }],
+            items: [
+              {
+                source: 'oval',
+                feed: 'alpine',
+                release: '3.23',
+                status: 'never-loaded',
+                enabled: true,
+              },
+            ],
           }),
         ),
       )?.release,

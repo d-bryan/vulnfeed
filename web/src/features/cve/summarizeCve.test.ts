@@ -60,7 +60,8 @@ const mitre = {
   ],
 };
 
-const detail = (over: Record<string, unknown>) => CveDetailFromJSON(cveDetail('CVE-2024-3400', over));
+const detail = (over: Record<string, unknown>) =>
+  CveDetailFromJSON(cveDetail('CVE-2024-3400', over));
 
 describe('summarizeCve', () => {
   it('prefers NVD: English description, CVSS, CWEs and published date', () => {

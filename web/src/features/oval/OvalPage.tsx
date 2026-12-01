@@ -24,7 +24,8 @@ export function OvalPage() {
   const release = search.get('release') || undefined;
   const rawTab = search.get('tab') as OvalTab | null;
   const tab: OvalTab = rawTab && TABS.includes(rawTab) ? rawTab : 'package';
-  const subtitle = 'Distribution advisories from OVAL feeds, by package, by CVE or by advisory, for one release.';
+  const subtitle =
+    'Distribution advisories from OVAL feeds, by package, by CVE or by advisory, for one release.';
 
   if (!family || !release) {
     if (sources.isError) {
@@ -52,7 +53,10 @@ export function OvalPage() {
       );
     }
     return (
-      <Navigate replace to={paths.oval({ family: preferred.family, release: preferred.release, tab })} />
+      <Navigate
+        replace
+        to={paths.oval({ family: preferred.family, release: preferred.release, tab })}
+      />
     );
   }
 

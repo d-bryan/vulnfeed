@@ -65,7 +65,9 @@ describe('forms follow the URL', () => {
 describe('Raw JSON on paged results', () => {
   it('offers the pages the SDK returned', async () => {
     const fetchApi = vi.fn<typeof fetch>(async (url) =>
-      String(url).startsWith('/v1/cves/ids') ? json(page(['CVE-2024-0001'], 'c1')) : json({ items: [] }),
+      String(url).startsWith('/v1/cves/ids')
+        ? json(page(['CVE-2024-0001'], 'c1'))
+        : json({ items: [] }),
     );
     renderWithProviders(<App />, { route: '/cves/browse', fetchApi });
     await screen.findByRole('link', { name: 'CVE-2024-0001' });

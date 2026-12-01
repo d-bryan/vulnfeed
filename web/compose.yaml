@@ -28,7 +28,7 @@ services:
     hostname: vulnfeed-client-web
     # nginx serves the app and proxies /v1 to the vulnfeed service.
     ports:
-      - "127.0.0.1:${VULNFEED_CLIENT_PORT:-3000}:8080"
+      - '127.0.0.1:${VULNFEED_CLIENT_PORT:-3000}:8080'
     depends_on:
       - vulnfeed
     restart: unless-stopped

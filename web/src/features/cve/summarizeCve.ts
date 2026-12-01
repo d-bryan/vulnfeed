@@ -36,7 +36,7 @@ export interface CveSummary {
 const english = (ds: CveDescription[] | null | undefined) =>
   (ds ?? []).find((d) => !d.lang || d.lang.toLowerCase().startsWith('en'))?.value;
 
-const first = <T,>(xs: T[] | null | undefined): T | undefined => xs?.[0] ?? undefined;
+const first = <T>(xs: T[] | null | undefined): T | undefined => xs?.[0] ?? undefined;
 
 /**
  * One header's worth of a CVE, from whichever feeds have it: NVD first, then
