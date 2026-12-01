@@ -18,7 +18,9 @@ server:
   serviceName: vulnfeed
   port: 8080
   # A full URL instead (scheme, host, port; no path), e.g. an API in
-  # another namespace.
+  # another namespace. Use a fully qualified host name
+  # (api.other.svc.cluster.local) or an IP: nginx's resolver ignores search
+  # domains, so a short name won't resolve.
   url: ""
 
 # Extra Host names nginx answers to, after localhost, 127.0.0.1 and [::1].

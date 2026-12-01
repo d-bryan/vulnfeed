@@ -28,14 +28,15 @@
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "url": {
           "type": "string",
-          "pattern": "^(https?://[^/\\s]+)?$",
-          "description": "scheme://host[:port], with no path; empty computes it from serviceName and port."
+          "pattern": "^(https?://([A-Za-z0-9.-]+|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{1,5})?)?$",
+          "description": "scheme://host[:port], with no path: a fully qualified name or an IP. Empty computes it from serviceName and port. It is substituted into nginx's config, so nothing else is allowed."
         }
       }
     },
     "serverNames": {
       "type": "array",
-      "items": { "type": "string", "pattern": "^[^\\s;]+$" }
+      "description": "Host names, *.wildcards or [IPv6] literals. They are substituted into nginx's server_name, so nothing else is allowed (no regex names).",
+      "items": { "type": "string", "pattern": "^([A-Za-z0-9*.-]+|\\[[0-9A-Fa-f:.]+\\])$" }
     },
     "resources": {
       "type": "object",

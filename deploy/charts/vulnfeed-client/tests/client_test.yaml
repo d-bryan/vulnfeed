@@ -55,6 +55,60 @@ tests:
             name: NGINX_VULNFEED_UPSTREAM
             value: http://api:9000
 
+  - it: refuses a server.url that would break the nginx config
+    template: deployment.yaml
+    set:
+      server.url: "http://a:1;x"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/server/url"
+
+  - it: refuses a server.url with a path
+    template: deployment.yaml
+    set:
+      server.url: http://api.other.svc.cluster.local:9000/v1
+    asserts:
+      - failedTemplate:
+          errorPattern: "/server/url"
+
+  - it: takes an IPv6 literal as server.url
+    template: deployment.yaml
+    set:
+      server.url: "http://[fd00::1]:8080"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NGINX_VULNFEED_UPSTREAM
+            value: "http://[fd00::1]:8080"
+
+  - it: refuses server names with nginx syntax in them
+    template: deployment.yaml
+    set:
+      serverNames: ["{d{e}"]
+    asserts:
+      - failedTemplate:
+          errorPattern: "/serverNames/0"
+
+  - it: refuses a server name with a space
+    template: deployment.yaml
+    set:
+      serverNames: ["a b"]
+    asserts:
+      - failedTemplate:
+          errorPattern: "/serverNames/0"
+
+  - it: takes wildcard and IPv6 server names
+    template: deployment.yaml
+    set:
+      serverNames: ["*.lan", "[fd00::2]"]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NGINX_SERVER_NAMES
+            value: localhost 127.0.0.1 [::1] *.lan [fd00::2]
+
   - it: answers the loopback names by default
     template: deployment.yaml
     asserts:
