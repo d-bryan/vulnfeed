@@ -1,0 +1,53 @@
+# vulnfeed-charts
+
+Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
+kind cluster on Podman to run them in.
+
+> Work in progress. The charts, Tiltfile and CI land in later phases; see
+> `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md`.
+
+## Prerequisites
+
+- A running Podman machine. On this setup `docker` is Podman, and the
+  machine's default connection is rootful.
+- [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml`.
+
+```sh
+mise install    # or: make tools
+make help       # list the targets
+```
+
+## Local cluster
+
+```sh
+make cluster          # create the kind cluster "vulnfeed" (no-op if it exists)
+make cluster-delete   # delete it
+```
+
+- The cluster has one node, pinned by digest in `kind/cluster.yaml`
+  (Kubernetes v1.37.0, kind v0.33.0's default image).
+- Every kind call uses `KIND_EXPERIMENTAL_PROVIDER=podman`; the Makefile
+  exports it.
+- kind switches your current kube context to `kind-vulnfeed` when it creates
+  the cluster. Commands in this repo name the context explicitly
+  (`--context kind-vulnfeed`) rather than relying on that.
+- There are no `extraPortMappings`: nothing in the cluster is published on a
+  host interface.
+
+## How images reach kind on Podman
+
+Tilt's built-in kind support works on Podman without a local registry. Tilt
+builds through Podman's Docker-compatible API, then loads each image into the
+node with `kind load` (it logs `Loading image to KIND`). No ctlptl and no
+registry container are needed.
+
+It needs three variables in Tilt's environment:
+
+| Variable | Value | Why |
+|---|---|---|
+| `DOCKER_HOST` | `unix://<socket>` from `podman machine inspect <machine> --format '{{.ConnectionInfo.PodmanSocket.Path}}'` | Tilt talks to the Docker API, not the `docker` CLI, so it needs the machine's API socket. |
+| `DOCKER_BUILDKIT` | `0` | Podman's API has no BuildKit session endpoint. With BuildKit on, builds fail with `failed to dial gRPC: unable to upgrade to h2c, received 404`. |
+| `KIND_EXPERIMENTAL_PROVIDER` | `podman` | `kind load` must find the node container in Podman. |
+
+Tilt also logs `[Docker Prune] … Not Found` on Podman. It's harmless: Podman
+doesn't implement the build-cache prune endpoint.
