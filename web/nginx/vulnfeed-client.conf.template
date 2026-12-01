@@ -3,14 +3,23 @@
 #
 # A template: at container start the image's entrypoint fills in
 # NGINX_LOCAL_RESOLVERS (the container's DNS servers, from /etc/resolv.conf)
-# and writes the result to /tmp/vulnfeed-client.conf, which default.conf
-# includes. Only ${NGINX_*} variables are substituted; nginx's own $variables
-# are left alone.
+# and the two settings below, and writes the result to
+# /tmp/vulnfeed-client.conf, which default.conf includes. Only ${NGINX_*}
+# variables are substituted; nginx's own $variables are left alone.
+#
+#   NGINX_VULNFEED_UPSTREAM  the vulnfeed API /v1 is proxied to: a URL with
+#                            no path. Default (Dockerfile) http://vulnfeed:8080,
+#                            the compose service. Use a fully qualified name
+#                            elsewhere: the resolver ignores search domains.
+#   NGINX_SERVER_NAMES       the Host names this proxy answers to, as an nginx
+#                            server_name list. Default (Dockerfile)
+#                            "localhost 127.0.0.1 [::1]".
 #
 # vulnfeed answers 421 to a Host that isn't localhost, an IP or an allowed
 # name, so a web page can't reach it through a DNS name it controls (DNS
-# rebinding). This proxy keeps that guarantee: it answers only for the
-# loopback names it is published on and refuses every other Host the same way.
+# rebinding). This proxy keeps that guarantee: it answers only for the names
+# in NGINX_SERVER_NAMES (by default the loopback names it is published on)
+# and refuses every other Host the same way.
 
 # Look the server up per request (cached 10s) rather than once at start, so a
 # restarted vulnfeed container with a new address is found again.
@@ -24,16 +33,17 @@ server {
 
 server {
     listen 8080;
-    server_name localhost 127.0.0.1 [::1];
+    server_name ${NGINX_SERVER_NAMES};
     root /usr/share/nginx/html;
 
     location /v1/ {
         # A variable makes nginx resolve the name through the resolver above;
         # with no URI part, the request URI is passed on unchanged.
-        set $vulnfeed http://vulnfeed:8080;
+        set $vulnfeed ${NGINX_VULNFEED_UPSTREAM};
         proxy_pass $vulnfeed;
-        # Only reached for a loopback Host (above). vulnfeed rejects the
-        # compose service name "vulnfeed", so it gets localhost.
+        # Only reached for an allowed Host (above). vulnfeed rejects names it
+        # doesn't list, such as the compose service name "vulnfeed", so it
+        # gets localhost.
         proxy_set_header Host localhost;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_connect_timeout 5s;

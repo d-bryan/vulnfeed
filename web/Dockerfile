@@ -20,10 +20,14 @@ RUN pnpm exec vite build
 # nginxinc/nginx-unprivileged:stable-alpine (nginx 1.30.6); runs as UID 101 on 8080
 FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:4d831b13e3a78d153ba888f43a784a519944cb8f65a0fad07219a42e5db59456 AS web
 # Render the template into /tmp at start, with the container's DNS servers as
-# the resolver, substituting only NGINX_* variables.
+# the resolver, substituting only NGINX_* variables. NGINX_VULNFEED_UPSTREAM
+# and NGINX_SERVER_NAMES default to what compose needs; a Kubernetes chart
+# overrides them (see nginx/vulnfeed-client.conf.template).
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     NGINX_ENVSUBST_OUTPUT_DIR=/tmp \
-    NGINX_ENVSUBST_FILTER=^NGINX_
+    NGINX_ENVSUBST_FILTER=^NGINX_ \
+    NGINX_VULNFEED_UPSTREAM=http://vulnfeed:8080 \
+    NGINX_SERVER_NAMES="localhost 127.0.0.1 [::1]"
 COPY nginx/vulnfeed-client.conf.template /etc/nginx/templates/vulnfeed-client.conf.template
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
