@@ -8,13 +8,9 @@
 #     The first-load Job's check-loaded step. With data, it creates <marker>,
 #     and ingest-run.sh then skips every load. Without data, it does nothing.
 #     Exit 0 either way; 2 when the database can't be queried.
-#   data-state.sh wait
-#     serve's wait-for-data step. Loops until there is data, then exits 0.
-#     Query errors are logged and retried.
 #
 # The connection comes from libpq's environment: PGHOST, PGPORT, PGDATABASE,
-# PGUSER, PGPASSWORD and PGSSLMODE. PSQL_BIN overrides psql, and
-# WAIT_INTERVAL (seconds, default 5) the pause between tries, for tests.
+# PGUSER, PGPASSWORD and PGSSLMODE. PSQL_BIN overrides psql for tests.
 #
 # POSIX sh: it runs under dash.
 set -u
@@ -51,30 +47,8 @@ check)
 		;;
 	esac
 	;;
-wait)
-	interval=${WAIT_INTERVAL:-5}
-	last=0
-	while :; do
-		rc=0
-		has_data || rc=$?
-		if [ "$rc" -eq 0 ]; then
-			echo "data found in $where"
-			exit 0
-		fi
-		now=$(date +%s)
-		if [ $((now - last)) -ge 60 ]; then
-			if [ "$rc" -eq 2 ]; then
-				echo "waiting for data in $where (the query failed; retrying)"
-			else
-				echo "waiting for data in $where (the first load hasn't finished an item yet)"
-			fi
-			last=$now
-		fi
-		sleep "$interval"
-	done
-	;;
 *)
-	echo "usage: data-state.sh check <marker> | wait" >&2
+	echo "usage: data-state.sh check <marker>" >&2
 	exit 2
 	;;
 esac
