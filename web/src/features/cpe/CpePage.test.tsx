@@ -30,14 +30,16 @@ describe('CpePage', () => {
     expect(requestedUrls(fetchApi)).toContain('/v1/cpes/paloaltonetworks/pan-os?limit=50');
   });
 
-  it('pages vendor/product pairs and opens one', async () => {
+  it('pages vendor/product pairs and opens one, keeping the escaped name for the call', async () => {
     const fetchApi = server({
-      '/v1/cpes/vendor-products': page([{ vendor: 'paloaltonetworks', product: 'pan-os' }]),
-      '/v1/cpes/paloaltonetworks/pan-os': page([panos]),
+      '/v1/cpes/vendor-products': page([{ vendor: 'paloaltonetworks', product: 'pan\\-os' }]),
+      '/v1/cpes/paloaltonetworks/pan%5C-os': page([panos]),
     });
     renderWithProviders(<App />, { route: '/cpes', fetchApi });
     await userEvent.click(await screen.findByRole('link', { name: 'paloaltonetworks / pan-os' }));
     expect(await screen.findByRole('link', { name: panos.formattedString })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'paloaltonetworks / pan-os' })).toBeInTheDocument();
+    expect(requestedUrls(fetchApi)).toContain('/v1/cpes/paloaltonetworks/pan%5C-os?limit=50');
   });
 
   it('searches CPE titles and shows the scores', async () => {

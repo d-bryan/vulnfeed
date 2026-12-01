@@ -6,9 +6,10 @@ export const examples = {
   cveId: 'CVE-2024-3400',
   batch: ['CVE-2024-3400', 'CVE-2024-38063', 'CVE-2099-0001'],
   advisoryFeed: 'paloalto',
-  cpeSearch: 'pan-os',
+  cpeSearch: 'Palo Alto Networks PAN-OS',
+  /** As the dictionary stores it: WFN form, punctuation backslash-escaped. */
   cpeVendor: 'paloaltonetworks',
-  cpeProduct: 'pan-os',
+  cpeProduct: 'pan\\-os',
   /** Palo Alto's records name PAN-OS as an operating system (part o). */
   cpeUri: 'cpe:/o:paloaltonetworks:pan-os',
   oval: { family: 'debian', release: '12', package: 'openssl' },

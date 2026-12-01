@@ -8,6 +8,7 @@ import { examples } from '../../examples';
 import { paths } from '../../paths';
 import { useSdkInfiniteQuery } from '../../query/useSdkInfiniteQuery';
 import { useApis } from '../../sdk/client';
+import { unescapeWfn } from './wfn';
 
 function VendorProducts() {
   const { cpeApi } = useApis();
@@ -22,7 +23,7 @@ function VendorProducts() {
     <>
       <Stack direction="row" sx={{ mb: 2 }}>
         <TryChip
-          label={`${examples.cpeVendor} / ${examples.cpeProduct}`}
+          label={`${unescapeWfn(examples.cpeVendor)} / ${unescapeWfn(examples.cpeProduct)}`}
           to={paths.cpeProduct(examples.cpeVendor, examples.cpeProduct)}
         />
       </Stack>
@@ -45,7 +46,7 @@ function VendorProducts() {
                 to={paths.cpeProduct(p.vendor, p.product)}
                 sx={{ overflowWrap: 'anywhere' }}
               >
-                {p.vendor} / {p.product}
+                {unescapeWfn(p.vendor)} / {unescapeWfn(p.product)}
               </Link>
             ))}
           </Paper>
@@ -72,10 +73,13 @@ function ProductCpes({ vendor, product }: { vendor: string; product: string }) {
         </Link>
       </Typography>
       <Typography variant="h2" sx={{ mb: 1 }}>
-        {vendor} / {product}
+        {unescapeWfn(vendor)} / {unescapeWfn(product)}
       </Typography>
       <SdkCallCard label="CpeApi.listCpes" params={params} />
-      <PagedResults paged={paged} empty={`No CPEs for ${vendor} / ${product}.`}>
+      <PagedResults
+        paged={paged}
+        empty={`No CPEs for ${unescapeWfn(vendor)} / ${unescapeWfn(product)}.`}
+      >
         {(cpes) => (
           <Paper variant="outlined" sx={{ p: 2 }}>
             <Stack spacing={0.75}>
