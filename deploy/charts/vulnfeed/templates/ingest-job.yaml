@@ -6,13 +6,15 @@ metadata:
   # own (<fullname>-ingest-r<revision>; just <fullname>-ingest on install, and
   # always under Tilt, which renders revision 1 and replaces a changed Job
   # itself). Every new Job's check-loaded step skips a database that already
-  # has data, so an upgrade never loads twice.
+  # has data, or that another load is still filling, so an upgrade never loads
+  # twice.
   name: {{ include "vulnfeed.ingestJobName" . }}
   labels:
     {{- include "vulnfeed.labels" (dict "ctx" . "component" "ingest") | nindent 4 }}
   annotations:
     # Helm leaves an earlier revision's Job alone on upgrade instead of
     # deleting it, so a first load still running finishes; its TTL removes it.
+    # It also outlives `helm uninstall` (see the README's Uninstall note).
     helm.sh/resource-policy: keep
 spec:
   backoffLimit: {{ .Values.ingest.backoffLimit }}

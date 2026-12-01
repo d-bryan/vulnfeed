@@ -91,8 +91,9 @@ itself, in the background:
 
 - **First load:** a Job that waits for PostgreSQL, then loads every source
   (`ingest all`, the chart's default `ingest.jobs`). It skips everything when
-  the database already has data, so re-creating it never loads twice. A full
-  load takes about 35 minutes and needs 5–8 GiB of memory.
+  the database already has data, or while another load holds vulnfeed's
+  ingest lock, so re-creating it never loads twice. A full load takes about
+  35 minutes and needs 5–8 GiB of memory.
 - **serve and the client don't wait for it.** They come up as soon as
   PostgreSQL answers, and fill in as sources finish; `/v1/sources` shows what
   has loaded. So `helm install --wait` returns in minutes. Add
@@ -104,9 +105,18 @@ itself, in the background:
   report.
 - **Upgrades:** each `helm upgrade` creates its own first-load Job
   (`vulnfeed-ingest-r<revision>`), so a changed Job never fails as immutable.
-  It skips the load in seconds when the database has data. Earlier Jobs are
-  kept until their TTL removes them, so a first load that's still running
-  finishes.
+  It skips the load in seconds when the database has data, or when an
+  earlier Job is still loading. Earlier Jobs are kept until their TTL removes
+  them, so a first load that's still running finishes.
+- **Uninstall:** those kept Jobs also outlive `helm uninstall` (until their
+  24-hour TTL). Delete them before installing again under the same release
+  name. Otherwise the new install adopts the old `vulnfeed-ingest` Job and
+  runs no first load, or fails as immutable if the Job changed:
+
+  ```sh
+  kubectl --context kind-vulnfeed delete job -l app.kubernetes.io/instance=vulnfeed,app.kubernetes.io/component=ingest
+  ```
+
 - **Placement:** `ingest.nodeSelector`, `ingest.tolerations` and
   `ingest.affinity` place every load pod, the refresh's included. By default
   they prefer a node without serve; it's a soft preference, so a one-node

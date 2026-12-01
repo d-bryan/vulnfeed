@@ -112,7 +112,8 @@ Pod spec shared by the first-load Job and the refresh CronJob. Takes
 (dict "ctx" $ "skipIfLoaded" bool).
 
   wait-for-postgresql  until PostgreSQL accepts TCP connections
-  check-loaded         first load only: marks a database that has data
+  check-loaded         first load only: marks a database that has data, or
+                       that another load is filling
   <ingest.jobs>        one load each, strictly in order, via ingest-run.sh
 */}}
 {{- define "vulnfeed.ingestPod" -}}

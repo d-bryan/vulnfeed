@@ -29,8 +29,9 @@ serve:
 
 ingest:
   # Loading data. With enabled, the chart renders:
-  #   - the first load, a Job (<fullname>-ingest). It waits for PostgreSQL,
-  #     skips everything when the database already has data, and otherwise
+  #   - the first load, a Job (<fullname>-ingest, see below for upgrades). It
+  #     waits for PostgreSQL, skips everything when the database already has
+  #     data or another load holds vulnfeed's ingest lock, and otherwise
   #     runs one init container per entry in jobs, strictly one after another,
   #     so two loads of the same source never overlap (vulnfeed refuses that);
   #   - the refresh, a CronJob (<fullname>-ingest-refresh, see refresh below)
@@ -41,7 +42,10 @@ ingest:
   #
   # Jobs are immutable, so each `helm upgrade` creates its own first-load Job
   # (<fullname>-ingest-r<revision>); it skips the load in seconds once the
-  # database has data. Earlier ones are kept until their TTL removes them.
+  # database has data, or while an earlier one is still loading. Earlier ones
+  # are kept (helm.sh/resource-policy: keep) until their TTL removes them,
+  # even past `helm uninstall`: delete them before installing the same
+  # release name again, or the install adopts the old Job and doesn't load.
   enabled: false
   # Pinned by its multi-platform index digest (0.1.0). Tilt replaces it with
   # a local build.
