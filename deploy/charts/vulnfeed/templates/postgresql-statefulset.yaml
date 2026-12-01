@@ -56,9 +56,12 @@ spec:
                 secretKeyRef:
                   name: {{ include "vulnfeed.secretName" . }}
                   key: serve-password
+          # Over TCP: during first-run initdb the entrypoint's temporary
+          # server listens on the Unix socket only, so this stays not-ready
+          # until the roles exist and the real server is up.
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "postgres", "-d", {{ .Values.postgresql.database | quote }}]
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", {{ .Values.postgresql.database | quote }}]
             periodSeconds: 5
           resources:
             {{- toYaml .Values.postgresql.resources | nindent 12 }}

@@ -113,6 +113,13 @@ tests:
           path: data["roles.sql"]
           pattern: "CREATE ROLE vulnfeed_serve"
 
+  - it: is ready only when the TCP listener answers, not initdb's socket-only server
+    template: postgresql-statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.exec.command
+          value: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "vulnfeed"]
+
   - it: exposes PostgreSQL on 5432
     template: postgresql-service.yaml
     asserts:

@@ -28,9 +28,14 @@ serve:
       memory: 1536Mi
 
 ingest:
-  # The data load: one Job, <fullname>-ingest, with one init container per
-  # entry in jobs. Init containers run strictly one after another, so two
-  # loads of the same source never overlap (vulnfeed refuses that).
+  # The data load: one Job, <fullname>-ingest. It waits for PostgreSQL, then
+  # runs one init container per entry in jobs, strictly one after another,
+  # so two loads of the same source never overlap (vulnfeed refuses that).
+  #
+  # Jobs are immutable. While the Job exists (ttlSecondsAfterFinished), a
+  # `helm upgrade` that changes it fails with "field is immutable": delete it
+  # first (kubectl delete job <fullname>-ingest), or upgrade with
+  # ingest.enabled=false. Once it is gone, an upgrade runs the load again.
   enabled: false
   # Pinned by its multi-platform index digest (0.1.0). Tilt replaces it with
   # a local build.

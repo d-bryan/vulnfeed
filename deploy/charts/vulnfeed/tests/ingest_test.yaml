@@ -14,7 +14,45 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: runs the default set as ordered init containers of one Job
+  - it: waits for PostgreSQL over TCP before the first load
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: wait-for-postgresql
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: "until pg_isready"
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGHOST
+            value: vulnfeed-postgresql
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGPORT
+            value: "5432"
+
+  - it: waits for an external PostgreSQL when the chart's is disabled
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGHOST
+            value: db.example
+
+  - it: runs the default set in order after the wait
     template: ingest-job.yaml
     set:
       ingest.enabled: true
@@ -24,42 +62,42 @@ tests:
           value: vulnfeed-ingest
       - lengthEqual:
           path: spec.template.spec.initContainers
-          count: 6
-      - equal:
-          path: spec.template.spec.initContainers[0].name
-          value: cve-paloalto
+          count: 7
       - equal:
           path: spec.template.spec.initContainers[1].name
-          value: cve-mitre
+          value: cve-paloalto
       - equal:
           path: spec.template.spec.initContainers[2].name
-          value: oval-debian-12
+          value: cve-mitre
       - equal:
           path: spec.template.spec.initContainers[3].name
-          value: oval-alpine-3-24
+          value: oval-debian-12
       - equal:
           path: spec.template.spec.initContainers[4].name
-          value: msrc
+          value: oval-alpine-3-24
       - equal:
           path: spec.template.spec.initContainers[5].name
+          value: msrc
+      - equal:
+          path: spec.template.spec.initContainers[6].name
           value: cpe-nvd
       - equal:
-          path: spec.template.spec.initContainers[0].args
+          path: spec.template.spec.initContainers[1].args
           value: [cve, --feed, paloalto]
       - equal:
-          path: spec.template.spec.initContainers[1].args
+          path: spec.template.spec.initContainers[2].args
           value: [cve, --feed, mitre]
       - equal:
-          path: spec.template.spec.initContainers[2].args
+          path: spec.template.spec.initContainers[3].args
           value: [oval, --family, debian, --release, "12"]
       - equal:
-          path: spec.template.spec.initContainers[3].args
+          path: spec.template.spec.initContainers[4].args
           value: [oval, --family, alpine, --release, "3.24"]
       - equal:
-          path: spec.template.spec.initContainers[4].args
+          path: spec.template.spec.initContainers[5].args
           value: [msrc]
       - equal:
-          path: spec.template.spec.initContainers[5].args
+          path: spec.template.spec.initContainers[6].args
           value: [cpe, --feed, nvd]
 
   - it: runs every entry through the wrapper
@@ -69,20 +107,20 @@ tests:
     asserts:
       # Every entry comes from the same range block; check the first and last.
       - equal:
-          path: spec.template.spec.initContainers[0].command
+          path: spec.template.spec.initContainers[1].command
           value: ["/bin/sh", "/opt/vulnfeed/ingest-run.sh"]
       - equal:
-          path: spec.template.spec.initContainers[5].command
+          path: spec.template.spec.initContainers[6].command
           value: ["/bin/sh", "/opt/vulnfeed/ingest-run.sh"]
       - contains:
-          path: spec.template.spec.initContainers[0].volumeMounts
+          path: spec.template.spec.initContainers[1].volumeMounts
           content:
             name: config
             mountPath: /opt/vulnfeed/ingest-run.sh
             subPath: ingest-run.sh
             readOnly: true
       - contains:
-          path: spec.template.spec.initContainers[0].volumeMounts
+          path: spec.template.spec.initContainers[1].volumeMounts
           content:
             name: config
             mountPath: /etc/vulnfeed/config.yaml
@@ -95,12 +133,12 @@ tests:
       ingest.enabled: true
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[5].env
+          path: spec.template.spec.initContainers[6].env
           content:
             name: VULNFEED_DATABASE_INGEST_DSN
             value: postgres://vulnfeed_ingest@vulnfeed-postgresql:5432/vulnfeed?sslmode=disable
       - contains:
-          path: spec.template.spec.initContainers[5].env
+          path: spec.template.spec.initContainers[6].env
           content:
             name: PGPASSWORD
             valueFrom:
@@ -108,12 +146,12 @@ tests:
                 name: vulnfeed-auth
                 key: ingest-password
       - contains:
-          path: spec.template.spec.initContainers[5].env
+          path: spec.template.spec.initContainers[6].env
           content:
             name: XDG_CACHE_HOME
             value: /tmp/cache
 
-  - it: gives each run a size-limited /tmp
+  - it: gives the loads a size-limited /tmp, shared in turn
     template: ingest-job.yaml
     set:
       ingest.enabled: true
@@ -125,7 +163,7 @@ tests:
             emptyDir:
               sizeLimit: 10Gi
       - contains:
-          path: spec.template.spec.initContainers[2].volumeMounts
+          path: spec.template.spec.initContainers[3].volumeMounts
           content:
             name: tmp
             mountPath: /tmp
@@ -145,11 +183,30 @@ tests:
           path: spec.ttlSecondsAfterFinished
           value: 86400
       - isSubset:
+          path: spec.template.spec.initContainers[1].securityContext
+          content:
+            runAsUser: 65532
+            capabilities:
+              drop: [ALL]
+      - isSubset:
           path: spec.template.spec.initContainers[0].securityContext
           content:
             runAsUser: 65532
             capabilities:
               drop: [ALL]
+
+  - it: keeps chart and version labels out of the immutable pod template
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - notExists:
+          path: spec.template.metadata.labels["helm.sh/chart"]
+      - notExists:
+          path: spec.template.metadata.labels["app.kubernetes.io/version"]
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/component"]
+          value: ingest
 
   - it: ends with a main container named done
     template: ingest-job.yaml

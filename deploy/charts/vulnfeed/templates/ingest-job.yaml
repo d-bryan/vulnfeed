@@ -15,8 +15,10 @@ spec:
   ttlSecondsAfterFinished: {{ .Values.ingest.ttlSecondsAfterFinished }}
   template:
     metadata:
+      # Selector labels only: the pod template is immutable, and chart or
+      # version labels here would make every chart bump fail to apply.
       labels:
-        {{- include "vulnfeed.labels" (dict "ctx" . "component" "ingest") | nindent 8 }}
+        {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "ingest") | nindent 8 }}
     spec:
       restartPolicy: Never
       {{- with .Values.imagePullSecrets }}
@@ -28,6 +30,41 @@ spec:
       # One init container per entry, run in order; the first failure stops
       # the rest and fails the Job.
       initContainers:
+        # First wait until PostgreSQL accepts TCP connections. A load that
+        # starts too early exits 1, and the Job never retries.
+        - name: wait-for-postgresql
+          image: {{ .Values.postgresql.image | quote }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              i=0
+              until pg_isready --quiet; do
+                i=$((i + 1))
+                if [ "$i" -ge 120 ]; then
+                  echo "PostgreSQL at $PGHOST:$PGPORT is not accepting connections after 10 minutes" >&2
+                  exit 1
+                fi
+                sleep 5
+              done
+              echo "PostgreSQL at $PGHOST:$PGPORT is ready"
+          env:
+            - name: PGHOST
+              value: {{ include "vulnfeed.dbHost" . | quote }}
+            - name: PGPORT
+              value: {{ .Values.postgresql.port | toString | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.postgresql.database | quote }}
+            - name: PGCONNECT_TIMEOUT
+              value: "5"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            {{- toYaml $securityContext | nindent 12 }}
         {{- range .Values.ingest.jobs }}
         - name: {{ .name }}
           image: {{ $.Values.ingest.image | quote }}

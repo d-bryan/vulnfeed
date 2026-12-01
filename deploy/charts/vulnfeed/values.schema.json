@@ -65,8 +65,8 @@
               "name": {
                 "type": "string",
                 "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
-                "not": { "const": "done" },
-                "description": "Init container name: a DNS label, and not \"done\" (the Job's main container)."
+                "not": { "enum": ["done", "wait-for-postgresql"] },
+                "description": "Init container name: a DNS label, and not \"done\" or \"wait-for-postgresql\" (the chart's own containers)."
               },
               "args": {
                 "type": "array",
