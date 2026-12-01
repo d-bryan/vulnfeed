@@ -36,6 +36,7 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: API, ingest Job, Postgre
   - The guard also refuses any Bash call that mentions kubectl, helm or kind together with `$(` or a backtick. That includes heredoc commit messages, so write such a message to a file and use `git commit -F <file>`.
 - **Sibling checkouts** (`vulnfeed`, `vulnfeed-client`, `vulnfeed-sdk`) are found from git's common dir (`git rev-parse --git-common-dir`), never `../`, because `../` is wrong inside `.claude/worktrees/`.
   - Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`.
+  - Tilt builds all three images from them. The GHCR images are private until the owner makes the repositories public, and there is no published client image, so there is no published-image mode yet.
 - **Access:**
   - Access is loopback only: Tilt port-forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. The API has no authentication.
   - No NodePort, LoadBalancer, Ingress or kind `extraPortMappings`.
