@@ -3,8 +3,17 @@
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
 kind cluster on Podman to run them in.
 
-> Work in progress: the charts, the Tiltfile and CI are here; the docs pass
-> comes next. See `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md`.
+| Path | What |
+| --- | --- |
+| `charts/vulnfeed` | The server: serve (the API), the ingest Jobs that load data, and PostgreSQL |
+| `charts/vulnfeed-client` | The client: its nginx, proxying `/v1` to the server |
+| `values/dev/`, `values/ci/` | Values for the local stack, and the minimal ones the checks render |
+| `Tiltfile`, `kind/` | The local stack: a kind cluster on Podman, driven by Tilt |
+| `scripts/` | The repo's checks and their tests, the smoke checks, act and Podman helpers |
+| `.github/workflows/ci.yml` | CI: chart and script checks only |
+
+The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`;
+`CONTRIBUTING.md` has the branch flow and the GitHub settings.
 
 ## Prerequisites
 
@@ -98,6 +107,49 @@ make down   # tilt down, then delete the cluster
   (or `VF_ROOT` for their parent directory). Tilt stops at load time, naming
   the variable, if one is missing.
 - Tilt refuses any kube context other than `kind-vulnfeed`.
+
+## Install with Helm
+
+Tilt is the everyday way to run the stack. To install the charts with plain
+Helm instead, into the same kind cluster:
+
+```sh
+make cluster
+podman build -t localhost/vulnfeed:dev --target serve ../vulnfeed
+podman build -t localhost/vulnfeed-ingest:dev --target ingest ../vulnfeed
+podman build -t localhost/vulnfeed-client:dev ../vulnfeed-client
+KIND_EXPERIMENTAL_PROVIDER=podman kind load docker-image --name vulnfeed \
+  localhost/vulnfeed:dev localhost/vulnfeed-ingest:dev localhost/vulnfeed-client:dev
+
+helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed \
+  -f values/dev/vulnfeed.yaml --wait --timeout 10m
+helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed \
+  -f values/dev/vulnfeed-client.yaml --wait --timeout 5m
+
+kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
+```
+
+- `values/dev/` points the charts at those `localhost/<name>:dev` images and
+  sets fixed dev passwords. `--wait` returns once PostgreSQL, serve and the
+  client are ready; the data loads in the background (see Data loading).
+- Without `values/dev/`, the server chart's images are the GHCR builds,
+  pinned by digest. Those repositories are private for now, so a cluster
+  needs a pull secret for them:
+
+  ```sh
+  kubectl --context kind-vulnfeed create secret docker-registry ghcr \
+    --docker-server=ghcr.io --docker-username=<user> --docker-password=<token>
+  helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed \
+    --set 'imagePullSecrets[0].name=ghcr' \
+    --set auth.postgresPassword=<pw> --set auth.ingestPassword=<pw> --set auth.servePassword=<pw>
+  ```
+
+  Passwords must match `^[A-Za-z0-9_-]+$`; the chart never generates them.
+
+  There is no published client image yet: the client chart's `image` is
+  required.
+- `make down` deletes the cluster, releases included; `helm uninstall` alone
+  leaves the first-load Jobs behind (see Uninstall below).
 
 ## Local cluster
 
