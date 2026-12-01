@@ -12,11 +12,11 @@ Work on a feature branch off `staging` named `build/bump-vulnfeed-<version>` (or
 ## 1. Find the new digests (primary sources only)
 
 **vulnfeed serve and ingest:**
-- If `$SDK_SRC/spec/spec.lock` pins this tag, use its `images.serve.digest` and `images.ingest.digest`.
-- Otherwise list the GHCR versions and take the digest tagged with the version (without the `v`):
+- Don't copy digests from `$SDK_SRC/spec/spec.lock`: as of 0.1.0 it records the arm64 child manifests, not the index.
+- List the GHCR versions and take the digest tagged with the version (without the `v`):
   - `gh api /users/d-bryan/packages/container/vulnfeed/versions`
   - `gh api /users/d-bryan/packages/container/vulnfeed-ingest/versions`
-- Confirm each is the multi-platform **index** digest (amd64 + arm64). For example, `podman manifest inspect ghcr.io/d-bryan/vulnfeed@<digest>` lists both platforms. That needs a GHCR login, so ask the owner if it isn't available.
+- Confirm each is the multi-platform **index** digest: `podman manifest inspect ghcr.io/d-bryan/vulnfeed@<digest>` must show a `manifests` list with `linux/amd64` and `linux/arm64`. A manifest with `layers` instead is a single-platform child, so don't pin it. The images are private, so this needs a GHCR login; ask the owner if it isn't available.
 
 **postgres:** use the digest in `$VULNFEED_SRC/deploy/compose.yaml`. The chart must match what vulnfeed tests against.
 

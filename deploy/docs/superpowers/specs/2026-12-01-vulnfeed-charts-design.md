@@ -67,7 +67,11 @@ CI proves the charts are correct (lint, render, schema-validate, unit-test, pack
   - The proxy sends `Host: localhost` upstream, so client→server traffic passes the server's host check.
   - Only `NGINX_*` env vars are substituted into the template (`NGINX_ENVSUBST_FILTER`).
   - The client's `CLAUDE.md` requires keeping the resolver + variable `proxy_pass`, the Host allowlist, and the envsubst filter.
-- **Published images:** `ghcr.io/d-bryan/vulnfeed` and `vulnfeed-ingest` exist at `0.1.0` and are private. Their digests are in `../vulnfeed-sdk/spec/spec.lock`. There is no published client image.
+- **Published images:**
+  - `ghcr.io/d-bryan/vulnfeed` and `vulnfeed-ingest` exist at `0.1.0` as multi-platform indexes (amd64 + arm64). They stay private until the owner makes the repositories public.
+  - Their index digests were read from ghcr.io and are in the plan's Global Constraints. `../vulnfeed-sdk/spec/spec.lock` records the arm64 child manifests instead, so it is not a source for chart pins.
+  - There is no published client image.
+  - A host `podman login ghcr.io` does not reach the kind node: its containerd needs its own credentials (an `imagePullSecrets` entry).
 - **Conventions carried over from the sibling repos:**
   - Pin everything.
   - `persist-credentials: false` on checkout.
@@ -132,7 +136,7 @@ README.md
 ### `charts/vulnfeed` (server)
 
 - **serve Deployment + Service** (ClusterIP, 8080):
-  - Image defaults to the published `ghcr.io/d-bryan/vulnfeed` pinned by digest, with an `imagePullSecrets` value. Tilt overrides it with the local build.
+  - Image defaults to the published `ghcr.io/d-bryan/vulnfeed` pinned by index digest, with an `imagePullSecrets` value (needed while the image is private). Tilt always overrides it with the local build.
   - Args: `--config=/etc/vulnfeed/config.yaml serve`. The config comes from a ConfigMap rendered from a `config:` values block.
   - Env: `VULNFEED_SERVER_LISTEN=0.0.0.0:8080`; `VULNFEED_SERVER_ALLOWED_HOSTS` defaulting to the Service's in-cluster names (`<svc>`, `<svc>.<ns>`, `<svc>.<ns>.svc`, `<svc>.<ns>.svc.cluster.local`) plus a values list; and `GOMEMLIMIT` from values.
   - DSN: a password-less DSN (`postgres://vulnfeed_serve@<pg-svc>:5432/vulnfeed?sslmode=disable`) plus `PGPASSWORD` from the Secret. This avoids URL-encoding passwords.
@@ -188,7 +192,7 @@ README.md
 - Tiltfile:
   - `allow_k8s_contexts('kind-vulnfeed')` only.
   - Builds `vulnfeed` (target `serve`) and `vulnfeed-ingest` (target `ingest`) from `../vulnfeed`, and the client from `../vulnfeed-client`. The paths are overridable through Tilt config args or env, and Tilt fails with a clear message if a checkout is missing.
-  - A config option `images=published` skips the builds and uses the pinned GHCR images. That needs a GHCR pull secret, created from a token the owner provides (e.g. `gh auth token`). It is never written to the repo.
+  - Always builds from the sibling checkouts. There is no published-image mode while the GHCR images are private (see "Changes after approval").
   - Deploys both charts with `values/dev/`. Resource dependencies: postgres → serve → client.
   - The ingest Job is its own Tilt resource (`vulnfeed-ingest`).
   - Port-forwards: client `127.0.0.1:3000` → 8080, API `127.0.0.1:18080` → 8080. These match the compose ports.
@@ -262,7 +266,7 @@ README.md
 4. Tiltfile, `make up/down/e2e`, ingest resources, smoke checks.
 5. Workflow, the `make check` targets, act targets and events, the pin/parity/branch/sync scripts.
 6. README, CONTRIBUTING.
-7. *(Later, not in this design)* Push to GitHub, apply rulesets, run on GitHub runners. Then consider kind-in-CI and GHCR chart publishing.
+7. *(Later, not in this design)* Push to GitHub, apply rulesets, run on GitHub runners. Then consider kind-in-CI and GHCR chart publishing, and, once the image repositories are public, a Tilt mode that uses the published images.
 
 ## Calls made by Claude (owner to check)
 
@@ -291,6 +295,7 @@ README.md
 
 ## Changes after approval
 
+- **Tilt builds from the sibling checkouts only** (owner decision, 2026-12-01). The `images=published` option and its GHCR pull secret are dropped until the owner makes the image repositories public. The chart defaults still name the GHCR images, pinned by their index digests, which replace the arm64 child digests first copied from `spec.lock`.
 - **Ingest runs as one ordered Job**, not one Job per entry: one init container per `ingest.jobs` entry. The default set loads two `cve` feeds, and vulnfeed refuses overlapping loads of a source (plan Task 3).
 - **Shell linting** (owner decision): shellcheck 0.11.0 and shfmt 3.14.1 are pinned, and `shell-lint` and `hooks-test` are part of `repo-check` and so of CI (plan Task 6).
 - **Explicit kube context.** The repo's Claude Code Bash guard (`.claude/hooks/bash-guard.sh`) refuses:

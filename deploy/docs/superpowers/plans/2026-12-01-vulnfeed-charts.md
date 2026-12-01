@@ -20,10 +20,15 @@
   - Every image carries `@sha256:<64 hex>`, except local builds named `localhost/<name>:<tag>`.
   - No `latest` tags and no `*-latest` runners: `runs-on: ubuntu-24.04` everywhere.
 - **Images, exact values:**
-  - serve: `ghcr.io/d-bryan/vulnfeed@sha256:dd9f0c305c1ee38096edd6d47c875cb7dd5d65f515b76d652f4a295d4295cd24`
-  - ingest: `ghcr.io/d-bryan/vulnfeed-ingest@sha256:3d6d0292d06119492b2a40ba5ae8b5829d36cf2a9de8d6a153a7cbe0fd6b58d9`
+  - serve: `ghcr.io/d-bryan/vulnfeed@sha256:04fe7ab299f790022f845706e1f4459d9c093004388f9c81a6e945a0528c3cc1` (`0.1.0`)
+  - ingest: `ghcr.io/d-bryan/vulnfeed-ingest@sha256:4736c2f1f0ca00556c6165128f79ac55d1e3c2c5a33df941f2d764ffc405a492` (`0.1.0`)
   - postgres: `docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b`
   - Local builds: `localhost/vulnfeed:dev`, `localhost/vulnfeed-ingest:dev`, `localhost/vulnfeed-client:dev`.
+  - The serve and ingest digests are the multi-platform index digests, read from ghcr.io on 2026-12-01. `vulnfeed-sdk/spec/spec.lock` records the arm64 child manifests (`dd9f0c30…`, `3d6d0292…`) instead, so don't copy digests from it.
+- **Image sources:**
+  - Tilt always builds all three images from the sibling checkouts.
+  - The GHCR images are private until the owner makes the repositories public, and there is no published client image. Charts default to the GHCR digests only so a plain `helm install` has a pinned default; pulling them needs `imagePullSecrets`.
+  - There is no published-image mode in Tilt.
 - **Tool versions in `mise.toml`:** helm 4.3.2, kind 0.33.0, tilt 0.37.9, kubeconform 0.8.0, act 0.2.99, go 1.27.4, jq 1.8.2, kubectl 1.37.2, shellcheck 0.11.0, shfmt 3.14.1.
 - **Shell:**
   - Every `.sh` file passes `shellcheck` and `shfmt -d` (tabs, shfmt defaults).
@@ -316,10 +321,8 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
   - Job `vulnfeed-ingest`, Deployments `vulnfeed` and `vulnfeed-client`, StatefulSet `vulnfeed-postgresql`;
   - make vars from Task 1.
 - Tiltfile config:
-  - `tilt up -- --images=local|published` (default `local`)
+  - Always builds the three images from the sibling checkouts. No `--images` flag and no pull secret.
   - env overrides `VULNFEED_SRC`, `CLIENT_SRC`, `SDK_SRC`, `VF_ROOT`, defaulting by the git-common-dir rule
-  - `published` requires env `GHCR_TOKEN`, which becomes an image pull secret `ghcr-pull` created at runtime, never written to disk
-  - `published` deploys no client: no published client image exists. Print a note.
 - Tilt resource names:
   - `vulnfeed-postgresql`
   - `vulnfeed` (port-forward `18080:8080`)
@@ -439,13 +442,13 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
 - Modify: `README.md`. Cover:
   - what the repo holds;
   - prerequisites (Podman machine, mise);
-  - `make up/down/e2e`, `--images=published` + `GHCR_TOKEN`;
+  - `make up/down/e2e`, and that Tilt builds all three images from the sibling checkouts;
   - `values/dev/ingest-all.yaml` (5–8 GiB);
   - sibling-path overrides;
   - Tilt + kind on Podman notes;
   - the `make check` and `ci*` targets;
   - act caveats: working tree incl. uncommitted changes, `branches` filters ignored, `GITHUB_TOKEN`;
-  - a plain `helm install` example for each chart, with `--kube-context kind-vulnfeed`.
+  - a plain `helm install` example for each chart, with `--kube-context kind-vulnfeed`. It uses images already loaded into kind (`localhost/...:dev` from a Tilt run), and notes that the chart's GHCR defaults are private for now and need an `imagePullSecrets` entry.
 - Create: `CONTRIBUTING.md`:
   - the `feature → staging → master` flow;
   - the GitHub settings to apply by hand: `staging` as default branch; rulesets on `master` and `staging` (require PR, block force-push and deletion, required checks `branch-flow, lint, render, unit, package, repo`); on `master`, merge commits only and "require up to date" off;
