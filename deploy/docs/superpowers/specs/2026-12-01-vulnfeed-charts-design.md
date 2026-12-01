@@ -325,6 +325,7 @@ Owner's intent:
 - The Tilt image-loading mechanism on Podman (`kind load` vs local registry).
 - How ingest exit code 3 is surfaced (the plan settles on a wrapper script).
 - Resource defaults (requests/limits, `GOMEMLIMIT`, emptyDir sizes, PVC size).
+- **Open (owner, 2026-12-01): revisit PostgreSQL's persistent volume after the first full load.** Today it's `postgresql.storage: 20Gi` with the cluster's default StorageClass; vulnfeed measured about 12 GB after `ingest all`. Size it, and settle StorageClass, growth and retention, from a real full run. Volume claim templates can't be resized through the StatefulSet, so changing the size later means expanding the PVC itself or re-creating it.
 - Exact kind node image and the matching kubeconform Kubernetes version.
 - helm-unittest vs scripted assertions, depending on Helm 4 compatibility.
 - Internal layout of templates and helpers; chart `values.schema.json` (encouraged).
