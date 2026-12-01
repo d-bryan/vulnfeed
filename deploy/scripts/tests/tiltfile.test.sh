@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests for the Tiltfile, evaluated with `tilt alpha tiltfile-result` (load
 # time only: no cluster and no image builds). Needs tilt and helm on PATH (run
-# through make, or mise exec) and the sibling checkouts the Tiltfile finds.
+# through make, or mise exec). The sibling checkouts are stand-ins under a
+# temp directory, so the test runs the same in CI, where there are none.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -33,12 +34,20 @@ EOF
 kubeconfig "$tmp/kind.yaml" kind-vulnfeed
 kubeconfig "$tmp/other.yaml" other
 
-# evaluate <kubeconfig> [VAR=value...]: runs tiltfile-result; output in
-# $tmp/out, exit code in $rc.
+# Stand-in siblings: just the marker each checkout() call looks for.
+vf="$tmp/vf"
+mkdir -p "$vf/vulnfeed" "$vf/vulnfeed-client" "$vf/vulnfeed-sdk/examples/go/kb-superseded"
+printf 'FROM scratch AS serve\nFROM scratch AS ingest\n' >"$vf/vulnfeed/Dockerfile"
+printf 'FROM scratch\n' >"$vf/vulnfeed-client/Dockerfile"
+
+# evaluate <kubeconfig> [VAR=value...]: runs tiltfile-result against the
+# stand-in siblings (any *_SRC from the caller's environment is dropped);
+# output in $tmp/out, exit code in $rc.
 evaluate() {
 	local kc=$1
 	shift
-	(cd "$root" && env KUBECONFIG="$kc" "$@" tilt alpha tiltfile-result -f Tiltfile) >"$tmp/out" 2>&1
+	(cd "$root" && env -u VULNFEED_SRC -u CLIENT_SRC -u SDK_SRC \
+		KUBECONFIG="$kc" VF_ROOT="$vf" "$@" tilt alpha tiltfile-result -f Tiltfile) >"$tmp/out" 2>&1
 	rc=$?
 }
 
@@ -70,8 +79,12 @@ evaluate "$tmp/kind.yaml" CLIENT_SRC=/nonexistent
 check "a missing client checkout stops Tilt and names the override" \
 	refused_with "vulnfeed-client checkout not found at /nonexistent (set CLIENT_SRC)"
 
+evaluate "$tmp/kind.yaml" SDK_SRC=/nonexistent
+check "a missing SDK checkout stops Tilt and names the override" \
+	refused_with "vulnfeed-sdk checkout not found at /nonexistent (set SDK_SRC)"
+
 evaluate "$tmp/other.yaml"
-check "a kube context other than kind-vulnfeed is refused" refused_with "kind-vulnfeed"
+check "a kube context other than kind-vulnfeed is refused" refused_with "refusing to deploy"
 
 evaluate "$tmp/kind.yaml"
 check "valid checkouts and the kind-vulnfeed context load" loaded
