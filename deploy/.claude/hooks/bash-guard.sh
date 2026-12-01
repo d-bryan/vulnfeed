@@ -7,7 +7,8 @@
 # - podman/docker prunes, volume removal, system reset, machine rm/reset;
 # - kind delete for any cluster but vulnfeed, and kind delete clusters;
 # - every kubectl config subcommand that changes the kubeconfig;
-# - --context / --kube-context naming anything but kind-vulnfeed;
+# - --context / --kube-context naming anything but kind-vulnfeed, and kubectl
+#   or cluster-facing helm commands that don't name the context at all;
 # - --kubeconfig / KUBECONFIG= pointing outside a temporary directory.
 # The command is split on ; && || | & and newlines, and each part is checked
 # on its own, so a flag in one part cannot excuse another. Still best effort:
@@ -34,6 +35,12 @@ re_name='(^|[[:space:]])(--name([[:space:]]+|=)|-n([[:space:]]+|=)?)([^[:space:]
 re_kcfg='kubectl[[:space:]]+(.*[[:space:]])?config[[:space:]]+(set|unset|set-[a-z-]+|use|use-context|rename-context|delete-[a-z-]+)([[:space:]]|$)'
 re_ctx='--(kube-)?context[[:space:]=]+([^[:space:]]+)'
 re_kubeconfig='(--kubeconfig[[:space:]=]+|KUBECONFIG=)([^[:space:]]+)'
+# kubectl and helm commands that reach a cluster must name the context, so the
+# kubeconfig's current context (possibly another project's or work cluster)
+# never decides where they go. Local-only forms are exempt.
+re_kubectl='(^|[[:space:]/])kubectl([[:space:]]|$)'
+re_kubectl_local='kubectl[[:space:]]+(.*[[:space:]])?(config[[:space:]]+(view|current-context|get-contexts|get-clusters|get-users)|version([[:space:]].*)?[[:space:]]--client|kustomize|completion|help|--help|-h)([[:space:]=]|$)'
+re_helm_cluster='(^|[[:space:]/])helm[[:space:]]+(.*[[:space:]])?(install|upgrade|uninstall|delete|rollback|list|ls|status|get|history|test)([[:space:]]|$)'
 
 unquote() {
 	local v=${1%\"}
@@ -82,7 +89,7 @@ temp_paths() {
 
 # check SEGMENT: refuse one simple command.
 check() {
-	local seg=$1 rest name names=0 ok=1 ctx kc
+	local seg=$1 rest name names=0 ok=1 ctx kc sub
 	[[ $seg =~ $re_prune ]] && block "Refused: prunes remove other projects' containers, images or volumes; $why. Remove the specific vulnfeed resource instead, or ask the owner."
 	[[ $seg =~ $re_reset ]] && block "Refused: podman/docker system reset wipes every project; $why."
 	[[ $seg =~ $re_volrm ]] && block "Refused: removing volumes by hand; $why. Use make down (it deletes only the vulnfeed cluster) or ask the owner."
@@ -102,6 +109,14 @@ check() {
 			block "Refused: kind delete cluster must name only the vulnfeed cluster (--name vulnfeed); $why."
 	fi
 	[[ $seg =~ $re_kcfg ]] && block "Refused: changing the kubeconfig (kubectl config ${BASH_REMATCH[2]}); $why. Pass --context kind-vulnfeed to the command instead."
+	if [[ $seg =~ $re_kubectl ]] && ! [[ $seg =~ $re_kubectl_local ]] && ! [[ $seg =~ $re_ctx ]]; then
+		block "Refused: kubectl without --context kind-vulnfeed would use the kubeconfig's current context; $why. Add --context kind-vulnfeed."
+	fi
+	if [[ $seg =~ $re_helm_cluster ]]; then
+		sub=${BASH_REMATCH[3]}
+		[[ $seg =~ $re_ctx ]] ||
+			block "Refused: helm $sub without --kube-context kind-vulnfeed would use the kubeconfig's current context; $why. Add --kube-context kind-vulnfeed."
+	fi
 	rest=$seg
 	while [[ $rest =~ $re_ctx ]]; do
 		ctx=$(unquote "${BASH_REMATCH[2]}")
@@ -117,7 +132,18 @@ check() {
 	return 0
 }
 
-while IFS= read -r seg || [ -n "$seg" ]; do
-	check "$seg"
-done < <(printf '%s\n' "$cmd" | awk '{ gsub(/\|\||&&|;|\||&/, "\n"); print }')
-exit 0
+check_all() {
+	local seg
+	while IFS= read -r seg || [ -n "$seg" ]; do
+		check "$seg"
+	done < <(printf '%s\n' "$cmd" | awk '{ gsub(/\|\||&&|;|\||&/, "\n"); print }')
+}
+
+# Fail closed: Claude Code treats any exit but 2 as a non-blocking error and
+# runs the command, so a bug in this script must refuse, not allow.
+(check_all)
+rc=$?
+case $rc in
+0 | 2) exit "$rc" ;;
+*) block "Refused: the bash guard itself failed (exit $rc); fix .claude/hooks/bash-guard.sh (tests: .claude/hooks/test/run.sh)." ;;
+esac
