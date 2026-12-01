@@ -1,0 +1,20 @@
+jobs:
+  branch-flow:
+    steps:
+      - run: make branch-check
+  lint:
+    steps:
+      - run: make lint
+  render:
+    steps:
+      - run: make render-check
+  unit:
+    steps:
+      - run: make tools unit
+  package:
+    steps:
+      - run: make package
+  repo:
+    steps:
+      - name: Repo checks
+        run: make repo-check

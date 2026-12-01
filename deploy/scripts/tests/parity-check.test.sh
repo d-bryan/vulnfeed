@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Tests for scripts/parity-check.sh against the fixtures in fixtures/parity/.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+script="$here/../parity-check.sh"
+fx="$here/fixtures/parity"
+fail=0
+
+# check_case <description> <expected rc> <expected output or ""> <args...>
+check_case() {
+	local desc=$1 want=$2 msg=$3 out rc
+	shift 3
+	out=$(bash "$script" "$@" 2>&1)
+	rc=$?
+	if [ "$rc" -ne "$want" ]; then
+		echo "FAIL $desc: exit $rc, want $want"
+	elif [ -n "$msg" ] && ! grep -qE -- "$msg" <<<"$out"; then
+		echo "FAIL $desc: output lacks /$msg/"
+	else
+		echo "ok   $desc"
+		return
+	fi
+	printf '%s\n' "$out" | sed 's/^/     /'
+	fail=1
+}
+
+check_case "a workflow matching CHECK_TARGETS passes (tools is setup)" 0 "" \
+	"$fx/workflow-match.yml" "$fx/Makefile"
+check_case "a workflow missing make unit fails and names unit" 1 "only in make check: unit$" \
+	"$fx/workflow-missing-unit.yml" "$fx/Makefile"
+check_case "a missing workflow fails with workflow not found" 1 "workflow not found" \
+	"$fx/no-such-workflow.yml" "$fx/Makefile"
+
+exit $fail

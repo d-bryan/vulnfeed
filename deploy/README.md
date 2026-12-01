@@ -26,13 +26,19 @@ SHA-256 check against the hash in its signed provenance file.
 ## Chart checks
 
 ```sh
+make check         # everything CI runs, plus sync-check
 make lint          # helm lint --strict, minimal and dev values
 make render-check  # kubeconform, digest pins, no NodePort/LoadBalancer
 make unit          # helm-unittest
-make script-test   # tests for the shell scripts (scripts/tests/)
+make package       # helm package both charts into dist/
+make repo-check    # pin-check, parity-check, script-test, hooks-test, shell-lint
 make sync-check    # copied role files still match the vulnfeed checkout
 make sync          # refresh them from the checkout
 ```
+
+`make check` runs `branch-check lint render-check unit package repo-check`
+(`CHECK_TARGETS` in the Makefile), the same list the CI jobs call one each, and
+`parity-check` fails if the two drift apart.
 
 ## Run the stack
 

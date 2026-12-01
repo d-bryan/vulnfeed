@@ -146,6 +146,27 @@ else
 	echo "skip helm-lint cases: helm not on the PATH"
 fi
 
+# --- shell-lint: shfmt -w, then shellcheck -x ---
+roles="$wt/charts/vulnfeed/files/10-roles.sh"
+if command -v shellcheck >/dev/null 2>&1 && command -v shfmt >/dev/null 2>&1; then
+	printf '#!/bin/sh\necho $1\n' >"$wt/scripts/sc2086.sh"
+	expect shell-lint.sh 2 SC2086 "$(edit_json "$wt/scripts/sc2086.sh")"
+	printf '#!/bin/sh\necho "$1"\n' >"$wt/scripts/clean.sh"
+	expect shell-lint.sh 0 '' "$(edit_json "$wt/scripts/clean.sh")"
+	printf '#!/bin/sh\nif true; then\n      echo hi\nfi\n' >"$wt/scripts/indent.sh"
+	expect shell-lint.sh 0 '' "$(edit_json "$wt/scripts/indent.sh")"
+	if [ "$(cat "$wt/scripts/indent.sh")" = "$(printf '#!/bin/sh\nif true; then\n\techo hi\nfi')" ]; then ok; else
+		bad "shell-lint.sh did not shfmt -w scripts/indent.sh:"$'\n'"$(cat "$wt/scripts/indent.sh")"
+	fi
+	printf '#!/bin/sh\nif true; then\n      echo $1\nfi\n' >"$roles"
+	before=$(cat "$roles")
+	expect shell-lint.sh 0 '' "$(edit_json "$roles")"
+	if [ "$(cat "$roles")" = "$before" ]; then ok; else bad "shell-lint.sh changed the upstream copy 10-roles.sh"; fi
+	expect shell-lint.sh 0 '' "$(edit_json "$wt/docs/notes.md")"
+else
+	echo "skip shell-lint cases: shellcheck or shfmt not on the PATH"
+fi
+
 # --- an unrelated repo: its scripts and hooks must never run ---
 evil="$tmp/evil"
 marker="$tmp/pwned"
@@ -159,6 +180,11 @@ printf 'steps:\n  - uses: actions/checkout@v7\n' >"$evil/.github/workflows/bad.y
 
 expect pin-check.sh 0 '' "$(edit_json "$evil/.github/workflows/bad.yml")"
 if [ ! -e "$marker" ]; then ok; else bad "pin-check.sh ran another repo's scripts/pin-check.sh"; fi
+
+printf '#!/bin/sh\nif true; then\n      echo $1\nfi\n' >"$evil/x.sh"
+before=$(cat "$evil/x.sh")
+expect shell-lint.sh 0 '' "$(edit_json "$evil/x.sh")"
+if [ "$(cat "$evil/x.sh")" = "$before" ]; then ok; else bad "shell-lint.sh changed a .sh in an unrelated repo"; fi
 
 # wrapper commands from settings.json, run from inside the unrelated repo
 wrapper() { jq -r ".hooks.$1[] | select(.matcher == \"$2\") | .hooks[$3].command" "$settings"; }
