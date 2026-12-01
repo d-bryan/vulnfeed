@@ -3,6 +3,7 @@ package repocheck
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +16,7 @@ var miseKeys = map[string]string{
 	"java":   "JDK_VERSION",
 	"maven":  "MAVEN_VERSION",
 	"node":   "NODE_VERSION",
+	"pnpm":   "PNPM_VERSION",
 	"python": "PYTHON_VERSION",
 }
 
@@ -77,6 +79,33 @@ func TestVersionsEnvMatchesMise(t *testing.T) {
 		if got := versions[key]; got != want {
 			t.Errorf("tools/versions.env %s=%q, mise.toml %s=%q", key, got, tool, want)
 		}
+	}
+	for tool := range miseKeys {
+		if _, ok := tools[tool]; !ok {
+			t.Errorf("mise.toml has no %s; every toolchain in miseKeys is pinned there", tool)
+		}
+	}
+}
+
+// The root package.json pins the same pnpm as tools/versions.env (switch-to-pnpm design D4).
+func TestPackageManagerMatchesPnpmVersion(t *testing.T) {
+	env, err := os.ReadFile(filepath.Join(root(), "tools", "versions.env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root(), "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		PackageManager string `json:"packageManager"`
+	}
+	if err := json.Unmarshal(raw, &pkg); err != nil {
+		t.Fatalf("package.json: %v", err)
+	}
+	want := "pnpm@" + envFile(env)["PNPM_VERSION"]
+	if want == "pnpm@" || pkg.PackageManager != want {
+		t.Fatalf("package.json packageManager = %q, want %q from tools/versions.env PNPM_VERSION", pkg.PackageManager, want)
 	}
 }
 

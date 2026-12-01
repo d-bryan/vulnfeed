@@ -210,7 +210,7 @@ function example(arg: string): [string, number] {
 const newest = (ids: string[]) => ids.reduce((a, b) => (Number(b) > Number(a) ? b : a));
 
 describe('sdk-examples', () => {
-  execFileSync('npm', ['install', '--no-audit', '--no-fund', '--silent'], { cwd: exampleDir, stdio: 'inherit' });
+  execFileSync('pnpm', ['install', '--frozen-lockfile', '--silent'], { cwd: exampleDir, stdio: 'inherit' });
 
   // sdk-examples: Superseded KB
   it('Superseded KB', () => {

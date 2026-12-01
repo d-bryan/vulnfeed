@@ -35,11 +35,13 @@ func Check(r run.Runner, spectralVersion, file string) (Result, error) {
 	return CheckWith(r, spectralVersion, Ruleset, file)
 }
 
-// CheckWith lints file with the pinned Spectral and the given ruleset.
+// CheckWith lints file with the pinned Spectral and the given ruleset. Spectral
+// runs as a one-off download through pnpm dlx (ADR-0020); pnpm's progress goes to
+// stderr, so stdout holds only Spectral's output.
 func CheckWith(r run.Runner, spectralVersion, ruleset, file string) (Result, error) {
-	args := []string{"--yes", "@stoplight/spectral-cli@" + spectralVersion, "lint",
+	args := []string{"dlx", "@stoplight/spectral-cli@" + spectralVersion, "lint",
 		"-r", ruleset, "-f", "json", "--fail-severity", "error", file}
-	out, runErr := r.Run("npx", args)
+	out, runErr := r.Run("pnpm", args)
 	// Spectral may print a "No results" line after the JSON array; read only the array.
 	var findings []finding
 	if err := json.NewDecoder(bytes.NewReader(out)).Decode(&findings); err != nil {

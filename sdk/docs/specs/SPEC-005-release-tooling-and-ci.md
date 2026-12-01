@@ -42,13 +42,14 @@ ASCIIDOCTOR_DIGEST=sha256:<fill>
 POSTGRES_IMAGE=docker.io/library/postgres:18-alpine
 POSTGRES_DIGEST=sha256:<fill>
 NODE_VERSION=24.22.3
+PNPM_VERSION=12.22.0
 GO_VERSION=1.27.4
 JDK_VERSION=temurin-21.0.13.1+2.0.LTS
 MAVEN_VERSION=3.10.2
 PYTHON_VERSION=3.13.18
 ```
 
-The toolchain lines match `mise.toml`, which pins the same versions for local work (`mise install`); M0 built all five SDKs with them. A change to one file changes the other in the same commit. Prism 5.16.0 is the version M0 confirmed (SPEC-003 section 4.3); it runs from npm, pinned by `test/prism/package-lock.json`, because no 5.16.0 image exists (ADR-0018).
+The toolchain lines match `mise.toml`, which pins the same versions for local work (`mise install`); M0 built all five SDKs with them. A change to one file changes the other in the same commit. Prism 5.16.0 is the version M0 confirmed (SPEC-003 section 4.3); it runs from its npm package, pinned by `test/prism/pnpm-lock.yaml`, because no 5.16.0 image exists (ADR-0018, ADR-0020). `PNPM_VERSION` also equals the root `package.json` `packageManager` (repocheck).
 
 PostgreSQL follows the server's major version (18, `vulnfeed`'s `deploy/compose.yaml`). The server's own images are not listed here: their digests come from `spec/spec.lock` (SPEC-001 section 4.1).
 

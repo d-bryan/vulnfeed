@@ -28,13 +28,13 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 
 | Target | Gate |
 |---|---|
-| `typescript-fetch` | `npm install`, `tsc --noEmit`, `npm run build` |
-| `typescript-angular` | `npm install`, `npm run build` (ng-packagr) |
+| `typescript-fetch` | `pnpm install --frozen-lockfile` from the root lockfile, `tsc --noEmit`, `pnpm run build` |
+| `typescript-angular` | `pnpm install --frozen-lockfile` from the root lockfile, `pnpm run build` (ng-packagr) |
 | `go` | `go vet ./...`, `go build ./...` (no `go mod tidy`: the generated `go.mod` and `go.sum` carry entries tidying would change) |
 | `java` | `mvn -B install -DskipTests` (install, so `tests/java` resolves the SDK from the local Maven repository) |
 | `python` | install in a fresh virtual environment with `mypy` and `types-python-dateutil`, `mypy` on the package, `python -c "import vulnfeed_sdk"` |
 
-The generator writes no lockfile, so the TypeScript gates use `npm install`, not `npm ci`. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
+The generator writes no lockfile, and nothing handwritten goes under `sdks/`, so the two TypeScript SDKs form the root pnpm workspace and the root `pnpm-lock.yaml` pins their build dependencies (ADR-0020). A generated `package.json` that the lockfile does not match fails the gate; refresh it with `pnpm install --lockfile-only` in the same change. The workspace hoists `tslib`, which the generated Angular `package.json` does not declare. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
 
 Toolchain versions are pinned in `tools/versions.env` and, for local work, in `mise.toml` (`mise install`). These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
 
@@ -66,7 +66,7 @@ func TestUnknownCveIsNotFound(t *testing.T) {
 
 ### 4.3 Prism
 
-Prism 5.16.0 runs from npm (`@stoplight/prism-cli`, exact version in `test/prism/package.json`, pinned by `test/prism/package-lock.json`, ADR-0018): Docker Hub has no 5.16.0 image. `test/prism/with-mock.sh` starts `prism mock` on `127.0.0.1:4010` with `spec/upstream/openapi.yaml`, waits until it answers, runs the contract tests, and stops it on every exit path. M0 confirmed on the 3.1 file:
+Prism 5.16.0 runs from its npm package (`@stoplight/prism-cli`, exact version in `test/prism/package.json`, pinned by `test/prism/pnpm-lock.yaml`, ADR-0018 and ADR-0020): Docker Hub has no 5.16.0 image. `test/prism/with-mock.sh` starts `prism mock` on `127.0.0.1:4010` with `spec/upstream/openapi.yaml`, waits until it answers, runs the contract tests, and stops it on every exit path. M0 confirmed on the 3.1 file:
 
 - Static mocks are built from `vulnfeed`'s schema-level `examples` and type placeholders (`"string"`), which is enough for shape and status assertions.
 - `Prefer: code=404` is honoured. The body is built from the `ErrorModel` examples, so its `status` field reads `400`; tests assert the HTTP status, not the body's `status`.

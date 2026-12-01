@@ -17,7 +17,7 @@ import (
 const (
 	repo     = "d-bryan/vulnfeed"
 	commit   = "efc64b598de8c5bff0836d06195494d6bfb46018"
-	spectral = "npx --yes @stoplight/spectral-cli@6.17.1 lint -r spec/rules/.spectral.yaml -f json --fail-severity error build/pin/spec/upstream/openapi.yaml"
+	spectral = "pnpm dlx @stoplight/spectral-cli@6.17.1 lint -r spec/rules/.spectral.yaml -f json --fail-severity error build/pin/spec/upstream/openapi.yaml"
 	oasdiff  = "docker.io/tufin/oasdiff:v1.41.0@sha256:ea90"
 )
 

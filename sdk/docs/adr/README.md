@@ -21,7 +21,8 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0015](0015-server-is-vulnfeed-taken-as-published.md) | The server is `d-bryan/vulnfeed`, taken as published | Proposed |
 | [0016](0016-generate-from-the-servers-openapi-3-0-document.md) | Generate from the server's published OpenAPI 3.0.3 document | Proposed |
 | [0017](0017-sdk-built-ingest-snapshot-and-local-integration-tests.md) | Integration data from an SDK-built ingest snapshot, integration tests run locally | Proposed |
-| [0018](0018-prism-from-npm-pinned-by-lockfile.md) | Prism from npm, pinned by a lockfile, amending ADR-0008 | Proposed |
+| [0018](0018-prism-from-npm-pinned-by-lockfile.md) | Prism from npm, pinned by a lockfile, amending ADR-0008 | Proposed, amended by ADR-0020 |
 | [0019](0019-staging-branch-before-master.md) | Feature branches merge into `staging`; only `staging` is promoted to `master` | Proposed |
+| [0020](0020-pnpm-instead-of-npm.md) | pnpm instead of npm: a root workspace for the generated TypeScript SDKs, standalone lockfiles elsewhere, amending ADR-0018 | Proposed |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.

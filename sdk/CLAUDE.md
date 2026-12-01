@@ -65,7 +65,7 @@ Rules:
 | `openspec validate --all --strict` | OpenSpec structure of every spec and active change |
 | `openspec validate --archived` | Archived changes with unticked tasks |
 | `openspec status --change <change>` | Which artifacts of a change exist and what comes next |
-| `mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, Python) |
+| `mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, pnpm, Python) |
 | `make pin TAG=vX.Y.Z` | Needs `podman login ghcr.io` (the server's images are private). Read both spec files of a `d-bryan/vulnfeed` release at its tag, check them, record tag, commit, hashes and image digests in `spec/spec.lock`, update the changelog, run `make spec` |
 | `make pin TAG=vX.Y.Z SERVER_REPO=../vulnfeed` | Local development only (ADR-0014): pin a tag from a local server checkout. CI and `make release-prep` refuse the result |
 | `make fixtures` | Build the local integration snapshot with the pinned ingest image (ADR-0017); needs `podman login ghcr.io` for a release pin. `REBUILD=1` to replace an existing one. Needs network access to the upstream feeds |

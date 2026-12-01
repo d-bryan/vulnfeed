@@ -8,7 +8,7 @@ import (
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
 )
 
-const cmd = "npx --yes @stoplight/spectral-cli@6.17.1 lint -r spec/rules/.spectral.yaml -f json --fail-severity error spec.yaml"
+const cmd = "pnpm dlx @stoplight/spectral-cli@6.17.1 lint -r spec/rules/.spectral.yaml -f json --fail-severity error spec.yaml"
 
 func TestErrorsBecomeOneLineEachAndWarningsPass(t *testing.T) {
 	f := run.NewFake()

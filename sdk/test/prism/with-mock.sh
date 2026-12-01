@@ -24,9 +24,10 @@ if curl -s -o /dev/null --max-time 2 "$url/"; then
 	exit 1
 fi
 
-if [ ! -d "$here/node_modules" ] || [ "$here/package-lock.json" -nt "$here/node_modules" ]; then
-	(cd "$here" && $run npm ci --no-audit --no-fund --silent) || {
-		echo "with-mock: npm ci in test/prism failed" >&2
+# Prism is pinned by test/prism/pnpm-lock.yaml (ADR-0018, ADR-0020).
+if [ ! -d "$here/node_modules" ] || [ "$here/pnpm-lock.yaml" -nt "$here/node_modules" ]; then
+	(cd "$here" && $run pnpm install --frozen-lockfile --silent) || {
+		echo "with-mock: pnpm install in test/prism failed" >&2
 		exit 1
 	}
 	touch "$here/node_modules"

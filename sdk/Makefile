@@ -7,7 +7,7 @@ include tools/versions.env
 ENGINE ?= podman
 export ENGINE
 
-OPENSPEC := npx --yes @fission-ai/openspec@$(OPENSPEC_VERSION)
+OPENSPEC = $(PNPM) dlx @fission-ai/openspec@$(OPENSPEC_VERSION)
 SDKTOOL := build/sdktool
 GOLANGCI := go tool -modfile=../golangci-lint/go.mod golangci-lint
 SDKTOOL_SOURCES := $(shell find tools/sdktool -name '*.go' -o -name go.mod -o -name go.sum)
@@ -34,6 +34,9 @@ GENERATOR := $(OPENAPI_GENERATOR_IMAGE)@$(OPENAPI_GENERATOR_DIGEST)
 ASCIIDOCTOR := $(ASCIIDOCTOR_IMAGE)@$(ASCIIDOCTOR_DIGEST)
 # Locally, toolchains come from mise.toml; in CI the setup actions put them on PATH.
 MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
+# pnpm from mise.toml (ADR-0020). The generated TypeScript SDKs install from the root
+# workspace lockfile; every other JavaScript package from its own pnpm-lock.yaml.
+PNPM := $(MISE) pnpm
 # Docker writes as root unless told otherwise; rootless Podman maps to the caller.
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
@@ -116,11 +119,18 @@ build: check-lang
 		echo "build: $$t"; \
 	done
 
+# The TypeScript gates install from the root pnpm-lock.yaml (frozen: a generated
+# package.json the lockfile does not match fails here); --ignore-scripts skips the
+# SDK's own prepare script, and the root workspace sets verifyDepsBeforeRun: false,
+# so nothing is written under sdks/ (switch-to-pnpm design D1).
 build-typescript-fetch:
-	cd sdks/typescript-fetch && $(MISE) npm install --no-package-lock --no-audit --no-fund --silent && $(MISE) npx tsc --noEmit && $(MISE) npm run build --silent
+	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./sdks/typescript-fetch
+	$(PNPM) -C sdks/typescript-fetch exec tsc --noEmit
+	$(PNPM) -C sdks/typescript-fetch run --silent build
 
 build-typescript-angular:
-	cd sdks/typescript-angular && $(MISE) npm install --no-package-lock --no-audit --no-fund --silent && $(MISE) npm run build --silent
+	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./sdks/typescript-angular
+	$(PNPM) -C sdks/typescript-angular run --silent build
 
 build-go:
 	cd sdks/go && $(MISE) go vet ./... && $(MISE) go build ./...
@@ -142,7 +152,7 @@ test-unit: check-lang
 	done
 
 test-unit-typescript-fetch test-unit-typescript-angular: test-unit-%:
-	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run --exclude 'contract/**' --exclude 'integration/**'
+	$(PNPM) -C tests/$* install --frozen-lockfile --silent && $(PNPM) -C tests/$* exec vitest run --exclude 'contract/**' --exclude 'integration/**'
 
 test-unit-go:
 	cd tests/go && $(MISE) go test -count=1 ./...
@@ -162,7 +172,7 @@ test-contract: check-lang $(SDKTOOL)
 	done'
 
 test-contract-typescript-fetch test-contract-typescript-angular: test-contract-%:
-	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run contract/
+	$(PNPM) -C tests/$* install --frozen-lockfile --silent && $(PNPM) -C tests/$* exec vitest run contract/
 
 test-contract-go:
 	cd tests/go && $(MISE) go test -count=1 -tags contract ./contract/...
@@ -186,7 +196,7 @@ test-integration: check-lang $(SDKTOOL)
 	done'
 
 test-integration-typescript-fetch test-integration-typescript-angular: test-integration-%:
-	cd tests/$* && $(MISE) npm install --no-audit --no-fund --silent && $(MISE) npx vitest run integration/
+	$(PNPM) -C tests/$* install --frozen-lockfile --silent && $(PNPM) -C tests/$* exec vitest run integration/
 
 test-integration-go:
 	cd tests/go && $(MISE) go test -count=1 -tags integration ./integration/...

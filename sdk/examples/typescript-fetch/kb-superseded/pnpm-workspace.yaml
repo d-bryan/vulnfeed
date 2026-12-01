@@ -1,0 +1,4 @@
+# A standalone pnpm project with its own pnpm-lock.yaml, outside the root SDK
+# workspace (ADR-0020).
+packages:
+  - .

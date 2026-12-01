@@ -1,0 +1,6 @@
+# A standalone pnpm project with its own pnpm-lock.yaml, outside the root SDK
+# workspace (ADR-0020). It installs the built SDK from sdks/typescript-angular/dist
+# as a copy whose Angular peers resolve here, so there is one @angular/core
+# (the npm setup needed install-links=true for this, docs/m0-findings.md 8a).
+packages:
+  - .

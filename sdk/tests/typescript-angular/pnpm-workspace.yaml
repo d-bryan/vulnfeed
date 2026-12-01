@@ -1,0 +1,9 @@
+# A standalone pnpm project with its own pnpm-lock.yaml, outside the root SDK
+# workspace (ADR-0020). It installs the built SDK from sdks/typescript-angular/dist
+# as a copy whose Angular peers resolve here, so there is one @angular/core.
+# esbuild (from vitest) ships its binary as an optional dependency; its install
+# script is not needed.
+packages:
+  - .
+allowBuilds:
+  esbuild: false

@@ -1,6 +1,6 @@
 //go:build spectral
 
-// These tests run the real Spectral CLI (via npx) on spec/rules/testdata.
+// These tests run the real Spectral CLI (via pnpm dlx) on spec/rules/testdata.
 // They need Node; run them with `make rules-check`.
 package subset
 

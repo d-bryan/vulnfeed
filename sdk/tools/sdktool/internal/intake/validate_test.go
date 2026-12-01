@@ -9,7 +9,7 @@ import (
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
 )
 
-const validateCmd = "npx --yes @stoplight/spectral-cli@6.17.1 lint -r spec/rules/oas30.spectral.yaml -f json --fail-severity error spec/upstream/openapi-3.0.yaml"
+const validateCmd = "pnpm dlx @stoplight/spectral-cli@6.17.1 lint -r spec/rules/oas30.spectral.yaml -f json --fail-severity error spec/upstream/openapi-3.0.yaml"
 
 // Scenario: Response without a description
 func TestValidate30ReportsSchemaErrors(t *testing.T) {
