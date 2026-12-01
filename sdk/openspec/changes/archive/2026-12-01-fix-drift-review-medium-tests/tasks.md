@@ -23,8 +23,8 @@
 ## 5. Integration checks
 
 - [x] 5.1 `openspec validate fix-drift-review-medium-tests --strict` and `openspec validate --all --strict` pass
-- [ ] 5.2 `make check` passes, and `git status --porcelain` shows no change after it
-- [ ] 5.3 `make test-integration LANG=go` passes on the local snapshot with `VULNFEED_FULL_PORT=18080 VULNFEED_PARTIAL_PORT=18081`, if the snapshot is available
+- [x] 5.2 `make check` passes, and `git status --porcelain` shows no change after it
+- [x] 5.3 `make test-integration LANG=go` passes on the local snapshot with `VULNFEED_FULL_PORT=18080 VULNFEED_PARTIAL_PORT=18081`, if the snapshot is available
 
 ## Workflow follow-up
 
