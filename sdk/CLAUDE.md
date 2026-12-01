@@ -49,7 +49,7 @@ Rules:
 - **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec (as recommended server work in `DEPENDENCIES.md`), `config/`, or `templates/`.
 - **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`, or `make pin TAG=<server tag> SERVER_REPO=<path>` for a local development pin.
 - **Never edit `spec/derived/`.** `make spec` writes it.
-- **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. No `latest` tags, no unpinned GitHub Actions.
+- **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. An image digest is the one of its multi-platform index, never one platform's manifest (`make images-check`). No `latest` tags, no unpinned GitHub Actions.
 - **Branch flow** (ADR-0019): feature branch, then `staging`, then `master`. Branch from `staging` and open the pull request against `staging`. Only a pull request from `staging` merges into `master` (CI job `branch-flow`). `master` stays the default branch, the source of truth and the only branch release tags are cut from. After each promotion, `staging` is fast-forwarded to `master`. CI runs on both branches.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
 - **Every scenario of capability `sdk-scenarios` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.

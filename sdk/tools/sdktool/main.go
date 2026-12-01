@@ -20,6 +20,7 @@ import (
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/drift"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/fixtures"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/imagecheck"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/intake"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/pin"
@@ -57,6 +58,41 @@ var subcommands = map[string]subcommand{
 	"contract-coverage": contractCoverageCmd,
 	"scenarios-check":   scenariosCheckCmd,
 	"branch-check":      branchCheckCmd,
+	"image-check":       imageCheckCmd,
+}
+
+// imageCheckCmd fails when an image of tools/versions.env is not pinned by the
+// digest of a multi-platform index that offers linux/amd64 and linux/arm64
+// (capability repo-tooling). --registry sends every image to one registry API
+// base URL, for tests.
+func imageCheckCmd(args []string, stdout io.Writer) error {
+	const synopsis = "image-check [--env <tools/versions.env>] [--registry <base url>]"
+	fs := flag.NewFlagSet("image-check", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	env := fs.String("env", "tools/versions.env", "pinned versions file")
+	base := fs.String("registry", "", "registry API base URL for every image (tests)")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return cli.Usage("image-check", synopsis)
+	}
+	raw, err := os.ReadFile(*env)
+	if err != nil {
+		return cli.Fail("image-check", *env, "file is missing")
+	}
+	client := imagecheck.Default()
+	if *base != "" {
+		client.Base = func(string) string { return *base }
+	}
+	var findings []string
+	for _, p := range imagecheck.Pins(imagecheck.ParseEnv(raw)) {
+		finding, err := client.Check(p)
+		if err != nil {
+			return cli.Fail("image-check", *env, err.Error())
+		}
+		if finding != "" {
+			findings = append(findings, finding)
+		}
+	}
+	return report("image-check", *env, "image pin(s) not multi-platform", findings, stdout)
 }
 
 // branchCheckCmd fails a pull request into master from any branch other than

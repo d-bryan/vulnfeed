@@ -25,7 +25,7 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 
 ### 4.1 `tools/versions.env`
 
-The values live only in `tools/versions.env`; this section says what each key pins and what reads it, so a version bump never makes it wrong. The Makefile includes the file, every CI job loads it into `$GITHUB_ENV`, and `sdktool changelog-tooling` turns each key changed since the latest release tag into a Tooling line of `CHANGELOG.md` (section 4.3). Images are pinned by digest. A new key needs a row here (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
+The values live only in `tools/versions.env`; this section says what each key pins and what reads it, so a version bump never makes it wrong. The Makefile includes the file, every CI job loads it into `$GITHUB_ENV`, and `sdktool changelog-tooling` turns each key changed since the latest release tag into a Tooling line of `CHANGELOG.md` (section 4.3). Images are pinned by the digest of their multi-platform image index (`docker buildx imagetools inspect <image:tag>`, the top-level `Digest`), never by one platform's manifest digest, which an amd64 CI runner cannot run; `make images-check` (`sdktool image-check`) requires every `*_DIGEST` to be an index offering `linux/amd64` and `linux/arm64` (capability `repo-tooling`, "Pinned images run on every platform"). A new key needs a row here (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
 
 | Key | Pins | Read by |
 |---|---|---|
@@ -71,6 +71,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `bump-check` | `release-versioning` |
 | `docs-check` | `api-docs` (every internal link of the HTML reference and of the rendered AsciiDoc reference has its anchor; the rendered AsciiDoc has the handwritten sections) |
 | `branch-check` | `ci-pipeline` (a pull request into `master` must come from `staging`, ADR-0019) |
+| `image-check` | `repo-tooling` (every `*_DIGEST` of `tools/versions.env` is a multi-platform index with `linux/amd64` and `linux/arm64`; asks the registries anonymously) |
 | `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps, no write permissions, no `-latest` runner) |
 | `drift` | `ci-pipeline` (regenerated files, tracked or untracked, must match the commit) |
 
@@ -117,6 +118,7 @@ All jobs run on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`
 | Job | Runs | What the target does | Tools | Capability |
 |---|---|---|---|---|
 | `branch-flow` | `make branch-check` | `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from any branch but `staging`, passes when there is no pull request | Go | `ci-pipeline` |
+| `images` | `make images-check` | `sdktool image-check`: asks Docker Hub for each pinned image digest and fails unless it is an index offering `linux/amd64` and `linux/arm64` (the runners are amd64) | Go | `repo-tooling` |
 | `openspec` | `make openspec-check` | `openspec validate --all --strict` and `openspec validate --archived` (through `pnpm dlx`), then `sdktool workflow-lint` | Node and pnpm from `mise.toml` (`install_args: node pnpm`, `MISE_EXEC_AUTO_INSTALL=false`), Go | `ci-pipeline` |
 | `sdktool` | `make sdktool-check` | `go vet`, `golangci-lint` with `tools/sdktool/.golangci.yml` (default linters plus the `gofmt` formatter), `go test ./...`, which includes every repocheck test | Go | `repo-tooling`, and every capability with a repocheck test |
 | `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses a local pin when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |

@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -106,6 +109,35 @@ func TestBranchCheckRejectsAFeatureBranchIntoMaster(t *testing.T) {
 	errOut.Reset()
 	if code := run([]string{"branch-check", "--base", "master"}, &out, &errOut); code != 2 || !strings.HasPrefix(errOut.String(), "sdktool branch-check: usage:") {
 		t.Fatalf("missing --head: exit %d, stderr %q", code, errOut.String())
+	}
+}
+
+// Scenario (repo-tooling): Digest of one platform's manifest
+func TestImageCheckNamesASinglePlatformPin(t *testing.T) {
+	const manifest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v2/openapitools/openapi-generator-cli/manifests/"+manifest {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `{"mediaType":"application/vnd.oci.image.manifest.v1+json","layers":[]}`)
+	}))
+	defer srv.Close()
+	env := filepath.Join(t.TempDir(), "versions.env")
+	content := "GO_VERSION=1.27.4\nOPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0\nOPENAPI_GENERATOR_DIGEST=" + manifest + "\n"
+	if err := os.WriteFile(env, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	code := run([]string{"image-check", "--env", env, "--registry", srv.URL}, &out, &errOut)
+	if code != 1 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errOut.String())
+	}
+	if !strings.HasPrefix(out.String(), "OPENAPI_GENERATOR_DIGEST: ") || !strings.Contains(out.String(), "single-platform manifest") {
+		t.Errorf("stdout = %q, want the key and single-platform manifest", out.String())
+	}
+	if want := "sdktool image-check: " + env + ": 1 image pin(s) not multi-platform\n"; errOut.String() != want {
+		t.Errorf("stderr = %q, want %q", errOut.String(), want)
 	}
 }
 
