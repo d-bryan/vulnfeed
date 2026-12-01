@@ -3,7 +3,7 @@
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
 kind cluster on Podman to run them in.
 
-> Work in progress. The charts, Tiltfile and CI land in later phases; see
+> Work in progress: the charts and the Tiltfile are here; CI lands next. See
 > `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md`.
 
 ## Prerequisites
@@ -33,6 +33,38 @@ make script-test   # tests for the shell scripts (scripts/tests/)
 make sync-check    # copied role files still match the vulnfeed checkout
 make sync          # refresh them from the checkout
 ```
+
+## Run the stack
+
+The vulnfeed, vulnfeed-client and vulnfeed-sdk checkouts must sit next to
+this one. Tilt builds the server, ingest and client images from them.
+
+```sh
+make up     # create the kind cluster if needed, then tilt up (UI on http://localhost:10350)
+make e2e    # the same, non-interactive (tilt ci); exits 0 once the smoke checks pass
+make down   # tilt down, then delete the cluster
+```
+
+| What           | Where                     |
+| -------------- | ------------------------- |
+| Client         | http://127.0.0.1:3000     |
+| API            | http://127.0.0.1:18080    |
+
+- Both are Tilt port-forwards on loopback only; the API has no
+  authentication.
+- The dev values load a small data set, which takes minutes. The smoke checks
+  run once the load is done. `make up TILT_ARGS=--ingest-all` loads
+  everything instead (5–8 GiB of memory for the ingest pod).
+- The Tilt UI's `vulnfeed-ingest-refresh-now` button runs a refresh at once
+  instead of waiting for the schedule.
+- When a change alters the first-load Job, Tilt deletes and re-creates it
+  (Jobs are immutable), and it skips the load if the database already has
+  data. An unchanged Job isn't run again.
+- The siblings are found from git's common dir, so they resolve the same from
+  a worktree. Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`
+  (or `VF_ROOT` for their parent directory). Tilt stops at load time, naming
+  the variable, if one is missing.
+- Tilt refuses any kube context other than `kind-vulnfeed`.
 
 ## Local cluster
 
@@ -90,7 +122,8 @@ builds through Podman's Docker-compatible API, then loads each image into the
 node with `kind load` (it logs `Loading image to KIND`). No ctlptl and no
 registry container are needed.
 
-It needs three variables in Tilt's environment:
+It needs three variables in Tilt's environment. `make up` and `make e2e` set
+all three: `DOCKER_HOST` from `scripts/podman-socket.sh` unless you set it.
 
 | Variable | Value | Why |
 |---|---|---|
