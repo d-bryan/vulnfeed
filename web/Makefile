@@ -30,7 +30,7 @@ define act_run
 endef
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck lint test format-check build check ci ci-pr
+.PHONY: help install typecheck lint test format-check build check ci ci-pr nginx-test
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -55,6 +55,9 @@ build: ## build: tsc -b && vite build, into dist/
 	$(PNPM) build
 
 check: typecheck lint test format-check build ## check: every CI check, in CI's order (run make install first)
+
+nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
+	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
 
 ci: ## ci: the CI workflow under act, as a push (needs Podman or DOCKER_HOST)
 	$(call act_run,push)

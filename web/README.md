@@ -80,6 +80,15 @@ Set the two ports in a `.env` here (see [`.env.example`](.env.example)) or in th
 
 The client container is an unprivileged nginx on a read-only root filesystem. It serves the app and proxies `/v1` to the server, so the browser only ever talks to one origin (vulnfeed has no CORS). Like vulnfeed itself, it answers only to a `localhost`, `127.0.0.1` or `[::1]` `Host` and returns 421 to anything else. That keeps vulnfeed's protection against DNS rebinding.
 
+Two environment variables change that for other deployments, such as a Kubernetes chart. Compose needs neither, since the image's defaults are its values:
+
+| Variable                  | Default                     | What it sets                                                                                               |
+| ------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `NGINX_VULNFEED_UPSTREAM` | `http://vulnfeed:8080`      | The API `/v1` is proxied to: a URL with no path. Use a fully qualified name; nginx ignores search domains. |
+| `NGINX_SERVER_NAMES`      | `localhost 127.0.0.1 [::1]` | The `Host` names nginx answers to (an nginx `server_name` list). Every other `Host` still gets 421.        |
+
+`make nginx-test` builds the image and checks both, and the defaults (needs Podman; it isn't part of `make check` or CI).
+
 ## Load the data
 
 vulnfeed serves only what has been ingested. These six loads light up every screen and every link between them:
