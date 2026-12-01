@@ -3,8 +3,8 @@
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
 kind cluster on Podman to run them in.
 
-> Work in progress: the charts and the Tiltfile are here; CI lands next. See
-> `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md`.
+> Work in progress: the charts, the Tiltfile and CI are here; the docs pass
+> comes next. See `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md`.
 
 ## Prerequisites
 
@@ -26,13 +26,46 @@ SHA-256 check against the hash in its signed provenance file.
 ## Chart checks
 
 ```sh
+make check         # everything CI runs, plus sync-check
 make lint          # helm lint --strict, minimal and dev values
 make render-check  # kubeconform, digest pins, no NodePort/LoadBalancer
 make unit          # helm-unittest
-make script-test   # tests for the shell scripts (scripts/tests/)
+make package       # helm package both charts into dist/
+make repo-check    # pin-check, parity-check, script-test, hooks-test, shell-lint
 make sync-check    # copied role files still match the vulnfeed checkout
 make sync          # refresh them from the checkout
 ```
+
+`make check` runs `branch-check lint render-check unit package repo-check`
+(`CHECK_TARGETS` in the Makefile), the same list the CI jobs call one each, and
+`parity-check` fails if the two drift apart.
+
+## CI
+
+`.github/workflows/ci.yml` checks the charts and the scripts only: no
+cluster, no image builds, nothing published. Its six jobs (`branch-flow`,
+`lint`, `render`, `unit`, `package`, `repo`) each call one `make` target, the
+`CHECK_TARGETS` list above. Run it locally with
+[act](https://github.com/nektos/act) on Podman before any GitHub runner:
+
+```sh
+make ci                # as a push
+make ci-pr             # as a pull request into staging
+make ci-pr-master      # as a pull request from staging into master
+make ci-pr-master-bad  # passes only if branch-flow refuses a feature branch into master
+```
+
+- act runs each job in the `catthehacker/ubuntu` runner image (`.actrc`) and
+  reaches Podman through the same socket as Tilt.
+- It runs the working tree, uncommitted changes included. From a git worktree
+  it runs in a temporary clone instead, since a worktree's `.git` points
+  outside what act copies into the jobs; the clone is removed afterwards.
+- With `gh` logged in (or `GITHUB_TOKEN` exported), each target passes the
+  token to act as the `GITHUB_TOKEN` secret, by name only, so mise's
+  downloads aren't rate-limited.
+- act ignores the workflow's `branches` filters: the event file decides what
+  runs. `make ci-pr-master-bad` passes only when act fails *and* its log
+  carries branch-check's own message, never on an unrelated failure.
 
 ## Run the stack
 

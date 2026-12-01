@@ -31,6 +31,14 @@ export HELM_UNITTEST_SHA256 := cc13dc1d4a50327f99472d9b058dda56024aa846e418358cc
 
 CHARTS := $(notdir $(wildcard charts/*))
 
+# What `make check` runs, and exactly the targets the CI workflow's jobs call
+# (scripts/parity-check.sh compares them). sync-check is local only: CI has
+# no vulnfeed checkout.
+CHECK_TARGETS := branch-check lint render-check unit package repo-check
+
+# Every tracked shell script except the upstream copy, which is never edited.
+SHELL_FILES = $(filter-out charts/vulnfeed/files/10-roles.sh,$(shell git ls-files '*.sh'))
+
 # Tilt builds through the Docker API, not the docker CLI. On Podman it needs
 # the machine's API socket and BuildKit off (Podman's API has no BuildKit
 # session endpoint). Looked up only when a Tilt target runs.
@@ -42,6 +50,13 @@ define tilt_env_check
 	@if [ -z '$(TILT_DOCKER_HOST)' ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi
 endef
 
+# act runs .github/workflows/ci.yml locally in containers (.actrc maps
+# ubuntu-24.04 to the runner image), through the same Podman socket as Tilt.
+# scripts/act-run.sh does the rest: the worktree clone, the token, the flags;
+# see its header.
+ACT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
+act_run = DOCKER_HOST='$(ACT_DOCKER_HOST)' scripts/act-run.sh
+
 .PHONY: help
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -50,6 +65,37 @@ help: ## List the targets
 tools: ## Install the pinned tools (mise.toml) and Helm plugins
 	mise install
 	scripts/install-helm-plugins.sh
+
+.PHONY: check
+check: $(CHECK_TARGETS) sync-check ## Run every check CI runs, plus sync-check
+
+.PHONY: branch-check
+branch-check: ## Only staging merges into master (BASE_REF/HEAD_REF from CI's env)
+	scripts/branch-check.sh
+
+.PHONY: package
+package: ## helm package each chart into dist/
+	helm package $(addprefix charts/,$(CHARTS)) -d dist/
+
+.PHONY: repo-check
+repo-check: pin-check parity-check script-test hooks-test shell-lint ## Pins, CI parity, script and hook tests, shell lint
+
+.PHONY: pin-check
+pin-check: ## Actions by SHA, images by digest, no -latest runners or :latest tags
+	scripts/pin-check.sh
+
+.PHONY: parity-check
+parity-check: ## The CI workflow's make targets equal CHECK_TARGETS
+	scripts/parity-check.sh
+
+.PHONY: hooks-test
+hooks-test: ## Run the Claude Code hooks' tests
+	bash .claude/hooks/test/run.sh
+
+.PHONY: shell-lint
+shell-lint: ## shellcheck and shfmt -d every tracked .sh (except the upstream 10-roles.sh)
+	shellcheck -x $(SHELL_FILES)
+	shfmt -d $(SHELL_FILES)
 
 .PHONY: lint
 lint: ## helm lint --strict each chart with its minimal and dev values
@@ -83,6 +129,23 @@ sync: ## Copy roles.sql and 10-roles.sh from the vulnfeed checkout
 .PHONY: sync-check
 sync-check: ## Check the copied role files match the vulnfeed checkout
 	VULNFEED_SRC="$(VULNFEED_SRC)" scripts/sync-check.sh
+
+.PHONY: ci
+ci: ## The CI workflow under act, as a push (needs Podman or DOCKER_HOST)
+	$(act_run) push
+
+.PHONY: ci-pr
+ci-pr: ## The CI workflow under act, as a pull request into staging
+	$(act_run) pull_request -e .github/act/pr-staging.json
+
+.PHONY: ci-pr-master
+ci-pr-master: ## The CI workflow under act, as a pull request from staging into master
+	$(act_run) pull_request -e .github/act/pr-master.json
+
+.PHONY: ci-pr-master-bad
+ci-pr-master-bad: ## Passes only if branch-flow, under act, refuses a feature branch into master
+	$(act_run) --expect-refusal "branch-check: only staging merges into master" \
+		pull_request -e .github/act/pr-master-bad.json -j branch-flow
 
 .PHONY: up
 up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--ingest-all loads everything)
