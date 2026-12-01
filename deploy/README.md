@@ -52,6 +52,13 @@ make cluster-delete   # delete it
   Kubernetes API server, on `127.0.0.1` (a random port); workloads are
   reached only through Tilt port-forwards on `127.0.0.1`.
 
+## Data loading
+
+With `ingest.enabled` (on in `values/dev/`), the server chart loads data
+itself. The first-load Job skips a database that already has data, serve
+waits until there is some, and a CronJob refreshes it at 03:00 UTC on the 1st
+and 15th (`ingest.refresh`). `ingest.jobs` lists what each run loads.
+
 ## How images reach kind on Podman
 
 Tilt's built-in kind support works on Podman without a local registry. Tilt

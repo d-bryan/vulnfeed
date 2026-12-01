@@ -20,6 +20,10 @@ serve:
   allowedHosts: []
   # Go's soft memory limit. Keep resources.limits.memory above it.
   gomemlimit: 1GiB
+  # With ingest.enabled, hold serve (a read-only init container, as the serve
+  # role) until the first load has loaded something. Ignored when the chart
+  # loads no data, so serve never waits for a load nothing will run.
+  waitForData: true
   resources:
     requests:
       cpu: 100m
@@ -28,14 +32,18 @@ serve:
       memory: 1536Mi
 
 ingest:
-  # The data load: one Job, <fullname>-ingest. It waits for PostgreSQL, then
-  # runs one init container per entry in jobs, strictly one after another,
-  # so two loads of the same source never overlap (vulnfeed refuses that).
+  # Loading data. With enabled, the chart renders:
+  #   - the first load, a Job (<fullname>-ingest). It waits for PostgreSQL,
+  #     skips everything when the database already has data, and otherwise
+  #     runs one init container per entry in jobs, strictly one after another,
+  #     so two loads of the same source never overlap (vulnfeed refuses that);
+  #   - the refresh, a CronJob (<fullname>-ingest-refresh, see refresh below)
+  #     that runs the same entries on a schedule and always loads.
   #
-  # Jobs are immutable. While the Job exists (ttlSecondsAfterFinished), a
-  # `helm upgrade` that changes it fails with "field is immutable": delete it
-  # first (kubectl delete job <fullname>-ingest), or upgrade with
-  # ingest.enabled=false. Once it is gone, an upgrade runs the load again.
+  # Jobs are immutable. While the first-load Job exists
+  # (ttlSecondsAfterFinished), a `helm upgrade` that changes it fails with
+  # "field is immutable": delete it first (kubectl delete job
+  # <fullname>-ingest). Re-creating it is safe: it skips loaded data.
   enabled: false
   # Pinned by its multi-platform index digest (0.1.0). Tilt replaces it with
   # a local build.
@@ -70,10 +78,28 @@ ingest:
   # A failed load is not retried: rerun the Job instead.
   backoffLimit: 0
   ttlSecondsAfterFinished: 86400
+  refresh:
+    enabled: true
+    # The 1st and 15th at 03:00: cron can't say "every 14 days", and this is
+    # the closest. The gaps are 14 days, and 14 to 17 from the 15th to the
+    # next 1st; config.stale_after (432h, 18 days) sits above the longest.
+    # Change both together.
+    schedule: "0 3 1,15 * *"
+    timeZone: Etc/UTC
+    # A run missed by more than this (cluster down) is skipped, not run late.
+    startingDeadlineSeconds: 3600
+    successfulJobsHistoryLimit: 1
+    failedJobsHistoryLimit: 2
 
 # vulnfeed's settings file, rendered verbatim as config.yaml and read by serve
 # (and ingest) with --config. VULNFEED_* environment variables win over it.
-config: {}
+# Your keys merge into this map; set a key to null to drop it.
+config:
+  # vulnfeed's default is 7 days, which would report the data as stale for
+  # half of every refresh cycle. 18 days covers the longest gap between
+  # ingest.refresh.schedule's runs (the 15th to the next 1st: up to 17 days)
+  # plus a day for the run itself.
+  stale_after: 432h
 
 auth:
   # Name of an existing Secret with the keys postgres-password,

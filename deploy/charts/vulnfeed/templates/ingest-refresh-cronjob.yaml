@@ -1,0 +1,29 @@
+{{- if and .Values.ingest.enabled .Values.ingest.refresh.enabled }}
+{{- $refresh := .Values.ingest.refresh }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  # Refreshes the data on a schedule. Each run is a new Job, so changing
+  # ingest.jobs only updates this template.
+  name: {{ include "vulnfeed.fullname" . }}-ingest-refresh
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "ingest-refresh") | nindent 4 }}
+spec:
+  schedule: {{ $refresh.schedule | quote }}
+  timeZone: {{ $refresh.timeZone | quote }}
+  # A slow refresh is never doubled up. One that fires during the first
+  # load fails on vulnfeed's per-source lock; the next one runs normally.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ $refresh.startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: {{ $refresh.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ $refresh.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.ingest.backoffLimit }}
+      template:
+        metadata:
+          labels:
+            {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "ingest-refresh") | nindent 12 }}
+        spec:
+          {{- include "vulnfeed.ingestPod" (dict "ctx" . "skipIfLoaded" false) | nindent 10 }}
+{{- end }}

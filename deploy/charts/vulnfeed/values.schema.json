@@ -45,7 +45,8 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "gomemlimit": { "type": "string", "minLength": 1 },
-        "resources": { "$ref": "#/definitions/resources" }
+        "resources": { "$ref": "#/definitions/resources" },
+        "waitForData": { "type": "boolean" }
       }
     },
     "ingest": {
@@ -80,7 +81,19 @@
         "resources": { "$ref": "#/definitions/resources" },
         "tmpSizeLimit": { "type": "string", "minLength": 1 },
         "backoffLimit": { "type": "integer", "minimum": 0 },
-        "ttlSecondsAfterFinished": { "type": "integer", "minimum": 0 }
+        "ttlSecondsAfterFinished": { "type": "integer", "minimum": 0 },
+        "refresh": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "schedule": { "type": "string", "minLength": 9 },
+            "timeZone": { "type": "string", "minLength": 1 },
+            "startingDeadlineSeconds": { "type": "integer", "minimum": 0 },
+            "successfulJobsHistoryLimit": { "type": "integer", "minimum": 0 },
+            "failedJobsHistoryLimit": { "type": "integer", "minimum": 0 }
+          }
+        }
       }
     },
     "config": {
