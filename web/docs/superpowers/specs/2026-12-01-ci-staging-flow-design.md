@@ -34,7 +34,7 @@ and publishing are out of scope (owner, 2026-12-01).
 
 1. **One `check` job whose steps call `make` targets (chosen).** One container
    and one `pnpm install` under `act`; one required check on GitHub; `make
-   check` is exactly what CI runs.
+check` is exactly what CI runs.
 2. One job per check, as vulnfeed does. Named failures and parallel jobs on
    GitHub, but five installs and five containers under `act`, and five
    required checks to keep in step with the rulesets.
@@ -52,7 +52,7 @@ The owner picked 1: the checks take seconds once installed, and fast local
 - `permissions: contents: read`; checkout with `persist-credentials: false`.
 - One job `check` on `ubuntu-latest` with a timeout: checkout, Node 24 (as the
   Dockerfile), pnpm at `packageManager`'s version, `pnpm install
-  --frozen-lockfile`, then one step each for `make typecheck`, `make lint`,
+--frozen-lockfile`, then one step each for `make typecheck`, `make lint`,
   `make test`, `make format-check`, `make build`.
 - Actions pinned by commit SHA with the release in a comment.
 
