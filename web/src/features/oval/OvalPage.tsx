@@ -8,7 +8,7 @@ import { useSources } from '../sources/useSources';
 import { OvalAdvisories } from './OvalAdvisories';
 import { OvalByCve } from './OvalByCve';
 import { OvalByPackage } from './OvalByPackage';
-import { ovalReleases } from './ovalReleases';
+import { ovalReleases, preferredOvalRelease } from './ovalReleases';
 
 const TABS: OvalTab[] = ['package', 'cve', 'advisories'];
 
@@ -43,15 +43,17 @@ export function OvalPage() {
         </Page>
       );
     }
-    const first = releases[0];
-    if (!first) {
+    const preferred = preferredOvalRelease(releases);
+    if (!preferred) {
       return (
         <Page title="OVAL" subtitle={subtitle}>
           <EmptyState message="No OVAL release is enabled on this server." />
         </Page>
       );
     }
-    return <Navigate replace to={paths.oval({ ...first, tab })} />;
+    return (
+      <Navigate replace to={paths.oval({ family: preferred.family, release: preferred.release, tab })} />
+    );
   }
 
   // A stale URL may name a release the server doesn't have; keep it selectable
@@ -72,7 +74,7 @@ export function OvalPage() {
           value={family}
           onChange={(e) => {
             const f = e.target.value;
-            const r = releases.find((x) => x.family === f)?.release ?? '';
+            const r = preferredOvalRelease(releases.filter((x) => x.family === f))?.release ?? '';
             navigate(paths.oval({ family: f, release: r, tab }));
           }}
           sx={{ minWidth: 200 }}

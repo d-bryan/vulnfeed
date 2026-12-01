@@ -12,7 +12,7 @@ import { examples } from '../../examples';
 import { paths } from '../../paths';
 import { useSdkQuery } from '../../query/useSdkQuery';
 import { useApis } from '../../sdk/client';
-import { ovalReleases } from '../oval/ovalReleases';
+import { ovalReleases, preferredOvalRelease } from '../oval/ovalReleases';
 import { useSources } from '../sources/useSources';
 import { normalizeCveId } from './cveId';
 import { CveSourceTabs } from './CveSourceTabs';
@@ -90,7 +90,8 @@ export function CveLookupPage() {
   const id = raw ? normalizeCveId(raw) : null;
   const { cveApi } = useApis();
   const sources = useSources();
-  const firstOval = ovalReleases(sources.data)[0];
+  const oval = preferredOvalRelease(ovalReleases(sources.data));
+  const firstOval = oval && { family: oval.family, release: oval.release };
   const params = { cveId: id ?? '' };
   const query = useSdkQuery(
     { api: cveApi, label: 'CveApi.getCve', params, run: (api) => api.getCve(params) },
