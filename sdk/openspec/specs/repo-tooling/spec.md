@@ -22,3 +22,34 @@ When an `sdktool` subcommand fails, it SHALL exit non-zero and print one line na
 - **WHEN** `sdktool lock verify` is run
 - **THEN** it exits non-zero
 - **AND** prints one line naming `lock verify`, `spec/spec.lock` and that the file is missing
+
+### Requirement: Go code is formatted
+`make sdktool-check` SHALL exit non-zero and name the file and line when a Go file under `tools/sdktool` is not formatted as `gofmt` would format it.
+
+#### Scenario: Unformatted file
+- **GIVEN** a Go file under `tools/sdktool` with a blank line `gofmt` would remove
+- **WHEN** `make sdktool-check` is run
+- **THEN** it exits non-zero and prints the file, the line and `gofmt`
+
+#### Scenario: Formatted tree
+- **GIVEN** every Go file under `tools/sdktool` is `gofmt` formatted
+- **WHEN** `make sdktool-check` is run
+- **THEN** the formatting check reports nothing
+
+### Requirement: The tooling design reference is complete
+`make check` SHALL fail and name what is missing when `docs/specs/SPEC-005-release-tooling-and-ci.md` does not mention a key of `tools/versions.env` in section 4.1, an `sdktool` subcommand in section 4.2, or a job of `.github/workflows/ci.yml` together with the `make` target it runs in section 4.5.
+
+#### Scenario: New pinned tool
+- **GIVEN** a key added to `tools/versions.env` but not to SPEC-005 section 4.1
+- **WHEN** `make check` is run
+- **THEN** it fails and names the key
+
+#### Scenario: New CI job
+- **GIVEN** a CI job whose name or `make` target is missing from SPEC-005 section 4.5
+- **WHEN** `make check` is run
+- **THEN** it fails and names the job
+
+#### Scenario: Reference in step with the tooling
+- **GIVEN** SPEC-005 names every key, subcommand and job with its target
+- **WHEN** `make check` is run
+- **THEN** the check passes
