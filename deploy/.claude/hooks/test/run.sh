@@ -40,7 +40,12 @@ for c in 'podman system prune -af' 'docker volume prune' 'podman image prune' \
 	'kubectl config delete-user me' 'kubectl config set current-context prod' \
 	'kubectl --context prod get pods' 'helm --kube-context=prod list' \
 	'kubectl get pods --context="work"' 'kubectl --kubeconfig ~/.kube/work get pods' \
-	'KUBECONFIG=$HOME/.kube/other kubectl get pods' 'helm list --kubeconfig=/etc/kube/admin.conf'; do
+	'KUBECONFIG=$HOME/.kube/other kubectl get pods' 'helm list --kubeconfig=/etc/kube/admin.conf' \
+	'kind delete cluster -nother' 'kind delete cluster -n=other' 'kind delete cluster -n vulnfeed -nother' \
+	'KUBECONFIG=/tmp/../Users/x/.kube/config kubectl get pods' \
+	'kubectl --kubeconfig /tmp/a/../../etc/kube.conf get pods' \
+	'KUBECONFIG=/tmp/a/kc:/Users/x/.kube/config kubectl get pods' \
+	'kubectl --kubeconfig=/tmp/a:/etc/kube.conf get pods' 'KUBECONFIG=relative/kc kubectl get pods'; do
 	expect bash-guard.sh 2 Refused "$(bash_json "$c")"
 done
 # --- bash-guard: allowed ---
@@ -50,6 +55,8 @@ for c in 'ls -la' 'make down' 'kind delete cluster --name vulnfeed' 'kind delete
 	'kubectl --context kind-vulnfeed get pods' 'helm --kube-context=kind-vulnfeed list' \
 	'kubectl config current-context' 'kubectl config view --minify' 'kubectl config get-contexts' \
 	'KUBECONFIG=/tmp/x/kc tilt alpha tiltfile-result' 'podman ps -a 2>&1 | head' \
+	'kind delete cluster -nvulnfeed' 'kind delete cluster -n=vulnfeed' \
+	'KUBECONFIG=/tmp/a/kc:/tmp/b/kc kubectl config view' \
 	'kind get clusters' 'git status'; do
 	expect bash-guard.sh 0 '' "$(bash_json "$c")"
 done
@@ -61,6 +68,12 @@ cleanup() {
 	rm -rf "$tmp"
 }
 trap cleanup EXIT
+
+# --- bash-guard: a symlink inside a temp dir that points outside it ---
+ln -s "$hooks" "$tmp/link"
+expect bash-guard.sh 2 Refused "$(bash_json "KUBECONFIG=$tmp/link/kc kubectl get pods")"
+mkdir -p "$tmp/real"
+expect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc kubectl get pods")"
 
 # --- file hooks inside this project (a throwaway worktree of this repo) ---
 git -C "$root" worktree add -q --detach "$wt" HEAD
