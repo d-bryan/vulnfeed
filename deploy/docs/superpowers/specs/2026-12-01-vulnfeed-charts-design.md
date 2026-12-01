@@ -26,7 +26,8 @@ CI proves the charts are correct (lint, render, schema-validate, unit-test, pack
 
 - Publishing charts or images. CI packages the `.tgz` files only to prove they build. Chart versions stay `0.1.0`. A GHCR OCI publish job comes when the move to GitHub runners happens.
 - Installing into a cluster in CI (no kind-in-CI, no `ct install`). Deferred to GitHub runners.
-- An umbrella chart, external or operator-managed PostgreSQL, Ingress, TLS, HA, metrics/monitoring, a CronJob schedule for ingest.
+- An umbrella chart, external or operator-managed PostgreSQL, Ingress, TLS, HA, metrics/monitoring.
+- Loading only what's missing: the first load is all-or-nothing (see "Data: first load, gate and refresh").
 - Running the SDK's integration suite in-cluster. It needs a fixed fixture snapshot (~300 MB dumps, not in git) and two server instances.
 - Pushing to GitHub, creating the remote, or applying rulesets. The owner does those.
 
@@ -172,6 +173,28 @@ README.md
   - `values/dev/ingest-all.yaml` opts into `all` and documents the 5–8 GiB requirement.
   - Same-source concurrency: the ordered init containers mean two loads never overlap. The default set has two `cve` entries, and vulnfeed's per-source lock would make the second exit at once.
 
+### Data: first load, gate and refresh
+
+Owner's intent: serve should not start on an empty database; a deployment that already holds data must not load it again (on a restart, an upgrade, or a re-created Job); and the data should be refreshed every 14 days. What gets loaded stays `ingest.jobs`.
+
+"Has data" means at least one row of `meta.source_status` with `last_success_at` set. vulnfeed writes that table as the ingest role, and its `Prepare` grants the serve role `USAGE` and `SELECT` on `meta`, so both roles can read it. A missing table (a database never prepared) counts as no data.
+
+- **First load (the existing `<fullname>-ingest` Job, now skipped when data exists):**
+  - After `wait-for-postgresql`, a `check-loaded` init container (postgres image, `psql` as the ingest role) checks for data. When it finds some, it writes a marker file to a shared `emptyDir`.
+  - `ingest-run.sh` exits 0 at once when the marker exists, logging `skipped: <args> (data already loaded)`. So the Job always completes, and loads only on an empty database.
+  - This also makes the Job safe to re-create: once the TTL removes it, the next `helm upgrade` or Tilt run re-creates it, and it skips.
+  - All-or-nothing: data from any one load skips every entry. A source added to `ingest.jobs` later arrives with the next refresh.
+- **serve gate:**
+  - A `wait-for-data` init container in the serve pod (postgres image, `psql` as the **serve** role, read-only) loops until the database has data, logging every minute while it waits. serve starts after that. The pod holds no ingest credentials and reserves no ingest memory.
+  - It is rendered when `ingest.enabled` is true and `serve.waitForData` (default true) is true. With ingest off, serve starts at once, because nothing in the release would ever load data.
+  - It passes as soon as the first entry has loaded, not when the whole Job is done. serve then answers with partial data while the rest loads.
+- **Refresh (`<fullname>-ingest-refresh` CronJob):**
+  - Rendered when `ingest.enabled` and `ingest.refresh.enabled` (default true) are both true. Its pod is the same ordered pod as the first load (a shared template), with `wait-for-postgresql`, `ingest.jobs` and the exit-3 wrapper, but no `check-loaded`: a refresh always loads.
+  - `schedule: "0 3 1,15 * *"` with `timeZone: Etc/UTC`, the closest cron gets to "every 14 days". Also `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`, and history limits of 1 successful and 2 failed runs. Each is a value under `ingest.refresh`.
+  - A CronJob creates a new Job per run, so changing `ingest.jobs` just updates the CronJob, and `helm upgrade` works.
+  - If a refresh fires while the first load is still running, vulnfeed's per-source lock makes its first overlapping load exit 1, and that run fails. The next schedule runs normally. This is rare, and accepted.
+- **Staleness:** the chart's default `config` sets `stale_after: 360h` (15 days). vulnfeed's own default is 7 days, which would report the data as stale for half of every 14-day cycle. The values comment ties the two together.
+
 ### `charts/vulnfeed-client`
 
 - Deployment + Service (ClusterIP, 8080). The image is a value with no published default: Tilt supplies the local build, and plain `helm install` must set it.
@@ -193,8 +216,8 @@ README.md
   - `allow_k8s_contexts('kind-vulnfeed')` only.
   - Builds `vulnfeed` (target `serve`) and `vulnfeed-ingest` (target `ingest`) from `../vulnfeed`, and the client from `../vulnfeed-client`. The paths are overridable through Tilt config args or env, and Tilt fails with a clear message if a checkout is missing.
   - Always builds from the sibling checkouts. There is no published-image mode while the GHCR images are private (see "Changes after approval").
-  - Deploys both charts with `values/dev/`. Resource dependencies: postgres → serve → client.
-  - The ingest Job is its own Tilt resource (`vulnfeed-ingest`).
+  - Deploys both charts with `values/dev/`. Resource dependencies: postgres → ingest; postgres → serve (serve's `wait-for-data` holds it until the first load has data); serve → client; ingest and client → smoke. Ingest must not depend on serve, or the two would wait on each other forever.
+  - The ingest Job is its own Tilt resource (`vulnfeed-ingest`). The refresh CronJob is one too, with a manual trigger that runs `kubectl create job --from=cronjob/vulnfeed-ingest-refresh` against `kind-vulnfeed`.
   - Port-forwards: client `127.0.0.1:3000` → 8080, API `127.0.0.1:18080` → 8080. These match the compose ports.
 - **Smoke checks** (Tilt `local_resource`s, run after ingest; part of `tilt ci`):
   1. `../vulnfeed/examples/check-sources.sh` with `VULNFEED_URL=http://127.0.0.1:18080` (needs bash, curl, jq).
@@ -295,6 +318,10 @@ README.md
 
 ## Changes after approval
 
+- **First load skipped when data exists, serve gated on data, refresh every 14 days** (owner decision, 2026-12-01; see "Data: first load, gate and refresh"). An ingest CronJob is no longer a non-goal. Approaches considered:
+  - **Config-driven `ingest all`** (vulnfeed's `config:` switches pick the sources) instead of `ingest.jobs`. The owner kept `ingest.jobs`.
+  - **The first load as init containers in serve's pod.** Rejected: the pod would hold the ingest credentials and keep ingest's 2–6 GiB memory reservation for its lifetime, and would need internet egress.
+  - **Chosen:** keep the first-load Job, add a `check-loaded` skip to it, give serve a read-only `wait-for-data` init container, and add a refresh CronJob that shares the Job's pod template.
 - **Tilt builds from the sibling checkouts only** (owner decision, 2026-12-01). The `images=published` option and its GHCR pull secret are dropped until the owner makes the image repositories public. The chart defaults still name the GHCR images, pinned by their index digests, which replace the arm64 child digests first copied from `spec.lock`.
 - **Ingest runs as one ordered Job**, not one Job per entry: one init container per `ingest.jobs` entry. The default set loads two `cve` feeds, and vulnfeed refuses overlapping loads of a source (plan Task 3).
 - **Shell linting** (owner decision): shellcheck 0.11.0 and shfmt 3.14.1 are pinned, and `shell-lint` and `hooks-test` are part of `repo-check` and so of CI (plan Task 6).
