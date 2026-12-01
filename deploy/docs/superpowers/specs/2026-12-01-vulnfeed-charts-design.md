@@ -332,7 +332,7 @@ Owner's intent:
   - The client also showed 502s instead of an empty UI while serve wasn't ready.
   - The client shows nothing without data either way, so the gate only added failure modes.
   - The chart's default `ingest.jobs` is now `all`. The dev values keep the small set.
-- **`stale_after` default 432h (18 days) instead of the approved 360h**, and a 6-hour deadline on each refresh run (Task 3b; owner to confirm). The schedule's longest gap is 17 days, so 360h would have reported refreshed data as stale for up to 2 days in most months. The deadline keeps a hung run from blocking later ones under `concurrencyPolicy: Forbid`.
+- **`stale_after` default 432h (18 days) instead of the approved 360h**, and a 6-hour deadline on each refresh run (Task 3b). The owner approved 432h on 2026-12-01; the deadline is Claude's call. The schedule's longest gap is 17 days, so 360h would have reported refreshed data as stale for up to 2 days in most months. The deadline keeps a hung run from blocking later ones under `concurrencyPolicy: Forbid`.
 - **First load skipped when data exists, serve gated on data, refresh every 14 days** (owner decision, 2026-12-01; see "Data: first load in the background, and refresh"). An ingest CronJob is no longer a non-goal. Approaches considered:
   - **Config-driven `ingest all`** (vulnfeed's `config:` switches pick the sources) instead of `ingest.jobs`. The owner kept `ingest.jobs`.
   - **The first load as init containers in serve's pod.** Rejected: the pod would hold the ingest credentials and keep ingest's 2–6 GiB memory reservation for its lifetime, and would need internet egress.
