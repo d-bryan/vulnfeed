@@ -37,6 +37,48 @@ doesn't.)
 {{- end }}
 
 {{/*
+The first-load Job's name: <fullname>-ingest on install (revision 1, and
+always under `helm template`), <fullname>-ingest-r<revision> after that.
+*/}}
+{{- define "vulnfeed.ingestJobName" -}}
+{{- $base := printf "%s-ingest" (include "vulnfeed.fullname" .) }}
+{{- if gt (int .Release.Revision) 1 }}
+{{- printf "%s-r%d" $base (int .Release.Revision) | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- $base }}
+{{- end }}
+{{- end }}
+
+{{/*
+Where load pods run: ingest.nodeSelector and ingest.tolerations as given, and
+ingest.affinity, which by default prefers a node without this release's serve
+pod (a soft preference: on a one-node cluster the pod still schedules).
+*/}}
+{{- define "vulnfeed.ingestPlacement" -}}
+{{- with .Values.ingest.nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.ingest.tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+affinity:
+{{- if .Values.ingest.affinity }}
+  {{- toYaml .Values.ingest.affinity | nindent 2 }}
+{{- else }}
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "serve") | nindent 14 }}
+{{- end }}
+{{- end }}
+
+{{/*
 Container securityContext for everything but PostgreSQL itself: UID 65532,
 no privilege escalation, no capabilities. Takes (dict "readOnlyRootFilesystem" bool).
 */}}
@@ -70,13 +112,14 @@ Pod spec shared by the first-load Job and the refresh CronJob. Takes
 (dict "ctx" $ "skipIfLoaded" bool).
 
   wait-for-postgresql  until PostgreSQL accepts TCP connections
-  check-loaded         first load only: marks a database that has data
+  check-loaded         first load only: marks a database that has data, or
+                       that another load is filling
   <ingest.jobs>        one load each, strictly in order, via ingest-run.sh
 */}}
 {{- define "vulnfeed.ingestPod" -}}
 {{- $ctx := .ctx }}
 {{- $skip := .skipIfLoaded }}
-{{- $dsn := include "vulnfeed.dsn" (dict "ctx" $ctx "role" "vulnfeed_ingest") }}
+{{- $dsn := include "vulnfeed.dsn" (dict "ctx" $ctx "role" "vulnfeed_ingest") -}}
 restartPolicy: Never
 {{- with $ctx.Values.imagePullSecrets }}
 imagePullSecrets:
@@ -84,6 +127,7 @@ imagePullSecrets:
 {{- end }}
 automountServiceAccountToken: false
 enableServiceLinks: false
+{{ include "vulnfeed.ingestPlacement" $ctx | trim }}
 initContainers:
   # A load that starts before PostgreSQL is up exits 1, and the Job never
   # retries. pg_isready goes over TCP: initdb's temporary server is

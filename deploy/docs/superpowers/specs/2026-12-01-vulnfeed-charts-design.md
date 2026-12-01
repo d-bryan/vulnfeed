@@ -158,8 +158,9 @@ README.md
   - `make sync-check` diffs them against `../vulnfeed` when that checkout exists, and reports "skipped" otherwise (as in CI).
   - `make sync` refreshes them.
 - **ingest Job** (`ingest.enabled`; Tilt enables it, the default is off):
-  - One Job, `<fullname>-ingest`, with one init container per entry in `ingest.jobs` (name + args), run strictly in order. Each uses the `vulnfeed-ingest` image, the ingest DSN + `PGPASSWORD`, and an `emptyDir` at `/tmp` with a `sizeLimit`.
-  - Resources from values, sized for a full load: a 6 GiB memory request, an 8 GiB `GOMEMLIMIT`, and 16 GiB `/tmp`.
+  - One first-load Job per Helm revision (`<fullname>-ingest`, then `<fullname>-ingest-r<revision>`; see Data), with one init container per entry in `ingest.jobs` (name + args), run strictly in order. Each uses the `vulnfeed-ingest` image, the ingest DSN + `PGPASSWORD`, and an `emptyDir` at `/tmp` with a `sizeLimit`.
+  - Resources from values, sized for a full load: a 6 GiB memory request, an 8 GiB `GOMEMLIMIT`, a 10 GiB `ephemeral-storage` request (owner decision, for growth; a full load peaked at about 10–11 GiB in `/tmp`), and a 16 GiB `/tmp` `sizeLimit`.
+  - Placement: `ingest.nodeSelector` and `ingest.tolerations` (empty by default) and `ingest.affinity`. Empty `affinity` means a soft preference for a node without the release's serve pod. These apply to the first load and to every refresh.
   - `backoffLimit` low and `ttlSecondsAfterFinished` set.
   - Exit code 3 (partial) must not cause endless retries, and must be visible as a warning rather than a silent pass. The builder picks the mechanism (`podFailurePolicy` or a thin wrapper).
   - Job names must be safe to re-apply (Jobs are immutable).
@@ -189,10 +190,15 @@ Owner's intent:
 - `--wait` returns once PostgreSQL and serve are ready, typically within a few minutes;
 - `--wait --wait-for-jobs` with a `--timeout` of 45m or more also waits for the whole load (about 35 minutes measured on 8 vCPUs; allow more on smaller machines).
 
-- **First load (the existing `<fullname>-ingest` Job, now skipped when data exists):**
-  - After `wait-for-postgresql`, a `check-loaded` init container (postgres image, `psql` as the ingest role) checks for data. When it finds some, it writes a marker file to a shared `emptyDir`.
+- **First load (the first-load Job, skipped when data exists or a load is running):**
+  - After `wait-for-postgresql`, a `check-loaded` init container (postgres image, `psql` as the ingest role) checks for data, and for a held vulnfeed advisory lock (namespace `0x76666564`, in `pg_locks`), which means another load is running. When it finds either, it writes a marker file to a shared `emptyDir`.
   - `ingest-run.sh` exits 0 at once when the marker exists, logging `skipped: <args> (data already loaded)`. So the Job always completes, and loads only on an empty database.
   - This also makes the Job safe to re-create: once the TTL removes it, the next `helm upgrade` or Tilt run re-creates it, and it skips.
+  - Name: `<fullname>-ingest` at revision 1, which is always the case under Tilt, since `helm template` renders revision 1. From revision 2 on, it's `<fullname>-ingest-r<revision>`.
+    - Each `helm upgrade` therefore creates a new Job rather than changing an immutable one, and that Job skips in seconds.
+    - The Job carries `helm.sh/resource-policy: keep`, so Helm doesn't delete an earlier revision's Job on upgrade. A first load still running finishes, and the TTL removes old Jobs.
+    - An upgrade during the first load creates a Job whose `check-loaded` sees the first load's lock and skips, so the two never load side by side. A small window remains with a list of loads: between two entries no lock is held for the few seconds the next container takes to start.
+    - `keep` also leaves the Jobs behind on `helm uninstall`. A reinstall under the same release name within the TTL would adopt the old `<fullname>-ingest` Job (Helm adopts objects carrying its release annotations) and run no first load, or fail as immutable if the Job changed. The README says to delete them first.
   - All-or-nothing: data from any one load skips every entry. A source added to `ingest.jobs` later arrives with the next refresh.
 - **serve doesn't wait.** It starts at once and becomes ready as soon as PostgreSQL answers; its `/readyz` only pings the database. During the first load, serve and the client answer with no data, then partial data, and `/v1/sources` shows which sources have loaded. (A `wait-for-data` gate was built in Task 3b and removed in Task 3c; see "Changes after approval".)
 - **Refresh (`<fullname>-ingest-refresh` CronJob):**
@@ -321,12 +327,19 @@ Owner's intent:
 - The Tilt image-loading mechanism on Podman (`kind load` vs local registry).
 - How ingest exit code 3 is surfaced (the plan settles on a wrapper script).
 - Resource defaults (requests/limits, `GOMEMLIMIT`, emptyDir sizes, PVC size).
+- **Open (owner, 2026-12-01): revisit PostgreSQL's persistent volume after the first full load.** Today it's `postgresql.storage: 20Gi` with the cluster's default StorageClass; vulnfeed measured about 12 GB after `ingest all`. Size it, and settle StorageClass, growth and retention, from a real full run. Volume claim templates can't be resized through the StatefulSet, so changing the size later means expanding the PVC itself or re-creating it.
 - Exact kind node image and the matching kubeconform Kubernetes version.
 - helm-unittest vs scripted assertions, depending on Helm 4 compatibility.
 - Internal layout of templates and helpers; chart `values.schema.json` (encouraged).
 
 ## Changes after approval
 
+- **A first-load Job per Helm revision, a 10 GiB disk request, and placement values** (owner decisions, 2026-12-01; Task 3d).
+  - The revision-suffixed name, with `resource-policy: keep`, makes plain `helm upgrade` work without deleting the Job by hand. It replaces the "delete the Job first" advice.
+  - The owner considered a Helm `post-install`/`post-upgrade` hook Job and rejected it: Helm waits for hook Jobs to complete, so every install and upgrade would block for the whole load.
+  - `ephemeral-storage: 10Gi` reserves node disk for `/tmp`.
+  - `ingest.nodeSelector`, `tolerations` and `affinity` let the load be kept off serving nodes; the default prefers a node without serve.
+  - After the final review (Claude's call): `check-loaded` also skips while a vulnfeed advisory lock is held, so an upgrade during the first load doesn't start a second load beside it; and the uninstall/reinstall cost of `keep` is documented.
 - **The first load runs in the background, and the chart loads everything by default** (owner decision, 2026-12-01; Task 3c). The serve `wait-for-data` gate is removed.
   - Why: with the gate, `helm install --wait` failed when the first item took longer than the Deployment's 10-minute progress deadline. kstatus scores `ProgressDeadlineExceeded` as Failed, and Helm 4 stops on Failed whatever `--timeout` says.
   - The client also showed 502s instead of an empty UI while serve wasn't ready.

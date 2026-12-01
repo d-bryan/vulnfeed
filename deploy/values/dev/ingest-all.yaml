@@ -18,4 +18,5 @@ ingest:
     requests:
       cpu: "1"
       memory: 6Gi
+      ephemeral-storage: 10Gi
   tmpSizeLimit: 16Gi
