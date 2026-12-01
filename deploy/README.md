@@ -64,7 +64,11 @@ itself, in the background:
 - **serve and the client don't wait for it.** They come up as soon as
   PostgreSQL answers, and fill in as sources finish; `/v1/sources` shows what
   has loaded. So `helm install --wait` returns in minutes. Add
-  `--wait-for-jobs --timeout 45m` to wait for the load as well.
+  `--wait-for-jobs` and a `--timeout` of 45m or more to wait for the load as
+  well (about 35 minutes on 8 vCPUs; allow more on smaller machines).
+- **If serve stays empty**, check the first-load pod: it requests 6 GiB of
+  memory, and on a node without that much free it stays `Pending`, which
+  `--wait` doesn't report.
 - **Refresh:** a CronJob reloads at 03:00 UTC on the 1st and 15th
   (`ingest.refresh`). vulnfeed's `stale_after` is set to 18 days to match.
 

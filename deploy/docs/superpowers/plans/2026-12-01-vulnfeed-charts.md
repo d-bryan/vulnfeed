@@ -60,11 +60,11 @@
 
 1. **ingest exits 3 (partial success).** Expected: the Job succeeds, and the log carries `WARNING: partial ingest` with the args. Exit 1 and 2 fail the Job. Pinned by `scripts/tests/ingest-run.test.sh` (Task 3).
 2. **A password with URL or shell characters (`p@ss/w:rd`).** Expected: rendering fails with `auth.<key> must match ^[A-Za-z0-9_-]+$`, rather than producing a DSN that breaks at runtime. Pinned by a unit test in Task 2.
-3. **The two `cve` entries in the default ingest set** (`paloalto`, `mitre`) would hit vulnfeed's per-source lock if run concurrently. Expected: they run strictly one after another. Pinned by the init-container order unit test in Task 3.
+3. **The two `cve` entries in the dev values' small set** (`paloalto`, `mitre`) would hit vulnfeed's per-source lock if run concurrently. Expected: they run strictly one after another. Pinned by the init-container order unit test in Task 3 (it reads `values/dev/vulnfeed.yaml` since Task 3c).
 4. **A sibling checkout that's missing, or a path that's wrong.** Expected: Tilt stops at load time naming the missing path and the env var that overrides it, rather than failing deep inside a build. Pinned by the `tiltfile-result` test in Task 5.
 5. **A current kube context that isn't `kind-vulnfeed`** (e.g. a work cluster). Expected: Tilt refuses to deploy. Pinned by the context test in Task 5.
 6. **The first-load Job re-created over a database that already has data** (after its TTL, an upgrade, or `tilt up` on an existing cluster). Expected: every entry logs `skipped: … (data already loaded)`, the Job completes, and nothing is loaded again. Pinned by the `loaded` case of `data-state.test.sh` and the marker case of `ingest-run.test.sh` (Task 3b).
-7. **A database that was never prepared** (no `meta.source_status`). Expected: it counts as no data. `check-loaded` doesn't fail, and `wait-for-data` keeps waiting. Pinned by the `no-table` case (Task 3b).
+7. **A database that was never prepared** (no `meta.source_status`). Expected: it counts as no data, and `check-loaded` lets the load run instead of failing. Pinned by the `no-table` case (Task 3b).
 8. **A fresh install with a long first load** (the chart's default `all`, about 35 minutes). Expected: serve and PostgreSQL become ready in minutes and `helm install --wait` succeeds, while the load runs in the background. Pinned by serve_test's "starts at once while the first load runs" (Task 3c). Task 5's e2e run shows it in a cluster.
 
 ---
@@ -276,7 +276,7 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
 
 ### Task 3b: Data: first-load skip, serve gate, refresh CronJob (Phase 2b, branch `feat/ingest-refresh`)
 
-Implements the spec's "Data: first load, gate and refresh". It runs after Task 3 and before Task 4.
+Implements the spec's "Data: first load in the background, and refresh". It runs after Task 3 and before Task 4.
 
 **Files:**
 - Create: `charts/vulnfeed/files/data-state.sh`, `charts/vulnfeed/templates/ingest-refresh-cronjob.yaml`, `charts/vulnfeed/tests/refresh_test.yaml`, `scripts/tests/data-state.test.sh`
@@ -568,7 +568,7 @@ The owner's follow-up to Task 3b (see the spec's "Changes after approval"). It r
   - prerequisites (Podman machine, mise);
   - `make up/down/e2e`, and that Tilt builds all three images from the sibling checkouts;
   - `values/dev/ingest-all.yaml` (5–8 GiB);
-  - data loading: the chart loads everything by default and the dev values load a small set; the first load runs in the background and skips a database that already has data; serve doesn't wait for it, so `helm install --wait` returns in minutes, and `--wait-for-jobs --timeout 45m` waits for the load; the refresh CronJob runs on the 1st and 15th at 03:00 UTC, and `stale_after` is 432h (18 days) because of it; Tilt's manual refresh trigger;
+  - data loading: the chart loads everything by default and the dev values load a small set; the first load runs in the background and skips a database that already has data; serve doesn't wait for it, so `helm install --wait` returns in minutes, and `--wait-for-jobs` with a `--timeout` of 45m or more waits for the load; a first-load pod left `Pending` (node under 6 GiB free) leaves serve empty without `--wait` noticing; the refresh CronJob runs on the 1st and 15th at 03:00 UTC, and `stale_after` is 432h (18 days) because of it; Tilt's manual refresh trigger;
   - sibling-path overrides;
   - Tilt + kind on Podman notes;
   - the `make check` and `ci*` targets;

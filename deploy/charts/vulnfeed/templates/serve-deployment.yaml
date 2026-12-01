@@ -25,9 +25,9 @@ spec:
       # Service links would inject VULNFEED_* variables, vulnfeed's own
       # settings prefix.
       enableServiceLinks: false
-      # serve never waits for data: it starts once PostgreSQL answers, and
-      # the first load fills the database in the background. /v1/sources
-      # shows what has loaded so far.
+      # serve never waits for data: it starts at once, becomes ready when
+      # PostgreSQL answers, and the first load fills the database in the
+      # background. /v1/sources shows what has loaded so far.
       containers:
         - name: serve
           image: {{ .Values.serve.image | quote }}

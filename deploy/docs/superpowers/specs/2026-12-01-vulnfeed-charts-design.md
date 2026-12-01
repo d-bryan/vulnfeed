@@ -27,7 +27,7 @@ CI proves the charts are correct (lint, render, schema-validate, unit-test, pack
 - Publishing charts or images. CI packages the `.tgz` files only to prove they build. Chart versions stay `0.1.0`. A GHCR OCI publish job comes when the move to GitHub runners happens.
 - Installing into a cluster in CI (no kind-in-CI, no `ct install`). Deferred to GitHub runners.
 - An umbrella chart, external or operator-managed PostgreSQL, Ingress, TLS, HA, metrics/monitoring.
-- Loading only what's missing: the first load is all-or-nothing (see "Data: first load, gate and refresh").
+- Loading only what's missing: the first load is all-or-nothing (see "Data: first load in the background, and refresh").
 - Running the SDK's integration suite in-cluster. It needs a fixed fixture snapshot (~300 MB dumps, not in git) and two server instances.
 - Pushing to GitHub, creating the remote, or applying rulesets. The owner does those.
 
@@ -172,7 +172,7 @@ README.md
     - `msrc`
     - `cpe --feed nvd`
   - `values/dev/ingest-all.yaml` puts the chart's full load back on top of the dev values, and documents the 5–8 GiB requirement.
-  - Same-source concurrency: the ordered init containers mean two loads never overlap. The default set has two `cve` entries, and vulnfeed's per-source lock would make the second exit at once.
+  - Same-source concurrency: the ordered init containers mean two loads never overlap. The dev values' small set has two `cve` entries, and vulnfeed's per-source lock would make the second exit at once.
 
 ### Data: first load in the background, and refresh
 
@@ -187,14 +187,14 @@ Owner's intent:
 **Helm:** Helm 4 treats a running Job as ready unless `--wait-for-jobs` is set. serve and PostgreSQL don't wait for data, so the outcomes are:
 - `helm install` (Helm 4's default `hookOnly` wait) returns at once;
 - `--wait` returns once PostgreSQL and serve are ready, typically within a few minutes;
-- `--wait --wait-for-jobs --timeout 45m` also waits for the whole load.
+- `--wait --wait-for-jobs` with a `--timeout` of 45m or more also waits for the whole load (about 35 minutes measured on 8 vCPUs; allow more on smaller machines).
 
 - **First load (the existing `<fullname>-ingest` Job, now skipped when data exists):**
   - After `wait-for-postgresql`, a `check-loaded` init container (postgres image, `psql` as the ingest role) checks for data. When it finds some, it writes a marker file to a shared `emptyDir`.
   - `ingest-run.sh` exits 0 at once when the marker exists, logging `skipped: <args> (data already loaded)`. So the Job always completes, and loads only on an empty database.
   - This also makes the Job safe to re-create: once the TTL removes it, the next `helm upgrade` or Tilt run re-creates it, and it skips.
   - All-or-nothing: data from any one load skips every entry. A source added to `ingest.jobs` later arrives with the next refresh.
-- **serve doesn't wait.** It starts once PostgreSQL answers; its `/readyz` only pings the database. During the first load, serve and the client answer with no data, then partial data, and `/v1/sources` shows which sources have loaded. (A `wait-for-data` gate was built in Task 3b and removed in Task 3c; see "Changes after approval".)
+- **serve doesn't wait.** It starts at once and becomes ready as soon as PostgreSQL answers; its `/readyz` only pings the database. During the first load, serve and the client answer with no data, then partial data, and `/v1/sources` shows which sources have loaded. (A `wait-for-data` gate was built in Task 3b and removed in Task 3c; see "Changes after approval".)
 - **Refresh (`<fullname>-ingest-refresh` CronJob):**
   - Rendered when `ingest.enabled` and `ingest.refresh.enabled` (default true) are both true. Its pod is the same ordered pod as the first load (a shared template), with `wait-for-postgresql`, `ingest.jobs` and the exit-3 wrapper, but no `check-loaded`: a refresh always loads.
   - `schedule: "0 3 1,15 * *"` with `timeZone: Etc/UTC`, the closest cron gets to "every 14 days". Also `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`, and history limits of 1 successful and 2 failed runs. Each is a value under `ingest.refresh`.
@@ -333,7 +333,7 @@ Owner's intent:
   - The client shows nothing without data either way, so the gate only added failure modes.
   - The chart's default `ingest.jobs` is now `all`. The dev values keep the small set.
 - **`stale_after` default 432h (18 days) instead of the approved 360h**, and a 6-hour deadline on each refresh run (Task 3b; owner to confirm). The schedule's longest gap is 17 days, so 360h would have reported refreshed data as stale for up to 2 days in most months. The deadline keeps a hung run from blocking later ones under `concurrencyPolicy: Forbid`.
-- **First load skipped when data exists, serve gated on data, refresh every 14 days** (owner decision, 2026-12-01; see "Data: first load, gate and refresh"). An ingest CronJob is no longer a non-goal. Approaches considered:
+- **First load skipped when data exists, serve gated on data, refresh every 14 days** (owner decision, 2026-12-01; see "Data: first load in the background, and refresh"). An ingest CronJob is no longer a non-goal. Approaches considered:
   - **Config-driven `ingest all`** (vulnfeed's `config:` switches pick the sources) instead of `ingest.jobs`. The owner kept `ingest.jobs`.
   - **The first load as init containers in serve's pod.** Rejected: the pod would hold the ingest credentials and keep ingest's 2–6 GiB memory reservation for its lifetime, and would need internet egress.
   - **Chosen (gate later removed, see the entry above):** keep the first-load Job, add a `check-loaded` skip to it, give serve a read-only `wait-for-data` init container, and add a refresh CronJob that shares the Job's pod template.
