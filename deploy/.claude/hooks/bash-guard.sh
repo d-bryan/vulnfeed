@@ -47,15 +47,17 @@ resolved() {
 	(cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"
 }
 
-# temp_path PATH: true for an absolute path, with no .. segment, whose
-# directory resolves (symlinks followed, when it exists) under a temporary
-# directory.
+# temp_path PATH: true for an absolute path, with no .. segment, that is not
+# itself a symlink, and whose parent directory already exists and resolves
+# (symlinks followed) under a temporary directory. A parent that doesn't exist
+# yet fails: the same command could create it as a link elsewhere.
 temp_path() {
 	local p=$1 dir root
 	case $p in /*) ;; *) return 1 ;; esac
 	case "/$p/" in */../*) return 1 ;; esac
+	[ -L "$p" ] && return 1
 	dir=$(dirname "$p")
-	while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
+	[ -d "$dir" ] || return 1
 	dir=$(resolved "$dir")
 	for root in /tmp /var/folders "${TMPDIR:-}" "${CLAUDE_JOB_DIR:-}"; do
 		[ -n "$root" ] || continue
@@ -87,7 +89,9 @@ check() {
 	[[ $seg =~ $re_machine ]] && block "Refused: removing or resetting the Podman machine; $why."
 	[[ $seg =~ $re_kind_all ]] && block "Refused: kind delete clusters deletes every kind cluster; $why. Use kind delete cluster --name vulnfeed or make down."
 	if [[ $seg =~ $re_kind ]]; then
-		rest=$seg
+		# Quotes and backslashes are shell syntax, not part of kind's argv: drop
+		# them so a quoted "-nother" is seen as a name too.
+		rest=${seg//[\"\'\\]/}
 		while [[ $rest =~ $re_name ]]; do
 			names=$((names + 1))
 			name=$(unquote "${BASH_REMATCH[5]}")
