@@ -36,7 +36,7 @@ func registry(t *testing.T) *httptest.Server {
 				http.Error(w, "bad scope", http.StatusBadRequest)
 				return
 			}
-			fmt.Fprint(w, `{"token":"t0k"}`)
+			_, _ = fmt.Fprint(w, `{"token":"t0k"}`)
 			return
 		}
 		if r.Header.Get("Authorization") != "Bearer t0k" {
@@ -51,7 +51,7 @@ func registry(t *testing.T) *httptest.Server {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, body)
+		_, _ = fmt.Fprint(w, body)
 	}))
 	t.Cleanup(srv.Close)
 	return srv

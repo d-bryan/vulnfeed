@@ -120,7 +120,7 @@ func TestImageCheckNamesASinglePlatformPin(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprint(w, `{"mediaType":"application/vnd.oci.image.manifest.v1+json","layers":[]}`)
+		_, _ = fmt.Fprint(w, `{"mediaType":"application/vnd.oci.image.manifest.v1+json","layers":[]}`)
 	}))
 	defer srv.Close()
 	env := filepath.Join(t.TempDir(), "versions.env")
