@@ -1,4 +1,14 @@
 node_modules/
 dist/
+dist-ssr/
+*.local
+*.log
 .env
 .remember/
+.claude/worktrees/
+.superpowers/
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+.playwright-mcp/
