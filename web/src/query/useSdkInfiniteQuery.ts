@@ -1,7 +1,6 @@
 import type { BaseAPI } from '@d-bryan/vulnfeed-sdk-fetch';
 import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import { callKey, recordCall } from '../sdk/callLog';
-import { retryUnlessClientError } from './retry';
 
 /** One cursor-paged SDK call. `params` leaves out the cursor. */
 export interface SdkPageSpec<TApi extends BaseAPI, TItem> {
@@ -40,7 +39,6 @@ export function useSdkInfiniteQuery<TApi extends BaseAPI, TItem>(
   >({
     queryKey: [label, params, 'paged'],
     enabled: options.enabled ?? true,
-    retry: retryUnlessClientError,
     initialPageParam: undefined as string | undefined,
     // vulnfeed pages: follow nextCursor until it is absent.
     getNextPageParam: (last) => last.nextCursor ?? undefined,

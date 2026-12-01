@@ -2,7 +2,6 @@ import type { BaseAPI } from '@d-bryan/vulnfeed-sdk-fetch';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { callKey, recordCall } from '../sdk/callLog';
 import { isNotFound } from '../sdk/errors';
-import { retryUnlessClientError } from './retry';
 
 /** One SDK call: which API, how to label it on screen, and how to make it. */
 export interface SdkCallSpec<TApi extends BaseAPI, TResult> {
@@ -23,7 +22,6 @@ export function useSdkQuery<TApi extends BaseAPI, TResult>(
   return useQuery<TResult | null, Error>({
     queryKey: [label, params],
     enabled: options.enabled ?? true,
-    retry: retryUnlessClientError,
     queryFn: async () => {
       try {
         return await run(api.withMiddleware(recordCall(callKey(label, params), label)));
