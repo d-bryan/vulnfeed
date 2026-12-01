@@ -73,6 +73,8 @@
 
 Works in **`vulnfeed-client`**, not this repo. Create a worktree of `vulnfeed-client` on a new branch `feat/nginx-env-upstream` off its `staging`, at `vulnfeed-client/.claude/worktrees/nginx-env`. Commit there and do **not** merge: the owner pushes and opens the PR. Until it merges, later tasks set `CLIENT_SRC` to that worktree path.
 
+*Done 2026-12-01, with a change the owner asked for: merged locally into vulnfeed-client's `staging` (`fc3265d`), and the owner pushes later. The client's main checkout stays on `master` without the change, so Task 5 still sets `CLIENT_SRC` to the worktree, or to a checkout of the client's `staging`.*
+
 **Files (in vulnfeed-client):**
 - Modify: `nginx/vulnfeed-client.conf.template`
   - `set $vulnfeed http://vulnfeed:8080;` → `set $vulnfeed ${NGINX_VULNFEED_UPSTREAM};`
