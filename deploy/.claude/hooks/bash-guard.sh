@@ -28,7 +28,9 @@ re_volrm="${engine}[[:space:]]+volume[[:space:]]+(rm|remove)"
 re_machine='podman[[:space:]]+machine[[:space:]]+(rm|reset)'
 re_kind_all='kind[[:space:]]+delete[[:space:]]+clusters'
 re_kind='kind[[:space:]]+delete[[:space:]]+cluster([[:space:]]|$)'
-re_name='(--name[[:space:]=]+|-n[[:space:]]+)([^[:space:]]+)'
+# Every spelling of the name flag at a token start: --name X, --name=X, -n X,
+# -n=X and -nX (cobra accepts all of them). The value is group 5.
+re_name='(^|[[:space:]])(--name([[:space:]]+|=)|-n([[:space:]]+|=)?)([^[:space:]]+)'
 re_kcfg='kubectl[[:space:]]+(.*[[:space:]])?config[[:space:]]+(set|unset|set-[a-z-]+|use|use-context|rename-context|delete-[a-z-]+)([[:space:]]|$)'
 re_ctx='--(kube-)?context[[:space:]=]+([^[:space:]]+)'
 re_kubeconfig='(--kubeconfig[[:space:]=]+|KUBECONFIG=)([^[:space:]]+)'
@@ -40,14 +42,40 @@ unquote() {
 	printf '%s' "${v#\'}"
 }
 
-# temp_path PATH: true for a path under a temporary directory.
+# resolved DIR: DIR with symlinks resolved, or DIR itself when it doesn't exist.
+resolved() {
+	(cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"
+}
+
+# temp_path PATH: true for an absolute path, with no .. segment, whose
+# directory resolves (symlinks followed, when it exists) under a temporary
+# directory.
 temp_path() {
-	case $1 in
-	/tmp/* | /private/tmp/* | /var/folders/* | /private/var/folders/*) return 0 ;;
-	esac
-	[ -n "${TMPDIR:-}" ] && case $1 in "${TMPDIR%/}"/*) return 0 ;; esac
-	[ -n "${CLAUDE_JOB_DIR:-}" ] && case $1 in "$CLAUDE_JOB_DIR"/*) return 0 ;; esac
+	local p=$1 dir root
+	case $p in /*) ;; *) return 1 ;; esac
+	case "/$p/" in */../*) return 1 ;; esac
+	dir=$(dirname "$p")
+	while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
+	dir=$(resolved "$dir")
+	for root in /tmp /var/folders "${TMPDIR:-}" "${CLAUDE_JOB_DIR:-}"; do
+		[ -n "$root" ] || continue
+		root=$(resolved "${root%/}")
+		case "$dir/" in "$root"/*) return 0 ;; esac
+	done
 	return 1
+}
+
+# temp_paths LIST: true when every ':'-separated element passes temp_path
+# (KUBECONFIG is a list; kubectl merges every file in it).
+temp_paths() {
+	local rest=$1 el
+	[ -n "$rest" ] || return 1
+	while :; do
+		el=${rest%%:*}
+		temp_path "$el" || return 1
+		[ "$el" = "$rest" ] && return 0
+		rest=${rest#*:}
+	done
 }
 
 # check SEGMENT: refuse one simple command.
@@ -62,7 +90,7 @@ check() {
 		rest=$seg
 		while [[ $rest =~ $re_name ]]; do
 			names=$((names + 1))
-			name=$(unquote "${BASH_REMATCH[2]}")
+			name=$(unquote "${BASH_REMATCH[5]}")
 			[ "$name" = vulnfeed ] || ok=0
 			rest=${rest#*"${BASH_REMATCH[0]}"}
 		done
@@ -79,7 +107,7 @@ check() {
 	rest=$seg
 	while [[ $rest =~ $re_kubeconfig ]]; do
 		kc=$(unquote "${BASH_REMATCH[2]}")
-		temp_path "$kc" || block "Refused: kubeconfig '$kc' outside a temporary directory; $why. Only throwaway kubeconfigs under a temp dir are allowed."
+		temp_paths "$kc" || block "Refused: kubeconfig '$kc' outside a temporary directory; $why. Only throwaway kubeconfigs under a temp dir are allowed (absolute, no .., every ':' element)."
 		rest=${rest#*"${BASH_REMATCH[0]}"}
 	done
 	return 0
