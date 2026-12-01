@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# CI parity (CLAUDE.md): the make targets the CI workflow runs must be exactly
-# CHECK_TARGETS, the list `make check` runs. `tools` is setup, not a check.
+# CI parity (CLAUDE.md): every CI job calls exactly one make target, and the
+# set of those targets is CHECK_TARGETS, the list `make check` runs.
+#
+# An allow-list, so CI can't do anything `make check` doesn't:
+#   - every run: in the workflow is one line, `make <target>` or
+#     `make tools <target>` (tools is setup, not a check); a run: block
+#     (| or >), any other command, or a second make call fails, naming the
+#     line;
+#   - the Makefile's check: rule runs $(CHECK_TARGETS);
+#   - the targets CI calls equal CHECK_TARGETS.
 #
 #   parity-check.sh [workflow] [makefile]
-# Defaults: .github/workflows/ci.yml and Makefile. Exit 0 when the sets match,
-# 1 otherwise (printing both sets and the difference).
+# Defaults: .github/workflows/ci.yml and Makefile. Exit 0 when all hold, 1
+# otherwise (for a set mismatch, printing both sets and the difference).
 set -euo pipefail
 
 workflow=${1:-.github/workflows/ci.yml}
@@ -19,11 +27,24 @@ if [ ! -f "$makefile" ]; then
 	exit 1
 fi
 
-# The targets after each `make` in a run: line, one per line, sorted.
-ci=$(sed -nE 's/^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]*//p' "$workflow" |
-	grep -oE '(^|[;&|[:space:]])make([[:space:]]+[A-Za-z0-9_.-]+)+' |
-	sed -E 's/^[;&|[:space:]]*make[[:space:]]+//' | tr -s '[:space:]' '\n' |
-	grep -v -e '^tools$' -e '^$' | sort -u || true)
+# Each run: as "<line>\t<value>"; any value that isn't one make call is an
+# error.
+bad=0
+ci=''
+while IFS=$'\t' read -r n value; do
+	if [[ $value =~ ^make([[:space:]]+tools)?[[:space:]]+([A-Za-z0-9_.-]+)$ ]]; then
+		ci+="${BASH_REMATCH[2]}"$'\n'
+	else
+		echo "parity-check: $workflow:$n: a run: must be one line, make [tools] <target>: run: $value" >&2
+		bad=1
+	fi
+done < <(awk '{
+	if (match($0, /^[ \t]*(- )?[ \t]*run:/)) {
+		v = substr($0, RLENGTH + 1); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+		printf "%d\t%s\n", NR, v
+	}
+}' "$workflow")
+ci=$(printf '%s' "$ci" | sort -u)
 
 check=$(sed -nE 's/^CHECK_TARGETS[[:space:]]*:?=[[:space:]]*//p' "$makefile" |
 	tr -s '[:space:]' '\n' | grep -v '^$' | sort -u || true)
@@ -31,6 +52,11 @@ if [ -z "$check" ]; then
 	echo "parity-check: no CHECK_TARGETS in $makefile" >&2
 	exit 1
 fi
+if ! grep -qE '^check:.*[$][(]CHECK_TARGETS[)]' "$makefile"; then
+	echo "parity-check: $makefile: check: does not run \$(CHECK_TARGETS)" >&2
+	bad=1
+fi
+[ "$bad" -eq 0 ] || exit 1
 
 if [ "$ci" = "$check" ]; then
 	echo "parity-check: ok ($(printf '%s' "$check" | tr '\n' ' '))"

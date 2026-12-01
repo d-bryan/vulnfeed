@@ -60,8 +60,12 @@ make ci-pr-master-bad  # passes only if branch-flow refuses a feature branch int
 - It runs the working tree, uncommitted changes included. From a git worktree
   it runs in a temporary clone instead, since a worktree's `.git` points
   outside what act copies into the jobs; the clone is removed afterwards.
-- With `gh` logged in, `make ci` passes your token to act as the
-  `GITHUB_TOKEN` secret, so mise's downloads aren't rate-limited.
+- With `gh` logged in (or `GITHUB_TOKEN` exported), each target passes the
+  token to act as the `GITHUB_TOKEN` secret, by name only, so mise's
+  downloads aren't rate-limited.
+- act ignores the workflow's `branches` filters: the event file decides what
+  runs. `make ci-pr-master-bad` passes only when act fails *and* its log
+  carries branch-check's own message, never on an unrelated failure.
 
 ## Run the stack
 

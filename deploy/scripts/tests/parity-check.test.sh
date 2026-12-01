@@ -30,5 +30,13 @@ check_case "a workflow missing make unit fails and names unit" 1 "only in make c
 	"$fx/workflow-missing-unit.yml" "$fx/Makefile"
 check_case "a missing workflow fails with workflow not found" 1 "workflow not found" \
 	"$fx/no-such-workflow.yml" "$fx/Makefile"
+check_case "a run: that isn't make fails and names the line" 1 "workflow-script.yml:17:.*\./deploy\.sh" \
+	"$fx/workflow-script.yml" "$fx/Makefile"
+check_case "a run: | block fails (its make calls would go unseen)" 1 "workflow-block.yml:16:" \
+	"$fx/workflow-block.yml" "$fx/Makefile"
+check_case "two make calls in one run: fail" 1 "workflow-two-targets.yml:7:" \
+	"$fx/workflow-two-targets.yml" "$fx/Makefile"
+check_case "a check: rule that doesn't run \$(CHECK_TARGETS) fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
+	"$fx/workflow-match.yml" "$fx/Makefile-no-check-rule"
 
 exit $fail
