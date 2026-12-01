@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Tests for charts/vulnfeed/files/data-state.sh with a stub psql.
 #
-# The stub answers data-state.sh's two queries by STUB_MODE:
-#   no-table  the status table doesn't exist
-#   no-rows   it exists, with no successful load
-#   loaded    it exists, with a successful load
-#   error     every call fails as if the server were unreachable
+# The stub answers data-state.sh's queries by STUB_MODE:
+#   no-table       the status table doesn't exist, and no load is running
+#   no-rows        it exists, with no successful load, and no load is running
+#   loaded         it exists, with a successful load
+#   busy           no successful load yet, but a vulnfeed ingest lock is held
+#   busy-no-table  no status table yet, but a vulnfeed lock is held (Prepare)
+#   error          every call fails as if the server were unreachable
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -20,15 +22,21 @@ cat >"$stub" <<'EOF'
 case "$*" in
 *to_regclass*)
 	case $STUB_MODE in
-	no-table) echo f ;;
-	no-rows | loaded) echo t ;;
+	no-table | busy-no-table) echo f ;;
+	no-rows | loaded | busy) echo t ;;
 	error) echo "psql: error: connection refused" >&2 && exit 2 ;;
 	esac
 	;;
 *last_success_at*)
 	case $STUB_MODE in
-	no-rows) echo f ;;
+	no-rows | busy) echo f ;;
 	*) echo t ;;
+	esac
+	;;
+*pg_locks*1986421092*)
+	case $STUB_MODE in
+	busy | busy-no-table) echo t ;;
+	*) echo f ;;
 	esac
 	;;
 *) echo "unexpected query: $*" >&2 && exit 3 ;;
@@ -62,6 +70,8 @@ check_case() {
 check_case no-table 0 no '^no data yet: loading$'
 check_case no-rows 0 no '^no data yet: loading$'
 check_case loaded 0 yes '^data already loaded: skipping the first load$'
+check_case busy 0 yes '^a load is already running: skipping the first load$'
+check_case busy-no-table 0 yes '^a load is already running: skipping the first load$'
 check_case error 2 no 'cannot query db/vulnfeed'
 
 exit $fail
