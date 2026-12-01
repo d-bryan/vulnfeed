@@ -1,0 +1,60 @@
+# CI: the done gate's static checks (typecheck, oxlint, vitest, Prettier,
+# production build) in one job, each a Makefile target, so `make check` runs
+# exactly what this does. The gate's browser check needs the vulnfeed stack
+# and stays manual (/verify-change). Nothing is deployed or published.
+#
+# Branch flow: feature branches start from staging and merge into it by pull
+# request; staging is promoted to master by pull request with a merge commit.
+# Pull requests into staging and pushes to staging and master run the checks;
+# a staging -> master pull request's head is staging's tip, whose push run
+# already reported them.
+#
+# Locally, `make ci` and `make ci-pr` run this workflow under act (.actrc).
+# Actions are pinned by commit SHA, with the release in a comment.
+name: ci
+
+on:
+  push:
+    branches: [staging, master]
+  pull_request:
+    branches: [staging]
+  # A manual re-run. It does not satisfy a ruleset's required checks.
+  workflow_dispatch:
+
+# A newer push or pull request update cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # The Dockerfile's build stage is node:24-alpine.
+          node-version: 24
+      - name: pnpm at package.json's packageManager version (corepack)
+        run: corepack enable pnpm
+      - name: Install (frozen lockfile)
+        run: make install
+      - name: Typecheck
+        run: make typecheck
+      - name: Lint (oxlint)
+        run: make lint
+      - name: Test (vitest)
+        run: make test
+      - name: Format (prettier --check)
+        run: make format-check
+      - name: Build
+        run: make build

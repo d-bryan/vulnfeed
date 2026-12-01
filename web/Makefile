@@ -3,9 +3,34 @@
 # the done gate (/verify-change) needs the vulnfeed stack and stays manual.
 
 PNPM ?= pnpm
+ACT ?= act
+PODMAN ?= podman
+
+# act needs a Docker API socket. DOCKER_HOST wins when set. Otherwise: the
+# running Podman machine's local API socket (macOS; plain `podman machine
+# inspect` assumes a machine named podman-machine-default), else Podman's own
+# socket when it exists (Linux). Recursively expanded, so only `make ci` and
+# `make ci-pr` ask Podman. .actrc maps ubuntu-latest to the runner image.
+# --container-daemon-socket=- stops act bind-mounting the socket path into
+# the job (on macOS that path does not exist inside the Podman VM); it is
+# passed here because act ignores host-reaching flags in a project .actrc.
+podman_socket = $(shell \
+	m=$$($(PODMAN) machine list --format '{{.Name}} {{.Running}}' 2>/dev/null | awk '$$2 == "true" { sub(/\*$$/, "", $$1); print $$1; exit }'); \
+	if [ -n "$$m" ]; then p=$$($(PODMAN) machine inspect "$$m" --format '{{.ConnectionInfo.PodmanSocket.Path}}' 2>/dev/null); \
+	else p=$$($(PODMAN) info --format '{{if .Host.RemoteSocket.Exists}}{{.Host.RemoteSocket.Path}}{{end}}' 2>/dev/null); fi; \
+	if [ -n "$$p" ]; then echo "unix://$$p" | sed 's|^unix://unix://|unix://|'; fi)
+ACT_DOCKER_HOST = $(or $(DOCKER_HOST),$(podman_socket))
+
+# $(call act_run,<act arguments>)
+define act_run
+	@host='$(ACT_DOCKER_HOST)'; \
+	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
+	echo "$(ACT) $(1)  (DOCKER_HOST=$$host)"; \
+	DOCKER_HOST="$$host" $(ACT) $(1) --container-daemon-socket=-
+endef
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck lint test format-check build check
+.PHONY: help install typecheck lint test format-check build check ci ci-pr
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -30,3 +55,9 @@ build: ## build: tsc -b && vite build, into dist/
 	$(PNPM) build
 
 check: typecheck lint test format-check build ## check: every CI check, in CI's order (run make install first)
+
+ci: ## ci: the CI workflow under act, as a push (needs Podman or DOCKER_HOST)
+	$(call act_run,push)
+
+ci-pr: ## ci-pr: the CI workflow under act, as a pull request into staging
+	$(call act_run,pull_request -e .github/act/pull_request.json)
