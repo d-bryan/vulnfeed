@@ -62,7 +62,7 @@ vulnfeed-sdk/
 |-- tools/
 |   |-- versions.env                    pinned tool versions and image digests
 |   |-- golangci-lint/go.mod            golangci-lint pinned as a Go tool
-|   `-- sdktool/                        Go helper (SPEC-005 section 4.2)
+|   `-- sdktool/                        Go helper (SPEC-005 section 4.2); .golangci.yml enables the gofmt formatter
 |-- build/                              scratch output, not committed
 |-- .github/workflows/ci.yml          CI; jobs only call make targets
 |-- .gitignore

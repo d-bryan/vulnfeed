@@ -1,7 +1,7 @@
 # SPEC-005: Release tooling, sdktool and CI
 
 Status: Design reference
-Related: ADR-0004, ADR-0005, ADR-0010, ADR-0013, ADR-0015, ADR-0017
+Related: ADR-0004, ADR-0005, ADR-0010, ADR-0013, ADR-0015, ADR-0017, ADR-0018, ADR-0019, ADR-0020
 
 ## 1. Purpose
 
@@ -11,11 +11,11 @@ Keep versions, the changelog and the compatibility table generated, check every 
 
 | Capability | Created by change | Requirements |
 |---|---|---|
-| `ci-pipeline` | `add-ci-foundation` | `openspec/changes/add-ci-foundation/specs/ci-pipeline/spec.md`, then `openspec/specs/ci-pipeline/spec.md` once archived |
-| `repo-tooling` | `add-ci-foundation` | `openspec/changes/add-ci-foundation/specs/repo-tooling/spec.md`, then `openspec/specs/repo-tooling/spec.md` once archived |
-| `release-versioning` | `add-release-tooling` | `openspec/changes/add-release-tooling/specs/release-versioning/spec.md`, then `openspec/specs/release-versioning/spec.md` once archived |
-| `changelog` | `add-release-tooling` | `openspec/changes/add-release-tooling/specs/changelog/spec.md`, then `openspec/specs/changelog/spec.md` once archived |
-| `compatibility-table` | `add-release-tooling` | `openspec/changes/add-release-tooling/specs/compatibility-table/spec.md`, then `openspec/specs/compatibility-table/spec.md` once archived |
+| `ci-pipeline` | `add-ci-foundation` | `openspec/specs/ci-pipeline/spec.md` |
+| `repo-tooling` | `add-ci-foundation` | `openspec/specs/repo-tooling/spec.md` |
+| `release-versioning` | `add-release-tooling` | `openspec/specs/release-versioning/spec.md` |
+| `changelog` | `add-release-tooling` | `openspec/specs/changelog/spec.md` |
+| `compatibility-table` | `add-release-tooling` | `openspec/specs/compatibility-table/spec.md` |
 
 ## 3. Requirements
 
@@ -25,37 +25,31 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 
 ### 4.1 `tools/versions.env`
 
-Fill at implementation time with the latest stable release, images by digest, and record the date in a comment.
+The values live only in `tools/versions.env`; this section says what each key pins and what reads it, so a version bump never makes it wrong. The Makefile includes the file, every CI job loads it into `$GITHUB_ENV`, and `sdktool changelog-tooling` turns each key changed since the latest release tag into a Tooling line of `CHANGELOG.md` (section 4.3). Images are pinned by digest. A new key needs a row here (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
 
-```
-OPENAPI_GENERATOR_VERSION=7.25.0
-OPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0
-OPENAPI_GENERATOR_DIGEST=sha256:7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e
-OPENSPEC_VERSION=2.1.1
-SPECTRAL_VERSION=6.17.1
-PRISM_VERSION=5.16.0
-PRISM_DIGEST=sha256:<fill>
-OASDIFF_IMAGE=docker.io/tufin/oasdiff:v1.41.0
-OASDIFF_DIGEST=sha256:ea90f31bc5f17979c2774d8ae4205f3a280e7329c081464b23aa76e0769f340e
-ASCIIDOCTOR_IMAGE=docker.io/asciidoctor/docker-asciidoctor:<fill>
-ASCIIDOCTOR_DIGEST=sha256:<fill>
-POSTGRES_IMAGE=docker.io/library/postgres:18-alpine
-POSTGRES_DIGEST=sha256:<fill>
-NODE_VERSION=24.22.3
-PNPM_VERSION=12.22.0
-GO_VERSION=1.27.4
-JDK_VERSION=temurin-21.0.13.1+2.0.LTS
-MAVEN_VERSION=3.10.2
-PYTHON_VERSION=3.13.18
-```
+| Key | Pins | Read by |
+|---|---|---|
+| `GO_VERSION` | Go toolchain | `mise.toml`; CI `actions/setup-go` |
+| `NODE_VERSION` | Node | `mise.toml` (locally and in CI through `jdx/mise-action`) |
+| `PNPM_VERSION` | pnpm (ADR-0020) | `mise.toml`; the root `package.json` `packageManager` |
+| `JDK_VERSION` | Temurin JDK | `mise.toml` |
+| `MAVEN_VERSION` | Maven | `mise.toml` |
+| `PYTHON_VERSION` | Python | `mise.toml` |
+| `MISE_VERSION` | mise itself | CI `jdx/mise-action` `version` |
+| `OPENSPEC_VERSION` | OpenSpec CLI (`@fission-ai/openspec`), run with `pnpm dlx`; after a bump, `openspec update` refreshes the generated `.claude/` files | Makefile `OPENSPEC` (`make openspec-check`) |
+| `SPECTRAL_VERSION` | Spectral CLI (`@stoplight/spectral-cli`), run with `pnpm dlx` | Makefile: `sdktool pin`, `validate30` and `make rules-check` |
+| `PRISM_VERSION` | Prism mock (`@stoplight/prism-cli`); installed from `test/prism/pnpm-lock.yaml` (ADR-0018, ADR-0020) | repocheck keeps it equal to `test/prism/package.json` |
+| `OPENAPI_GENERATOR_IMAGE`, `OPENAPI_GENERATOR_DIGEST` | openapi-generator container (ADR-0004) | Makefile `generate` and `docs`; `sdktool render-config` and `compat` read the version from the image tag |
+| `OASDIFF_IMAGE`, `OASDIFF_DIGEST` | oasdiff container | Makefile `pin` and `bump-check` |
+| `ASCIIDOCTOR_IMAGE`, `ASCIIDOCTOR_DIGEST` | asciidoctor container, the AsciiDoc render check | Makefile `docs` |
+| `POSTGRES_IMAGE`, `POSTGRES_DIGEST` | PostgreSQL of the integration snapshot and stack (local only, ADR-0017) | Makefile `fixtures`; `test/compose.yaml`, `test/stack.sh` |
+| `MYPY_VERSION`, `TYPES_DATEUTIL_VERSION`, `PYTEST_VERSION`, `PYYAML_VERSION` | Python gate and test tools | Makefile `build-python` |
 
-The toolchain lines match `mise.toml`, which pins the same versions for local work (`mise install`); M0 built all five SDKs with them. A change to one file changes the other in the same commit. Prism 5.16.0 is the version M0 confirmed (SPEC-003 section 4.3); it runs from its npm package, pinned by `test/prism/pnpm-lock.yaml`, because no 5.16.0 image exists (ADR-0018, ADR-0020). `PNPM_VERSION` also equals the root `package.json` `packageManager` (repocheck).
-
-PostgreSQL follows the server's major version (18, `vulnfeed`'s `deploy/compose.yaml`). The server's own images are not listed here: their digests come from `spec/spec.lock` (SPEC-001 section 4.1).
+The toolchain lines (`GO_VERSION` to `PYTHON_VERSION` above, except `MISE_VERSION`) equal `mise.toml`, and `PNPM_VERSION` equals the root `packageManager` (repocheck `TestVersionsEnvMatchesMise`, `TestPackageManagerMatchesPnpmVersion`); a change to one changes the others in the same commit. golangci-lint is pinned in `tools/golangci-lint/go.mod`, not here.
 
 ### 4.2 sdktool subcommands
 
-Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable state. Golden files in `tools/sdktool/testdata/`. `go vet` and `golangci-lint` in CI.
+Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable state. `tools/sdktool/testdata/` holds the workflow-lint fixtures; the subset rule fixtures live in `spec/rules/testdata/`. `make sdktool-check` runs `go vet`, `golangci-lint` 2.15.0 (pinned in `tools/golangci-lint/go.mod`) with `tools/sdktool/.golangci.yml`, which keeps the default linters and enables the `gofmt` formatter (capability `repo-tooling`, "Go code is formatted"), and `go test ./...`. Every subcommand of the `subcommands` map in `tools/sdktool/main.go` has a row here (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
 
 | Subcommand | Serves capability |
 |---|---|
@@ -73,11 +67,14 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
 | `compat` | `compatibility-table` |
 | `changelog-tooling` | `changelog` |
+| `release-prep` | `changelog`, `release-versioning` (writes the release heading and `VERSION` for `make release-prep VERSION=x.y.z`; refuses a local pin; never tags) |
 | `bump-check` | `release-versioning` |
+| `docs-check` | `api-docs` (every internal link of the HTML reference and of the rendered AsciiDoc reference has its anchor; the rendered AsciiDoc has the handwritten sections) |
+| `branch-check` | `ci-pipeline` (a pull request into `master` must come from `staging`, ADR-0019) |
 | `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps, no write permissions, no `-latest` runner) |
 | `drift` | `ci-pipeline` (regenerated files, tracked or untracked, must match the commit) |
 
-Repository checks that are tests rather than subcommands (no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, the Prism version, docs coverage) live in `tools/sdktool/repocheck/` and run in the CI job for their capability.
+Repository checks that are tests rather than subcommands live in `tools/sdktool/repocheck/`: no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, pinned versions and the pnpm lockfiles, the Prism version, docs coverage, the CI workflow's shape and its parity with `make check`, and this document's completeness. They all run in `go test ./...`, so in `make sdktool-check` and the CI job `sdktool`.
 
 ### 4.3 `CHANGELOG.md`
 
@@ -113,21 +110,21 @@ Values come from `VERSION`, `spec/spec.lock` (`openapi.info_version` and `server
 
 ### 4.5 CI jobs
 
-All on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`) with `ENGINE=docker`. Every job loads `tools/versions.env` into `$GITHUB_ENV` and then only calls `make` targets; `make check` runs the same targets in the same order (`add-ci-foundation` design D1).
+`.github/workflows/ci.yml` runs on pushes to `staging` and `master` and on pull requests that target either (ADR-0019). Feature branches open pull requests against `staging`; only `staging` is promoted to `master`.
 
-CI runs on pushes to `staging` and `master` and on pull requests that target either (ADR-0019). Feature branches open pull requests against `staging`; only `staging` is promoted to `master`.
+All jobs run on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`) with `ENGINE=docker`, load `tools/versions.env` into `$GITHUB_ENV`, and then call exactly one `make` invocation; `make check` runs the same targets in the same order (`add-ci-foundation` design D1, repocheck `TestMakeCheckRunsWhatCIRuns`). No job has `needs:`: all jobs start in parallel, and each sets up only what its target uses. Every row's target is checked against the workflow (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
 
-| Job | Runs | Depends on | Capability |
-|---|---|---|---|
-| `branch-flow` | `make branch-check`: `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from any branch but `staging`, passes when there is no pull request | none | `ci-pipeline` |
-| `openspec` | `openspec validate --all --strict`, `openspec validate --archived`, `sdktool workflow-lint` | none | `ci-pipeline` |
-| `sdktool` | `go vet`, `golangci-lint`, `go test` in `tools/sdktool` | none | `repo-tooling` |
-| `spec` | `make spec`, `git diff --exit-code` | `sdktool` | `spec-pinning`, `spec-intake` |
-| `generate` | `make generate docs`, `git diff --exit-code` | `spec` | `sdk-generation`, `sdk-customization`, `api-docs` |
-| `build` | matrix of five targets, `make build test-unit LANG=<target>` | `generate` | `sdk-build-gates` |
-| `contract` | matrix, `make build test-contract LANG=<target>` (Prism from `test/prism/`, ADR-0018; includes the added-field tests, `vulnfeed` TEST-020) | `build` | `contract-testing` |
-| `scenarios` | `make scenarios-check` | none | `scenario-coverage` |
-| `docs` | AsciiDoc render with warnings as errors, HTML link check | `generate` | `api-docs` |
-| `release-files` | `make compat changelog`, `git diff --exit-code`; `make bump-check` when `VERSION` changed | `generate` | `release-versioning`, `changelog`, `compatibility-table` |
+| Job | Runs | What the target does | Tools | Capability |
+|---|---|---|---|---|
+| `branch-flow` | `make branch-check` | `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from any branch but `staging`, passes when there is no pull request | Go | `ci-pipeline` |
+| `openspec` | `make openspec-check` | `openspec validate --all --strict` and `openspec validate --archived` (through `pnpm dlx`), then `sdktool workflow-lint` | Node and pnpm from `mise.toml` (`install_args: node pnpm`, `MISE_EXEC_AUTO_INSTALL=false`), Go | `ci-pipeline` |
+| `sdktool` | `make sdktool-check` | `go vet`, `golangci-lint` with `tools/sdktool/.golangci.yml` (default linters plus the `gofmt` formatter), `go test ./...`, which includes every repocheck test | Go | `repo-tooling`, and every capability with a repocheck test |
+| `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses a local pin when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |
+| `generate` | `make generate-check` | `make generate` (the five SDKs, openapi-generator container), then `sdktool drift sdks` | Go, Docker | `sdk-generation`, `sdk-customization` |
+| `build` | `make build test-unit` | matrix of the five targets with `LANG=<target>`: the build gate (SPEC-003 section 4.1; the TypeScript gates install from the root `pnpm-lock.yaml`), then the unit tests | every `mise.toml` toolchain | `sdk-build-gates` |
+| `contract` | `make build test-contract` | matrix: the build gate, `sdktool contract-coverage`, then the contract tests against the Prism mock (`test/prism/with-mock.sh`, ADR-0018; includes the added-field tests, `vulnfeed` TEST-020) | every `mise.toml` toolchain | `contract-testing` |
+| `scenarios` | `make scenarios-check` | `sdktool scenarios-check` | Go | `scenario-coverage` |
+| `docs` | `make docs-check` | `make docs` (HTML and AsciiDoc from the openapi-generator container, the asciidoctor render with `--failure-level WARN`, `sdktool docs-check`), then `sdktool drift docs/api` | Go, Docker | `api-docs` |
+| `release-files` | `make release-files` | `compat`, `changelog` (`sdktool changelog-tooling`), `bump-check` (always; it passes without a release tag or when `VERSION` equals the latest), then `sdktool drift README.md CHANGELOG.md`; checks out the full history for the tags | Go, Docker (oasdiff) | `release-versioning`, `changelog`, `compatibility-table` |
 
-No publish job, no tag job (`ci-pipeline`). No integration job: integration tests run locally only (ADR-0017), because the snapshot needs live upstream feeds and a large machine. Each job is added by the change that creates its capability; `add-ci-foundation` starts with `openspec` and `sdktool`.
+Drift is checked by `sdktool drift`, which fails when regenerated files, tracked or untracked, differ from the commit. No publish job, no tag job (`ci-pipeline`). No integration job: integration tests run locally only (ADR-0017), because the snapshot needs live upstream feeds and a large machine.

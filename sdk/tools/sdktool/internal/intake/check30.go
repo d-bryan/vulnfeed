@@ -80,5 +80,4 @@ func escape(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }
 
-
 func sortStrings(s []string) { sort.Strings(s) }
