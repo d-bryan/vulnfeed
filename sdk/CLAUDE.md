@@ -20,12 +20,12 @@ Outputs: five SDKs (`typescript-fetch`, `typescript-angular`, `go`, `java`, `pyt
 
 ## Working with OpenSpec
 
-All development runs through OpenSpec (ADR-0013). The nine planned changes already exist with their proposals and delta specs. Build them in the order in `docs/specs/README.md`; each assumes the earlier ones are archived.
+All development runs through OpenSpec (ADR-0013). The nine milestone changes (M1 to M6) are built and archived; `docs/specs/README.md` lists them and every follow-up change since. New work starts as a new change (`/opsx:propose` for small changes, `/opsx:new` then `/opsx:continue` otherwise), branched from `staging`.
 
 | Step | Workflow | Notes |
 |---|---|---|
 | Investigate | `/opsx:explore` | M0, and any time the right approach is unclear. Produces no change. |
-| Plan the next change | `/opsx:continue <change>` | The proposal and specs exist, so this creates `design.md`, then `tasks.md`. Continue straight on; no stop for review between artifacts. |
+| Plan a change | `/opsx:continue <change>` | After `/opsx:new`, creates the next artifact (proposal, specs, `design.md`, `tasks.md`). Continue straight on; no stop for review between artifacts. |
 | Fix planning | `/opsx:update <change>` | Planning artifacts only. Use it when M0 or implementation shows a requirement is wrong. |
 | Build | `/opsx:apply <change>` | Works through `tasks.md`: test first, then the code that satisfies it. |
 | Check | `/opsx:verify <change>` | Before every archive. |
@@ -42,7 +42,7 @@ Rules:
 - **`openspec/specs/` changes only through archive**, except a capability's `## Purpose`.
 - **`openspec validate --all --strict` passes** before any pull request is opened.
 - **Commit messages name the change**, for example `add-spec-pinning: verify upstream hash`.
-- **OpenSpec's own files under `.claude/`** (skills and `/opsx` commands) are generated. Refresh them with `openspec update` after changing the pinned OpenSpec version; never edit them.
+- **OpenSpec's own skills** in `.agents/skills/` (linked from `.claude/skills/`) are generated. Refresh them with `openspec update` after changing the pinned OpenSpec version; never edit them.
 
 ## Hard rules
 

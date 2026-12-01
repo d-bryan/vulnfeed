@@ -13,9 +13,9 @@ Requirements in this repo are managed with OpenSpec (`openspec/`, schema `spec-d
 | `docs/specs/SPEC-001` to `SPEC-005` | Durable design: formats, layouts, settings, tool choices. No requirements. | People, by review |
 | `docs/adr/` | Decisions | New ADRs only; old ones are superseded, never edited |
 
-## The planned changes
+## Milestone changes
 
-The milestone plan is already written as OpenSpec changes, each with a proposal and delta specs. Design and tasks are created when work on a change starts. Build them in this order; each change assumes the earlier ones are archived.
+The milestone plan was written as OpenSpec changes and built in this order, each assuming the earlier ones archived. All nine are archived under `openspec/changes/archive/`.
 
 | Order | Change | Milestone | Creates capabilities |
 |---|---|---|---|
@@ -28,6 +28,18 @@ The milestone plan is already written as OpenSpec changes, each with a proposal 
 | 7 | `add-sdk-customization` | M4 | `sdk-customization` |
 | 8 | `add-api-docs` | M5 | `api-docs` |
 | 9 | `add-release-tooling` | M6 | `release-versioning`, `changelog`, `compatibility-table` |
+
+## Follow-up changes
+
+Changes made after M6, in the order they were archived. Each modifies capabilities that a milestone change created; none creates one. Add a row when a change is archived.
+
+| Archived | Change | Follows | Modifies capabilities |
+|---|---|---|---|
+| 2026-12-01 | `fix-asciidoc-xrefs` | M5 | `api-docs` |
+| 2026-12-01 | `add-staging-branch` | M1 | `ci-pipeline` |
+| 2026-12-01 | `switch-to-pnpm` | M2 | `sdk-build-gates` |
+| 2026-12-01 | `fix-drift-review-high` | M1 | `repo-tooling` |
+| 2026-12-01 | `fix-drift-review-medium-docs` | M6 | `repo-tooling` |
 
 Each capability is created by exactly one change. New behaviour for an existing capability goes in a later change as a MODIFIED or ADDED delta against the archived spec.
 
