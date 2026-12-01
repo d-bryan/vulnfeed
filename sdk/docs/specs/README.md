@@ -41,6 +41,7 @@ Changes made after M6, in the order they were archived. Each modifies capabiliti
 | 2026-12-01 | `fix-drift-review-high` | M1 | `repo-tooling` |
 | 2026-12-01 | `fix-drift-review-medium-docs` | M6 | `repo-tooling` |
 | 2026-12-01 | `fix-drift-review-medium-tests` | M3, M3b, M6 | `integration-testing`, `changelog` |
+| 2026-12-01 | `fix-multiarch-image-pins` | M1 | `repo-tooling` |
 
 Each capability is created by exactly one change. New behaviour for an existing capability goes in a later change as a MODIFIED or ADDED delta against the archived spec.
 

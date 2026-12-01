@@ -16,7 +16,7 @@
 ## 3. Integration checks
 
 - [x] 3.1 `openspec validate fix-multiarch-image-pins --strict` and `openspec validate --all --strict` pass
-- [ ] 3.2 `make check` passes with the re-pinned images, `git status --porcelain` shows no change after it (the generated SDKs and docs are unchanged), and `podman image inspect` of the new generator digest shows the index's arm64 image
+- [x] 3.2 `make check` passes with the re-pinned images, `git status --porcelain` shows no change after it (the generated SDKs and docs are unchanged), and `podman image inspect` of the new generator digest shows the index's arm64 image
 
 ## Workflow follow-up
 
