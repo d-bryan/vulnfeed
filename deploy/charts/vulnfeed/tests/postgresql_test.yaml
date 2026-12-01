@@ -132,7 +132,7 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: points serve at the external host when PostgreSQL is disabled
+  - it: points serve at the external host over TLS when PostgreSQL is disabled
     template: serve-deployment.yaml
     set:
       postgresql.enabled: false
@@ -142,7 +142,20 @@ tests:
           path: spec.template.spec.containers[0].env
           content:
             name: VULNFEED_DATABASE_SERVE_DSN
-            value: postgres://vulnfeed_serve@db.example:5432/vulnfeed?sslmode=disable
+            value: postgres://vulnfeed_serve@db.example:5432/vulnfeed?sslmode=require
+
+  - it: takes an explicit sslmode
+    template: serve-deployment.yaml
+    set:
+      postgresql.enabled: false
+      postgresql.host: db.example
+      postgresql.sslmode: verify-full
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_DATABASE_SERVE_DSN
+            value: postgres://vulnfeed_serve@db.example:5432/vulnfeed?sslmode=verify-full
 
   - it: requires a host when PostgreSQL is disabled
     template: serve-deployment.yaml

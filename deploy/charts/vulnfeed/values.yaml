@@ -57,6 +57,11 @@ postgresql:
   host: ""
   port: 5432
   database: vulnfeed
+  # libpq sslmode for serve's and ingest's connections. Empty: "disable" for
+  # the chart's own PostgreSQL (in-cluster, no TLS), "require" for an
+  # external host. verify-full also needs the server's CA on the client side,
+  # which this chart does not mount.
+  sslmode: ""
   resources:
     requests:
       cpu: 100m

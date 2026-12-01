@@ -84,12 +84,27 @@ PostgreSQL is disabled.
 {{- end }}
 
 {{/*
+libpq sslmode: postgresql.sslmode, or by default "disable" for the chart's own
+PostgreSQL (in-cluster, no TLS) and "require" for an external host, so
+passwords never cross the network in clear text by default.
+*/}}
+{{- define "vulnfeed.sslmode" -}}
+{{- if .Values.postgresql.sslmode }}
+{{- .Values.postgresql.sslmode }}
+{{- else if .Values.postgresql.enabled }}
+{{- "disable" }}
+{{- else }}
+{{- "require" }}
+{{- end }}
+{{- end }}
+
+{{/*
 A password-less DSN for one role. Takes (dict "ctx" $ "role" "vulnfeed_serve").
 The password comes from PGPASSWORD, so it never needs URL-encoding.
 */}}
 {{- define "vulnfeed.dsn" -}}
 {{- $pg := .ctx.Values.postgresql }}
-{{- printf "postgres://%s@%s:%v/%s?sslmode=disable" .role (include "vulnfeed.dbHost" .ctx) $pg.port $pg.database }}
+{{- printf "postgres://%s@%s:%v/%s?sslmode=%s" .role (include "vulnfeed.dbHost" .ctx) $pg.port $pg.database (include "vulnfeed.sslmode" .ctx) }}
 {{- end }}
 
 {{/*
