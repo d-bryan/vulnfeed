@@ -27,12 +27,12 @@ why='this repo only owns the kind cluster "vulnfeed" (context kind-vulnfeed); th
 engine='(podman|docker)'
 # Any tokens (global flags, stray words) may sit between the engine and the
 # dangerous subcommand, which must be its own token.
-re_prune="${engine}[[:space:]]+(.*[[:space:]])?prune([[:space:]]|$)"
-re_reset="${engine}[[:space:]]+(.*[[:space:]])?system[[:space:]]+reset([[:space:]]|$)"
-re_volrm="${engine}[[:space:]]+(.*[[:space:]])?volume[[:space:]]+(rm|remove)([[:space:]]|$)"
+re_prune="${engine}[[:space:]]+(.*[[:space:]])?prune([^[:alnum:]_-]|$)"
+re_reset="${engine}[[:space:]]+(.*[[:space:]])?system[[:space:]]+reset([^[:alnum:]_-]|$)"
+re_volrm="${engine}[[:space:]]+(.*[[:space:]])?volume[[:space:]]+(rm|remove)([^[:alnum:]_-]|$)"
 re_machine='podman[[:space:]]+machine[[:space:]]+(rm|reset)'
 re_kind_all='kind[[:space:]]+delete[[:space:]]+clusters'
-re_kind='kind[[:space:]]+delete[[:space:]]+cluster([[:space:]]|$)'
+re_kind='kind[[:space:]]+delete[[:space:]]+cluster([^[:alnum:]_s-]|$)'
 # Every spelling of the name flag at a token start: --name X, --name=X, -n X,
 # -n=X and -nX (cobra accepts all of them). The value is group 5.
 re_name='(^|[[:space:]])(--name([[:space:]]+|=)|-n([[:space:]]+|=)?)([^[:space:]]+)'
@@ -166,7 +166,7 @@ check() {
 	return 0
 }
 
-re_tools='(^|[^[:alnum:]_-])(kubectl|helm|kind)([[:space:]]|$)'
+re_tools='(^|[^[:alnum:]_-])(kubectl|helm|kind)([^[:alnum:]_-]|$)'
 re_subst='`|\$\('
 
 check_all() {
@@ -174,7 +174,7 @@ check_all() {
 	# Command substitution can put any value behind a flag, and splitting the
 	# command around it can separate a flag from its value. With kubectl, helm
 	# or kind in play the guard does not try to reason about it: it refuses.
-	if [[ $cmd =~ $re_tools ]] && [[ $cmd =~ $re_subst ]]; then
+	if [[ ${cmd//[\"\'\\]/} =~ $re_tools ]] && [[ $cmd =~ $re_subst ]]; then
 		block "Refused: kubectl, helm or kind together with command substitution (\` or \$( ); the guard can't see which context or cluster it ends up naming. Run the kubectl/helm/kind command directly, with literal --context kind-vulnfeed / --name vulnfeed."
 	fi
 	while IFS= read -r seg || [ -n "$seg" ]; do

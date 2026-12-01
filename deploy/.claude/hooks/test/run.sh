@@ -47,6 +47,8 @@ for c in 'podman system prune -af' 'docker volume prune' 'podman image prune' \
 	'x=$(kubectl --context kind-vulnfeed get pods -o name)' 'kubectl --context=`echo prod` get pods' \
 	'kubectl --context $(echo kind-vulnfeed) get pods' 'kind delete cluster --name $(echo other)' \
 	'podman "#" system prune' 'podman --log-level=debug system prune -f' 'docker --context x volume rm v' \
+	'podman system prune>/dev/null' 'podman volume rm v>/dev/null' 'podman system reset</dev/null' \
+	'kind delete cluster>/dev/null' '"kubectl" get pods --context=`echo prod`' "'helm' list --kube-context \$(echo x)" \
 	'helm -n template uninstall x' 'kubectl delete ns x kubectl config view' \
 	'helm template x y helm uninstall z' 'kubectl --context kind-vulnfeed get pods # --context prod' \
 	'kubectl --context prod get pods' 'helm --kube-context=prod list' \
