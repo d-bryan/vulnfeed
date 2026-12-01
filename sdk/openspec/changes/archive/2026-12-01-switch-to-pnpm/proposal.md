@@ -8,7 +8,7 @@ The owner wants pnpm instead of npm as the JavaScript package manager. The switc
 
 - pnpm 12.22.0 (released 2026-11-17) is pinned in `tools/versions.env`, `mise.toml` and the root `package.json` `packageManager` field, and replaces npm and npx in the Makefile, `test/prism/with-mock.sh`, the TypeScript integration tests, `sdktool` (Spectral) and CI.
 - A root pnpm workspace holds the two generated TypeScript SDKs, so one committed root `pnpm-lock.yaml` pins their build dependencies without a handwritten file inside `sdks/`. The gates install with `--frozen-lockfile` and fail when the lockfile does not match the generated `package.json`.
-- The other JavaScript packages (`test/prism`, `tests/typescript-*`, `examples/typescript-*/kb-superseded`) keep a lockfile each: `pnpm-lock.yaml` imported from their `package-lock.json` (same versions), with a small `pnpm-workspace.yaml` each that keeps them standalone and records which dependency install scripts stay off.
+- The other JavaScript packages (`test/prism`, `tests/typescript-*`, `examples/typescript-*/kb-superseded`) keep a lockfile each: `pnpm-lock.yaml` imported from their `package-lock.json` (the same versions, except one patch release of `rollup` in the test packages, see design D2), with a small `pnpm-workspace.yaml` each that keeps them standalone and records which dependency install scripts stay off.
 - One-off CLIs (OpenSpec, Spectral) run with `pnpm dlx` instead of `npx --yes`.
 - ADR-0020 (Proposed) records the decision and amends ADR-0018 (Prism's lockfile becomes `pnpm-lock.yaml`).
 

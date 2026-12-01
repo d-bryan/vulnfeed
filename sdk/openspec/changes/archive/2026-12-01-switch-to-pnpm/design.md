@@ -48,7 +48,7 @@ When a generator upgrade changes a generated `package.json`, the frozen install 
 ### D2: Every other JavaScript package is its own pnpm project
 
 `test/prism`, `tests/typescript-fetch`, `tests/typescript-angular` and the two examples cannot join the root workspace (finding 1; the Angular ones depend on `dist`). Each gets:
-- **`pnpm-lock.yaml`:** made by `pnpm import` from its `package-lock.json`, so every resolved version stays the same. The `package-lock.json` is then deleted.
+- **`pnpm-lock.yaml`:** made by `pnpm import` from its `package-lock.json`, then the `package-lock.json` is deleted. Found while applying: every resolved version stayed the same except `rollup` and its 26 `@rollup/rollup-<platform>` packages in `tests/typescript-*`, which went from 4.69.1 to 4.69.0. Both were released on 2026-11-29 and 2026-11-30. The unit, contract and integration tests pass on 4.69.0. Prism's and the examples' lockfiles are identical to the npm ones.
 - **`pnpm-workspace.yaml`:** `packages: ['.']`, so pnpm treats the directory as its own root and never as an unlisted member of the root workspace. Where finding 5 applies, it also has `allowBuilds` with `false` for `esbuild` or `@scarf/scarf`, so the decision is explicit and the install exits zero. A comment states why.
 
 Installs run `pnpm -C <dir> install --frozen-lockfile`. The Angular example's `.npmrc` is removed (finding 6).

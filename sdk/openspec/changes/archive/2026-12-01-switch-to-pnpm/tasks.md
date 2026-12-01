@@ -34,8 +34,8 @@
 ## 7. Integration checks
 
 - [x] 7.1 `openspec validate switch-to-pnpm --strict` and `openspec validate --all --strict` pass
-- [ ] 7.2 `make check` passes, and `git status --porcelain` shows no change after it
-- [ ] 7.3 If the local fixture snapshot is available, `make test-integration LANG=typescript-angular` and `LANG=typescript-fetch` pass with `VULNFEED_FULL_PORT=18080`; otherwise record that they were not run
+- [x] 7.2 `make check` passes, and `git status --porcelain` shows no change after it
+- [x] 7.3 If the local fixture snapshot is available, `make test-integration LANG=typescript-angular` and `LANG=typescript-fetch` pass with `VULNFEED_FULL_PORT=18080`; otherwise record that they were not run
 
 ## Workflow follow-up
 
