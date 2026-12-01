@@ -159,7 +159,8 @@ README.md
   - `make sync` refreshes them.
 - **ingest Job** (`ingest.enabled`; Tilt enables it, the default is off):
   - One Job, `<fullname>-ingest`, with one init container per entry in `ingest.jobs` (name + args), run strictly in order. Each uses the `vulnfeed-ingest` image, the ingest DSN + `PGPASSWORD`, and an `emptyDir` at `/tmp` with a `sizeLimit`.
-  - Resources from values, sized for a full load: a 6 GiB memory request, an 8 GiB `GOMEMLIMIT`, and 16 GiB `/tmp`.
+  - Resources from values, sized for a full load: a 6 GiB memory request, an 8 GiB `GOMEMLIMIT`, a 10 GiB `ephemeral-storage` request (owner decision, for growth; a full load peaked at about 10–11 GiB in `/tmp`), and a 16 GiB `/tmp` `sizeLimit`.
+  - Placement: `ingest.nodeSelector` and `ingest.tolerations` (empty by default) and `ingest.affinity`. Empty `affinity` means a soft preference for a node without the release's serve pod. These apply to the first load and to every refresh.
   - `backoffLimit` low and `ttlSecondsAfterFinished` set.
   - Exit code 3 (partial) must not cause endless retries, and must be visible as a warning rather than a silent pass. The builder picks the mechanism (`podFailurePolicy` or a thin wrapper).
   - Job names must be safe to re-apply (Jobs are immutable).
@@ -193,6 +194,9 @@ Owner's intent:
   - After `wait-for-postgresql`, a `check-loaded` init container (postgres image, `psql` as the ingest role) checks for data. When it finds some, it writes a marker file to a shared `emptyDir`.
   - `ingest-run.sh` exits 0 at once when the marker exists, logging `skipped: <args> (data already loaded)`. So the Job always completes, and loads only on an empty database.
   - This also makes the Job safe to re-create: once the TTL removes it, the next `helm upgrade` or Tilt run re-creates it, and it skips.
+  - Name: `<fullname>-ingest` at revision 1, which is always the case under Tilt, since `helm template` renders revision 1. From revision 2 on, it's `<fullname>-ingest-r<revision>`.
+    - Each `helm upgrade` therefore creates a new Job rather than changing an immutable one, and that Job skips in seconds.
+    - The Job carries `helm.sh/resource-policy: keep`, so Helm doesn't delete an earlier revision's Job on upgrade. A first load still running finishes, and the TTL removes old Jobs.
   - All-or-nothing: data from any one load skips every entry. A source added to `ingest.jobs` later arrives with the next refresh.
 - **serve doesn't wait.** It starts at once and becomes ready as soon as PostgreSQL answers; its `/readyz` only pings the database. During the first load, serve and the client answer with no data, then partial data, and `/v1/sources` shows which sources have loaded. (A `wait-for-data` gate was built in Task 3b and removed in Task 3c; see "Changes after approval".)
 - **Refresh (`<fullname>-ingest-refresh` CronJob):**
@@ -327,6 +331,11 @@ Owner's intent:
 
 ## Changes after approval
 
+- **A first-load Job per Helm revision, a 10 GiB disk request, and placement values** (owner decisions, 2026-12-01; Task 3d).
+  - The revision-suffixed name, with `resource-policy: keep`, makes plain `helm upgrade` work without deleting the Job by hand. It replaces the "delete the Job first" advice.
+  - The owner considered a Helm `post-install`/`post-upgrade` hook Job and rejected it: Helm waits for hook Jobs to complete, so every install and upgrade would block for the whole load.
+  - `ephemeral-storage: 10Gi` reserves node disk for `/tmp`.
+  - `ingest.nodeSelector`, `tolerations` and `affinity` let the load be kept off serving nodes; the default prefers a node without serve.
 - **The first load runs in the background, and the chart loads everything by default** (owner decision, 2026-12-01; Task 3c). The serve `wait-for-data` gate is removed.
   - Why: with the gate, `helm install --wait` failed when the first item took longer than the Deployment's 10-minute progress deadline. kstatus scores `ProgressDeadlineExceeded` as Failed, and Helm 4 stops on Failed whatever `--timeout` says.
   - The client also showed 502s instead of an empty UI while serve wasn't ready.

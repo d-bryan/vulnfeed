@@ -396,6 +396,40 @@ The owner's follow-up to Task 3b (see the spec's "Changes after approval"). It r
 
 ---
 
+### Task 3d: Upgrade-safe first load, disk request, placement (branch `feat/ingest-upgrades`, on `feat/tilt`)
+
+The owner's follow-up (see the spec's "Changes after approval"); done after Task 5.
+
+**Files:**
+- Modify: `charts/vulnfeed/templates/{_ingest.tpl,ingest-job.yaml}`, `values.yaml`, `values.schema.json`, `tests/{ingest,refresh}_test.yaml`, `values/dev/ingest-all.yaml`, `README.md`.
+
+**Interfaces:**
+- Helper `vulnfeed.ingestJobName`:
+  - `<fullname>-ingest` when `.Release.Revision` is 1;
+  - otherwise `<fullname>-ingest-r<revision>`.
+  - The Job is annotated `helm.sh/resource-policy: keep`.
+- Helper `vulnfeed.ingestPlacement`, rendered into the shared ingest pod spec:
+  - `nodeSelector` and `tolerations` when set;
+  - `affinity` from values;
+  - when `affinity` is empty, a preferred `podAntiAffinity` (weight 100, `kubernetes.io/hostname`) against the release's serve pods.
+- Values: `ingest.resources.requests.ephemeral-storage: 10Gi`, `ingest.nodeSelector: {}`, `ingest.tolerations: []`, `ingest.affinity: {}`.
+
+- [ ] **Step 1: Tests.**
+  - ingest_test:
+    - the name at revision 1 is `vulnfeed-ingest`, and at revision 4 it's `vulnfeed-ingest-r4`;
+    - the `keep` annotation;
+    - an `ephemeral-storage` request of 10Gi on a load container;
+    - the default anti-affinity: `topologyKey kubernetes.io/hostname`, matching component `serve` and instance `vulnfeed`;
+    - no `nodeSelector` or `tolerations` by default;
+    - with values, `nodeSelector`, `tolerations` and a replacing `affinity` render, and `podAntiAffinity` is gone.
+  - refresh_test: the CronJob's pod gets the same placement.
+- [ ] **Step 2: Run `make unit`.** Expected: FAIL on those cases.
+- [ ] **Step 3: Implement**, then run `make lint render-check unit script-test`. Expected: all pass.
+- [ ] **Step 4: Run `make e2e` and `make down`.** Expected: as in Task 5. Under Tilt the Job keeps its plain name.
+- [ ] **Step 5: Commit** `feat(chart): a first-load Job per revision, a disk request, placement`.
+
+---
+
 ### Task 4: Client chart (Phase 3, branch `feat/client-chart`)
 
 **Files:**
