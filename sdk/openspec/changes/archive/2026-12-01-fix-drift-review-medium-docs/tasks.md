@@ -15,7 +15,7 @@
 ## 3. Integration checks
 
 - [x] 3.1 `openspec validate fix-drift-review-medium-docs --strict` and `openspec validate --all --strict` pass
-- [ ] 3.2 `make check` passes, and `git status --porcelain` shows no change after it
+- [x] 3.2 `make check` passes, and `git status --porcelain` shows no change after it
 
 ## Workflow follow-up
 
