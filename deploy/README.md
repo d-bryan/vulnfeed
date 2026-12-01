@@ -11,6 +11,8 @@ kind cluster on Podman to run them in.
 - A running Podman machine. On this setup `docker` is Podman, and the
   machine's default connection is rootful.
 - [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml`.
+  The Makefile puts those pinned versions first on its PATH, so `make` uses
+  them even without `mise activate`.
 
 ```sh
 mise install    # or: make tools
@@ -31,8 +33,9 @@ make cluster-delete   # delete it
 - kind switches your current kube context to `kind-vulnfeed` when it creates
   the cluster. Commands in this repo name the context explicitly
   (`--context kind-vulnfeed`) rather than relying on that.
-- There are no `extraPortMappings`: nothing in the cluster is published on a
-  host interface.
+- There are no `extraPortMappings`. The only published port is kind's
+  Kubernetes API server, on `127.0.0.1` (a random port); workloads are
+  reached only through Tilt port-forwards on `127.0.0.1`.
 
 ## How images reach kind on Podman
 

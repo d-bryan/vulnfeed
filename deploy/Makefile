@@ -16,12 +16,16 @@ KUBE_CONTEXT := kind-$(KIND_CLUSTER)
 # Kubernetes version of the node image in kind/cluster.yaml.
 KUBE_VERSION := 1.37.0
 
-# kind drives Podman, which answers to the docker CLI on this machine.
+# Recipes use the versions pinned in mise.toml even when other copies (e.g.
+# Homebrew's) come first on PATH. Without mise, PATH is left as it is.
+export PATH := $(shell mise bin-paths 2>/dev/null | tr '\n' ':')$(PATH)
+
+# kind drives Podman through the docker-compatible CLI.
 export KIND_EXPERIMENTAL_PROVIDER := podman
 
 .PHONY: help
 help: ## List the targets
-	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: tools
 tools: ## Install the pinned tools from mise.toml
