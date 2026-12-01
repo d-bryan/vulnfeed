@@ -1,0 +1,4 @@
+# Local development values for the vulnfeed-client chart: used by Tilt and by
+# the lint and render checks. Tilt builds this image from the vulnfeed-client
+# checkout and replaces the reference with its own build tag.
+image: localhost/vulnfeed-client:dev
