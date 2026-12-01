@@ -5,6 +5,12 @@ Takes (dict "ctx" $) for host settings only, or adds "user" and
 PGSSLMODE at libpq's default: pg_isready reports a TLS mismatch as "no
 response", which would turn a clear SSL error in the loads into a 10-minute
 wait.
+
+PGUSER is always set (postgres when there is no login; pg_isready never
+authenticates). Without it libpq looks up the user name, and UID 65532 has
+no passwd entry in the postgres image, so pg_isready answers "no attempt"
+and never connects. (`podman run --user` adds a passwd entry; Kubernetes
+doesn't.)
 */}}
 {{- define "vulnfeed.pgEnv" -}}
 - name: PGHOST
@@ -19,9 +25,9 @@ wait.
 {{- end }}
 - name: PGCONNECT_TIMEOUT
   value: "5"
-{{- if .user }}
 - name: PGUSER
-  value: {{ .user | quote }}
+  value: {{ .user | default "postgres" | quote }}
+{{- if .user }}
 - name: PGPASSWORD
   valueFrom:
     secretKeyRef:

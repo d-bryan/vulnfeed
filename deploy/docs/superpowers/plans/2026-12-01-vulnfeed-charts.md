@@ -73,7 +73,7 @@
 
 Works in **`vulnfeed-client`**, not this repo. Create a worktree of `vulnfeed-client` on a new branch `feat/nginx-env-upstream` off its `staging`, at `vulnfeed-client/.claude/worktrees/nginx-env`. Commit there and do **not** merge: the owner pushes and opens the PR. Until it merges, later tasks set `CLIENT_SRC` to that worktree path.
 
-*Done 2026-12-01, with a change the owner asked for: merged locally into vulnfeed-client's `staging` (`fc3265d`), and the owner pushes later. The client's main checkout stays on `master` without the change, so Task 5 still sets `CLIENT_SRC` to the worktree, or to a checkout of the client's `staging`.*
+*Done 2026-12-01, with a change the owner asked for: merged locally into vulnfeed-client's `staging` (`fc3265d`), and the owner pushes later. The owner then pushed it, merged the client's `staging` into `master` (PR #1) and pulled the main checkout, so Task 5 uses the default `CLIENT_SRC`.*
 
 **Files (in vulnfeed-client):**
 - Modify: `nginx/vulnfeed-client.conf.template`
@@ -480,7 +480,7 @@ The owner's follow-up to Task 3b (see the spec's "Changes after approval"). It r
     - `e2e` = `cluster` + `tilt ci --timeout 45m`
   - If re-applying the changed `vulnfeed-ingest` Job fails as immutable, make Tilt replace it (e.g. `k8s_resource(..., trigger_mode=TRIGGER_MODE_MANUAL)` plus a delete step). Document what you used.
 - [ ] **Step 4: Run `bash scripts/tests/tiltfile.test.sh`.** Expected: PASS.
-- [ ] **Step 5: Run `CLIENT_SRC=<Task 0 worktree> make e2e`.** Expected: exit 0. The `smoke` log shows four `ok` lines. The ingest pod's eight init containers complete: `wait-for-postgresql`, `check-loaded` printing `no data yet: loading`, then the six loads. Then run `tilt ci` once more on the same cluster (Review Focus 6). Expected: exit 0, `check-loaded` prints `data already loaded: skipping the first load`, and each load logs `skipped:`. Then run `make down`; `kind get clusters` no longer lists `vulnfeed`.
+- [ ] **Step 5: Run `make e2e`** (the client checkout has Task 0 since the owner merged it). Expected: exit 0. The `smoke` log shows four `ok` lines. The ingest pod's eight init containers complete: `wait-for-postgresql`, `check-loaded` printing `no data yet: loading`, then the six loads. Then run `tilt ci` once more on the same cluster (Review Focus 6). Expected: exit 0, `check-loaded` prints `data already loaded: skipping the first load`, and each load logs `skipped:`. Then run `make down`; `kind get clusters` no longer lists `vulnfeed`.
 - [ ] **Step 6: Commit** `feat: add the Tiltfile, make up/down/e2e and smoke checks`, then merge into `staging`.
 
 ---

@@ -31,6 +31,17 @@ export HELM_UNITTEST_SHA256 := cc13dc1d4a50327f99472d9b058dda56024aa846e418358cc
 
 CHARTS := $(notdir $(wildcard charts/*))
 
+# Tilt builds through the Docker API, not the docker CLI. On Podman it needs
+# the machine's API socket and BuildKit off (Podman's API has no BuildKit
+# session endpoint). Looked up only when a Tilt target runs.
+TILT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
+# Tiltfile options, e.g. make up TILT_ARGS=--ingest-all
+TILT_ARGS ?=
+tilt_args = $(if $(strip $(TILT_ARGS)),-- $(TILT_ARGS))
+define tilt_env_check
+	@if [ -z '$(TILT_DOCKER_HOST)' ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi
+endef
+
 .PHONY: help
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -72,6 +83,21 @@ sync: ## Copy roles.sql and 10-roles.sh from the vulnfeed checkout
 .PHONY: sync-check
 sync-check: ## Check the copied role files match the vulnfeed checkout
 	VULNFEED_SRC="$(VULNFEED_SRC)" scripts/sync-check.sh
+
+.PHONY: up
+up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--ingest-all loads everything)
+	$(tilt_env_check)
+	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt up --context $(KUBE_CONTEXT) $(tilt_args)
+
+.PHONY: e2e
+e2e: cluster ## Create the cluster if needed and run tilt ci: exits 0 once the stack and smoke checks pass
+	$(tilt_env_check)
+	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt ci --context $(KUBE_CONTEXT) --timeout 45m $(tilt_args)
+
+.PHONY: down
+down: ## tilt down, then delete the kind cluster
+	-tilt down --context $(KUBE_CONTEXT)
+	$(MAKE) cluster-delete
 
 .PHONY: cluster
 cluster: ## Create the kind cluster "vulnfeed" if it doesn't exist

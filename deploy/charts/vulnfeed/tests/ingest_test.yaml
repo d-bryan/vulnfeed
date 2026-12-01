@@ -38,6 +38,14 @@ tests:
           content:
             name: PGPORT
             value: "5432"
+      # Without PGUSER, libpq looks up the user name, and UID 65532 has no
+      # passwd entry in the postgres image: pg_isready then says "no
+      # attempt" and never connects.
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGUSER
+            value: postgres
 
   - it: probes PostgreSQL with libpq's default sslmode, so a TLS mismatch fails in the loads, not here
     template: ingest-job.yaml
