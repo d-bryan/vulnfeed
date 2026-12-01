@@ -65,7 +65,7 @@
 5. **A current kube context that isn't `kind-vulnfeed`** (e.g. a work cluster). Expected: Tilt refuses to deploy. Pinned by the context test in Task 5.
 6. **The first-load Job re-created over a database that already has data** (after its TTL, an upgrade, or `tilt up` on an existing cluster). Expected: every entry logs `skipped: … (data already loaded)`, the Job completes, and nothing is loaded again. Pinned by the `loaded` case of `data-state.test.sh` and the marker case of `ingest-run.test.sh` (Task 3b).
 7. **A database that was never prepared** (no `meta.source_status`). Expected: it counts as no data. `check-loaded` doesn't fail, and `wait-for-data` keeps waiting. Pinned by the `no-table` case (Task 3b).
-8. **`ingest.enabled: false`.** Expected: serve gets no `wait-for-data`, so it never waits for a load that nothing will run. Pinned by serve_test (Task 3b).
+8. **A fresh install with a long first load** (the chart's default `all`, about 35 minutes). Expected: serve and PostgreSQL become ready in minutes and `helm install --wait` succeeds, while the load runs in the background. Pinned by serve_test's "starts at once while the first load runs" (Task 3c). Task 5's e2e run shows it in a cluster.
 
 ---
 
@@ -367,6 +367,33 @@ Implements the spec's "Data: first load, gate and refresh". It runs after Task 3
 
 ---
 
+### Task 3c: Load in the background; the chart loads everything by default (branch `feat/ingest-background`)
+
+The owner's follow-up to Task 3b (see the spec's "Changes after approval"). It removes serve's `wait-for-data` gate, and makes `ingest.jobs` default to `all`.
+
+**Files:**
+- Modify: `charts/vulnfeed/templates/serve-deployment.yaml`: no init containers.
+- Modify: `charts/vulnfeed/values.yaml` and `values.schema.json`:
+  - remove `serve.waitForData`;
+  - `ingest.jobs: [{name: all, args: [all]}]`;
+  - `ingest.resources.requests: {cpu: "1", memory: 6Gi}`;
+  - `ingest.tmpSizeLimit: 16Gi`.
+- Modify: `files/data-state.sh` (drop the `wait` mode) and its test.
+- Modify: `values/dev/vulnfeed.yaml`: the small six-entry set, `requests: {cpu: 500m, memory: 2Gi}`, `tmpSizeLimit: 10Gi`.
+- Modify: `values/dev/ingest-all.yaml`, which now equals the chart's defaults.
+- Modify: `tests/{serve,ingest,refresh}_test.yaml`; the order tests use `values/dev/vulnfeed.yaml`.
+- Modify: README "Data loading".
+
+- [ ] **Step 1: Tests.**
+  - serve_test: `ingest.enabled: true` → no `initContainers`. The gate tests are removed.
+  - ingest_test: by default, 3 init containers, `[2]` named `all` with args `[all]`, a 6Gi memory request and `GOMEMLIMIT=8GiB`; `/tmp` `sizeLimit` is 16Gi. With the dev values, the six entries come in order at `[2]`–`[7]`.
+  - refresh_test: by default, 2 init containers, `[1]` with args `[all]`. With the dev values, 7, in order.
+- [ ] **Step 2: Run `make unit`.** Expected: FAIL on exactly those cases.
+- [ ] **Step 3: Implement**, then run `make lint render-check unit script-test sync-check`. Expected: all pass.
+- [ ] **Step 4: Commit** `feat(chart): load in the background and load everything by default`, then merge into `staging`.
+
+---
+
 ### Task 4: Client chart (Phase 3, branch `feat/client-chart`)
 
 **Files:**
@@ -426,7 +453,7 @@ Implements the spec's "Data: first load, gate and refresh". It runs after Task 3
   - `vulnfeed-client` (port-forward `3000:8080`)
   - `smoke` (local_resource)
   - `vulnfeed-ingest-refresh` (the CronJob, plus a manual-trigger `local_resource` running `kubectl --context kind-vulnfeed create job --from=cronjob/vulnfeed-ingest-refresh vulnfeed-ingest-refresh-manual-<unix time>`, with `auto_init=False`)
-  - Dependencies: postgresql → vulnfeed-ingest; postgresql → vulnfeed (its `wait-for-data` holds it until the first load has data); vulnfeed → vulnfeed-client; vulnfeed-ingest and vulnfeed-client → smoke. vulnfeed-ingest must not depend on vulnfeed, or the two would wait on each other forever (Task 3b).
+  - Dependencies: postgresql → vulnfeed → vulnfeed-client; postgresql → vulnfeed-ingest; vulnfeed-ingest and vulnfeed-client → smoke. serve doesn't wait for data (Task 3c), so only the smoke checks wait for the first load.
 - `scripts/smoke.sh`, contract:
   - env: `API_URL` (default `http://127.0.0.1:18080`), `CLIENT_URL` (default `http://127.0.0.1:3000`), `VULNFEED_SRC`, `SDK_SRC`.
   - It runs:
@@ -541,7 +568,7 @@ Implements the spec's "Data: first load, gate and refresh". It runs after Task 3
   - prerequisites (Podman machine, mise);
   - `make up/down/e2e`, and that Tilt builds all three images from the sibling checkouts;
   - `values/dev/ingest-all.yaml` (5–8 GiB);
-  - data loading: the first load skips a database that already has data; serve waits for data; the refresh CronJob runs on the 1st and 15th at 03:00 UTC, and `stale_after` is 432h (18 days) because of it; Tilt's manual refresh trigger;
+  - data loading: the chart loads everything by default and the dev values load a small set; the first load runs in the background and skips a database that already has data; serve doesn't wait for it, so `helm install --wait` returns in minutes, and `--wait-for-jobs --timeout 45m` waits for the load; the refresh CronJob runs on the 1st and 15th at 03:00 UTC, and `stale_after` is 432h (18 days) because of it; Tilt's manual refresh trigger;
   - sibling-path overrides;
   - Tilt + kind on Podman notes;
   - the `make check` and `ci*` targets;
