@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/branchflow"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/contract"
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/docscheck"
@@ -55,6 +56,30 @@ var subcommands = map[string]subcommand{
 	"workflow-lint":     workflowlint.Run,
 	"contract-coverage": contractCoverageCmd,
 	"scenarios-check":   scenariosCheckCmd,
+	"branch-check":      branchCheckCmd,
+}
+
+// branchCheckCmd fails a pull request into master from any branch other than
+// staging (capability ci-pipeline, ADR-0019). Empty refs, as on a push or a local
+// run, mean there is no pull request to judge.
+func branchCheckCmd(args []string, stdout io.Writer) error {
+	const synopsis = "branch-check --base <pull request target> --head <pull request source>"
+	fs := flag.NewFlagSet("branch-check", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	base := fs.String("base", "", "pull request target branch (empty: no pull request)")
+	head := fs.String("head", "", "pull request source branch")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return cli.Usage("branch-check", synopsis)
+	}
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if !given["base"] || !given["head"] {
+		return cli.Usage("branch-check", synopsis)
+	}
+	if reason := branchflow.Check(*base, *head); reason != "" {
+		return cli.Fail("branch-check", *head+" -> "+*base, reason)
+	}
+	return nil
 }
 
 // contractCoverageCmd fails when an operation the SDKs expose has no contract

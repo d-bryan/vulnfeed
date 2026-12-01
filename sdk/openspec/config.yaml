@@ -14,7 +14,9 @@ context: |
   demo project: nothing is published to package registries and agents never
   create or push git tags.
 
-  Default branch is master. Generated paths (spec/derived/, sdks/<target>/
+  Default branch is master, the source of truth. Changes branch from and
+  merge into staging; only staging is promoted to master (ADR-0019).
+  Generated paths (spec/derived/, sdks/<target>/
   except .openapi-generator-ignore, docs/api/, CHANGELOG.md, the README
   compatibility table) are never edited by hand; designs and tasks change
   their inputs and regenerate. spec/upstream/ and spec/spec.lock change only
@@ -66,7 +68,7 @@ rules:
 operations:
   apply:
     guidance:
-      - 'Branch from master. Commit messages name the change, for example "add-spec-pinning: verify upstream hash".'
+      - 'Branch from staging and open the pull request against staging (ADR-0019). Commit messages name the change, for example "add-spec-pinning: verify upstream hash".'
       - 'Run the focused target (for example make test-contract LANG=go) before make check.'
       - 'If a requirement cannot be met as written, stop and revise the change with /opsx:update instead of diverging from the spec.'
       - 'Never edit generated files to make a test pass. Change the input (recommended server spec change, config/, templates/) and regenerate.'

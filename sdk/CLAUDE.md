@@ -50,7 +50,7 @@ Rules:
 - **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`, or `make pin TAG=<server tag> SERVER_REPO=<path>` for a local development pin.
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. No `latest` tags, no unpinned GitHub Actions.
-- **Default branch is `master`.** CI triggers, docs and scripts use `master`.
+- **Branch flow** (ADR-0019): feature branch, then `staging`, then `master`. Branch from `staging` and open the pull request against `staging`. Only a pull request from `staging` merges into `master` (CI job `branch-flow`). `master` stays the default branch, the source of truth and the only branch release tags are cut from. After each promotion, `staging` is fast-forwarded to `master`. CI runs on both branches.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
 - **Every scenario of capability `sdk-scenarios` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
 - **Handwritten code stays out of `sdks/`.** Tests go in `tests/<target>/`, examples in `examples/<target>/`.
@@ -80,15 +80,16 @@ Rules:
 | `make changelog` | Regenerate the Tooling lines in `CHANGELOG.md` |
 | `make bump-check` | Check `VERSION` against the version rules |
 | `make release-prep VERSION=x.y.z` | Prepare a release commit (no tag) |
+| `make branch-check BASE_REF=master HEAD_REF=<branch>` | The branch flow check of CI job `branch-flow`: fails unless `HEAD_REF` is `staging` when `BASE_REF` is `master`. Without both, passes |
 | `make check` | Everything CI runs, including drift checks |
 
 Each command exists from the change that introduces it. `ENGINE ?= podman`. Use `ENGINE=docker` where Podman is not available. CI uses Docker.
 
 ## Milestones
 
-One pull request per OpenSpec change, branching from `master`. A milestone is done when its changes are archived and CI is green.
+One pull request per OpenSpec change, branching from `staging` and targeting `staging`. A milestone is done when its changes are archived and CI is green.
 
-**Owner approval:** a change runs from design through tasks, apply, verify and archive without stopping for review. The owner approves once, before the change is merged into `master`.
+**Owner approval:** a change runs from design through tasks, apply, verify and archive without stopping for review. The owner approves once, before the change is merged into `staging`. Promoting `staging` to `master` is the owner's checkpoint.
 
 | Milestone | OpenSpec changes | Scope |
 |---|---|---|

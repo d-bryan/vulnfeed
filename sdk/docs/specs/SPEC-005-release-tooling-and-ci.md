@@ -5,7 +5,7 @@ Related: ADR-0004, ADR-0005, ADR-0010, ADR-0013, ADR-0015, ADR-0017
 
 ## 1. Purpose
 
-Keep versions, the changelog and the compatibility table generated, check every requirement's form, and run every check in CI on `master`.
+Keep versions, the changelog and the compatibility table generated, check every requirement's form, and run every check in CI on `staging` and `master`.
 
 ## 2. Capabilities
 
@@ -114,8 +114,11 @@ Values come from `VERSION`, `spec/spec.lock` (`openapi.info_version` and `server
 
 All on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`) with `ENGINE=docker`. Every job loads `tools/versions.env` into `$GITHUB_ENV` and then only calls `make` targets; `make check` runs the same targets in the same order (`add-ci-foundation` design D1).
 
+CI runs on pushes to `staging` and `master` and on pull requests that target either (ADR-0019). Feature branches open pull requests against `staging`; only `staging` is promoted to `master`.
+
 | Job | Runs | Depends on | Capability |
 |---|---|---|---|
+| `branch-flow` | `make branch-check`: `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from any branch but `staging`, passes when there is no pull request | none | `ci-pipeline` |
 | `openspec` | `openspec validate --all --strict`, `openspec validate --archived`, `sdktool workflow-lint` | none | `ci-pipeline` |
 | `sdktool` | `go vet`, `golangci-lint`, `go test` in `tools/sdktool` | none | `repo-tooling` |
 | `spec` | `make spec`, `git diff --exit-code` | `sdktool` | `spec-pinning`, `spec-intake` |

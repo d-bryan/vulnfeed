@@ -84,6 +84,31 @@ func TestDocsCheckReportsADanglingAsciiDocLink(t *testing.T) {
 	}
 }
 
+// Scenarios (ci-pipeline): Feature branch targets master; Staging promoted to master;
+// No pull request to judge
+func TestBranchCheckRejectsAFeatureBranchIntoMaster(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := run([]string{"branch-check", "--base", "master", "--head", "add-feature"}, &out, &errOut)
+	want := "sdktool branch-check: add-feature -> master: only staging merges into master (ADR-0019)\n"
+	if code != 1 || errOut.String() != want {
+		t.Fatalf("exit %d, stderr %q, want exit 1 and %q", code, errOut.String(), want)
+	}
+	for _, args := range [][]string{
+		{"branch-check", "--base", "master", "--head", "staging"},
+		{"branch-check", "--base", "", "--head", ""},
+	} {
+		out.Reset()
+		errOut.Reset()
+		if code := run(args, &out, &errOut); code != 0 || errOut.Len() != 0 || out.Len() != 0 {
+			t.Fatalf("%v: exit %d, stdout %q, stderr %q", args, code, out.String(), errOut.String())
+		}
+	}
+	errOut.Reset()
+	if code := run([]string{"branch-check", "--base", "master"}, &out, &errOut); code != 2 || !strings.HasPrefix(errOut.String(), "sdktool branch-check: usage:") {
+		t.Fatalf("missing --head: exit %d, stderr %q", code, errOut.String())
+	}
+}
+
 func TestPinWithoutATagIsAUsageError(t *testing.T) {
 	var out, errOut bytes.Buffer
 	code := run([]string{"pin"}, &out, &errOut)

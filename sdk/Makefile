@@ -38,12 +38,19 @@ MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
+CHECK_TARGETS := branch-check openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
 .PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
+
+## branch-check: a pull request into master must come from staging (ADR-0019; job branch-flow)
+# BASE_REF and HEAD_REF are a pull request's target and source branch, read by the
+# shell so a branch name is never expanded by make. Unset (a push, or a local run),
+# there is no pull request to judge and the check passes.
+branch-check: $(SDKTOOL)
+	$(SDKTOOL) branch-check --base "$$BASE_REF" --head "$$HEAD_REF"
 
 ## openspec-check: OpenSpec structure, archived changes, workflow lint (job openspec)
 openspec-check: $(SDKTOOL)
