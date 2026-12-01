@@ -2,8 +2,12 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/docscheck"
 )
 
 func TestUnknownSubcommandIsAUsageError(t *testing.T) {
@@ -48,6 +52,35 @@ func TestLockSourceWithoutALockPasses(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if code := run([]string{"lock", "source"}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, errOut.String())
+	}
+}
+
+// Scenario (api-docs): Dangling AsciiDoc cross-reference
+func TestDocsCheckReportsADanglingAsciiDocLink(t *testing.T) {
+	dir := t.TempDir()
+	htmlRef := filepath.Join(dir, "index.html")
+	rendered := filepath.Join(dir, "asciidoc.html")
+	sections := ""
+	for _, title := range docscheck.SectionTitles {
+		sections += "<h2>" + title + "</h2>"
+	}
+	if err := os.WriteFile(htmlRef, []byte(`<a href="#top">top</a><h1 id="top">Top</h1>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	page := sections + `<a href="#ErrorModel">ErrorModel</a><h3 id="ErrorModel">ErrorModel</h3>List of <a href="#string">[string]</a>`
+	if err := os.WriteFile(rendered, []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	code := run([]string{"docs-check", "--html", htmlRef, "--rendered", rendered}, &out, &errOut)
+	if code != 1 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errOut.String())
+	}
+	if want := `link "#string" has no element with id or name "string"`; !strings.Contains(out.String(), want) {
+		t.Errorf("stdout = %q, want %q", out.String(), want)
+	}
+	if want := "sdktool docs-check: " + rendered + ": 1 dangling internal link(s)\n"; errOut.String() != want {
+		t.Errorf("stderr = %q, want %q", errOut.String(), want)
 	}
 }
 

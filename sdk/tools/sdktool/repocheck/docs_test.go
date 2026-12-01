@@ -3,6 +3,7 @@ package repocheck
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -13,6 +14,25 @@ import (
 // api-docs (add-api-docs design D4).
 
 var references = []string{"docs/api/html/index.html", "docs/api/asciidoc/index.adoc"}
+
+// Scenario: Primitive types are not cross-referenced
+func TestAsciiDocReferenceDoesNotCrossReferencePrimitives(t *testing.T) {
+	rel := "docs/api/asciidoc/index.adoc"
+	b, err := os.ReadFile(filepath.Join(root(), rel))
+	if err != nil {
+		t.Fatalf("%s: %v", rel, err)
+	}
+	text := string(b)
+	// The generator pads table cells; AsciiDoc collapses the spaces when rendered.
+	if !regexp.MustCompile(`(?m)^\|[ \t]*List[ \t]+of[ \t]+string[ \t]*$`).MatchString(text) {
+		t.Errorf("%s lacks the plain type %q", rel, "List of string")
+	}
+	for _, ref := range []string{"<<string>>", "<<String>>"} {
+		if n := strings.Count(text, ref); n > 0 {
+			t.Errorf("%s has %d cross-reference(s) %s, which no section defines", rel, n, ref)
+		}
+	}
+}
 
 // Scenarios: Both formats written; Probe endpoints documented
 func TestReferencesDocumentEveryOperationOfThePinnedRelease(t *testing.T) {

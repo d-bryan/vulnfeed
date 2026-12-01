@@ -234,8 +234,9 @@ func snapshotCheckCmd(args []string, stdout io.Writer) error {
 	return snapshot.Check(".")
 }
 
-// docsCheckCmd fails on a dangling internal link of the HTML reference and on a
-// handwritten section missing from the rendered AsciiDoc reference (capability api-docs).
+// docsCheckCmd fails on a dangling internal link of the HTML reference or of the
+// rendered AsciiDoc reference, and on a handwritten section missing from the
+// rendered AsciiDoc reference (capability api-docs).
 func docsCheckCmd(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("docs-check", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -253,6 +254,9 @@ func docsCheckCmd(args []string, stdout io.Writer) error {
 		return cli.Fail("docs-check", *rendered, "file is missing")
 	}
 	if err := report("docs-check", *htmlRef, "dangling internal link(s)", docscheck.Anchors(page), stdout); err != nil {
+		return err
+	}
+	if err := report("docs-check", *rendered, "dangling internal link(s)", docscheck.Anchors(out), stdout); err != nil {
 		return err
 	}
 	return report("docs-check", *rendered, "missing section(s)", docscheck.Sections(out), stdout)

@@ -40,8 +40,10 @@ Two non-generator alternatives were rejected: post-processing `index.adoc` with 
 
 The override copies `model.mustache` from the 7.25.0 image (`author template -g asciidoc`) to `templates/docs-asciidoc/model.mustache` and changes line 23 only:
 
-- Enum branch: `<<{{dataType}}>>` when the property is an enum reference (`isEnumRef`, a component with its own section), `{{dataType}}` as plain text otherwise.
-- Container branch: `<<{{complexType}}>>` when the items are a model (`items.isModel`) or an enum reference (`items.isEnumRef`), `{{complexType}}` as plain text otherwise.
+- Enum branch: `<<{{dataType}}>>` when the property is a component reference (`ref` is set), `{{dataType}}` as plain text otherwise.
+- Container branch: `<<{{complexType}}>>` when the items are a component reference (`items.ref` is set), `{{complexType}}` as plain text otherwise.
+
+The test is "is a `$ref`" because every component schema gets a `[#Name]` section, and only components do. Found while applying: for the `asciidoc` generator at 7.25.0, `items.isModel` and `items.isPrimitiveType` are false for both `string` items and referenced model items (the generator declares no language primitives), while `items.ref` holds `#/components/schemas/<Name>` for exactly the referenced ones. A first attempt with `items.isModel` turned all 63 valid `List of <<Model>>` cross-references into plain text; the 23-line diff check in tasks.md caught it.
 
 The `isModel` branch for a plain model reference is unchanged. `config/docs-asciidoc.yaml` gains `templateDir: templates/docs-asciidoc`, the same key the SDK configs use (`sdktool render-config` already passes it through). The directory is named after the config file, as `templates/<target>/` is for the SDKs.
 
@@ -64,5 +66,5 @@ Alternatives:
 ## Risks / Trade-offs
 
 - [The override drifts from upstream on a generator upgrade] → The register row names the upstream version; ADR-0007 already requires reviewing the register before every upgrade, and the new link check fails if an upgraded template brings back dangling references.
-- [`isEnumRef` or `items.isEnumRef` behaves differently from what D1 assumes] → The derived spec has no enum reference today, so no output depends on it now; the link check fails if a later spec adds one and the cross-reference does not resolve.
+- [A later spec adds a referenced enum component, which D1 links through `ref` without an example in today's spec] → Component enums get a section like any component schema, so the link resolves; if it does not, the link check fails `make docs`.
 - [Plain `string` reads differently from the HTML reference] → The HTML reference already writes primitive types as plain text; the two formats now agree.

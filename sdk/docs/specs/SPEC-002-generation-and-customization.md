@@ -178,7 +178,11 @@ M0 adds any other generator CI file it finds. Upstream rules to remember: the fi
 
 ### 4.8 Template override register
 
-None. Each override added later gets a row: target, template path, upstream version copied from, reason, and the requirement and test that cover it. Review before every generator upgrade.
+Each override of a stock template gets a row: target, template path, upstream version copied from, reason, and the requirement and test that cover it. Review before every generator upgrade. Added templates that produce new files (the typed error helper and the spec version file under `templates/<target>/`) are supporting files, not overrides, and are not listed.
+
+| Target | Template | Copied from | Reason | Requirement and tests |
+|---|---|---|---|---|
+| `asciidoc` | `templates/docs-asciidoc/model.mustache` | openapi-generator 7.25.0, `author template -g asciidoc`; only line 23 (the property type cell) differs | The stock line writes `<<type>>` for every array item type and every enum property, so `List of <<string>>` and inline enums point at sections that do not exist. The override writes a cross-reference only for a `$ref` to a component schema. No config option, mapping or normalizer changes it (change `fix-asciidoc-xrefs`, design D1). | `api-docs`, "No broken internal links": `sdktool docs-check` on the rendered page in `make docs`; `tools/sdktool/repocheck/docs_test.go` `TestAsciiDocReferenceDoesNotCrossReferencePrimitives` |
 
 ## 5. Answers from M0
 

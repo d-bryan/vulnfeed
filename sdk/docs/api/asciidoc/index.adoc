@@ -1815,7 +1815,7 @@ endif::internal-generation[]
 | cveIds
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | The CVE IDs the advisory covers, each once, in numeric order. An advisory that names no CVE is not listed.
 |     
 
@@ -1851,7 +1851,7 @@ endif::internal-generation[]
 | bugIds
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | Cisco bug IDs.
 |     
 
@@ -1865,7 +1865,7 @@ endif::internal-generation[]
 | cweIds
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | CWE IDs, such as CWE-79.
 |     
 
@@ -2088,7 +2088,7 @@ endif::internal-generation[]
 | cveIds
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | 1 to 50 CVE IDs, in upper case: CVE-&lt;year&gt;-&lt;4 or more digits&gt;. A repeated ID is answered once.
 |     
 
@@ -2891,7 +2891,7 @@ endif::internal-generation[]
 | aliases
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | Other IDs of the same vulnerability, CVE IDs among them.
 |     
 
@@ -3032,7 +3032,7 @@ endif::internal-generation[]
 | cwes
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | CWE IDs, such as CWE-787.
 |     
 
@@ -3096,7 +3096,7 @@ endif::internal-generation[]
 | status
 | X
 | 
-|  <<String>>  
+|  String  
 | Always ok while the process runs.
 |  _Enum:_ ok,  
 
@@ -3217,7 +3217,7 @@ endif::internal-generation[]
 | kbIds
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | Every KB that supersedes this one, directly or through others, each once, in ascending numeric order. Never the KB itself.
 |     
 
@@ -3511,7 +3511,7 @@ endif::internal-generation[]
 | cpes
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | CPE 2.3 strings the record lists.
 |     
 
@@ -4032,7 +4032,7 @@ endif::internal-generation[]
 | faqs
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | Frequently asked questions as published. May hold HTML; do not render it unsanitized.
 |     
 
@@ -4343,7 +4343,7 @@ endif::internal-generation[]
 | affectedCpes
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | CPEs of the affected products.
 |     
 
@@ -4421,7 +4421,7 @@ endif::internal-generation[]
 | cveIds
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | The CVEs it fixes, each once, in numeric order (year, then number).
 |     
 
@@ -4751,7 +4751,7 @@ endif::internal-generation[]
 | components
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | The packages in that state.
 |     
 
@@ -4954,7 +4954,7 @@ endif::internal-generation[]
 | items
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | Items on this page, in sort-key order.
 |     
 
@@ -4997,7 +4997,7 @@ endif::internal-generation[]
 | configurations
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | Configurations required to be vulnerable.
 |     
 
@@ -5032,28 +5032,28 @@ endif::internal-generation[]
 | descriptions
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | 
 |     
 
 | exploits
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | 
 |     
 
 | impacts
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | CAPEC IDs, such as CAPEC-88.
 |     
 
 | problemTypes
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | CWE IDs, such as CWE-77.
 |     
 
@@ -5067,7 +5067,7 @@ endif::internal-generation[]
 | solutions
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | 
 |     
 
@@ -5081,7 +5081,7 @@ endif::internal-generation[]
 | workarounds
 | X
 | X
-|   List   of <<string>>
+|   List   of string
 | 
 |     
 
@@ -5103,7 +5103,7 @@ endif::internal-generation[]
 | status
 | X
 | 
-|  <<String>>  
+|  String  
 | Always ready in a 200 response.
 |  _Enum:_ ready,  
 
@@ -5196,7 +5196,7 @@ endif::internal-generation[]
 | status
 | X
 | 
-|  <<String>>  
+|  String  
 | Derived when read: disabled, never-loaded, unavailable (last load failed), stale (last success older than the stale threshold) or ok.
 |  _Enum:_ disabled, never-loaded, ok, stale, unavailable,  
 

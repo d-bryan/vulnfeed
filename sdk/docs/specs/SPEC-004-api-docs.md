@@ -24,7 +24,7 @@ Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the 
 | Target | `additionalProperties` |
 |---|---|
 | `html2` | `infoEmail: ""`, which keeps the generator's own address out of the page (`vulnfeed` has no `info.contact`); `packageName` and `pythonPackageName` set to the SDK names in SPEC-002 section 4.5, in case the output shows snippets. `appDescription` is not set: without `info.description` openapi-generator 7.25.0 writes its placeholder whatever the setting says (found in M5; recommended server work in `DEPENDENCIES.md`) |
-| `asciidoc` | `useMethodAndPath: true`, `useIntroduction: true`, `useTableTitles: true`, `headerAttributes: true`, `skipExamples: false`, `infoEmail: ""`, `snippetDir` and `specDir` set to `/local/docs/asciidoc/includes/`, the path inside the generator container (layout confirmed in M0) |
+| `asciidoc` | `useMethodAndPath: true`, `useIntroduction: true`, `useTableTitles: true`, `headerAttributes: true`, `skipExamples: false`, `infoEmail: ""`, `snippetDir` and `specDir` set to `/local/docs/asciidoc/includes/`, the path inside the generator container (layout confirmed in M0). Outside `additionalProperties`, `templateDir: templates/docs-asciidoc` holds one template override, `model.mustache`, which cross-references a property type only when it is a component schema (SPEC-002 section 4.8) |
 
 Both inherit `config/common.yaml` (SPEC-002 section 4.4) but not `config/sdk-common.yaml`, so the operation filter does not apply and `health` and `ready` are documented: `sdktool render-config docs-html2` and `docs-asciidoc` merge two layers, not three.
 
@@ -47,8 +47,8 @@ The generator has one global include hook, `{specDir}intro.adoc` (written only w
 ### 4.3 Checks
 
 - AsciiDoc render: `asciidoctor` (`docker.io/asciidoctor/docker-asciidoctor:1.108.1`, pinned by digest in `tools/versions.env`) renders `docs/api/asciidoc/index.adoc` to `build/docs/asciidoc.html` with `--failure-level WARN`; a missing include fails it. The generator's hook for `intro.adoc` is optional, so a missing introduction raises no warning; the section check below catches it.
-- `sdktool docs-check`: every internal link of `docs/api/html/index.html` has its anchor, and the rendered AsciiDoc has the five section titles (ignoring section numbers).
-- `make docs-check` (in `make check`, CI job `docs`): `make docs`, then `sdktool drift docs/api`. `tools/sdktool/repocheck/docs_test.go` checks that both references document `/healthz`, `/readyz` and the pinned release.
+- `sdktool docs-check`: every internal link of `docs/api/html/index.html` and of the rendered `build/docs/asciidoc.html` has its anchor, and the rendered AsciiDoc has the five section titles (ignoring section numbers). The rendered page is checked rather than `index.adoc` because Asciidoctor reports an unresolved `<<id>>` only at INFO level with `-v`, below `--failure-level WARN`, and renders it as a link to `#id`.
+- `make docs-check` (in `make check`, CI job `docs`): `make docs`, then `sdktool drift docs/api`. `tools/sdktool/repocheck/docs_test.go` checks that both references document `/healthz`, `/readyz` and the pinned release, and that the AsciiDoc reference writes primitive types such as `List of string` without a cross-reference.
 
 ### 4.4 Hosting
 
