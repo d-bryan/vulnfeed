@@ -193,7 +193,7 @@ Owner's intent: serve should not start on an empty database; a deployment that a
   - `schedule: "0 3 1,15 * *"` with `timeZone: Etc/UTC`, the closest cron gets to "every 14 days". Also `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`, and history limits of 1 successful and 2 failed runs. Each is a value under `ingest.refresh`.
   - A CronJob creates a new Job per run, so changing `ingest.jobs` just updates the CronJob, and `helm upgrade` works.
   - If a refresh fires while the first load is still running, vulnfeed's per-source lock makes its first overlapping load exit 1, and that run fails. The next schedule runs normally. This is rare, and accepted.
-- **Staleness:** the chart's default `config` sets `stale_after: 360h` (15 days). vulnfeed's own default is 7 days, which would report the data as stale for half of every 14-day cycle. The values comment ties the two together.
+- **Staleness:** the chart's default `config` sets `stale_after: 432h` (18 days). vulnfeed's own default is 7 days, which would report the data as stale for half of every cycle. The schedule's gaps are 14 days, and 14 to 17 days from the 15th to the next 1st, so 18 days covers the longest gap plus a day for the run. (Approved as 360h, 15 days; corrected during Task 3b, since 15 days would show stale data for up to 2 days in every 30- or 31-day month.) The values comment ties the two together.
 
 ### `charts/vulnfeed-client`
 

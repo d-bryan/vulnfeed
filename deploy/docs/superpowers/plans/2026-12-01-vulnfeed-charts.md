@@ -323,7 +323,7 @@ Implements the spec's "Data: first load, gate and refresh". It runs after Task 3
   - `ingest.refresh.startingDeadlineSeconds` (3600)
   - `ingest.refresh.successfulJobsHistoryLimit` (1)
   - `ingest.refresh.failedJobsHistoryLimit` (2)
-  - `config` default becomes `{stale_after: 360h}`
+  - `config` default becomes `{stale_after: 432h}` (18 days: the longest gap between runs is 17 days)
 - Objects:
   - Job `vulnfeed-ingest` gains `check-loaded`: init containers `wait-for-postgresql, check-loaded, <6 loads>`, 8 in all.
   - CronJob `vulnfeed-ingest-refresh` with `concurrencyPolicy: Forbid`. Its pod has `wait-for-postgresql, <6 loads>`: no `check-loaded`, no `state`.
@@ -358,9 +358,9 @@ Implements the spec's "Data: first load, gate and refresh". It runs after Task 3
     - no init containers by default;
     - with `ingest.enabled: true`: `initContainers[0].name` is `wait-for-data`, with the postgres image, command `[..., "wait"]`, `PGUSER=vulnfeed_serve` and `PGPASSWORD` from `serve-password`;
     - with `ingest.enabled: true, serve.waitForData: false` → no init containers;
-    - the ConfigMap's `config.yaml` is `stale_after: 360h\n` by default.
+    - the ConfigMap's `config.yaml` is `stale_after: 432h\n` by default.
 - [ ] **Step 4: Run `make unit script-test`.** Expected: FAIL. Only the new and changed cases should fail.
-- [ ] **Step 5: Implement.** Move the pod spec into `vulnfeed.ingestPod`, so the Job and the CronJob share it. Add the values, with schema entries for each new key, and a comment on `ingest.refresh.schedule` saying cron can't express "every 14 days" and why `stale_after` is 360h.
+- [ ] **Step 5: Implement.** Move the pod spec into `vulnfeed.ingestPod`, so the Job and the CronJob share it. Add the values, with schema entries for each new key, and a comment on `ingest.refresh.schedule` saying cron can't express "every 14 days" and why `stale_after` is 432h.
 - [ ] **Step 6: Run `make lint render-check unit script-test sync-check`.** Expected: all pass. render-check now counts 9 resources with the dev values.
 - [ ] **Step 7: Commit** `feat(chart): skip loaded data, gate serve on it, refresh every 14 days`, then merge `feat/ingest-refresh` into `staging`.
 
@@ -540,7 +540,7 @@ Implements the spec's "Data: first load, gate and refresh". It runs after Task 3
   - prerequisites (Podman machine, mise);
   - `make up/down/e2e`, and that Tilt builds all three images from the sibling checkouts;
   - `values/dev/ingest-all.yaml` (5–8 GiB);
-  - data loading: the first load skips a database that already has data; serve waits for data; the refresh CronJob runs on the 1st and 15th at 03:00 UTC, and `stale_after` is 360h because of it; Tilt's manual refresh trigger;
+  - data loading: the first load skips a database that already has data; serve waits for data; the refresh CronJob runs on the 1st and 15th at 03:00 UTC, and `stale_after` is 432h (18 days) because of it; Tilt's manual refresh trigger;
   - sibling-path overrides;
   - Tilt + kind on Podman notes;
   - the `make check` and `ci*` targets;
