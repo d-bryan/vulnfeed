@@ -19,7 +19,7 @@ rel=${file#"$root"/}
 case "$rel" in
 .github/workflows/*.yml | .github/workflows/*.yaml) ;;
 kind/*.yml | kind/*.yaml) ;;
-values/*.yml | values/*.yaml | values/*/*.yml | values/*/*.yaml) ;;
+values/*.yml | values/*.yaml) ;; # in a case pattern * also matches /
 charts/*/values*.yml | charts/*/values*.yaml) ;;
 *) exit 0 ;;
 esac

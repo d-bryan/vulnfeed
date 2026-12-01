@@ -1,6 +1,6 @@
 # vulnfeed-charts: Helm charts, kind + Tilt, and local-first CI
 
-Date: 2026-12-01 · Status: draft for owner approval
+Date: 2026-12-01 · Status: approved by the owner 2026-12-01; see "Changes after approval" at the end
 
 ## Intent
 
@@ -152,8 +152,8 @@ README.md
   - `charts/vulnfeed/files/roles.sql` and `10-roles.sh` are byte-for-byte copies of `../vulnfeed/deploy/sql/roles.sql` and `../vulnfeed/deploy/initdb/10-roles.sh`.
   - `make sync-check` diffs them against `../vulnfeed` when that checkout exists, and reports "skipped" otherwise (as in CI).
   - `make sync` refreshes them.
-- **ingest Jobs** (`ingest.enabled`; Tilt enables it, the default is off):
-  - One Job per entry in `ingest.jobs` (name + args), using the `vulnfeed-ingest` image, the ingest DSN + `PGPASSWORD`, and an `emptyDir` at `/tmp` with a `sizeLimit`.
+- **ingest Job** (`ingest.enabled`; Tilt enables it, the default is off):
+  - One Job, `<fullname>-ingest`, with one init container per entry in `ingest.jobs` (name + args), run strictly in order. Each uses the `vulnfeed-ingest` image, the ingest DSN + `PGPASSWORD`, and an `emptyDir` at `/tmp` with a `sizeLimit`.
   - Resources from values, with a memory default sized for the small set.
   - `backoffLimit` low and `ttlSecondsAfterFinished` set.
   - Exit code 3 (partial) must not cause endless retries, and must be visible as a warning rather than a silent pass. The builder picks the mechanism (`podFailurePolicy` or a thin wrapper).
@@ -166,7 +166,7 @@ README.md
     - `msrc`
     - `cpe --feed nvd`
   - `values/dev/ingest-all.yaml` opts into `all` and documents the 5–8 GiB requirement.
-  - Same-source concurrency: run Jobs so two never load the same source at once.
+  - Same-source concurrency: the ordered init containers mean two loads never overlap. The default set has two `cve` entries, and vulnfeed's per-source lock would make the second exit at once.
 
 ### `charts/vulnfeed-client`
 
@@ -190,7 +190,7 @@ README.md
   - Builds `vulnfeed` (target `serve`) and `vulnfeed-ingest` (target `ingest`) from `../vulnfeed`, and the client from `../vulnfeed-client`. The paths are overridable through Tilt config args or env, and Tilt fails with a clear message if a checkout is missing.
   - A config option `images=published` skips the builds and uses the pinned GHCR images. That needs a GHCR pull secret, created from a token the owner provides (e.g. `gh auth token`). It is never written to the repo.
   - Deploys both charts with `values/dev/`. Resource dependencies: postgres → serve → client.
-  - Ingest Jobs are their own Tilt resources.
+  - The ingest Job is its own Tilt resource (`vulnfeed-ingest`).
   - Port-forwards: client `127.0.0.1:3000` → 8080, API `127.0.0.1:18080` → 8080. These match the compose ports.
 - **Smoke checks** (Tilt `local_resource`s, run after ingest; part of `tilt ci`):
   1. `../vulnfeed/examples/check-sources.sh` with `VULNFEED_URL=http://127.0.0.1:18080` (needs bash, curl, jq).
@@ -217,6 +217,8 @@ README.md
   - `repo` → `make repo-check`:
     - `pin-check`: actions pinned to 40-hex SHAs, values images carrying digests, no `*-latest` runners, no `latest` tags.
     - `parity-check`: the CI job list matches `make check`.
+    - `script-test` and `hooks-test`: the shell scripts' and Claude Code hooks' own tests.
+    - `shell-lint`: `shellcheck` and `shfmt -d` on every tracked `.sh` except the upstream copy `10-roles.sh`.
 - `make check` = `branch-check lint render-check unit package repo-check`, plus `sync-check` (local-only; skipped in CI because `../vulnfeed` isn't present).
 
 ### act (local CI)
@@ -281,8 +283,18 @@ README.md
 
 - Final `NGINX_*` variable names in Phase 0.
 - The Tilt image-loading mechanism on Podman (`kind load` vs local registry).
-- How ingest exit code 3 is surfaced; ingest Job naming and ordering.
+- How ingest exit code 3 is surfaced (the plan settles on a wrapper script).
 - Resource defaults (requests/limits, `GOMEMLIMIT`, emptyDir sizes, PVC size).
 - Exact kind node image and the matching kubeconform Kubernetes version.
 - helm-unittest vs scripted assertions, depending on Helm 4 compatibility.
 - Internal layout of templates and helpers; chart `values.schema.json` (encouraged).
+
+## Changes after approval
+
+- **Ingest runs as one ordered Job**, not one Job per entry: one init container per `ingest.jobs` entry. The default set loads two `cve` feeds, and vulnfeed refuses overlapping loads of a source (plan Task 3).
+- **Shell linting** (owner decision): shellcheck 0.11.0 and shfmt 3.14.1 are pinned, and `shell-lint` and `hooks-test` are part of `repo-check` and so of CI (plan Task 6).
+- **Explicit kube context.** The repo's Claude Code Bash guard (`.claude/hooks/bash-guard.sh`) refuses:
+  - any `kubectl` command, or any helm command that reaches a cluster, that doesn't name `--context kind-vulnfeed` / `--kube-context kind-vulnfeed`;
+  - kubectl, helm or kind combined with command substitution.
+
+  Commands in the plan, the docs and the skills follow this.
