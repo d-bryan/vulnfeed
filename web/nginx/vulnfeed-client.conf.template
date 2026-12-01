@@ -1,10 +1,20 @@
 # Serves the app and proxies the API, so the browser only ever talks to one
 # origin (vulnfeed has no CORS).
 #
+# A template: at container start the image's entrypoint fills in
+# NGINX_LOCAL_RESOLVERS (the container's DNS servers, from /etc/resolv.conf)
+# and writes the result to /tmp/vulnfeed-client.conf, which default.conf
+# includes. Only ${NGINX_*} variables are substituted; nginx's own $variables
+# are left alone.
+#
 # vulnfeed answers 421 to a Host that isn't localhost, an IP or an allowed
 # name, so a web page can't reach it through a DNS name it controls (DNS
-# rebinding). This proxy must keep that guarantee: it answers only for the
+# rebinding). This proxy keeps that guarantee: it answers only for the
 # loopback names it is published on and refuses every other Host the same way.
+
+# Look the server up per request (cached 10s) rather than once at start, so a
+# restarted vulnfeed container with a new address is found again.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
 
 server {
     listen 8080 default_server;
@@ -18,7 +28,10 @@ server {
     root /usr/share/nginx/html;
 
     location /v1/ {
-        proxy_pass http://vulnfeed:8080;
+        # A variable makes nginx resolve the name through the resolver above;
+        # with no URI part, the request URI is passed on unchanged.
+        set $vulnfeed http://vulnfeed:8080;
+        proxy_pass $vulnfeed;
         # Only reached for a loopback Host (above). vulnfeed rejects the
         # compose service name "vulnfeed", so it gets localhost.
         proxy_set_header Host localhost;

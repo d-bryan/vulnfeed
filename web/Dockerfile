@@ -16,6 +16,12 @@ RUN npx vite build
 
 # nginxinc/nginx-unprivileged:stable-alpine (nginx 1.30.6); runs as UID 101 on 8080
 FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:4d831b13e3a78d153ba888f43a784a519944cb8f65a0fad07219a42e5db59456 AS web
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Render the template into /tmp at start, with the container's DNS servers as
+# the resolver, substituting only NGINX_* variables.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_OUTPUT_DIR=/tmp \
+    NGINX_ENVSUBST_FILTER=^NGINX_
+COPY nginx/vulnfeed-client.conf.template /etc/nginx/templates/vulnfeed-client.conf.template
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080
