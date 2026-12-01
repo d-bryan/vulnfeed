@@ -1,0 +1,288 @@
+# vulnfeed-charts: Helm charts, kind + Tilt, and local-first CI
+
+Date: 2026-12-01 · Status: draft for owner approval
+
+## Intent
+
+`vulnfeed-charts` is the source of truth for running vulnfeed on Kubernetes. It holds:
+
+- a Helm chart for the **server** (`vulnfeed`): the API, the data load (ingest), and PostgreSQL;
+- a Helm chart for the **client** (`vulnfeed-client`);
+- the local cluster setup (kind + a Tiltfile) and development options for running the whole stack from sibling checkouts.
+
+The SDK (`vulnfeed-sdk`) gets no chart. It is used only to check a running deployment.
+
+CI proves the charts are correct (lint, render, schema-validate, unit-test, package). It does not create a cluster. Everything runs locally first: CI under `act` on Podman, and the deployment under kind + Tilt. GitHub runners come later, once both work locally.
+
+## Goals
+
+1. `make up` creates a kind cluster (Podman provider) and runs Tilt. This builds the three images from `../vulnfeed` and `../vulnfeed-client`, installs both charts, loads a small data set, and port-forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`.
+2. `make e2e` does the same non-interactively (`tilt ci`) and exits 0 only when the stack is up and the smoke checks pass.
+3. `make check` runs every CI check locally. CI jobs only call `make` targets, and the two lists match.
+4. `make ci`, `make ci-pr` and friends run the GitHub workflow under `act` on Podman, including a PR event the branch rule must reject.
+5. The `feature` → `staging` → `master` flow is enforced by a CI check, not just convention.
+
+## Non-goals
+
+- Publishing charts or images. CI packages the `.tgz` files only to prove they build. Chart versions stay `0.1.0`. A GHCR OCI publish job comes when the move to GitHub runners happens.
+- Installing into a cluster in CI (no kind-in-CI, no `ct install`). Deferred to GitHub runners.
+- An umbrella chart, external or operator-managed PostgreSQL, Ingress, TLS, HA, metrics/monitoring, a CronJob schedule for ingest.
+- Running the SDK's integration suite in-cluster. It needs a fixed fixture snapshot (~300 MB dumps, not in git) and two server instances.
+- Pushing to GitHub, creating the remote, or applying rulesets. The owner does those.
+
+## Anti-goals (would be a failure even if it works)
+
+- The API reachable on a non-loopback host interface. It has no authentication (vulnfeed ADR-008, NFR-005).
+- Any unpinned action, image, or tool: actions by 40-hex SHA, images by digest, no `latest`, no `*-latest` runners.
+- CI that does something `make check` doesn't, or the reverse.
+- Chart copies of upstream files that drift silently from upstream (`roles.sql`, `10-roles.sh`).
+- Charts that only work under Tilt. Plain `helm install` with a values file must work too.
+- The Tiltfile or `make` targets touching a kube context other than the local kind cluster, or containers/volumes of other projects.
+
+## Constraints and facts the design rests on
+
+- **Container engine:** `docker` on this machine is Podman (machine `default-machine`, rootful default connection). kind runs with `KIND_EXPERIMENTAL_PROVIDER=podman`. Installed: kind 0.33.0, Helm 4.3.2, kubectl 1.37, act 0.2.99, mise. Not installed: tilt, ctlptl, ct, helm-docs, kubeconform.
+- **vulnfeed server** (`../vulnfeed`, Go):
+  - The image has two targets from one Dockerfile: `serve` (distroless, UID 65532, port 8080) and `ingest` (debian-slim + git, UID 65532, entrypoint `vulnfeed ingest`).
+  - Config precedence is defaults < `--config` YAML < `VULNFEED_*` env.
+  - Must set `VULNFEED_SERVER_LISTEN=0.0.0.0:8080`; the default is loopback.
+  - **Host check:** `serve` returns 421 for any `Host` not `localhost`, an IP literal, or listed in `VULNFEED_SERVER_ALLOWED_HOSTS` (exact names, no wildcards). This applies on every path, including `/healthz`.
+  - Probes: `GET /healthz`, `GET /readyz` (503 if the DB ping fails). No metrics. JSON logs on stderr. 10 s drain on SIGTERM.
+  - DSNs: `VULNFEED_DATABASE_SERVE_DSN` / `VULNFEED_DATABASE_INGEST_DSN`. libpq's `PGPASSWORD` is honoured.
+- **PostgreSQL 18:**
+  - Compose uses `postgres:18.7-trixie@sha256:c6993038…` (see `../vulnfeed/deploy/compose.yaml:16` for the full digest). Data lives under `/var/lib/postgresql`.
+  - First-run role setup is `deploy/initdb/10-roles.sh`. It runs `psql -f /vulnfeed/sql/roles.sql`, and that path is hard-coded.
+  - `roles.sql` reads `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` with `\getenv`.
+  - Roles are only created on an empty data volume.
+  - Passwords are embedded in DSN URLs upstream, so restrict them to letters, digits, `-` and `_`.
+- **Ingest:**
+  - Needs internet egress to ghcr.io, github.com, cvelistV5, and distro OVAL hosts. No API keys.
+  - Peak memory is 5–8 GiB for big sources. It writes GiBs under `/tmp` (`XDG_CACHE_HOME=/tmp/cache`).
+  - Exit codes: 0 ok, 1 nothing loaded or source busy, 2 bad config, 3 partial success.
+  - A concurrent ingest of the same source exits at once.
+- **vulnfeed-client** (`../vulnfeed-client`, React/Vite in `nginx-unprivileged`, UID 101, port 8080):
+  - Same-origin `/v1/` calls are proxied by nginx to a **hard-coded** `http://vulnfeed:8080`.
+  - nginx's `resolver` ignores resolv.conf search domains, so a short Service name does not resolve in-cluster.
+  - A default server returns 421 unless `Host` is `localhost`, `127.0.0.1` or `[::1]`, so kubelet probes (Host = pod IP) fail today.
+  - The proxy sends `Host: localhost` upstream, so client→server traffic passes the server's host check.
+  - Only `NGINX_*` env vars are substituted into the template (`NGINX_ENVSUBST_FILTER`).
+  - The client's `CLAUDE.md` requires keeping the resolver + variable `proxy_pass`, the Host allowlist, and the envsubst filter.
+- **Published images:** `ghcr.io/d-bryan/vulnfeed` and `vulnfeed-ingest` exist at `0.1.0` and are private. Their digests are in `../vulnfeed-sdk/spec/spec.lock`. There is no published client image.
+- **Conventions carried over from the sibling repos:**
+  - Pin everything.
+  - `persist-credentials: false` on checkout.
+  - Top-level `permissions: contents: read`.
+  - Branch names reach shell steps only through `env:`.
+  - Jobs only call `make`.
+  - Conventional commits.
+  - The owner pushes, tags and opens PRs; Claude does not.
+
+## Approaches considered
+
+- **A. Two independent charts, orchestrated by Tilt (chosen by the owner).** `charts/vulnfeed` (API + ingest + Postgres) and `charts/vulnfeed-client`. Tilt builds the images, installs both, and orders and port-forwards them.
+  - Smallest working setup, mirrors the compose layout, and an umbrella can be added later without changes.
+- **B. A plus an umbrella `vulnfeed-stack` chart.** One `helm install` for the whole stack.
+  - Costs dependency rebuilds, nested values, and awkward image injection into subcharts under Tilt.
+  - It only pays off once something outside this repo installs the stack, and publishing is out of scope.
+- **C. A with Postgres from CloudNativePG or the Bitnami chart.**
+  - Neither runs `roles.sql` the way the postgres image's initdb does, so role setup would need redoing.
+  - CNPG adds an operator. Bitnami's free images were cut back in 2025, which clashes with digest pinning.
+
+## Decisions made by the owner
+
+1. Scope: client and server charts, local Kubernetes deployment config, and development options. The SDK is used only for verification.
+2. CI only checks the charts. It creates no cluster.
+3. No publishing for now.
+4. Fix the client's nginx config upstream in `vulnfeed-client` first (Phase 0), rather than carrying a template copy in the chart.
+5. Approach A.
+6. First round of work: one feature branch per phase, merged into `staging` locally by Claude. Nothing is pushed by Claude.
+
+## Design
+
+### Phase 0 (prerequisite, in `vulnfeed-client`, its own branch/PR)
+
+Make the nginx template read two `NGINX_*` variables. Their defaults must keep today's compose behaviour exactly.
+
+- `NGINX_VULNFEED_UPSTREAM`: default `http://vulnfeed:8080`. It replaces the hard-coded value in `set $vulnfeed …;`, still through a variable with the `resolver`.
+- `NGINX_SERVER_NAMES`: default `localhost 127.0.0.1 [::1]`. It is used in the allowed `server_name`. The 421 default server stays.
+
+Set the defaults with `ENV` in the Dockerfile `web` stage, so the image works without them being set. Update the client's README/CLAUDE.md notes. Its `make check` and `make ci` must pass.
+
+The exact variable names are the builder's to finalise in that repo. The chart uses whatever they end up as.
+
+### Repository layout
+
+```
+charts/vulnfeed/            # server chart: serve Deployment, ingest Jobs, Postgres
+charts/vulnfeed-client/     # client chart
+kind/cluster.yaml           # single-node kind cluster, node image pinned by digest
+Tiltfile
+values/dev/                 # dev values used by Tilt and by CI render checks
+values/ci/                  # minimal values (required fields only) for lint/render
+.github/workflows/ci.yml
+.github/act/*.json          # PR events for act
+.actrc
+mise.toml                   # pinned tools: helm, kind, tilt, kubeconform, act, helm-unittest, ...
+Makefile
+scripts/                    # small shell checks (branch-check, pin-check, parity, sync-check)
+CONTRIBUTING.md             # branch flow + GitHub settings, as in vulnfeed
+README.md
+```
+
+### `charts/vulnfeed` (server)
+
+- **serve Deployment + Service** (ClusterIP, 8080):
+  - Image defaults to the published `ghcr.io/d-bryan/vulnfeed` pinned by digest, with an `imagePullSecrets` value. Tilt overrides it with the local build.
+  - Args: `--config=/etc/vulnfeed/config.yaml serve`. The config comes from a ConfigMap rendered from a `config:` values block.
+  - Env: `VULNFEED_SERVER_LISTEN=0.0.0.0:8080`; `VULNFEED_SERVER_ALLOWED_HOSTS` defaulting to the Service's in-cluster names (`<svc>`, `<svc>.<ns>`, `<svc>.<ns>.svc`, `<svc>.<ns>.svc.cluster.local`) plus a values list; and `GOMEMLIMIT` from values.
+  - DSN: a password-less DSN (`postgres://vulnfeed_serve@<pg-svc>:5432/vulnfeed?sslmode=disable`) plus `PGPASSWORD` from the Secret. This avoids URL-encoding passwords.
+  - Liveness `/healthz`, readiness `/readyz`, both with `httpHeaders: Host: localhost`.
+  - securityContext: `runAsNonRoot`, UID/GID 65532, `readOnlyRootFilesystem`, drop ALL, no privilege escalation, seccomp `RuntimeDefault`.
+  - Resource requests/limits from values; the limit sits above `GOMEMLIMIT`.
+- **PostgreSQL StatefulSet + headless/ClusterIP Service** (`postgresql.enabled: true` by default):
+  - Image `postgres:18.7-trixie` pinned to the same digest as `../vulnfeed/deploy/compose.yaml`, with a PVC at `/var/lib/postgresql`.
+  - ConfigMap mounts `10-roles.sh` (mode 0755) at `/docker-entrypoint-initdb.d/` and `roles.sql` at `/vulnfeed/sql/`.
+  - The three passwords come from a Secret, as env on the postgres container.
+  - When `postgresql.enabled: false`, the DSN host comes from values and no Postgres objects render.
+- **Secret / passwords:**
+  - Supplied through values or `existingSecret`. Defaults fail rendering with a clear `required` message.
+  - The chart does not generate random passwords. Tilt renders with `helm template`, where `lookup` returns nothing, so generated passwords would change on every deploy and stop matching the initialised database.
+  - `values/dev/` carries fixed, obviously-dev passwords.
+- **Upstream file copies:**
+  - `charts/vulnfeed/files/roles.sql` and `10-roles.sh` are byte-for-byte copies of `../vulnfeed/deploy/sql/roles.sql` and `../vulnfeed/deploy/initdb/10-roles.sh`.
+  - `make sync-check` diffs them against `../vulnfeed` when that checkout exists, and reports "skipped" otherwise (as in CI).
+  - `make sync` refreshes them.
+- **ingest Jobs** (`ingest.enabled`; Tilt enables it, the default is off):
+  - One Job per entry in `ingest.jobs` (name + args), using the `vulnfeed-ingest` image, the ingest DSN + `PGPASSWORD`, and an `emptyDir` at `/tmp` with a `sizeLimit`.
+  - Resources from values, with a memory default sized for the small set.
+  - `backoffLimit` low and `ttlSecondsAfterFinished` set.
+  - Exit code 3 (partial) must not cause endless retries, and must be visible as a warning rather than a silent pass. The builder picks the mechanism (`podFailurePolicy` or a thin wrapper).
+  - Job names must be safe to re-apply (Jobs are immutable).
+  - The default set is the small one from the client README:
+    - `cve --feed paloalto`
+    - `cve --feed mitre`
+    - `oval --family debian --release 12`
+    - `oval --family alpine --release 3.24`
+    - `msrc`
+    - `cpe --feed nvd`
+  - `values/dev/ingest-all.yaml` opts into `all` and documents the 5–8 GiB requirement.
+  - Same-source concurrency: run Jobs so two never load the same source at once.
+
+### `charts/vulnfeed-client`
+
+- Deployment + Service (ClusterIP, 8080). The image is a value with no published default: Tilt supplies the local build, and plain `helm install` must set it.
+- Env:
+  - `NGINX_VULNFEED_UPSTREAM` defaults to `http://<server.serviceName>.<Release.Namespace>.svc.cluster.local:8080`, with `server.serviceName` and `server.url` values to override it.
+  - `NGINX_SERVER_NAMES` defaults to `localhost 127.0.0.1 [::1]` plus a values list.
+- Read-only root with an `emptyDir` at `/tmp`, UID 101, drop ALL, no privilege escalation.
+- Probes: `httpGet /` with `Host: localhost`.
+
+### Local cluster: kind + Tilt
+
+- `kind/cluster.yaml`:
+  - One node, cluster name `vulnfeed`, node image pinned by digest to the one kind 0.33 ships for its default Kubernetes version.
+  - No `extraPortMappings`: access is through Tilt port-forwards on 127.0.0.1 only.
+- `make up`: create the cluster if missing (`KIND_EXPERIMENTAL_PROVIDER=podman`), then `tilt up`.
+- `make down`: `tilt down`, then delete the cluster.
+- `make e2e`: create the cluster if missing, then `tilt ci` with a timeout.
+- Tiltfile:
+  - `allow_k8s_contexts('kind-vulnfeed')` only.
+  - Builds `vulnfeed` (target `serve`) and `vulnfeed-ingest` (target `ingest`) from `../vulnfeed`, and the client from `../vulnfeed-client`. The paths are overridable through Tilt config args or env, and Tilt fails with a clear message if a checkout is missing.
+  - A config option `images=published` skips the builds and uses the pinned GHCR images. That needs a GHCR pull secret, created from a token the owner provides (e.g. `gh auth token`). It is never written to the repo.
+  - Deploys both charts with `values/dev/`. Resource dependencies: postgres → serve → client.
+  - Ingest Jobs are their own Tilt resources.
+  - Port-forwards: client `127.0.0.1:3000` → 8080, API `127.0.0.1:18080` → 8080. These match the compose ports.
+- **Smoke checks** (Tilt `local_resource`s, run after ingest; part of `tilt ci`):
+  1. `../vulnfeed/examples/check-sources.sh` with `VULNFEED_URL=http://127.0.0.1:18080` (needs bash, curl, jq).
+  2. The SDK's Go `kb-superseded` example (`../vulnfeed-sdk/examples/go/kb-superseded`) via `go run` with the same URL. It needs msrc data, which the default set includes.
+  3. A client check: `curl -fsS http://127.0.0.1:3000/` and one proxied `/v1/` call through the client port. This proves the nginx → server path.
+- **Image loading on Podman is the riskiest piece and is proven first.** Make Tilt's builds (Podman behind the `docker` CLI) reach the kind node, either with Tilt's built-in `kind load` path or a local registry (ctlptl). The builder picks whichever works and documents it.
+
+### CI (`.github/workflows/ci.yml`)
+
+- **Triggers:** `push: [staging, master]`, `pull_request: [staging, master]`. No tags, no `workflow_dispatch`.
+- **Run settings:**
+  - Concurrency per ref; cancel in progress only for PRs.
+  - Top-level `permissions: contents: read`.
+  - `runs-on: ubuntu-24.04` on every job, with a `timeout-minutes`.
+  - Tools come from `mise.toml` through `jdx/mise-action`, pinned by SHA (reuse the SHA the SDK uses).
+- **Jobs.** Each job checks out (`persist-credentials: false`), installs tools, and calls exactly one `make` target:
+  - `branch-flow` → `make branch-check`. `BASE_REF`/`HEAD_REF` reach the script through `env:` only. It fails when base is `master` and head isn't `staging`, and passes when base is empty (push or local run).
+  - `lint` → `make lint`: `helm lint --strict` on both charts, with defaults and with `values/dev/`.
+  - `render` → `make render-check`:
+    - `helm template` for each chart × values set, piped to `kubeconform -strict` against the kind cluster's Kubernetes version.
+    - Also asserts the anti-goals that can be checked statically: every image has a digest; no Service of type `NodePort`/`LoadBalancer` by default.
+  - `unit` → `make unit`: chart unit tests (helm-unittest). Verify the plugin works with Helm 4; if it doesn't, fall back to scripted assertions on rendered output.
+  - `package` → `make package`: `helm package` both charts into `dist/` (git-ignored). No upload.
+  - `repo` → `make repo-check`:
+    - `pin-check`: actions pinned to 40-hex SHAs, values images carrying digests, no `*-latest` runners, no `latest` tags.
+    - `parity-check`: the CI job list matches `make check`.
+- `make check` = `branch-check lint render-check unit package repo-check`, plus `sync-check` (local-only; skipped in CI because `../vulnfeed` isn't present).
+
+### act (local CI)
+
+- `.actrc`: `-P ubuntu-24.04=catthehacker/ubuntu:act-24.04-20261115` (same image as the client; dated tag).
+- `.github/act/`:
+  - `pr-staging.json` (feature → staging)
+  - `pr-master.json` (staging → master)
+  - `pr-master-bad.json` (feature → master; must fail `branch-flow`)
+- Makefile targets:
+  - `ci` (`act push`)
+  - `ci-pr`
+  - `ci-pr-master`
+  - `ci-pr-master-bad` (succeeds only if act fails on `branch-flow`)
+  - All of them go through the client's Podman socket discovery and `--container-daemon-socket=-` wrapper (`../vulnfeed-client/Makefile:14-30`).
+- Documented caveats:
+  - act runs the working tree, including uncommitted changes.
+  - It ignores `branches` filters.
+  - `mise-action` may need `GITHUB_TOKEN` for GitHub API rate limits; pass it via `-s GITHUB_TOKEN` from `gh auth token`, never committed.
+
+### Branch flow and repo settings
+
+- **Branches:** `staging` → `master` uses PRs with merge commits once on GitHub.
+- **How this first round lands (owner decision 6):**
+  - The first commit on `master` is this design doc + `.gitignore`; `staging` is created from it.
+  - Each phase (1–6) gets a feature branch off `staging` (e.g. `feat/kind-tilt-spike`, `feat/server-chart`). When the phase's checks pass, Claude merges it into `staging` locally with a merge commit (`--no-ff`).
+  - Claude never pushes, tags, creates the remote, or merges into `master`. The owner pushes `master` and `staging`, then promotes `staging` → `master` by PR.
+  - Phase 0 is committed on a feature branch off `staging` in `vulnfeed-client`. The owner pushes it and opens the PR there; it is not merged locally.
+- **CONTRIBUTING.md** documents this flow and the GitHub settings the owner applies by hand once pushed:
+  - `staging` as the default branch.
+  - Rulesets on `master` and `staging`: require a PR, block force pushes and deletions, and require checks `branch-flow`, `lint`, `render`, `unit`, `package` and `repo`.
+  - On `master`: merge commits only, "require up to date" off.
+- Rerun `/init` once the repo has content, to generate CLAUDE.md. It should carry the "owner pushes; Claude doesn't" and pinning rules.
+
+## Phases
+
+0. `vulnfeed-client` nginx variables (separate repo and PR; must merge or be checked out locally before Phase 3 works end to end).
+1. Prove kind on Podman + Tilt image loading with a throwaway pod. Pin the kind node image. Set up `mise.toml`.
+2. Server chart, dev values, unit tests, render checks.
+3. Client chart, unit tests, render checks.
+4. Tiltfile, `make up/down/e2e`, ingest resources, smoke checks.
+5. Workflow, the `make check` targets, act targets and events, the pin/parity/branch/sync scripts.
+6. README, CONTRIBUTING.
+7. *(Later, not in this design)* Push to GitHub, apply rulesets, run on GitHub runners. Then consider kind-in-CI and GHCR chart publishing.
+
+## Calls made by Claude (owner to check)
+
+- **Local images and the digest rule.**
+  - Images named `localhost/<name>:<tag>` are local builds that are never pulled from a registry. Tilt replaces them with its own build references.
+  - `pin-check` and `render-check` exempt exactly the `localhost/` prefix. Every other image must carry `@sha256:`. This matches the siblings' practice: vulnfeed's compose uses `localhost/vulnfeed:local` alongside its pin rules.
+  - `values/dev/` uses `localhost/vulnfeed:dev`, `localhost/vulnfeed-ingest:dev` and `localhost/vulnfeed-client:dev`. CI renders the same `values/dev/` files Tilt uses.
+- **"Defaults" in lint and render.**
+  - Lint and render run each chart with `values/ci/minimal-<chart>.yaml` (only the required values: passwords, client image) and with `values/dev/`.
+  - The `required` failures are proven by unit tests (`failedTemplate` assertions), not by a lint run that is expected to fail.
+  - The NodePort/LoadBalancer check runs against the minimal set.
+- **Smoke check on the SDK example.** `kb-superseded` exits 0 even when a KB isn't found, so the smoke check also asserts on its output.
+  - The builder picks a KB present in the msrc data.
+  - Go is added to `mise.toml` (same version as `../vulnfeed/go.mod`'s toolchain) so `go run` works.
+- **Ingest locking.** Rely on vulnfeed's own per-source lock (`internal/ingest/lock.go`), and avoid running duplicate same-source Jobs.
+
+## Left to the builder
+
+- Final `NGINX_*` variable names in Phase 0.
+- The Tilt image-loading mechanism on Podman (`kind load` vs local registry).
+- How ingest exit code 3 is surfaced; ingest Job naming and ordering.
+- Resource defaults (requests/limits, `GOMEMLIMIT`, emptyDir sizes, PVC size).
+- Exact kind node image and the matching kubeconform Kubernetes version.
+- helm-unittest vs scripted assertions, depending on Helm 4 compatibility.
+- Internal layout of templates and helpers; chart `values.schema.json` (encouraged).

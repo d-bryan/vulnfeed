@@ -1,0 +1,7 @@
+# Packaged charts (make package)
+dist/
+
+# Claude Code: worktrees and personal files
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md
