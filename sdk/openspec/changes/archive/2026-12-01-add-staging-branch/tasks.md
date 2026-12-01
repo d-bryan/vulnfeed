@@ -22,7 +22,7 @@
 ## 4. Integration checks
 
 - [x] 4.1 `openspec validate add-staging-branch --strict` and `openspec validate --all --strict` pass
-- [ ] 4.2 `make check` passes, and `git status --porcelain` shows no change after it
+- [x] 4.2 `make check` passes, and `git status --porcelain` shows no change after it
 
 ## Workflow follow-up
 
