@@ -21,7 +21,7 @@ const mockAddr = "127.0.0.1:4010"
 func withMock(t *testing.T, args ...string) (int, string) {
 	t.Helper()
 	if conn, err := net.DialTimeout("tcp", mockAddr, time.Second); err == nil {
-		conn.Close()
+		_ = conn.Close()
 		t.Fatalf("something already listens on %s; stop it first", mockAddr)
 	}
 	cmd := exec.Command(filepath.Join(root(), "test", "prism", "with-mock.sh"), args...)
@@ -38,7 +38,7 @@ func withMock(t *testing.T, args ...string) (int, string) {
 func mockStopped(t *testing.T) {
 	t.Helper()
 	if conn, err := net.DialTimeout("tcp", mockAddr, time.Second); err == nil {
-		conn.Close()
+		_ = conn.Close()
 		t.Fatalf("the mock still listens on %s after with-mock.sh returned", mockAddr)
 	}
 }
