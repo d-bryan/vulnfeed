@@ -3,6 +3,7 @@ package repocheck
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -33,6 +34,23 @@ func TestEachTargetIsSelectedAlone(t *testing.T) {
 		if err != nil || strings.TrimSpace(out) != target {
 			t.Fatalf("LANG=%s selects %q", target, strings.TrimSpace(out))
 		}
+	}
+}
+
+// Scenario (integration-testing): Single target. Checked from the Makefile text
+// and print-SELECTED, never by running test-integration: make -n still executes
+// recipe lines that call $(MAKE), and that line starts the real stack.
+func TestIntegrationSelectsOnlyTheGivenTarget(t *testing.T) {
+	makefile, err := os.ReadFile(filepath.Join(root(), "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Join(recipe(string(makefile), "test-integration"), "\n")
+	if !strings.Contains(lines, "for t in $(SELECTED);") || !strings.Contains(lines, "test-integration-$$t") {
+		t.Fatalf("test-integration does not run test-integration-<target> for each selected target:\n%s", lines)
+	}
+	if out, err := makeIn(t, nil, "print-SELECTED", "LANG=python"); err != nil || strings.TrimSpace(out) != "python" {
+		t.Fatalf("LANG=python selects %q (%v)", strings.TrimSpace(out), err)
 	}
 }
 

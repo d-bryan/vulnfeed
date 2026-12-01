@@ -5,13 +5,15 @@
 # ADR-0017). Usage: test/stack.sh <command> [args]; ENGINE picks podman or docker.
 # VULNFEED_FULL_PORT and VULNFEED_PARTIAL_PORT move the two API ports, for a
 # machine that already serves something on 8080; the command gets VULNFEED_URL
-# and VULNFEED_PARTIAL_URL for whichever ports are used.
+# and VULNFEED_PARTIAL_URL for whichever ports are used. STACK_READY_WITHIN
+# (seconds, default 120) is for tools/sdktool/repocheck/stack_test.go only, which
+# runs this script with a fake engine to test its timeout path.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 engine=${ENGINE:-podman}
 log="$root/build/stack.log"
-ready_within=120
+ready_within=${STACK_READY_WITHIN:-120}
 export VULNFEED_FULL_PORT=${VULNFEED_FULL_PORT:-8080}
 export VULNFEED_PARTIAL_PORT=${VULNFEED_PARTIAL_PORT:-8081}
 export VULNFEED_URL="http://127.0.0.1:$VULNFEED_FULL_PORT"

@@ -7,10 +7,12 @@ package contract
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
@@ -37,18 +39,27 @@ var (
 	api = client(mockURL(), nil)
 )
 
-// ok fails the test, naming the operation, unless the call succeeded with 200
+// check names the operation and the reason unless the call succeeded with 200
 // and returned a decoded value.
-func ok[T any](t *testing.T, op string, v *T, resp *http.Response, err error) *T {
-	t.Helper()
+func check[T any](op string, v *T, resp *http.Response, err error) error {
 	if err != nil {
-		t.Fatalf("%s: %v", op, err)
+		return fmt.Errorf("%s: %v", op, err)
 	}
 	if resp == nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("%s: response %v, want 200", op, resp)
+		return fmt.Errorf("%s: response %v, want 200", op, resp)
 	}
 	if v == nil {
-		t.Fatalf("%s: no decoded value", op)
+		return fmt.Errorf("%s: no decoded value", op)
+	}
+	return nil
+}
+
+// ok fails the test with check's message, so every contract test names its
+// operation when the SDK errs, answers other than 200, or decodes nothing.
+func ok[T any](t *testing.T, op string, v *T, resp *http.Response, err error) *T {
+	t.Helper()
+	if e := check(op, v, resp, err); e != nil {
+		t.Fatal(e)
 	}
 	return v
 }
@@ -171,6 +182,23 @@ func stub(t *testing.T, name string) *vulnfeed.APIClient {
 	}))
 	t.Cleanup(srv.Close)
 	return client(srv.URL, nil)
+}
+
+// scenario of contract-testing: Unparseable response
+func TestUnparseableResponseNamesTheOperation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"cveId": "CVE-2024-3400", "nvd": [`))
+	}))
+	t.Cleanup(srv.Close)
+	v, resp, err := client(srv.URL, nil).CveAPI.GetCve(ctx, "CVE-2024-3400").Execute()
+	e := check("getCve", v, resp, err)
+	if e == nil {
+		t.Fatal("a truncated getCve body passed the contract check")
+	}
+	if !strings.HasPrefix(e.Error(), "getCve: ") {
+		t.Fatalf("the contract check failed with %q, which does not name getCve", e)
+	}
 }
 
 // op: listCveIds

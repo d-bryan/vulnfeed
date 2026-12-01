@@ -105,6 +105,7 @@ func TestDigestChangesAreListedAndUnreleasedIsCreated(t *testing.T) {
 	}
 }
 
+// Scenario: Release prepared but not tagged
 // A prepared release that is not tagged yet keeps its tooling lines.
 func TestPreparedReleaseIsTheTarget(t *testing.T) {
 	env := strings.Replace(envOld, "v7.25.0", "v7.26.0", 1)

@@ -166,6 +166,8 @@ test-unit-python:
 ## test-contract: contract tests against the Prism mock of the 3.1 spec (LANG=<target> for one; after build)
 test-contract: check-lang $(SDKTOOL)
 	$(SDKTOOL) contract-coverage --targets "$(SELECTED)"
+	# The mock's own lifecycle first, while port 4010 is still free (fix-drift-review-medium-tests design D3).
+	cd tools/sdktool && go test -count=1 -tags prism -run TestMock ./repocheck
 	@test/prism/with-mock.sh sh -c 'set -e; for t in $(SELECTED); do \
 		$(MAKE) --no-print-directory test-contract-$$t || { echo "test-contract: $$t failed" >&2; exit 1; }; \
 		echo "test-contract: $$t"; \

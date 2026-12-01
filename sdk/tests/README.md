@@ -38,6 +38,21 @@ The helper tests use `sdk-generation: <title>` and the contract tests `scenario 
 
 `test/contract/added-fields/list-cve-ids.json` and `get-cve.json` are a `listCveIds` page and a `getCve` body, each with one field the pinned spec does not declare (`addedLater`). Each target serves them from a local HTTP server started by the test and checks that the declared values decode unchanged.
 
+## Undecodable responses (contract-testing, "Unparseable response")
+
+Every contract test fails, naming its operation, when the SDK cannot decode a mock response:
+
+- **Go:** `check(op, ...)` returns `<op>: <error>` for any SDK error, and `ok` fails the test with it. `TestUnparseableResponseNamesTheOperation` feeds the SDK a truncated `getCve` body and checks that `check` names `getCve`.
+- **TypeScript (fetch and Angular):** `ok(op, call)` catches anything the call throws, a JSON parse error included, and rethrows it as `<op>: ...`.
+- **Java:** `ok(op, call)` turns the client's `ApiException` into `<op>: status ...`; any other exception fails the JUnit test, which is named after the operation.
+- **Python:** the generated client raises while decoding, before `ok` runs, so the pytest test fails; it is named `test_contract_<operation>`.
+
+Only Go has a negative test; the other four rely on the behavior above.
+
+## The stack and the mock tested without containers
+
+`tools/sdktool/repocheck/stack_test.go` runs `test/stack.sh` with a fake container engine and two stand-in API servers, and checks `test/compose.yaml` and the fixture wiring; it runs in `make check`. `STACK_READY_WITHIN` (seconds, default 120) exists only for its timeout case. `tools/sdktool/repocheck/prism_mock_test.go` (build tag `prism`) runs `test/prism/with-mock.sh` against the real Prism; `make test-contract` runs it first. Never check `make test-integration` with `make -n`: lines that call `$(MAKE)` still run, and that one starts the real stack.
+
 ## Differences between targets
 
 - **`searchCpes` uses a dynamic mock body, in all five targets.** Prism's static body fills `CpeMatch.score` (`number`, `float`, no bounds in the spec) with `-3.4028236692e+38`, just outside float32's range, and the Go SDK's `float32` field refuses it. The test asks for `Prefer: dynamic=true`; `with-mock.sh` starts Prism with `--seed vulnfeed-sdk`, so the body is the same on every run. Recommended server work in `DEPENDENCIES.md`.
