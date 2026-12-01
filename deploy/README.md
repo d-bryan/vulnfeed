@@ -15,8 +15,22 @@ kind cluster on Podman to run them in.
   them even without `mise activate`.
 
 ```sh
-mise install    # or: make tools
+make tools      # mise install, plus the pinned helm-unittest plugin
 make help       # list the targets
+```
+
+Helm plugins go into `.cache/helm` in the repo (git-ignored), not your own Helm
+directories. helm-unittest is installed from its release tarball after a
+SHA-256 check against the hash in its signed provenance file.
+
+## Chart checks
+
+```sh
+make lint          # helm lint --strict, minimal and dev values
+make render-check  # kubeconform, digest pins, no NodePort/LoadBalancer
+make unit          # helm-unittest
+make sync-check    # copied role files still match the vulnfeed checkout
+make sync          # refresh them from the checkout
 ```
 
 ## Local cluster

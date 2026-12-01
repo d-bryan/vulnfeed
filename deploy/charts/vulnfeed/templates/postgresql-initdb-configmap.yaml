@@ -1,0 +1,14 @@
+{{- if .Values.postgresql.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "vulnfeed.fullname" . }}-initdb
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "postgresql") | nindent 4 }}
+data:
+  # Byte copies of vulnfeed's deploy/initdb/10-roles.sh and deploy/sql/roles.sql
+  # (make sync refreshes them; make sync-check compares them). toJson keeps
+  # every byte, including the final newline.
+  10-roles.sh: {{ .Files.Get "files/10-roles.sh" | toJson }}
+  roles.sql: {{ .Files.Get "files/roles.sql" | toJson }}
+{{- end }}

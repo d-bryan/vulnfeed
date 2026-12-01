@@ -23,13 +23,48 @@ export PATH := $(shell mise bin-paths 2>/dev/null | tr '\n' ':')$(PATH)
 # kind drives Podman through the docker-compatible CLI.
 export KIND_EXPERIMENTAL_PROVIDER := podman
 
+# Helm plugins live in the repo (git-ignored), never in the user's Helm dirs.
+export HELM_DATA_HOME := $(CURDIR)/.cache/helm
+# helm-unittest release tarball; the hash is the one in its signed .prov file.
+export HELM_UNITTEST_VERSION := 1.3.0
+export HELM_UNITTEST_SHA256 := cc13dc1d4a50327f99472d9b058dda56024aa846e418358ccdf7d740fe544ed6
+
+CHARTS := $(notdir $(wildcard charts/*))
+
 .PHONY: help
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: tools
-tools: ## Install the pinned tools from mise.toml
+tools: ## Install the pinned tools (mise.toml) and Helm plugins
 	mise install
+	scripts/install-helm-plugins.sh
+
+.PHONY: lint
+lint: ## helm lint --strict each chart with its minimal and dev values
+	@for c in $(CHARTS); do \
+		for v in values/ci/minimal-$$c.yaml values/dev/$$c.yaml; do \
+			echo "helm lint --strict charts/$$c -f $$v"; \
+			helm lint --strict --quiet "charts/$$c" -f "$$v" || exit 1; \
+		done; \
+	done
+
+.PHONY: render-check
+render-check: ## Render each chart and schema-check it; pin and Service-type checks
+	KUBE_VERSION=$(KUBE_VERSION) scripts/render-check.sh $(CHARTS)
+
+.PHONY: unit
+unit: ## Run the charts' unit tests (helm-unittest)
+	helm unittest $(addprefix charts/,$(CHARTS))
+
+.PHONY: sync
+sync: ## Copy roles.sql and 10-roles.sh from the vulnfeed checkout
+	cp "$(VULNFEED_SRC)/deploy/sql/roles.sql" charts/vulnfeed/files/roles.sql
+	cp "$(VULNFEED_SRC)/deploy/initdb/10-roles.sh" charts/vulnfeed/files/10-roles.sh
+
+.PHONY: sync-check
+sync-check: ## Check the copied role files match the vulnfeed checkout
+	VULNFEED_SRC="$(VULNFEED_SRC)" scripts/sync-check.sh
 
 .PHONY: cluster
 cluster: ## Create the kind cluster "vulnfeed" if it doesn't exist

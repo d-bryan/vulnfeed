@@ -1,0 +1,20 @@
+# Local development values for the vulnfeed chart: used by Tilt and by the
+# lint and render checks. Tilt builds the localhost/ images from the vulnfeed
+# checkout and replaces these references with its own build tags.
+serve:
+  image: localhost/vulnfeed:dev
+
+ingest:
+  image: localhost/vulnfeed-ingest:dev
+
+# Fixed, obviously-dev passwords. The chart never generates passwords: Tilt
+# renders with `helm template`, so a generated one would change on every
+# deploy and stop matching the initialised database.
+auth:
+  postgresPassword: dev-postgres
+  ingestPassword: dev-ingest
+  servePassword: dev-serve
+
+postgresql:
+  # Enough for the small default ingest set on a laptop.
+  storage: 10Gi
