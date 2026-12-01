@@ -14,6 +14,31 @@ export default defineConfig({
   define: { __VULNFEED_PROXY_TARGET__: JSON.stringify(proxyTarget) },
   server: { proxy },
   preview: { proxy },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries every screen needs get their own chunks, so the entry chunk
+        // stays small and a change to the app doesn't re-download them. The MUI
+        // group takes only what the entry loads ($initial): components only
+        // some screens use (TextField, Tabs) stay in those screens' lazy chunks.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+            },
+            { name: 'tanstack-query', test: /node_modules[\\/]@tanstack[\\/]/ },
+            { name: 'vulnfeed-sdk', test: /node_modules[\\/]@d-bryan[\\/]vulnfeed-sdk-fetch[\\/]/ },
+            {
+              name: 'mui',
+              test: /node_modules[\\/](@mui|@emotion|@popperjs|stylis|react-is)[\\/]/,
+              tags: ['$initial'],
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',
