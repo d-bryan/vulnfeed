@@ -38,6 +38,8 @@ for c in 'podman system prune -af' 'docker volume prune' 'podman image prune' \
 	'kubectl config use-context prod' 'kubectl config set-cluster x --server=y' \
 	'kubectl config unset contexts.prod' 'kubectl config rename-context a b' \
 	'kubectl config delete-user me' 'kubectl config set current-context prod' \
+	'kubectl get pods' 'kubectl delete ns default' 'echo x | kubectl apply -f -' \
+	'helm list' 'helm uninstall vulnfeed' 'helm install vulnfeed charts/vulnfeed' \
 	'kubectl --context prod get pods' 'helm --kube-context=prod list' \
 	'kubectl get pods --context="work"' 'kubectl --kubeconfig ~/.kube/work get pods' \
 	'KUBECONFIG=$HOME/.kube/other kubectl get pods' 'helm list --kubeconfig=/etc/kube/admin.conf' \
@@ -58,6 +60,11 @@ for c in 'ls -la' 'make down' 'kind delete cluster --name vulnfeed' 'kind delete
 	'kubectl config current-context' 'kubectl config view --minify' 'kubectl config get-contexts' \
 	'podman ps -a 2>&1 | head' \
 	'kind delete cluster -nvulnfeed' 'kind delete cluster -n=vulnfeed' 'kind delete cluster --name "vulnfeed"' \
+	'kubectl version --client' 'kubectl kustomize charts' 'kubectl --help' 'kubectl config get-clusters' \
+	'helm template vulnfeed charts/vulnfeed' 'helm lint --strict charts/vulnfeed' 'helm package charts/vulnfeed -d dist' \
+	'helm unittest charts/vulnfeed' 'helm show values charts/vulnfeed' \
+	'helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed' \
+	'kubectl --context kind-vulnfeed apply -f x.yaml' \
 	'kind get clusters' 'git status'; do
 	expect bash-guard.sh 0 '' "$(bash_json "$c")"
 done
@@ -70,12 +77,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# --- bash-guard fails closed when it breaks ---
+broken="$tmp/broken-hooks"
+mkdir -p "$broken"
+cp "$hooks/lib.sh" "$broken/"
+sed 's/^check_all() {$/check_all() { : "$undefined_on_purpose"/' "$hooks/bash-guard.sh" >"$broken/bash-guard.sh"
+chmod +x "$broken/bash-guard.sh"
+out=$(bash_json 'ls' | "$broken/bash-guard.sh" 2>&1)
+code=$?
+[ "$code" = 2 ] && [[ $out == *"guard itself failed"* ]] && ok || bad "broken guard: want fail-closed 2, got $code: $out"
+
 # --- bash-guard: a symlink inside a temp dir that points outside it ---
 ln -s "$hooks" "$tmp/link"
 expect bash-guard.sh 2 Refused "$(bash_json "KUBECONFIG=$tmp/link/kc kubectl get pods")"
 mkdir -p "$tmp/real" "$tmp/real2"
-expect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc kubectl get pods")"
+expect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc kubectl --context kind-vulnfeed get pods")"
 expect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc:$tmp/real2/kc kubectl config view")"
+# a kubeconfig swapped in by the same command no longer decides the target: the context must be named
+expect bash-guard.sh 2 Refused "$(bash_json "ln -s \$HOME/.kube/config $tmp/real/kc2 && KUBECONFIG=$tmp/real/kc2 kubectl get pods")"
 expect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc tilt alpha tiltfile-result")"
 # the kubeconfig file itself is a symlink out of the temp dir
 ln -s "$hooks/lib.sh" "$tmp/real/linked-kc"
