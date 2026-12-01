@@ -1,0 +1,125 @@
+{{- if .Values.ingest.enabled }}
+{{- $secret := include "vulnfeed.secretName" . }}
+{{- $dsn := include "vulnfeed.dsn" (dict "ctx" . "role" "vulnfeed_ingest") }}
+{{- $securityContext := dict "runAsNonRoot" true "runAsUser" 65532 "runAsGroup" 65532 "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL")) "seccompProfile" (dict "type" "RuntimeDefault") }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # A fixed name: Jobs are immutable, so a changed spec means deleting this
+  # Job before applying again (Tilt does that).
+  name: {{ include "vulnfeed.fullname" . }}-ingest
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "ingest") | nindent 4 }}
+spec:
+  backoffLimit: {{ .Values.ingest.backoffLimit }}
+  ttlSecondsAfterFinished: {{ .Values.ingest.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      # Selector labels only: the pod template is immutable, and chart or
+      # version labels here would make every chart bump fail to apply.
+      labels:
+        {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "ingest") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # One init container per entry, run in order; the first failure stops
+      # the rest and fails the Job.
+      initContainers:
+        # First wait until PostgreSQL accepts TCP connections. A load that
+        # starts too early exits 1, and the Job never retries.
+        - name: wait-for-postgresql
+          image: {{ .Values.postgresql.image | quote }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              i=0
+              until pg_isready --quiet; do
+                i=$((i + 1))
+                if [ "$i" -ge 120 ]; then
+                  echo "PostgreSQL at $PGHOST:$PGPORT is not accepting connections after 10 minutes" >&2
+                  exit 1
+                fi
+                sleep 5
+              done
+              echo "PostgreSQL at $PGHOST:$PGPORT is ready"
+          env:
+            - name: PGHOST
+              value: {{ include "vulnfeed.dbHost" . | quote }}
+            - name: PGPORT
+              value: {{ .Values.postgresql.port | toString | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.postgresql.database | quote }}
+            - name: PGCONNECT_TIMEOUT
+              value: "5"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            {{- toYaml $securityContext | nindent 12 }}
+        {{- range .Values.ingest.jobs }}
+        - name: {{ .name }}
+          image: {{ $.Values.ingest.image | quote }}
+          command: ["/bin/sh", "/opt/vulnfeed/ingest-run.sh"]
+          args:
+            {{- range .args }}
+            - {{ . | toString | quote }}
+            {{- end }}
+          env:
+            - name: VULNFEED_DATABASE_INGEST_DSN
+              value: {{ $dsn | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: ingest-password
+            # Upstream's MITRE fetcher unpacks under the user cache dir; the
+            # image sets this too, and the home directory doesn't exist.
+            - name: XDG_CACHE_HOME
+              value: /tmp/cache
+            - name: GOMEMLIMIT
+              value: {{ $.Values.ingest.gomemlimit | quote }}
+          resources:
+            {{- toYaml $.Values.ingest.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $securityContext | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vulnfeed/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: config
+              mountPath: /opt/vulnfeed/ingest-run.sh
+              subPath: ingest-run.sh
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+        {{- end }}
+      containers:
+        - name: done
+          image: {{ .Values.ingest.image | quote }}
+          command: ["/bin/sh", "-c", "echo ingest complete"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            {{- toYaml $securityContext | nindent 12 }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "vulnfeed.fullname" . }}-config
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.ingest.tmpSizeLimit | quote }}
+{{- end }}

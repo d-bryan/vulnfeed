@@ -1,6 +1,9 @@
 # Packaged charts (make package)
 dist/
 
+# Repo-local Helm data: plugins installed by make tools
+.cache/
+
 # Claude Code: worktrees and personal files
 .claude/worktrees/
 .claude/settings.local.json

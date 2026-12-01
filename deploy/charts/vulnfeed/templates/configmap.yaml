@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "vulnfeed.fullname" . }}-config
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "serve") | nindent 4 }}
+data:
+  config.yaml: |
+    {{- toYaml .Values.config | nindent 4 }}
+  # Wrapper the ingest Job runs for each entry (files/ingest-run.sh).
+  ingest-run.sh: {{ .Files.Get "files/ingest-run.sh" | toJson }}

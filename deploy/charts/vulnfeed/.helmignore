@@ -1,0 +1,13 @@
+# Not packaged by helm package.
+.DS_Store
+*.swp
+*.bak
+*.tmp
+*.orig
+*~
+.git/
+.gitignore
+.idea/
+.vscode/
+# Unit tests (helm-unittest) stay in the repo only.
+tests/

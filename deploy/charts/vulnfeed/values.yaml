@@ -1,0 +1,109 @@
+# Default values for the vulnfeed chart. Passwords have no defaults: set the
+# three auth passwords, or auth.existingSecret. See values/dev/vulnfeed.yaml
+# for a working local set.
+
+# Overrides for the names of everything the chart creates.
+nameOverride: ""
+fullnameOverride: ""
+
+# Pull secrets for every pod. The GHCR images are private for now.
+imagePullSecrets: []
+#  - name: ghcr-pull
+
+serve:
+  # The API. Pinned by its multi-platform index digest (0.1.0). Tilt replaces
+  # it with a local build.
+  image: ghcr.io/d-bryan/vulnfeed@sha256:04fe7ab299f790022f845706e1f4459d9c093004388f9c81a6e945a0528c3cc1
+  replicas: 1
+  # Extra Host names serve answers to, appended to the Service's in-cluster
+  # names. serve returns 421 for any other Host that isn't localhost or an IP.
+  allowedHosts: []
+  # Go's soft memory limit. Keep resources.limits.memory above it.
+  gomemlimit: 1GiB
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1536Mi
+
+ingest:
+  # The data load: one Job, <fullname>-ingest. It waits for PostgreSQL, then
+  # runs one init container per entry in jobs, strictly one after another,
+  # so two loads of the same source never overlap (vulnfeed refuses that).
+  #
+  # Jobs are immutable. While the Job exists (ttlSecondsAfterFinished), a
+  # `helm upgrade` that changes it fails with "field is immutable": delete it
+  # first (kubectl delete job <fullname>-ingest), or upgrade with
+  # ingest.enabled=false. Once it is gone, an upgrade runs the load again.
+  enabled: false
+  # Pinned by its multi-platform index digest (0.1.0). Tilt replaces it with
+  # a local build.
+  image: ghcr.io/d-bryan/vulnfeed-ingest@sha256:4736c2f1f0ca00556c6165128f79ac55d1e3c2c5a33df941f2d764ffc405a492
+  # Each entry runs `vulnfeed ingest <args>`. name must be a DNS label.
+  # The default is a small set; values/dev/ingest-all.yaml loads everything.
+  jobs:
+    - name: cve-paloalto
+      args: [cve, --feed, paloalto]
+    - name: cve-mitre
+      args: [cve, --feed, mitre]
+    - name: oval-debian-12
+      args: [oval, --family, debian, --release, "12"]
+    - name: oval-alpine-3-24
+      args: [oval, --family, alpine, --release, "3.24"]
+    - name: msrc
+      args: [msrc]
+    - name: cpe-nvd
+      args: [cpe, --feed, nvd]
+  # Go's soft memory limit (vulnfeed's compose default). Above it ingest
+  # slows down rather than failing.
+  gomemlimit: 8GiB
+  # No memory limit by default, as in vulnfeed's compose file: a hard limit
+  # near the measured peaks (up to ~8.7 GiB for cpe, page cache included)
+  # turns feed growth into an OOM kill. Size the node instead.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+  # Downloads and unpacked feeds go to an emptyDir at /tmp.
+  tmpSizeLimit: 10Gi
+  # A failed load is not retried: rerun the Job instead.
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+
+# vulnfeed's settings file, rendered verbatim as config.yaml and read by serve
+# (and ingest) with --config. VULNFEED_* environment variables win over it.
+config: {}
+
+auth:
+  # Name of an existing Secret with the keys postgres-password,
+  # ingest-password and serve-password. When set, the passwords below are
+  # ignored and no Secret is rendered.
+  existingSecret: ""
+  # Each password must match ^[A-Za-z0-9_-]+$. The chart never generates them.
+  postgresPassword: ""
+  ingestPassword: ""
+  servePassword: ""
+
+postgresql:
+  # false: use an external PostgreSQL at postgresql.host. Its roles must
+  # already exist (see files/roles.sql).
+  enabled: true
+  image: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+  storage: 20Gi
+  # StorageClass for the data claim; empty uses the cluster default.
+  storageClassName: ""
+  host: ""
+  port: 5432
+  database: vulnfeed
+  # libpq sslmode for serve's and ingest's connections. Empty: "disable" for
+  # the chart's own PostgreSQL (in-cluster, no TLS), "require" for an
+  # external host. verify-full also needs the server's CA on the client side,
+  # which this chart does not mount.
+  sslmode: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
