@@ -30,6 +30,9 @@
   - Scripts that run on the host stay bash 3.2 compatible (macOS).
   - `charts/vulnfeed/files/ingest-run.sh` is POSIX `sh` (`#!/bin/sh`): it runs in the debian-slim ingest image.
   - The upstream copy `charts/vulnfeed/files/10-roles.sh` is excluded: it is never hand-edited.
+- **Kube context:**
+  - Every `kubectl` command, and every helm command that reaches a cluster, names `--context kind-vulnfeed` / `--kube-context kind-vulnfeed`.
+  - Never combine kubectl, helm or kind with `$(...)` or backticks in a Bash call. The repo's Bash guard refuses both. Put such logic in a script or Makefile target instead.
 - **Claude Code setup already in the repo** (`.claude/`, `CLAUDE.md`):
   - Hooks lint charts and pin-check workflows and values on edit, and guard Bash. Their tests are `.claude/hooks/test/run.sh`.
   - The `verify-charts` skill is the done gate for each task.
@@ -442,7 +445,7 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
   - Tilt + kind on Podman notes;
   - the `make check` and `ci*` targets;
   - act caveats: working tree incl. uncommitted changes, `branches` filters ignored, `GITHUB_TOKEN`;
-  - a plain `helm install` example for each chart.
+  - a plain `helm install` example for each chart, with `--kube-context kind-vulnfeed`.
 - Create: `CONTRIBUTING.md`:
   - the `feature → staging → master` flow;
   - the GitHub settings to apply by hand: `staging` as default branch; rulesets on `master` and `staging` (require PR, block force-push and deletion, required checks `branch-flow, lint, render, unit, package, repo`); on `master`, merge commits only and "require up to date" off;

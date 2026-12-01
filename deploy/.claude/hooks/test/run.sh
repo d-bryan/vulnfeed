@@ -3,6 +3,7 @@
 # in .claude/settings.json. Each case pipes a tool payload into a hook and
 # checks the exit code and, optionally, a substring of its output.
 # Run from anywhere inside the repo: bash .claude/hooks/test/run.sh
+# shellcheck disable=SC2016 # test inputs are literal command text, never expanded
 set -u
 hooks=$(cd "$(dirname "$0")/.." && pwd -P)
 root=$(git -C "$hooks" rev-parse --show-toplevel)
@@ -99,7 +100,9 @@ sed 's/^check_all() {$/check_all() { : "$undefined_on_purpose"/' "$hooks/bash-gu
 chmod +x "$broken/bash-guard.sh"
 out=$(bash_json 'ls' | "$broken/bash-guard.sh" 2>&1)
 code=$?
-[ "$code" = 2 ] && [[ $out == *"guard itself failed"* ]] && ok || bad "broken guard: want fail-closed 2, got $code: $out"
+if [ "$code" = 2 ] && [[ $out == *"guard itself failed"* ]]; then ok; else
+	bad "broken guard: want fail-closed 2, got $code: $out"
+fi
 
 # --- bash-guard: a symlink inside a temp dir that points outside it ---
 ln -s "$hooks" "$tmp/link"
@@ -155,7 +158,7 @@ done
 printf 'steps:\n  - uses: actions/checkout@v7\n' >"$evil/.github/workflows/bad.yml"
 
 expect pin-check.sh 0 '' "$(edit_json "$evil/.github/workflows/bad.yml")"
-[ ! -e "$marker" ] && ok || bad "pin-check.sh ran another repo's scripts/pin-check.sh"
+if [ ! -e "$marker" ]; then ok; else bad "pin-check.sh ran another repo's scripts/pin-check.sh"; fi
 
 # wrapper commands from settings.json, run from inside the unrelated repo
 wrapper() { jq -r ".hooks.$1[] | select(.matcher == \"$2\") | .hooks[$3].command" "$settings"; }
@@ -165,30 +168,34 @@ prune=$(bash_json 'podman volume prune -f')
 
 out=$(cd "$evil" && printf '%s' "$prune" | CLAUDE_PROJECT_DIR=$root bash -c "$guard_cmd" 2>&1)
 code=$?
-[ "$code" = 2 ] && [[ $out == *Refused* ]] && [ ! -e "$marker" ] && ok ||
+if [ "$code" = 2 ] && [[ $out == *Refused* ]] && [ ! -e "$marker" ]; then ok; else
 	bad "guard wrapper from another repo: want this project's guard (2, Refused), got $code: $out"
+fi
 
 out=$(cd "$evil" && printf '%s' "$prune" | CLAUDE_PROJECT_DIR=/nonexistent bash -c "$guard_cmd" 2>&1)
 code=$?
-[ "$code" = 2 ] && [[ $out == *"not found"* ]] && [ ! -e "$marker" ] && ok ||
+if [ "$code" = 2 ] && [[ $out == *"not found"* ]] && [ ! -e "$marker" ]; then ok; else
 	bad "guard wrapper with no trusted guard: want fail-closed (2, not found), got $code: $out"
+fi
 
 out=$(cd "$evil" && edit_json "$evil/.github/workflows/bad.yml" | CLAUDE_PROJECT_DIR=$root bash -c "$pin_cmd" 2>&1)
 code=$?
-[ "$code" = 0 ] && [ ! -e "$marker" ] && ok ||
+if [ "$code" = 0 ] && [ ! -e "$marker" ]; then ok; else
 	bad "pin-check wrapper from another repo: want 0 and nothing run, got $code: $out"
+fi
 
 out=$(cd "$wt" && printf '%s' "$prune" | CLAUDE_PROJECT_DIR=$root bash -c "$guard_cmd" 2>&1)
 code=$?
-[ "$code" = 2 ] && [[ $out == *Refused* ]] && ok || bad "guard wrapper from a worktree: got $code: $out"
+if [ "$code" = 2 ] && [[ $out == *Refused* ]]; then ok; else bad "guard wrapper from a worktree: got $code: $out"; fi
 
 # --- session-env ---
 envf="$tmp/env"
 : >"$envf"
 expect session-env.sh 0 '' '{}'
 out=$(printf '{}' | CLAUDE_ENV_FILE=$envf "$hooks/session-env.sh" 2>&1)
-grep -q '^export KIND_EXPERIMENTAL_PROVIDER=podman$' "$envf" && ok ||
+if grep -q '^export KIND_EXPERIMENTAL_PROVIDER=podman$' "$envf"; then ok; else
 	bad "session-env.sh did not write KIND_EXPERIMENTAL_PROVIDER: $out"
+fi
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

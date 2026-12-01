@@ -33,6 +33,7 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: API, ingest Job, Postgre
   - kind needs `KIND_EXPERIMENTAL_PROVIDER=podman`; the SessionStart hook exports it, together with `DOCKER_HOST`.
   - Only touch the kind cluster `vulnfeed` / context `kind-vulnfeed`. Never stop, prune or remove other projects' containers, volumes or clusters.
   - Every `kubectl` command, and every helm command that reaches a cluster, names the context: `--context kind-vulnfeed` / `--kube-context kind-vulnfeed`. Never rely on the current context; the Bash guard refuses commands that do.
+  - The guard also refuses any Bash call that mentions kubectl, helm or kind together with `$(` or a backtick. That includes heredoc commit messages, so write such a message to a file and use `git commit -F <file>`.
 - **Sibling checkouts** (`vulnfeed`, `vulnfeed-client`, `vulnfeed-sdk`) are found from git's common dir (`git rev-parse --git-common-dir`), never `../`, because `../` is wrong inside `.claude/worktrees/`.
   - Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`.
 - **Access:**
