@@ -1,0 +1,134 @@
+suite: client
+templates:
+  - deployment.yaml
+  - service.yaml
+release:
+  name: vulnfeed-client
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed-client.yaml
+tests:
+  - it: requires an image, since none is published
+    template: deployment.yaml
+    set:
+      image: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: image is required (Tilt sets it; for helm install pass --set image=...)
+
+  - it: runs the given image
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: localhost/vulnfeed-client:ci
+
+  - it: proxies /v1 to the server Service's in-cluster name
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NGINX_VULNFEED_UPSTREAM
+            value: http://vulnfeed.default.svc.cluster.local:8080
+
+  - it: builds the upstream from server.serviceName and server.port
+    template: deployment.yaml
+    set:
+      server.serviceName: api
+      server.port: 9000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NGINX_VULNFEED_UPSTREAM
+            value: http://api.default.svc.cluster.local:9000
+
+  - it: takes server.url as the upstream when set
+    template: deployment.yaml
+    set:
+      server.url: http://api:9000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NGINX_VULNFEED_UPSTREAM
+            value: http://api:9000
+
+  - it: answers the loopback names by default
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NGINX_SERVER_NAMES
+            value: localhost 127.0.0.1 [::1]
+
+  - it: appends serverNames to the loopback names
+    template: deployment.yaml
+    set:
+      serverNames: [ui.lan]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NGINX_SERVER_NAMES
+            value: localhost 127.0.0.1 [::1] ui.lan
+
+  - it: probes / with Host localhost, which the 421 default server lets through
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.httpHeaders
+          value: [{name: Host, value: localhost}]
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.httpHeaders
+          value: [{name: Host, value: localhost}]
+
+  - it: writes only to an emptyDir at /tmp
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+
+  - it: runs locked down as nginx's UID 101
+    template: deployment.yaml
+    asserts:
+      - isSubset:
+          path: spec.template.spec.containers[0].securityContext
+          content:
+            runAsNonRoot: true
+            runAsUser: 101
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+
+  - it: exposes the client on a ClusterIP Service at 8080
+    template: service.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-client
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - equal:
+          path: spec.ports[0].port
+          value: 8080

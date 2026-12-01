@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "vulnfeed-client chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "image": {
+      "type": "string",
+      "description": "Required (checked when the chart renders): pinned by @sha256 digest, or a local build named localhost/<name>:<tag>."
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 1 } },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    "replicas": { "type": "integer", "minimum": 0 },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serviceName": { "type": "string", "minLength": 1 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "url": {
+          "type": "string",
+          "pattern": "^(https?://[^/\\s]+)?$",
+          "description": "scheme://host[:port], with no path; empty computes it from serviceName and port."
+        }
+      }
+    },
+    "serverNames": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^\\s;]+$" }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": { "type": "object" },
+        "limits": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
