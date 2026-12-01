@@ -10,10 +10,11 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "lint": "oxlint",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "sdk:pack": "rm -f vendor/d-bryan-vulnfeed-sdk-fetch-*.tgz && npm pack ../vulnfeed-sdk/sdks/typescript-fetch --pack-destination vendor && npm install"
   },
   "dependencies": {
-    "@d-bryan/vulnfeed-sdk-fetch": "file:../vulnfeed-sdk/sdks/typescript-fetch",
+    "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",

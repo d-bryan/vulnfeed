@@ -1,0 +1,16 @@
+# Merged over ../vulnfeed/deploy/compose.yaml by compose.yaml's include, so
+# this stack (project vulnfeed-client) can run beside vulnfeed's own
+# vulnfeed-local stack: vulnfeed's file fixes container names and port 8080.
+# In-network hostnames (vulnfeed-db, vulnfeed-serve) stay as vulnfeed sets
+# them; they are scoped to this stack's own network.
+services:
+  postgres:
+    container_name: vulnfeed-client-db
+  vulnfeed:
+    container_name: vulnfeed-client-serve
+    # Loopback only, like vulnfeed's default (the API has no authentication).
+    # Dev mode (npm run dev) proxies here; the client container does not need it.
+    ports: !override
+      - "127.0.0.1:${VULNFEED_CLIENT_API_PORT:-18080}:8080"
+  ingest:
+    container_name: vulnfeed-client-ingest

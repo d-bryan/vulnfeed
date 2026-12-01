@@ -1,0 +1,43 @@
+# vulnfeed-client with the vulnfeed server it talks to, built from source.
+#
+#   podman compose up --build -d        # or docker compose
+#   open http://127.0.0.1:3000
+#   podman compose run --rm ingest cve --feed paloalto   # load data; see README.md
+#
+# Needs the sibling checkout ../vulnfeed (the server is built from it) and
+# ../vulnfeed/deploy/.env with the three database passwords
+# (see ../vulnfeed/deploy/.env.example). Compose 2.20 or later (include).
+# The SDK is the vendored tarball in vendor/ (npm run sdk:pack refreshes it).
+name: vulnfeed-client
+
+include:
+  # vulnfeed's own deployment (PostgreSQL, serve, the ingest profile), unchanged,
+  # with compose.vulnfeed.yaml merged over it for this stack's names and port.
+  # Its paths resolve relative to ../vulnfeed/deploy and its variables come
+  # from ../vulnfeed/deploy/.env.
+  - path:
+      - ../vulnfeed/deploy/compose.yaml
+      - ./compose.vulnfeed.yaml
+
+services:
+  client:
+    build:
+      context: .
+    image: localhost/vulnfeed-client:local
+    container_name: vulnfeed-client-web
+    hostname: vulnfeed-client-web
+    # nginx serves the app and proxies /v1 to the vulnfeed service.
+    ports:
+      - "127.0.0.1:${VULNFEED_CLIENT_PORT:-3000}:8080"
+    depends_on:
+      - vulnfeed
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - vulnfeed
