@@ -75,7 +75,9 @@ ingest:
       memory: 2Gi
   # Downloads and unpacked feeds go to an emptyDir at /tmp.
   tmpSizeLimit: 10Gi
-  # A failed load is not retried: rerun the Job instead.
+  # A failed load is not retried. Recover with a refresh run, which always
+  # loads: kubectl create job --from=cronjob/<fullname>-ingest-refresh <name>.
+  # (Re-running the first-load Job skips everything once any load succeeded.)
   backoffLimit: 0
   ttlSecondsAfterFinished: 86400
   refresh:
@@ -88,6 +90,9 @@ ingest:
     timeZone: Etc/UTC
     # A run missed by more than this (cluster down) is skipped, not run late.
     startingDeadlineSeconds: 3600
+    # A run still going after this is stopped and marked failed. A full
+    # `ingest all` takes about 35 minutes.
+    activeDeadlineSeconds: 21600
     successfulJobsHistoryLimit: 1
     failedJobsHistoryLimit: 2
 

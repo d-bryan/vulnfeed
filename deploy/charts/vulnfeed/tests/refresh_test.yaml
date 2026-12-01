@@ -64,6 +64,23 @@ tests:
             emptyDir: {}
           any: true
 
+  - it: stops a hung refresh after 6 hours, so Forbid can't block every later run
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.activeDeadlineSeconds
+          value: 21600
+
+  - it: accepts the cron macros Kubernetes allows
+    set:
+      ingest.enabled: true
+      ingest.refresh.schedule: "@weekly"
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "@weekly"
+
   - it: can be turned off
     set:
       ingest.enabled: true

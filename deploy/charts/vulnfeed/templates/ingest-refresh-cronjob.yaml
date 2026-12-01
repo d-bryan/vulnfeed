@@ -20,6 +20,8 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: {{ .Values.ingest.backoffLimit }}
+      # With Forbid, one hung refresh would block every later one.
+      activeDeadlineSeconds: {{ $refresh.activeDeadlineSeconds }}
       template:
         metadata:
           labels:

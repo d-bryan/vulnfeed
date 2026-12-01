@@ -39,6 +39,19 @@ tests:
             name: PGPORT
             value: "5432"
 
+  - it: probes PostgreSQL with libpq's default sslmode, so a TLS mismatch fails in the loads, not here
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - notContains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGSSLMODE
+            value: require
+
   - it: waits for an external PostgreSQL when the chart's is disabled
     template: ingest-job.yaml
     set:

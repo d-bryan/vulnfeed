@@ -321,6 +321,7 @@ Implements the spec's "Data: first load, gate and refresh". It runs after Task 3
   - `ingest.refresh.schedule` ("0 3 1,15 * *")
   - `ingest.refresh.timeZone` ("Etc/UTC")
   - `ingest.refresh.startingDeadlineSeconds` (3600)
+  - `ingest.refresh.activeDeadlineSeconds` (21600; added in the final review)
   - `ingest.refresh.successfulJobsHistoryLimit` (1)
   - `ingest.refresh.failedJobsHistoryLimit` (2)
   - `config` default becomes `{stale_after: 432h}` (18 days: the longest gap between runs is 17 days)

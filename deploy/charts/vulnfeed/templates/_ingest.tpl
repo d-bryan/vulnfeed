@@ -1,7 +1,10 @@
 {{/*
 libpq connection env for the postgres-image helpers (pg_isready, psql).
 Takes (dict "ctx" $) for host settings only, or adds "user" and
-"passwordKey" (a key of the auth Secret) for a login.
+"passwordKey" (a key of the auth Secret) for a login. "probe" true leaves
+PGSSLMODE at libpq's default: pg_isready reports a TLS mismatch as "no
+response", which would turn a clear SSL error in the loads into a 10-minute
+wait.
 */}}
 {{- define "vulnfeed.pgEnv" -}}
 - name: PGHOST
@@ -10,8 +13,10 @@ Takes (dict "ctx" $) for host settings only, or adds "user" and
   value: {{ .ctx.Values.postgresql.port | toString | quote }}
 - name: PGDATABASE
   value: {{ .ctx.Values.postgresql.database | quote }}
+{{- if not .probe }}
 - name: PGSSLMODE
   value: {{ include "vulnfeed.sslmode" .ctx | quote }}
+{{- end }}
 - name: PGCONNECT_TIMEOUT
   value: "5"
 {{- if .user }}
@@ -94,7 +99,7 @@ initContainers:
         done
         echo "PostgreSQL at $PGHOST:$PGPORT is ready"
     env:
-      {{- include "vulnfeed.pgEnv" (dict "ctx" $ctx) | nindent 6 }}
+      {{- include "vulnfeed.pgEnv" (dict "ctx" $ctx "probe" true) | nindent 6 }}
     resources:
       {{- include "vulnfeed.helperResources" . | nindent 6 }}
     securityContext:
