@@ -50,6 +50,35 @@ define tilt_env_check
 	@if [ -z '$(TILT_DOCKER_HOST)' ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi
 endef
 
+# act runs .github/workflows/ci.yml locally in containers (.actrc maps
+# ubuntu-24.04 to the runner image). It needs the same Docker API socket as
+# Tilt. --container-daemon-socket=- stops act bind-mounting that socket path
+# into the jobs: on macOS it doesn't exist inside the Podman VM, and the jobs
+# don't need a container engine. act ignores host-reaching flags in a project
+# .actrc, so the flag is passed here. When `gh auth token` has a token, it is
+# handed over as the GITHUB_TOKEN secret (read from env, never on argv) so
+# mise-action's downloads aren't rate-limited.
+#
+# --action-offline-mode reuses an action already in act's cache instead of
+# re-fetching it for every job: parallel jobs re-fetching the same action
+# raced and read it half-written. act runs in the directory
+# scripts/act-tree.sh prints: this checkout, or, from a git worktree (whose
+# .git is a file pointing outside what act copies), a temporary clone with the
+# working tree laid over it, removed afterwards.
+ACT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
+# $(call act_run,<act arguments>)
+define act_run
+	@host='$(ACT_DOCKER_HOST)'; \
+	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
+	secret=; GITHUB_TOKEN=$$(gh auth token 2>/dev/null || true); export GITHUB_TOKEN; \
+	if [ -n "$$GITHUB_TOKEN" ]; then secret='-s GITHUB_TOKEN'; fi; \
+	tree=$$(scripts/act-tree.sh) || exit 1; \
+	echo "act $(1) $$secret  (in $$tree, DOCKER_HOST=$$host)"; \
+	rc=0; (cd "$$tree" && DOCKER_HOST="$$host" act $(1) $$secret --action-offline-mode --container-daemon-socket=-) || rc=$$?; \
+	if [ "$$tree" != "$$(pwd -P)" ]; then rm -rf "$$(dirname "$$tree")"; fi; \
+	exit $$rc
+endef
+
 .PHONY: help
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -122,6 +151,30 @@ sync: ## Copy roles.sql and 10-roles.sh from the vulnfeed checkout
 .PHONY: sync-check
 sync-check: ## Check the copied role files match the vulnfeed checkout
 	VULNFEED_SRC="$(VULNFEED_SRC)" scripts/sync-check.sh
+
+.PHONY: ci
+ci: ## The CI workflow under act, as a push (needs Podman or DOCKER_HOST)
+	$(call act_run,push)
+
+.PHONY: ci-pr
+ci-pr: ## The CI workflow under act, as a pull request into staging
+	$(call act_run,pull_request -e .github/act/pr-staging.json)
+
+.PHONY: ci-pr-master
+ci-pr-master: ## The CI workflow under act, as a pull request from staging into master
+	$(call act_run,pull_request -e .github/act/pr-master.json)
+
+.PHONY: ci-pr-master-bad
+ci-pr-master-bad: ## branch-flow under act must refuse a feature branch into master
+	@if $(MAKE) --no-print-directory act-pr-master-bad; then \
+		echo "ci-pr-master-bad: branch-flow accepted a feature branch into master" >&2; exit 1; \
+	else \
+		echo "ci-pr-master-bad: ok, branch-flow refused it"; \
+	fi
+
+.PHONY: act-pr-master-bad
+act-pr-master-bad:
+	$(call act_run,pull_request -e .github/act/pr-master-bad.json -j branch-flow)
 
 .PHONY: up
 up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--ingest-all loads everything)

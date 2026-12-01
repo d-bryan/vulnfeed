@@ -3,8 +3,8 @@
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
 kind cluster on Podman to run them in.
 
-> Work in progress: the charts and the Tiltfile are here; CI lands next. See
-> `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md`.
+> Work in progress: the charts, the Tiltfile and CI are here; the docs pass
+> comes next. See `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md`.
 
 ## Prerequisites
 
@@ -39,6 +39,29 @@ make sync          # refresh them from the checkout
 `make check` runs `branch-check lint render-check unit package repo-check`
 (`CHECK_TARGETS` in the Makefile), the same list the CI jobs call one each, and
 `parity-check` fails if the two drift apart.
+
+## CI
+
+`.github/workflows/ci.yml` checks the charts and the scripts only: no
+cluster, no image builds, nothing published. Its six jobs (`branch-flow`,
+`lint`, `render`, `unit`, `package`, `repo`) each call one `make` target, the
+`CHECK_TARGETS` list above. Run it locally with
+[act](https://github.com/nektos/act) on Podman before any GitHub runner:
+
+```sh
+make ci                # as a push
+make ci-pr             # as a pull request into staging
+make ci-pr-master      # as a pull request from staging into master
+make ci-pr-master-bad  # passes only if branch-flow refuses a feature branch into master
+```
+
+- act runs each job in the `catthehacker/ubuntu` runner image (`.actrc`) and
+  reaches Podman through the same socket as Tilt.
+- It runs the working tree, uncommitted changes included. From a git worktree
+  it runs in a temporary clone instead, since a worktree's `.git` points
+  outside what act copies into the jobs; the clone is removed afterwards.
+- With `gh` logged in, `make ci` passes your token to act as the
+  `GITHUB_TOKEN` secret, so mise's downloads aren't rate-limited.
 
 ## Run the stack
 
