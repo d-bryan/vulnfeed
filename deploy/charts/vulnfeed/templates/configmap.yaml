@@ -7,3 +7,5 @@ metadata:
 data:
   config.yaml: |
     {{- toYaml .Values.config | nindent 4 }}
+  # Wrapper the ingest Job runs for each entry (files/ingest-run.sh).
+  ingest-run.sh: {{ .Files.Get "files/ingest-run.sh" | toJson }}

@@ -28,9 +28,43 @@ serve:
       memory: 1536Mi
 
 ingest:
-  # The data load. Pinned by its multi-platform index digest (0.1.0). Tilt
-  # replaces it with a local build.
+  # The data load: one Job, <fullname>-ingest, with one init container per
+  # entry in jobs. Init containers run strictly one after another, so two
+  # loads of the same source never overlap (vulnfeed refuses that).
+  enabled: false
+  # Pinned by its multi-platform index digest (0.1.0). Tilt replaces it with
+  # a local build.
   image: ghcr.io/d-bryan/vulnfeed-ingest@sha256:4736c2f1f0ca00556c6165128f79ac55d1e3c2c5a33df941f2d764ffc405a492
+  # Each entry runs `vulnfeed ingest <args>`. name must be a DNS label.
+  # The default is a small set; values/dev/ingest-all.yaml loads everything.
+  jobs:
+    - name: cve-paloalto
+      args: [cve, --feed, paloalto]
+    - name: cve-mitre
+      args: [cve, --feed, mitre]
+    - name: oval-debian-12
+      args: [oval, --family, debian, --release, "12"]
+    - name: oval-alpine-3-24
+      args: [oval, --family, alpine, --release, "3.24"]
+    - name: msrc
+      args: [msrc]
+    - name: cpe-nvd
+      args: [cpe, --feed, nvd]
+  # Go's soft memory limit (vulnfeed's compose default). Above it ingest
+  # slows down rather than failing.
+  gomemlimit: 8GiB
+  # No memory limit by default, as in vulnfeed's compose file: a hard limit
+  # near the measured peaks (up to ~8.7 GiB for cpe, page cache included)
+  # turns feed growth into an OOM kill. Size the node instead.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+  # Downloads and unpacked feeds go to an emptyDir at /tmp.
+  tmpSizeLimit: 10Gi
+  # A failed load is not retried: rerun the Job instead.
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
 
 # vulnfeed's settings file, rendered verbatim as config.yaml and read by serve
 # (and ingest) with --config. VULNFEED_* environment variables win over it.

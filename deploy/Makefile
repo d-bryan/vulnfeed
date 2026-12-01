@@ -57,6 +57,13 @@ render-check: ## Render each chart and schema-check it; pin and Service-type che
 unit: ## Run the charts' unit tests (helm-unittest)
 	helm unittest $(addprefix charts/,$(CHARTS))
 
+.PHONY: script-test
+script-test: ## Run the shell scripts' tests (scripts/tests/*.test.sh)
+	@for t in scripts/tests/*.test.sh; do \
+		echo "== $$t"; \
+		bash "$$t" || exit 1; \
+	done
+
 .PHONY: sync
 sync: ## Copy roles.sql and 10-roles.sh from the vulnfeed checkout
 	cp "$(VULNFEED_SRC)/deploy/sql/roles.sql" charts/vulnfeed/files/roles.sql

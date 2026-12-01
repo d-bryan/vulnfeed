@@ -29,6 +29,7 @@ SHA-256 check against the hash in its signed provenance file.
 make lint          # helm lint --strict, minimal and dev values
 make render-check  # kubeconform, digest pins, no NodePort/LoadBalancer
 make unit          # helm-unittest
+make script-test   # tests for the shell scripts (scripts/tests/)
 make sync-check    # copied role files still match the vulnfeed checkout
 make sync          # refresh them from the checkout
 ```

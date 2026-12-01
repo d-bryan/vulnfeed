@@ -6,6 +6,9 @@ serve:
 
 ingest:
   image: localhost/vulnfeed-ingest:dev
+  # Load the chart's small default set (values.yaml ingest.jobs). Layer
+  # values/dev/ingest-all.yaml on top to load everything.
+  enabled: true
 
 # Fixed, obviously-dev passwords. The chart never generates passwords: Tilt
 # renders with `helm template`, so a generated one would change on every
@@ -14,7 +17,3 @@ auth:
   postgresPassword: dev-postgres
   ingestPassword: dev-ingest
   servePassword: dev-serve
-
-postgresql:
-  # Enough for the small default ingest set on a laptop.
-  storage: 10Gi

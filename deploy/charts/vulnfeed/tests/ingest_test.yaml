@@ -1,0 +1,171 @@
+suite: ingest
+templates:
+  - ingest-job.yaml
+  - configmap.yaml
+release:
+  name: vulnfeed
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed.yaml
+tests:
+  - it: renders no Job by default
+    template: ingest-job.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: runs the default set as ordered init containers of one Job
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-ingest
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 6
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: cve-paloalto
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: cve-mitre
+      - equal:
+          path: spec.template.spec.initContainers[2].name
+          value: oval-debian-12
+      - equal:
+          path: spec.template.spec.initContainers[3].name
+          value: oval-alpine-3-24
+      - equal:
+          path: spec.template.spec.initContainers[4].name
+          value: msrc
+      - equal:
+          path: spec.template.spec.initContainers[5].name
+          value: cpe-nvd
+      - equal:
+          path: spec.template.spec.initContainers[0].args
+          value: [cve, --feed, paloalto]
+      - equal:
+          path: spec.template.spec.initContainers[1].args
+          value: [cve, --feed, mitre]
+      - equal:
+          path: spec.template.spec.initContainers[2].args
+          value: [oval, --family, debian, --release, "12"]
+      - equal:
+          path: spec.template.spec.initContainers[3].args
+          value: [oval, --family, alpine, --release, "3.24"]
+      - equal:
+          path: spec.template.spec.initContainers[4].args
+          value: [msrc]
+      - equal:
+          path: spec.template.spec.initContainers[5].args
+          value: [cpe, --feed, nvd]
+
+  - it: runs every entry through the wrapper
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      # Every entry comes from the same range block; check the first and last.
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value: ["/bin/sh", "/opt/vulnfeed/ingest-run.sh"]
+      - equal:
+          path: spec.template.spec.initContainers[5].command
+          value: ["/bin/sh", "/opt/vulnfeed/ingest-run.sh"]
+      - contains:
+          path: spec.template.spec.initContainers[0].volumeMounts
+          content:
+            name: config
+            mountPath: /opt/vulnfeed/ingest-run.sh
+            subPath: ingest-run.sh
+            readOnly: true
+      - contains:
+          path: spec.template.spec.initContainers[0].volumeMounts
+          content:
+            name: config
+            mountPath: /etc/vulnfeed/config.yaml
+            subPath: config.yaml
+            readOnly: true
+
+  - it: connects as the ingest role
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[5].env
+          content:
+            name: VULNFEED_DATABASE_INGEST_DSN
+            value: postgres://vulnfeed_ingest@vulnfeed-postgresql:5432/vulnfeed?sslmode=disable
+      - contains:
+          path: spec.template.spec.initContainers[5].env
+          content:
+            name: PGPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: vulnfeed-auth
+                key: ingest-password
+      - contains:
+          path: spec.template.spec.initContainers[5].env
+          content:
+            name: XDG_CACHE_HOME
+            value: /tmp/cache
+
+  - it: gives each run a size-limited /tmp
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir:
+              sizeLimit: 10Gi
+      - contains:
+          path: spec.template.spec.initContainers[2].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+
+  - it: never retries and runs locked down
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.ttlSecondsAfterFinished
+          value: 86400
+      - isSubset:
+          path: spec.template.spec.initContainers[0].securityContext
+          content:
+            runAsUser: 65532
+            capabilities:
+              drop: [ALL]
+
+  - it: ends with a main container named done
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: done
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: ["/bin/sh", "-c", "echo ingest complete"]
+
+  - it: carries the wrapper in the config ConfigMap
+    template: configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["ingest-run.sh"]
+          pattern: "WARNING: partial ingest"
