@@ -24,7 +24,15 @@
   - ingest: `ghcr.io/d-bryan/vulnfeed-ingest@sha256:3d6d0292d06119492b2a40ba5ae8b5829d36cf2a9de8d6a153a7cbe0fd6b58d9`
   - postgres: `docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b`
   - Local builds: `localhost/vulnfeed:dev`, `localhost/vulnfeed-ingest:dev`, `localhost/vulnfeed-client:dev`.
-- **Tool versions in `mise.toml`:** helm 4.3.2, kind 0.33.0, tilt 0.37.9, kubeconform 0.8.0, act 0.2.99, go 1.27.4, jq 1.8.2, kubectl 1.37.2.
+- **Tool versions in `mise.toml`:** helm 4.3.2, kind 0.33.0, tilt 0.37.9, kubeconform 0.8.0, act 0.2.99, go 1.27.4, jq 1.8.2, kubectl 1.37.2, shellcheck 0.11.0, shfmt 3.14.1.
+- **Shell:**
+  - Every `.sh` file passes `shellcheck` and `shfmt -d` (tabs, shfmt defaults).
+  - Scripts that run on the host stay bash 3.2 compatible (macOS).
+  - `charts/vulnfeed/files/ingest-run.sh` is POSIX `sh` (`#!/bin/sh`): it runs in the debian-slim ingest image.
+  - The upstream copy `charts/vulnfeed/files/10-roles.sh` is excluded: it is never hand-edited.
+- **Claude Code setup already in the repo** (`.claude/`, `CLAUDE.md`):
+  - Hooks lint charts and pin-check workflows and values on edit, and guard Bash. Their tests are `.claude/hooks/test/run.sh`.
+  - The `verify-charts` skill is the done gate for each task.
 - **Sibling checkouts** are found from git's common dir, never from `..`, so worktrees work:
   - `VF_ROOT ?= $(abspath $(shell git rev-parse --path-format=absolute --git-common-dir)/../..)`
   - `VULNFEED_SRC ?= $(VF_ROOT)/vulnfeed`, `CLIENT_SRC ?= $(VF_ROOT)/vulnfeed-client`, `SDK_SRC ?= $(VF_ROOT)/vulnfeed-sdk`.
@@ -345,19 +353,30 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
 
 ---
 
-### Task 6: Repo checks and `make check` (Phase 5, branch `feat/ci`)
+### Task 6: Repo checks, shell lint and `make check` (Phase 5, branch `feat/ci`)
 
 **Files:**
 - Create: `scripts/branch-check.sh`, `scripts/pin-check.sh`, `scripts/parity-check.sh`
 - Create: `scripts/tests/{branch-check,pin-check,parity-check}.test.sh` with fixtures under `scripts/tests/fixtures/`
-- Modify: `Makefile` (`branch-check`, `package`, `repo-check`, `check`)
+- Create: `.claude/hooks/shell-lint.sh`
+- Modify: `.claude/settings.json`: a third `PostToolUse` `Write|Edit` entry using the same wrapper pattern as the existing two.
+- Modify: `.claude/hooks/test/run.sh` (shell-lint cases)
+- Modify: `Makefile` (`branch-check`, `package`, `shell-lint`, `hooks-test`, `repo-check`, `check`)
+- Modify: any existing `.sh` file that `shell-lint` flags.
 
 **Interfaces:**
 - Produces:
   - `CHECK_TARGETS := branch-check lint render-check unit package repo-check`
   - `check: $(CHECK_TARGETS) sync-check`
-  - `repo-check` = `pin-check parity-check script-test`
+  - `repo-check` = `pin-check parity-check script-test hooks-test shell-lint`
   - `package` = `helm package charts/* -d dist/`
+  - `hooks-test` = `bash .claude/hooks/test/run.sh` (needs git, jq, helm; Podman is optional)
+  - `SHELL_FILES` = every tracked `*.sh` (`git ls-files '*.sh'`) except `charts/vulnfeed/files/10-roles.sh`
+  - `shell-lint` = `shellcheck -x $(SHELL_FILES)` then `shfmt -d $(SHELL_FILES)`
+- `.claude/hooks/shell-lint.sh` (PostToolUse): for an edited `*.sh` in this project (`same_project`), except `10-roles.sh`:
+  - `shfmt -w` it (formatting, silent);
+  - then `shellcheck -x` it, reporting findings to Claude (exit 2);
+  - it skips each tool that isn't on the PATH.
 - `branch-check.sh`: reads `BASE_REF`/`HEAD_REF` from env only. Exits 1 with `only staging merges into master` when `BASE_REF=master` and `HEAD_REF != staging`; exits 0 otherwise, including when empty.
 - `pin-check.sh [files…]` (defaults: `.github/workflows/*.yml kind/cluster.yaml`): fails, naming file:line, on:
   - `uses:` without `@[0-9a-f]{40}`;
@@ -370,10 +389,17 @@ The plan refines the spec here. Instead of one Job per entry, there is **one Job
   - branch-check: (master, feature) → 1 with the message; (master, staging) → 0; (staging, feature) → 0; ("", "") → 0.
   - pin-check: a fixture with `actions/checkout@v7` → fail citing the line; one with a 40-hex SHA → pass; `runs-on: ubuntu-latest` → fail; `image: postgres:18` → fail; `image: localhost/x:dev` → pass.
   - parity-check: a fixture workflow missing `make unit` → fail listing `unit`; matching fixtures → pass.
-- [ ] **Step 2: Run `make script-test`.** Expected: FAIL.
-- [ ] **Step 3: Implement the scripts and Makefile targets.** Add `dist/` to `.gitignore` (already present).
-- [ ] **Step 4: Run `make check`.** Expected: all targets pass. `parity-check` is red until Task 7 adds the workflow; it should report "workflow not found". Confirm that is the only failure.
-- [ ] **Step 5: Commit** `build: add branch, pin and parity checks and make check`.
+  - shell-lint hook (in `.claude/hooks/test/run.sh`, using the throwaway-worktree fixture):
+    - an edited `.sh` containing `echo $1` (SC2086) → exit 2 with `SC2086`;
+    - a clean `.sh` → exit 0;
+    - a badly indented clean `.sh` → exit 0, and the file is reformatted by shfmt;
+    - an edited `charts/vulnfeed/files/10-roles.sh` → exit 0, left untouched;
+    - a `.sh` in an unrelated repo → exit 0, untouched.
+- [ ] **Step 2: Run `make script-test hooks-test`.** Expected: FAIL.
+- [ ] **Step 3: Implement the scripts, the hook and the Makefile targets.** Add `dist/` to `.gitignore` (already present).
+- [ ] **Step 4: Run `make shell-lint`.** Fix every finding in the existing scripts (`.claude/hooks/*.sh`, `scripts/**`, `ingest-run.sh`) rather than adding `# shellcheck disable`, unless a disable is truly needed; such a disable carries a one-line reason. Expected: clean.
+- [ ] **Step 5: Run `make check`.** Expected: all targets pass. `parity-check` is red until Task 7 adds the workflow; it should report "workflow not found". Confirm that is the only failure.
+- [ ] **Step 6: Commit** `build: add branch, pin, parity and shell checks and make check`.
 
 ---
 
