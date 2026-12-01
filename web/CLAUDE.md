@@ -50,5 +50,7 @@ A change is done only when typecheck, oxlint, all tests, `prettier --check .` an
 
 - `nginx/vulnfeed-client.conf.template` is rendered into `/tmp` at start (read-only root fs).
 - Keep `resolver` + `proxy_pass` through a variable: it re-resolves vulnfeed per request, so a server restart doesn't cause 504s.
-- Keep the Host allowlist (localhost/127.0.0.1/[::1], else 421): it preserves vulnfeed's DNS-rebinding protection.
+- Keep the Host allowlist (`NGINX_SERVER_NAMES`, default localhost/127.0.0.1/[::1], else 421): it preserves vulnfeed's DNS-rebinding protection.
+- The upstream is `NGINX_VULNFEED_UPSTREAM` (default `http://vulnfeed:8080`, the compose service). Both defaults live in the Dockerfile's `ENV` and must keep matching compose; vulnfeed-charts sets both.
 - `NGINX_ENVSUBST_FILTER=^NGINX_` stops envsubst from eating nginx's own `$vars`.
+- After changing the template or those `ENV`s, run `make nginx-test` (needs Podman).
