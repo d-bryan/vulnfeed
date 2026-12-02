@@ -1,0 +1,36 @@
+# CI for vulnfeed-charts: the chain build -> test -> package, on pushes and
+# pull requests to staging and master. It checks the charts and this repo's
+# scripts only: no cluster, no image builds, nothing published.
+#
+# The links are reusable workflows (build.yml, test.yml, package.yml), so one
+# run reports every check on the commit or pull request; required checks are
+# named "<link> / <job>", e.g. "build / lint". Each job calls exactly one make
+# target, and `make check` runs the same list (CHECK_TARGETS; parity-check).
+# Actions are pinned by commit SHA with the release in a comment. Run it
+# locally under act with `make ci` / `make ci-pr` before any GitHub runner.
+name: ci
+
+on:
+  push:
+    branches: [staging, master]
+  pull_request:
+    branches: [staging, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  test:
+    needs: build
+    uses: ./.github/workflows/test.yml
+
+  package:
+    needs: test
+    uses: ./.github/workflows/package.yml

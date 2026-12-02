@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vulnfeed.fullname" . }}
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "serve") | nindent 4 }}
+spec:
+  replicas: {{ .Values.serve.replicas }}
+  selector:
+    matchLabels:
+      {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "serve") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vulnfeed.labels" (dict "ctx" . "component" "serve") | nindent 8 }}
+      annotations:
+        # Roll the pods when the settings file changes.
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      # Service links would inject VULNFEED_* variables, vulnfeed's own
+      # settings prefix.
+      enableServiceLinks: false
+      # serve never waits for data: it starts at once, becomes ready when
+      # PostgreSQL answers, and the first load fills the database in the
+      # background. /v1/sources shows what has loaded so far.
+      containers:
+        - name: serve
+          image: {{ .Values.serve.image | quote }}
+          args: ["--config=/etc/vulnfeed/config.yaml", "serve"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            # The default is loopback; the Service reaches the pod IP.
+            - name: VULNFEED_SERVER_LISTEN
+              value: 0.0.0.0:8080
+            # serve answers 421 to any other Host that isn't localhost or an IP.
+            - name: VULNFEED_SERVER_ALLOWED_HOSTS
+              value: {{ include "vulnfeed.allowedHosts" . | quote }}
+            - name: VULNFEED_DATABASE_SERVE_DSN
+              value: {{ include "vulnfeed.dsn" (dict "ctx" . "role" "vulnfeed_serve") | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "vulnfeed.secretName" . }}
+                  key: serve-password
+            - name: GOMEMLIMIT
+              value: {{ .Values.serve.gomemlimit | quote }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.serve.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vulnfeed/config.yaml
+              subPath: config.yaml
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "vulnfeed.fullname" . }}-config

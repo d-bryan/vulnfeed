@@ -1,0 +1,17 @@
+suite: notes
+templates:
+  - NOTES.txt
+release:
+  name: vulnfeed-client
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed-client.yaml
+tests:
+  - it: says how to open the client and which API it proxies
+    asserts:
+      - matchRegexRaw:
+          pattern: kubectl --namespace default port-forward svc/vulnfeed-client 3000:8080
+      - matchRegexRaw:
+          pattern: http://vulnfeed\.default\.svc\.cluster\.local:8080
+      - matchRegexRaw:
+          pattern: helm test vulnfeed-client

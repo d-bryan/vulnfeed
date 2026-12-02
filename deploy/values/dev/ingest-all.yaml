@@ -1,0 +1,22 @@
+# Load every source in dev: layer this on top of values/dev/vulnfeed.yaml,
+# which lists a small set. These are the chart's own defaults.
+#
+# NEEDS 5-8 GiB OF MEMORY for the ingest pod, plus PostgreSQL beside it, and
+# about 11 GiB under /tmp. vulnfeed's own measurements (deploy/tests/README.md,
+# 8 vCPUs): `ingest all` takes about 35 minutes, peaks at 7.65 GiB of process
+# memory (9.5 GiB counting page cache) under GOMEMLIMIT=8GiB, and leaves about
+# 12 GB in the database. Give the Podman machine at least 12 GiB.
+#
+# The load runs in the background: serve and the client come up at once and
+# fill in as sources finish.
+ingest:
+  jobs:
+    - name: all
+      args: [all]
+  gomemlimit: 8GiB
+  resources:
+    requests:
+      cpu: "1"
+      memory: 6Gi
+      ephemeral-storage: 10Gi
+  tmpSizeLimit: 16Gi

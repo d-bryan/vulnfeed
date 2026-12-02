@@ -1,0 +1,231 @@
+suite: postgresql
+templates:
+  - postgresql-statefulset.yaml
+  - postgresql-pvc.yaml
+  - postgresql-service.yaml
+  - postgresql-initdb-configmap.yaml
+  - serve-deployment.yaml
+release:
+  name: vulnfeed
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed.yaml
+tests:
+  - it: runs the pinned PostgreSQL image
+    template: postgresql-statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+
+  - it: passes the database name and the three passwords
+    template: postgresql-statefulset.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: POSTGRES_DB
+            value: vulnfeed
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: vulnfeed-auth
+                key: postgres-password
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_INGEST_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: vulnfeed-auth
+                key: ingest-password
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_SERVE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: vulnfeed-auth
+                key: serve-password
+
+  - it: mounts the executable role script and roles.sql
+    template: postgresql-statefulset.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: initdb-scripts
+            mountPath: /docker-entrypoint-initdb.d
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: initdb-sql
+            mountPath: /vulnfeed/sql
+            readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: initdb-scripts
+            configMap:
+              name: vulnfeed-initdb
+              items:
+                - key: 10-roles.sh
+                  path: 10-roles.sh
+                  mode: 0755
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: initdb-sql
+            configMap:
+              name: vulnfeed-initdb
+              items:
+                - key: roles.sql
+                  path: roles.sql
+
+  - it: mounts the chart's own data claim at /var/lib/postgresql
+    template: postgresql-statefulset.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: data
+            mountPath: /var/lib/postgresql
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            persistentVolumeClaim:
+              claimName: vulnfeed-postgresql-data
+      # volumeClaimTemplates can't be resized (KEP-4650 is alpha in 1.37).
+      - notExists:
+          path: spec.volumeClaimTemplates
+
+  - it: keeps data on a 30Gi claim that outlives helm uninstall
+    template: postgresql-pvc.yaml
+    asserts:
+      - isKind:
+          of: PersistentVolumeClaim
+      - equal:
+          path: metadata.name
+          value: vulnfeed-postgresql-data
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+      - equal:
+          path: spec.accessModes
+          value: [ReadWriteOnce]
+      - equal:
+          path: spec.resources.requests.storage
+          value: 30Gi
+      - notExists:
+          path: spec.storageClassName
+
+  - it: grows the claim through postgresql.storage
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.storage: 60Gi
+    asserts:
+      - equal:
+          path: spec.resources.requests.storage
+          value: 60Gi
+
+  - it: takes a StorageClass
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.storageClassName: expandable
+    asserts:
+      - equal:
+          path: spec.storageClassName
+          value: expandable
+
+  - it: refuses a storage size that isn't a quantity
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.storage: lots
+    asserts:
+      - failedTemplate: {}
+
+  - it: renders no claim when PostgreSQL is disabled
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: carries the upstream role files byte for byte
+    template: postgresql-initdb-configmap.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-initdb
+      - matchRegex:
+          path: data["10-roles.sh"]
+          pattern: "-f /vulnfeed/sql/roles.sql"
+      - matchRegex:
+          path: data["roles.sql"]
+          pattern: "CREATE ROLE vulnfeed_serve"
+
+  - it: is ready only when the TCP listener answers, not initdb's socket-only server
+    template: postgresql-statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.exec.command
+          value: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "vulnfeed"]
+
+  - it: exposes PostgreSQL on 5432
+    template: postgresql-service.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-postgresql
+      - equal:
+          path: spec.ports[0].port
+          value: 5432
+
+  - it: renders no PostgreSQL when disabled with an external host
+    template: postgresql-statefulset.yaml
+    set:
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: points serve at the external host over TLS when PostgreSQL is disabled
+    template: serve-deployment.yaml
+    set:
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_DATABASE_SERVE_DSN
+            value: postgres://vulnfeed_serve@db.example:5432/vulnfeed?sslmode=require
+
+  - it: takes an explicit sslmode
+    template: serve-deployment.yaml
+    set:
+      postgresql.enabled: false
+      postgresql.host: db.example
+      postgresql.sslmode: verify-full
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_DATABASE_SERVE_DSN
+            value: postgres://vulnfeed_serve@db.example:5432/vulnfeed?sslmode=verify-full
+
+  - it: requires a host when PostgreSQL is disabled
+    template: serve-deployment.yaml
+    set:
+      postgresql.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: postgresql.host is required when postgresql.enabled is false

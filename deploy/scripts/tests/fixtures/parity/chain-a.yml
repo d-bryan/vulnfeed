@@ -1,0 +1,9 @@
+jobs:
+  branch-flow:
+    steps:
+      - run: make branch-check
+  lint:
+    steps:
+      - run: make lint
+  render:
+    steps:

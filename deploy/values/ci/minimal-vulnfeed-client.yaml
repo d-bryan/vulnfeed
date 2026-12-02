@@ -1,0 +1,4 @@
+# Only the values the vulnfeed-client chart requires: lint and render-check
+# use it to render the chart's defaults. There is no published client image,
+# so the image is a local build name.
+image: localhost/vulnfeed-client:ci

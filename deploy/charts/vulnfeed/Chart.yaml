@@ -1,0 +1,18 @@
+apiVersion: v2
+name: vulnfeed
+description: The vulnfeed API (serve), its data load (ingest) and PostgreSQL.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/d-bryan/vulnfeed-charts
+sources:
+  - https://github.com/d-bryan/vulnfeed-charts
+  - https://github.com/d-bryan/vulnfeed
+maintainers:
+  - name: Dylan Bryan
+    url: https://github.com/d-bryan
+keywords:
+  - vulnerability
+  - cve
+  - oval

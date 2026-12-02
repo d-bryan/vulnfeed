@@ -48,6 +48,12 @@
             "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/helm-lint.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
             "timeout": 60,
             "statusMessage": "helm lint"
+          },
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/shell-lint.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 30,
+            "statusMessage": "shell lint"
           }
         ]
       }

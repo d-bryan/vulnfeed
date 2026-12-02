@@ -1,0 +1,426 @@
+suite: ingest
+templates:
+  - ingest-job.yaml
+  - configmap.yaml
+release:
+  name: vulnfeed
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed.yaml
+tests:
+  - it: renders no Job by default
+    template: ingest-job.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: waits for PostgreSQL over TCP before anything else
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: wait-for-postgresql
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: "until pg_isready"
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGHOST
+            value: vulnfeed-postgresql
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGPORT
+            value: "5432"
+      # Without PGUSER, libpq looks up the user name, and UID 65532 has no
+      # passwd entry in the postgres image: pg_isready then says "no
+      # attempt" and never connects.
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGUSER
+            value: postgres
+
+  - it: probes PostgreSQL with libpq's default sslmode, so a TLS mismatch fails in the loads, not here
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - notContains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGSSLMODE
+            value: require
+
+  - it: waits for an external PostgreSQL when the chart's is disabled
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content:
+            name: PGHOST
+            value: db.example
+
+  - it: checks for loaded data as the ingest role before the loads
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[1].name
+          value: check-loaded
+      - equal:
+          path: spec.template.spec.initContainers[1].image
+          value: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+      - equal:
+          path: spec.template.spec.initContainers[1].command
+          value: ["/bin/sh", "/opt/vulnfeed/data-state.sh", "check", "/run/vulnfeed/loaded"]
+      - contains:
+          path: spec.template.spec.initContainers[1].env
+          content:
+            name: PGUSER
+            value: vulnfeed_ingest
+      - contains:
+          path: spec.template.spec.initContainers[1].env
+          content:
+            name: PGPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: vulnfeed-auth
+                key: ingest-password
+      - contains:
+          path: spec.template.spec.initContainers[1].volumeMounts
+          content:
+            name: config
+            mountPath: /opt/vulnfeed/data-state.sh
+            subPath: data-state.sh
+            readOnly: true
+      - contains:
+          path: spec.template.spec.initContainers[1].volumeMounts
+          content:
+            name: state
+            mountPath: /run/vulnfeed
+
+  - it: shares the loaded marker with the loads
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: state
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.initContainers[2].volumeMounts
+          content:
+            name: state
+            mountPath: /run/vulnfeed
+
+  - it: loads everything by default, sized for it
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 3
+      - equal:
+          path: spec.template.spec.initContainers[2].name
+          value: all
+      - equal:
+          path: spec.template.spec.initContainers[2].args
+          value: [all]
+      - equal:
+          path: spec.template.spec.initContainers[2].resources.requests.memory
+          value: 6Gi
+      - contains:
+          path: spec.template.spec.initContainers[2].env
+          content:
+            name: GOMEMLIMIT
+            value: 8GiB
+
+  - it: runs the dev values' small set in order after the checks
+    template: ingest-job.yaml
+    values:
+      - ../../../values/dev/vulnfeed.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-ingest
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 8
+      - equal:
+          path: spec.template.spec.initContainers[2].name
+          value: cve-paloalto
+      - equal:
+          path: spec.template.spec.initContainers[3].name
+          value: cve-mitre
+      - equal:
+          path: spec.template.spec.initContainers[4].name
+          value: oval-debian-12
+      - equal:
+          path: spec.template.spec.initContainers[5].name
+          value: oval-alpine-3-24
+      - equal:
+          path: spec.template.spec.initContainers[6].name
+          value: msrc
+      - equal:
+          path: spec.template.spec.initContainers[7].name
+          value: cpe-nvd
+      - equal:
+          path: spec.template.spec.initContainers[2].args
+          value: [cve, --feed, paloalto]
+      - equal:
+          path: spec.template.spec.initContainers[3].args
+          value: [cve, --feed, mitre]
+      - equal:
+          path: spec.template.spec.initContainers[4].args
+          value: [oval, --family, debian, --release, "12"]
+      - equal:
+          path: spec.template.spec.initContainers[5].args
+          value: [oval, --family, alpine, --release, "3.24"]
+      - equal:
+          path: spec.template.spec.initContainers[6].args
+          value: [msrc]
+      - equal:
+          path: spec.template.spec.initContainers[7].args
+          value: [cpe, --feed, nvd]
+
+  - it: runs every entry through the wrapper
+    template: ingest-job.yaml
+    values:
+      - ../../../values/dev/vulnfeed.yaml
+    asserts:
+      # Every entry comes from the same range block; check the first and last.
+      - equal:
+          path: spec.template.spec.initContainers[2].command
+          value: ["/bin/sh", "/opt/vulnfeed/ingest-run.sh"]
+      - equal:
+          path: spec.template.spec.initContainers[7].command
+          value: ["/bin/sh", "/opt/vulnfeed/ingest-run.sh"]
+      - contains:
+          path: spec.template.spec.initContainers[2].volumeMounts
+          content:
+            name: config
+            mountPath: /opt/vulnfeed/ingest-run.sh
+            subPath: ingest-run.sh
+            readOnly: true
+      - contains:
+          path: spec.template.spec.initContainers[2].volumeMounts
+          content:
+            name: config
+            mountPath: /etc/vulnfeed/config.yaml
+            subPath: config.yaml
+            readOnly: true
+
+  - it: connects as the ingest role
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.initContainers[2].env
+          content:
+            name: VULNFEED_DATABASE_INGEST_DSN
+            value: postgres://vulnfeed_ingest@vulnfeed-postgresql:5432/vulnfeed?sslmode=disable
+      - contains:
+          path: spec.template.spec.initContainers[2].env
+          content:
+            name: PGPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: vulnfeed-auth
+                key: ingest-password
+      - contains:
+          path: spec.template.spec.initContainers[2].env
+          content:
+            name: XDG_CACHE_HOME
+            value: /tmp/cache
+
+  - it: gives the loads a size-limited /tmp, shared in turn
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir:
+              sizeLimit: 16Gi
+      - contains:
+          path: spec.template.spec.initContainers[2].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+
+  - it: never retries and runs locked down
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.ttlSecondsAfterFinished
+          value: 86400
+      - isSubset:
+          path: spec.template.spec.initContainers[0].securityContext
+          content:
+            runAsUser: 65532
+            capabilities:
+              drop: [ALL]
+      - isSubset:
+          path: spec.template.spec.initContainers[1].securityContext
+          content:
+            runAsUser: 65532
+            capabilities:
+              drop: [ALL]
+      - isSubset:
+          path: spec.template.spec.initContainers[2].securityContext
+          content:
+            runAsUser: 65532
+            capabilities:
+              drop: [ALL]
+
+  - it: names the first-load Job plainly on install, so Tilt's name is stable
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-ingest
+
+  - it: names the first-load Job per revision on upgrade, so a changed Job never hits "field is immutable"
+    template: ingest-job.yaml
+    release:
+      revision: 4
+      upgrade: true
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-ingest-r4
+
+  - it: keeps an earlier revision's Job when Helm upgrades, so a running first load finishes
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+
+  - it: reserves 10Gi of node disk for the load's /tmp
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[2].resources.requests["ephemeral-storage"]
+          value: 10Gi
+
+  - it: prefers a node without serve by default
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.topologyKey
+          value: kubernetes.io/hostname
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.labelSelector.matchLabels["app.kubernetes.io/component"]
+          value: serve
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.labelSelector.matchLabels["app.kubernetes.io/instance"]
+          value: vulnfeed
+      - notExists:
+          path: spec.template.spec.nodeSelector
+      - notExists:
+          path: spec.template.spec.tolerations
+
+  - it: takes nodeSelector, tolerations and a replacement affinity
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+      ingest.nodeSelector:
+        workload: batch
+      ingest.tolerations:
+        - key: batch
+          operator: Exists
+          effect: NoSchedule
+      ingest.affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: disk
+                    operator: In
+                    values: [ssd]
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            workload: batch
+      - equal:
+          path: spec.template.spec.tolerations[0].key
+          value: batch
+      - exists:
+          path: spec.template.spec.affinity.nodeAffinity
+      - notExists:
+          path: spec.template.spec.affinity.podAntiAffinity
+
+  - it: keeps chart and version labels out of the immutable pod template
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - notExists:
+          path: spec.template.metadata.labels["helm.sh/chart"]
+      - notExists:
+          path: spec.template.metadata.labels["app.kubernetes.io/version"]
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/component"]
+          value: ingest
+
+  - it: ends with a main container named done
+    template: ingest-job.yaml
+    set:
+      ingest.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: done
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: ["/bin/sh", "-c", "echo ingest complete"]
+
+  - it: carries the wrapper and the data check in the config ConfigMap
+    template: configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["ingest-run.sh"]
+          pattern: "WARNING: partial ingest"
+      - matchRegex:
+          path: data["data-state.sh"]
+          pattern: "meta.source_status"
