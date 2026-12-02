@@ -1,6 +1,7 @@
 suite: postgresql
 templates:
   - postgresql-statefulset.yaml
+  - postgresql-pvc.yaml
   - postgresql-service.yaml
   - postgresql-initdb-configmap.yaml
   - serve-deployment.yaml
@@ -85,7 +86,7 @@ tests:
                 - key: roles.sql
                   path: roles.sql
 
-  - it: keeps data on a 20Gi claim at /var/lib/postgresql
+  - it: mounts the chart's own data claim at /var/lib/postgresql
     template: postgresql-statefulset.yaml
     asserts:
       - contains:
@@ -93,12 +94,69 @@ tests:
           content:
             name: data
             mountPath: /var/lib/postgresql
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            persistentVolumeClaim:
+              claimName: vulnfeed-postgresql-data
+      # volumeClaimTemplates can't be resized (KEP-4650 is alpha in 1.37).
+      - notExists:
+          path: spec.volumeClaimTemplates
+
+  - it: keeps data on a 30Gi claim that outlives helm uninstall
+    template: postgresql-pvc.yaml
+    asserts:
+      - isKind:
+          of: PersistentVolumeClaim
       - equal:
-          path: spec.volumeClaimTemplates[0].metadata.name
-          value: data
+          path: metadata.name
+          value: vulnfeed-postgresql-data
       - equal:
-          path: spec.volumeClaimTemplates[0].spec.resources.requests.storage
-          value: 20Gi
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+      - equal:
+          path: spec.accessModes
+          value: [ReadWriteOnce]
+      - equal:
+          path: spec.resources.requests.storage
+          value: 30Gi
+      - notExists:
+          path: spec.storageClassName
+
+  - it: grows the claim through postgresql.storage
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.storage: 60Gi
+    asserts:
+      - equal:
+          path: spec.resources.requests.storage
+          value: 60Gi
+
+  - it: takes a StorageClass
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.storageClassName: expandable
+    asserts:
+      - equal:
+          path: spec.storageClassName
+          value: expandable
+
+  - it: refuses a storage size that isn't a quantity
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.storage: lots
+    asserts:
+      - failedTemplate: {}
+
+  - it: renders no claim when PostgreSQL is disabled
+    template: postgresql-pvc.yaml
+    set:
+      postgresql.enabled: false
+      postgresql.host: db.example
+    asserts:
+      - hasDocuments:
+          count: 0
 
   - it: carries the upstream role files byte for byte
     template: postgresql-initdb-configmap.yaml

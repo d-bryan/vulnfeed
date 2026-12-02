@@ -206,6 +206,12 @@ itself, in the background:
   `ingest.affinity` place every load pod, the refresh's included. By default
   they prefer a node without serve; it's a soft preference, so a one-node
   cluster still schedules them.
+- **Storage:** PostgreSQL's data is the chart's own claim,
+  `vulnfeed-postgresql-data`, 30Gi by default. A full load is about 12 GB
+  (15 GB on disk). To grow it, raise `postgresql.storage` and `helm upgrade`:
+  the claim expands in place if its StorageClass allows volume expansion
+  (`postgresql.storageClassName`; otherwise the upgrade is refused). It can't
+  shrink, and `helm uninstall` keeps it; delete the claim to drop the data.
 - **Refresh:** a CronJob reloads at 03:00 UTC on the 1st and 15th
   (`ingest.refresh`). vulnfeed's `stale_after` is set to 18 days to match.
 

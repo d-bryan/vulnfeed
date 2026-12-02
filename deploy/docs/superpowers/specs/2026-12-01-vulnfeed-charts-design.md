@@ -145,7 +145,7 @@ README.md
   - securityContext: `runAsNonRoot`, UID/GID 65532, `readOnlyRootFilesystem`, drop ALL, no privilege escalation, seccomp `RuntimeDefault`.
   - Resource requests/limits from values; the limit sits above `GOMEMLIMIT`.
 - **PostgreSQL StatefulSet + headless/ClusterIP Service** (`postgresql.enabled: true` by default):
-  - Image `postgres:18.7-trixie` pinned to the same digest as `../vulnfeed/deploy/compose.yaml`, with a PVC at `/var/lib/postgresql`.
+  - Image `postgres:18.7-trixie` pinned to the same digest as `../vulnfeed/deploy/compose.yaml`, with a PVC at `/var/lib/postgresql`: the chart's own `<fullname>-postgresql-data` claim (not `volumeClaimTemplates`), so it can grow; see "Changes after approval".
   - ConfigMap mounts `10-roles.sh` (mode 0755) at `/docker-entrypoint-initdb.d/` and `roles.sql` at `/vulnfeed/sql/`.
   - The three passwords come from a Secret, as env on the postgres container.
   - When `postgresql.enabled: false`, the DSN host comes from values and no Postgres objects render.
@@ -327,12 +327,18 @@ Owner's intent:
 - The Tilt image-loading mechanism on Podman (`kind load` vs local registry).
 - How ingest exit code 3 is surfaced (the plan settles on a wrapper script).
 - Resource defaults (requests/limits, `GOMEMLIMIT`, emptyDir sizes, PVC size).
-- **Open (owner, 2026-12-01): revisit PostgreSQL's persistent volume after the first full load.** Today it's `postgresql.storage: 20Gi` with the cluster's default StorageClass; vulnfeed measured about 12 GB after `ingest all`. Size it, and settle StorageClass, growth and retention, from a real full run. Volume claim templates can't be resized through the StatefulSet, so changing the size later means expanding the PVC itself or re-creating it.
+- **Settled (owner, 2026-12-02): PostgreSQL's persistent volume**, after a full `ingest all` run; see "Changes after approval".
 - Exact kind node image and the matching kubeconform Kubernetes version.
 - helm-unittest vs scripted assertions, depending on Helm 4 compatibility.
 - Internal layout of templates and helpers; chart `values.schema.json` (encouraged).
 
 ## Changes after approval
+
+- **PostgreSQL's storage can grow** (owner decision, 2026-12-02, after a full `ingest all` run measured 12 GB of data and 15 GB on disk, 75% of the old 20Gi claim).
+  - The chart owns the claim, `<fullname>-postgresql-data`, and the StatefulSet mounts it. A StatefulSet's `volumeClaimTemplates` can't be resized: KEP-4650 (kubernetes/enhancements#4650) is still alpha.
+  - Raising `postgresql.storage` and running `helm upgrade` patches the claim; Kubernetes expands it in place when the StorageClass has `allowVolumeExpansion`, and refuses the upgrade otherwise. A claim can't shrink.
+  - The claim carries `helm.sh/resource-policy: keep`, so `helm uninstall` leaves the data, as the StatefulSet's retained claims did before.
+  - Default 30Gi (Claude's call): about twice the measured disk use, so a refresh fits before anyone grows it. StorageClass stays the cluster default; the values comment says to pick an expandable one. kind's `standard` class (local-path) neither enforces the size nor expands.
 
 - **A first-load Job per Helm revision, a 10 GiB disk request, and placement values** (owner decisions, 2026-12-01; Task 3d).
   - The revision-suffixed name, with `resource-policy: keep`, makes plain `helm upgrade` work without deleting the Job by hand. It replaces the "delete the Job first" advice.

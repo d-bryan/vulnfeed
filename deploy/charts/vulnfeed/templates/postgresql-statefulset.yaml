@@ -94,15 +94,8 @@ spec:
             items:
               - key: roles.sql
                 path: roles.sql
-  volumeClaimTemplates:
-    - metadata:
-        name: data
-      spec:
-        accessModes: [ReadWriteOnce]
-        {{- with .Values.postgresql.storageClassName }}
-        storageClassName: {{ . | quote }}
-        {{- end }}
-        resources:
-          requests:
-            storage: {{ .Values.postgresql.storage | quote }}
+        # The chart's own claim (postgresql-pvc.yaml), so it can grow.
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "vulnfeed.fullname" . }}-postgresql-data
 {{- end }}
