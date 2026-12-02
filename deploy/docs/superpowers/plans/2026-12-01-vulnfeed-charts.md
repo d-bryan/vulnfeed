@@ -618,3 +618,28 @@ The owner's follow-up (see the spec's "Changes after approval"); done after Task
 - [ ] **Step 1: Write both files.** Then run every command quoted in them that doesn't need a cluster (`make help`, `make check`, `make ci-pr`). Expected: each behaves as documented.
 - [ ] **Step 2: Commit** `docs: add README and CONTRIBUTING`, then merge `feat/docs` into `staging`.
 - [ ] **Step 3: Final check on `staging`:** `make check && make ci && make e2e && make down`. Expected: all pass. Then report to the owner: the branches merged, the Task 0 branch awaiting their push/PR in vulnfeed-client, and a reminder to rerun `/init`.
+
+---
+
+## Phase 7: finish (owner request, 2026-12-02; branch `feat/finish`)
+
+See the design's "Changes after approval" (CI split, release, charts). Global Constraints still bind: one `make` target per job, pinned everything, never push or tag.
+
+### Task 9: Charts look finished
+
+- Create: `charts/*/templates/NOTES.txt`; `charts/*/templates/tests/test-*.yaml` (`helm.sh/hook: test`, busybox `1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec`, image in values `tests.image`); `charts/*/README.md.gotmpl` and generated `README.md`.
+- Modify: `Chart.yaml` (`home`, `sources`, `maintainers`); `mise.toml` (`helm-docs = "1.14.2"`); Makefile `docs` and `docs-check` (in `repo-check`).
+- Tests: unit tests for NOTES (`helm template` with `--show-only templates/NOTES.txt` isn't supported; assert via helm-unittest `notes` is not available, so test the test pods and metadata) and the test pods (hook annotation, Host header, pinned image, restricted security context); `docs-check` fails on a stale README.
+- Verify: `helm test` on kind passes for both releases.
+
+### Task 10: Chained workflows and release
+
+- Create: `.github/workflows/{build,test,package,release}.yml`; rewrite `ci.yml` as the chain; `scripts/release.sh` (+ test) and `scripts/version-check.sh` (+ test).
+- Modify: `parity-check.sh` (reads every workflow; CHECK_TARGETS = the ci.yml chain's targets; `release` is release-only); Makefile (`version-check` in CHECK_TARGETS, `release`, `ci-release` act target in dry-run); act targets name their workflow (`-W`); `package`'s artifact upload is skipped under act (`if: !env.ACT`) and `release` packages for itself (ruling, Task 10).
+- Verify: `make check`; under act `make ci`, `ci-pr`, `ci-pr-master`, `ci-pr-master-bad`, `ci-release` (dry run, no release created).
+
+### Task 11: Flow practices and docs
+
+- Create: `.github/dependabot.yml` (github-actions, weekly, target `staging`), `.github/pull_request_template.md`.
+- Modify: `CONTRIBUTING.md` (required check names, version bumps, tagging and the release), README CI section.
+- Verify: `make check`, pin-check covers the new workflows.

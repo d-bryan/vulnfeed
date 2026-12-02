@@ -31,10 +31,10 @@ export HELM_UNITTEST_SHA256 := cc13dc1d4a50327f99472d9b058dda56024aa846e418358cc
 
 CHARTS := $(notdir $(wildcard charts/*))
 
-# What `make check` runs, and exactly the targets the CI workflow's jobs call
-# (scripts/parity-check.sh compares them). sync-check is local only: CI has
-# no vulnfeed checkout.
-CHECK_TARGETS := branch-check lint render-check unit package repo-check
+# What `make check` runs, and exactly the targets the jobs of the CI chain
+# (build.yml, test.yml, package.yml) call; scripts/parity-check.sh compares
+# them. sync-check is local only: CI has no vulnfeed checkout.
+CHECK_TARGETS := branch-check version-check lint render-check unit package repo-check
 
 # Every tracked shell script except the upstream copy, which is never edited.
 SHELL_FILES = $(filter-out charts/vulnfeed/files/10-roles.sh,$(shell git ls-files '*.sh'))
@@ -73,12 +73,20 @@ check: $(CHECK_TARGETS) sync-check ## Run every check CI runs, plus sync-check
 branch-check: ## Only staging merges into master (BASE_REF/HEAD_REF from CI's env)
 	scripts/branch-check.sh
 
+.PHONY: version-check
+version-check: ## A pull request into master bumps every changed chart's version (BASE_REF from CI's env)
+	scripts/version-check.sh
+
+.PHONY: release
+release: package ## release.yml only: package, then a GitHub Release for TAG with the charts (dry run under act)
+	scripts/release.sh
+
 .PHONY: package
 package: ## helm package each chart into dist/
 	helm package $(addprefix charts/,$(CHARTS)) -d dist/
 
 .PHONY: repo-check
-repo-check: pin-check parity-check script-test hooks-test shell-lint ## Pins, CI parity, script and hook tests, shell lint
+repo-check: pin-check parity-check script-test hooks-test shell-lint docs-check ## Pins, CI parity, script and hook tests, shell lint, chart READMEs
 
 .PHONY: pin-check
 pin-check: ## Actions by SHA, images by digest, no -latest runners or :latest tags
@@ -87,6 +95,14 @@ pin-check: ## Actions by SHA, images by digest, no -latest runners or :latest ta
 .PHONY: parity-check
 parity-check: ## The CI workflow's make targets equal CHECK_TARGETS
 	scripts/parity-check.sh
+
+.PHONY: docs
+docs: ## Regenerate the chart READMEs from README.md.gotmpl, Chart.yaml and values.yaml (helm-docs)
+	helm-docs --chart-search-root charts --sort-values-order file
+
+.PHONY: docs-check
+docs-check: ## The committed chart READMEs match what make docs generates
+	scripts/docs-check.sh
 
 .PHONY: hooks-test
 hooks-test: ## Run the Claude Code hooks' tests
@@ -131,21 +147,31 @@ sync-check: ## Check the copied role files match the vulnfeed checkout
 	VULNFEED_SRC="$(VULNFEED_SRC)" scripts/sync-check.sh
 
 .PHONY: ci
-ci: ## The CI workflow under act, as a push (needs Podman or DOCKER_HOST)
-	$(act_run) push
+ci: ## The CI chain (ci.yml) under act, as a push (needs Podman or DOCKER_HOST)
+	$(act_run) push -W .github/workflows/ci.yml
 
 .PHONY: ci-pr
-ci-pr: ## The CI workflow under act, as a pull request into staging
-	$(act_run) pull_request -e .github/act/pr-staging.json
+ci-pr: ## The CI chain under act, as a pull request into staging
+	$(act_run) pull_request -W .github/workflows/ci.yml -e .github/act/pr-staging.json
 
 .PHONY: ci-pr-master
-ci-pr-master: ## The CI workflow under act, as a pull request from staging into master
-	$(act_run) pull_request -e .github/act/pr-master.json
+ci-pr-master: ## The CI chain under act, as a pull request from staging into master
+	$(act_run) pull_request -W .github/workflows/ci.yml -e .github/act/pr-master.json
 
 .PHONY: ci-pr-master-bad
-ci-pr-master-bad: ## Passes only if branch-flow, under act, refuses a feature branch into master
+ci-pr-master-bad: ## Passes only if build / branch-flow, under act, refuses a feature branch into master
 	$(act_run) --expect-refusal "branch-check: only staging merges into master" \
-		pull_request -e .github/act/pr-master-bad.json -j branch-flow
+		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j build
+
+# The release chain for tag v<chart version>, as a dry run (act sets ACT, so
+# release.sh prints the gh command). The tag must be on master; locally the
+# work usually isn't yet, so this checks it against the current branch.
+RELEASE_TAG = v$(shell sed -nE 's/^version:[[:space:]]*//p' charts/vulnfeed/Chart.yaml)
+.PHONY: ci-release
+ci-release: ## The release chain (release.yml) under act for the charts' version tag, as a dry run
+	@printf '{"ref": "refs/tags/%s"}\n' '$(RELEASE_TAG)' >"$(CURDIR)/.cache/act-tag.json"
+	$(act_run) push -W .github/workflows/release.yml -e "$(CURDIR)/.cache/act-tag.json" \
+		--env RELEASE_BRANCH=$(shell git rev-parse --abbrev-ref HEAD)
 
 .PHONY: up
 up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--ingest-all loads everything)

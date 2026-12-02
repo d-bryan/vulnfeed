@@ -23,6 +23,11 @@
     }
   },
   "properties": {
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "image": { "$ref": "#/definitions/image" } }
+    },
     "nameOverride": { "type": "string" },
     "fullnameOverride": { "type": "string" },
     "imagePullSecrets": {

@@ -24,7 +24,7 @@ CI proves the charts are correct (lint, render, schema-validate, unit-test, pack
 
 ## Non-goals
 
-- Publishing charts or images. CI packages the `.tgz` files only to prove they build. Chart versions stay `0.1.0`. A GHCR OCI publish job comes when the move to GitHub runners happens.
+- Publishing charts or images to a chart repository or registry (no `index.yaml`, no OCI push). CI packages the `.tgz` files; since 2026-12-02 a pushed `vX.Y.Z` tag also attaches them to a GitHub Release (see "Changes after approval"). A GHCR OCI publish job comes when the move to GitHub runners happens.
 - Installing into a cluster in CI (no kind-in-CI, no `ct install`). Deferred to GitHub runners.
 - An umbrella chart, external or operator-managed PostgreSQL, Ingress, TLS, HA, metrics/monitoring.
 - Loading only what's missing: the first load is all-or-nothing (see "Data: first load in the background, and refresh").
@@ -35,7 +35,7 @@ CI proves the charts are correct (lint, render, schema-validate, unit-test, pack
 
 - The API reachable on a non-loopback host interface. It has no authentication (vulnfeed ADR-008, NFR-005).
 - Any unpinned action, image, or tool: actions by 40-hex SHA, images by digest, no `latest`, no `*-latest` runners.
-- CI that does something `make check` doesn't, or the reverse.
+- CI that does something `make check` doesn't, or the reverse. (Since 2026-12-02 the only exceptions are release.yml's `release` job and the `package` job's artifact upload; see "Changes after approval".)
 - Chart copies of upstream files that drift silently from upstream (`roles.sql`, `10-roles.sh`).
 - Charts that only work under Tilt. Plain `helm install` with a values file must work too.
 - The Tiltfile or `make` targets touching a kube context other than the local kind cluster, or containers/volumes of other projects.
@@ -242,7 +242,9 @@ Owner's intent:
 
 ### CI (`.github/workflows/ci.yml`)
 
-- **Triggers:** `push: [staging, master]`, `pull_request: [staging, master]`. No tags, no `workflow_dispatch`.
+> Since 2026-12-02 the jobs below live in chained reusable workflows (`build.yml`, `test.yml`, `package.yml`), with a `version` job and a tag-triggered `release.yml`; see "Changes after approval". The job contents below still hold.
+
+- **Triggers:** `push: [staging, master]`, `pull_request: [staging, master]`. No `workflow_dispatch`. (Since 2026-12-02 a pushed `vX.Y.Z` tag runs release.yml.)
 - **Run settings:**
   - Concurrency per ref; cancel in progress only for PRs.
   - Top-level `permissions: contents: read`.
@@ -291,7 +293,7 @@ Owner's intent:
   - Phase 0 is committed on a feature branch off `staging` in `vulnfeed-client`. The owner pushes it and opens the PR there; it is not merged locally.
 - **CONTRIBUTING.md** documents this flow and the GitHub settings the owner applies by hand once pushed:
   - `staging` as the default branch.
-  - Rulesets on `master` and `staging`: require a PR, block force pushes and deletions, and require checks `branch-flow`, `lint`, `render`, `unit`, `package` and `repo`.
+  - Rulesets on `master` and `staging`: require a PR, block force pushes and deletions, and require the CI checks (since 2026-12-02 named `build / branch-flow`, `build / version`, `build / lint`, `build / render`, `test / unit`, `test / repo`, `package / package`), plus a tag ruleset for `v*`.
   - On `master`: merge commits only, "require up to date" off.
 - Rerun `/init` once the repo has content, to generate CLAUDE.md. It should carry the "owner pushes; Claude doesn't" and pinning rules.
 
@@ -333,6 +335,13 @@ Owner's intent:
 - Internal layout of templates and helpers; chart `values.schema.json` (encouraged).
 
 ## Changes after approval
+
+- **CI split into chained workflows, a tag-triggered release, and finished-looking charts** (owner decisions, 2026-12-02; Tasks 9–11).
+  - `build.yml`, `test.yml` and `package.yml` are reusable workflows (`workflow_call`). `ci.yml` chains them (`build → test → package`) on pushes and pull requests to `staging` and `master`; `release.yml` runs the same chain on a pushed `vX.Y.Z` tag, then a `release` job. Claude's call: reusable workflows rather than `workflow_run`, which runs in the default branch's context, doesn't report checks on the pull request, and doesn't run under act.
+  - Each job still calls exactly one `make` target, and `make check` runs the same list as the `ci.yml` chain. Required checks become `build / branch-flow`, `build / version`, `build / lint`, `build / render`, `test / unit`, `test / repo` and `package / package`.
+  - `release` (`make release`, the only job with `contents: write`): the tag must equal every chart's `version:` and the tagged commit must be on `master`; it packages the tagged commit (`make release` depends on `make package`) and creates a GitHub Release with the `.tgz` files and generated notes. Under act it is a dry run. The `package` job also keeps the `.tgz` files as a run artifact on GitHub; under act that upload is skipped, because act's artifact server binds a LAN address the Podman VM's containers can't use.
+  - Flow practices (owner: "add any best practices"): `version-check` fails a pull request into `master` when a chart's files changed but its `version:` didn't go up; Dependabot keeps the action pins current (weekly, into `staging`); a pull request template carries the checklist.
+  - Charts: a README per chart generated by helm-docs (`docs-check` in `repo-check` keeps it current), `NOTES.txt`, `helm test` pods (busybox, pinned by digest), and `Chart.yaml` `home`/`sources`/`maintainers`.
 
 - **PostgreSQL's storage can grow** (owner decision, 2026-12-02, after a full `ingest all` run measured 12 GB of data and 15 GB on disk, 75% of the old 20Gi claim).
   - The chart owns the claim, `<fullname>-postgresql-data`, and the StatefulSet mounts it. A StatefulSet's `volumeClaimTemplates` can't be resized: KEP-4650 (kubernetes/enhancements#4650) is still alpha.

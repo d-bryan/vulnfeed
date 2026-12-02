@@ -2,8 +2,10 @@
 # CI installs the same list through jdx/mise-action.
 [tools]
 act = "0.2.99"
+gh = "2.105.0" # the release job's gh release create (scripts/release.sh)
 go = "1.27.4" # matches vulnfeed's go.mod toolchain; used by the SDK smoke check
 helm = "4.3.2"
+helm-docs = "1.14.2" # chart READMEs from values.yaml comments (make docs)
 jq = "1.8.2"
 kind = "0.33.0"
 kubeconform = "0.8.0"

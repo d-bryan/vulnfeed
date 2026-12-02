@@ -1,0 +1,38 @@
+# `helm test <release>`: serve answers /readyz, which also pings PostgreSQL.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "vulnfeed.fullname" . }}-test-readyz
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: wget
+      image: {{ .Values.tests.image | quote }}
+      command: [wget, -q, -O, /dev/null, -T, "10", --header, "Host: localhost", http://{{ include "vulnfeed.fullname" . }}:8080/readyz]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 10m
+          memory: 8Mi
+        limits:
+          memory: 32Mi
