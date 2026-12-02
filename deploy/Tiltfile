@@ -66,7 +66,8 @@ k8s_yaml(helm('charts/vulnfeed-client', name='vulnfeed-client', namespace='defau
 # either starts.
 k8s_resource(
     'vulnfeed-postgresql',
-    objects=['vulnfeed-auth:secret', 'vulnfeed-config:configmap', 'vulnfeed-initdb:configmap'],
+    objects=['vulnfeed-auth:secret', 'vulnfeed-config:configmap', 'vulnfeed-initdb:configmap',
+             'vulnfeed-postgresql-data:persistentvolumeclaim'],
     labels=['server'],
 )
 # serve doesn't wait for data: it is ready once PostgreSQL answers.

@@ -130,8 +130,15 @@ postgresql:
   # already exist (see files/roles.sql).
   enabled: true
   image: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
-  storage: 20Gi
-  # StorageClass for the data claim; empty uses the cluster default.
+  # The data claim (<fullname>-postgresql-data). A full load measured 12 GB
+  # of data, 15 GB on disk with WAL; a refresh rewrites much of it before
+  # autovacuum catches up. To grow it, raise this and `helm upgrade`: the
+  # claim expands in place when its StorageClass has allowVolumeExpansion
+  # (otherwise the upgrade is refused). It can't shrink, and helm uninstall
+  # keeps it.
+  storage: 30Gi
+  # StorageClass for the data claim; empty uses the cluster default. Pick one
+  # with allowVolumeExpansion: true so the claim can grow.
   storageClassName: ""
   host: ""
   port: 5432

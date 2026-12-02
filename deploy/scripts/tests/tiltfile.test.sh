@@ -91,5 +91,9 @@ check "valid checkouts and the kind-vulnfeed context load" loaded
 for name in vulnfeed-postgresql vulnfeed vulnfeed-ingest vulnfeed-ingest-refresh vulnfeed-ingest-refresh-now vulnfeed-client smoke; do
 	check "defines the $name resource" says "\"$name\""
 done
+# Every object belongs to a named resource (e.g. the PostgreSQL data claim).
+# shellcheck disable=SC2329
+no_uncategorized() { ! says '"uncategorized"'; }
+check "leaves no object uncategorized" no_uncategorized
 
 exit $fail
