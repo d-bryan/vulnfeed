@@ -9,5 +9,8 @@
 .gitignore
 .idea/
 .vscode/
-# Unit tests (helm-unittest) stay in the repo only.
-tests/
+# Unit tests (helm-unittest) stay in the repo only; templates/tests/ (the
+# helm test pods) is packaged.
+/tests/
+# helm-docs source for README.md (make docs).
+README.md.gotmpl

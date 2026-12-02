@@ -3,27 +3,27 @@
 nameOverride: ""
 fullnameOverride: ""
 
-# The client image. Required: there is no published client image yet. Tilt
-# sets it to its local build; for `helm install`, pass --set image=<ref>,
-# pinned by digest or a localhost/<name>:<tag> build loaded into the cluster.
+# -- The client image. Required: there is no published client image yet. Tilt
+# sets it to its local build; for `helm install`, pass --set `image=<ref>`,
+# pinned by digest or a `localhost/<name>:<tag>` build loaded into the cluster.
 image: ""
 
 imagePullSecrets: []
 
 replicas: 1
 
-# The vulnfeed API that nginx proxies /v1 to. By default it is the server
+# -- The vulnfeed API that nginx proxies /v1 to. By default it is the server
 # chart's Service, by its fully qualified name in this namespace.
 server:
   serviceName: vulnfeed
   port: 8080
-  # A full URL instead (scheme, host, port; no path), e.g. an API in
+  # -- A full URL instead (scheme, host, port; no path), e.g. an API in
   # another namespace. Use a fully qualified host name
   # (api.other.svc.cluster.local) or an IP: nginx's resolver ignores search
   # domains, so a short name won't resolve.
   url: ""
 
-# Extra Host names nginx answers to, after localhost, 127.0.0.1 and [::1].
+# -- Extra Host names nginx answers to, after localhost, 127.0.0.1 and [::1].
 # Any other Host gets 421.
 serverNames: []
 
@@ -33,3 +33,7 @@ resources:
     memory: 32Mi
   limits:
     memory: 128Mi
+
+# -- `helm test <release>`: a pod that fetches the app over its Service.
+tests:
+  image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec

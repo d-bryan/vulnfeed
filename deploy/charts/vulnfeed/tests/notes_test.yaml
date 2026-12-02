@@ -1,0 +1,42 @@
+suite: notes
+templates:
+  - NOTES.txt
+release:
+  name: vulnfeed
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed.yaml
+tests:
+  - it: says how to reach the API on loopback
+    asserts:
+      - matchRegexRaw:
+          pattern: kubectl --namespace default port-forward svc/vulnfeed 18080:8080
+      - matchRegexRaw:
+          pattern: helm test vulnfeed
+
+  - it: says nothing loads data when ingest is off
+    asserts:
+      - matchRegexRaw:
+          pattern: ingest.enabled is false
+      - notMatchRegexRaw:
+          pattern: logs -f job/
+
+  - it: names this revision's first-load Job to follow
+    release:
+      revision: 3
+    set:
+      ingest.enabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: kubectl --namespace default logs -f job/vulnfeed-ingest-r3 --all-containers
+      - matchRegexRaw:
+          pattern: cronjob/vulnfeed-ingest-refresh
+
+  - it: says what helm uninstall leaves behind
+    set:
+      ingest.enabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: persistentvolumeclaim/vulnfeed-postgresql-data
+      - matchRegexRaw:
+          pattern: app.kubernetes.io/instance=vulnfeed,app.kubernetes.io/component=ingest

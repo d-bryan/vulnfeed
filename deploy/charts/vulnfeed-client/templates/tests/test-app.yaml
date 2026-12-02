@@ -1,0 +1,38 @@
+# `helm test <release>`: the client's nginx serves the app.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "vulnfeed-client.fullname" . }}-test-app
+  labels:
+    {{- include "vulnfeed-client.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: wget
+      image: {{ .Values.tests.image | quote }}
+      command: [wget, -q, -O, /dev/null, -T, "10", --header, "Host: localhost", http://{{ include "vulnfeed-client.fullname" . }}:8080/]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 10m
+          memory: 8Mi
+        limits:
+          memory: 32Mi

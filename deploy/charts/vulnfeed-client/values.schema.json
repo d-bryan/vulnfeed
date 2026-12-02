@@ -4,6 +4,11 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "image": { "type": "string", "minLength": 1 } }
+    },
     "nameOverride": { "type": "string" },
     "fullnameOverride": { "type": "string" },
     "image": {

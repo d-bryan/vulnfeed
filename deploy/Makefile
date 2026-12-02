@@ -78,7 +78,7 @@ package: ## helm package each chart into dist/
 	helm package $(addprefix charts/,$(CHARTS)) -d dist/
 
 .PHONY: repo-check
-repo-check: pin-check parity-check script-test hooks-test shell-lint ## Pins, CI parity, script and hook tests, shell lint
+repo-check: pin-check parity-check script-test hooks-test shell-lint docs-check ## Pins, CI parity, script and hook tests, shell lint, chart READMEs
 
 .PHONY: pin-check
 pin-check: ## Actions by SHA, images by digest, no -latest runners or :latest tags
@@ -87,6 +87,14 @@ pin-check: ## Actions by SHA, images by digest, no -latest runners or :latest ta
 .PHONY: parity-check
 parity-check: ## The CI workflow's make targets equal CHECK_TARGETS
 	scripts/parity-check.sh
+
+.PHONY: docs
+docs: ## Regenerate the chart READMEs from README.md.gotmpl, Chart.yaml and values.yaml (helm-docs)
+	helm-docs --chart-search-root charts --sort-values-order file
+
+.PHONY: docs-check
+docs-check: ## The committed chart READMEs match what make docs generates
+	scripts/docs-check.sh
 
 .PHONY: hooks-test
 hooks-test: ## Run the Claude Code hooks' tests
