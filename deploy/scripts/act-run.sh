@@ -13,6 +13,9 @@
 # - --action-offline-mode reuses an action already in act's cache instead of
 #   re-fetching it for every job: parallel jobs re-fetching one action read
 #   it half-written.
+# - No --artifact-server-path: act's artifact server binds a LAN address the
+#   Podman VM's containers can't use here, so package.yml skips its upload
+#   under act (if: !env.ACT), and the release job packages for itself.
 # - --container-daemon-socket=- stops act bind-mounting the socket into the
 #   jobs: on macOS its path doesn't exist inside the Podman VM, and the jobs
 #   don't need a container engine. act ignores host-reaching flags in a

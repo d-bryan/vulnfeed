@@ -76,6 +76,8 @@ run() {
 # shellcheck disable=SC2329
 recorded() { grep -qxF -- "$1" "$record"; }
 # shellcheck disable=SC2329
+recorded_re() { grep -qxE -- "$1" "$record"; }
+# shellcheck disable=SC2329
 says() { grep -qF -- "$1" "$tmp/out"; }
 # shellcheck disable=SC2329
 ran() { [ -f "$record" ]; }
@@ -92,7 +94,7 @@ check "  … act never ran" not ran
 run "$repo" -- push
 check "a checkout: exit 0" [ "$rc" -eq 0 ]
 check "  … act ran in the checkout" recorded "pwd=$(cd "$repo" && pwd -P)"
-check "  … with offline actions and no socket mount" recorded "args=push --action-offline-mode --container-daemon-socket=-"
+check "  … with offline actions and no socket mount, and no artifact server (no LAN listener)" recorded_re "args=push --action-offline-mode --container-daemon-socket=-"
 check "  … with DOCKER_HOST" recorded "docker_host=unix:///stub.sock"
 check "  … and the checkout is still there" [ -f "$repo/file.txt" ]
 
@@ -125,18 +127,18 @@ check "a worktree, act failing: exit 2 and the clone is gone" [ "$rc" -eq 2 ] &&
 # The token: from gh, or kept when already exported; only ever by name on argv.
 run "$repo" STUB_GH_TOKEN=ghtok -- push
 check "gh's token reaches act through env" recorded "token=ghtok"
-check "  … named as a secret, its value never on argv" recorded "args=push -s GITHUB_TOKEN --action-offline-mode --container-daemon-socket=-"
+check "  … named as a secret, its value never on argv" recorded_re "args=push -s GITHUB_TOKEN --action-offline-mode --container-daemon-socket=-"
 check "  … and never printed" not says ghtok
 run "$repo" GITHUB_TOKEN=preset -- push
 check "an exported GITHUB_TOKEN is kept when gh has none" recorded "token=preset"
 run "$repo" -- push
-check "no token anywhere: no secret flag" recorded "args=push --action-offline-mode --container-daemon-socket=-"
+check "no token anywhere: no secret flag" recorded_re "args=push --action-offline-mode --container-daemon-socket=-"
 
 # --expect-refusal: passes only when act fails AND prints the text.
 refusal="branch-check: only staging merges into master"
 run "$repo" STUB_RC=1 "STUB_OUTPUT=| $refusal (this pull request merges 'feature')" -- --expect-refusal "$refusal" pull_request
 check "expected refusal: act failed with the text → exit 0" [ "$rc" -eq 0 ]
-check "  … act got the arguments after the option" recorded "args=pull_request --action-offline-mode --container-daemon-socket=-"
+check "  … act got the arguments after the option" recorded_re "args=pull_request --action-offline-mode --container-daemon-socket=-"
 run "$repo" STUB_RC=1 "STUB_OUTPUT=Error: image pull failed" -- --expect-refusal "$refusal" pull_request
 check "expected refusal: act failed for another reason → exit 1" [ "$rc" -eq 1 ]
 check "  … says so" says "failed without"

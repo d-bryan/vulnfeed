@@ -1,0 +1,40 @@
+# package: the last link of the chain (ci.yml, release.yml), after test.
+# helm package both charts and keep the .tgz files as the run's `charts`
+# artifact. Nothing is pushed to a chart repository or registry.
+name: package
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # mise itself; the tools' versions come from mise.toml.
+  MISE_VERSION: 2026.11.15
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools from mise.toml
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+      - name: helm package into dist/
+        run: make package
+      # Skipped under act (make ci), whose artifact server isn't reachable
+      # from the Podman VM's containers.
+      - name: keep the packages
+        if: ${{ !env.ACT }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: charts
+          path: dist/*.tgz
+          if-no-files-found: error
+          retention-days: 14

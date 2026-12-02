@@ -1,0 +1,12 @@
+jobs:
+      - run: make render-check
+  unit:
+    steps:
+      - run: make tools unit
+  package:
+    steps:
+      - run: make package
+  repo:
+    steps:
+      - name: Repo checks
+        run: make repo-check

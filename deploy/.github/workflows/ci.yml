@@ -1,7 +1,11 @@
-# CI for vulnfeed-charts: it checks the charts and this repo's scripts only.
-# No cluster, no image builds, nothing published. Every job calls exactly one
-# make target (plus `make tools` as setup), and `make check` runs the same
-# list: CHECK_TARGETS in the Makefile, compared by scripts/parity-check.sh.
+# CI for vulnfeed-charts: the chain build -> test -> package, on pushes and
+# pull requests to staging and master. It checks the charts and this repo's
+# scripts only: no cluster, no image builds, nothing published.
+#
+# The links are reusable workflows (build.yml, test.yml, package.yml), so one
+# run reports every check on the commit or pull request; required checks are
+# named "<link> / <job>", e.g. "build / lint". Each job calls exactly one make
+# target, and `make check` runs the same list (CHECK_TARGETS; parity-check).
 # Actions are pinned by commit SHA with the release in a comment. Run it
 # locally under act with `make ci` / `make ci-pr` before any GitHub runner.
 name: ci
@@ -19,104 +23,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # mise itself; the tools' versions come from mise.toml.
-  MISE_VERSION: 2026.11.15
-
 jobs:
-  branch-flow:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tools from mise.toml
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-      # Branch names come from whoever opens the pull request: they reach the
-      # shell only as environment variables, never inside run (script
-      # injection).
-      - name: only staging merges into master
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: make branch-check
+  build:
+    uses: ./.github/workflows/build.yml
 
-  lint:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tools from mise.toml
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-      - name: helm lint --strict, minimal and dev values
-        run: make lint
-
-  render:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tools from mise.toml
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-      - name: kubeconform, digest pins, no NodePort or LoadBalancer
-        run: make render-check
-
-  unit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tools from mise.toml
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-      # tools adds the pinned helm-unittest plugin (SHA-256 checked).
-      - name: chart unit tests
-        run: make tools unit
+  test:
+    needs: build
+    uses: ./.github/workflows/test.yml
 
   package:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tools from mise.toml
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-      - name: helm package into dist/ (not uploaded)
-        run: make package
-
-  repo:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tools from mise.toml
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-      - name: pins, CI parity, script and hook tests, shell lint
-        run: make repo-check
+    needs: test
+    uses: ./.github/workflows/package.yml
