@@ -4,6 +4,8 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/../parity-check.sh"
 fx="$here/fixtures/parity"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 fail=0
 
 # check_case <description> <expected rc> <expected output or ""> <args...>
@@ -38,6 +40,33 @@ check_case "two make calls in one run: fail" 1 "workflow-two-targets.yml:7:" \
 	"$fx/Makefile" "$fx/workflow-two-targets.yml"
 check_case "targets split across chained workflow files pass" 0 "" \
 	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml"
+check_case "make release is allowed in release.yml, outside CHECK_TARGETS" 0 "" \
+	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$fx/release.yml"
+cp "$fx/release.yml" "$tmp/release-elsewhere.yml"
+check_case "make release anywhere else fails" 1 "make release is only for release.yml" \
+	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$tmp/release-elsewhere.yml"
+
+# The defaults: every workflow in .github/workflows/, orchestrators included.
+layout="$tmp/repo"
+mkdir -p "$layout/.github/workflows"
+cp "$fx/Makefile" "$layout/Makefile"
+cp "$fx/chain-a.yml" "$fx/chain-b.yml" "$fx/ci.yml" "$fx/release.yml" "$layout/.github/workflows/"
+check_case_in() { # check_case_in <dir> <description> <rc> <output>
+	local dir=$1 desc=$2 want=$3 msg=$4 out rc
+	out=$(cd "$dir" && bash "$script" 2>&1)
+	rc=$?
+	if [ "$rc" -eq "$want" ] && { [ -z "$msg" ] || grep -qE -- "$msg" <<<"$out"; }; then
+		echo "ok   $desc"
+	else
+		echo "FAIL $desc: exit $rc, want $want"
+		printf '%s\n' "$out" | sed 's/^/     /'
+		fail=1
+	fi
+}
+check_case_in "$layout" "by default every workflow is read, and a clean set passes" 0 ""
+printf '  deploy:\n    steps:\n      - run: ./deploy.sh\n' >>"$layout/.github/workflows/ci.yml"
+check_case_in "$layout" "a run: in an orchestrator (ci.yml) is caught by default" 1 "ci.yml:[0-9]+:.*deploy"
+
 check_case "a check: rule that doesn't run \$(CHECK_TARGETS) fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
 	"$fx/Makefile-no-check-rule" "$fx/workflow-match.yml"
 

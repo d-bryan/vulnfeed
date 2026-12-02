@@ -39,7 +39,7 @@ run() {
 	shift
 	git -C "$repo" switch -q "$br"
 	rm -f "$record"
-	(cd "$repo" && env -u ACT -u RELEASE_DRY_RUN -u RELEASE_BRANCH PATH="$stubs:$PATH" GH_RECORD="$record" "$@" bash "$script") >"$tmp/out" 2>&1
+	(cd "$repo" && env -u ACT -u RELEASE_DRY_RUN -u RELEASE_BRANCH -u GITHUB_ACTIONS PATH="$stubs:$PATH" GH_RECORD="$record" "$@" bash "$script") >"$tmp/out" 2>&1
 	rc=$?
 }
 check() { # check <description> <condition...>
@@ -81,14 +81,19 @@ check "a missing package: refused, naming it" [ "$rc" -eq 1 ] && check "  … di
 : >"$repo/dist/b-0.1.0.tgz"
 
 run master TAG=v0.1.0
-check "all good: releases (exit 0)" [ "$rc" -eq 0 ]
+check "all good, but not on GitHub Actions: a dry run only (exit 0)" [ "$rc" -eq 0 ]
+check "  … gh never runs (a local make release can't publish)" not released
+check "  … and says why" says "not on GitHub Actions"
+
+run master TAG=v0.1.0 GITHUB_ACTIONS=true
+check "all good on GitHub Actions: releases (exit 0)" [ "$rc" -eq 0 ]
 check "  … gh release create with the tag, notes and both packages" \
 	grep -qxF "release create v0.1.0 --verify-tag --title v0.1.0 --generate-notes dist/a-0.1.0.tgz dist/b-0.1.0.tgz" "$record"
 
-run master TAG=v0.1.0 ACT=true
+run master TAG=v0.1.0 ACT=true GITHUB_ACTIONS=true
 check "under act: a dry run (exit 0)" [ "$rc" -eq 0 ]
 check "  … gh never runs" not released
-check "  … prints what it would run" says "dry run: gh release create v0.1.0"
+check "  … prints what it would run" says "dry run (under act): gh release create v0.1.0"
 
 run feature TAG=v0.1.0 RELEASE_BRANCH=feature RELEASE_DRY_RUN=1
 check "RELEASE_BRANCH checks another branch (local act runs)" [ "$rc" -eq 0 ]

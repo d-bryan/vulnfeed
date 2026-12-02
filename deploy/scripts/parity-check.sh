@@ -8,19 +8,25 @@
 #     (| or >), any other command, or a second make call fails, naming the
 #     line;
 #   - the Makefile's check: rule runs $(CHECK_TARGETS);
-#   - the targets the workflows call, together, equal CHECK_TARGETS.
+#   - `make release` appears only in release.yml, and isn't a check;
+#   - every other target the workflows call, together, equals CHECK_TARGETS.
 #
 #   parity-check.sh [makefile [workflow...]]
-# Defaults: Makefile, and the workflows ci.yml chains: build.yml, test.yml
-# and package.yml (release.yml's `make release` is release-only). Exit 0
-# when all hold, 1 otherwise (for a set mismatch, printing both sets and the
-# difference).
+# Defaults: Makefile, and every workflow in .github/workflows/ (the chain
+# ci.yml runs, ci.yml itself and release.yml). Exit 0 when all hold, 1
+# otherwise (for a set mismatch, printing both sets and the difference).
 set -euo pipefail
 
 makefile=${1:-Makefile}
 shift || true
 if [ $# -eq 0 ]; then
-	set -- .github/workflows/build.yml .github/workflows/test.yml .github/workflows/package.yml
+	shopt -s nullglob
+	set -- .github/workflows/*.yml .github/workflows/*.yaml
+	shopt -u nullglob
+	if [ $# -eq 0 ]; then
+		echo "parity-check: workflow not found: .github/workflows/*.yml" >&2
+		exit 1
+	fi
 fi
 
 if [ ! -f "$makefile" ]; then
@@ -40,7 +46,15 @@ bad=0
 ci=''
 while IFS=$'\t' read -r file n value; do
 	if [[ $value =~ ^make([[:space:]]+tools)?[[:space:]]+([A-Za-z0-9_.-]+)$ ]]; then
-		ci+="${BASH_REMATCH[2]}"$'\n'
+		target=${BASH_REMATCH[2]}
+		if [ "$target" = release ]; then
+			if [ "$(basename "$file")" != release.yml ]; then
+				echo "parity-check: $file:$n: make release is only for release.yml" >&2
+				bad=1
+			fi
+			continue
+		fi
+		ci+="$target"$'\n'
 	else
 		echo "parity-check: $file:$n: a run: must be one line, make [tools] <target>: run: $value" >&2
 		bad=1

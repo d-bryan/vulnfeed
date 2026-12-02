@@ -167,7 +167,7 @@ kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
   There is no published client image yet: the client chart's `image` is
   required.
 - `make down` deletes the cluster, releases included; `helm uninstall` alone
-  leaves the first-load Jobs behind (see Uninstall below).
+  leaves the data claim and the first-load Jobs behind (see Uninstall below).
 
 ## Local cluster
 
@@ -211,13 +211,20 @@ itself, in the background:
   It skips the load in seconds when the database has data, or when an
   earlier Job is still loading. Earlier Jobs are kept until their TTL removes
   them, so a first load that's still running finishes.
-- **Uninstall:** those kept Jobs also outlive `helm uninstall` (until their
-  24-hour TTL). Delete them before installing again under the same release
-  name. Otherwise the new install adopts the old `vulnfeed-ingest` Job and
-  runs no first load, or fails as immutable if the Job changed:
+- **Uninstall:** `helm uninstall` keeps two things.
+  - PostgreSQL's claim, `vulnfeed-postgresql-data`, with the data. A new
+    install under the same release name adopts it and skips initdb, so it
+    must use the same three `auth.*` passwords, or serve and ingest fail to
+    log in. Delete the claim to start empty. Its StorageClass can't change
+    after install (the claim's spec is immutable).
+  - The first-load Jobs, until their 24-hour TTL. Delete them before
+    installing again under the same name; otherwise the new install adopts
+    the old `vulnfeed-ingest` Job and runs no first load, or fails as
+    immutable if the Job changed.
 
   ```sh
   kubectl --context kind-vulnfeed delete job -l app.kubernetes.io/instance=vulnfeed,app.kubernetes.io/component=ingest
+  kubectl --context kind-vulnfeed delete pvc vulnfeed-postgresql-data   # only to drop the data
   ```
 
 - **Placement:** `ingest.nodeSelector`, `ingest.tolerations` and

@@ -74,14 +74,16 @@ ingest:
   # -- Downloads and unpacked feeds go to an emptyDir at /tmp, shared by the
   # entries in turn.
   tmpSizeLimit: 16Gi
-  # -- Where load pods (the first load and every refresh) run. A large load is
-  # best kept off the nodes that serve traffic.
+  # -- Where load pods (the first load and every refresh) run, e.g.
+  # `{workload: batch}`. A large load is best kept off the nodes that serve
+  # traffic.
   nodeSelector: {}
-  # --  workload: batch
+  # -- Tolerations for the load pods, e.g.
+  # `[{key: batch, operator: Exists, effect: NoSchedule}]`.
   tolerations: []
-  # --  - {key: batch, operator: Exists, effect: NoSchedule}
-  # Empty: prefer a node without this release's serve pod (soft, so a
-  # one-node cluster still schedules it). Anything set here replaces that.
+  # -- Affinity for the load pods. Empty: prefer a node without this
+  # release's serve pod (soft, so a one-node cluster still schedules it).
+  # Anything set here replaces that.
   affinity: {}
   # -- A failed load is not retried. Recover with a refresh run, which always
   # loads: `kubectl create job --from=cronjob/<fullname>-ingest-refresh <name>`.
@@ -154,6 +156,7 @@ postgresql:
     limits:
       memory: 2Gi
 
-# -- `helm test <release>`: a pod that fetches the app over its Service.
+# -- `helm test <release>`: a pod that fetches serve's /readyz over its
+# Service, which also pings PostgreSQL.
 tests:
   image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec

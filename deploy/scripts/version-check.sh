@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Chart versions on promotion: a pull request into master must raise the
+# Chart versions. The charts share one version (they are released together),
+# on every branch. And on promotion: a pull request into master must raise the
 # `version:` of every chart whose packaged files changed since master (a
 # change to the chart's unit tests, which aren't packaged, needs no bump; a
 # new chart needs none). Anything else (a pull request into staging, a push,
@@ -8,6 +9,18 @@
 # Env: BASE_REF (the pull request's base, from CI's env). Compares against
 # origin/master, or master when there is no remote (local and act runs).
 set -euo pipefail
+
+# The charts are released together (one vX.Y.Z tag, scripts/release.sh), so
+# they must share one version on every branch, or no tag could release them.
+versions=$(for f in charts/*/Chart.yaml; do
+	printf '%s: %s\n' "$(dirname "$f")" "$(sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' "$f")"
+done)
+if [ "$(printf '%s\n' "$versions" | sed 's/^[^:]*: //' | sort -u | wc -l)" -gt 1 ]; then
+	echo "version-check: the charts are versioned together, but their versions differ:" >&2
+	printf '%s\n' "$versions" | sed 's/^/  /' >&2
+	echo "version-check: set the same version in every charts/*/Chart.yaml" >&2
+	exit 1
+fi
 
 if [ "${BASE_REF:-}" != master ]; then
 	echo "version-check: skipped (not a pull request into master)"

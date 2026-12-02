@@ -30,7 +30,7 @@ tests:
       - matchRegexRaw:
           pattern: kubectl --namespace default logs -f job/vulnfeed-ingest-r3 --all-containers
       - matchRegexRaw:
-          pattern: cronjob/vulnfeed-ingest-refresh
+          pattern: cronjob/vulnfeed-ingest-refresh vulnfeed-refresh-\$\(date \+%s\)
 
   - it: says what helm uninstall leaves behind
     set:

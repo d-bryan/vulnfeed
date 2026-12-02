@@ -35,7 +35,7 @@ CI proves the charts are correct (lint, render, schema-validate, unit-test, pack
 
 - The API reachable on a non-loopback host interface. It has no authentication (vulnfeed ADR-008, NFR-005).
 - Any unpinned action, image, or tool: actions by 40-hex SHA, images by digest, no `latest`, no `*-latest` runners.
-- CI that does something `make check` doesn't, or the reverse.
+- CI that does something `make check` doesn't, or the reverse. (Since 2026-12-02 the only exceptions are release.yml's `release` job and the `package` job's artifact upload; see "Changes after approval".)
 - Chart copies of upstream files that drift silently from upstream (`roles.sql`, `10-roles.sh`).
 - Charts that only work under Tilt. Plain `helm install` with a values file must work too.
 - The Tiltfile or `make` targets touching a kube context other than the local kind cluster, or containers/volumes of other projects.
@@ -244,7 +244,7 @@ Owner's intent:
 
 > Since 2026-12-02 the jobs below live in chained reusable workflows (`build.yml`, `test.yml`, `package.yml`), with a `version` job and a tag-triggered `release.yml`; see "Changes after approval". The job contents below still hold.
 
-- **Triggers:** `push: [staging, master]`, `pull_request: [staging, master]`. No tags, no `workflow_dispatch`.
+- **Triggers:** `push: [staging, master]`, `pull_request: [staging, master]`. No `workflow_dispatch`. (Since 2026-12-02 a pushed `vX.Y.Z` tag runs release.yml.)
 - **Run settings:**
   - Concurrency per ref; cancel in progress only for PRs.
   - Top-level `permissions: contents: read`.

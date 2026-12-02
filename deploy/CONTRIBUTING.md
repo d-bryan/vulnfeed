@@ -22,12 +22,13 @@ feature branch --PR--> staging --PR--> master --tag vX.Y.Z--> GitHub Release
 
 ### Versions and releases
 
-- The charts are versioned together, with SemVer `version:` in each
-  `Chart.yaml`. Bump them on the feature branch that changes a chart, or in a
-  release-prep pull request into `staging`: `build / version` fails a pull
-  request into `master` when a chart's packaged files changed since `master`
-  but its version didn't go up (a change to its unit tests alone needs no
-  bump).
+- The charts are versioned together: every `Chart.yaml` carries the same
+  SemVer `version:` (`X.Y.Z`), and `build / version` fails on any branch when
+  they differ. Bump them all at once, on the feature branch that changes a
+  chart or in a release-prep pull request into `staging`. On a pull request
+  into `master`, `build / version` also fails when a chart's packaged files
+  changed since `master` but the version didn't go up (a change to its unit
+  tests alone needs no bump).
 - To release, tag the promoted `master` commit with the charts' version and
   push the tag:
 

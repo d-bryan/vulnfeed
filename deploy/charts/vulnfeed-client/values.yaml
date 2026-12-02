@@ -4,7 +4,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 # -- The client image. Required: there is no published client image yet. Tilt
-# sets it to its local build; for `helm install`, pass --set `image=<ref>`,
+# sets it to its local build; for `helm install`, pass `--set image=<ref>`,
 # pinned by digest or a `localhost/<name>:<tag>` build loaded into the cluster.
 image: ""
 

@@ -33,7 +33,8 @@ helm test vulnfeed
 - PostgreSQL's data claim (`<release>-postgresql-data`) can grow: raise
   `postgresql.storage` and `helm upgrade`, on a StorageClass with
   `allowVolumeExpansion`. `helm uninstall` keeps it, and the first-load Jobs
-  until their TTL.
+  until their TTL. Installing again over a kept claim skips initdb, so use
+  the same `auth.*` passwords, or delete the claim to start empty.
 
 The repository README covers the local kind + Tilt stack and the data load in
 detail.

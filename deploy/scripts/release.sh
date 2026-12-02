@@ -8,8 +8,9 @@
 #   - dist/ holds <name>-<version>.tgz for every chart (make release runs
 #     make package first).
 # Then: gh release create <tag> --verify-tag --title <tag> --generate-notes
-# with the packages. Under act (ACT set) or with RELEASE_DRY_RUN=1 it prints
-# that command instead of running it.
+# with the packages. It runs gh only on GitHub Actions (GITHUB_ACTIONS=true,
+# ACT unset): anywhere else, under act, or with RELEASE_DRY_RUN=1 it prints
+# that command instead, so a local `make release` can never publish.
 #
 # Env: TAG (required; github.ref_name), GH_TOKEN (for gh), RELEASE_BRANCH
 # (default master).
@@ -53,8 +54,11 @@ fi
 [ "$bad" -eq 0 ] || exit 1
 
 cmd=(gh release create "$tag" --verify-tag --title "$tag" --generate-notes "${packages[@]}")
-if [ -n "${ACT:-}" ] || [ -n "${RELEASE_DRY_RUN:-}" ]; then
-	echo "release: dry run: ${cmd[*]}"
+if [ "${GITHUB_ACTIONS:-}" != true ] || [ -n "${ACT:-}" ] || [ -n "${RELEASE_DRY_RUN:-}" ]; then
+	why="RELEASE_DRY_RUN"
+	if [ -n "${ACT:-}" ]; then why="under act"; fi
+	if [ "${GITHUB_ACTIONS:-}" != true ]; then why="not on GitHub Actions"; fi
+	echo "release: dry run ($why): ${cmd[*]}"
 	exit 0
 fi
 "${cmd[@]}"

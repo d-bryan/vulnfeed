@@ -44,7 +44,7 @@ Kubernetes: `>=1.30.0-0`
 |-----|------|---------|-------------|
 | nameOverride | string | `""` |  |
 | fullnameOverride | string | `""` |  |
-| image | string | `""` | The client image. Required: there is no published client image yet. Tilt sets it to its local build; for `helm install`, pass --set `image=<ref>`, pinned by digest or a `localhost/<name>:<tag>` build loaded into the cluster. |
+| image | string | `""` | The client image. Required: there is no published client image yet. Tilt sets it to its local build; for `helm install`, pass `--set image=<ref>`, pinned by digest or a `localhost/<name>:<tag>` build loaded into the cluster. |
 | imagePullSecrets | list | `[]` |  |
 | replicas | int | `1` |  |
 | server | object | `{"port":8080,"serviceName":"vulnfeed","url":""}` | The vulnfeed API that nginx proxies /v1 to. By default it is the server chart's Service, by its fully qualified name in this namespace. |

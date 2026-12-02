@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests for scripts/version-check.sh in a throwaway repo: a pull request into
-# master must bump the version of every chart whose packaged files changed.
+# Tests for scripts/version-check.sh in a throwaway repo: the charts share
+# one version (they're released together), and a pull request into master
+# must raise it when a chart's packaged files changed.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/../version-check.sh"
@@ -16,7 +17,7 @@ mkdir -p "$repo/charts/a/templates" "$repo/charts/a/tests" "$repo/charts/b"
 printf 'apiVersion: v2\nname: a\nversion: 0.1.0\n' >"$repo/charts/a/Chart.yaml"
 printf 'kind: ConfigMap\n' >"$repo/charts/a/templates/cm.yaml"
 printf 'suite: a\n' >"$repo/charts/a/tests/a_test.yaml"
-printf 'apiVersion: v2\nname: b\nversion: 1.2.3\n' >"$repo/charts/b/Chart.yaml"
+printf 'apiVersion: v2\nname: b\nversion: 0.1.0\n' >"$repo/charts/b/Chart.yaml"
 git -C "$repo" add -A
 git -C "$repo" commit -qm base
 
@@ -48,13 +49,25 @@ check_case() {
 	fail=1
 }
 
+# set_version <version> <chart...>: (inside branch's edits) the charts' version.
+# shellcheck disable=SC2329 # called from the eval in branch
+set_version() {
+	local v=$1 c
+	shift
+	for c in "$@"; do
+		sed -i.bak "s/^version: .*/version: $v/" "charts/$c/Chart.yaml"
+		rm "charts/$c/Chart.yaml.bak"
+	done
+}
+
 branch no-bump 'printf "kind: Secret\n" >charts/a/templates/cm.yaml'
-branch bumped 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; sed -i.bak "s/0.1.0/0.2.0/" charts/a/Chart.yaml; rm charts/a/Chart.yaml.bak'
-branch downgraded 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; sed -i.bak "s/0.1.0/0.0.9/" charts/a/Chart.yaml; rm charts/a/Chart.yaml.bak'
-branch minor-ten 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; sed -i.bak "s/0.1.0/0.10.0/" charts/a/Chart.yaml; rm charts/a/Chart.yaml.bak'
+branch bumped 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; set_version 0.2.0 a b'
+branch downgraded 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; set_version 0.0.9 a b'
+branch minor-ten 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; set_version 0.10.0 a b'
 branch tests-only 'printf "suite: a2\n" >charts/a/tests/a_test.yaml'
 branch new-chart 'mkdir -p charts/c; printf "apiVersion: v2\nname: c\nversion: 0.1.0\n" >charts/c/Chart.yaml'
 branch outside 'printf "x\n" >README.md'
+branch split 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; set_version 0.2.0 a'
 
 check_case "a changed chart without a version bump fails, naming it" 1 "charts/a" no-bump
 check_case "  … and both versions" 1 "0.1.0" no-bump
@@ -64,6 +77,9 @@ check_case "versions compare as numbers (0.10.0 > 0.1.0)" 0 "" minor-ten
 check_case "a change only to the chart's unit tests needs no bump" 0 "" tests-only
 check_case "a new chart needs no bump" 0 "" new-chart
 check_case "changes outside charts/ need no bump" 0 "" outside
+check_case "charts at different versions fail, even into staging (no tag could release them)" 1 "versioned together" split staging
+check_case "  … naming each version" 1 "charts/b: 0.1.0" split staging
+check_case "  … and on a promotion" 1 "versioned together" split
 check_case "a pull request into staging is skipped" 0 "skipped" no-bump staging
 check_case "a push (no base) is skipped" 0 "skipped" no-bump ""
 

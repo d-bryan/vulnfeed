@@ -17,9 +17,10 @@ finish (/v1/sources shows what has loaded). Follow the first load (a full
 
 {{- if .Values.ingest.refresh.enabled }}
 
-A refresh reloads on schedule "{{ .Values.ingest.refresh.schedule }}" ({{ .Values.ingest.refresh.timeZone }}). Run one now:
+A refresh reloads on schedule "{{ .Values.ingest.refresh.schedule }}" ({{ .Values.ingest.refresh.timeZone }}).
+To reload outside the schedule (not while the first load runs):
 
-  kubectl --namespace {{ $ns }} create job --from=cronjob/{{ $fullname }}-ingest-refresh {{ $fullname }}-refresh-manual
+  kubectl --namespace {{ $ns }} create job --from=cronjob/{{ $fullname }}-ingest-refresh {{ $fullname }}-refresh-$(date +%s)
 {{- end }}
 {{- else -}}
 ingest.enabled is false: nothing loads data into this database. Enable it, or
