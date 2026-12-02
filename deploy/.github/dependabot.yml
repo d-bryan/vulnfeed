@@ -1,0 +1,15 @@
+# Keeps the actions' SHA pins (and their version comments) current. Updates
+# arrive as one grouped pull request a week, into staging like any feature
+# branch, so CI checks them before they reach master.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: staging
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

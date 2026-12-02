@@ -635,7 +635,7 @@ See the design's "Changes after approval" (CI split, release, charts). Global Co
 ### Task 10: Chained workflows and release
 
 - Create: `.github/workflows/{build,test,package,release}.yml`; rewrite `ci.yml` as the chain; `scripts/release.sh` (+ test) and `scripts/version-check.sh` (+ test).
-- Modify: `parity-check.sh` (reads every workflow; CHECK_TARGETS = the ci.yml chain's targets; `release` is release-only); Makefile (`version-check` in CHECK_TARGETS, `release`, `ci-release` act target in dry-run); act-run (`--artifact-server-path`).
+- Modify: `parity-check.sh` (reads every workflow; CHECK_TARGETS = the ci.yml chain's targets; `release` is release-only); Makefile (`version-check` in CHECK_TARGETS, `release`, `ci-release` act target in dry-run); act targets name their workflow (`-W`); `package`'s artifact upload is skipped under act (`if: !env.ACT`) and `release` packages for itself (ruling, Task 10).
 - Verify: `make check`; under act `make ci`, `ci-pr`, `ci-pr-master`, `ci-pr-master-bad`, `ci-release` (dry run, no release created).
 
 ### Task 11: Flow practices and docs
