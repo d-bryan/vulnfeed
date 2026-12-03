@@ -79,6 +79,7 @@ test('unquotes identifiers', () => {
   assert.ok(t);
   assert.deepEqual(t.columns[1], { name: 'user', type: 'character varying(255)', nullable: true, default: null });
   assert.equal(t.columns[2].name, 'timestamp');
+  assert.equal(t.columns[2].type, 'timestamp with time zone');
   assert.deepEqual(t.primaryKey, ['id']);
 });
 
@@ -132,6 +133,19 @@ ALTER TABLE ONLY meta.load_meta
   assert.throws(() => parseDump(FIXTURE + unique), /meta\.load_meta.*cannot parse column line/);
 });
 
+test('fails loudly on an unrecognised CREATE TABLE variant', () => {
+  const sql = FIXTURE + '\nCREATE UNLOGGED TABLE oval.x (\n    id bigint\n);\n';
+  assert.throws(() => parseDump(sql), /unrecognised CREATE TABLE: CREATE UNLOGGED TABLE oval\.x/);
+});
+
+test('reads serial defaults from separate ALTER COLUMN statements', () => {
+  const alter = (t, c) => `\nALTER TABLE ONLY ${t} ALTER COLUMN ${c} SET DEFAULT nextval('oval.advisories_id_seq'::regclass);\n`;
+  const db = parseDump(FIXTURE + alter('oval.advisories', 'id'));
+  assert.equal(db.schemas.oval.tables.advisories.columns[0].default, "nextval('oval.advisories_id_seq'::regclass)");
+  assert.throws(() => parseDump(FIXTURE + alter('oval.ghosts', 'id')), /oval\.ghosts/);
+  assert.throws(() => parseDump(FIXTURE + alter('oval.advisories', 'nope')), /unknown column nope/);
+});
+
 test('fails loudly on a table without a primary key', () => {
   const sql = FIXTURE + '\nCREATE TABLE oval.orphans (\n    id bigint\n);\n';
   assert.throws(() => parseDump(sql), /oval\.orphans.*primary key/i);
@@ -155,6 +169,7 @@ test('the real dump', () => {
     assert.deepEqual(s.usage, ['vulnfeed_serve']);
   }
   assert.equal(db.postgres, '18.7');
+  assert.match(db.schemas.oval.tables.advisories.columns.find((c) => c.name === 'id').default, /^nextval\('oval\.advisories_id_seq'::regclass\)$/);
   assert.ok(db.schemas.oval.relations.some((r) => r.from === 'references' && r.column === 'definition_id' && r.to === 'definitions'));
   assert.ok(db.schemas.oval.relations.some((r) => r.from === 'advisories' && r.column === 'definition_id' && r.to === 'definitions'));
 });

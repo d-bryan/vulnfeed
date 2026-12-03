@@ -14,7 +14,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cpe.categorized_cpes_id_seq'::regclass)"
             },
             {
               "name": "fetch_type",
@@ -123,7 +123,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cpe.fetch_meta_id_seq'::regclass)"
             },
             {
               "name": "created_at",
@@ -181,7 +181,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.cisco_bug_ids_id_seq'::regclass)"
             },
             {
               "name": "cisco_id",
@@ -206,7 +206,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.cisco_cwe_ids_id_seq'::regclass)"
             },
             {
               "name": "cisco_id",
@@ -231,7 +231,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.cisco_products_id_seq'::regclass)"
             },
             {
               "name": "cisco_id",
@@ -358,7 +358,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.cisco_references_id_seq'::regclass)"
             },
             {
               "name": "cisco_id",
@@ -401,7 +401,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.ciscos_id_seq'::regclass)"
             },
             {
               "name": "advisory_id",
@@ -456,7 +456,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.euvd_aliases_id_seq'::regclass)"
             },
             {
               "name": "euvd_id",
@@ -481,7 +481,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.euvd_references_id_seq'::regclass)"
             },
             {
               "name": "euvd_id",
@@ -524,7 +524,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.euvds_id_seq'::regclass)"
             },
             {
               "name": "euvd_id",
@@ -603,7 +603,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.fetch_meta_id_seq'::regclass)"
             },
             {
               "name": "created_at",
@@ -652,7 +652,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.fortinet_cpes_id_seq'::regclass)"
             },
             {
               "name": "fortinet_id",
@@ -779,7 +779,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.fortinet_cvss3_id_seq'::regclass)"
             },
             {
               "name": "fortinet_id",
@@ -876,7 +876,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.fortinet_cwes_id_seq'::regclass)"
             },
             {
               "name": "fortinet_id",
@@ -901,7 +901,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.fortinet_references_id_seq'::regclass)"
             },
             {
               "name": "fortinet_id",
@@ -944,7 +944,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.fortinets_id_seq'::regclass)"
             },
             {
               "name": "advisory_id",
@@ -1005,7 +1005,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.jvn_certs_id_seq'::regclass)"
             },
             {
               "name": "jvn_id",
@@ -1036,7 +1036,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.jvn_cpes_id_seq'::regclass)"
             },
             {
               "name": "jvn_id",
@@ -1163,7 +1163,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.jvn_cvss2_id_seq'::regclass)"
             },
             {
               "name": "jvn_id",
@@ -1236,7 +1236,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.jvn_cvss3_id_seq'::regclass)"
             },
             {
               "name": "jvn_id",
@@ -1333,7 +1333,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.jvn_references_id_seq'::regclass)"
             },
             {
               "name": "jvn_id",
@@ -1376,7 +1376,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.jvns_id_seq'::regclass)"
             },
             {
               "name": "cve_id",
@@ -1431,7 +1431,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_configuration_supporting_media_id_seq'::regclass)"
             },
             {
               "name": "mitre_configuration_id",
@@ -1468,7 +1468,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_configurations_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -1499,7 +1499,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_containers_id_seq'::regclass)"
             },
             {
               "name": "mitre_id",
@@ -1548,7 +1548,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_credits_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -1591,7 +1591,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_cve_metadata_id_seq'::regclass)"
             },
             {
               "name": "mitre_id",
@@ -1670,7 +1670,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_description_supporting_media_id_seq'::regclass)"
             },
             {
               "name": "mitre_description_id",
@@ -1707,7 +1707,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_descriptions_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -1738,7 +1738,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_exploit_supporting_media_id_seq'::regclass)"
             },
             {
               "name": "mitre_exploit_id",
@@ -1775,7 +1775,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_exploits_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -1806,7 +1806,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_impact_description_supporting_media_id_seq'::regclass)"
             },
             {
               "name": "mitre_impact_description_id",
@@ -1843,7 +1843,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_impact_descriptions_id_seq'::regclass)"
             },
             {
               "name": "mitre_impact_id",
@@ -1874,7 +1874,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_impacts_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -1899,7 +1899,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_cvss2_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -1972,7 +1972,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_cvss30_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -2069,7 +2069,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_cvss31_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -2166,7 +2166,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_cvss40_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -2227,7 +2227,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_kevs_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -2258,7 +2258,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_others_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -2289,7 +2289,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_scenarios_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -2320,7 +2320,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metric_ssvcs_id_seq'::regclass)"
             },
             {
               "name": "mitre_metric_id",
@@ -2375,7 +2375,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_metrics_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2400,7 +2400,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_problem_type_description_references_id_seq'::regclass)"
             },
             {
               "name": "mitre_problem_type_description_id",
@@ -2443,7 +2443,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_problem_type_descriptions_id_seq'::regclass)"
             },
             {
               "name": "mitre_problem_type_id",
@@ -2486,7 +2486,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_problem_types_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2505,7 +2505,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_product_cpes_id_seq'::regclass)"
             },
             {
               "name": "mitre_product_id",
@@ -2530,7 +2530,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_product_modules_id_seq'::regclass)"
             },
             {
               "name": "mitre_product_id",
@@ -2555,7 +2555,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_product_platforms_id_seq'::regclass)"
             },
             {
               "name": "mitre_product_id",
@@ -2580,7 +2580,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_product_program_files_id_seq'::regclass)"
             },
             {
               "name": "mitre_product_id",
@@ -2605,7 +2605,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_product_program_routines_id_seq'::regclass)"
             },
             {
               "name": "mitre_product_id",
@@ -2630,7 +2630,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_product_version_changes_id_seq'::regclass)"
             },
             {
               "name": "mitre_product_version_id",
@@ -2661,7 +2661,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_product_versions_id_seq'::regclass)"
             },
             {
               "name": "mitre_product_id",
@@ -2710,7 +2710,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_products_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2765,7 +2765,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_provider_metadata_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2802,7 +2802,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_references_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2845,7 +2845,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_solution_supporting_media_id_seq'::regclass)"
             },
             {
               "name": "mitre_solution_id",
@@ -2882,7 +2882,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_solutions_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2913,7 +2913,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_tags_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2938,7 +2938,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_taxonomy_mappings_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -2969,7 +2969,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_taxonomy_relations_id_seq'::regclass)"
             },
             {
               "name": "mitre_taxonomy_mapping_id",
@@ -3006,7 +3006,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_timelines_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -3043,7 +3043,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_workaround_supporting_media_id_seq'::regclass)"
             },
             {
               "name": "mitre_workaround_id",
@@ -3080,7 +3080,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitre_workarounds_id_seq'::regclass)"
             },
             {
               "name": "mitre_container_id",
@@ -3111,7 +3111,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.mitres_id_seq'::regclass)"
             },
             {
               "name": "data_type",
@@ -3136,7 +3136,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_certs_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3167,7 +3167,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_cpes_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3294,7 +3294,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_cvss2_extras_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3415,7 +3415,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_cvss3_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3524,7 +3524,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_cvss40_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3597,7 +3597,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_cwes_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3634,7 +3634,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_descriptions_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3665,7 +3665,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_env_cpes_id_seq'::regclass)"
             },
             {
               "name": "nvd_cpe_id",
@@ -3792,7 +3792,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvd_references_id_seq'::regclass)"
             },
             {
               "name": "nvd_id",
@@ -3835,7 +3835,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.nvds_id_seq'::regclass)"
             },
             {
               "name": "cve_id",
@@ -3866,7 +3866,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_configurations_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -3891,7 +3891,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_cvss3_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -3988,7 +3988,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_cvss40_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4049,7 +4049,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_descriptions_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4074,7 +4074,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_exploits_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4099,7 +4099,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_impacts_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4124,7 +4124,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_problem_types_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4149,7 +4149,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_products_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4276,7 +4276,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_references_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4319,7 +4319,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_solutions_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4344,7 +4344,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloalto_workarounds_id_seq'::regclass)"
             },
             {
               "name": "paloalto_id",
@@ -4369,7 +4369,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.paloaltos_id_seq'::regclass)"
             },
             {
               "name": "advisory_id",
@@ -4406,7 +4406,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_certs_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4437,7 +4437,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_cpes_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4564,7 +4564,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_cvss2_extras_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4685,7 +4685,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_cvss3_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4794,7 +4794,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_cvss40_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4867,7 +4867,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_cwes_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4904,7 +4904,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_descriptions_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4935,7 +4935,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulncheck_references_id_seq'::regclass)"
             },
             {
               "name": "vulncheck_id",
@@ -4978,7 +4978,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('cve.vulnchecks_id_seq'::regclass)"
             },
             {
               "name": "cve_id",
@@ -5692,7 +5692,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.advisories_id_seq'::regclass)"
             },
             {
               "name": "definition_id",
@@ -5735,7 +5735,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.bugzillas_id_seq'::regclass)"
             },
             {
               "name": "advisory_id",
@@ -5772,7 +5772,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.components_id_seq'::regclass)"
             },
             {
               "name": "resolution_id",
@@ -5797,7 +5797,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.cpes_id_seq'::regclass)"
             },
             {
               "name": "advisory_id",
@@ -5822,7 +5822,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.cves_id_seq'::regclass)"
             },
             {
               "name": "advisory_id",
@@ -5883,7 +5883,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.debians_id_seq'::regclass)"
             },
             {
               "name": "definition_id",
@@ -5920,7 +5920,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.definitions_id_seq'::regclass)"
             },
             {
               "name": "root_id",
@@ -5957,7 +5957,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.fetch_meta_id_seq'::regclass)"
             },
             {
               "name": "created_at",
@@ -6006,7 +6006,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.packages_id_seq'::regclass)"
             },
             {
               "name": "definition_id",
@@ -6055,7 +6055,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.references_id_seq'::regclass)"
             },
             {
               "name": "definition_id",
@@ -6092,7 +6092,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.resolutions_id_seq'::regclass)"
             },
             {
               "name": "advisory_id",
@@ -6117,7 +6117,7 @@
               "name": "id",
               "type": "bigint",
               "nullable": false,
-              "default": null
+              "default": "nextval('oval.roots_id_seq'::regclass)"
             },
             {
               "name": "family",

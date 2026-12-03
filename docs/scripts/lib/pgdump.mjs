@@ -8,6 +8,7 @@ const IDENT = String.raw`("(?:[^"]|"")+"|[a-z_][a-z0-9_$]*)`;
 const TABLE_START = new RegExp(String.raw`^CREATE TABLE ${IDENT}\.${IDENT} \($`);
 const PK_ALTER = new RegExp(String.raw`^ALTER TABLE ONLY ${IDENT}\.${IDENT}$`);
 const PK_ADD = /^\s+ADD CONSTRAINT \S+ PRIMARY KEY \((.+)\);$/;
+const SET_DEFAULT = new RegExp(String.raw`^ALTER TABLE ONLY ${IDENT}\.${IDENT} ALTER COLUMN ${IDENT} SET DEFAULT (.+);$`);
 const ANY_ADD = /^\s+ADD CONSTRAINT /;
 const COLUMN = new RegExp(String.raw`^\s+${IDENT} (.+?),?$`);
 const CHECK_CONSTRAINT = /^\s+CONSTRAINT \S+ CHECK \(/; // a row rule, not a column; msrc.load_meta has one
@@ -85,13 +86,22 @@ export function parseDump(sql) {
       if (!columns.length) throw new Error(`${where}: no columns`);
       if (schema(s).tables[t]) throw new Error(`${where}: defined twice`);
       schema(s).tables[t] = { columns, primaryKey: [] };
+    } else if (/^CREATE\b.*\bTABLE\b/.test(line)) {
+      throw new Error(`unrecognised CREATE TABLE: ${line}`);
+    } else if ((m = SET_DEFAULT.exec(line))) {
+      const where = `${unquote(m[1])}.${unquote(m[2])}`;
+      const table = schemas[unquote(m[1])]?.tables[unquote(m[2])];
+      if (!table) throw new Error(`${where}: default for a table the dump has not defined`);
+      const col = table.columns.find((c) => c.name === unquote(m[3]));
+      if (!col) throw new Error(`${where}: default for unknown column ${unquote(m[3])}`);
+      col.default = m[4];
     } else if ((m = PK_ALTER.exec(line))) {
       const where = `${unquote(m[1])}.${unquote(m[2])}`;
       const next = lines[i + 1] ?? '';
       const pk = PK_ADD.exec(next);
       if (!pk) {
         if (ANY_ADD.test(next)) throw new Error(`${where}: unsupported constraint: ${next.trim()}`);
-        continue; // ALTER TABLE ONLY ... SET DEFAULT and friends carry no structure we model
+        continue; // other ALTER TABLE ONLY statements (none in the real dump) carry no structure we model
       }
       const table = schemas[unquote(m[1])]?.tables[unquote(m[2])];
       if (!table) throw new Error(`${where}: primary key for a table the dump has not defined`);
