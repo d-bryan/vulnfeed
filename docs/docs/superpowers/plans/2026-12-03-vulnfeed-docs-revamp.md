@@ -658,7 +658,7 @@
       - Java: `new ApiClient().setScheme/Host/Port/BasePath("")`, in a `public class <PascalOp>` with `main`;
       - Python: `vf.Configuration(host=…)`, then `vf.XApi(vf.ApiClient(config)).op(...)`.
     - Angular snippets are a standalone `@Component` class named `<PascalOp>Component`. It uses `inject(XService)` and exposes the call's observable, with a one-line template.
-  - **Setup files:** `examples/setup/<lang>/client.<ext>` (Java `Client.java`; Angular `app.config.ts` exporting an `ApplicationConfig` with `provideHttpClient(withFetch())` and `{ provide: BASE_PATH, useValue: … }`). Each builds the client and calls `ready`. The SDK Overview (Task 13) renders these.
+  - **Setup files:** `examples/setup/<lang>/client.<ext>` (Java `Client.java`; Angular `app.config.ts` exporting an `ApplicationConfig` with `provideHttpClient(withFetch())` and `{ provide: BASE_PATH, useValue: … }`). Each builds the client and calls `listSources` (the SDKs exclude `health` and `ready`). The SDK Overview (Task 13) renders these.
   - **`<SdkExample op="health" />`:** `import.meta.glob('/examples/sdk/*/*.{ts,go,java,py}', { query: '?raw', import: 'default', eager: true })`, then `<Tabs syncKey="sdk-lang">` with one `<TabItem label={lang.label}>` per `LANGS` entry, each holding `<Code code lang title={file name} />`. It throws at build time if a file is missing. `<SdkSetup />` is the same over `examples/setup/*/*`; put it in the same file or a sibling component.
   - **SDK operations page shape** (`sdk/operations/<tag>.mdx`, `sidebar.order` as in Task 8, title for example "Meta operations"): a short intro, then per operation:
     ```mdx
@@ -728,11 +728,11 @@
 **Interfaces:**
 - Consumes: the Task 10 shapes, and `Operation`'s `link="sdk"`.
 
-- [ ] **Step 1: Write the failing test.** Add `'every operation is on its SDK page with all five languages'` to `examples.test.mjs`. For every operation in `api.json`, `src/content/docs/sdk/operations/<tag>.mdx` exists and passes the Task 10 checks, and there are exactly 80 files under `examples/sdk/*/`. Also add `'routes link to the SDK'`: each routes page has `<Operation id="<id>" link="sdk" />` for each of its operations.
+- [ ] **Step 1: Write the failing test.** Add `'every operation is on its SDK page with all five languages'` to `examples.test.mjs`. For every SDK operation (every operation in `api.json` minus `sdk.json`'s excluded operations, `health` and `ready` today), `src/content/docs/sdk/operations/<tag>.mdx` exists and passes the Task 10 checks, and there are exactly 70 files under `examples/sdk/*/` (14 × 5). Also add `'routes link to the SDK'`: each routes page has `<Operation id="<id>" link="sdk" />` for each of its SDK operations, and no `link="sdk"` on an excluded one.
 
 - [ ] **Step 2: Run it to make sure it fails.** Run `node --test 'scripts/test/examples.test.mjs'`. Expected: FAIL (msrc and oval missing).
 
-- [ ] **Step 3: Write the content.** Write the 25 snippets and two pages, and add `link="sdk"` to the 16 `<Operation>` tags on the routes pages. For `getKbSupersedence`, keep it trivial and link the SDK's `kb-superseded` example on GitHub, pinned, for the full program.
+- [ ] **Step 3: Write the content.** Write the 25 snippets and two pages, and add `link="sdk"` to the 14 SDK operations' `<Operation>` tags on the routes pages (not `health` or `ready`, which the SDKs exclude). For `getKbSupersedence`, keep it trivial and link the SDK's `kb-superseded` example on GitHub, pinned, for the full program.
 
 - [ ] **Step 4: Verify.**
   - `make examples-check`: every group `ok`.
