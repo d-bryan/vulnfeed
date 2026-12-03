@@ -2,6 +2,8 @@
 # Action SHAs checked 2026-12-03.
 # Not published yet: publishing waits until the vulnfeed repos are public.
 # When it goes live, set the repo's Pages source to the gh-pages branch.
+# Two jobs: build runs third-party code (pnpm, node) with a read-only token and no
+# persisted credentials; only deploy holds contents: write, and it runs no repo code.
 name: pages
 
 on:
@@ -10,23 +12,41 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # The site tests read dist/, so they run after the build. Globs, not directories:
       # on Node 24 `node --test <directory>` fails.
       - run: node --test 'scripts/test/**/*.test.mjs' 'scripts/site-test/**/*.test.mjs'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: dist
       - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

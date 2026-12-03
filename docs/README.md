@@ -10,7 +10,9 @@ The authored pages live in `src/content/docs/`. The reference pages under `src/c
 mise install && pnpm install
 ```
 
-`mise` pins node, pnpm and actionlint (see `mise.toml`).
+`mise` pins node, pnpm and actionlint (see `mise.toml`). The tools come from mise, so either activate mise in your shell or prefix commands with `mise exec --`, for example `mise exec -- make dev`.
+
+`make sync` needs the four source repos checked out as siblings of this repo (`../vulnfeed`, `../vulnfeed-sdk`, `../vulnfeed-client`, `../vulnfeed-charts`), or `VF_ROOT` set to their parent directory.
 
 ## Commands
 
