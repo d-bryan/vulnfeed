@@ -1,0 +1,33 @@
+# Builds the docs site and publishes it to the gh-pages branch.
+# Action SHAs checked 2026-12-03.
+# Not published yet: publishing waits until the vulnfeed repos are public.
+# When it goes live, set the repo's Pages source to the gh-pages branch.
+name: pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The site tests read dist/, so they run after the build. Globs, not directories:
+      # on Node 24 `node --test <directory>` fails.
+      - run: node --test 'scripts/test/**/*.test.mjs' 'scripts/site-test/**/*.test.mjs'
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
