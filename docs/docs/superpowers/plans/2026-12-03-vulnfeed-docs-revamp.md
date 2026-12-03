@@ -26,9 +26,8 @@
   - every number comes from a linked source.
 - GitHub links are pinned: `https://github.com/d-bryan/<repo>/blob/<40-hex sha>/<path>` (or `/tree/` for directories), using the SHA in `src/data/provenance.json`.
 - Internal links are site-absolute: `/vulnfeed-docs/<slug>/`. Build them in components with `siteHref(base, slug, anchor)` from `scripts/lib/routes.mjs`, passing `import.meta.env.BASE_URL`.
-- Pin exact dependency versions (no `^`/`~`) and commit every lockfile. Use conventional commits (`feat:`, `feat(sync):`, `fix:`, `docs:`, `test:`, `chore:`). End every commit message with:
+- Pin exact dependency versions (no `^`/`~`) and commit every lockfile. Use conventional commits (`feat:`, `feat(sync):`, `fix:`, `docs:`, `test:`, `chore:`). End every commit message with the attribution lines your own harness gives you (the `Co-Authored-By` line names the model that wrote the commit), keeping:
   ```
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   Claude-Session: https://claude.ai/code/session_01LhKTzvFqEv9eBEBoX73dtz
   ```
 - Never `git push`, add a remote, or merge. Work on branch `worktree-docs-site-design` in this worktree.
