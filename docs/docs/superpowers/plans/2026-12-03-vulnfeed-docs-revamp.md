@@ -784,6 +784,27 @@
 
 ---
 
+### Task 13b: Snippets fit the rendered code column (added during execution)
+
+At 1440x900 the `<Code>` block shows 66 monospace columns (Expressive Code renders a tab as 2). In Task 13, 32 of the 70 operation snippets and the Go setup file scrolled sideways. The pattern files were already reflowed to fit.
+
+**Files:**
+- Modify: `examples/sdk/**`, `examples/setup/**`, `scripts/test/examples.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - every line in `examples/sdk/**` and `examples/setup/**` is at most 66 columns, with a tab counted as 2;
+  - the line caps rise as the reflow needs; pick the smallest caps that fit, per language, and state them in the test's comment;
+  - the patterns get the same 66-column rule in the test.
+
+- [ ] **Step 1: Update the test first.** Change the column rule to 66 (tab = 2), cover `examples/patterns/**` too, and set the new line caps. Run `node --test 'scripts/test/examples.test.mjs'` and expect it to FAIL, listing the overflowing files.
+- [ ] **Step 2: Reflow every overflowing file.** Use idiomatic breaks: argument lists, builder chains, and comments on their own line. Keep the same argument values and printed fields, and keep the cross-language consistency.
+- [ ] **Step 3: Verify.**
+  - `make examples-check`: all six groups `ok`.
+  - `make test`, `make build` and `make test-site` pass.
+  - At 1440x900, no code block on any `sdk/**` page scrolls sideways. Check with a Playwright script that compares `scrollWidth` to `clientWidth` on every `pre`, and report the count.
+- [ ] **Step 4: Commit.** `fix: SDK snippets fit the page's code column`
+
 ## Phase 6: review
 
 ### Task 14: Home page, docs, floors and final checks
