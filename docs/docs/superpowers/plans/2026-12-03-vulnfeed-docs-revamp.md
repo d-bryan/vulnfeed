@@ -333,7 +333,7 @@
     - table counts are `{ cpe: 2, cve: 94, meta: 1, msrc: 4, oval: 12 }`;
     - `oval.tables.references` exists;
     - `meta.tables.source_status.primaryKey` deep-equals `['source', 'feed', 'release']`;
-    - the total relation count is `94`;
+    - the total relation count is `95` (cve 85, oval 10; the quoted `oval."references"` table carries one);
     - every schema's owner is `vulnfeed_ingest` and its usage is `['vulnfeed_serve']`;
     - `postgres === '18.7'`.
   - `'db.json is fresh'`: `JSON.parse(src/data/db.json)` deep-equals `parseDump(dump)`.
