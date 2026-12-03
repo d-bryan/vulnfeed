@@ -1,6 +1,6 @@
 # ADR-0016: Generate from the server's published OpenAPI 3.0.3 document
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Supersedes: ADR-0003
 - Amends: ADR-0002, ADR-0005

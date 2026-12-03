@@ -1,6 +1,6 @@
 # ADR-0014: Local pin mode for development
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-22
 - Revised: 2026-11-30 (retargeted to `d-bryan/vulnfeed`, ADR-0015)
 - Amends: ADR-0015 (a pin may also come from a tag in a local server checkout, for local development only)

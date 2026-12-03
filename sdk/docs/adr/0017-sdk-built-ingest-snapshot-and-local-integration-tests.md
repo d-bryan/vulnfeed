@@ -1,6 +1,6 @@
 # ADR-0017: Integration data from an SDK-built ingest snapshot, integration tests run locally
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Amends: ADR-0008
 

@@ -1,6 +1,6 @@
 # ADR-0018: Prism from npm, pinned by a lockfile
 
-- Status: Proposed
+- Status: Accepted, amended by ADR-0020
 - Date: 2026-11-30
 - Amends: ADR-0008
 
