@@ -1,17 +1,146 @@
 ---
 title: vulnfeed
-description: How the vulnfeed server, SDKs, client and charts fit together.
+description: A Go server, five generated SDKs, a React client and Helm charts that pass one API contract down the line.
 template: splash
 ---
 
 import Hero from '../../components/obsidian/Hero.astro';
+import Section from '../../components/obsidian/Section.astro';
+import ArticleRow from '../../components/obsidian/ArticleRow.astro';
+import ProjectCard from '../../components/obsidian/ProjectCard.astro';
+
+<div class="ob-home">
 
 <Hero
-  badges={[{ label: 'Synced from origin/master', status: 'healthy' }, { label: 'Four repos' }]}
-  headline="vulnfeed"
-  subtitle="How the vulnfeed server, SDKs, client and charts fit together."
+  badges={[
+    { label: 'Server v0.1.0 released', status: 'healthy' },
+    { label: 'Five SDKs at 0.1.0' },
+    { label: 'Four repos' },
+  ]}
+  headline="One contract, four repos"
+  subtitle="vulnfeed loads public CVE, CPE, OVAL and MSRC data into PostgreSQL and serves it over one REST API. I split it into four repos that hand that API's contract down the line: a Go server, five SDKs generated from its OpenAPI file, a React client, and Helm charts that run the stack on kind."
   actions={[
-    { label: 'Read the architecture', href: '/vulnfeed-docs/reference/server/architecture/', variant: 'primary' },
-    { label: 'Browse the SDK specs', href: '/vulnfeed-docs/reference/sdk/specs/', variant: 'ghost' },
+    { label: 'How it fits together', href: '/vulnfeed-docs/system/overview/', variant: 'primary' },
+    { label: 'Run it', href: '/vulnfeed-docs/getting-started/server/', variant: 'ghost' },
   ]}
 />
+
+<Section id="system" eyebrow="System" title="How it fits together">
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400, "rankSpacing": 40, "nodeSpacing": 40}}}%%
+flowchart TB
+  feeds["Public feeds<br/>CVE, CPE, OVAL, MSRC"] --> ingest["vulnfeed ingest"]
+  ingest --> pg[("PostgreSQL 18")] --> serve["vulnfeed serve"]
+  spec["vulnfeed spec"] --> oas["OpenAPI 3.0.3"]
+  oas -->|make pin| sdk["vulnfeed-sdk<br/>5 generated SDKs"]
+  sdk -->|pnpm sdk:pack| client["vulnfeed-client<br/>React"]
+  client -->|"REST /v1"| serve
+  charts["vulnfeed-charts<br/>Helm, kind, Tilt"] -.->|deploys| serve
+  charts -.->|deploys| client
+```
+
+<div class="ob-prose ob-home-paths">
+  <p>Data takes one path: public feeds → <code>ingest</code> → PostgreSQL 18 → <code>serve</code> → JSON over <code>/v1</code>. The contract takes another: <code>spec</code> writes the OpenAPI file, the SDK repo pins it and generates five clients, and the React app calls the server through the TypeScript one.</p>
+  <p>vulnfeed-charts runs the server and the client together on a kind cluster, and its <code>make e2e</code> drives the server's checks, the SDK's Go example and the client against that one stack.</p>
+</div>
+
+</Section>
+
+<Section id="decisions" eyebrow="Decisions" title="Key decisions">
+  <div class="ob-cq">
+    <ul class="ob-articles not-content">
+      <ArticleRow
+        href="/vulnfeed-docs/reference/server/adr/adr-001-embed-upstream-libraries/"
+        title="One Go binary embeds the upstream libraries"
+        summary="The writer and the reader stay on one pinned upstream version, and the whole server still runs with one command."
+        meta={['vulnfeed', 'ADR-001']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/server/adr/adr-004-server-emits-openapi-3-0/"
+        title="The server writes OpenAPI 3.0.3, and the SDKs generate from it"
+        summary="openapi-generator's 3.1 support is beta and its TypeScript output did not compile, so the conversion moved into the server and the SDK repo dropped its converter."
+        meta={['vulnfeed', 'ADR-004', 'SDK ADR-0016']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/sdk/adr/0015-server-is-vulnfeed-taken-as-published/"
+        title="The SDKs take the server's API as published"
+        summary="Nothing in the SDK repo waits on server work, and its lock file records the server tag, its commit and the SHA-256 of both spec files."
+        meta={['vulnfeed-sdk', 'ADR-0015']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/sdk/adr/0005-commit-generated-output-with-drift-checks/"
+        title="Generated code is committed, and CI fails on drift"
+        summary="CI regenerates all five SDKs from a clean checkout, so a reviewer sees exactly what a spec change or a generator upgrade does to each one."
+        meta={['vulnfeed-sdk', 'ADR-0005']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/server/adr/adr-002-postgres-schema-per-source/"
+        title="PostgreSQL, one schema per source"
+        summary="All three upstream dictionaries create a table called fetch_meta, and SQLite, the other option, blocks reads while a refresh writes."
+        meta={['vulnfeed', 'ADR-002']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/server/adr/adr-005-cursor-pagination/"
+        title="Cursor pagination over cached sorted sets"
+        summary="Offset pages shift during a re-ingest. A cursor on the last sort key still resumes after a reload removes that key."
+        meta={['vulnfeed', 'ADR-005']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/server/adr/adr-008-no-auth-mvp-loopback-default/"
+        title="No auth, so loopback by default"
+        summary="The API has no authentication, so serve listens on 127.0.0.1:8080 and answers 421 to any Host outside its allow list, a guard against DNS rebinding."
+        meta={['vulnfeed', 'ADR-008']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/client/2026-12-01-vulnfeed-client-design/"
+        title="The client vendors the SDK as a tarball"
+        summary="The SDK is on no registry and Podman's classic builder cannot take a second build context, so a packed tarball in vendor/ keeps the image build inside the repo."
+        meta={['vulnfeed-client', 'design spec']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/charts/2026-12-01-vulnfeed-charts-design/"
+        title="kind and Tilt locally, CI that never needs a cluster"
+        summary="CI lints, renders and unit-tests the charts without a cluster. make e2e proves the whole stack in kind, and even CI runs locally under act on Podman first."
+        meta={['vulnfeed-charts', 'design spec']}
+      />
+      <ArticleRow
+        href="/vulnfeed-docs/reference/sdk/adr/0019-staging-branch-before-master/"
+        title="Staging before master, in all four repos"
+        summary="master only receives work that was already integrated and checked together, and release tags are cut there and nowhere else."
+        meta={['vulnfeed-sdk', 'ADR-0019']}
+      />
+    </ul>
+  </div>
+</Section>
+
+<Section id="repos" eyebrow="Repositories" title="Four repos" glow="green">
+  <div class="ob-grid">
+    <ProjectCard
+      href="/vulnfeed-docs/system/server/"
+      title="vulnfeed"
+      summary="One Go binary that loads public vulnerability data into PostgreSQL, serves it over REST and writes its own OpenAPI contract."
+      stack={['Go', 'PostgreSQL 18', 'Huma', 'OpenAPI 3.1']}
+    />
+    <ProjectCard
+      href="/vulnfeed-docs/system/sdk/"
+      title="vulnfeed-sdk"
+      summary="Five SDKs and an API reference, generated from one pinned server release and committed so CI can catch drift."
+      stack={['TypeScript', 'Go', 'Java', 'Python', 'openapi-generator']}
+    />
+    <ProjectCard
+      href="/vulnfeed-docs/system/client/"
+      title="vulnfeed-client"
+      summary="A React demo that calls all 14 SDK operations and shows every call it makes."
+      stack={['React 19', 'TypeScript', 'Vite', 'TanStack Query', 'Material UI']}
+    />
+    <ProjectCard
+      href="/vulnfeed-docs/system/charts/"
+      title="vulnfeed-charts"
+      summary="Two Helm charts and a kind cluster on Podman, driven by Tilt, that run the whole stack on loopback."
+      stack={['Helm', 'kind', 'Tilt', 'Podman']}
+    />
+  </div>
+</Section>
+
+</div>
