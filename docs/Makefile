@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help dev build preview test test-site sync sync-check lint
+.PHONY: help dev build preview test test-site sync sync-check erd erd-check lint
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -25,6 +25,12 @@ sync: ## Sync the documentation from the other projects
 
 sync-check: ## Pre-check for sync
 	node scripts/sync-docs.mjs --check
+
+erd: ## Regenerate src/data/db.json from the schema dump
+	node scripts/erd.mjs
+
+erd-check: ## Fail if src/data/db.json is stale
+	node scripts/erd.mjs --check
 
 lint: ## Run actionlint
 	actionlint
