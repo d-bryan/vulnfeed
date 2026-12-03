@@ -1,6 +1,7 @@
 // Where the runnable examples live: one curl file per operation, and one SDK snippet per language
 // and operation. Paths are relative to the repo root.
 import { api } from './api.mjs';
+import sdk from '../data/sdk.json' with { type: 'json' };
 
 /** The SDK languages in tab order. `lang` is the Expressive Code language of the snippet. */
 export const LANGS = [
@@ -22,14 +23,11 @@ export function snippetPath(langId, op) {
 /** `examples/curl/<operationId>.sh`. */
 export const curlPath = (op) => `examples/curl/${op}.sh`;
 
-/** Operations the five SDKs leave out: the liveness and readiness probes (`excludeOperations` in the SDK's config/sdk-common.yaml). */
-export const SDK_EXCLUDED = ['health', 'ready'];
-
-/** The operations of a tag that an SDK can call, in `api.tags` order. */
+/** The operations of a tag that an SDK can call: the tag's operations minus the ones the SDK config excludes (sdk.json). */
 export function sdkOperations(tag) {
   const entry = api.tags.find((t) => t.name === tag);
   if (!entry) throw new Error(`unknown tag ${tag}`);
-  return entry.operations.filter((id) => !SDK_EXCLUDED.includes(id));
+  return entry.operations.filter((id) => !sdk.excludedOperations.includes(id));
 }
 
 /** `examples/setup/<lang>/<file>`: the client setup the SDK overview shows. */

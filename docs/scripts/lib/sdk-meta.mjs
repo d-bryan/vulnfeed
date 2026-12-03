@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import { parse } from 'yaml';
 
 /** The directory `buildSdkMeta` needs listed, and the metadata files it reads, all repo-relative. */
 export const JAVA_SRC = 'sdks/java/src/main/java';
@@ -7,7 +8,8 @@ const ANGULAR = 'sdks/typescript-angular/package.json';
 const GO = 'sdks/go/go.mod';
 const POM = 'sdks/java/pom.xml';
 const PYTHON = 'sdks/python/pyproject.toml';
-export const SDK_FILES = [FETCH, ANGULAR, GO, POM, PYTHON];
+const CONFIG = 'config/sdk-common.yaml';
+export const SDK_FILES = [FETCH, ANGULAR, GO, POM, PYTHON, CONFIG];
 
 const fail = (file, what) => new Error(`${file}: ${what}`);
 
@@ -74,16 +76,32 @@ function fromPyproject(file, text) {
   return { package: name, version, import: name };
 }
 
+/** The operations every SDK leaves out (`excludeOperations`), sorted. A missing key means none. */
+function fromConfig(file, text) {
+  let config;
+  try {
+    config = parse(text);
+  } catch (err) {
+    throw fail(file, `invalid YAML (${err.message})`);
+  }
+  const ids = config?.excludeOperations ?? [];
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id)) {
+    throw fail(file, 'excludeOperations must be a list of operation ids');
+  }
+  return [...new Set(ids)].sort();
+}
+
 /**
- * The SDK table from the packages' own metadata, in tab order.
+ * The SDK table and the excluded operations, from the packages' own metadata, in tab order.
  * `read(path)` returns the text of a repo-relative path at the synced commit; `paths` lists every blob under `JAVA_SRC`.
  */
 export function buildSdkMeta(read, paths) {
-  return [
+  const sdks = [
     { id: 'typescript-fetch', label: 'TypeScript', ...fromPackageJson(FETCH, read(FETCH)) },
     { id: 'typescript-angular', label: 'Angular', ...fromPackageJson(ANGULAR, read(ANGULAR)) },
     { id: 'go', label: 'Go', ...fromGoMod(GO, read(GO)) },
     { id: 'java', label: 'Java', ...fromPom(POM, read(POM), paths) },
     { id: 'python', label: 'Python', ...fromPyproject(PYTHON, read(PYTHON)) },
   ];
+  return { sdks, excludedOperations: fromConfig(CONFIG, read(CONFIG)) };
 }

@@ -55,6 +55,7 @@ const FILES = {
   'sdks/go/go.mod': 'module github.com/d-bryan/vulnfeed-sdk/sdks/go\n\ngo 1.22\n',
   'sdks/java/pom.xml': POM,
   'sdks/python/pyproject.toml': PYPROJECT,
+  'config/sdk-common.yaml': 'normalizer:\n  KEEP_ONLY_FIRST_TAG_IN_OPERATION: true\nexcludeOperations: [ready, health]\n',
 };
 
 const JAVA = 'sdks/java/src/main/java';
@@ -67,12 +68,24 @@ const build = (files = FILES, paths = PATHS) =>
   }, paths);
 
 test('reads each package', () => {
-  assert.deepEqual(build(), EXPECTED);
+  assert.deepEqual(build().sdks, EXPECTED);
+});
+
+test('excludedOperations comes from the SDK config, sorted', () => {
+  assert.deepEqual(build().excludedOperations, ['health', 'ready']);
+  assert.deepEqual(build({ ...FILES, 'config/sdk-common.yaml': 'other: 1\n' }).excludedOperations, []);
+});
+
+test('a malformed excludeOperations names the file', () => {
+  const bad = { ...FILES, 'config/sdk-common.yaml': 'excludeOperations: health\n' };
+  assert.throws(() => build(bad), /config\/sdk-common\.yaml: excludeOperations must be a list/);
 });
 
 test('the committed sdk.json matches the real SDKs', async () => {
   const text = await readFile(fileURLToPath(new URL('../../src/data/sdk.json', import.meta.url)), 'utf8');
-  assert.deepEqual(JSON.parse(text), EXPECTED);
+  const data = JSON.parse(text);
+  assert.deepEqual(data.sdks, EXPECTED);
+  assert.deepEqual(data.excludedOperations, ['health', 'ready']);
 });
 
 test('a package.json without a version names the file', () => {

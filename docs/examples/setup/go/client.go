@@ -1,10 +1,11 @@
-// Builds the client from VULNFEED_URL (default http://127.0.0.1:8080) and checks the server answers.
+// Builds the client from VULNFEED_URL and checks the server answers.
 package main
 
 import (
 	"cmp"
 	"context"
 	"fmt"
+	"log"
 	"os"
 
 	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
@@ -16,8 +17,9 @@ func main() {
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	client := vulnfeed.NewAPIClient(cfg)
 
-	if _, _, err := client.MetaAPI.ListSources(context.Background()).Execute(); err != nil {
-		panic(err)
+	_, _, err := client.MetaAPI.ListSources(context.Background()).Execute()
+	if err != nil {
+		log.Fatal(err)
 	}
 	fmt.Println("vulnfeed answers at " + url)
 }

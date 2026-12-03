@@ -5,17 +5,20 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log"
 	"os"
 
 	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
 )
 
 func main() {
+	url := cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")
 	cfg := vulnfeed.NewConfiguration()
-	cfg.Servers = vulnfeed.ServerConfigurations{{URL: cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")}}
-	sources, _, err := vulnfeed.NewAPIClient(cfg).MetaAPI.ListSources(context.Background()).Execute()
+	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
+	api := vulnfeed.NewAPIClient(cfg).MetaAPI
+	sources, _, err := api.ListSources(context.Background()).Execute()
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 	fmt.Println(len(sources.Items))
 }

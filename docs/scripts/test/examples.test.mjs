@@ -4,7 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { api } from '../../src/lib/api.mjs';
-import { LANGS, SDK_EXCLUDED, curlPath, sdkOperations, setupPath, snippetPath } from '../../src/lib/examples.mjs';
+import sdk from '../../src/data/sdk.json' with { type: 'json' };
+import { LANGS, curlPath, sdkOperations, setupPath, snippetPath } from '../../src/lib/examples.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -61,10 +62,20 @@ test('snippetPath is the inverse of the snippet file name', () => {
   assert.equal(setupPath('go'), 'examples/setup/go/client.go');
 });
 
-test('the SDKs leave out the probe routes and nothing else', () => {
-  assert.deepEqual(SDK_EXCLUDED, ['health', 'ready']);
-  assert.deepEqual(sdkOperations('meta'), ['listSources']);
+const EXCLUDED = sdk.excludedOperations;
+
+test('the SDKs leave out the operations the SDK config excludes, and nothing else', () => {
+  assert.ok(EXCLUDED.length > 0);
+  for (const id of EXCLUDED) assert.ok(api.operations[id], `${id} is excluded but is no known operation`);
+  assert.deepEqual(sdkOperations('meta'), api.tags.find((t) => t.name === 'meta').operations.filter((id) => !EXCLUDED.includes(id)));
   assert.deepEqual(sdkOperations('cve'), api.tags.find((t) => t.name === 'cve').operations);
+});
+
+test('14 operations have an SDK method', () => {
+  const all = api.tags.flatMap((t) => sdkOperations(t.name));
+  assert.equal(all.length, 14);
+  assert.equal(new Set(all).size, 14);
+  assert.equal(all.length, Object.keys(api.operations).length - EXCLUDED.length);
 });
 
 test('snippets exist for every operation on a written SDK page', () => {
@@ -81,7 +92,7 @@ test('snippets exist for every operation on a written SDK page', () => {
         assert.ok(existsSync(join(ROOT, snippetPath(lang.id, id))), `missing ${snippetPath(lang.id, id)}`);
       }
     }
-    for (const id of SDK_EXCLUDED) {
+    for (const id of EXCLUDED) {
       assert.ok(!page.includes(`<SdkExample op="${id}" />`), `${file}: ${id} is not in the SDKs`);
     }
   }
@@ -94,15 +105,17 @@ test('no snippet for an unknown operation', () => {
     for (const file of readdirSync(dir)) {
       const stem = file.slice(0, -`.${lang.ext}`.length);
       assert.ok(file.endsWith(`.${lang.ext}`), `${lang.id}/${file}: wrong extension`);
+      if (lang.id === 'java') assert.match(stem, /^[A-Z]/, `${lang.id}/${file}: a Java file is PascalCase`);
       const id = lang.id === 'java' ? stem[0].toLowerCase() + stem.slice(1) : stem;
       assert.ok(api.operations[id], `${lang.id}/${file} names no known operation`);
-      assert.ok(!SDK_EXCLUDED.includes(id), `${lang.id}/${file}: ${id} is not in the SDKs`);
+      assert.ok(!EXCLUDED.includes(id), `${lang.id}/${file}: ${id} is not in the SDKs`);
     }
   }
 });
 
-// Go cannot do it in 15: package, a five-line import block and func main take 11 lines before the call.
-const MAX_LINES = { go: 22 };
+// Go needs a package clause, an import block and func main before the call, so it gets more room.
+const MAX_LINES = { go: 26 };
+const MAX_COLUMNS = 80;
 
 test('every snippet is short and opens with a one-line comment', () => {
   const comment = { go: '//', java: '//', python: '#', 'typescript-fetch': '//', 'typescript-angular': '//' };
@@ -110,10 +123,27 @@ test('every snippet is short and opens with a one-line comment', () => {
     const dir = join(ROOT, 'examples', 'sdk', lang.id);
     for (const file of readdirSync(dir)) {
       const lines = readFileSync(join(dir, file), 'utf8').trimEnd().split('\n');
-      const max = MAX_LINES[lang.id] ?? 15;
+      const max = MAX_LINES[lang.id] ?? 18;
       assert.ok(lines.length >= 5 && lines.length <= max, `${lang.id}/${file}: ${lines.length} lines, want 5 to ${max}`);
       assert.ok(lines[0].startsWith(`${comment[lang.id]} `), `${lang.id}/${file}: first line is not a comment`);
       assert.ok(!lines[1].startsWith(comment[lang.id]), `${lang.id}/${file}: comment spans more than one line`);
+    }
+  }
+});
+
+test('every snippet and setup line fits in 80 columns', () => {
+  for (const kind of ['sdk', 'setup']) {
+    for (const lang of LANGS) {
+      const dir = join(ROOT, 'examples', kind, lang.id);
+      for (const file of readdirSync(dir)) {
+        readFileSync(join(dir, file), 'utf8')
+          .split('\n')
+          .forEach((line, i) => {
+            // A tab counts as 4 columns, the width Expressive Code shows.
+            const width = line.replaceAll('\t', '    ').length;
+            assert.ok(width <= MAX_COLUMNS, `${kind}/${lang.id}/${file}:${i + 1} is ${width} columns, want at most ${MAX_COLUMNS}`);
+          });
+      }
     }
   }
 });

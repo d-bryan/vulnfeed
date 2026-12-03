@@ -1,4 +1,4 @@
-# Builds the client from VULNFEED_URL (default http://127.0.0.1:8080) and checks the server answers.
+# Builds the client from VULNFEED_URL and checks the server answers.
 import os
 
 import vulnfeed_sdk as vf
