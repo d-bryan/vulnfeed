@@ -535,3 +535,11 @@ footer.sl-flex {
 		max-width: none;
 	}
 }
+
+/* Exactly four repo cards: 2×2 from 768px (the general grid goes to 3 columns at 1024px and would
+ * leave an orphan row). One column below 768px, as everywhere. */
+@media (min-width: 1024px) {
+	.ob-home .ob-home-repos {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
