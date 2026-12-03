@@ -60,5 +60,5 @@ The cost is memory and a slow first request. Measured after a full ingest: 432,4
 
 - [Architecture on GitHub](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/README.md): problem statement, requirements, quality attributes, roadmap and validation plan.
 - [Container diagram](/vulnfeed-docs/reference/server/diagrams/container/) and [ingest flow](/vulnfeed-docs/reference/server/diagrams/ingest-flow/).
-- [All eight server ADRs](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-001-embed-upstream-libraries.md), starting with ADR-001.
+- [All eight server ADRs on GitHub](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/README.md), with their status.
 - [Full change history](https://github.com/d-bryan/vulnfeed/tree/efc64b598de8c5bff0836d06195494d6bfb46018/openspec/changes/archive): every OpenSpec change, archived with its proposal, design and tasks.
