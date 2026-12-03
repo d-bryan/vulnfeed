@@ -428,7 +428,7 @@ button.sl-menu-button:hover {
 	min-height: 0;
 	background: var(--surface-deep);
 	color: var(--code-ink);
-	border: 1px solid var(--hairline-strong);
+	border: 1px solid var(--code-hairline-strong);
 	border-radius: var(--radius-lg);
 	overflow-x: auto;
 	color-scheme: dark;

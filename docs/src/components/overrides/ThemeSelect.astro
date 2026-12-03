@@ -33,8 +33,10 @@ const options = [
 	is:inline
 	set:html={`(() => {
 		const el = document.currentScript.previousElementSibling;
-		let theme = 'auto';
-		try { theme = localStorage.getItem('starlight-theme') || 'auto'; } catch (e) {}
+		let stored = '';
+		try { stored = localStorage.getItem('starlight-theme'); } catch (e) {}
+		// Only Starlight's values reach the selector, as in parseTheme: anything else is System.
+		const theme = stored === 'light' || stored === 'dark' ? stored : 'auto';
 		const input = el.querySelector('input[value="' + theme + '"]');
 		if (input) input.checked = true;
 		el.hidden = false;
@@ -107,4 +109,9 @@ const options = [
 		}
 	}
 	customElements.define('ob-theme-switch', ObThemeSwitch);
+
+	// Like Starlight's own select, re-apply the parsed choice once per page: the ThemeProvider head
+	// script treats any stored value except 'light' as dark, so a junk value would otherwise leave
+	// the page dark while the switch shows System. This also normalises the stored value.
+	applyTheme(loadTheme());
 </script>

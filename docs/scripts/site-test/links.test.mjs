@@ -36,18 +36,29 @@ function target(url) {
 }
 
 const pages = (await walk(DIST)).filter((f) => f.endsWith('.html'));
+const PREFIX = `${BASE}/`;
+
+/** Every href and src on every page, as [page (dist-relative), url]. */
+const refs = [];
+for (const page of pages) {
+  const html = await readFile(page, 'utf8');
+  const from = relative(DIST, page).split(sep).join('/');
+  for (const [, url] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) refs.push([from, url]);
+}
+
+test('root-relative hrefs and srcs carry the base', () => {
+  // `/x` without the base 404s on the project Pages site; `//host` is protocol-relative, not ours.
+  const unbased = refs
+    .filter(([, url]) => url.startsWith('/') && !url.startsWith('//') && !url.startsWith(PREFIX))
+    .map(([page, url]) => `${page} → ${url}`);
+  assert.deepEqual(unbased, [], `root-relative URLs without ${PREFIX}:\n${unbased.join('\n')}`);
+});
 
 test('every internal href and src resolves to a built file', async () => {
   assert.ok(pages.length > 50, `only ${pages.length} pages`);
-  const prefix = `${BASE}/`;
   const urls = new Map(); // url → pages that use it
-  for (const page of pages) {
-    const html = await readFile(page, 'utf8');
-    for (const [, url] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
-      if (!url.startsWith(prefix)) continue;
-      const from = relative(DIST, page).split(sep).join('/');
-      urls.set(url, [...(urls.get(url) ?? []), from]);
-    }
+  for (const [from, url] of refs) {
+    if (url.startsWith(PREFIX)) urls.set(url, [...(urls.get(url) ?? []), from]);
   }
   assert.ok(urls.size > 50, `only ${urls.size} internal URLs found`);
   const broken = [];
