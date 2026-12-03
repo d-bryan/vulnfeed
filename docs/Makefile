@@ -10,10 +10,10 @@ preview:
 	pnpm preview
 
 test:
-	node --test scripts/test/
+	node --test 'scripts/test/**/*.test.mjs'
 
 test-site:
-	node --test scripts/site-test/
+	node --test 'scripts/site-test/**/*.test.mjs'
 
 sync:
 	node scripts/sync-docs.mjs
