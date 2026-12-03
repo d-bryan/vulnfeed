@@ -6,7 +6,7 @@ sidebar:
   label: Server only
 ---
 
-The server runs alone with one compose file, two small loads and a few curl calls. On an 8-CPU Podman machine with the images already built, the stack was up in about 8 seconds and each load took about 3 seconds. A first build from scratch takes longer, and I did not time it.
+The server runs alone with one compose file, two small loads and a few curl calls. Once the images are built the stack starts in seconds, and the two loads are small enough to finish about as fast. A first build takes longer.
 
 This is the smallest of the three paths. It is for anyone who wants to see the API answer real data. It is not for anyone who wants the browser app (that is [the client path](/vulnfeed-docs/getting-started/client/)) or the Kubernetes setup ([the full stack](/vulnfeed-docs/getting-started/full-stack/)).
 
