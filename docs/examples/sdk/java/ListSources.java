@@ -7,9 +7,8 @@ public class ListSources {
   public static void main(String[] args) throws Exception {
     URI u = URI.create(System.getenv().getOrDefault(
         "VULNFEED_URL", "http://127.0.0.1:8080"));
-    ApiClient client = new ApiClient()
-        .setScheme(u.getScheme()).setHost(u.getHost())
-        .setPort(u.getPort()).setBasePath("");
+    ApiClient client = new ApiClient().setScheme(u.getScheme())
+        .setHost(u.getHost()).setPort(u.getPort()).setBasePath("");
     var items = new MetaApi(client).listSources().getItems();
     System.out.println(items == null ? 0 : items.size());
   }
