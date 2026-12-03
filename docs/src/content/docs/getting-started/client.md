@@ -14,7 +14,7 @@ This path is for anyone who wants to click through every API call in a browser. 
 
 - Podman or Docker with Compose 2.20 or later. The client's compose file uses `include`, which older Compose versions do not have. Docker users type `docker compose` where the commands below say `podman compose`.
 - `openssl`, plus network access for the feed downloads.
-- Sibling checkouts of the server and the SDK next to the client. The SDK is only needed to refresh the vendored copy in `vendor/`, so the stack runs without touching it.
+- A checkout of the server next to the client. The SDK checkout is optional: it is only needed to refresh the vendored copy in `vendor/`, and the stack runs without it.
 - mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/README.md#develop).
 
 ```sh
@@ -24,7 +24,7 @@ git clone https://github.com/d-bryan/vulnfeed-client.git
 git clone https://github.com/d-bryan/vulnfeed-charts.git
 ```
 
-That leaves four directories side by side, the layout every path in this section assumes. Run the commands below from the `vulnfeed-client` directory.
+That leaves four directories side by side, the layout this path and the full stack assume. Run the commands below from the `vulnfeed-client` directory.
 
 ## 1. Give the server's database its passwords
 

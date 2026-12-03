@@ -16,14 +16,13 @@ This is the smallest of the three paths. It is for anyone who wants to see the A
 - `openssl` and `curl`, plus network access for the feed downloads.
 - mise is not needed here. Only [the full stack](/vulnfeed-docs/getting-started/full-stack/) uses it.
 
-Clone the server. The other repos can wait until a later path needs them, but if you plan to run all three paths, put the four in one directory now:
+Clone the server. It is the only repo this path needs:
 
 ```sh
 git clone https://github.com/d-bryan/vulnfeed.git
-git clone https://github.com/d-bryan/vulnfeed-sdk.git
-git clone https://github.com/d-bryan/vulnfeed-client.git
-git clone https://github.com/d-bryan/vulnfeed-charts.git
 ```
+
+The other three are optional here. The client and full-stack paths expect all four in one directory, so clone `vulnfeed-sdk`, `vulnfeed-client` and `vulnfeed-charts` next to this one when you get to them.
 
 Every command below runs from the `vulnfeed` directory.
 

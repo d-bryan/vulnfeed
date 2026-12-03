@@ -6,7 +6,7 @@ sidebar:
   label: SDKs
 ---
 
-`vulnfeed-sdk` holds five client SDKs and two formats of API reference, all generated from one pinned server release. The SDK folders hold only generated code plus each one's `.openapi-generator-ignore` ([ADR-0005](/vulnfeed-docs/reference/sdk/adr/0005-commit-generated-output-with-drift-checks/)). The one handwritten part of the output is a few sections the AsciiDoc reference pulls in: sources and staleness, paging, errors, and OVAL releases. Nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md#api-reference)).
+`vulnfeed-sdk` holds five client SDKs and two formats of API reference, all generated from one pinned server release. The SDK folders hold only generated code plus each one's `.openapi-generator-ignore` ([ADR-0005](/vulnfeed-docs/reference/sdk/adr/0005-commit-generated-output-with-drift-checks/)). A handwritten part of the output is a few sections the AsciiDoc reference pulls in: sources and staleness, paging, errors, and OVAL releases. Nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md#api-reference)).
 
 ```mermaid
 flowchart TB

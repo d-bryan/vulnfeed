@@ -12,7 +12,7 @@ This is the largest path. It is for anyone who wants to see the four repos work 
 
 ## Prerequisites
 
-- A running Podman machine. This path expects `docker` to be Podman, with a rootful default connection. It is built around Podman: Tilt talks to the machine's API socket and kind runs on Podman.
+- A running Podman machine. I built and tested this path with `docker` pointing at Podman and a rootful default connection. Tilt talks to the machine's API socket, and kind runs on Podman.
 - [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml` (kind, Tilt, Helm, kubectl and the rest). The Makefile puts those versions first on its PATH, so `make` uses them even without `mise activate`.
 - All four repos in one directory. Tilt builds the server, ingest and client images from the sibling checkouts, and it stops at load time, naming the variable, if one is missing.
 
