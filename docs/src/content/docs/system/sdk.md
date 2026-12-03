@@ -1,0 +1,68 @@
+---
+title: Five SDKs generated from one pinned release
+description: What vulnfeed-sdk does, and the five design choices behind it, each with what it cost.
+sidebar:
+  order: 5
+  label: SDKs
+---
+
+`vulnfeed-sdk` holds five client SDKs and two formats of API reference, and every file in them is generated from one pinned server release. Nothing in `sdks/` is written by hand, and nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md)).
+
+```mermaid
+flowchart TB
+  rel["vulnfeed release tag"] -->|make pin| up["spec/upstream/<br/>3.1 + 3.0.3"]
+  up -->|make spec| derived["spec/derived/openapi-3.0.yaml"]
+  derived -->|"make generate<br/>openapi-generator 7.25.0"| sdks["sdks/*: 5 SDKs"]
+  derived -->|make docs| docs["HTML + AsciiDoc"]
+  up -.->|"Prism mock, CI"| contract["contract tests"]
+```
+
+Each SDK ships the same small example, which asks whether a Microsoft KB has been superseded and prints the newest KB that replaces it. Read the five side by side to compare them.
+
+## Five choices and what they cost
+
+### 1. Take the server's API as it is published
+
+This repo was first planned against an older server that would change to meet the SDK's rules. When `vulnfeed` replaced it, with its own contract already frozen at v0.1.0, I had three options: take the API as published, list server changes as prerequisites, or take the shape but demand release assets and a fixture dump. I took it as published, so nothing here waits on server work ([ADR-0015](/vulnfeed-docs/reference/sdk/adr/0015-server-is-vulnfeed-taken-as-published/)).
+
+The cost is that this repo's own rules, scenarios and names were rewritten to match the server, and the server's images on `ghcr.io` are private, so `make pin` needs a registry login. CI runs neither the pin nor the data snapshot below.
+
+### 2. Generate from the server's 3.0.3 file, test against 3.1
+
+openapi-generator lists OpenAPI 3.1 support as beta, and it shows: `typescript-fetch` maps a `type: 'null'` inside `oneOf` to a model it never generates, so the output does not compile ([ADR-0002](/vulnfeed-docs/reference/sdk/adr/0002-generate-from-a-converted-openapi-3-0-document/)). The plan was to convert 3.1 down to 3.0 here. Once the server wrote its own 3.0.3 file, the converter, its nine rules and its loss report all went away ([ADR-0016](/vulnfeed-docs/reference/sdk/adr/0016-generate-from-the-servers-openapi-3-0-document/)).
+
+Generation runs on 3.0.3; the contract tests still run against the 3.1 file, so meaning lost between the two shows up as a failing test. The cost is that nothing lists what 3.1 says and 3.0 cannot any more. A parity check covers the parts generation depends on: paths, methods, operations, tags, parameters and schema names.
+
+### 3. A pinned generator, and generated code committed
+
+The generator runs as the `openapi-generator-cli` 7.25.0 image, pinned by digest, so no developer needs a JVM to generate ([ADR-0004](/vulnfeed-docs/reference/sdk/adr/0004-pinned-generator-in-a-container/)). Every generated file is committed, and CI regenerates everything from a clean checkout and fails on any diff ([ADR-0005](/vulnfeed-docs/reference/sdk/adr/0005-commit-generated-output-with-drift-checks/)).
+
+The cost is large pull requests whenever the spec changes, which is also the point: a reviewer sees exactly what a spec change or a generator upgrade does to each SDK. When generated code is wrong, the fix goes in the first place that can make it, from the server spec through generator options down to template overrides, which come last because they break quietly on upgrades ([ADR-0007](/vulnfeed-docs/reference/sdk/adr/0007-customization-order-of-preference/)).
+
+### 4. Five targets, each with a reason
+
+| Target | Why |
+|---|---|
+| TypeScript (fetch) | No runtime dependencies; browsers and Node |
+| TypeScript (Angular) | A different idiom (observables, dependency injection); axios was too close to fetch |
+| Go | The server's language |
+| Java (`native`, Jackson) | The JDK's own HTTP client, so no third-party HTTP library |
+| Python | The default upstream generator |
+
+C# and PowerShell would suit the Windows audience of the MSRC data, but each adds a full set of configs, scenarios and CI jobs, so they wait ([ADR-0006](/vulnfeed-docs/reference/sdk/adr/0006-language-targets/)). The cost of five is that every test scenario is written five times, and `make scenarios-check` fails if any SDK is missing one.
+
+### 5. Contract tests in CI, integration tests on my machine
+
+CI runs each SDK against a Prism mock of the 3.1 contract, pinned at 5.16.0 through a lockfile ([ADR-0018](/vulnfeed-docs/reference/sdk/adr/0018-prism-from-npm-pinned-by-lockfile/)). A mock answers "does the SDK send and parse what the contract says". It cannot answer "does it work against the real server with real data" ([ADR-0008](/vulnfeed-docs/reference/sdk/adr/0008-test-layers/)).
+
+For that, `make fixtures` builds a data snapshot with the pinned ingest image, in about 13 minutes, and `make test-integration` runs every scenario in every SDK against it. I kept that local: the server has no fixture dump and no offline mode, and its NVD CPE feed alone peaked at about 8.7 GiB of memory ([ADR-0017](/vulnfeed-docs/reference/sdk/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests/)). The cost is plain: CI never runs the SDKs against a real server. That evidence comes from my local runs before a release.
+
+## Release rules
+
+One version covers all five SDKs. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor, and tooling alone a patch; `make bump-check` enforces it. The changelog and the compatibility table are generated from the pinned inputs, so neither can drift ([ADR-0010](/vulnfeed-docs/reference/sdk/adr/0010-no-publishing-versioning-and-changelog/)).
+
+## Read more
+
+- [All 20 SDK ADRs](/vulnfeed-docs/reference/sdk/adr/), with their status and what superseded what.
+- [The five specs](/vulnfeed-docs/reference/sdk/specs/): the spec pipeline, generation, testing, API docs, and release tooling and CI.
+- [Full change history](https://github.com/d-bryan/vulnfeed-sdk/tree/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/openspec/changes/archive): every OpenSpec change, archived with its proposal, design and tasks.
