@@ -1,25 +1,30 @@
-.PHONY: dev build preview test test-site sync sync-check lint
+.DEFAULT_GOAL := help
+.PHONY: help dev build preview test test-site sync sync-check lint
 
-dev:
+help: ## Display available targets in alphabetical order
+	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
+	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
+
+dev: ## Run the astro server in dev mode 
 	pnpm dev
 
-build:
+build: ## Build and package the docs
 	pnpm build
 
-preview:
+preview: ## Preview the build locally
 	pnpm preview
 
-test:
+test: ## Run the tests for the source
 	node --test 'scripts/test/**/*.test.mjs'
 
-test-site:
+test-site: ## Run the tests for the site
 	node --test 'scripts/site-test/**/*.test.mjs'
 
-sync:
+sync: ## Sync the documentation from the other projects
 	node scripts/sync-docs.mjs
 
-sync-check:
+sync-check: ## Pre-check for sync
 	node scripts/sync-docs.mjs --check
 
-lint:
+lint: ## Run actionlint
 	actionlint
