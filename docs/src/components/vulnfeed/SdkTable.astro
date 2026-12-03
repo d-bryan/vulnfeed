@@ -2,6 +2,10 @@
 // The five SDKs from src/data/sdk.json: label, package, version and import. Go has no version of its
 // own (a Go module is versioned by a tag on the repo), so it shows "repo tag".
 import sdk from '../../data/sdk.json';
+
+/** HTML for an identifier with a break opportunity after each slash, dot and colon, so it wraps between its parts and never inside one. */
+const breakable = (id: string) =>
+	id.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/([/.:])/g, '$1<wbr>');
 ---
 
 <table>
@@ -20,11 +24,11 @@ import sdk from '../../data/sdk.json';
 				<tr>
 					<th scope="row">{s.label}</th>
 					<td>
-						<code>{s.package}</code>
+						<code set:html={breakable(s.package)} />
 					</td>
 					<td>{s.version ?? 'repo tag'}</td>
 					<td>
-						<code>{s.import}</code>
+						<code set:html={breakable(s.import)} />
 					</td>
 				</tr>
 			))
@@ -33,8 +37,8 @@ import sdk from '../../data/sdk.json';
 </table>
 
 <style>
-	/* Package names and imports are long unbroken strings: wrap them so the table fits the measure. */
+	/* Package names and imports are long unbroken strings: let them wrap at the slashes and dots (see breakable above) so the table fits the measure. */
 	td code {
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 </style>

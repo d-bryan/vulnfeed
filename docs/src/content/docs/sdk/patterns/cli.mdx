@@ -38,7 +38,7 @@ The conventions come from the SDK's own `kb-superseded` example ([Go](https://gi
 
 ## The paging loop
 
-The server pages by cursor, so one call is rarely the whole answer: IDs default to 50 per page and full CVE objects to 25, which is what `listCvesByCpe` returns ([paging rules](/vulnfeed-docs/server/routes/cpe/#paging)). The loop passes no `limit`, takes the default, and ends when `nextCursor` is absent. TypeScript uses `do ... while (cursor)` so the first request goes out with an undefined cursor, and Go starts with an empty string and builds the request again each time, adding `.Cursor()` only once it has one. `items` can be `null` on an empty page, so TypeScript reads it with `?? []` and Go ranges over a nil slice, which does nothing.
+The server pages by cursor, so one call is rarely the whole answer: IDs default to 50 per page and full CVE objects to 25, which is what `listCvesByCpe` returns ([paging rules](/vulnfeed-docs/server/routes/cpe/#paging)). The loop passes no `limit`, takes the default, and ends when `nextCursor` is absent. TypeScript uses `do ... while (cursor)` so the first request goes out with an undefined cursor, and Go starts with an empty string and has a small `page` function that builds the request each time, adding `.Cursor()` only once it has one. `items` can be `null` on an empty page, so TypeScript reads it with `?? []` and Go ranges over a nil slice, which does nothing.
 
 ## The score
 
@@ -46,6 +46,6 @@ A CVE here is the whole object, with one array per feed. I read the first CVSS v
 
 TypeScript models accept any property, so `tsc` cannot catch a misspelled field. I checked `cvss3`, `baseScore` and `cveId` against the generated models by hand, and `make examples-check` only proves the rest compiles.
 
-## Failures
+## Failures and timeouts
 
-TypeScript reads the status off `ResponseError`, which the package exports, and prints the error itself when there is no response (a refused connection, say). Go prints the error, whose text already carries the status. Either way the answer is the same exit code. A tool that wants the problem body can use the [per-language helpers](/vulnfeed-docs/sdk/overview/#what-every-call-shares).
+The SDKs set no timeout, so each page request here gets 10 seconds, the way the [overview](/vulnfeed-docs/sdk/overview/#what-every-call-shares) says to: an `AbortSignal.timeout` passed to the call in TypeScript, a `context.WithTimeout` inside `page` in Go. A hung server then ends the run with a lookup failure instead of leaving the tool waiting. TypeScript reads the status off `ResponseError`, which the package exports, and prints the error itself when there is no response (a refused connection, say). Go prints the error, whose text already carries the status. Either way the answer is the same exit code. A tool that wants the problem body can use the [per-language helpers](/vulnfeed-docs/sdk/overview/#what-every-call-shares).
