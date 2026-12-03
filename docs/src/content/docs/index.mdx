@@ -1,5 +1,5 @@
 ---
-title: vulnfeed
+title: One contract, four repos
 description: A Go server, five generated SDKs, a React client and Helm charts that pass one API contract down the line.
 template: splash
 ---
@@ -18,7 +18,7 @@ import ProjectCard from '../../components/obsidian/ProjectCard.astro';
     { label: 'Four repos' },
   ]}
   headline="One contract, four repos"
-  subtitle="vulnfeed loads public CVE, CPE, OVAL and MSRC data into PostgreSQL and serves it over one REST API. I split it into four repos that hand that API's contract down the line: a Go server, five SDKs generated from its OpenAPI file, a React client, and Helm charts that run the stack on kind."
+  subtitle="vulnfeed loads public CVE, CPE, OVAL and MSRC data into PostgreSQL and serves it over one REST API. I split it into four repos that hand that API's contract down the line: a Go server, five SDKs generated from its OpenAPI file, a React client and Helm charts that run the stack on kind."
   actions={[
     { label: 'How it fits together', href: '/vulnfeed-docs/system/overview/', variant: 'primary' },
     { label: 'Run it', href: '/vulnfeed-docs/getting-started/server/', variant: 'ghost' },
@@ -32,7 +32,7 @@ import ProjectCard from '../../components/obsidian/ProjectCard.astro';
 flowchart TB
   feeds["Public feeds<br/>CVE, CPE, OVAL, MSRC"] --> ingest["vulnfeed ingest"]
   ingest --> pg[("PostgreSQL 18")] --> serve["vulnfeed serve"]
-  spec["vulnfeed spec"] --> oas["OpenAPI 3.0.3"]
+  spec["vulnfeed spec"] --> oas["OpenAPI 3.1 + 3.0.3"]
   oas -->|make pin| sdk["vulnfeed-sdk<br/>5 generated SDKs"]
   sdk -->|pnpm sdk:pack| client["vulnfeed-client<br/>React"]
   client -->|"REST /v1"| serve
@@ -58,9 +58,9 @@ flowchart TB
       />
       <ArticleRow
         href="/vulnfeed-docs/reference/server/adr/adr-004-server-emits-openapi-3-0/"
-        title="The server writes OpenAPI 3.0.3, and the SDKs generate from it"
-        summary="openapi-generator's 3.1 support is beta and its TypeScript output did not compile, so the conversion moved into the server and the SDK repo dropped its converter."
-        meta={['vulnfeed', 'ADR-004', 'SDK ADR-0016']}
+        title="The server writes OpenAPI 3.1 and 3.0.3, and the SDKs generate from the 3.0.3 file"
+        summary="The 3.0.3 conversion gets one owner, and both contract files are committed where a reviewer can diff them, so the SDK repo dropped its own converter."
+        meta={['vulnfeed', 'ADR-004']}
       />
       <ArticleRow
         href="/vulnfeed-docs/reference/sdk/adr/0015-server-is-vulnfeed-taken-as-published/"
@@ -120,12 +120,12 @@ flowchart TB
       href="/vulnfeed-docs/system/server/"
       title="vulnfeed"
       summary="One Go binary that loads public vulnerability data into PostgreSQL, serves it over REST and writes its own OpenAPI contract."
-      stack={['Go', 'PostgreSQL 18', 'Huma', 'OpenAPI 3.1']}
+      stack={['Go', 'PostgreSQL 18', 'Huma', 'OpenAPI 3.1 + 3.0.3']}
     />
     <ProjectCard
       href="/vulnfeed-docs/system/sdk/"
       title="vulnfeed-sdk"
-      summary="Five SDKs and an API reference, generated from one pinned server release and committed so CI can catch drift."
+      summary="Five SDKs and an API reference in two formats, generated from one pinned server release and committed so CI can catch drift."
       stack={['TypeScript', 'Go', 'Java', 'Python', 'openapi-generator']}
     />
     <ProjectCard
