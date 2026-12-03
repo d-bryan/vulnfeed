@@ -1,6 +1,6 @@
 # vulnfeed-docs: a showcase documentation site for the vulnfeed system
 
-Status: draft for owner review · 2026-12-03
+Status: for owner approval · 2026-12-03 (builder check done; owner answered publish gating and ADR status)
 
 ## Intent
 
@@ -97,6 +97,14 @@ can read the full documentation and actually build and run the application.
 - Publishing from a **`gh-pages` branch**.
 - Building it **before** the submodule parent repo, in **this repo** (`vulnfeed-docs`). The parent dir `vf/`
   stays untouched.
+- **Publishing waits until the source repos are public.** The site is built and run locally first, so the
+  owner can see it rendered and review it. Nothing goes to GitHub Pages until all four source repos and
+  `vulnfeed-docs` are public. So the site is written for the public: outbound links are real GitHub links,
+  and the getting-started pages assume anyone can clone.
+- **SDK ADR-0014 to 0020 become `Accepted`** in `vulnfeed-sdk` before the first sync, because the code
+  already does what they describe. The change is a status-line edit to the ADR documents only, made
+  through the SDK repo's own staging → master flow. It is the single exception to "the site never changes
+  the source repos", and the owner approved it. After it, ADR-0001 and 0003 are superseded by Accepted ADRs.
 
 ## Design
 
@@ -226,9 +234,17 @@ with the `dylan-blog-voice` skill and have the owner review them before publishi
 
 ## Phases
 
-1. **Local site.** Scaffold, sync, Layer 1 and 2 content, getting started. Everything is reviewable with
-   `make dev`, and no GitHub changes are needed.
-2. **Publish.** Create the GitHub repo, make it public, add the Pages workflow, and enable Pages from `gh-pages`.
+0. **Prerequisite.** In `vulnfeed-sdk`, mark ADR-0014 to 0020 `Accepted` (status line only), through
+   feature → staging → master, so `origin/master` has them before the first sync.
+1. **Local site.** Scaffold, sync, Layer 1 and 2 content, getting started.
+   - The owner reviews the rendered site with `make dev` or `make preview`.
+   - The Pages workflow file can be written and the build checked locally, but no GitHub repo is created and
+     nothing is pushed.
+   - **Exit:** the owner has seen the site rendered and is happy with it.
+2. **Publish.** Gated on all four source repos being public, after the pre-public checklist.
+   - Create the `vulnfeed-docs` GitHub repo as public.
+   - Push, and enable Pages from the `gh-pages` branch.
+   - Confirm that the provenance links and the getting-started clones work for an anonymous reader.
 3. **Later.** Switch the sync to read from submodule checkouts once the parent repo exists; the relative
    paths are expected to stay the same. Embed the SDK API reference. Add a CI sync-check once the sources
    are reachable.
