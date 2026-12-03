@@ -39,7 +39,8 @@ function preloads(text) {
 }
 
 test('the build has pages and stylesheets to check', () => {
-  assert.ok(Object.keys(html).length > 50, `only ${Object.keys(html).length} pages`);
+  // Floor is low while the reference sections are gone; Task 14 raises it.
+  assert.ok(Object.keys(html).length >= 15, `only ${Object.keys(html).length} pages`);
   assert.ok(HOME in html, 'no dist/index.html');
   assert.ok(Object.keys(css).length > 0, 'no CSS in dist');
 });

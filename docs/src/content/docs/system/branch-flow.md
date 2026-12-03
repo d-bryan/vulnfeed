@@ -17,11 +17,11 @@ flowchart TB
 
 ## Why a staging branch
 
-Before this, every change merged straight into `master`, which was both where work was integrated and where releases were cut from. I wanted a checkpoint between the two, so that `master` only receives work that has already been integrated and checked together with everything else waiting for release ([ADR-0019](/vulnfeed-docs/reference/sdk/adr/0019-staging-branch-before-master/)).
+Before this, every change merged straight into `master`, which was both where work was integrated and where releases were cut from. I wanted a checkpoint between the two, so that `master` only receives work that has already been integrated and checked together with everything else waiting for release ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0019-staging-branch-before-master.md)).
 
 I looked at two other shapes first. Trunk only, as before, has no checkpoint at all. A branch per release is more branches than a project with one release line needs. A single `staging` branch was the smallest thing that gave me the checkpoint.
 
-The cost is that CI runs more than once per change: on the pull request into `staging`, and again within the promotion ([ADR-0019](/vulnfeed-docs/reference/sdk/adr/0019-staging-branch-before-master/)).
+The cost is that CI runs more than once per change: on the pull request into `staging`, and again within the promotion ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0019-staging-branch-before-master.md)).
 
 ## How each repo enforces it
 
@@ -50,4 +50,4 @@ The SDK and the charts run CI on pull requests into `master` as well. That costs
 
 ## A detail worth copying
 
-The SDK fast-forwards `staging` to `master` after each promotion (`git push origin master:staging`). Without it, the promotion's merge commit and any tag on it would not be reachable from `staging`, and `make bump-check` on `staging` would compare against the wrong release ([ADR-0019](/vulnfeed-docs/reference/sdk/adr/0019-staging-branch-before-master/)). The server, client and charts handle the same merge commit on the GitHub side: their rulesets leave "require branches to be up to date" off on `master`, since each promotion adds a merge commit that `staging` does not have.
+The SDK fast-forwards `staging` to `master` after each promotion (`git push origin master:staging`). Without it, the promotion's merge commit and any tag on it would not be reachable from `staging`, and `make bump-check` on `staging` would compare against the wrong release ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0019-staging-branch-before-master.md)). The server, client and charts handle the same merge commit on the GitHub side: their rulesets leave "require branches to be up to date" off on `master`, since each promotion adds a merge commit that `staging` does not have.

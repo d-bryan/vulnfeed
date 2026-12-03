@@ -33,13 +33,13 @@ The server collects four kinds of data ([README](https://github.com/d-bryan/vuln
 - **OVAL** advisories (which package versions fix which CVEs) for nine Linux distributions, 18 releases by default.
 - **MSRC** data: Microsoft's security updates and which KB supersedes which.
 
-It does this with the [vulsio](https://github.com/vulsio) dictionaries embedded as Go libraries, so the data is fetched and parsed by the same code the vuls scanner uses, while the API, the storage layout and the contract stay its own ([ADR-001](/vulnfeed-docs/reference/server/adr/adr-001-embed-upstream-libraries/)). `ingest` is the only command that reaches the network or writes to the database, and `serve` connects as a read-only role ([architecture](/vulnfeed-docs/reference/server/architecture/06-architecture/)). Data changes only when `ingest` runs; the server itself never refreshes on a timer.
+It does this with the [vulsio](https://github.com/vulsio) dictionaries embedded as Go libraries, so the data is fetched and parsed by the same code the vuls scanner uses, while the API, the storage layout and the contract stay its own ([ADR-001](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-001-embed-upstream-libraries.md)). `ingest` is the only command that reaches the network or writes to the database, and `serve` connects as a read-only role ([architecture](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/06-ARCHITECTURE.md)). Data changes only when `ingest` runs; the server itself never refreshes on a timer.
 
 ## The contract path
 
 `vulnfeed spec` → `api/openapi.yaml` (3.1) and `api/openapi-3.0.yaml` (3.0.3) → `make pin` in vulnfeed-sdk → openapi-generator 7.25.0 → five SDKs → `pnpm sdk:pack` → the React client.
 
-The server writes both OpenAPI files from the same registered operations it serves, and commits them; its CI fails when either is stale ([ADR-004](/vulnfeed-docs/reference/server/adr/adr-004-server-emits-openapi-3-0/)). The SDK repo pins one server release and generates TypeScript (fetch), TypeScript (Angular), Go, Java and Python clients from the 3.0.3 file ([ADR-0016](/vulnfeed-docs/reference/sdk/adr/0016-generate-from-the-servers-openapi-3-0-document/)). The client vendors the fetch SDK as a packed tarball. How those pins line up, and what breaks when one moves alone, is on [the version contract](/vulnfeed-docs/system/contract/) page.
+The server writes both OpenAPI files from the same registered operations it serves, and commits them; its CI fails when either is stale ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)). The SDK repo pins one server release and generates TypeScript (fetch), TypeScript (Angular), Go, Java and Python clients from the 3.0.3 file ([ADR-0016](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0016-generate-from-the-servers-openapi-3-0-document.md)). The client vendors the fetch SDK as a packed tarball. How those pins line up, and what breaks when one moves alone, is on [the version contract](/vulnfeed-docs/system/contract/) page.
 
 ## The four repos
 
@@ -54,9 +54,9 @@ At run time the repos lean on each other's files rather than copies. The server 
 
 ## What holds it together
 
-- **Pins, not ranges.** The SDK records the server tag, its commit and the SHA-256 of both spec files ([ADR-0015](/vulnfeed-docs/reference/sdk/adr/0015-server-is-vulnfeed-taken-as-published/)). The charts pin every image by digest.
+- **Pins, not ranges.** The SDK records the server tag, its commit and the SHA-256 of both spec files ([ADR-0015](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)). The charts pin every image by digest.
 - **One branch flow.** All four repos go feature branch → `staging` → `master`, and release tags are cut on `master` only ([branch flow](/vulnfeed-docs/system/branch-flow/)).
-- **Design before code.** The server's architecture docs and ADRs, the SDK's ADRs and specs, and the client and charts design specs are all synced into the [Reference](/vulnfeed-docs/reference/server/architecture/) section, straight from each repo's `master`.
+- **Design before code.** The server's [architecture docs](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/README.md), the SDK's [ADRs](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/README.md) and [specs](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/specs/README.md) live in their repos on GitHub. The [client](/vulnfeed-docs/reference/client/2026-12-01-vulnfeed-client-design/) and [charts](/vulnfeed-docs/reference/charts/2026-12-01-vulnfeed-charts-design/) design specs are synced into the Reference section, straight from each repo's `master`.
 - **One end-to-end check.** The charts' `make e2e` brings the stack up in kind, then runs the server's `check-sources.sh`, the SDK's Go example and two requests through the client against it ([smoke.sh](https://github.com/d-bryan/vulnfeed-charts/blob/4de5a3ab0792135097d306f2347765bb6bf4d078/scripts/smoke.sh)). It runs locally, not in CI.
 
 If you only read one more page, read [the version contract](/vulnfeed-docs/system/contract/). It is where the four repos actually depend on each other.

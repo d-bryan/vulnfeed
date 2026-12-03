@@ -73,11 +73,7 @@ export default defineConfig({
         {
           label: 'Reference',
           items: [
-            { label: 'Server architecture', items: [{ autogenerate: { directory: 'reference/server/architecture' } }] },
-            { label: 'Server ADRs', items: [{ autogenerate: { directory: 'reference/server/adr' } }] },
             { label: 'Server diagrams', items: [{ autogenerate: { directory: 'reference/server/diagrams' } }] },
-            { label: 'SDK ADRs', items: [{ autogenerate: { directory: 'reference/sdk/adr' } }] },
-            { label: 'SDK specs', items: [{ autogenerate: { directory: 'reference/sdk/specs' } }] },
             { label: 'Client design', items: [{ autogenerate: { directory: 'reference/client' } }] },
             { label: 'Charts design', items: [{ autogenerate: { directory: 'reference/charts' } }] },
           ],

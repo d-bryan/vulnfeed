@@ -51,43 +51,43 @@ flowchart TB
   <div class="ob-cq">
     <ul class="ob-articles not-content">
       <ArticleRow
-        href="/vulnfeed-docs/reference/server/adr/adr-001-embed-upstream-libraries/"
+        href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-001-embed-upstream-libraries.md"
         title="One Go binary embeds the upstream libraries"
         summary="The writer and the reader stay on one pinned upstream version, and the whole server still runs with one command."
         meta={['vulnfeed', 'ADR-001']}
       />
       <ArticleRow
-        href="/vulnfeed-docs/reference/server/adr/adr-004-server-emits-openapi-3-0/"
+        href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md"
         title="The server writes OpenAPI 3.1 and 3.0.3, and the SDKs generate from the 3.0.3 file"
         summary="The 3.0.3 conversion gets one owner, and both contract files are committed where a reviewer can diff them, so the SDK repo dropped its own converter."
         meta={['vulnfeed', 'ADR-004']}
       />
       <ArticleRow
-        href="/vulnfeed-docs/reference/sdk/adr/0015-server-is-vulnfeed-taken-as-published/"
+        href="https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
         title="The SDKs take the server's API as published"
         summary="Nothing in the SDK repo waits on server work, and its lock file records the server tag, its commit and the SHA-256 of both spec files."
         meta={['vulnfeed-sdk', 'ADR-0015']}
       />
       <ArticleRow
-        href="/vulnfeed-docs/reference/sdk/adr/0005-commit-generated-output-with-drift-checks/"
+        href="https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0005-commit-generated-output-with-drift-checks.md"
         title="Generated code is committed, and CI fails on drift"
         summary="CI regenerates all five SDKs from a clean checkout, so a reviewer sees exactly what a spec change or a generator upgrade does to each one."
         meta={['vulnfeed-sdk', 'ADR-0005']}
       />
       <ArticleRow
-        href="/vulnfeed-docs/reference/server/adr/adr-002-postgres-schema-per-source/"
+        href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md"
         title="PostgreSQL, one schema per source"
         summary="All three upstream dictionaries create a table called fetch_meta, and SQLite, the other option, blocks reads while a refresh writes."
         meta={['vulnfeed', 'ADR-002']}
       />
       <ArticleRow
-        href="/vulnfeed-docs/reference/server/adr/adr-005-cursor-pagination/"
+        href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-005-cursor-pagination.md"
         title="Cursor pagination over cached sorted sets"
         summary="Offset pages shift during a re-ingest. A cursor on the last sort key still resumes after a reload removes that key."
         meta={['vulnfeed', 'ADR-005']}
       />
       <ArticleRow
-        href="/vulnfeed-docs/reference/server/adr/adr-008-no-auth-mvp-loopback-default/"
+        href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md"
         title="No auth, so loopback by default"
         summary="The API has no authentication, so serve listens on 127.0.0.1:8080 and answers 421 to any Host outside its allow list, a guard against DNS rebinding."
         meta={['vulnfeed', 'ADR-008']}
@@ -105,7 +105,7 @@ flowchart TB
         meta={['vulnfeed-charts', 'design spec']}
       />
       <ArticleRow
-        href="/vulnfeed-docs/reference/sdk/adr/0019-staging-branch-before-master/"
+        href="https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0019-staging-branch-before-master.md"
         title="Staging before master, in all four repos"
         summary="master only receives work that was already integrated and checked together, and release tags are cut there and nowhere else."
         meta={['vulnfeed-sdk', 'ADR-0019']}
