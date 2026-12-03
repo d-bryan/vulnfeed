@@ -1,6 +1,6 @@
 # ADR-0015: The server is d-bryan/vulnfeed, taken as published
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Supersedes: ADR-0001
 
