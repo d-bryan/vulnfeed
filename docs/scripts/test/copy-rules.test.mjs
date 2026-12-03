@@ -44,7 +44,7 @@ async function copyFiles() {
 test('flags each forbidden character in prose and nothing inside code', () => {
   const text = [
     '---',
-    'title: Frontmatter — is skipped',
+    'slug: other-keys — are skipped',
     '---',
     'An em dash — here.',
     'An en dash – here.',
@@ -72,9 +72,28 @@ test('a fence closes only on a matching marker at least as long', () => {
   assert.deepEqual(copyViolations(text), [{ line: 6, char: '%' }]);
 });
 
+test('frontmatter title and description are copy; other keys are not', () => {
+  const text = [
+    '---',
+    'title: "A title — with a dash"',
+    "description: '50% of a description'",
+    'slug: a–b',
+    'sidebar:',
+    '  label: 100%',
+    '---',
+    'Clean prose.',
+  ].join('\n');
+  assert.deepEqual(copyViolations(text), [
+    { line: 2, char: '—' },
+    { line: 3, char: '%' },
+  ]);
+});
+
 test('site copy follows the character rules', async () => {
+  const files = await copyFiles();
+  assert.ok(files.length > 0, 'no copy files found: the check would pass vacuously');
   const problems = [];
-  for (const file of await copyFiles()) {
+  for (const file of files) {
     const rel = relative(ROOT, file).split(sep).join('/');
     for (const { line, char } of copyViolations(await readFile(file, 'utf8'))) {
       problems.push(`${rel}:${line}: ${char}`);

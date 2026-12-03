@@ -1,18 +1,20 @@
 // The design system's character rules for long-form prose: no em dash, no en dash, no `%`,
-// no emoji. Only prose is checked: frontmatter, fenced code, inline code and link URLs are
+// no emoji. Only copy is checked: the frontmatter's top-level `title` and `description` values
+// are kept, while the rest of the frontmatter, fenced code, inline code and link URLs are
 // blanked first, keeping line numbers.
 
 const FORBIDDEN = /[—–%]|\p{Extended_Pictographic}/gu;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const COPY_KEY = /^(?:title|description):\s*(.*)$/;
 
-/** Blank frontmatter and fenced code blocks, line for line. */
+/** Blank frontmatter (except title and description values) and fenced code, line for line. */
 function blankBlocks(lines) {
   const out = [...lines];
   let i = 0;
   if (out[0]?.trim() === '---') {
     const end = out.findIndex((line, n) => n > 0 && line.trim() === '---');
     if (end > 0) {
-      for (; i <= end; i++) out[i] = '';
+      for (; i <= end; i++) out[i] = out[i].match(COPY_KEY)?.[1] ?? '';
     }
   }
   let fence = null; // the opening marker while inside a fenced block
