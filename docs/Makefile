@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help dev build preview test test-site sync sync-check erd erd-check lint
+.PHONY: help dev build preview test test-site sync sync-check erd erd-check examples-check lint
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -31,6 +31,11 @@ erd: ## Regenerate src/data/db.json from the schema dump
 
 erd-check: ## Fail if src/data/db.json is stale
 	node scripts/erd.mjs --check
+
+# Local only: needs the sibling vulnfeed-sdk checkout and `MISE_ENV=examples mise install` once.
+# LANG=<group> runs one group. LANG is also a shell locale variable, so only a command-line value counts.
+examples-check: ## Check the SDK examples against the SDK (local only; LANG=<group> for one)
+	MISE_ENV=examples mise exec -- node scripts/examples-check.mjs $(if $(filter command line,$(origin LANG)),--lang=$(LANG))
 
 lint: ## Run actionlint
 	actionlint

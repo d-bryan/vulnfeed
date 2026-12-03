@@ -25,6 +25,7 @@ mise install && pnpm install
 | `make sync-check` | Fail if the committed reference pages are stale. |
 | `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins). The copy rules gate the authored pages. |
 | `make test-site` | Run the checks on the built site. Run `make build` first, since they read `dist/`. |
+| `make examples-check` | Compile every SDK example in `examples/` against the SDK at its synced commit (TypeScript, Angular, Go, Java and Python). Local only, because CI does not install the toolchains. Run `MISE_ENV=examples mise install` once first. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. |
 | `make lint` | Lint the workflow with actionlint. |
 
 ## Rules

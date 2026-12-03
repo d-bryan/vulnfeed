@@ -84,6 +84,7 @@ export default defineConfig({
             'server/config',
           ],
         },
+        { label: 'SDK', items: [{ label: 'Operations', items: [{ autogenerate: { directory: 'sdk/operations' } }] }] },
         {
           label: 'Reference',
           items: [
