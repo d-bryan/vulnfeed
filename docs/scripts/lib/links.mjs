@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { relativeHref } from './routes.mjs';
+import { siteHref } from './routes.mjs';
 
 const OWNER = 'd-bryan';
 
@@ -23,7 +23,7 @@ function isImage(line, closeIdx) {
 }
 
 /** New destination for a relative `target`, or `null` to leave it as written. */
-function rewriteTarget(target, image, { file, sha, files }) {
+function rewriteTarget(target, image, { file, sha, files, base }) {
   if (target === '' || target.startsWith('#') || target.startsWith('/') || SCHEME.test(target)) return null;
 
   const hash = target.indexOf('#');
@@ -35,7 +35,7 @@ function rewriteTarget(target, image, { file, sha, files }) {
   if (path === '..' || path.startsWith('../')) return null;
 
   const entry = files.find((f) => f.repo === file.repo && f.repoPath === path);
-  if (entry) return relativeHref(file.slug, entry.slug, anchor);
+  if (entry) return siteHref(base, entry.slug, anchor);
   if (image) return `https://raw.githubusercontent.com/${OWNER}/${file.repo}/${sha}/${path}`;
   return `https://github.com/${OWNER}/${file.repo}/blob/${sha}/${path}${anchor}`;
 }
@@ -62,11 +62,11 @@ function rewriteLine(line, ctx) {
 }
 
 /**
- * Rewrite relative links, images and reference definitions in a markdown body: to a site route when the
+ * Rewrite relative links, images and reference definitions in a markdown body: to a site-absolute route (under `base`) when the
  * target is a synced page, otherwise to a GitHub URL pinned to `sha`. Fenced and inline code are untouched.
  */
-export function rewriteLinks(body, { file, sha, files }) {
-  const ctx = { file, sha, files };
+export function rewriteLinks(body, { file, sha, files, base }) {
+  const ctx = { file, sha, files, base };
   let fence = null; // { char, length } while inside a fenced block
   return body
     .split('\n')

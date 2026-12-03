@@ -15,8 +15,9 @@ export function slugFor(prefix, destPath) {
   return posix.join(prefix, slug);
 }
 
-/** Trailing-slash URL from one page slug to another, relative to the page's own URL. */
-export function relativeHref(fromSlug, toSlug, anchor = '') {
-  const rel = posix.relative(fromSlug, toSlug);
-  return `${rel === '' ? './' : `${rel}/`}${anchor}`;
+/** Site-absolute, trailing-slash URL for a page slug under `base` (e.g. `/vulnfeed-docs`); `anchor` keeps its `#`. */
+export function siteHref(base, slug, anchor = '') {
+  const prefix = base.replace(/\/+$/, '');
+  const path = slug.replace(/^\/+|\/+$/g, '');
+  return `${prefix}/${path === '' ? '' : `${path}/`}${anchor}`;
 }

@@ -14,7 +14,7 @@ const otherRepo15 = entry('vulnfeed', 'docs/adr/0015-elsewhere.md', 'server/adr/
 const files = [adr14, adr15, otherRepo15];
 
 function render(text, file, entries = files) {
-  return renderPage({ text, file, sha: SHA, files: entries });
+  return renderPage({ text, file, sha: SHA, files: entries, base: '/vulnfeed-docs' });
 }
 
 test('splitTitle removes the H1 and the blank line after it', () => {
@@ -56,14 +56,14 @@ test('frontmatter title is valid YAML (a JSON string)', () => {
 test('a superseded page carries the caution, a resolved link and a caution badge', () => {
   const out = render('# ADR-0014: Old\n\n- Status: Superseded by ADR-0015\n', adr14);
   assert.match(out, /:::caution\[Superseded\]/);
-  assert.ok(out.includes('[ADR-0015](../0015-server-is-vulnfeed-taken-as-published/)'));
+  assert.ok(out.includes('[ADR-0015](/vulnfeed-docs/reference/sdk/adr/0015-server-is-vulnfeed-taken-as-published/)'));
   assert.match(out, /sidebar:\n {2}badge:\n {4}text: Superseded\n {4}variant: caution\n/);
 });
 
 test('an unresolved superseding id is plain text, and other repos do not resolve it', () => {
   const out = render('# ADR-0014: Old\n\n- Status: Superseded by ADR-0015, ADR-0099\n', adr14, [adr14, otherRepo15]);
   assert.match(out, /Superseded by ADR-0015, ADR-0099\.\n:::/);
-  assert.ok(!out.includes('](../'));
+  assert.ok(!out.includes('](/vulnfeed-docs/'));
 });
 
 test('badges for Proposed and Deprecated', () => {

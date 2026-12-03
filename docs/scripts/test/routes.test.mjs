@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { destPathFor, slugFor, relativeHref } from '../lib/routes.mjs';
+import { destPathFor, slugFor, siteHref } from '../lib/routes.mjs';
 
 test('destPathFor', () => {
   assert.equal(destPathFor('server/adr', 'ADR-001-embed-upstream-libraries.md'), 'server/adr/adr-001-embed-upstream-libraries.md');
@@ -13,8 +13,9 @@ test('slugFor', () => {
   assert.equal(slugFor('reference', 'server/architecture/index.md'), 'reference/server/architecture');
 });
 
-test('relativeHref', () => {
-  assert.equal(relativeHref('reference/server/adr/adr-001-x', 'reference/server/adr/adr-004-y'), '../adr-004-y/');
-  assert.equal(relativeHref('reference/server/adr/adr-001-x', 'reference/server/architecture', '#context'), '../../architecture/#context');
-  assert.equal(relativeHref('a/b', 'a/b'), './');
+test('siteHref', () => {
+  assert.equal(siteHref('/vulnfeed-docs', 'reference/sdk/adr/0015-x'), '/vulnfeed-docs/reference/sdk/adr/0015-x/');
+  assert.equal(siteHref('/vulnfeed-docs', 'reference/sdk/adr/0015-x', '#context'), '/vulnfeed-docs/reference/sdk/adr/0015-x/#context');
+  assert.equal(siteHref('/vulnfeed-docs', ''), '/vulnfeed-docs/');
+  assert.equal(siteHref('/vulnfeed-docs/', 'a/b/'), '/vulnfeed-docs/a/b/');
 });

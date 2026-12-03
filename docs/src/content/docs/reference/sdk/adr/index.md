@@ -12,25 +12,25 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-separate-repo-pinned-to-a-server-release/) | Separate SDK repo, pinned to one server release | Superseded by ADR-0015 |
-| [0002](0002-generate-from-a-converted-openapi-3-0-document/) | Generate from an OpenAPI 3.0 document converted down from the 3.1 source | Accepted, amended by ADR-0016 |
-| [0003](0003-converter-choice/) | Converter: openapi-down-convert pinned, own converter as fallback | Superseded by ADR-0016 |
-| [0004](0004-pinned-generator-in-a-container/) | openapi-generator 7.25.0, run from its container image pinned by digest | Accepted |
-| [0005](0005-commit-generated-output-with-drift-checks/) | Commit generated output, and fail CI on drift | Accepted, amended by ADR-0016 |
-| [0006](0006-language-targets/) | Five SDK targets | Accepted |
-| [0007](0007-customization-order-of-preference/) | Customization order of preference | Accepted |
-| [0008](0008-test-layers/) | Two test layers: contract tests against Prism, integration tests against a fixture stack | Accepted, amended by ADR-0013 and ADR-0017 |
-| [0009](0009-documentation-outputs/) | API reference docs in HTML and AsciiDoc only | Accepted |
-| [0010](0010-no-publishing-versioning-and-changelog/) | No package publishing; generated versioning, changelog and compatibility table | Accepted |
-| [0011](0011-requirements-in-ears/) | Write spec requirements in EARS | Superseded by ADR-0013 |
-| [0012](0012-openspec-for-requirements-and-changes/) | OpenSpec holds the requirements of record and drives each change | Superseded by ADR-0013 |
-| [0013](0013-openspec-native-requirements/) | OpenSpec native requirements, with the milestone plan written as changes | Accepted |
-| [0014](0014-local-pin-mode-for-development/) | Local pin mode for development, amending ADR-0015 | Accepted |
-| [0015](0015-server-is-vulnfeed-taken-as-published/) | The server is `d-bryan/vulnfeed`, taken as published | Accepted |
-| [0016](0016-generate-from-the-servers-openapi-3-0-document/) | Generate from the server's published OpenAPI 3.0.3 document | Accepted |
-| [0017](0017-sdk-built-ingest-snapshot-and-local-integration-tests/) | Integration data from an SDK-built ingest snapshot, integration tests run locally | Accepted |
-| [0018](0018-prism-from-npm-pinned-by-lockfile/) | Prism from npm, pinned by a lockfile, amending ADR-0008 | Accepted, amended by ADR-0020 |
-| [0019](0019-staging-branch-before-master/) | Feature branches merge into `staging`; only `staging` is promoted to `master` | Accepted |
-| [0020](0020-pnpm-instead-of-npm/) | pnpm instead of npm: a root workspace for the generated TypeScript SDKs, standalone lockfiles elsewhere, amending ADR-0018 | Accepted |
+| [0001](/vulnfeed-docs/reference/sdk/adr/0001-separate-repo-pinned-to-a-server-release/) | Separate SDK repo, pinned to one server release | Superseded by ADR-0015 |
+| [0002](/vulnfeed-docs/reference/sdk/adr/0002-generate-from-a-converted-openapi-3-0-document/) | Generate from an OpenAPI 3.0 document converted down from the 3.1 source | Accepted, amended by ADR-0016 |
+| [0003](/vulnfeed-docs/reference/sdk/adr/0003-converter-choice/) | Converter: openapi-down-convert pinned, own converter as fallback | Superseded by ADR-0016 |
+| [0004](/vulnfeed-docs/reference/sdk/adr/0004-pinned-generator-in-a-container/) | openapi-generator 7.25.0, run from its container image pinned by digest | Accepted |
+| [0005](/vulnfeed-docs/reference/sdk/adr/0005-commit-generated-output-with-drift-checks/) | Commit generated output, and fail CI on drift | Accepted, amended by ADR-0016 |
+| [0006](/vulnfeed-docs/reference/sdk/adr/0006-language-targets/) | Five SDK targets | Accepted |
+| [0007](/vulnfeed-docs/reference/sdk/adr/0007-customization-order-of-preference/) | Customization order of preference | Accepted |
+| [0008](/vulnfeed-docs/reference/sdk/adr/0008-test-layers/) | Two test layers: contract tests against Prism, integration tests against a fixture stack | Accepted, amended by ADR-0013 and ADR-0017 |
+| [0009](/vulnfeed-docs/reference/sdk/adr/0009-documentation-outputs/) | API reference docs in HTML and AsciiDoc only | Accepted |
+| [0010](/vulnfeed-docs/reference/sdk/adr/0010-no-publishing-versioning-and-changelog/) | No package publishing; generated versioning, changelog and compatibility table | Accepted |
+| [0011](/vulnfeed-docs/reference/sdk/adr/0011-requirements-in-ears/) | Write spec requirements in EARS | Superseded by ADR-0013 |
+| [0012](/vulnfeed-docs/reference/sdk/adr/0012-openspec-for-requirements-and-changes/) | OpenSpec holds the requirements of record and drives each change | Superseded by ADR-0013 |
+| [0013](/vulnfeed-docs/reference/sdk/adr/0013-openspec-native-requirements/) | OpenSpec native requirements, with the milestone plan written as changes | Accepted |
+| [0014](/vulnfeed-docs/reference/sdk/adr/0014-local-pin-mode-for-development/) | Local pin mode for development, amending ADR-0015 | Accepted |
+| [0015](/vulnfeed-docs/reference/sdk/adr/0015-server-is-vulnfeed-taken-as-published/) | The server is `d-bryan/vulnfeed`, taken as published | Accepted |
+| [0016](/vulnfeed-docs/reference/sdk/adr/0016-generate-from-the-servers-openapi-3-0-document/) | Generate from the server's published OpenAPI 3.0.3 document | Accepted |
+| [0017](/vulnfeed-docs/reference/sdk/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests/) | Integration data from an SDK-built ingest snapshot, integration tests run locally | Accepted |
+| [0018](/vulnfeed-docs/reference/sdk/adr/0018-prism-from-npm-pinned-by-lockfile/) | Prism from npm, pinned by a lockfile, amending ADR-0008 | Accepted, amended by ADR-0020 |
+| [0019](/vulnfeed-docs/reference/sdk/adr/0019-staging-branch-before-master/) | Feature branches merge into `staging`; only `staging` is promoted to `master` | Accepted |
+| [0020](/vulnfeed-docs/reference/sdk/adr/0020-pnpm-instead-of-npm/) | pnpm instead of npm: a root workspace for the generated TypeScript SDKs, standalone lockfiles elsewhere, amending ADR-0018 | Accepted |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.

@@ -65,7 +65,7 @@ async function renderToTemp({ vfRoot, manifest, fetch }) {
   try {
     for (const file of files) {
       const text = await readSource(repoDirs[file.repo], shas[file.repo], file.repoPath);
-      const page = renderPage({ text, file, sha: shas[file.repo], files });
+      const page = renderPage({ text, file, sha: shas[file.repo], files, base: manifest.base });
       const target = join(tmp, file.destPath);
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, page);

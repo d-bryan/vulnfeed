@@ -13,6 +13,7 @@ const IDENTITY = ['-c', 'user.name=vulnfeed-docs-test', '-c', 'user.email=test@e
 
 const manifest = {
   ref: 'origin/master',
+  base: '/vulnfeed-docs',
   prefix: 'reference',
   outDir: 'unused',
   sources: [
@@ -93,7 +94,7 @@ test('sync writes the expected pages with matching slugs', async (t) => {
   }
   const flow = files.find((f) => f.destPath === 'alpha/diagrams/flow.md');
   assert.equal(flow.kind, 'mmd');
-  assert.match(await readFile(join(outDir, 'alpha/adr/index.md'), 'utf8'), /\]\(0001-first\/\)/);
+  assert.match(await readFile(join(outDir, 'alpha/adr/index.md'), 'utf8'), /\]\(\/vulnfeed-docs\/reference\/alpha\/adr\/0001-first\/\)/);
 });
 
 test('sync rejects a missing checkout and leaves outDir untouched', async (t) => {
