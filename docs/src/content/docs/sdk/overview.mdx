@@ -31,10 +31,11 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     ```sh
     make -C ../vulnfeed-sdk build LANG=typescript-fetch
     mkdir -p vendor
-    pnpm --dir ../vulnfeed-sdk/sdks/typescript-fetch pack --pack-destination "$PWD/vendor"
+    pnpm --dir ../vulnfeed-sdk/sdks/typescript-fetch pack \
+      --pack-destination "$PWD/vendor"
     ```
 
-    ```json
+    ```json wrap
     "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz"
     ```
 
@@ -42,13 +43,15 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     pnpm install
     ```
 
-    The fetch folder's [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to.
+    The fetch folder's [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
   </TabItem>
   <TabItem label="Angular">
-    The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then install the built package as the [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/README.md) describes, as a tarball or with `npm link`.
+    The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then link the built package into your project with `npm link`, the route the [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/README.md) describes. Its `dist.tgz` route has no step that creates the tarball, so I skip it.
 
     ```sh
     make -C ../vulnfeed-sdk build LANG=typescript-angular
+    (cd ../vulnfeed-sdk/sdks/typescript-angular/dist && npm link)
+    npm link @d-bryan/vulnfeed-sdk-angular
     ```
 
     The README's own `npm install` and `npm run build` in that folder should work too, since `npm install` brings in the dev dependencies that `ng-packagr` needs, but I have not run that route, and it takes whatever the `^` ranges resolve to instead of the lockfile's versions.
@@ -109,10 +112,10 @@ The server's rules apply to every SDK call, and they are written down once, on t
 | Java | `Problems.status(e)` and `Problems.errorModel(e)` for an `ApiException` |
 | Python | `to_problem(e)` from `vulnfeed_sdk.problem`, returns `(status, model)` |
 
-**Timeouts.** None of the generated clients sets one for you, so a call can wait as long as the server lets it. Where you set it depends on the language, and the [service pattern](/vulnfeed-docs/sdk/patterns/service/) and [CLI pattern](/vulnfeed-docs/sdk/patterns/cli/) use the first two.
+**Timeouts.** None of the generated clients sets one for you, so set one yourself. Otherwise the only limit is whatever the HTTP stack underneath imposes. Where you set it depends on the language, and the [service pattern](/vulnfeed-docs/sdk/patterns/service/) and [CLI pattern](/vulnfeed-docs/sdk/patterns/cli/) use the first two.
 
 - TypeScript: the fetch client takes `RequestInit` overrides per call, so pass `{ signal: AbortSignal.timeout(ms) }` ([runtime.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/src/runtime.ts)).
 - Go: the client is built on `http.DefaultClient` ([client.go](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/go/client.go)), so the deadline is the `context` you pass to the call.
 - Java: `ApiClient` has `setReadTimeout` and `setConnectTimeout`, null by default ([ApiClient.java](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/java/src/main/java/io/github/dbryan/vulnfeed/ApiClient.java)).
 - Python: each call takes `_request_timeout`, and none is used when it is unset ([rest.py](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/python/vulnfeed_sdk/rest.py)).
-- Angular: `HttpClient` has no default timeout. Its request `timeout` option (in milliseconds) is not passed through by the generated service methods, whose `options` take only `httpHeaderAccept`, `context` and `transferCache` ([cve.service.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/api/cve.service.ts)), so pipe RxJS `timeout()` onto the returned observable.
+- Angular: `HttpClient` has no default timeout, and its request `timeout` option is listed in the [`HttpClientCommonOptions` reference](https://angular.dev/api/common/http/HttpClientCommonOptions). That option is not passed through by the generated service methods, whose `options` take only `httpHeaderAccept`, `context` and `transferCache` ([cve.service.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/api/cve.service.ts)), so pipe RxJS `timeout()` onto the returned observable.
