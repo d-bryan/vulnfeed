@@ -1,4 +1,4 @@
-// Prints the first Debian 12 advisory ID, and the next cursor.
+// Prints the first Debian 12 advisory ID and the next cursor.
 import {
   Configuration,
   OvalApi,

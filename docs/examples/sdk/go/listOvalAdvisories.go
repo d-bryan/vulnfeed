@@ -1,4 +1,4 @@
-// Prints the first Debian 12 advisory ID, and the next cursor.
+// Prints the first Debian 12 advisory ID and the next cursor.
 package main
 
 import (
@@ -18,8 +18,8 @@ func main() {
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).OvalAPI
 	ctx := context.Background()
-	page, _, err := api.ListOvalAdvisories(ctx, "debian", "12").
-		Limit(5).Execute()
+	page, _, err := api.ListOvalAdvisories(
+		ctx, "debian", "12").Limit(5).Execute()
 	if err != nil {
 		log.Fatal(err)
 	}

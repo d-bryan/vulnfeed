@@ -1,4 +1,4 @@
-// Prints Debian 12's first openssl definition and next cursor.
+// Prints the first Debian 12 openssl definition and the cursor.
 import io.github.dbryan.vulnfeed.ApiClient;
 import io.github.dbryan.vulnfeed.api.OvalApi;
 import java.net.URI;

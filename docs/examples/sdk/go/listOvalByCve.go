@@ -18,8 +18,8 @@ func main() {
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).OvalAPI
 	ctx := context.Background()
-	res, _, err := api.ListOvalByCve(ctx, "debian", "12",
-		"CVE-2024-6387").Execute()
+	res, _, err := api.ListOvalByCve(
+		ctx, "debian", "12", "CVE-2024-6387").Execute()
 	if err != nil {
 		log.Fatal(err)
 	}

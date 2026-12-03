@@ -1,4 +1,4 @@
-// Exposes the first CVE ID matching PAN-OS, and the next cursor.
+// Exposes the first CVE ID matching PAN-OS and the next cursor.
 import { Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { map } from 'rxjs';

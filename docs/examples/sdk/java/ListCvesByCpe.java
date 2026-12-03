@@ -1,4 +1,4 @@
-// Prints the first CVE ID matching PAN-OS, and the next cursor.
+// Prints the first CVE ID matching PAN-OS and the next cursor.
 import io.github.dbryan.vulnfeed.ApiClient;
 import io.github.dbryan.vulnfeed.api.CveApi;
 import java.net.URI;

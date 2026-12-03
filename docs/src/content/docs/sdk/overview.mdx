@@ -26,33 +26,30 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
-    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise install` in the SDK checkout, per the README). Then pack, add the file dependency and install.
+    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise install` in the SDK checkout, per the README). Then pack, and add the tarball.
 
     ```sh
     make -C ../vulnfeed-sdk build LANG=typescript-fetch
     mkdir -p vendor
     pnpm --dir ../vulnfeed-sdk/sdks/typescript-fetch pack \
       --pack-destination "$PWD/vendor"
+    pnpm add ./vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz
     ```
 
-    ```json wrap
-    "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz"
-    ```
-
-    ```sh
-    pnpm install
-    ```
+    `pnpm add` of a local tarball writes the same `file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz` dependency that the client commits and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I checked that on a dummy package and did not run it against the SDK.
 
     The fetch folder's [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
   </TabItem>
   <TabItem label="Angular">
-    The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then link the built package into your project with `npm link`, the route the [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/README.md) describes. Its `dist.tgz` route has no step that creates the tarball, so I skip it.
+    The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then link the built package into your project with `npm link`. That is the route the [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/README.md) describes. I have not run it here. Its `dist.tgz` route has no step that creates the tarball, so I skip that one.
 
     ```sh
     make -C ../vulnfeed-sdk build LANG=typescript-angular
     (cd ../vulnfeed-sdk/sdks/typescript-angular/dist && npm link)
     npm link @d-bryan/vulnfeed-sdk-angular
     ```
+
+    A linked package resolves its imports from the SDK checkout, so it can load a second copy of `@angular/core` from the SDK's own `node_modules`. If your app hits that, setting `preserveSymlinks` in its `angular.json` build options makes it resolve one copy.
 
     The README's own `npm install` and `npm run build` in that folder should work too, since `npm install` brings in the dev dependencies that `ng-packagr` needs, but I have not run that route, and it takes whatever the `^` ranges resolve to instead of the lockfile's versions.
   </TabItem>
@@ -118,4 +115,4 @@ The server's rules apply to every SDK call, and they are written down once, on t
 - Go: the client is built on `http.DefaultClient` ([client.go](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/go/client.go)), so the deadline is the `context` you pass to the call.
 - Java: `ApiClient` has `setReadTimeout` and `setConnectTimeout`, null by default ([ApiClient.java](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/java/src/main/java/io/github/dbryan/vulnfeed/ApiClient.java)).
 - Python: each call takes `_request_timeout`, and none is used when it is unset ([rest.py](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/python/vulnfeed_sdk/rest.py)).
-- Angular: `HttpClient` has no default timeout, and its request `timeout` option is listed in the [`HttpClientCommonOptions` reference](https://angular.dev/api/common/http/HttpClientCommonOptions). That option is not passed through by the generated service methods, whose `options` take only `httpHeaderAccept`, `context` and `transferCache` ([cve.service.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/api/cve.service.ts)), so pipe RxJS `timeout()` onto the returned observable.
+- Angular: `HttpClient` takes an optional request `timeout` (listed in the [`HttpClientCommonOptions` reference](https://angular.dev/api/common/http/HttpClientCommonOptions)), but the generated service methods do not pass it: their `options` take only `httpHeaderAccept`, `context` and `transferCache` ([cve.service.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/api/cve.service.ts)), so pipe RxJS `timeout()` onto the returned observable.

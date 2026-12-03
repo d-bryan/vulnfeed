@@ -1,4 +1,4 @@
-// Prints the first CVE ID matching PAN-OS, and the next cursor.
+// Prints the first CVE ID matching PAN-OS and the next cursor.
 package main
 
 import (

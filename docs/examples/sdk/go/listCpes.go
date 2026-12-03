@@ -18,8 +18,8 @@ func main() {
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).CpeAPI
 	ctx := context.Background()
-	page, _, err := api.ListCpes(ctx, "golang", "go").
-		Limit(5).Execute()
+	page, _, err := api.ListCpes(
+		ctx, "golang", "go").Limit(5).Execute()
 	if err != nil {
 		log.Fatal(err)
 	}

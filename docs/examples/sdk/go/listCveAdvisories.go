@@ -18,8 +18,8 @@ func main() {
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).CveAPI
 	ctx := context.Background()
-	page, _, err := api.ListCveAdvisories(ctx, "cisco").
-		Limit(5).Execute()
+	page, _, err := api.ListCveAdvisories(
+		ctx, "cisco").Limit(5).Execute()
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -119,6 +119,8 @@ export default defineEcConfig({
 	useStarlightDarkModeSwitch: false,
 	useStarlightUiThemeColors: false,
 	plugins: [pips],
+	// Pinned: the 66-column rule in scripts/test/examples.test.mjs counts a tab as 2.
+	tabWidth: 2,
 	styleOverrides: {
 		borderRadius: t['radius-lg'],
 		borderWidth: '1px',

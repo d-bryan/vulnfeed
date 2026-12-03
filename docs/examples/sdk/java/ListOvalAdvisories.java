@@ -1,4 +1,4 @@
-// Prints the first Debian 12 advisory ID, and the next cursor.
+// Prints the first Debian 12 advisory ID and the next cursor.
 import io.github.dbryan.vulnfeed.ApiClient;
 import io.github.dbryan.vulnfeed.api.OvalApi;
 import java.net.URI;

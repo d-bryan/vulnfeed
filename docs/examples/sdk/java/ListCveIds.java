@@ -14,7 +14,8 @@ public class ListCveIds {
         .setBasePath("");
     var page = new CveApi(client).listCveIds(null, 5L, null);
     var items = page.getItems();
-    System.out.println((items == null || items.isEmpty() ? null
-        : items.get(0)) + " " + page.getNextCursor());
+    var first = items == null || items.isEmpty() ? null
+        : items.get(0);
+    System.out.println(first + " " + page.getNextCursor());
   }
 }

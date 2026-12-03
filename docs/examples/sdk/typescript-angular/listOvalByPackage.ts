@@ -1,4 +1,4 @@
-// Exposes Debian 12's first openssl definition and next cursor.
+// Exposes the first Debian 12 openssl definition and the cursor.
 import { Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { map } from 'rxjs';
