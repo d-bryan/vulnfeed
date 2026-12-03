@@ -54,3 +54,6 @@ go.work.sum
 # Site build
 node_modules/
 .astro/
+
+# Playwright MCP page snapshots (scratch)
+.playwright-mcp/
