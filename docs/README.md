@@ -29,14 +29,14 @@ mise install && pnpm install
 | `make erd-check` | Fail if `src/data/db.json` is stale. |
 | `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins). The copy rules gate the authored pages. |
 | `make test-site` | Run the checks on the built site. Run `make build` first, since they read `dist/`. |
-| `make examples-check` | Compile every SDK example in `examples/` against the SDK at its synced commit (TypeScript, Angular, Go, Java and Python), reading the SDK at the commit pinned in `src/data/provenance.json`. Local only, because CI does not install the toolchains or `examples/node_modules`. Run `MISE_ENV=examples mise install` once first; the pins are in `mise.examples.toml`. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. |
+| `make examples-check` | Compile every SDK example in `examples/` (TypeScript, Angular, Go, Java and Python), reading the SDK at the commit pinned in `src/data/provenance.json`. It needs the sibling `../vulnfeed-sdk` checkout with `origin/master` at that pin. Local only, because CI does not install the toolchains or `examples/node_modules`. Run `MISE_ENV=examples mise install` once first; the pins are in `mise.examples.toml`. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. |
 | `make lint` | Lint the workflow with actionlint. |
 
 ## Rules
 
 - Never edit `src/content/docs/reference/`, `src/data/` or `public/openapi/`. They are generated: refresh them with `make sync` (and `make erd` for `src/data/db.json`) and check them with `make sync-check` and `make erd-check`. CI never runs the sync, it builds the committed content.
 - `data/vulnfeed-db-schema.sql` is the one hand-supplied input: a schema-only dump of a full ingest. `data/README.md` says where it came from and how to refresh it. Do not edit the dump by hand.
-- Every line in an `examples/` file is at most 66 columns (a tab counts as 2), because that is the rendered code width. `examples/package.json` has its own lockfile.
+- Every line in `examples/sdk/`, `examples/setup/` and `examples/patterns/` is at most 66 columns (tab = 2), the rendered code width. `make test` enforces it. `examples/package.json` has its own lockfile.
 - Authored pages link their GitHub sources pinned to the commit each repo was synced from. After `make sync` moves a repo, `make test` flags every authored link that still pins the old SHA: recheck that copy against the new source, then update the links.
 - The look comes from `obsidian-portfolio-design-system/`, which is read only. `DESIGN.md` there is the authority.
 - The site is served under the `/vulnfeed-docs` base, and internal links include it. The base is set in `astro.config.mjs` and mirrored in `scripts/sync-manifest.json`; a test keeps the two equal, so change both together.
@@ -53,7 +53,7 @@ mise install && pnpm install
 - [ ] The repo's Pages source is set to the `gh-pages` branch.
 - [ ] Signed out, an anonymous reader can open the provenance links (the pinned `github.com/d-bryan/...` links) and run the HTTPS clones on the getting-started pages.
 - [ ] Once this repo has a remote, link `data/vulnfeed-db-schema.sql` and `data/README.md` from the Database overview. They are cited by name only today.
-- [ ] The vulnfeed OpenAPI document has no top-level schema descriptions, so the Schemas page shows names only until the server adds doc tags upstream.
+- [ ] The vulnfeed OpenAPI document has no top-level schema descriptions, so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
 - [ ] The `npm link` Angular install route and the `pnpm add` TypeScript route on the SDK Overview were not run against the SDK.
 - [ ] The owner has reviewed all the copy written for the site.
 

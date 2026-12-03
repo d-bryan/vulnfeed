@@ -10,7 +10,7 @@
 // sideways instead. Home and system diagrams are authored to fit and keep plain fit-to-width.
 //
 // On the database pages a diagram taller than the well's cap (`.ob-pan`, see obsidian-starlight.css)
-// becomes a bounded viewport that scrolls both ways, and opens centred on its tables. A layered layout
+// becomes a bounded viewport that scrolls both ways. Any well that scrolls opens centred on its tables. A layered layout
 // leaves blank corners (a hub sits mid-height, its leaves fan out one side), so opening at 0,0 shows
 // empty space.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
@@ -47,10 +47,14 @@ const reference = id.startsWith('reference/') || id.startsWith('server/database'
 					svg.style.minWidth = Math.min(natural, Math.ceil((natural * FLOOR) / font)) + 'px';
 					const well = svg.closest('pre.mermaid');
 					if (!well) return;
-					if (location.pathname.includes('/server/database') && !well.dataset.obPan) {
-						if (svg.getBoundingClientRect().height > PAN_HEIGHT) {
+					if (location.pathname.includes('/server/database')) {
+						if (!well.dataset.obPan && svg.getBoundingClientRect().height > PAN_HEIGHT) {
 							well.dataset.obPan = '1';
 							well.classList.add('ob-pan');
+						}
+						// Open any well that scrolls on its tables, once. The layout leaves blank corners.
+						if (!well.dataset.obCentred && (well.classList.contains('ob-pan') || well.scrollWidth > well.clientWidth)) {
+							well.dataset.obCentred = '1';
 							const nodes = [...svg.querySelectorAll('g.node')].map((n) => n.getBoundingClientRect());
 							if (nodes.length) {
 								const mid = (key, size) => nodes.reduce((sum, r) => sum + r[key] + r[size] / 2, 0) / nodes.length;

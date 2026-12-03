@@ -47,6 +47,23 @@ flowchart TB
 
 </Section>
 
+<Section id="reference" eyebrow="Look it up" title="Server and SDK">
+  <div class="ob-grid ob-home-repos">
+    <ProjectCard
+      href="/vulnfeed-docs/server/feeds/"
+      title="Server reference"
+      summary="The server's feeds, routes, schemas, database tables and ingest config, with sources linked at the commit I synced from."
+      stack={['Feeds', 'Routes', 'Schemas', 'Database', 'Ingest config']}
+    />
+    <ProjectCard
+      href="/vulnfeed-docs/sdk/overview/"
+      title="Using the SDKs"
+      summary="How to install the SDKs, three patterns for using one, and a type-checked example of each of the 14 operations in all five languages."
+      stack={['TypeScript', 'Angular', 'Go', 'Java', 'Python']}
+    />
+  </div>
+</Section>
+
 <Section id="decisions" eyebrow="Decisions" title="Key decisions">
   <div class="ob-cq">
     <ul class="ob-articles not-content">
@@ -139,23 +156,6 @@ flowchart TB
       title="vulnfeed-charts"
       summary="Two Helm charts and a kind cluster on Podman, driven by Tilt, that run the whole stack on loopback."
       stack={['Helm', 'kind', 'Tilt', 'Podman']}
-    />
-  </div>
-</Section>
-
-<Section id="reference" eyebrow="Reference" title="Look something up">
-  <div class="ob-grid ob-home-repos">
-    <ProjectCard
-      href="/vulnfeed-docs/server/feeds/"
-      title="Server reference"
-      summary="The feeds it loads, the routes it serves, its schemas and database tables, and the config ingest reads, with sources linked at the commit I synced from."
-      stack={['Feeds', 'Routes', 'Schemas', 'Database', 'Ingest config']}
-    />
-    <ProjectCard
-      href="/vulnfeed-docs/sdk/overview/"
-      title="Using the SDKs"
-      summary="How to install the SDKs, three patterns for using one, and a type-checked example of each of the 14 operations in all five languages."
-      stack={['TypeScript', 'Angular', 'Go', 'Java', 'Python']}
     />
   </div>
 </Section>
