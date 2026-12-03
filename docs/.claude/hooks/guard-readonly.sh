@@ -5,11 +5,12 @@
 #   - files directly in vf/ itself
 # vf/ is found two levels up from git's common dir (works from worktrees); VF_ROOT overrides.
 # Fails closed: any error denies the edit. Covers Claude's file tools only, not Bash.
+# Denies via exit 2 + stderr (no JSON), so odd characters in a path can't break the block.
 set -uo pipefail
 
 deny() {
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$1"
-  exit 0
+  printf '%s\n' "$1" >&2
+  exit 2
 }
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
