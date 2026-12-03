@@ -1,0 +1,14 @@
+{
+  "ref": "origin/master",
+  "prefix": "reference",
+  "outDir": "src/content/docs/reference",
+  "sources": [
+    { "repo": "vulnfeed",        "dir": "docs/architecture",         "match": "\\.md$",        "dest": "server/architecture" },
+    { "repo": "vulnfeed",        "dir": "docs/architecture/adr",     "match": "\\.md$",        "dest": "server/adr" },
+    { "repo": "vulnfeed",        "dir": "docs/architecture/diagrams","match": "\\.mmd$",       "dest": "server/diagrams" },
+    { "repo": "vulnfeed-sdk",    "dir": "docs/adr",                  "match": "\\.md$",        "dest": "sdk/adr" },
+    { "repo": "vulnfeed-sdk",    "dir": "docs/specs",                "match": "\\.md$",        "dest": "sdk/specs" },
+    { "repo": "vulnfeed-client", "dir": "docs/superpowers/specs",    "match": "-design\\.md$", "dest": "client" },
+    { "repo": "vulnfeed-charts", "dir": "docs/superpowers/specs",    "match": "-design\\.md$", "dest": "charts" }
+  ]
+}
