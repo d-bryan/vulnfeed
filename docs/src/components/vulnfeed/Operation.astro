@@ -17,7 +17,7 @@ const base = import.meta.env.BASE_URL;
 
 // Responses that share a type collapse into one row, in the order of their first status, so seven
 // problem+json errors read as one line. The shared rules for those errors are on the CPE routes page.
-const errorsHref = siteHref(base, 'server/routes/cpe', '#shared-conventions');
+const errorsHref = siteHref(base, 'server/routes/cpe', '#errors');
 const groups: { statuses: string[]; type?: string; ref?: string; problem: boolean; descriptions: string[] }[] = [];
 for (const r of op.responses) {
 	const problem = r.contentType === 'application/problem+json';
@@ -132,11 +132,11 @@ for (const r of op.responses) {
 </div>
 
 <style>
-	/* Long values (paths, type names, descriptions) wrap instead of scrolling. The short columns do not,
-	   or "query" and "Required" would split mid-word. */
+	/* Long values wrap instead of scrolling. break-word, unlike anywhere, keeps a word's full width as the
+	   column minimum, so Name, Type and Description never split mid-word unless one word alone is too wide. */
 	.vf-op td,
 	.vf-op th {
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 	.vf-op .vf-short {
 		white-space: nowrap;
