@@ -7,6 +7,7 @@ import { findVfRoot } from './lib/vf-root.mjs';
 import { destPathFor, slugFor } from './lib/routes.mjs';
 import { fetchMaster, resolveCommit, listFiles, readFile as readSource } from './lib/git.mjs';
 import { renderPage } from './lib/transform.mjs';
+import { buildApi, compareOperations } from './lib/openapi.mjs';
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = resolve(SCRIPTS_DIR, '..');
@@ -40,31 +41,64 @@ function assertDataPath(out) {
   if (!ok) throw new Error(`refusing data output ${out}: it must start with src/data/ or public/openapi/`);
 }
 
-/** Every data output path the manifest names, validated. */
-function dataOutputs(manifest) {
-  const data = manifest.data ?? {};
-  const outs = [...(data.copies ?? []).map((c) => c.out)];
-  if (data.provenance) outs.push(data.provenance.out);
-  for (const out of outs) assertDataPath(out);
-  return outs;
+/** `{ "<repo>": "<sha>" }` with sorted keys, for the repos the plan resolved. */
+function renderProvenance(shas) {
+  const sorted = Object.fromEntries(Object.entries(shas).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return JSON.stringify(sorted, null, 2) + '\n';
 }
 
-/** The repos a plan must resolve: the sources, the data copies and the repos provenance is told to pin. */
-function repoNames(manifest) {
+/** The text of `repoPath` in `repo` at the commit the plan resolved. */
+const readAt = ({ repoDirs, shas }, repo, repoPath) => readSource(repoDirs[repo], shas[repo], repoPath);
+
+/** Build `api.json` from the server spec, once the SDK spec carries the same operations. */
+async function renderApi(ctx, api) {
+  const serverText = await readAt(ctx, api.repo, api.spec);
+  const sdkText = await readAt(ctx, api.sdkRepo, api.sdkSpec);
+  const { serverOnly, sdkOnly } = compareOperations(serverText, sdkText);
+  if (serverOnly.length || sdkOnly.length) {
+    const list = (ids) => (ids.length ? ids.join(', ') : '(none)');
+    throw new Error(
+      `operations differ between ${api.repo} and ${api.sdkRepo}: server only: ${list(serverOnly)}; sdk only: ${list(sdkOnly)}. Release the SDK, then re-sync.`,
+    );
+  }
+  return JSON.stringify(buildApi(serverText), null, 2) + '\n';
+}
+
+/**
+ * Every data output the manifest declares, as `{ out, repos, render }`: the path under the site root,
+ * the repos it reads (resolved by the plan) and `render({ repoDirs, shas })` returning its text.
+ * Declare a new generator here only: validation, the repo union, rendering, writing and the check all derive from this list.
+ */
+function dataGenerators(manifest) {
   const data = manifest.data ?? {};
-  const names = [
-    ...manifest.sources.map((s) => s.repo),
-    ...(data.copies ?? []).map((c) => c.repo),
-    ...(data.provenance?.repos ?? []),
+  const generators = [
+    ...(data.copies ?? []).map(({ repo, path, out }) => ({ out, repos: [repo], render: (ctx) => readAt(ctx, repo, path) })),
   ];
-  return [...new Set(names)];
+  if (data.provenance) {
+    generators.push({ out: data.provenance.out, repos: data.provenance.repos, render: ({ shas }) => renderProvenance(shas) });
+  }
+  if (data.api) {
+    generators.push({ out: data.api.out, repos: [data.api.repo, data.api.sdkRepo], render: (ctx) => renderApi(ctx, data.api) });
+  }
+  const seen = new Set();
+  for (const { out } of generators) {
+    assertDataPath(out);
+    if (seen.has(out)) throw new Error(`duplicate data output ${out}`);
+    seen.add(out);
+  }
+  return generators;
+}
+
+/** The repos a plan must resolve: the sources and every repo a data generator reads. */
+function repoNames(manifest, generators) {
+  return [...new Set([...manifest.sources.map((s) => s.repo), ...generators.flatMap((g) => g.repos)])];
 }
 
 /** Resolve every repo at `manifest.ref`, then list every source file into FileEntries. Writes nothing. */
-async function plan({ vfRoot, manifest, fetch }) {
+async function plan({ vfRoot, manifest, generators, fetch }) {
   const repoDirs = {};
   const shas = {};
-  for (const repo of repoNames(manifest)) {
+  for (const repo of repoNames(manifest, generators)) {
     const dir = join(vfRoot, repo);
     if (!(await exists(dir))) throw new Error(`checkout not found: ${dir} (set VF_ROOT)`);
     if (fetch) await fetchMaster(dir);
@@ -95,19 +129,14 @@ async function plan({ vfRoot, manifest, fetch }) {
   return { files, shas, repoDirs };
 }
 
-/** `{ "<repo>": "<sha>" }` with sorted keys, for the repos the plan resolved. */
-function renderProvenance(shas) {
-  const sorted = Object.fromEntries(Object.entries(shas).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-  return JSON.stringify(sorted, null, 2) + '\n';
-}
-
 /**
  * Plan, then render every page into `<tmp>/reference/` and every data output into `<tmp>/files/<out>`.
  * Returns the directory, the plan and the data output paths. Writes nothing outside the temp directory.
  */
 async function renderToTemp({ vfRoot, manifest, fetch }) {
-  const outs = dataOutputs(manifest);
-  const { files, shas, repoDirs } = await plan({ vfRoot, manifest, fetch });
+  const generators = dataGenerators(manifest);
+  const outs = generators.map((g) => g.out);
+  const { files, shas, repoDirs } = await plan({ vfRoot, manifest, generators, fetch });
   const tmp = await mkdtemp(join(tmpdir(), 'vulnfeed-docs-sync-'));
   const put = async (target, text) => {
     await mkdir(dirname(target), { recursive: true });
@@ -119,12 +148,9 @@ async function renderToTemp({ vfRoot, manifest, fetch }) {
       const page = renderPage({ text, file, sha: shas[file.repo], files, base: manifest.base });
       await put(join(tmp, 'reference', file.destPath), page);
     }
-    // Data generators render here, beside the pages and the provenance file.
-    const data = manifest.data ?? {};
-    for (const { repo, path, out } of data.copies ?? []) {
-      await put(join(tmp, 'files', out), await readSource(repoDirs[repo], shas[repo], path));
+    for (const { out, render } of generators) {
+      await put(join(tmp, 'files', out), await render({ repoDirs, shas }));
     }
-    if (data.provenance) await put(join(tmp, 'files', data.provenance.out), renderProvenance(shas));
   } catch (err) {
     await rm(tmp, { recursive: true, force: true });
     throw err;
