@@ -88,6 +88,17 @@ header.header {
 	border-bottom: 1px solid var(--hairline);
 }
 
+/* No social links: drop the empty group and the divider Starlight draws after it. */
+.header .social-icons:empty {
+	display: none;
+}
+
+/* Pages without a sidebar (the splash home) have no mobile menu to carry the theme switch, so the
+ * header keeps it at every width. Pages with a sidebar keep Starlight's behaviour. */
+:root:not([data-has-sidebar]) .header .right-group {
+	display: flex;
+}
+
 /* The home page's title panel is empty (its Hero carries the h1): drop it and the rule after it. */
 .content-panel:has(> .sl-container:empty) {
 	display: none;
