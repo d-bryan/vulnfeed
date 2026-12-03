@@ -10,9 +10,9 @@ sidebar:
 
 ```mermaid
 flowchart TB
-  up["Upstream feeds"] --> ingest["ingest<br/>read-write role"]
+  up["Upstream feeds"] --> ingest["ingest<br/>read‑write role"]
   ingest --> pg[("PostgreSQL 18<br/>cve, cpe, oval, msrc, meta")]
-  pg --> serve["serve<br/>read-only role"]
+  pg --> serve["serve<br/>read‑only role"]
   serve --> clients["HTTP clients"]
   spec["spec<br/>no database"] --> oas["OpenAPI 3.1 + 3.0.3"]
 ```

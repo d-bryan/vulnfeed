@@ -15,7 +15,7 @@ flowchart TB
   tag["vulnfeed v0.1.0<br/>two spec files"]
   lock["sdk spec.lock<br/>tag, commit, hashes"]
   sdks["5 SDKs<br/>SERVER_TAG, SPEC_SHA256"]
-  tgz["client vendor/<br/>sdk-fetch-0.1.0.tgz"]
+  tgz["client vendor/<br/>sdk‑fetch‑0.1.0.tgz"]
   chart["chart values.yaml<br/>image digests"]
   tag -->|make pin| lock --> sdks -->|pnpm sdk:pack| tgz
   tag -->|images by digest| chart

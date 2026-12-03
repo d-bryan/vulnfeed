@@ -28,7 +28,7 @@ import ProjectCard from '../../components/obsidian/ProjectCard.astro';
 <Section id="system" eyebrow="System" title="How it fits together">
 
 ```mermaid
-%%{init: {"flowchart": {"rankSpacing": 40, "nodeSpacing": 40}}}%%
+%%{init: {"flowchart": {"wrappingWidth": 400, "rankSpacing": 40, "nodeSpacing": 40}}}%%
 flowchart TB
   feeds["Public feeds<br/>CVE, CPE, OVAL, MSRC"] --> ingest["vulnfeed ingest"]
   ingest --> pg[("PostgreSQL 18")] --> serve["vulnfeed serve"]

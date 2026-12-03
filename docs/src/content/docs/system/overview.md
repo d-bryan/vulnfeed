@@ -10,15 +10,15 @@ vulnfeed is four repositories that pass one API contract down a line. A Go serve
 
 ```mermaid
 flowchart TB
-  charts["vulnfeed-charts<br/>Helm, kind, Tilt"] -.->|deploys the stack| run
+  charts["vulnfeed‑charts<br/>Helm, kind, Tilt"] -.->|deploys the stack| run
   subgraph run["Running stack"]
     direction TB
     ingest["vulnfeed ingest"] --> pg[("PostgreSQL 18")] --> serve["vulnfeed serve"]
-    client["vulnfeed-client<br/>React"] -->|/v1| serve
+    client["vulnfeed‑client<br/>React"] -->|/v1| serve
   end
   feeds["Public feeds"] --> ingest
   spec["vulnfeed spec"] --> oas["OpenAPI 3.1 + 3.0.3"]
-  oas -->|make pin| sdk["vulnfeed-sdk<br/>5 SDKs"]
+  oas -->|make pin| sdk["vulnfeed‑sdk<br/>5 SDKs"]
   sdk -->|pnpm sdk:pack| client
 ```
 

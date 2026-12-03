@@ -11,8 +11,8 @@ sidebar:
 ```mermaid
 flowchart TB
   rel["vulnfeed release tag"] -->|make pin| up["spec/upstream/<br/>3.1 + 3.0.3"]
-  up -->|make spec| derived["spec/derived/openapi-3.0.yaml"]
-  derived -->|"make generate<br/>openapi-generator 7.25.0"| sdks["sdks/*: 5 SDKs"]
+  up -->|make spec| derived["spec/derived/openapi‑3.0.yaml"]
+  derived -->|"make generate<br/>openapi‑generator 7.25.0"| sdks["sdks/*: 5 SDKs"]
   derived -->|make docs| docs["HTML + AsciiDoc"]
   up -.->|"Prism mock, CI"| contract["contract tests"]
 ```

@@ -10,12 +10,12 @@ sidebar:
 
 ```mermaid
 flowchart TB
-  tilt["Tilt<br/>kind on Podman"] -->|deploys| client["vulnfeed-client<br/>nginx"]
+  tilt["Tilt<br/>kind on Podman"] -->|deploys| client["vulnfeed‑client<br/>nginx"]
   tilt -->|deploys| serve["vulnfeed serve"]
   client -->|/v1| serve
   serve --> pg[("PostgreSQL 18")]
   job["ingest Jobs<br/>first load, refresh"] --> pg
-  pf["port-forwards<br/>127.0.0.1 only"] -.-> client
+  pf["port‑forwards<br/>127.0.0.1 only"] -.-> client
   pf -.-> serve
 ```
 

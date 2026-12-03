@@ -2,11 +2,17 @@
 // Starlight's page title set as the Obsidian `display-lg` title (Space Grotesk). System pages get
 // the accent-blue glow at the top, like project pages and posts on the portfolio. The home page has
 // no title here: its Hero carries the page's one h1 (id `_top`, the skip link's target).
+//
+// Reference pages (synced from the source repos) get a legibility floor for their Mermaid diagrams.
+// Fitting a wide diagram into the 36rem column can shrink its labels to 6px. On those pages only, each
+// rendered diagram keeps a minimum width at which its smallest label is about 10px, and the dark well
+// scrolls sideways instead. Home and system diagrams are authored to fit and keep plain fit-to-width.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 
 const { id } = Astro.locals.starlightRoute;
 const isHome = id === '';
 const glow = id.startsWith('system/');
+const reference = id.startsWith('reference/');
 ---
 
 {
@@ -15,6 +21,31 @@ const glow = id.startsWith('system/');
 			{glow && <div class="ob-glow ob-glow-blue" aria-hidden="true" />}
 			<Default />
 		</div>
+	)
+}
+{
+	reference && (
+		<script is:inline>
+			(() => {
+				const FLOOR = 10; // smallest rendered label text, in CSS px
+				const fit = (svg) => {
+					const natural = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width;
+					if (!natural) return;
+					let font = Infinity;
+					for (const el of svg.querySelectorAll('foreignObject *, text, tspan')) {
+						if (!el.firstChild || el.firstChild.nodeType !== Node.TEXT_NODE || !el.textContent.trim()) continue;
+						font = Math.min(font, parseFloat(getComputedStyle(el).fontSize) || Infinity);
+					}
+					if (!Number.isFinite(font)) font = 16;
+					svg.style.minWidth = Math.min(natural, Math.ceil((natural * FLOOR) / font)) + 'px';
+					const well = svg.closest('pre.mermaid');
+					if (well && well.scrollWidth > well.clientWidth) well.tabIndex = 0;
+				};
+				const scan = () => document.querySelectorAll('pre.mermaid[data-processed] svg').forEach(fit);
+				new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+				addEventListener('load', scan);
+			})();
+		</script>
 	)
 }
 

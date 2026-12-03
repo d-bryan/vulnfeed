@@ -22,9 +22,6 @@ export default defineConfig({
         // Mermaid 12's default "neo" look adds drop shadows and gradient strokes; the design
         // system allows no shadows, so draw flat.
         look: 'classic',
-        // Node labels wrap at 200px by default, which breaks names such as vulnfeed-charts mid-word
-        // in Geist Mono. 400px keeps whole words; <br/> in a label still sets its line breaks.
-        flowchart: { wrappingWidth: 400 },
         themeVariables: {
           darkMode: true,
           background: dark['surface-card'],
