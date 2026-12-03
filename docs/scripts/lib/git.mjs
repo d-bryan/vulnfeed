@@ -21,6 +21,16 @@ export async function resolveCommit(repoDir, ref) {
   }
 }
 
+/** Whether commit `sha` is in the repo's object database (`git cat-file -e <sha>^{commit}`). */
+export async function hasCommit(repoDir, sha) {
+  try {
+    await git(repoDir, 'cat-file', '-e', `${sha}^{commit}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Sorted repo-relative paths of the blobs directly inside `dir` at commit `sha`. Subdirectories are skipped. */
 export async function listFiles(repoDir, sha, dir) {
   const { stdout } = await git(repoDir, 'ls-tree', '-z', sha, '--', `${dir.replace(/\/+$/, '')}/`);

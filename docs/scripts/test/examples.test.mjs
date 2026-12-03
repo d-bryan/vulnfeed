@@ -64,6 +64,11 @@ test('snippetPath is the inverse of the snippet file name', () => {
 
 const EXCLUDED = sdk.excludedOperations;
 
+/** The snippet files of one language, by its extension, so a stray .DS_Store is not counted or read. */
+function snippetFiles(lang) {
+  return readdirSync(join(ROOT, 'examples', 'sdk', lang.id)).filter((f) => f.endsWith(`.${lang.ext}`));
+}
+
 test('the SDKs leave out the operations the SDK config excludes, and nothing else', () => {
   assert.ok(EXCLUDED.length > 0);
   for (const id of EXCLUDED) assert.ok(api.operations[id], `${id} is excluded but is no known operation`);
@@ -76,26 +81,6 @@ test('14 operations have an SDK method', () => {
   assert.equal(all.length, 14);
   assert.equal(new Set(all).size, 14);
   assert.equal(all.length, Object.keys(api.operations).length - EXCLUDED.length);
-});
-
-test('snippets exist for every operation on a written SDK page', () => {
-  const dir = join(ROOT, 'src', 'content', 'docs', 'sdk', 'operations');
-  const pages = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.mdx')) : [];
-  assert.ok(pages.length > 0, 'no SDK operations page is written yet');
-  for (const file of pages) {
-    const tag = file.replace(/\.mdx$/, '');
-    const page = readFileSync(join(dir, file), 'utf8');
-    for (const id of sdkOperations(tag)) {
-      const heading = new RegExp(`^## ${id}\\n(\\n)+<Operation id="${id}" link="route" />\\n(\\n)+<SdkExample op="${id}" />`, 'm');
-      assert.match(page, heading, `${file}: no "## ${id}" with <Operation link="route"> then <SdkExample>`);
-      for (const lang of LANGS) {
-        assert.ok(existsSync(join(ROOT, snippetPath(lang.id, id))), `missing ${snippetPath(lang.id, id)}`);
-      }
-    }
-    for (const id of EXCLUDED) {
-      assert.ok(!page.includes(`<SdkExample op="${id}" />`), `${file}: ${id} is not in the SDKs`);
-    }
-  }
 });
 
 test('every operation is on its SDK page with all five languages', () => {
@@ -115,7 +100,7 @@ test('every operation is on its SDK page with all five languages', () => {
   }
   assert.equal(all.length, Object.keys(api.operations).length - EXCLUDED.length);
   let files = 0;
-  for (const lang of LANGS) files += readdirSync(join(ROOT, 'examples', 'sdk', lang.id)).length;
+  for (const lang of LANGS) files += snippetFiles(lang).length;
   assert.equal(files, all.length * LANGS.length);
   assert.equal(files, 70);
 });
@@ -124,19 +109,19 @@ test('routes link to the SDK', () => {
   for (const tag of api.tags) {
     const page = readFileSync(join(ROOT, 'src', 'content', 'docs', 'server', 'routes', `${tag.name}.mdx`), 'utf8');
     for (const id of tag.operations) {
-      const linked = page.includes(`<Operation id="${id}" link="sdk" />`);
-      assert.equal(linked, !EXCLUDED.includes(id), `${tag.name}.mdx: ${id} ${EXCLUDED.includes(id) ? 'is not in the SDKs, so must not link to them' : 'must carry link="sdk"'}`);
+      // The link renders after the Operation's children, so the curl example goes inside it and the link follows.
+      const linked = page.includes(`<Operation id="${id}" link="sdk">\n\n<CurlExample op="${id}" />\n\n</Operation>`);
+      assert.equal(linked, !EXCLUDED.includes(id), `${tag.name}.mdx: ${id} ${EXCLUDED.includes(id) ? 'is not in the SDKs, so must not link to them' : 'must carry link="sdk" with its CurlExample inside the Operation'}`);
+      if (EXCLUDED.includes(id)) assert.ok(!page.includes(`<Operation id="${id}" link=`), `${tag.name}.mdx: ${id} must not link`);
     }
   }
 });
 
 test('no snippet for an unknown operation', () => {
   for (const lang of LANGS) {
-    const dir = join(ROOT, 'examples', 'sdk', lang.id);
-    assert.ok(existsSync(dir), `no examples/sdk/${lang.id}`);
-    for (const file of readdirSync(dir)) {
+    assert.ok(existsSync(join(ROOT, 'examples', 'sdk', lang.id)), `no examples/sdk/${lang.id}`);
+    for (const file of snippetFiles(lang)) {
       const stem = file.slice(0, -`.${lang.ext}`.length);
-      assert.ok(file.endsWith(`.${lang.ext}`), `${lang.id}/${file}: wrong extension`);
       if (lang.id === 'java') assert.match(stem, /^[A-Z]/, `${lang.id}/${file}: a Java file is PascalCase`);
       const id = lang.id === 'java' ? stem[0].toLowerCase() + stem.slice(1) : stem;
       assert.ok(api.operations[id], `${lang.id}/${file} names no known operation`);
@@ -158,7 +143,7 @@ test('every snippet is short and opens with a one-line comment', () => {
   const comment = { go: '//', java: '//', python: '#', 'typescript-fetch': '//', 'typescript-angular': '//' };
   for (const lang of LANGS) {
     const dir = join(ROOT, 'examples', 'sdk', lang.id);
-    for (const file of readdirSync(dir)) {
+    for (const file of snippetFiles(lang)) {
       const lines = readFileSync(join(dir, file), 'utf8').trimEnd().split('\n');
       const max = MAX_LINES[lang.id] ?? 18;
       assert.ok(lines.length >= 5 && lines.length <= max, `${lang.id}/${file}: ${lines.length} lines, want 5 to ${max}`);
@@ -191,14 +176,16 @@ test('every setup file exists', () => {
   }
 });
 
-/** Every file under `dir`, as absolute paths. */
+/** Every file under `dir`, as absolute paths, leaving out dotfiles such as .DS_Store. */
 function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => !e.name.startsWith('.'))
+    .flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
 test('every pattern file is shown on its page', () => {
   const root = join(ROOT, 'examples', 'patterns');
-  const names = readdirSync(root).sort();
+  const names = readdirSync(root).filter((n) => !n.startsWith('.')).sort();
   assert.deepEqual(names, ['cli', 'service', 'ui-component']);
   for (const name of names) {
     const page = join(ROOT, 'src', 'content', 'docs', 'sdk', 'patterns', `${name}.mdx`);

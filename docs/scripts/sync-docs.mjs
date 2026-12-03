@@ -236,13 +236,13 @@ async function main(argv) {
   if (check) {
     const { ok, diff } = await checkSync(args);
     if (!ok) {
-      console.error(`${outDir} is out of date with ${manifest.ref}:`);
+      console.error(`Synced output is out of date with ${manifest.ref}:`);
       for (const line of diff) console.error(`  ${line}`);
       console.error('Run `make sync` and commit the result.');
       process.exitCode = 1;
       return;
     }
-    console.log('reference docs are up to date');
+    console.log('synced output is up to date');
     return;
   }
 

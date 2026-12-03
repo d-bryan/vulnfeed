@@ -2,7 +2,8 @@
 // Local only: it needs the sibling vulnfeed-sdk checkout and the toolchains in mise.examples.toml
 // (run `MISE_ENV=examples mise install` once). Usage: node scripts/examples-check.mjs [--lang=<group>]
 //
-// The SDK repo is read through `git archive` into a temp dir; its working tree is never touched.
+// The SDK repo is read through `git archive` of the commit pinned in src/data/provenance.json into a temp dir; its
+// working tree is never touched. If origin/master has moved on, the pin is still what gets checked.
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,7 +11,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { findVfRoot } from './lib/vf-root.mjs';
-import { resolveCommit } from './lib/git.mjs';
+import { hasCommit, resolveCommit } from './lib/git.mjs';
 import { extractArchive } from './lib/extract-archive.mjs';
 
 const run = promisify(execFile);
@@ -205,9 +206,12 @@ async function main() {
   }
 
   const sdk = join(await findVfRoot(), 'vulnfeed-sdk');
-  const sha = await resolveCommit(sdk, 'origin/master');
-  const pinned = JSON.parse(await readFile(join(ROOT, 'src/data/provenance.json'), 'utf8'))['vulnfeed-sdk'];
-  if (sha !== pinned) throw usage(`vulnfeed-sdk origin/master is ${sha}, docs are pinned to ${pinned}; run make sync`);
+  const sha = JSON.parse(await readFile(join(ROOT, 'src/data/provenance.json'), 'utf8'))['vulnfeed-sdk'];
+  if (!(await hasCommit(sdk, sha))) {
+    throw usage(`the pinned vulnfeed-sdk commit ${sha} is not in ${sdk}; run git -C ${sdk} fetch origin`);
+  }
+  const head = await resolveCommit(sdk, 'origin/master');
+  if (head !== sha) console.log(`examples-check: vulnfeed-sdk origin/master is ${head}; checking the pinned ${sha}`);
   const tmp = await mkdtemp(join(tmpdir(), 'vulnfeed-examples-'));
   try {
     await unpackSdk(sdk, sha, tmp);
