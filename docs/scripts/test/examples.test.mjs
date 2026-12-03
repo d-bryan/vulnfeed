@@ -98,6 +98,38 @@ test('snippets exist for every operation on a written SDK page', () => {
   }
 });
 
+test('every operation is on its SDK page with all five languages', () => {
+  const dir = join(ROOT, 'src', 'content', 'docs', 'sdk', 'operations');
+  const all = [];
+  for (const tag of api.tags) {
+    const file = join(dir, `${tag.name}.mdx`);
+    assert.ok(existsSync(file), `missing sdk/operations/${tag.name}.mdx`);
+    const page = readFileSync(file, 'utf8');
+    for (const id of sdkOperations(tag.name)) {
+      all.push(id);
+      const heading = new RegExp(`^## ${id}\\n(\\n)+<Operation id="${id}" link="route" />\\n(\\n)+<SdkExample op="${id}" />`, 'm');
+      assert.match(page, heading, `${tag.name}.mdx: no "## ${id}" with <Operation link="route"> then <SdkExample>`);
+      for (const lang of LANGS) assert.ok(existsSync(join(ROOT, snippetPath(lang.id, id))), `missing ${snippetPath(lang.id, id)}`);
+    }
+    for (const id of EXCLUDED) assert.ok(!page.includes(`<SdkExample op="${id}" />`), `${tag.name}.mdx: ${id} is not in the SDKs`);
+  }
+  assert.equal(all.length, Object.keys(api.operations).length - EXCLUDED.length);
+  let files = 0;
+  for (const lang of LANGS) files += readdirSync(join(ROOT, 'examples', 'sdk', lang.id)).length;
+  assert.equal(files, all.length * LANGS.length);
+  assert.equal(files, 70);
+});
+
+test('routes link to the SDK', () => {
+  for (const tag of api.tags) {
+    const page = readFileSync(join(ROOT, 'src', 'content', 'docs', 'server', 'routes', `${tag.name}.mdx`), 'utf8');
+    for (const id of tag.operations) {
+      const linked = page.includes(`<Operation id="${id}" link="sdk" />`);
+      assert.equal(linked, !EXCLUDED.includes(id), `${tag.name}.mdx: ${id} ${EXCLUDED.includes(id) ? 'is not in the SDKs, so must not link to them' : 'must carry link="sdk"'}`);
+    }
+  }
+});
+
 test('no snippet for an unknown operation', () => {
   for (const lang of LANGS) {
     const dir = join(ROOT, 'examples', 'sdk', lang.id);
