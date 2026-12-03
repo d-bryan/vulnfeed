@@ -1,0 +1,110 @@
+---
+// Obsidian ThemeSwitch in place of Starlight's <select>: System, Light and Dark as three icon radios.
+// It reads and writes Starlight's own `starlight-theme` localStorage key with Starlight's values
+// ('light', 'dark', or '' for auto), so Starlight's ThemeProvider head script applies the choice
+// before first paint. Starlight renders this twice (header and mobile menu); every copy stays in sync.
+import Icon from '../obsidian/Icon.astro';
+
+const name = `ob-theme-${crypto.randomUUID().slice(0, 8)}`;
+const options = [
+	{ value: 'auto', label: 'System', title: 'System theme', icon: 'monitor' },
+	{ value: 'light', label: 'Light', title: 'Light theme', icon: 'sun' },
+	{ value: 'dark', label: 'Dark', title: 'Dark theme', icon: 'moon' },
+] as const;
+---
+
+<ob-theme-switch hidden>
+	<fieldset class="ob-theme" role="radiogroup">
+		<legend class="ob-sr">Theme</legend>
+		{
+			options.map((o) => (
+				<label title={o.title}>
+					<input type="radio" name={name} value={o.value} checked={o.value === 'auto'} />
+					<Icon name={o.icon} />
+					<span class="ob-sr">{o.label}</span>
+				</label>
+			))
+		}
+	</fieldset>
+</ob-theme-switch>
+
+{/* Inlined, like Starlight's own select script, so the stored choice shows checked without a flash. */}
+<script
+	is:inline
+	set:html={`(() => {
+		const el = document.currentScript.previousElementSibling;
+		let theme = 'auto';
+		try { theme = localStorage.getItem('starlight-theme') || 'auto'; } catch (e) {}
+		const input = el.querySelector('input[value="' + theme + '"]');
+		if (input) input.checked = true;
+		el.hidden = false;
+	})();`}
+/>
+
+<style>
+	ob-theme-switch {
+		display: inline-flex;
+	}
+	ob-theme-switch[hidden] {
+		display: none;
+	}
+</style>
+
+<script>
+	type Theme = 'auto' | 'dark' | 'light';
+
+	/** Starlight's key and values, so its ThemeProvider head script keeps working. */
+	const storageKey = 'starlight-theme';
+
+	const parseTheme = (value: unknown): Theme =>
+		value === 'dark' || value === 'light' ? value : 'auto';
+
+	function loadTheme(): Theme {
+		try {
+			return parseTheme(localStorage.getItem(storageKey));
+		} catch {
+			return 'auto';
+		}
+	}
+
+	function storeTheme(theme: Theme): void {
+		try {
+			localStorage.setItem(storageKey, theme === 'auto' ? '' : theme);
+		} catch {
+			/* Storage blocked: the choice lasts for this page only. */
+		}
+	}
+
+	const systemTheme = (): 'dark' | 'light' =>
+		matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+
+	/** Check the matching radio in every copy of the switch, apply the theme and store it. */
+	function applyTheme(theme: Theme): void {
+		document
+			.querySelectorAll<HTMLInputElement>(`ob-theme-switch input[value="${theme}"]`)
+			.forEach((input) => {
+				input.checked = true;
+			});
+		document.documentElement.dataset.theme = theme === 'auto' ? systemTheme() : theme;
+		storeTheme(theme);
+	}
+
+	// System follows the OS setting live.
+	matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+		if (loadTheme() === 'auto') applyTheme('auto');
+	});
+
+	class ObThemeSwitch extends HTMLElement {
+		constructor() {
+			super();
+			const current = this.querySelector<HTMLInputElement>(`input[value="${loadTheme()}"]`);
+			if (current) current.checked = true;
+			this.hidden = false;
+			this.addEventListener('change', (event) => {
+				const input = event.target;
+				if (input instanceof HTMLInputElement && input.checked) applyTheme(parseTheme(input.value));
+			});
+		}
+	}
+	customElements.define('ob-theme-switch', ObThemeSwitch);
+</script>

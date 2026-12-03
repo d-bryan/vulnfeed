@@ -1,0 +1,13 @@
+---
+// A level 2 pill (surface-elevated, hairline-strong) with caption text and an optional status dot.
+// Accents never fill a badge, and it never has a fixed width.
+import StatusDot from './StatusDot.astro';
+
+interface Props {
+	status?: 'healthy' | 'warning' | 'error';
+}
+
+const { status } = Astro.props;
+---
+
+<span class="ob-badge">{status && <StatusDot tone={status} />}<slot /></span>

@@ -1,0 +1,52 @@
+---
+// The home page opener: badges, the page's one Fraunces display-xxl headline, a subtitle at measure,
+// then the action row with exactly one primary. Never a glow in the hero. The headline is the page's
+// h1 and carries Starlight's `_top` id, the skip link's target.
+import Badge from './Badge.astro';
+
+interface Props {
+	badges: { label: string; status?: 'healthy' | 'warning' | 'error' }[];
+	headline: string;
+	subtitle: string;
+	actions: { label: string; href: string; variant: 'primary' | 'ghost' }[];
+}
+
+const { badges, headline, subtitle, actions } = Astro.props;
+const primaries = actions.filter((a) => a.variant === 'primary').length;
+if (primaries !== 1) throw new Error(`Hero needs exactly one primary action, got ${primaries}`);
+---
+
+<header class="ob-hero not-content">
+	{
+		badges.length > 0 && (
+			<div class="ob-row">
+				{badges.map((b) => (
+					<Badge status={b.status}>{b.label}</Badge>
+				))}
+			</div>
+		)
+	}
+	<h1 id="_top" class="ob-display ob-display-xxl">{headline}</h1>
+	<p class="ob-subtitle ob-hero-sub">{subtitle}</p>
+	<div class="ob-row">
+		{
+			actions.map((a) => (
+				<a class:list={['ob-btn', `ob-btn-${a.variant}`]} href={a.href}>
+					{a.label}
+				</a>
+			))
+		}
+	</div>
+</header>
+
+<style>
+	/* The content panel already pads the sides; keep the hero's vertical rhythm only. */
+	.ob-hero {
+		padding-inline: 0;
+	}
+	@media (min-width: 768px) and (min-height: 800px) {
+		.ob-hero {
+			padding-inline: 0;
+		}
+	}
+</style>

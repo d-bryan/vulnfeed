@@ -3,6 +3,10 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import mermaid from 'astro-mermaid';
+import { readTokens } from './src/lib/tokens.mjs';
+
+// Mermaid diagrams are code wells: one fixed dark theme from the dark token values, in both modes.
+const dark = readTokens('dark');
 
 // https://astro.build/config
 export default defineConfig({
@@ -10,11 +14,50 @@ export default defineConfig({
   base: '/vulnfeed-docs',
   integrations: [
     // Must come before starlight() so Mermaid blocks are handled first.
-    mermaid(),
+    mermaid({
+      theme: 'base',
+      autoTheme: false,
+      enableLog: false,
+      mermaidConfig: {
+        // Mermaid 12's default "neo" look adds drop shadows and gradient strokes; the design
+        // system allows no shadows, so draw flat.
+        look: 'classic',
+        themeVariables: {
+          darkMode: true,
+          background: dark['surface-card'],
+          primaryColor: dark['surface-card'],
+          primaryBorderColor: dark['hairline-strong'],
+          lineColor: dark['hairline-strong'],
+          primaryTextColor: dark['code-ink'],
+          textColor: dark['code-ink'],
+          fontFamily: dark['font-mono'],
+          // The base theme derives these by rotating primaryColor's hue (an olive cluster fill on
+          // near-black); pin them to the surface ramp instead.
+          secondaryColor: dark['surface-elevated'],
+          tertiaryColor: dark['surface-elevated'],
+          clusterBkg: dark['surface-elevated'],
+          clusterBorder: dark['hairline-strong'],
+          edgeLabelBackground: dark['surface-deep'],
+          noteBkgColor: dark['surface-elevated'],
+          noteBorderColor: dark['hairline-strong'],
+          noteTextColor: dark['code-ink'],
+        },
+      },
+    }),
     starlight({
       title: 'vulnfeed',
       plugins: [starlightLinksValidator()],
-      customCss: [],
+      customCss: [
+        './obsidian-portfolio-design-system/tokens.css',
+        './obsidian-portfolio-design-system/components/bundle.css',
+        './src/styles/obsidian-starlight.css',
+      ],
+      components: {
+        ThemeSelect: './src/components/overrides/ThemeSelect.astro',
+        SiteTitle: './src/components/overrides/SiteTitle.astro',
+        Head: './src/components/overrides/Head.astro',
+        PageTitle: './src/components/overrides/PageTitle.astro',
+      },
       sidebar: [
         { label: 'How it fits together', items: [{ autogenerate: { directory: 'system' } }] },
         { label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },

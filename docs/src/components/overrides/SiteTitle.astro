@@ -1,0 +1,25 @@
+---
+// The Obsidian brand: a 32px monogram tile (Geist Mono, ink fill, canvas mark), then the name.
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+---
+
+<a href={siteTitleHref} class="site-title ob-brand">
+	<span class="ob-logo-tile" aria-hidden="true">vf</span>
+	<span class="site-name" translate="no">{siteTitle}</span>
+</a>
+
+<style>
+	.site-title {
+		min-width: 0;
+		white-space: nowrap;
+		font-size: 16px;
+	}
+	.ob-logo-tile {
+		flex: none;
+		font-variant-ligatures: none;
+	}
+	.site-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+</style>

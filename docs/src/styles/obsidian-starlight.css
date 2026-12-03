@@ -1,0 +1,467 @@
+/*
+ * Obsidian Portfolio → Starlight.
+ *
+ * Loaded after the design system's tokens.css and components/bundle.css. Every colour is a var()
+ * reference to a token, never a copied literal, so `data-theme` on <html> (which Starlight sets and
+ * the tokens key on) switches the whole skin. These rules are unlayered, so they win over Starlight's
+ * cascade-layered defaults without needing extra specificity.
+ */
+
+/* ---------- Starlight variables from tokens ---------- */
+
+:root,
+::backdrop {
+	--sl-font: var(--font-sans);
+	--sl-font-mono: var(--font-mono);
+	--sl-content-width: var(--measure);
+	--sl-line-height: 1.6;
+	--sl-line-height-headings: 1.25;
+	--sl-menu-button-size: var(--control-height);
+
+	/* Starlight's neutral ramp: "white" is the strongest foreground, "black" the page. */
+	--sl-color-white: var(--ink);
+	--sl-color-gray-1: var(--ink);
+	--sl-color-gray-2: var(--body);
+	--sl-color-gray-3: var(--mute);
+	--sl-color-gray-4: var(--ash);
+	--sl-color-gray-5: var(--hairline-strong);
+	--sl-color-gray-6: var(--surface-elevated);
+	--sl-color-gray-7: var(--surface-card);
+	--sl-color-black: var(--canvas);
+
+	--sl-color-accent-low: var(--surface-elevated);
+	--sl-color-accent: var(--link);
+	--sl-color-accent-high: var(--link);
+
+	--sl-color-text: var(--body);
+	--sl-color-text-accent: var(--link);
+	--sl-color-text-invert: var(--canvas);
+
+	--sl-color-bg: var(--canvas);
+	--sl-color-bg-nav: var(--canvas);
+	--sl-color-bg-sidebar: var(--canvas);
+	--sl-color-bg-inline-code: var(--surface-card);
+	--sl-color-bg-accent: var(--primary);
+
+	--sl-color-hairline: var(--hairline);
+	--sl-color-hairline-light: var(--hairline-strong);
+	--sl-color-hairline-shade: var(--hairline);
+	--sl-color-backdrop-overlay: color-mix(in srgb, var(--canvas) 80%, transparent);
+
+	/* Depth comes from surfaces and hairlines, never shadows. */
+	--sl-shadow-sm: none;
+	--sl-shadow-md: none;
+	--sl-shadow-lg: none;
+}
+
+/* ---------- Global type and interaction ---------- */
+
+body {
+	font-family: var(--font-sans);
+	line-height: var(--sl-line-height);
+	color: var(--body);
+}
+
+:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+a,
+summary {
+	transition: color 150ms, border-color 150ms, background-color 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* ---------- Header, sidebar and table of contents ---------- */
+
+header.header {
+	border-bottom: 1px solid var(--hairline);
+}
+
+/* The home page's title panel is empty (its Hero carries the h1): drop it and the rule after it. */
+.content-panel:has(> .sl-container:empty) {
+	display: none;
+}
+
+.content-panel:has(> .sl-container:empty) + .content-panel {
+	border-top: 0;
+}
+
+.sidebar-pane {
+	border-inline-end-color: var(--hairline);
+}
+
+.sidebar-content,
+.right-sidebar,
+.mobile-preferences,
+.pagination-links {
+	font-family: var(--font-ui);
+}
+
+.sidebar-content .large {
+	font-weight: 500;
+	color: var(--ink);
+}
+
+.sidebar-content a {
+	color: var(--body);
+	border-radius: var(--radius-sm);
+}
+
+.sidebar-content a:hover {
+	color: var(--ink);
+}
+
+/* Selected: ink plus a 2px ink underline 4px below the text. Never a fill. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+	color: var(--ink);
+	background-color: transparent;
+	font-weight: 500;
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+
+.right-sidebar a,
+starlight-toc a,
+mobile-starlight-toc a {
+	color: var(--mute);
+}
+
+.right-sidebar a:hover,
+starlight-toc a:hover,
+mobile-starlight-toc a:hover {
+	color: var(--ink);
+}
+
+starlight-toc a[aria-current='true'],
+mobile-starlight-toc a[aria-current='true'] {
+	color: var(--ink);
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+
+site-search button[data-open-modal] {
+	font-family: var(--font-ui);
+	border-radius: var(--radius-md);
+}
+
+site-search button[data-open-modal]:hover {
+	border-color: var(--hairline-hover);
+}
+
+/* The mobile menu toggle is a ghost icon button, not a solid: the hero keeps the one primary. */
+button.sl-menu-button,
+button.sl-menu-button:has(~ :popover-open),
+[data-theme='light'] button.sl-menu-button,
+[data-theme='light'] button.sl-menu-button:has(~ :popover-open) {
+	background-color: var(--surface-elevated);
+	color: var(--ink);
+	border: 1px solid var(--hairline-strong);
+	transition: border-color 150ms;
+}
+
+button.sl-menu-button:hover {
+	border-color: var(--hairline-hover);
+}
+
+@media (pointer: coarse) {
+	:root {
+		--sl-menu-button-size: var(--control-height-touch);
+	}
+}
+
+/* ---------- Status badges (sidebar and content) ---------- */
+
+.sl-badge,
+.sidebar-content .sl-badge,
+.sidebar-content a[aria-current='page'] > .sl-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: var(--space-xxs) var(--space-sm);
+	background-color: var(--surface-elevated);
+	color: var(--body);
+	border: 1px solid var(--hairline-strong);
+	border-radius: var(--radius-full);
+	font-family: var(--font-ui);
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 1.5;
+	text-decoration: none;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+
+/* Proposed (note) and Superseded (caution) are warnings; Deprecated (danger) is an error. */
+.sl-badge:is(.note, .caution, .danger)::before {
+	content: '';
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: var(--radius-full);
+	background-color: var(--accent-yellow);
+}
+
+.sl-badge.danger::before {
+	background-color: var(--accent-red);
+}
+
+/* ---------- Content ---------- */
+
+.sl-markdown-content {
+	overflow-wrap: break-word;
+	letter-spacing: -0.01em;
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+	color: var(--ink);
+	overflow-wrap: break-word;
+	hyphens: manual;
+}
+
+.sl-markdown-content h2:not(:where(.not-content *)) {
+	font-family: var(--font-ui);
+	font-size: 24px;
+	font-weight: 500;
+	line-height: 1.25;
+	letter-spacing: -0.0167em;
+}
+
+.sl-markdown-content h3:not(:where(.not-content *)) {
+	font-family: var(--font-ui);
+	font-size: 20px;
+	font-weight: 500;
+	line-height: 1.3;
+	letter-spacing: -0.015em;
+}
+
+.sl-markdown-content :is(h4, h5, h6):not(:where(.not-content *)) {
+	font-family: var(--font-ui);
+	font-size: 16px;
+	font-weight: 500;
+	line-height: 1.43;
+	letter-spacing: 0;
+}
+
+.sl-markdown-content .sl-heading-wrapper {
+	line-height: 1.25;
+}
+
+.sl-markdown-content .sl-anchor-link {
+	color: var(--mute);
+}
+
+.sl-markdown-content .sl-anchor-link:hover {
+	color: var(--ink);
+}
+
+/* Hierarchy from family and size, not weight: strong text is ink at medium weight. */
+.sl-markdown-content :is(strong, b):not(:where(.not-content *)) {
+	color: var(--ink);
+	font-weight: 500;
+}
+
+/* Links beside body text are always underlined. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--link);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.sl-markdown-content a:hover:not(:where(.not-content *)) {
+	color: var(--ink);
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+	background-color: var(--surface-card);
+	color: var(--ink);
+	border: 1px solid var(--hairline);
+	border-radius: var(--radius-xs);
+	padding: var(--space-xxs) 6px;
+	font-family: var(--font-mono);
+	font-size: 0.875em;
+	font-variant-ligatures: none;
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6) code:not(:where(.not-content *)) {
+	font-size: 0.875em;
+}
+
+.sl-markdown-content li::marker {
+	color: var(--mute);
+}
+
+.sl-markdown-content dt:not(:where(.not-content *)) {
+	font-weight: 500;
+	color: var(--ink);
+}
+
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+	border-inline-start-color: var(--hairline-strong);
+	color: var(--charcoal);
+}
+
+.sl-markdown-content hr:not(:where(.not-content *)) {
+	border-bottom-color: var(--divider-soft);
+}
+
+.sl-markdown-content summary:not(:where(.not-content *)) {
+	font-family: var(--font-ui);
+	font-weight: 500;
+}
+
+.sl-markdown-content details:not(:where(.not-content *)) {
+	--sl-details-border-color--hover: var(--hairline-hover);
+}
+
+/* Tables run wider than the measure only by scrolling inside their own box. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	font-size: 14px;
+	line-height: 1.43;
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	border-bottom: 1px solid var(--divider-soft);
+}
+
+.sl-markdown-content th:not(:where(.not-content *)) {
+	font-family: var(--font-ui);
+	font-weight: 500;
+	color: var(--ink);
+	border-bottom-color: var(--hairline-strong);
+}
+
+/* ---------- Asides: level 2, the accent on the icon and title only ---------- */
+
+.starlight-aside {
+	background-color: var(--surface-elevated);
+	border: 1px solid var(--hairline-strong);
+	border-radius: var(--radius-lg);
+	color: var(--body);
+	padding: var(--space-lg) var(--space-xl);
+}
+
+.starlight-aside--note {
+	--sl-color-asides-text-accent: var(--accent-blue);
+	--sl-color-asides-border: var(--hairline-strong);
+}
+
+.starlight-aside--tip {
+	--sl-color-asides-text-accent: var(--accent-green);
+	--sl-color-asides-border: var(--hairline-strong);
+}
+
+.starlight-aside--caution {
+	--sl-color-asides-text-accent: var(--accent-yellow);
+	--sl-color-asides-border: var(--hairline-strong);
+}
+
+.starlight-aside--danger {
+	--sl-color-asides-text-accent: var(--accent-red);
+	--sl-color-asides-border: var(--hairline-strong);
+}
+
+.starlight-aside__title {
+	font-family: var(--font-ui);
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.43;
+}
+
+.starlight-aside__content a,
+.sl-markdown-content .starlight-aside__content a:not(:where(.not-content *)) {
+	color: var(--link);
+}
+
+.sl-markdown-content .starlight-aside__content a:hover:not(:where(.not-content *)) {
+	color: var(--ink);
+}
+
+.sl-markdown-content .starlight-aside code:not(:where(.not-content *)) {
+	background-color: var(--surface-card);
+}
+
+.sl-markdown-content .starlight-aside :is(th, td, hr, blockquote):not(:where(.not-content *)) {
+	border-color: var(--hairline-strong);
+}
+
+/* ---------- Code wells and diagrams: dark in both themes ---------- */
+
+.expressive-code {
+	color-scheme: dark;
+}
+
+/* Mermaid renders client-side into a dark well. The selector outweighs astro-mermaid's injected
+ * `[data-theme] pre.mermaid[data-processed]` rules, so its light skeleton and tint never show. */
+:root[data-theme] .sl-markdown-content pre.mermaid {
+	display: block;
+	margin: var(--space-xl) 0 0;
+	padding: var(--space-xl);
+	min-height: 0;
+	background: var(--surface-deep);
+	color: var(--code-ink);
+	border: 1px solid var(--hairline-strong);
+	border-radius: var(--radius-lg);
+	overflow-x: auto;
+	color-scheme: dark;
+	font-family: var(--font-mono);
+	font-size: 13px;
+	line-height: 1.6;
+	animation: none;
+	text-align: center;
+}
+
+:root[data-theme] .sl-markdown-content pre.mermaid:not([data-processed]) {
+	color: transparent;
+}
+
+:root[data-theme] .sl-markdown-content pre.mermaid svg {
+	display: inline-block;
+	max-width: 100%;
+	height: auto;
+}
+
+/* ---------- Pagination and footer ---------- */
+
+.pagination-links a {
+	background-color: var(--surface-card);
+	border-color: var(--hairline-strong);
+	border-radius: var(--radius-lg);
+	color: var(--mute);
+	transition: border-color 150ms;
+}
+
+.pagination-links a:hover {
+	border-color: var(--hairline-hover);
+}
+
+.pagination-links .link-title {
+	font-family: var(--font-ui);
+	font-size: 20px;
+	font-weight: 500;
+	line-height: 1.3;
+	letter-spacing: -0.015em;
+	color: var(--ink);
+}
+
+footer.sl-flex {
+	font-family: var(--font-ui);
+	color: var(--charcoal);
+}
