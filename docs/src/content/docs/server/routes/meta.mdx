@@ -1,0 +1,34 @@
+---
+title: Meta routes
+description: The health, readiness and source status routes of the vulnfeed API, and how to read a feed state.
+sidebar:
+  order: 3
+---
+
+import RouteTable from '../../../../components/vulnfeed/RouteTable.astro';
+import Operation from '../../../../components/vulnfeed/Operation.astro';
+import CurlExample from '../../../../components/vulnfeed/CurlExample.astro';
+
+Three routes say whether the server is up and what it holds. `health` answers 200 while the `serve` process runs, `ready` answers 200 only when the database answers on `serve`'s read-only connection, and `listSources` reports the state of every configured source, feed and release ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/api/openapi.yaml)). Paging, errors and the default address are on the [shared conventions](/vulnfeed-docs/server/routes/cpe/#shared-conventions).
+
+Start with `listSources` when a route answers with an empty page. It is the health view: each feed shows `ok`, `stale`, `unavailable`, `never-loaded` or `disabled`, with the upstream version it was loaded with ([README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/README.md)). What each state means is on [the feeds page](/vulnfeed-docs/server/feeds/#feed-states).
+
+<RouteTable tag="meta" />
+
+## health
+
+<Operation id="health" />
+
+<CurlExample op="health" />
+
+## listSources
+
+<Operation id="listSources" />
+
+<CurlExample op="listSources" />
+
+## ready
+
+<Operation id="ready" />
+
+<CurlExample op="ready" />

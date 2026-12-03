@@ -71,6 +71,14 @@ export default defineConfig({
         { label: 'How it fits together', items: [{ autogenerate: { directory: 'system' } }] },
         { label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
         {
+          label: 'Server',
+          items: [
+            'server/feeds',
+            { label: 'Routes', items: [{ autogenerate: { directory: 'server/routes' } }] },
+            'server/schemas',
+          ],
+        },
+        {
           label: 'Reference',
           items: [
             { label: 'Server diagrams', items: [{ autogenerate: { directory: 'reference/server/diagrams' } }] },

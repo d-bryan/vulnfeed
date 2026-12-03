@@ -1,10 +1,14 @@
 // Literal token values read from the vendored design system's tokens.css.
 // Expressive Code and Mermaid need literal colours (they compute contrast and derive shades at build
 // time), so they read them here instead of copying hex values that could drift from the design system.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const TOKENS_CSS = fileURLToPath(new URL('../../obsidian-portfolio-design-system/tokens.css', import.meta.url));
+// Next to this file's source tree. The <Code> component re-imports ec.config.mjs inside the SSR bundle,
+// where import.meta.url points into dist/, so fall back to the project root (the build's working directory).
+const FROM_SOURCE = fileURLToPath(new URL('../../obsidian-portfolio-design-system/tokens.css', import.meta.url));
+const TOKENS_CSS = existsSync(FROM_SOURCE) ? FROM_SOURCE : join(process.cwd(), 'obsidian-portfolio-design-system', 'tokens.css');
 
 /** Selector of each theme's colour block in tokens.css. */
 const THEME_SELECTORS = {
