@@ -796,7 +796,7 @@
 **Interfaces:**
 - Consumes: everything above.
 
-- [ ] **Step 1: Raise the floors.** In `scripts/site-test/links.test.mjs`, raise the floors to `pages.length >= 40` and `urls.size >= 50`, and remove the Task 2 comment. Run `make build && make test-site` and expect a pass. The site has about 42 pages; report the real number.
+- [ ] **Step 1: Raise the floors.** In `scripts/site-test/links.test.mjs`, raise the floors to `pages.length >= 40` and `urls.size >= 50`. Raise the page floor in `scripts/site-test/obsidian.test.mjs`, which Task 2 also lowered to `>= 15`, to `>= 40`. Remove the Task 2 comments. Run `make build && make test-site` and expect a pass. The site has about 42 pages; report the real number.
 
 - [ ] **Step 2: Add the entry points.**
   - On the home page, add a section after "How it fits together" with two `ProjectCard`s: "Server reference" → `/vulnfeed-docs/server/feeds/` and "Using the SDKs" → `/vulnfeed-docs/sdk/overview/`, each with a one-line description in the owner's voice. Use the existing `Section` and `ProjectCard` components.
