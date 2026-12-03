@@ -14,7 +14,7 @@ import tsx from '../../../../../examples/patterns/ui-component/CveCard.tsx?raw';
 
 ## The hook
 
-The query key is `['getCve', id]`, the operation and its one argument, so each CVE caches on its own and a card for the same ID elsewhere shares the result. `queryFn` calls the SDK and catches one case: a 404, which means no feed has the CVE ([404 rules](/vulnfeed-docs/server/routes/cpe/#404-or-an-empty-page)), becomes `null`. Everything else is rethrown and lands in `error`. Without the catch, TanStack Query retries a failed query three times by default, so a plain miss would show the loading state for several seconds and then an error.
+The query key is `['getCve', id]`, the operation and its one argument, so each CVE caches on its own and a card for the same ID elsewhere shares the result. `queryFn` calls the SDK and catches one case: a 404, which means no feed has the CVE ([404 rules](/vulnfeed-docs/server/routes/#404-or-an-empty-page)), becomes `null`. Everything else is rethrown and lands in `error`. Without the catch, TanStack Query retries a failed query three times by default, so a plain miss would show the loading state for several seconds and then an error.
 
 `vulnfeed-client` does the same thing in `useSdkQuery`, with a `notFoundAsEmpty` option and a call log around it ([useSdkQuery.ts](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/src/query/useSdkQuery.ts), [errors.ts](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/src/sdk/errors.ts)). The client reads the status through `toProblem`, and I read it off `ResponseError`, which the package exports from its root, so this file needs no deep import.
 

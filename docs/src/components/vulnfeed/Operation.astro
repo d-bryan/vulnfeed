@@ -1,6 +1,7 @@
 ---
 // One operation from api.json: method and path, description, parameters, request body and responses.
-// Put it under a `## <operationId>` heading. `link` adds a pointer to the same operation's other page.
+// Put it under a `## <operationId>` heading. `link` adds a pointer to the same operation's other page, after
+// the slot, so a curl example passed as the child comes before the link to the SDK page.
 import Badge from '../obsidian/Badge.astro';
 import TypeRef from './TypeRef.astro';
 import { siteHref } from '../../../scripts/lib/routes.mjs';
@@ -16,8 +17,8 @@ const op = operation(id);
 const base = import.meta.env.BASE_URL;
 
 // Responses that share a type collapse into one row, in the order of their first status, so seven
-// problem+json errors read as one line. The shared rules for those errors are on the CPE routes page.
-const errorsHref = siteHref(base, 'server/routes/cpe', '#errors');
+// problem+json errors read as one line. The shared rules for those errors are on the route conventions page.
+const errorsHref = siteHref(base, 'server/routes', '#errors');
 const groups: { statuses: string[]; type?: string; ref?: string; problem: boolean; descriptions: string[] }[] = [];
 for (const r of op.responses) {
 	const problem = r.contentType === 'application/problem+json';
@@ -114,6 +115,8 @@ for (const r of op.responses) {
 			}
 		</tbody>
 	</table>
+
+	<slot />
 
 	{
 		link === 'sdk' && (

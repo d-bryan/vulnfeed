@@ -38,7 +38,7 @@ The conventions come from the SDK's own `kb-superseded` example ([Go](https://gi
 
 ## The paging loop
 
-The server pages by cursor, so one call is rarely the whole answer: IDs default to 50 per page and full CVE objects to 25, which is what `listCvesByCpe` returns ([paging rules](/vulnfeed-docs/server/routes/cpe/#paging)). The loop passes no `limit`, takes the default, and ends when `nextCursor` is absent. TypeScript uses `do ... while (cursor)` so the first request goes out with an undefined cursor, and Go starts with an empty string and has a small `page` function that builds the request each time, adding `.Cursor()` only once it has one. `items` can be `null` on an empty page, so TypeScript reads it with `?? []` and Go ranges over a nil slice, which does nothing.
+The server pages by cursor, so one call is rarely the whole answer: IDs default to 50 per page and full CVE objects to 25, which is what `listCvesByCpe` returns ([paging rules](/vulnfeed-docs/server/routes/#paging)). The loop passes no `limit`, takes the default, and ends when `nextCursor` is absent. TypeScript uses `do ... while (cursor)` so the first request goes out with an undefined cursor, and Go starts with an empty string and has a small `page` function that builds the request each time, adding `.Cursor()` only once it has one. `items` can be `null` on an empty page, so TypeScript reads it with `?? []` and Go ranges over a nil slice, which does nothing.
 
 ## The score
 

@@ -2,6 +2,7 @@
 title: SDK overview
 description: The five generated vulnfeed SDKs side by side, how to get each from a checkout, how they take arguments and what every call shares.
 sidebar:
+  label: Overview
   order: 0
 ---
 
@@ -93,11 +94,11 @@ TypeScript passes one request object, Go chains a builder ending in `.Execute()`
 
 ## What every call shares
 
-The server's rules apply to every SDK call, and they are written down once, on the [routes pages](/vulnfeed-docs/server/routes/cpe/#shared-conventions). What changes per language is how you meet them.
+The server's rules apply to every SDK call, and they are written down once, on the [route conventions](/vulnfeed-docs/server/routes/) page. What changes per language is how you meet them.
 
-**Paging.** A list call returns `items` and, unless it is the last page, `nextCursor`. You loop until `nextCursor` is absent, and `items` can come back `null`, so guard it ([paging rules](/vulnfeed-docs/server/routes/cpe/#paging)). The [CLI pattern](/vulnfeed-docs/sdk/patterns/cli/) is that loop in TypeScript and Go.
+**Paging.** A list call returns `items` and, unless it is the last page, `nextCursor`. You loop until `nextCursor` is absent, and `items` can come back `null`, so guard it ([paging rules](/vulnfeed-docs/server/routes/#paging)). The [CLI pattern](/vulnfeed-docs/sdk/patterns/cli/) is that loop in TypeScript and Go.
 
-**404 or an empty page.** A 404 means there is no record, and an empty page means the question was valid and the answer is nothing ([404 rules](/vulnfeed-docs/server/routes/cpe/#404-or-an-empty-page)). The SDKs throw on a 404 like on any other error status, so a lookup that expects misses has to catch it. The [UI pattern](/vulnfeed-docs/sdk/patterns/ui-component/) turns it into `null`, and the [service pattern](/vulnfeed-docs/sdk/patterns/service/) into a 404 of its own.
+**404 or an empty page.** A 404 means there is no record, and an empty page means the question was valid and the answer is nothing ([404 rules](/vulnfeed-docs/server/routes/#404-or-an-empty-page)). The SDKs throw on a 404 like on any other error status, so a lookup that expects misses has to catch it. The [UI pattern](/vulnfeed-docs/sdk/patterns/ui-component/) turns it into `null`, and the [service pattern](/vulnfeed-docs/sdk/patterns/service/) into a 404 of its own.
 
 **Problem details.** Errors are RFC 9457 problem details, and each SDK has one helper that gives you the HTTP status and the server's `ErrorModel`, for any status ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md)). A body that is not a problem document gives a status and no model.
 

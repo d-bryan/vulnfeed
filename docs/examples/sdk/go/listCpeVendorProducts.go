@@ -1,4 +1,4 @@
-// Prints the first CPE vendor and the next cursor.
+// Prints the first vendor and product pair and the next cursor.
 package main
 
 import (
@@ -23,7 +23,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if len(page.Items) > 0 {
-		fmt.Println(page.Items[0].Vendor, page.GetNextCursor())
+	if p := page.Items; len(p) > 0 {
+		fmt.Println(p[0].Vendor, p[0].Product, page.GetNextCursor())
 	}
 }

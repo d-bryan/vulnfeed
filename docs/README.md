@@ -27,9 +27,9 @@ mise install && pnpm install
 | `make sync-check` | Fail if any of the synced output is stale. |
 | `make erd` | Regenerate `src/data/db.json` from the schema dump in `data/`. |
 | `make erd-check` | Fail if `src/data/db.json` is stale. |
-| `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins). The copy rules gate the authored pages. |
+| `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins, examples coverage and the 66-column limit on example lines). The copy rules gate the authored pages. |
 | `make test-site` | Run the checks on the built site. Run `make build` first, since they read `dist/`. |
-| `make examples-check` | Compile every SDK example in `examples/` (TypeScript, Angular, Go, Java and Python), reading the SDK at the commit pinned in `src/data/provenance.json`. It needs the sibling `../vulnfeed-sdk` checkout with `origin/master` at that pin. Local only, because CI does not install the toolchains or `examples/node_modules`. Run `MISE_ENV=examples mise install` once first; the pins are in `mise.examples.toml`. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. |
+| `make examples-check` | Compile every SDK example in `examples/` (TypeScript, Angular, Go, Java and Python), archiving the SDK at the commit pinned in `src/data/provenance.json` with `git archive`. It needs the sibling `../vulnfeed-sdk` checkout to contain that commit. If `origin/master` has moved past the pin it prints a note and still checks the pin; if the commit is missing it stops and tells you to fetch. Local only, because CI does not install the toolchains or `examples/node_modules`. Run `MISE_ENV=examples mise install` once first; the pins are in `mise.examples.toml`. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. Angular is checked with `tsc` and `experimentalDecorators` against the archived SDK source; component templates are not type-checked. |
 | `make lint` | Lint the workflow with actionlint. |
 
 ## Rules
@@ -54,7 +54,10 @@ mise install && pnpm install
 - [ ] Signed out, an anonymous reader can open the provenance links (the pinned `github.com/d-bryan/...` links) and run the HTTPS clones on the getting-started pages.
 - [ ] Once this repo has a remote, link `data/vulnfeed-db-schema.sql` and `data/README.md` from the Database overview. They are cited by name only today.
 - [ ] The vulnfeed OpenAPI document has no top-level schema descriptions, so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
-- [ ] The `npm link` Angular install route and the `pnpm add` TypeScript route on the SDK Overview were not run against the SDK.
+- [ ] Resolve each "I have not run it" hedge on the SDK pages, by running the step or keeping the wording:
+  - `sdk/overview.mdx`: the `pnpm add` of a local tarball (checked on a dummy package only), the Angular `npm link` route, and the README's `npm install` and `npm run build` route in the Angular folder. None was run against the SDK.
+  - `sdk/patterns/service.mdx`: both versions ran against a stub server, not a loaded vulnfeed.
+  - `sdk/patterns/ui-component.mdx`: the component is type-checked but was not rendered in a browser.
 - [ ] The owner has reviewed all the copy written for the site.
 
 ## Upgrading Starlight

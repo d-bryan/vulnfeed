@@ -14,4 +14,4 @@ const code = files[`/${curlPath(op)}`];
 if (typeof code !== 'string') throw new Error(`CurlExample: ${curlPath(op)} is missing`);
 ---
 
-<Code code={code.trim()} lang="sh" wrap />
+<Code code={code.trim()} lang="sh" />

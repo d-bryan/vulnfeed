@@ -31,10 +31,11 @@ The site base is `/vulnfeed-docs`, set in `astro.config.mjs` and mirrored in `sc
 
 ## Boundaries
 
-`.claude/hooks/guard-readonly.sh` blocks file-tool edits to these paths. It does not see Bash, so never write to them from the shell either.
+`.claude/hooks/guard-readonly.sh` blocks file-tool edits (Write and Edit) to three things: `obsidian-portfolio-design-system/`, the four sibling repos, and files directly in `vf/`. It does not see Bash, so never write to them from the shell either.
 
 - `obsidian-portfolio-design-system/` is read-only. Import its tokens, fonts and CSS; never copy or edit them. No React and no `components/bundle.js` at runtime.
-- The four source repos are read-only from here. Reference material is synced from each repo's `origin/master` via `git show`, never its working tree. Generated output (`reference/`, `src/data/`, `public/openapi/`) is committed and never hand-edited; the hook does not guard `src/data/` or `public/openapi/`, so this is a rule, not a block.
+- The four source repos are read-only from here. Reference material is synced from each repo's `origin/master` via `git show`, never its working tree.
+- Generated output (`src/content/docs/reference/`, `src/data/`, `public/openapi/`) is committed and never hand-edited. The hook guards none of these directories, so this is a rule, not a block.
 - Add no files to `vf/` itself.
 
 ## Conventions
