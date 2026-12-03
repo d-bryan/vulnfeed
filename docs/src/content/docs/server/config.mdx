@@ -14,7 +14,7 @@ The settings file has 27 settings, and every one is commented out, so the file a
 
 ## What each setting does
 
-A feed switched off is not loaded. Its old rows stay in the database, the API treats them as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed-docs/server/feeds/#feed-states)). The defaults, meanings and effects below are the file's own comments and the [deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md).
+A feed switched off is not loaded. Its old rows stay in the database, the API treats them as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed-docs/server/feeds/#feed-states)). Defaults and meanings come from the file's own comments. Effects come from the [deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md), the [feeds](/vulnfeed-docs/server/feeds/) page and the links in each row.
 
 ### Server
 
@@ -30,11 +30,11 @@ Each switch is one feed, and its tables are in the [cve schema diagrams](/vulnfe
 |---|---|---|---|
 | `sources.cve.nvd` | The NVD feed | `true` | Off: not loaded |
 | `sources.cve.vulncheck` | The VulnCheck feed | `true` | Off: not loaded |
-| `sources.cve.euvd` | The EUVD feed | `true` | Off: not loaded, and its advisories answer empty |
-| `sources.cve.cisco` | The Cisco advisory feed | `true` | Off: not loaded, and its advisories answer empty |
-| `sources.cve.paloalto` | The Palo Alto advisory feed | `true` | Off: not loaded, and its advisories answer empty |
+| `sources.cve.euvd` | The EUVD feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
+| `sources.cve.cisco` | The Cisco advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
+| `sources.cve.paloalto` | The Palo Alto advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
 | `sources.cve.mitre` | The MITRE feed | `true` | Off: not loaded |
-| `sources.cve.fortinet` | The Fortinet advisory feed | `true` | Off: not loaded, and its advisories answer empty |
+| `sources.cve.fortinet` | The Fortinet advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
 | `sources.cve.jvn` | The JVN feed | `false` | On: loaded. This is the one CVE feed that is off by default. |
 | `sources.cve.stale_after` | Age after which a CVE feed reports `stale` | unset, so the global value (`168h`) | Overrides the global threshold for CVE feeds only |
 
@@ -68,7 +68,7 @@ One list per family, in load order. Quote each release (`"16.0"`, not `16.0`), b
 
 | Setting | Meaning | Default | Effect |
 |---|---|---|---|
-| `sources.msrc.enabled` | The MSRC source as a whole | `true` | Off: both MSRC routes answer 404, even if rows remain |
+| `sources.msrc.enabled` | The MSRC source as a whole | `true` | Off: both MSRC routes answer 404, even if rows remain ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)) |
 | `sources.msrc.ref` | The branch, tag or commit of windows-vuln-feed to load | `main` | A branch moves with each ingest. A commit SHA pins the data, which is the rollback ([feeds](/vulnfeed-docs/server/feeds/#why-msrc-has-its-own-loader)). |
 | `sources.msrc.stale_after` | Age after which MSRC reports `stale` | unset, so the global value (`168h`) | Overrides the global threshold for MSRC only |
 
@@ -76,12 +76,10 @@ One list per family, in load order. Quote each release (`"16.0"`, not `16.0`), b
 
 When the environment and the file disagree, the environment wins. Under compose the connection strings and the address `serve` listens on come from `deploy/.env`, so the file cannot change them. The global stale threshold is `VULNFEED_STALE_AFTER` (default `168h`), and `VULNFEED_CONFIG_FILE` points compose at a different file (a relative path is relative to `deploy/`) ([deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md)).
 
-Two cases surprise people:
+Two cases to know:
 
 - A list can be replaced from the environment, such as `VULNFEED_SOURCES_OVAL_UBUNTU=24.04` (comma-separated for several), but never emptied, because an empty variable counts as unset. That is why `[]` lives only in the file.
 - `VULNFEED_SERVER_ALLOWED_HOSTS` does nothing under compose, which passes the container a fixed set of variables without it, so `server.allowed_hosts` is the only way there. It works when you run the binary yourself, comma-separated ([deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md)).
-
-I have not tried the environment overrides myself. The README's wording is what I have.
 
 ## Recreate `serve` after a change
 

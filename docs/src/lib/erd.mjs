@@ -6,7 +6,7 @@ import db from '../data/db.json' with { type: 'json' };
 export { db };
 
 /** The cve schema's table-name prefixes, one diagram each. Order matters: the first match wins. */
-export const CVE_GROUPS = ['mitre', 'paloalto', 'nvd', 'vulncheck', 'jvn', 'fortinet', 'cisco', 'euvd', 'fetch_meta'];
+export const CVE_GROUPS = ['mitre_metric', 'mitre_product', 'mitre_problem_type', 'mitre', 'paloalto', 'nvd', 'vulncheck', 'jvn', 'fortinet', 'cisco', 'euvd', 'fetch_meta'];
 
 const INTEGER_TYPES = new Set(['bigint', 'integer', 'smallint']);
 
@@ -15,8 +15,14 @@ export function groupOf(table) {
   return CVE_GROUPS.find((g) => table.startsWith(g));
 }
 
-/** Mermaid's layout direction for every diagram (TB, BT, RL or LR). */
-export const DIRECTION = 'LR';
+/**
+ * Mermaid's layout direction (TB, BT, RL or LR). LR turns breadth into height, which the page already
+ * scrolls. The cve groups are hubs with a fan of leaf tables, and LR puts the hub mid-height with blank
+ * space above it, so the cve schema runs RL and its well opens on the leaf column. The oval schema is
+ * a chain from `roots`, so LR opens on the root.
+ */
+const DIRECTIONS = { cve: 'RL' };
+export const directionOf = (schema) => DIRECTIONS[schema] ?? 'LR';
 
 /**
  * The sorted table names of a schema, or of one group within it. Throws on an unknown schema, a
@@ -59,7 +65,7 @@ export function erDiagram(data, schema, group) {
   const names = tablesFor(data, schema, group);
   const selected = new Set(names);
   const { tables, relations } = data.schemas[schema];
-  const lines = ['erDiagram', `  direction ${DIRECTION}`];
+  const lines = ['erDiagram', `  direction ${directionOf(schema)}`];
   for (const name of names) {
     lines.push(`  ${name} {`, ...attributes(tables[name]), '  }');
   }

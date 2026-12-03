@@ -5,7 +5,7 @@ import { CVE_GROUPS, erDiagram, groupOf, shortType, tablesFor } from '../../src/
 
 test('tablesFor splits the cve schema into the expected groups, covering all 94 tables', () => {
   const counts = Object.fromEntries(CVE_GROUPS.map((g) => [g, tablesFor(db, 'cve', g).length]));
-  assert.deepEqual(counts, { mitre: 43, paloalto: 12, nvd: 10, vulncheck: 9, jvn: 6, fortinet: 5, cisco: 5, euvd: 3, fetch_meta: 1 });
+  assert.deepEqual(counts, { mitre_metric: 9, mitre_product: 8, mitre_problem_type: 3, mitre: 23, paloalto: 12, nvd: 10, vulncheck: 9, jvn: 6, fortinet: 5, cisco: 5, euvd: 3, fetch_meta: 1 });
   assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), 94);
 });
 
@@ -50,6 +50,24 @@ test('every attribute line of every diagram is valid Mermaid', () => {
   }
 });
 
+test('every line of every diagram is one of the known Mermaid shapes', () => {
+  const shapes = [
+    /^erDiagram$/,
+    /^  direction (TB|BT|RL|LR)$/,
+    /^  \w+ \{$/,
+    /^    \w+ \w+( PK| FK)?$/,
+    /^  \}$/,
+    /^  \w+ \|\|\.\.o\{ \w+ : "\w+"$/,
+  ];
+  for (const schema of Object.keys(db.schemas)) {
+    const groups = schema === 'cve' ? [undefined, ...CVE_GROUPS] : [undefined];
+    for (const group of groups) {
+      const lines = erDiagram(db, schema, group).trimEnd().split('\n');
+      for (const line of lines) assert.ok(shapes.some((re) => re.test(line)), `${schema} ${group}: ${JSON.stringify(line)}`);
+    }
+  }
+});
+
 test('erDiagram draws relations only when both ends are selected, and is deterministic', () => {
   const nvd = erDiagram(db, 'cve', 'nvd');
   const rels = nvd.split('\n').filter((l) => l.includes('||..o{'));
@@ -81,6 +99,11 @@ test('a diagram sets its layout direction on the line after erDiagram', () => {
   const lines = erDiagram(db, 'oval').split('\n');
   assert.equal(lines[0], 'erDiagram');
   assert.match(lines[1], /^  direction (TB|BT|RL|LR)$/);
+});
+
+test('the cve schema lays out right to left and the others left to right', () => {
+  assert.equal(erDiagram(db, 'cve', 'nvd').split('\n')[1], '  direction RL');
+  assert.equal(erDiagram(db, 'oval').split('\n')[1], '  direction LR');
 });
 
 test('a composite primary key shows every key column', () => {

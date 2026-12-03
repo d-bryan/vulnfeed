@@ -8,6 +8,11 @@
 // diagram into the 36rem column can shrink its labels to 6px. On those pages only, each rendered
 // diagram keeps a minimum width at which its smallest label is about 10px, and the dark well scrolls
 // sideways instead. Home and system diagrams are authored to fit and keep plain fit-to-width.
+//
+// On the database pages a diagram taller than the well's cap (`.ob-pan`, see obsidian-starlight.css)
+// becomes a bounded viewport that scrolls both ways, and opens centred on its tables. A layered layout
+// leaves blank corners (a hub sits mid-height, its leaves fan out one side), so opening at 0,0 shows
+// empty space.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 
 const { id } = Astro.locals.starlightRoute;
@@ -29,6 +34,7 @@ const reference = id.startsWith('reference/') || id.startsWith('server/database'
 		<script is:inline>
 			(() => {
 				const FLOOR = 10; // smallest rendered label text, in CSS px
+				const PAN_HEIGHT = 720; // a database diagram taller than this pans inside its well (keep in step with .ob-pan)
 				const fit = (svg) => {
 					const natural = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width;
 					if (!natural) return;
@@ -40,7 +46,21 @@ const reference = id.startsWith('reference/') || id.startsWith('server/database'
 					if (!Number.isFinite(font)) font = 16;
 					svg.style.minWidth = Math.min(natural, Math.ceil((natural * FLOOR) / font)) + 'px';
 					const well = svg.closest('pre.mermaid');
-					if (well && well.scrollWidth > well.clientWidth) well.tabIndex = 0;
+					if (!well) return;
+					if (location.pathname.includes('/server/database') && !well.dataset.obPan) {
+						if (svg.getBoundingClientRect().height > PAN_HEIGHT) {
+							well.dataset.obPan = '1';
+							well.classList.add('ob-pan');
+							const nodes = [...svg.querySelectorAll('g.node')].map((n) => n.getBoundingClientRect());
+							if (nodes.length) {
+								const mid = (key, size) => nodes.reduce((sum, r) => sum + r[key] + r[size] / 2, 0) / nodes.length;
+								const box = well.getBoundingClientRect();
+								well.scrollLeft = mid('left', 'width') - box.left - well.clientWidth / 2;
+								well.scrollTop = mid('top', 'height') - box.top - well.clientHeight / 2;
+							}
+						}
+					}
+					if (well.scrollWidth > well.clientWidth || well.scrollHeight > well.clientHeight) well.tabIndex = 0;
 				};
 				const scan = () => document.querySelectorAll('pre.mermaid[data-processed] svg').forEach(fit);
 				new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });

@@ -7,6 +7,6 @@ sidebar:
 
 import Erd from '../../../../components/vulnfeed/Erd.astro';
 
-The `oval` schema is [goval-dictionary](https://github.com/vulsio/goval-dictionary)'s: 12 tables, all nine families in the same ones. A `definitions` row is one OVAL definition, and the rest hang off it: `advisories`, `packages` (name, version, architecture and whether a fix exists yet) and `cves` under an advisory ([feeds](/vulnfeed-docs/server/feeds/)). The ten relations here are inferred.
+The `oval` schema is [goval-dictionary](https://github.com/vulsio/goval-dictionary)'s: 12 tables, all nine families in the same ones. A `definitions` row is one OVAL definition. `roots` is its parent, and `advisories`, `packages` (name, version, architecture and whether a fix exists yet), `references` and `debians` hang off it. `bugzillas`, `cpes`, `cves` and `resolutions` hang off an advisory, and `components` off a resolution ([feeds](/vulnfeed-docs/server/feeds/)). That is ten relations, all inferred, and `fetch_meta` stands alone.
 
 <Erd schema="oval" />

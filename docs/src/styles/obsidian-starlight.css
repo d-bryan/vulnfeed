@@ -454,6 +454,13 @@ button.sl-menu-button:hover {
 	height: auto;
 }
 
+/* A database diagram taller than 720px (set by the script in PageTitle.astro) becomes a bounded
+ * viewport that scrolls both ways. 75vh keeps it inside a short window. */
+:root[data-theme] .sl-markdown-content pre.mermaid.ob-pan {
+	max-height: min(75vh, 720px);
+	overflow: auto;
+}
+
 /* ---------- Pagination and footer ---------- */
 
 .pagination-links a {

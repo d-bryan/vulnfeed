@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-A full ingest leaves 113 tables in five PostgreSQL schemas: one per source, plus one for vulnfeed's own status table. Every number on these pages comes from my own schema-only dump of a full ingest, taken with `pg_dump` 18.7 and kept as `data/vulnfeed-db-schema.sql` in this repo. I cite it by name and do not link it, because this repo has no remote yet and so no pinned address to point at.
+A full ingest leaves 113 tables in five PostgreSQL schemas: one per source, plus one for vulnfeed's own status table. Every number on these pages comes from my own schema-only dump of a full ingest, taken with `pg_dump` 18.7 and kept as `data/vulnfeed-db-schema.sql` in this repo.
 
 ## One schema per source
 
@@ -29,10 +29,10 @@ The serve role also has `CONNECTION LIMIT 50`, and `serve` caps its pools so it 
 
 ## Why the lines are dashed
 
-The dump has no foreign key constraints. Upstream's GORM migrations create these tables and vulnfeed leaves them untouched (ADR-002), so no constraint ever gets added. I infer the relations instead: a `<singular>_id` integer column is drawn as a dashed line to the table of that name. That gives 85 relations in `cve` and 10 in `oval`, and none in the other three schemas. They are my reading of the names and nothing enforces them, so check a column before you build a join on one.
+The dump has no foreign key constraints. Upstream's GORM migrations create these tables and vulnfeed leaves them untouched (ADR-002), so no constraint ever gets added. I infer the relations instead: a `<singular>_id` integer column is drawn as a dashed line to the table named with the plural of that name (`advisory_id` points at `advisories`). That gives 85 relations in `cve` and 10 in `oval`, and none in the other three schemas. They are my reading of the names and nothing enforces them, so check a column before you build a join on one.
 
 Each diagram shows only the primary-key and `_id` columns, to keep a 94-table schema readable. Open a table under a diagram for every column, type and default.
 
 ## Where the dump came from
 
-My own full ingest, dumped schema-only on 2026-12-03. It holds structure and no data: tables, columns, defaults, keys, indexes, owners and grants. To refresh it I take a new dump from a fresh ingest and regenerate the diagrams, and `data/README.md` in this repo has the steps. I have not linked that file for the same reason as the dump.
+My own full ingest, dumped schema-only on 2026-12-03. It holds structure and no data: tables, columns, defaults, keys, indexes, owners and grants. To refresh it I take a new dump from a fresh ingest and regenerate the diagrams, and `data/README.md` in this repo has the steps.

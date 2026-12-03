@@ -1,19 +1,37 @@
 ---
 title: The cve schema
-description: The 94 tables of the cve schema, one diagram per feed, from the mitre group of 43 down to a single bookkeeping table.
+description: The 94 tables of the cve schema, one diagram per feed, with the 43 mitre tables split into four diagrams.
 sidebar:
   order: 1
 ---
 
 import Erd from '../../../../components/vulnfeed/Erd.astro';
 
-The `cve` schema holds the tables of the eight CVE feeds, which [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary) creates, so a table name starts with the feed it came from. That makes nine groups, 94 tables in all, and one diagram each ([feeds](/vulnfeed-docs/server/feeds/), [ADR-002](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)). Dashed lines are inferred, as the [overview](/vulnfeed-docs/server/database/) explains. Wide diagrams scroll sideways.
+The `cve` schema holds the tables of the eight CVE feeds, which [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary) creates, so a table name starts with the feed it came from. The eight feed prefixes and `fetch_meta` cover 94 tables in all, and `mitre` is so big that its metric, product and problem type tables get a diagram each, which makes twelve diagrams ([feeds](/vulnfeed-docs/server/feeds/), [ADR-002](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)). Dashed lines are inferred, as the [overview](/vulnfeed-docs/server/database/) explains. A diagram too big for its box scrolls inside it and opens centred on its tables.
 
 ## mitre
 
-The biggest group, 43 tables: the record's containers and descriptions, affected products and versions, metrics (CVSS 2.0 to 4.0, KEV and SSVC), problem types, references, credits and timelines.
+The biggest feed has 43 tables, and this diagram has the 23 that are not metrics, products or problem types: the record's containers, descriptions, exploits, impacts, solutions, workarounds, references, credits and timelines. `mitre_containers` is the hub.
 
 <Erd schema="cve" group="mitre" />
+
+## mitre_metric
+
+The 9 metric tables of the mitre feed: CVSS 2.0, 3.0, 3.1 and 4.0, KEV, SSVC, scenarios and other metrics. `mitre_metrics` hangs off `mitre_containers`, which is drawn in the mitre diagram, so that one line is missing here.
+
+<Erd schema="cve" group="mitre_metric" />
+
+## mitre_product
+
+The 8 product tables of the mitre feed: products, versions, version changes, CPEs, modules, platforms, program files and program routines. `mitre_products` hangs off `mitre_containers`, which is drawn in the mitre diagram, so that one line is missing here.
+
+<Erd schema="cve" group="mitre_product" />
+
+## mitre_problem_type
+
+The 3 problem type tables of the mitre feed: the problem types, their descriptions and the references on a description. `mitre_problem_types` hangs off `mitre_containers`, which is drawn in the mitre diagram, so that one line is missing here.
+
+<Erd schema="cve" group="mitre_problem_type" />
 
 ## paloalto
 
