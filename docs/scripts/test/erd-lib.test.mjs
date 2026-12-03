@@ -61,6 +61,28 @@ test('erDiagram draws relations only when both ends are selected, and is determi
   assert.equal(erDiagram(db, 'cve', 'nvd'), nvd);
 });
 
+test('a group that is not a cve group throws, so a typo cannot render an empty diagram', () => {
+  assert.throws(() => tablesFor(db, 'cve', 'nvdd'), /unknown group nvdd/);
+  assert.throws(() => erDiagram(db, 'cve', 'nvdd'), /unknown group nvdd/);
+});
+
+test('any group on a schema other than cve throws', () => {
+  assert.throws(() => tablesFor(db, 'oval', 'nvd'), /unknown group nvd/);
+  assert.throws(() => erDiagram(db, 'meta', 'mitre'), /unknown group mitre/);
+});
+
+test('an empty selection throws', () => {
+  const noMatch = { schemas: { cve: { tables: { zzz_other: { columns: [], primaryKey: [] } }, relations: [] } } };
+  assert.throws(() => tablesFor(noMatch, 'cve', 'nvd'), /no tables/);
+  assert.throws(() => erDiagram({ schemas: { cve: { tables: {}, relations: [] } } }, 'cve'), /no tables/);
+});
+
+test('a diagram sets its layout direction on the line after erDiagram', () => {
+  const lines = erDiagram(db, 'oval').split('\n');
+  assert.equal(lines[0], 'erDiagram');
+  assert.match(lines[1], /^  direction (TB|BT|RL|LR)$/);
+});
+
 test('a composite primary key shows every key column', () => {
   const src = erDiagram(db, 'meta');
   assert.match(src, /\w+ source PK/);

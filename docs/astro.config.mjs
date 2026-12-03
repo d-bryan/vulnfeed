@@ -80,6 +80,8 @@ export default defineConfig({
             'server/feeds',
             { label: 'Routes', items: [{ autogenerate: { directory: 'server/routes' } }] },
             'server/schemas',
+            { label: 'Database', items: [{ autogenerate: { directory: 'server/database' } }] },
+            'server/config',
           ],
         },
         {

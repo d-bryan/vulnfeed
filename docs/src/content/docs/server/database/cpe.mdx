@@ -1,0 +1,12 @@
+---
+title: The cpe schema
+description: The two tables of the cpe schema, the CPE dictionary and its load bookkeeping.
+sidebar:
+  order: 2
+---
+
+import Erd from '../../../../components/vulnfeed/Erd.astro';
+
+The `cpe` schema has two tables, created by [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary): `categorized_cpes` holds one row per CPE, with its URI, vendor, product, version and the rest of the parsed name, and `fetch_meta` is upstream's load bookkeeping. There are no relations to draw. The [`listCpes`](/vulnfeed-docs/server/routes/cpe/#listcpes) and [`searchCpes`](/vulnfeed-docs/server/routes/cpe/#searchcpes) routes read the first table ([feeds](/vulnfeed-docs/server/feeds/)).
+
+<Erd schema="cpe" />

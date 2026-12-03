@@ -15,13 +15,23 @@ export function groupOf(table) {
   return CVE_GROUPS.find((g) => table.startsWith(g));
 }
 
-/** The sorted table names of a schema, or of one group within it. */
+/** Mermaid's layout direction for every diagram (TB, BT, RL or LR). */
+export const DIRECTION = 'LR';
+
+/**
+ * The sorted table names of a schema, or of one group within it. Throws on an unknown schema, a
+ * group that is not in CVE_GROUPS or is used outside the cve schema, and an empty selection, so a
+ * typo fails the build instead of drawing an empty diagram.
+ */
 export function tablesFor(data, schema, group) {
   const tables = data.schemas[schema]?.tables;
   if (!tables) throw new Error(`unknown schema ${schema}`);
-  return Object.keys(tables)
+  if (group !== undefined && (schema !== 'cve' || !CVE_GROUPS.includes(group))) throw new Error(`unknown group ${group}`);
+  const names = Object.keys(tables)
     .filter((t) => group === undefined || groupOf(t) === group)
     .sort();
+  if (names.length === 0) throw new Error(`no tables for ${schema}${group === undefined ? '' : ` group ${group}`}`);
+  return names;
 }
 
 /** A Postgres type as the single word Mermaid's attribute syntax needs. */
@@ -49,7 +59,7 @@ export function erDiagram(data, schema, group) {
   const names = tablesFor(data, schema, group);
   const selected = new Set(names);
   const { tables, relations } = data.schemas[schema];
-  const lines = ['erDiagram'];
+  const lines = ['erDiagram', `  direction ${DIRECTION}`];
   for (const name of names) {
     lines.push(`  ${name} {`, ...attributes(tables[name]), '  }');
   }

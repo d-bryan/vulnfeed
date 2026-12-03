@@ -1,0 +1,12 @@
+---
+title: The oval schema
+description: The 12 tables of the oval schema, with definitions at the centre and ten inferred relations out to advisories, packages and CVEs.
+sidebar:
+  order: 3
+---
+
+import Erd from '../../../../components/vulnfeed/Erd.astro';
+
+The `oval` schema is [goval-dictionary](https://github.com/vulsio/goval-dictionary)'s: 12 tables, all nine families in the same ones. A `definitions` row is one OVAL definition, and the rest hang off it: `advisories`, `packages` (name, version, architecture and whether a fix exists yet) and `cves` under an advisory ([feeds](/vulnfeed-docs/server/feeds/)). The ten relations here are inferred.
+
+<Erd schema="oval" />

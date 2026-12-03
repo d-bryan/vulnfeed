@@ -1,0 +1,64 @@
+---
+title: The cve schema
+description: The 94 tables of the cve schema, one diagram per feed, from the mitre group of 43 down to a single bookkeeping table.
+sidebar:
+  order: 1
+---
+
+import Erd from '../../../../components/vulnfeed/Erd.astro';
+
+The `cve` schema holds the tables of the eight CVE feeds, which [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary) creates, so a table name starts with the feed it came from. That makes nine groups, 94 tables in all, and one diagram each ([feeds](/vulnfeed-docs/server/feeds/), [ADR-002](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)). Dashed lines are inferred, as the [overview](/vulnfeed-docs/server/database/) explains. Wide diagrams scroll sideways.
+
+## mitre
+
+The biggest group, 43 tables: the record's containers and descriptions, affected products and versions, metrics (CVSS 2.0 to 4.0, KEV and SSVC), problem types, references, credits and timelines.
+
+<Erd schema="cve" group="mitre" />
+
+## paloalto
+
+Palo Alto's advisories, 12 tables: descriptions, CVSS 3 and 4.0 scores, exploit status, solutions and workarounds.
+
+<Erd schema="cve" group="paloalto" />
+
+## nvd
+
+The NVD feed, 10 tables: descriptions, CVSS 2 extras, 3 and 4.0, CWEs, CERT entries, CPEs and references.
+
+<Erd schema="cve" group="nvd" />
+
+## vulncheck
+
+The VulnCheck feed, 9 tables. It has the same shape as `nvd` without the environment CPE table.
+
+<Erd schema="cve" group="vulncheck" />
+
+## jvn
+
+The JVN feed, 6 tables, with CVSS 2 and 3 scores, CERT entries, CPEs and references. It is the one CVE feed that is off by default (`sources.cve.jvn`).
+
+<Erd schema="cve" group="jvn" />
+
+## fortinet
+
+Fortinet's advisories, 5 tables: CVSS 3 scores, CWEs, CPEs and references.
+
+<Erd schema="cve" group="fortinet" />
+
+## cisco
+
+Cisco's advisories, 5 tables: bug IDs, CWE IDs, products and references.
+
+<Erd schema="cve" group="cisco" />
+
+## euvd
+
+The EUVD feed, 3 tables: the record, its aliases and its references.
+
+<Erd schema="cve" group="euvd" />
+
+## fetch_meta
+
+One table, and the reason the database has a schema per source. All three dictionaries define it, so it is the only name that would have collided.
+
+<Erd schema="cve" group="fetch_meta" />
