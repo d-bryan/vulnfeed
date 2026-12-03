@@ -1,0 +1,43 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const MAX_BUFFER = 64 * 1024 * 1024;
+
+const git = (repoDir, ...args) => run('git', ['-C', repoDir, ...args], { maxBuffer: MAX_BUFFER, encoding: 'utf8' });
+
+/** Update origin/master in the source repo (the only network call the sync makes). */
+export async function fetchMaster(repoDir) {
+  await git(repoDir, 'fetch', '--quiet', 'origin', 'master');
+}
+
+/** Full 40-hex SHA of `ref`, or a "ref not found" error. */
+export async function resolveCommit(repoDir, ref) {
+  try {
+    const { stdout } = await git(repoDir, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
+    return stdout.trim();
+  } catch {
+    throw new Error(`${repoDir}: ref ${ref} not found`);
+  }
+}
+
+/** Sorted repo-relative paths of the blobs directly inside `dir` at commit `sha`. Subdirectories are skipped. */
+export async function listFiles(repoDir, sha, dir) {
+  const { stdout } = await git(repoDir, 'ls-tree', '-z', sha, '--', `${dir.replace(/\/+$/, '')}/`);
+  return stdout
+    .split('\0')
+    .filter(Boolean)
+    .map((entry) => {
+      const tab = entry.indexOf('\t');
+      return { type: entry.slice(0, tab).split(' ')[1], path: entry.slice(tab + 1) };
+    })
+    .filter((e) => e.type === 'blob')
+    .map((e) => e.path)
+    .sort();
+}
+
+/** File content at commit `sha`, read from the object database (never the working tree). */
+export async function readFile(repoDir, sha, path) {
+  const { stdout } = await git(repoDir, 'show', `${sha}:${path}`);
+  return stdout;
+}
