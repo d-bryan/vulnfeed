@@ -113,6 +113,8 @@ vulnfeed-docs/
 
 This task runs in `../vulnfeed-sdk`, not in `vulnfeed-docs`. It is independent of Tasks 1–10, and only Task 11 depends on it.
 
+**It needs its own Claude session, started in `vulnfeed-sdk`.** This repo's `.claude/hooks/guard-readonly.sh` denies file edits to the source repos, and `CLAUDE.md` forbids getting around that from Bash. The executor of this plan doesn't do this task; it hands the steps below to the owner, to run in a `vulnfeed-sdk` session.
+
 **Files (in `vulnfeed-sdk`):**
 - Modify: `docs/adr/0014-…` through `docs/adr/0020-…`, the `- Status:` line only.
 - Modify: `docs/adr/README.md`, the status column of rows 0014–0020 (lines 20–26).
@@ -388,7 +390,9 @@ Copied from [`<repo>/<repoPath>`](<github blob url>) at commit `<sha 7>`.
     - `StatusDot { tone, label }`.
     - `Icon { name: 'monitor'|'sun'|'moon'|'arrow-right'|'arrow-outward', size?: 16|20 }`.
 
-Reproduce each component's element structure and `ob-` classes from `bundle.js`, and its rules from `components/<Name>/README.md`.
+**Load the `obsidian-design` skill (`.claude/skills/obsidian-design/`) before starting, and follow its reading order.** Read the design system's `README.md` first, then `tokens.css`, then each component's `README.md`. Use `DESIGN.md` only where the README is silent, and ignore its references to portfolio-repo files. Finish with the skill's checks: the "Do and don't" list, and viewing the change in both themes.
+
+Reproduce each component's element structure and `ob-` classes from `bundle.js`, which serves only as a markup reference and is never loaded, and its rules from `components/<Name>/README.md`.
 
 - [ ] **Step 1: Write the failing tests.**
   - `tokens.test.mjs`:
@@ -555,9 +559,14 @@ Write the copy with `dylan-blog-voice` and the copy rules.
 - "the look comes from `obsidian-portfolio-design-system/`, which is read only; `DESIGN.md` is the authority";
 - the publish gate.
 
-- [ ] **Step 1:** Write both files.
+**`CLAUDE.md` update** (it asks for this once the site lands):
+- Add a "Commands" section listing `make dev`, `build`, `preview`, `sync`, `sync-check`, `test`, `test-site` and `lint`, one line each.
+- Replace "The site is not built yet…" with where the site lives.
+- Drop the `.gitignore` note now that `node_modules/` and `.astro/` are ignored.
+
+- [ ] **Step 1:** Write the workflow and README, and update `CLAUDE.md`.
 - [ ] **Step 2:** Run `make lint`. Expected: actionlint exits 0.
-- [ ] **Step 3:** Commit with the message `ci: gh-pages workflow (not yet published) and README`.
+- [ ] **Step 3:** Commit with the message `ci: gh-pages workflow (not yet published), README and CLAUDE.md commands`.
 
 ---
 
