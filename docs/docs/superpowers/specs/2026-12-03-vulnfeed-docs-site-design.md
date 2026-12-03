@@ -101,6 +101,9 @@ can read the full documentation and actually build and run the application.
   owner can see it rendered and review it. Nothing goes to GitHub Pages until all four source repos and
   `vulnfeed-docs` are public. So the site is written for the public: outbound links are real GitHub links,
   and the getting-started pages assume anyone can clone.
+- **The site reflects the owner's portfolio design**, the Obsidian Portfolio design system vendored at
+  `obsidian-portfolio-design-system/`. It replaces the earlier "Starlight default plus an accent colour".
+  Light/dark/auto stays, now through Obsidian's System/Light/Dark switch.
 - **SDK ADR-0014 to 0020 become `Accepted`** in `vulnfeed-sdk` before the first sync, because the code
   already does what they describe. The change is a status-line edit to the ADR documents only, made
   through the SDK repo's own staging → master flow. It is the single exception to "the site never changes
@@ -192,11 +195,80 @@ checkout and worktrees. Per-repo override variables are optional.
 
 ### Site configuration
 
-- Starlight defaults, with only a small accent-colour customisation. The light/dark/auto toggle is the stock one.
-- Mermaid through an Astro integration that renders client-side and follows the active theme.
 - Pagefind search (built in).
 - A link validator integrated into the build, so broken internal links fail `astro build`.
-- `site` and `base` set for a project Pages URL (`https://d-bryan.github.io/<repo-name>/`).
+- `site` and `base` set for a project Pages URL (`https://d-bryan.github.io/vulnfeed-docs/`).
+
+### Look: the Obsidian Portfolio design system (owner's request, 2026-12-03)
+
+The site looks like the owner's portfolio. The design system is vendored at `obsidian-portfolio-design-system/`
+on `master`. It is **read only** and is imported from that directory, not copied.
+- `DESIGN.md` is the authority.
+- `tokens.css` holds the colour, space, radius and font tokens for `[data-theme="dark"|"light"]`.
+- `fonts/` holds four self-hosted variable woff2 files.
+- `components/bundle.css` holds the `ob-` classes.
+- `components/*/README.md` documents each component.
+- `components/bundle.js` is the React 18 reference implementation.
+
+**Approach: Starlight skinned with Obsidian, not replaced.** Starlight keeps the sidebar, search, table of
+contents, pagination and link validation. Obsidian supplies everything visual.
+
+1. **Tokens drive Starlight.** Import `tokens.css` and `bundle.css` through `customCss`, plus one mapping file
+   that sets Starlight's `--sl-*` variables from the tokens:
+   - background, nav and sidebar → `canvas`;
+   - hairlines → `hairline` / `hairline-strong`;
+   - text → `body`;
+   - headings and strong text → `ink`;
+   - links → `link`;
+   - `--sl-font` → `--font-sans`, and `--sl-font-mono` → `--font-mono`.
+
+   Starlight already switches themes with `data-theme` on `<html>`, the attribute the tokens key on, so
+   both themes follow automatically.
+2. **Theme switch.** Override Starlight's `ThemeSelect` with Obsidian's `ThemeSwitch`: System, Light and Dark
+   as three icon radios (monitor, sun, moon). It reads and writes the same `localStorage` key and values as
+   Starlight's own theme script, so the choice applies before first paint and holds across pages. System
+   means "auto" and follows `prefers-color-scheme`.
+3. **Header.** Override `SiteTitle` with the 32px monogram tile (Geist Mono, `ink` fill, `canvas` mark) and
+   the name "vulnfeed". The header is `canvas` with a `hairline` bottom border. Starlight's search stays.
+4. **Type.**
+   - Reading text: Space Grotesk.
+   - UI text (sidebar, buttons, table headers, h2 and h3): Inter.
+   - Code, meta, eyebrows and provenance: Geist Mono.
+   - Page titles: Space Grotesk `display-lg`.
+   - **Fraunces appears only once**, in the home page hero.
+   - Font preloading: Inter on every page, Fraunces only on the home page. This is done by overriding
+     Starlight's `Head` component.
+5. **Depth, never shadows.**
+   - **Asides** (`:::note`, `:::caution`) are level 2: `surface-elevated` with a `hairline-strong` border. The
+     accent colour appears only on the icon and title, never as a fill.
+   - **Sidebar status badges** become Obsidian `Badge` pills with a `StatusDot`. Proposed is warning,
+     Superseded is warning, and Deprecated is error. Accepted has no badge.
+6. **Code wells.** Expressive Code uses one theme, built from the `code-*` tokens, in both modes:
+   - keywords `code-ink`, functions and keys `code-fn`, strings `code-string`, values `code-value`,
+     comments `code-mute`;
+   - background `surface-deep`, a `hairline-strong` border, `radius-lg`;
+   - the terminal frame shows the three pips.
+
+   Wells stay dark in light mode, as `DESIGN.md` requires.
+7. **Diagrams.** Mermaid diagrams are treated as code wells: one dark Mermaid `base` theme whose variables
+   come from the dark token values, on a `surface-deep` well, in both modes. Theme-following is turned off.
+8. **Glows.**
+   - Home: none in the hero. A `accent-green-glow` behind the four-repo section, matching how projects are
+     treated on the portfolio.
+   - System pages: `accent-blue-glow` at the top, matching project pages and posts.
+   - Reference pages: none.
+   - Never two in one section.
+9. **Width.** Reading text sits at `measure` (36rem). Tables and code wells may run wider and scroll
+   horizontally inside their own box. No page scrolls horizontally at 320px.
+10. **Home components.** These are Astro components that reproduce the DOM structure and `ob-` classes of
+    Obsidian's `Hero`, `Section`, `SectionEyebrow`, `ProjectCard`, `Badge`, `StatusDot` and `ArticleRow`, as
+    found in `bundle.js`. They are static HTML with no React at runtime.
+    - The **Key decisions** are a list of `ArticleRow`s: the decision as the title, the why as the summary,
+      and the meta `<repo> / ADR-<n>`. Each row links to its ADR page.
+    - The **four repos** are `ProjectCard`s, with their stack as badges.
+
+Mermaid's client-side integration is still used, to render diagrams, but with the fixed dark theme above
+instead of following the page theme.
 
 ### Repo layout
 
@@ -208,6 +280,10 @@ vulnfeed-docs/
     system/…                  # Layer 2, written new
     getting-started/…         # written new
     reference/…               # Layer 3, generated by sync (do not edit)
+  src/components/overrides/     # Starlight overrides: ThemeSelect, SiteTitle, Head, PageTitle
+  src/components/obsidian/      # static Astro ports: Hero, Section, ProjectCard, ArticleRow, Badge, …
+  src/styles/obsidian-starlight.css   # --sl-* → Obsidian token mapping
+  obsidian-portfolio-design-system/   # vendored, read only (owner's)
   scripts/sync-docs.mjs  scripts/sync-manifest.json
   .github/workflows/pages.yml
   docs/superpowers/…          # this design and its plan
@@ -231,6 +307,15 @@ vulnfeed-docs/
 
 Layer 1 and 2 copy, and the getting-started pages, are public writing under the owner's name. Draft them
 with the `dylan-blog-voice` skill and have the owner review them before publishing.
+
+They also follow `DESIGN.md`'s content rules:
+- first person, sentence case, short declaratives;
+- no em or en dashes and no `%` sign in prose;
+- date ranges written "X to Y";
+- no emoji;
+- every number comes from a source doc.
+
+Synced reference copies are exempt, because they're copies of the source.
 
 ## Phases
 
@@ -260,11 +345,21 @@ with the `dylan-blog-voice` skill and have the owner review them before publishi
 - OpenSpec changes are linked, not copied. The SDK API reference HTML is deferred.
 - Outbound GitHub links point at the synced commit, not at `master`.
 - The `dylan-blog-voice` skill is used for written-new copy.
+- **Obsidian is a skin over Starlight, not a replacement.** A hand-built Astro site like the portfolio would
+  lose Starlight's search, sidebar, link validation and table of contents, and would mean rebuilding them.
+- **No React or `bundle.js` at runtime.** The home components are static Astro ports of the Obsidian markup.
+- **Mermaid diagrams are dark wells in both themes**, like code, instead of following the page theme.
+- **Reading width is `measure` (36rem).** Wide tables and code scroll inside their own box.
+- **Glows:** green behind the home repo cards, blue at the top of system pages, none on reference pages.
+- **Status badges:** Proposed and Superseded use the warning dot, Deprecated the error dot, and Accepted
+  has no badge.
+- **The Key decisions are `ArticleRow`s, not a table**, and each row links to its ADR.
 
 ## Left to the builder
 
 - Exact package and plugin choices and their versions (Mermaid integration, link validator), pinned.
-- Sidebar order, page slugs, accent colour, component use on the splash page.
+- Sidebar order and page slugs.
+- The exact `--sl-*` → token mapping, within the rules in "Look".
 - The final Key decisions list, within the draft above.
 - Sync script internals, and how the status badge is rendered.
 - `.gitignore` additions (`node_modules/`, `.astro/`).
