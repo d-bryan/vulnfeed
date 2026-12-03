@@ -60,7 +60,17 @@ const reference = id.startsWith('reference/') || id.startsWith('server/database'
 							}
 						}
 					}
-					if (well.scrollWidth > well.clientWidth || well.scrollHeight > well.clientHeight) well.tabIndex = 0;
+					if (well.scrollWidth > well.clientWidth || well.scrollHeight > well.clientHeight) {
+						// A focusable scroll box needs a role and a name. Name it after the nearest heading above it.
+						let heading = '';
+						for (let el = well.previousElementSibling; el && !heading; el = el.previousElementSibling) {
+							const h = el.matches('h1,h2,h3,h4') ? el : el.querySelector('h1,h2,h3,h4');
+							if (h) heading = h.textContent.trim();
+						}
+						well.tabIndex = 0;
+						well.setAttribute('role', 'region');
+						well.setAttribute('aria-label', heading ? 'Diagram, scrollable: ' + heading : 'Diagram, scrollable');
+					}
 				};
 				const scan = () => document.querySelectorAll('pre.mermaid[data-processed] svg').forEach(fit);
 				new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });

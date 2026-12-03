@@ -11,7 +11,7 @@ The `cve` schema holds the tables of the eight CVE feeds, which [go-cve-dictiona
 
 ## mitre
 
-The biggest feed has 43 tables, and this diagram has the 23 that are not metrics, products or problem types: the record's containers, descriptions, exploits, impacts, solutions, workarounds, references, credits and timelines. `mitre_containers` is the hub.
+The biggest feed has 43 tables, and this diagram has the 23 that are not metrics, products or problem types: the `mitres` root, the containers hanging off it, and their descriptions, exploits, impacts, configurations, solutions and workarounds (several with a supporting media table), plus references, credits, tags, taxonomy mappings and relations, timelines and the CVE and provider metadata. `mitre_containers` is the hub.
 
 <Erd schema="cve" group="mitre" />
 

@@ -30,11 +30,11 @@ Each switch is one feed, and its tables are in the [cve schema diagrams](/vulnfe
 |---|---|---|---|
 | `sources.cve.nvd` | The NVD feed | `true` | Off: not loaded |
 | `sources.cve.vulncheck` | The VulnCheck feed | `true` | Off: not loaded |
-| `sources.cve.euvd` | The EUVD feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
-| `sources.cve.cisco` | The Cisco advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
-| `sources.cve.paloalto` | The Palo Alto advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
+| `sources.cve.euvd` | The EUVD feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/api/openapi.yaml)) |
+| `sources.cve.cisco` | The Cisco advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/api/openapi.yaml)) |
+| `sources.cve.paloalto` | The Palo Alto advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/api/openapi.yaml)) |
 | `sources.cve.mitre` | The MITRE feed | `true` | Off: not loaded |
-| `sources.cve.fortinet` | The Fortinet advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openapi.yaml)) |
+| `sources.cve.fortinet` | The Fortinet advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/api/openapi.yaml)) |
 | `sources.cve.jvn` | The JVN feed | `false` | On: loaded. This is the one CVE feed that is off by default. |
 | `sources.cve.stale_after` | Age after which a CVE feed reports `stale` | unset, so the global value (`168h`) | Overrides the global threshold for CVE feeds only |
 
