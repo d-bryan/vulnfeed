@@ -1,0 +1,4285 @@
+{
+  "info": {
+    "title": "vulnfeed",
+    "version": "0.1.0"
+  },
+  "tags": [
+    {
+      "name": "cpe",
+      "operations": [
+        "listCpeVendorProducts",
+        "listCpes",
+        "searchCpes"
+      ]
+    },
+    {
+      "name": "cve",
+      "operations": [
+        "getCve",
+        "getCvesBatch",
+        "listCveAdvisories",
+        "listCveIds",
+        "listCvesByCpe"
+      ]
+    },
+    {
+      "name": "meta",
+      "operations": [
+        "health",
+        "listSources",
+        "ready"
+      ]
+    },
+    {
+      "name": "msrc",
+      "operations": [
+        "getKbSupersedence",
+        "getMsrcVulnerability"
+      ]
+    },
+    {
+      "name": "oval",
+      "operations": [
+        "listOvalAdvisories",
+        "listOvalByCve",
+        "listOvalByPackage"
+      ]
+    }
+  ],
+  "operations": {
+    "getCve": {
+      "id": "getCve",
+      "tag": "cve",
+      "method": "GET",
+      "path": "/v1/cves/{cveId}",
+      "summary": "Get a CVE",
+      "description": "Returns what each CVE feed says about the CVE, one array per feed, as each feed states it. A feed with no record for the CVE, or disabled in configuration, has an empty array.",
+      "parameters": [
+        {
+          "name": "cveId",
+          "in": "path",
+          "required": true,
+          "description": "The CVE ID, in upper case: CVE-<year>-<4 or more digits>.",
+          "type": "string",
+          "ref": null,
+          "example": "CVE-2024-3400"
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "CveDetail",
+          "ref": "CveDetail"
+        },
+        {
+          "status": "404",
+          "description": "Not Found",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "getCvesBatch": {
+      "id": "getCvesBatch",
+      "tag": "cve",
+      "method": "POST",
+      "path": "/v1/cves/batch",
+      "summary": "Get CVEs in a batch",
+      "description": "Returns the known CVEs among 1 to 50 IDs, in the order the IDs were first given. Unknown IDs are left out; a repeated ID is answered once.",
+      "parameters": [],
+      "requestBody": {
+        "type": "CveBatchRequest",
+        "ref": "CveBatchRequest",
+        "required": true
+      },
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "CveBatch",
+          "ref": "CveBatch"
+        },
+        {
+          "status": "400",
+          "description": "Bad Request",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "408",
+          "description": "Request Timeout",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "413",
+          "description": "Request Entity Too Large",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "415",
+          "description": "Unsupported Media Type",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "getKbSupersedence": {
+      "id": "getKbSupersedence",
+      "tag": "msrc",
+      "method": "GET",
+      "path": "/v1/msrc/kbs/{kbId}/supersedence",
+      "summary": "Get the updates that supersede a KB",
+      "description": "Returns every KB that supersedes kbId, directly or through others. A KB with no supersedence entry, such as a current update, answers 404.",
+      "parameters": [
+        {
+          "name": "kbId",
+          "in": "path",
+          "required": true,
+          "description": "The KB number, 5 to 8 digits, without a KB prefix.",
+          "type": "string",
+          "ref": null,
+          "example": "4503327"
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "KbSupersedence",
+          "ref": "KbSupersedence"
+        },
+        {
+          "status": "404",
+          "description": "Not Found",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "getMsrcVulnerability": {
+      "id": "getMsrcVulnerability",
+      "tag": "msrc",
+      "method": "GET",
+      "path": "/v1/msrc/vulnerabilities/{cveId}",
+      "summary": "Get a Microsoft vulnerability",
+      "description": "Returns Microsoft's record of a CVE from the Security Update Guide, through windows-vuln-feed: its products, each with the KBs that fix it, and its revisions. Values are as published; text fields may hold HTML.",
+      "parameters": [
+        {
+          "name": "cveId",
+          "in": "path",
+          "required": true,
+          "description": "The CVE ID, in upper case: CVE-<year>-<4 or more digits>.",
+          "type": "string",
+          "ref": null,
+          "example": "CVE-2024-38063"
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "MsrcVulnerability",
+          "ref": "MsrcVulnerability"
+        },
+        {
+          "status": "404",
+          "description": "Not Found",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "health": {
+      "id": "health",
+      "tag": "meta",
+      "method": "GET",
+      "path": "/healthz",
+      "summary": "Liveness",
+      "description": "Returns 200 while the serve process runs.",
+      "parameters": [],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "HealthStatus",
+          "ref": "HealthStatus"
+        },
+        {
+          "status": "default",
+          "description": "Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listCpeVendorProducts": {
+      "id": "listCpeVendorProducts",
+      "tag": "cpe",
+      "method": "GET",
+      "path": "/v1/cpes/vendor-products",
+      "summary": "List CPE vendor/product pairs",
+      "description": "Pages every vendor/product pair with a CPE, current or deprecated, in an enabled CPE feed, by vendor and then product in byte order. Follow nextCursor until it is absent to list them all.",
+      "parameters": [
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "Items per page, 1 to 50. Defaults to 50.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "description": "The nextCursor of the previous page. Omit it for the first page.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "PageCpeVendorProduct",
+          "ref": "PageCpeVendorProduct"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listCpes": {
+      "id": "listCpes",
+      "tag": "cpe",
+      "method": "GET",
+      "path": "/v1/cpes/{vendor}/{product}",
+      "summary": "List the CPEs of a vendor/product pair",
+      "description": "Pages the CPEs of enabled CPE feeds whose vendor and product equal the path values exactly, by uri in byte order, current before deprecated. A pair with no such CPE answers an empty page.",
+      "parameters": [
+        {
+          "name": "vendor",
+          "in": "path",
+          "required": true,
+          "description": "The vendor, exactly as listCpeVendorProducts returns it.",
+          "type": "string",
+          "ref": null,
+          "example": "golang"
+        },
+        {
+          "name": "product",
+          "in": "path",
+          "required": true,
+          "description": "The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards.",
+          "type": "string",
+          "ref": null,
+          "example": "go"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "Items per page, 1 to 50. Defaults to 50.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "description": "The nextCursor of the previous page. Omit it for the first page.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "PageCpeEntry",
+          "ref": "PageCpeEntry"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listCveAdvisories": {
+      "id": "listCveAdvisories",
+      "tag": "cve",
+      "method": "GET",
+      "path": "/v1/cves/advisories/{feed}",
+      "summary": "List a feed's advisory-to-CVE mappings",
+      "description": "Pages the advisories of one advisory feed, ordered by advisory ID, each with the CVEs it covers. An advisory that names no CVE is left out. A feed disabled in configuration answers an empty page.",
+      "parameters": [
+        {
+          "name": "feed",
+          "in": "path",
+          "required": true,
+          "description": "The advisory feed: euvd, fortinet, paloalto or cisco. Any other value is 404.",
+          "type": "string",
+          "ref": null,
+          "example": "cisco"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "Items per page, 1 to 25. Defaults to 25.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "description": "The nextCursor of the previous page. Omit it for the first page.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "PageAdvisoryCves",
+          "ref": "PageAdvisoryCves"
+        },
+        {
+          "status": "404",
+          "description": "Not Found",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listCveIds": {
+      "id": "listCveIds",
+      "tag": "cve",
+      "method": "GET",
+      "path": "/v1/cves/ids",
+      "summary": "List CVE IDs",
+      "description": "Pages the IDs of every CVE that an enabled CVE feed has, or with cpe only those matching that CPE, in numeric order: by year, then by number. Only IDs of the form CVE-YYYY-NNNN... are listed. Follow nextCursor until it is absent to list them all.",
+      "parameters": [
+        {
+          "name": "cpe",
+          "in": "query",
+          "required": false,
+          "description": "Optional: list only the CVEs matching this CPE. A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "Items per page, 1 to 50. Defaults to 50.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "description": "The nextCursor of the previous page. Omit it for the first page.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "PageString",
+          "ref": "PageString"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listCvesByCpe": {
+      "id": "listCvesByCpe",
+      "tag": "cve",
+      "method": "GET",
+      "path": "/v1/cves/by-cpe",
+      "summary": "List CVEs matching a CPE",
+      "description": "Pages the details of the CVEs matching a CPE, in the same order as listCveIds with that cpe. Each detail keeps only the records that match the CPE.",
+      "parameters": [
+        {
+          "name": "cpe",
+          "in": "query",
+          "required": true,
+          "description": "A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "Items per page, 1 to 25. Defaults to 25.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "description": "The nextCursor of the previous page. Omit it for the first page.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "PageCveDetail",
+          "ref": "PageCveDetail"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listOvalAdvisories": {
+      "id": "listOvalAdvisories",
+      "tag": "oval",
+      "method": "GET",
+      "path": "/v1/oval/{family}/{release}/advisories",
+      "summary": "List a release's OVAL advisories with their CVEs",
+      "description": "Pages the release's advisories, such as DSA-6182, USN-8174-1 or RHSA-2022:1728, each with the CVEs it fixes, by advisoryId in byte order. alpine names no advisories and answers an empty page, as does a release not yet loaded. Follow nextCursor until it is absent to list them all.",
+      "parameters": [
+        {
+          "name": "family",
+          "in": "path",
+          "required": true,
+          "description": "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404.",
+          "type": "string",
+          "ref": null,
+          "example": "debian"
+        },
+        {
+          "name": "release",
+          "in": "path",
+          "required": true,
+          "description": "A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.",
+          "type": "string",
+          "ref": null,
+          "example": "12"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "Items per page, 1 to 25. Defaults to 25.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "description": "The nextCursor of the previous page. Omit it for the first page.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "PageOvalAdvisoryCves",
+          "ref": "PageOvalAdvisoryCves"
+        },
+        {
+          "status": "404",
+          "description": "Not Found",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listOvalByCve": {
+      "id": "listOvalByCve",
+      "tag": "oval",
+      "method": "GET",
+      "path": "/v1/oval/{family}/{release}/cves/{cveId}",
+      "summary": "List the OVAL definitions naming a CVE",
+      "description": "Returns every definition of the release whose advisory names the CVE, each once, ordered by definitionId in byte order. Not paged. Before the release has loaded, definitions is empty.",
+      "parameters": [
+        {
+          "name": "family",
+          "in": "path",
+          "required": true,
+          "description": "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404.",
+          "type": "string",
+          "ref": null,
+          "example": "debian"
+        },
+        {
+          "name": "release",
+          "in": "path",
+          "required": true,
+          "description": "A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.",
+          "type": "string",
+          "ref": null,
+          "example": "12"
+        },
+        {
+          "name": "cveId",
+          "in": "path",
+          "required": true,
+          "description": "The CVE ID, in upper case: CVE-<year>-<4 or more digits>.",
+          "type": "string",
+          "ref": null,
+          "example": "CVE-2024-6387"
+        },
+        {
+          "name": "arch",
+          "in": "query",
+          "required": false,
+          "description": "Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.",
+          "type": "string",
+          "ref": null,
+          "example": "x86_64"
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "OvalDefinitions",
+          "ref": "OvalDefinitions"
+        },
+        {
+          "status": "404",
+          "description": "Not Found",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listOvalByPackage": {
+      "id": "listOvalByPackage",
+      "tag": "oval",
+      "method": "GET",
+      "path": "/v1/oval/{family}/{release}/packages/{name}",
+      "summary": "List the OVAL definitions affecting a package",
+      "description": "Pages the definitions of the release with an affected package named exactly name, each once, by definitionId in byte order. Follow nextCursor until it is absent to list them all. Before the release has loaded, the page is empty. Version comparison is left to the client.",
+      "parameters": [
+        {
+          "name": "family",
+          "in": "path",
+          "required": true,
+          "description": "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404.",
+          "type": "string",
+          "ref": null,
+          "example": "debian"
+        },
+        {
+          "name": "release",
+          "in": "path",
+          "required": true,
+          "description": "A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.",
+          "type": "string",
+          "ref": null,
+          "example": "12"
+        },
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "description": "The package name, matched exactly.",
+          "type": "string",
+          "ref": null,
+          "example": "openssl"
+        },
+        {
+          "name": "arch",
+          "in": "query",
+          "required": false,
+          "description": "Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.",
+          "type": "string",
+          "ref": null,
+          "example": "x86_64"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "Items per page, 1 to 25. Defaults to 25.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "description": "The nextCursor of the previous page. Omit it for the first page.",
+          "type": "string",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "PageOvalDefinition",
+          "ref": "PageOvalDefinition"
+        },
+        {
+          "status": "404",
+          "description": "Not Found",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "listSources": {
+      "id": "listSources",
+      "tag": "meta",
+      "method": "GET",
+      "path": "/v1/sources",
+      "summary": "List sources",
+      "description": "Returns the status of every configured source, feed and release. States are derived when read; data is refreshed only by running ingest.",
+      "parameters": [],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "SourceList",
+          "ref": "SourceList"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "ready": {
+      "id": "ready",
+      "tag": "meta",
+      "method": "GET",
+      "path": "/readyz",
+      "summary": "Readiness",
+      "description": "Returns 200 when the database answers on serve's read-only connection, 503 otherwise.",
+      "parameters": [],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "ReadyStatus",
+          "ref": "ReadyStatus"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    },
+    "searchCpes": {
+      "id": "searchCpes",
+      "tag": "cpe",
+      "method": "GET",
+      "path": "/v1/cpes/search",
+      "summary": "Search CPEs by title",
+      "description": "Returns the CPEs of the enabled-feed titles most similar to title by Jaro similarity, at most limit, by score descending, then title, then uri. Each title's CPEs come together. Not paged.",
+      "parameters": [
+        {
+          "name": "title",
+          "in": "query",
+          "required": true,
+          "description": "The title to match, 1 to 128 characters.",
+          "type": "string",
+          "ref": null,
+          "example": "Go Programming Language"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "description": "At most this many matches, 1 to 50. Defaults to 50.",
+          "type": "integer<int64>",
+          "ref": null,
+          "example": null
+        }
+      ],
+      "requestBody": null,
+      "responses": [
+        {
+          "status": "200",
+          "description": "OK",
+          "contentType": "application/json",
+          "type": "CpeSearchResult",
+          "ref": "CpeSearchResult"
+        },
+        {
+          "status": "422",
+          "description": "Unprocessable Entity",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "500",
+          "description": "Internal Server Error",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        },
+        {
+          "status": "503",
+          "description": "Service Unavailable",
+          "contentType": "application/problem+json",
+          "type": "ErrorModel",
+          "ref": "ErrorModel"
+        }
+      ]
+    }
+  },
+  "schemas": {
+    "AdvisoryCves": {
+      "description": "",
+      "properties": [
+        {
+          "name": "advisoryId",
+          "required": true,
+          "description": "The advisory's ID, as its feed writes it.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cveIds",
+          "required": true,
+          "description": "The CVE IDs the advisory covers, each once, in numeric order. An advisory that names no CVE is not listed.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        }
+      ]
+    },
+    "CiscoRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "advisoryId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "affected",
+          "required": true,
+          "description": "",
+          "type": "CveCpe[]",
+          "ref": "CveCpe",
+          "nullable": true
+        },
+        {
+          "name": "bugIds",
+          "required": true,
+          "description": "Cisco bug IDs.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cweIds",
+          "required": true,
+          "description": "CWE IDs, such as CWE-79.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "firstPublished",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lastUpdated",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        },
+        {
+          "name": "sir",
+          "required": false,
+          "description": "Cisco's Security Impact Rating.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "summary",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CpeEntry": {
+      "description": "",
+      "properties": [
+        {
+          "name": "deprecated",
+          "required": true,
+          "description": "Whether the feed that lists this CPE marks it deprecated.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "formattedString",
+          "required": true,
+          "description": "CPE 2.3 formatted string (cpe:2.3:...).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "uri",
+          "required": true,
+          "description": "CPE 2.2 URI binding (cpe:/...). listCveIds and listCvesByCpe take this form.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CpeMatch": {
+      "description": "",
+      "properties": [
+        {
+          "name": "deprecated",
+          "required": true,
+          "description": "Whether the feed that lists this CPE marks it deprecated.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "formattedString",
+          "required": true,
+          "description": "CPE 2.3 formatted string (cpe:2.3:...).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "score",
+          "required": true,
+          "description": "Jaro similarity of title to the query, above 0 and at most 1.",
+          "type": "number<float>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": true,
+          "description": "The CPE's title, which the search compared.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "uri",
+          "required": true,
+          "description": "CPE 2.2 URI binding (cpe:/...).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CpeSearchResult": {
+      "description": "",
+      "properties": [
+        {
+          "name": "matches",
+          "required": true,
+          "description": "Matches by score descending, then title, then uri.",
+          "type": "CpeMatch[]",
+          "ref": "CpeMatch",
+          "nullable": true
+        }
+      ]
+    },
+    "CpeVendorProduct": {
+      "description": "",
+      "properties": [
+        {
+          "name": "product",
+          "required": true,
+          "description": "Product, as the CPE well-formed name stores it (special characters escaped with a backslash).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vendor",
+          "required": true,
+          "description": "Vendor, as the CPE well-formed name stores it (special characters escaped with a backslash).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveBatch": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cves",
+          "required": true,
+          "description": "The known CVEs, in the order their IDs were first given. Unknown IDs are left out.",
+          "type": "CveDetail[]",
+          "ref": "CveDetail",
+          "nullable": true
+        }
+      ]
+    },
+    "CveBatchRequest": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cveIds",
+          "required": true,
+          "description": "1 to 50 CVE IDs, in upper case: CVE-<year>-<4 or more digits>. A repeated ID is answered once.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        }
+      ]
+    },
+    "CveCert": {
+      "description": "",
+      "properties": [
+        {
+          "name": "link",
+          "required": true,
+          "description": "The URL.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveCpe": {
+      "description": "",
+      "properties": [
+        {
+          "name": "edition",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "formattedString",
+          "required": false,
+          "description": "CPE 2.3 formatted string (cpe:2.3:...).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "language",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "other",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "part",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "product",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "softwareEdition",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "targetHw",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "targetSw",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "update",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "uri",
+          "required": false,
+          "description": "CPE 2.2 URI binding (cpe:/...).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vendor",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionEndExcluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionEndIncluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionStartExcluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionStartIncluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "wellFormedName",
+          "required": false,
+          "description": "CPE well-formed name.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveCvss2": {
+      "description": "",
+      "properties": [
+        {
+          "name": "accessComplexity",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "accessVector",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "authentication",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "availabilityImpact",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "baseScore",
+          "required": true,
+          "description": "CVSS v2 base score.",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "confidentialityImpact",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "exploitabilityScore",
+          "required": false,
+          "description": "Where the feed gives it.",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "impactScore",
+          "required": false,
+          "description": "Where the feed gives it.",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "integrityImpact",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "obtainAllPrivilege",
+          "required": false,
+          "description": "Where the feed gives it.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "obtainOtherPrivilege",
+          "required": false,
+          "description": "Where the feed gives it.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "obtainUserPrivilege",
+          "required": false,
+          "description": "Where the feed gives it.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "severity",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "required": false,
+          "description": "Who made the assessment, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "required": false,
+          "description": "Primary or Secondary, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "userInteractionRequired",
+          "required": false,
+          "description": "Where the feed gives it.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vectorString",
+          "required": true,
+          "description": "CVSS v2 vector string.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveCvss3": {
+      "description": "",
+      "properties": [
+        {
+          "name": "attackComplexity",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "attackVector",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "availabilityImpact",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "baseScore",
+          "required": true,
+          "description": "CVSS v3.x base score.",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "baseSeverity",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "confidentialityImpact",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "exploitabilityScore",
+          "required": true,
+          "description": "",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "impactScore",
+          "required": true,
+          "description": "",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "integrityImpact",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "privilegesRequired",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "required": false,
+          "description": "Who made the assessment, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "required": false,
+          "description": "Primary or Secondary, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "userInteraction",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vectorString",
+          "required": true,
+          "description": "CVSS v3.x vector string.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveCvss40": {
+      "description": "",
+      "properties": [
+        {
+          "name": "baseScore",
+          "required": true,
+          "description": "CVSS v4.0 base score.",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "baseSeverity",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "environmentalScore",
+          "required": false,
+          "description": "",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "environmentalSeverity",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "required": false,
+          "description": "Who made the assessment, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "threatScore",
+          "required": false,
+          "description": "",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "threatSeverity",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "required": false,
+          "description": "Primary or Secondary, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vectorString",
+          "required": true,
+          "description": "CVSS v4.0 vector string.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveCwe": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cweId",
+          "required": true,
+          "description": "CWE ID, such as CWE-79.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "required": false,
+          "description": "Who assigned it, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "required": false,
+          "description": "Primary or Secondary, where the feed says.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveDescription": {
+      "description": "",
+      "properties": [
+        {
+          "name": "lang",
+          "required": false,
+          "description": "Language code, such as en.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "CveDetail": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cisco",
+          "required": true,
+          "description": "Records from Cisco security advisories.",
+          "type": "CiscoRecord[]",
+          "ref": "CiscoRecord",
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "The CVE ID, such as CVE-2024-3400.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "euvd",
+          "required": true,
+          "description": "Records from ENISA's EUVD.",
+          "type": "EuvdRecord[]",
+          "ref": "EuvdRecord",
+          "nullable": true
+        },
+        {
+          "name": "fortinet",
+          "required": true,
+          "description": "Records from FortiGuard PSIRT advisories.",
+          "type": "FortinetRecord[]",
+          "ref": "FortinetRecord",
+          "nullable": true
+        },
+        {
+          "name": "jvn",
+          "required": true,
+          "description": "Records from JVN iPedia.",
+          "type": "JvnRecord[]",
+          "ref": "JvnRecord",
+          "nullable": true
+        },
+        {
+          "name": "mitre",
+          "required": true,
+          "description": "Records from the CVE Program's cvelistV5 (core subset).",
+          "type": "MitreRecord[]",
+          "ref": "MitreRecord",
+          "nullable": true
+        },
+        {
+          "name": "nvd",
+          "required": true,
+          "description": "Records from the NVD feed.",
+          "type": "NvdRecord[]",
+          "ref": "NvdRecord",
+          "nullable": true
+        },
+        {
+          "name": "paloalto",
+          "required": true,
+          "description": "Records from Palo Alto Networks security advisories.",
+          "type": "PaloaltoRecord[]",
+          "ref": "PaloaltoRecord",
+          "nullable": true
+        },
+        {
+          "name": "vulncheck",
+          "required": true,
+          "description": "Records from VulnCheck's NVD++ feed.",
+          "type": "VulnCheckRecord[]",
+          "ref": "VulnCheckRecord",
+          "nullable": true
+        }
+      ]
+    },
+    "CveReference": {
+      "description": "",
+      "properties": [
+        {
+          "name": "link",
+          "required": true,
+          "description": "The URL.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "tags",
+          "required": false,
+          "description": "The feed's tags, as one string.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "ErrorDetail": {
+      "description": "",
+      "properties": [
+        {
+          "name": "location",
+          "required": false,
+          "description": "Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "message",
+          "required": false,
+          "description": "Error message text",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "value",
+          "required": false,
+          "description": "The value at the given location",
+          "type": "any",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "ErrorModel": {
+      "description": "",
+      "properties": [
+        {
+          "name": "detail",
+          "required": false,
+          "description": "A human-readable explanation specific to this occurrence of the problem.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "errors",
+          "required": false,
+          "description": "Optional list of individual error details",
+          "type": "ErrorDetail[]",
+          "ref": "ErrorDetail",
+          "nullable": true
+        },
+        {
+          "name": "instance",
+          "required": false,
+          "description": "A URI reference that identifies the specific occurrence of the problem.",
+          "type": "string<uri>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "required": false,
+          "description": "HTTP status code",
+          "type": "integer<int64>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "A short, human-readable summary of the problem type. This value should not change between occurrences of the error.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "required": false,
+          "description": "A URI reference to human-readable documentation for the error.",
+          "type": "string<uri>",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "EuvdRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "aliases",
+          "required": true,
+          "description": "Other IDs of the same vulnerability, CVE IDs among them.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "assigner",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "baseScore",
+          "required": true,
+          "description": "Base score in the CVSS version given by baseScoreVersion.",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "baseScoreVector",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "baseScoreVersion",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "datePublished",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "dateUpdated",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "enisaUuid",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "epss",
+          "required": true,
+          "description": "EPSS score as EUVD states it.",
+          "type": "number<double>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "euvdId",
+          "required": true,
+          "description": "EUVD ID, such as EUVD-2024-0001.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "exploitedSince",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        }
+      ]
+    },
+    "FortinetRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "advisoryId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "advisoryUrl",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cpes",
+          "required": true,
+          "description": "",
+          "type": "CveCpe[]",
+          "ref": "CveCpe",
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cvss3",
+          "required": false,
+          "description": "The advisory's CVSS v3 assessment, when it gives one.",
+          "type": "CveCvss3",
+          "ref": "CveCvss3",
+          "nullable": false
+        },
+        {
+          "name": "cwes",
+          "required": true,
+          "description": "CWE IDs, such as CWE-787.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "descriptions",
+          "required": false,
+          "description": "The advisory's description text.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lastModifiedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "publishedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        },
+        {
+          "name": "summary",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "HealthStatus": {
+      "description": "",
+      "properties": [
+        {
+          "name": "status",
+          "required": true,
+          "description": "Always ok while the process runs.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "JvnRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "certs",
+          "required": true,
+          "description": "",
+          "type": "CveCert[]",
+          "ref": "CveCert",
+          "nullable": true
+        },
+        {
+          "name": "cpes",
+          "required": true,
+          "description": "",
+          "type": "CveCpe[]",
+          "ref": "CveCpe",
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cvss2",
+          "required": false,
+          "description": "The entry's CVSS v2 assessment, when it gives one.",
+          "type": "CveCvss2",
+          "ref": "CveCvss2",
+          "nullable": false
+        },
+        {
+          "name": "cvss3",
+          "required": false,
+          "description": "The entry's CVSS v3 assessment, when it gives one.",
+          "type": "CveCvss3",
+          "ref": "CveCvss3",
+          "nullable": false
+        },
+        {
+          "name": "jvnId",
+          "required": true,
+          "description": "JVN iPedia ID, such as JVNDB-2024-000001.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "jvnLink",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lastModifiedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "publishedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        },
+        {
+          "name": "summary",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "KbSupersededBy": {
+      "description": "",
+      "properties": [
+        {
+          "name": "kbIds",
+          "required": true,
+          "description": "Every KB that supersedes this one, directly or through others, each once, in ascending numeric order. Never the KB itself.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        }
+      ]
+    },
+    "KbSupersedence": {
+      "description": "",
+      "properties": [
+        {
+          "name": "kbId",
+          "required": true,
+          "description": "The superseded KB, digits only, such as 4503327.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "supersededBy",
+          "required": true,
+          "description": "The updates that supersede it.",
+          "type": "KbSupersededBy",
+          "ref": "KbSupersededBy",
+          "nullable": false
+        }
+      ]
+    },
+    "MitreContainer": {
+      "description": "",
+      "properties": [
+        {
+          "name": "affected",
+          "required": true,
+          "description": "",
+          "type": "MitreProduct[]",
+          "ref": "MitreProduct",
+          "nullable": true
+        },
+        {
+          "name": "containerType",
+          "required": true,
+          "description": "CNA or ADP.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "datePublic",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "descriptions",
+          "required": true,
+          "description": "",
+          "type": "CveDescription[]",
+          "ref": "CveDescription",
+          "nullable": true
+        },
+        {
+          "name": "metrics",
+          "required": true,
+          "description": "",
+          "type": "MitreMetric[]",
+          "ref": "MitreMetric",
+          "nullable": true
+        },
+        {
+          "name": "problemTypes",
+          "required": true,
+          "description": "",
+          "type": "MitreProblemType[]",
+          "ref": "MitreProblemType",
+          "nullable": true
+        },
+        {
+          "name": "providerMetadata",
+          "required": true,
+          "description": "",
+          "type": "MitreProviderMetadata",
+          "ref": "MitreProviderMetadata",
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MitreKev": {
+      "description": "",
+      "properties": [
+        {
+          "name": "dateAdded",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "reference",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MitreMetric": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cvssV2",
+          "required": false,
+          "description": "",
+          "type": "CveCvss2",
+          "ref": "CveCvss2",
+          "nullable": false
+        },
+        {
+          "name": "cvssV30",
+          "required": false,
+          "description": "",
+          "type": "CveCvss3",
+          "ref": "CveCvss3",
+          "nullable": false
+        },
+        {
+          "name": "cvssV31",
+          "required": false,
+          "description": "",
+          "type": "CveCvss3",
+          "ref": "CveCvss3",
+          "nullable": false
+        },
+        {
+          "name": "cvssV40",
+          "required": false,
+          "description": "",
+          "type": "CveCvss40",
+          "ref": "CveCvss40",
+          "nullable": false
+        },
+        {
+          "name": "format",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "kev",
+          "required": false,
+          "description": "",
+          "type": "MitreKev",
+          "ref": "MitreKev",
+          "nullable": false
+        },
+        {
+          "name": "ssvc",
+          "required": false,
+          "description": "",
+          "type": "MitreSsvc",
+          "ref": "MitreSsvc",
+          "nullable": false
+        }
+      ]
+    },
+    "MitreProblemType": {
+      "description": "",
+      "properties": [
+        {
+          "name": "descriptions",
+          "required": true,
+          "description": "",
+          "type": "MitreProblemTypeDescription[]",
+          "ref": "MitreProblemTypeDescription",
+          "nullable": true
+        }
+      ]
+    },
+    "MitreProblemTypeDescription": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cweId",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lang",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        },
+        {
+          "name": "type",
+          "required": false,
+          "description": "Such as CWE.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MitreProduct": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cpes",
+          "required": true,
+          "description": "CPE 2.3 strings the record lists.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "defaultStatus",
+          "required": false,
+          "description": "Status of versions not listed: affected, unaffected or unknown.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "product",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vendor",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versions",
+          "required": true,
+          "description": "",
+          "type": "MitreProductVersion[]",
+          "ref": "MitreProductVersion",
+          "nullable": true
+        }
+      ]
+    },
+    "MitreProductVersion": {
+      "description": "",
+      "properties": [
+        {
+          "name": "lessThan",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lessThanOrEqual",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "required": true,
+          "description": "affected, unaffected or unknown.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionType",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MitreProviderMetadata": {
+      "description": "",
+      "properties": [
+        {
+          "name": "dateUpdated",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "orgId",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "shortName",
+          "required": false,
+          "description": "Such as CISA-ADP.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MitreRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "assignerOrgId",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "assignerShortName",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "containers",
+          "required": true,
+          "description": "The CNA container and any ADP containers, such as CISA's.",
+          "type": "MitreContainer[]",
+          "ref": "MitreContainer",
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "datePublished",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "dateRejected",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "dateReserved",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "dateUpdated",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "required": false,
+          "description": "PUBLISHED or REJECTED.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MitreSsvc": {
+      "description": "",
+      "properties": [
+        {
+          "name": "automatable",
+          "required": false,
+          "description": "yes or no.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "exploitation",
+          "required": false,
+          "description": "none, poc or active.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "technicalImpact",
+          "required": false,
+          "description": "partial or total.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "timestamp",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MsrcAcknowledgment": {
+      "description": "",
+      "properties": [
+        {
+          "name": "name",
+          "required": false,
+          "description": "Who is credited, as published. May hold HTML; do not render it unsanitized.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "required": false,
+          "description": "A link for the credit.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MsrcKb": {
+      "description": "",
+      "properties": [
+        {
+          "name": "article",
+          "required": true,
+          "description": "The KB article number, such as 5040442, or a label such as Release Notes.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "articleUrl",
+          "required": false,
+          "description": "The KB article's page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "downloadUrl",
+          "required": false,
+          "description": "Where to download the update.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "fixedBuild",
+          "required": false,
+          "description": "The first build that has the fix.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "restartRequired",
+          "required": false,
+          "description": "Whether installing it needs a restart, as published.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "subType",
+          "required": false,
+          "description": "The kind of update, such as Security Update.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MsrcProduct": {
+      "description": "",
+      "properties": [
+        {
+          "name": "impact",
+          "required": false,
+          "description": "The impact on this product, such as Remote Code Execution.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "kbs",
+          "required": true,
+          "description": "The updates that fix the vulnerability for this product.",
+          "type": "MsrcKb[]",
+          "ref": "MsrcKb",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "required": true,
+          "description": "The product's name.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "productId",
+          "required": false,
+          "description": "Microsoft's product ID.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "scoreSet",
+          "required": false,
+          "description": "CVSS scores for this product, where published.",
+          "type": "MsrcScoreSet",
+          "ref": "MsrcScoreSet",
+          "nullable": false
+        },
+        {
+          "name": "severity",
+          "required": false,
+          "description": "The severity for this product, such as Critical.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MsrcRevision": {
+      "description": "",
+      "properties": [
+        {
+          "name": "date",
+          "required": false,
+          "description": "The revision date as published, with or without a trailing Z.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "required": false,
+          "description": "What changed. May hold HTML; do not render it unsanitized.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "number",
+          "required": false,
+          "description": "The revision number, such as 1.0.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MsrcScoreSet": {
+      "description": "",
+      "properties": [
+        {
+          "name": "baseScore",
+          "required": false,
+          "description": "CVSS base score as published, such as \"9.8\".",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "temporalScore",
+          "required": false,
+          "description": "CVSS temporal score as published.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vector",
+          "required": false,
+          "description": "CVSS vector string.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "MsrcVulnerability": {
+      "description": "",
+      "properties": [
+        {
+          "name": "acknowledgments",
+          "required": true,
+          "description": "Who reported the vulnerability.",
+          "type": "MsrcAcknowledgment[]",
+          "ref": "MsrcAcknowledgment",
+          "nullable": true
+        },
+        {
+          "name": "cna",
+          "required": false,
+          "description": "The CVE Numbering Authority that assigned the ID.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "The CVE ID, such as CVE-2024-38063.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "required": false,
+          "description": "Description as published. May hold HTML; do not render it unsanitized.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "exploitStatus",
+          "required": false,
+          "description": "Exploitability as published, a semicolon-separated list such as Publicly Disclosed:No;Exploited:No.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "faqs",
+          "required": true,
+          "description": "Frequently asked questions as published. May hold HTML; do not render it unsanitized.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "mitigation",
+          "required": false,
+          "description": "Mitigations as published. May hold HTML; do not render it unsanitized.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "products",
+          "required": true,
+          "description": "Affected products, each with its fixing KBs.",
+          "type": "MsrcProduct[]",
+          "ref": "MsrcProduct",
+          "nullable": true
+        },
+        {
+          "name": "revisions",
+          "required": true,
+          "description": "The record's revision history.",
+          "type": "MsrcRevision[]",
+          "ref": "MsrcRevision",
+          "nullable": true
+        },
+        {
+          "name": "tag",
+          "required": false,
+          "description": "The affected component, such as Windows TCP/IP.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "The vulnerability's title.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "required": false,
+          "description": "The vulnerability's page in the Security Update Guide.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "workaround",
+          "required": false,
+          "description": "Workarounds as published. May hold HTML; do not render it unsanitized.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "NvdCpe": {
+      "description": "",
+      "properties": [
+        {
+          "name": "edition",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "envCpes",
+          "required": true,
+          "description": "Environmental (not vulnerable) CPEs of the same configuration.",
+          "type": "CveCpe[]",
+          "ref": "CveCpe",
+          "nullable": true
+        },
+        {
+          "name": "formattedString",
+          "required": false,
+          "description": "CPE 2.3 formatted string (cpe:2.3:...).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "language",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "other",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "part",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "product",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "softwareEdition",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "targetHw",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "targetSw",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "update",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "uri",
+          "required": false,
+          "description": "CPE 2.2 URI binding (cpe:/...).",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "vendor",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionEndExcluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionEndIncluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionStartExcluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "versionStartIncluding",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "wellFormedName",
+          "required": false,
+          "description": "CPE well-formed name.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "NvdRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "certs",
+          "required": true,
+          "description": "",
+          "type": "CveCert[]",
+          "ref": "CveCert",
+          "nullable": true
+        },
+        {
+          "name": "cpes",
+          "required": true,
+          "description": "",
+          "type": "NvdCpe[]",
+          "ref": "NvdCpe",
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cvss2",
+          "required": true,
+          "description": "",
+          "type": "CveCvss2[]",
+          "ref": "CveCvss2",
+          "nullable": true
+        },
+        {
+          "name": "cvss3",
+          "required": true,
+          "description": "",
+          "type": "CveCvss3[]",
+          "ref": "CveCvss3",
+          "nullable": true
+        },
+        {
+          "name": "cvss40",
+          "required": true,
+          "description": "",
+          "type": "CveCvss40[]",
+          "ref": "CveCvss40",
+          "nullable": true
+        },
+        {
+          "name": "cwes",
+          "required": true,
+          "description": "",
+          "type": "CveCwe[]",
+          "ref": "CveCwe",
+          "nullable": true
+        },
+        {
+          "name": "descriptions",
+          "required": true,
+          "description": "",
+          "type": "CveDescription[]",
+          "ref": "CveDescription",
+          "nullable": true
+        },
+        {
+          "name": "lastModifiedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "publishedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        }
+      ]
+    },
+    "OvalAdvisory": {
+      "description": "",
+      "properties": [
+        {
+          "name": "affectedCpes",
+          "required": true,
+          "description": "CPEs of the affected products.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "affectedRepository",
+          "required": false,
+          "description": "The repository the fix is in, for Amazon Linux's extras and livepatch, such as amzn2extra-nginx1.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "affectedResolutions",
+          "required": true,
+          "description": "Red Hat's resolution states, such as Will not fix, with their components.",
+          "type": "OvalResolution[]",
+          "ref": "OvalResolution",
+          "nullable": true
+        },
+        {
+          "name": "bugzillas",
+          "required": true,
+          "description": "Bug reports the advisory names.",
+          "type": "OvalBugzilla[]",
+          "ref": "OvalBugzilla",
+          "nullable": true
+        },
+        {
+          "name": "cves",
+          "required": true,
+          "description": "The CVEs the advisory names. A feed may list one more than once.",
+          "type": "OvalCve[]",
+          "ref": "OvalCve",
+          "nullable": true
+        },
+        {
+          "name": "issued",
+          "required": false,
+          "description": "When the advisory was issued, in RFC 3339; absent when the feed gives no date.",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "severity",
+          "required": false,
+          "description": "Severity as the feed states it, such as Important or MODERATE.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "updated",
+          "required": false,
+          "description": "When the advisory was last updated, in RFC 3339; absent when the feed gives no date.",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "OvalAdvisoryCves": {
+      "description": "",
+      "properties": [
+        {
+          "name": "advisoryId",
+          "required": true,
+          "description": "The advisory's ID, such as DSA-6182, USN-8174-1 or RHSA-2022:1728.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cveIds",
+          "required": true,
+          "description": "The CVEs it fixes, each once, in numeric order (year, then number).",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        }
+      ]
+    },
+    "OvalBugzilla": {
+      "description": "",
+      "properties": [
+        {
+          "name": "bugzillaId",
+          "required": false,
+          "description": "The bug's ID.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "The bug's title.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "url",
+          "required": false,
+          "description": "The bug's page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "OvalCve": {
+      "description": "",
+      "properties": [
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "The CVE ID.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cvss2",
+          "required": false,
+          "description": "CVSS v2 score and vector as the feed gives them.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cvss3",
+          "required": false,
+          "description": "CVSS v3 score and vector as the feed gives them.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cwe",
+          "required": false,
+          "description": "CWE ID as the feed gives it.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "href",
+          "required": false,
+          "description": "A link for the CVE.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "impact",
+          "required": false,
+          "description": "Impact as the feed gives it.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "public",
+          "required": false,
+          "description": "When the CVE was made public, as the feed gives it.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "OvalDebian": {
+      "description": "",
+      "properties": [
+        {
+          "name": "date",
+          "required": false,
+          "description": "The DSA's date, in RFC 3339; absent when the feed gives none.",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "dsa",
+          "required": false,
+          "description": "The Debian Security Advisory, such as DSA-6182.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "moreInfo",
+          "required": false,
+          "description": "Debian's further information.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "OvalDefinition": {
+      "description": "",
+      "properties": [
+        {
+          "name": "advisory",
+          "required": true,
+          "description": "The advisory: severity, CVEs, bugzillas, affected CPEs and dates.",
+          "type": "OvalAdvisory",
+          "ref": "OvalAdvisory",
+          "nullable": false
+        },
+        {
+          "name": "affectedPackages",
+          "required": true,
+          "description": "The packages the definition affects. Version comparison is left to the client (OOS-001).",
+          "type": "OvalPackage[]",
+          "ref": "OvalPackage",
+          "nullable": true
+        },
+        {
+          "name": "debian",
+          "required": false,
+          "description": "Debian's DSA record; only Debian definitions have one.",
+          "type": "OvalDebian",
+          "ref": "OvalDebian",
+          "nullable": false
+        },
+        {
+          "name": "definitionId",
+          "required": true,
+          "description": "The definition's ID in its feed, such as oval:org.debian:def:1234 or ALAS2023-2026-1710.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "required": false,
+          "description": "The definition's description as published.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "The definition's references.",
+          "type": "OvalReference[]",
+          "ref": "OvalReference",
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "The definition's title.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "OvalDefinitions": {
+      "description": "",
+      "properties": [
+        {
+          "name": "definitions",
+          "required": true,
+          "description": "The matching definitions of the release, each once, ordered by definitionId in byte order.",
+          "type": "OvalDefinition[]",
+          "ref": "OvalDefinition",
+          "nullable": true
+        }
+      ]
+    },
+    "OvalPackage": {
+      "description": "",
+      "properties": [
+        {
+          "name": "arch",
+          "required": false,
+          "description": "The architecture, for Amazon Linux, Oracle Linux and Fedora.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "modularityLabel",
+          "required": false,
+          "description": "The module stream, for Red Hat 8 and later.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "required": true,
+          "description": "The package name.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "notFixedYet",
+          "required": true,
+          "description": "True when no fix is released. For Ubuntu this includes packages Canonical says might be affected.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "required": false,
+          "description": "The version that fixes the definition: versions earlier than it are affected. Absent when no fix exists.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "OvalReference": {
+      "description": "",
+      "properties": [
+        {
+          "name": "refId",
+          "required": false,
+          "description": "The ID at that source.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "refUrl",
+          "required": false,
+          "description": "A link for the reference.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "required": false,
+          "description": "The reference's source, such as CVE, RHSA or USN.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "OvalResolution": {
+      "description": "",
+      "properties": [
+        {
+          "name": "components",
+          "required": true,
+          "description": "The packages in that state.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "required": false,
+          "description": "The resolution state, such as Affected or Will not fix.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PageAdvisoryCves": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "Items on this page, in sort-key order.",
+          "type": "AdvisoryCves[]",
+          "ref": "AdvisoryCves",
+          "nullable": true
+        },
+        {
+          "name": "nextCursor",
+          "required": false,
+          "description": "Opaque cursor for the next page. Absent on the last page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PageCpeEntry": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "Items on this page, in sort-key order.",
+          "type": "CpeEntry[]",
+          "ref": "CpeEntry",
+          "nullable": true
+        },
+        {
+          "name": "nextCursor",
+          "required": false,
+          "description": "Opaque cursor for the next page. Absent on the last page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PageCpeVendorProduct": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "Items on this page, in sort-key order.",
+          "type": "CpeVendorProduct[]",
+          "ref": "CpeVendorProduct",
+          "nullable": true
+        },
+        {
+          "name": "nextCursor",
+          "required": false,
+          "description": "Opaque cursor for the next page. Absent on the last page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PageCveDetail": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "Items on this page, in sort-key order.",
+          "type": "CveDetail[]",
+          "ref": "CveDetail",
+          "nullable": true
+        },
+        {
+          "name": "nextCursor",
+          "required": false,
+          "description": "Opaque cursor for the next page. Absent on the last page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PageOvalAdvisoryCves": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "Items on this page, in sort-key order.",
+          "type": "OvalAdvisoryCves[]",
+          "ref": "OvalAdvisoryCves",
+          "nullable": true
+        },
+        {
+          "name": "nextCursor",
+          "required": false,
+          "description": "Opaque cursor for the next page. Absent on the last page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PageOvalDefinition": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "Items on this page, in sort-key order.",
+          "type": "OvalDefinition[]",
+          "ref": "OvalDefinition",
+          "nullable": true
+        },
+        {
+          "name": "nextCursor",
+          "required": false,
+          "description": "Opaque cursor for the next page. Absent on the last page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PageString": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "Items on this page, in sort-key order.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "nextCursor",
+          "required": false,
+          "description": "Opaque cursor for the next page. Absent on the last page.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "PaloaltoRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "advisoryId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "affected",
+          "required": true,
+          "description": "",
+          "type": "CveCpe[]",
+          "ref": "CveCpe",
+          "nullable": true
+        },
+        {
+          "name": "configurations",
+          "required": true,
+          "description": "Configurations required to be vulnerable.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cvss3",
+          "required": true,
+          "description": "",
+          "type": "CveCvss3[]",
+          "ref": "CveCvss3",
+          "nullable": true
+        },
+        {
+          "name": "cvss40",
+          "required": true,
+          "description": "",
+          "type": "CveCvss40[]",
+          "ref": "CveCvss40",
+          "nullable": true
+        },
+        {
+          "name": "datePublic",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "descriptions",
+          "required": true,
+          "description": "",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "exploits",
+          "required": true,
+          "description": "",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "impacts",
+          "required": true,
+          "description": "CAPEC IDs, such as CAPEC-88.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "problemTypes",
+          "required": true,
+          "description": "CWE IDs, such as CWE-77.",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        },
+        {
+          "name": "solutions",
+          "required": true,
+          "description": "",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        },
+        {
+          "name": "title",
+          "required": false,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "workarounds",
+          "required": true,
+          "description": "",
+          "type": "string[]",
+          "ref": null,
+          "nullable": true
+        }
+      ]
+    },
+    "ReadyStatus": {
+      "description": "",
+      "properties": [
+        {
+          "name": "status",
+          "required": true,
+          "description": "Always ready in a 200 response.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "SourceList": {
+      "description": "",
+      "properties": [
+        {
+          "name": "items",
+          "required": true,
+          "description": "One entry per configured item of every known source.",
+          "type": "SourceStatus[]",
+          "ref": "SourceStatus",
+          "nullable": true
+        }
+      ]
+    },
+    "SourceStatus": {
+      "description": "",
+      "properties": [
+        {
+          "name": "enabled",
+          "required": true,
+          "description": "Whether configuration enables the item.",
+          "type": "boolean",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "feed",
+          "required": false,
+          "description": "Feed, or OVAL family; absent where it does not apply.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lastAttemptAt",
+          "required": false,
+          "description": "When the last load finished, successfully or not.",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lastError",
+          "required": false,
+          "description": "The last load's error, when it failed.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "lastSuccessAt",
+          "required": false,
+          "description": "When the last successful load finished.",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "release",
+          "required": false,
+          "description": "Release; absent where it does not apply.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "required": true,
+          "description": "Source name, such as cve.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "required": true,
+          "description": "Derived when read: disabled, never-loaded, unavailable (last load failed), stale (last success older than the stale threshold) or ok.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "upstreamVersion",
+          "required": false,
+          "description": "Upstream version of the data served: the data commit for msrc, the upstream library version for other sources. Absent when unknown.",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        }
+      ]
+    },
+    "VulnCheckRecord": {
+      "description": "",
+      "properties": [
+        {
+          "name": "certs",
+          "required": true,
+          "description": "",
+          "type": "CveCert[]",
+          "ref": "CveCert",
+          "nullable": true
+        },
+        {
+          "name": "cpes",
+          "required": true,
+          "description": "",
+          "type": "CveCpe[]",
+          "ref": "CveCpe",
+          "nullable": true
+        },
+        {
+          "name": "cveId",
+          "required": true,
+          "description": "",
+          "type": "string",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "cvss2",
+          "required": true,
+          "description": "",
+          "type": "CveCvss2[]",
+          "ref": "CveCvss2",
+          "nullable": true
+        },
+        {
+          "name": "cvss3",
+          "required": true,
+          "description": "",
+          "type": "CveCvss3[]",
+          "ref": "CveCvss3",
+          "nullable": true
+        },
+        {
+          "name": "cvss40",
+          "required": true,
+          "description": "",
+          "type": "CveCvss40[]",
+          "ref": "CveCvss40",
+          "nullable": true
+        },
+        {
+          "name": "cwes",
+          "required": true,
+          "description": "",
+          "type": "CveCwe[]",
+          "ref": "CveCwe",
+          "nullable": true
+        },
+        {
+          "name": "descriptions",
+          "required": true,
+          "description": "",
+          "type": "CveDescription[]",
+          "ref": "CveDescription",
+          "nullable": true
+        },
+        {
+          "name": "lastModifiedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "publishedDate",
+          "required": false,
+          "description": "",
+          "type": "string<date-time>",
+          "ref": null,
+          "nullable": false
+        },
+        {
+          "name": "references",
+          "required": true,
+          "description": "",
+          "type": "CveReference[]",
+          "ref": "CveReference",
+          "nullable": true
+        }
+      ]
+    }
+  }
+}

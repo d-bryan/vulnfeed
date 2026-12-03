@@ -1,0 +1,6210 @@
+{
+  "source": "data/vulnfeed-db-schema.sql",
+  "postgres": "18.7",
+  "schemas": {
+    "cpe": {
+      "owner": "vulnfeed_ingest",
+      "usage": [
+        "vulnfeed_serve"
+      ],
+      "tables": {
+        "categorized_cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cpe.categorized_cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "fetch_type",
+              "type": "character varying(3)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cpe_uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cpe_fs",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_software",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hardware",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "deprecated",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fetch_meta": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cpe.fetch_meta_id_seq'::regclass)"
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "deleted_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "go_cpe_dict_revision",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "schema_version",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_fetched_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        }
+      },
+      "relations": []
+    },
+    "cve": {
+      "owner": "vulnfeed_ingest",
+      "usage": [
+        "vulnfeed_serve"
+      ],
+      "tables": {
+        "cisco_bug_ids": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.cisco_bug_ids_id_seq'::regclass)"
+            },
+            {
+              "name": "cisco_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "bug_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "cisco_cwe_ids": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.cisco_cwe_ids_id_seq'::regclass)"
+            },
+            {
+              "name": "cisco_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cwe_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "cisco_products": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.cisco_products_id_seq'::regclass)"
+            },
+            {
+              "name": "cisco_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "formatted_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "well_formed_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_sw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "cisco_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.cisco_references_id_seq'::regclass)"
+            },
+            {
+              "name": "cisco_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "ciscos": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.ciscos_id_seq'::regclass)"
+            },
+            {
+              "name": "advisory_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "summary",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "sir",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "first_published",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_updated",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "euvd_aliases": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.euvd_aliases_id_seq'::regclass)"
+            },
+            {
+              "name": "euvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "alias",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "euvd_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.euvd_references_id_seq'::regclass)"
+            },
+            {
+              "name": "euvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "euvds": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.euvds_id_seq'::regclass)"
+            },
+            {
+              "name": "euvd_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "enisa_uuid",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "description",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_published",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_updated",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score_version",
+              "type": "character varying(3)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "assigner",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "epss",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploited_since",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fetch_meta": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.fetch_meta_id_seq'::regclass)"
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "deleted_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "go_cve_dict_revision",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "schema_version",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_fetched_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fortinet_cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.fortinet_cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "fortinet_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "formatted_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "well_formed_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_sw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fortinet_cvss3": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.fortinet_cvss3_id_seq'::regclass)"
+            },
+            {
+              "name": "fortinet_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "privileges_required",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "scope",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fortinet_cwes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.fortinet_cwes_id_seq'::regclass)"
+            },
+            {
+              "name": "fortinet_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cwe_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fortinet_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.fortinet_references_id_seq'::regclass)"
+            },
+            {
+              "name": "fortinet_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fortinets": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.fortinets_id_seq'::regclass)"
+            },
+            {
+              "name": "advisory_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "summary",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "descriptions",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "published_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_modified_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "advisory_url",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "jvn_certs": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.jvn_certs_id_seq'::regclass)"
+            },
+            {
+              "name": "jvn_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "jvn_cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.jvn_cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "jvn_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "formatted_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "well_formed_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_sw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "jvn_cvss2": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.jvn_cvss2_id_seq'::regclass)"
+            },
+            {
+              "name": "jvn_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "authentication",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "jvn_cvss3": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.jvn_cvss3_id_seq'::regclass)"
+            },
+            {
+              "name": "jvn_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "privileges_required",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "scope",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "jvn_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.jvn_references_id_seq'::regclass)"
+            },
+            {
+              "name": "jvn_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "jvns": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.jvns_id_seq'::regclass)"
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "summary",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "jvn_link",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "jvn_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "published_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_modified_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_configuration_supporting_media": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_configuration_supporting_media_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_configuration_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base64",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_configurations": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_configurations_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_containers": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_containers_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "container_type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_assigned",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_public",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_credits": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_credits_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_cve_metadata": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_cve_metadata_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "assigner_org_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "assigner_short_name",
+              "type": "character varying(32)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "requester_user_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "serial",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "state",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_published",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_updated",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_reserved",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_rejected",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_description_supporting_media": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_description_supporting_media_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_description_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base64",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_descriptions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_descriptions_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_exploit_supporting_media": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_exploit_supporting_media_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_exploit_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base64",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_exploits": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_exploits_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_impact_description_supporting_media": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_impact_description_supporting_media_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_impact_description_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base64",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_impact_descriptions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_impact_descriptions_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_impact_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_impacts": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_impacts_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "capec_id",
+              "type": "character varying(11)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_cvss2": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_cvss2_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "authentication",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_cvss30": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_cvss30_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "privileges_required",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "scope",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_cvss31": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_cvss31_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "privileges_required",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "scope",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_cvss40": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_cvss40_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_kevs": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_kevs_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_added",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "reference",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_others": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_others_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(128)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "content",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_scenarios": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_scenarios_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metric_ssvcs": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metric_ssvcs_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_metric_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "role",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "timestamp",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitation",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "automatable",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "technical_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_metrics": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_metrics_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "format",
+              "type": "character varying(64)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_problem_type_description_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_problem_type_description_references_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_problem_type_description_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_problem_type_descriptions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_problem_type_descriptions_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_problem_type_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(128)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "description",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cwe_id",
+              "type": "character varying(9)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_problem_types": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_problem_types_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_product_cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_product_cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_product_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cpe",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_product_modules": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_product_modules_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_product_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "module",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_product_platforms": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_product_platforms_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_product_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "platform",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_product_program_files": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_product_program_files_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_product_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "program_file",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_product_program_routines": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_product_program_routines_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_product_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_product_version_changes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_product_version_changes_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_product_version_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "at",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "status",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_product_versions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_product_versions_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_product_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "status",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_type",
+              "type": "character varying(128)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "less_than",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "less_than_or_equal",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_products": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_products_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "collection_url",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "package_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "repo",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "default_status",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_provider_metadata": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_provider_metadata_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "org_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "short_name",
+              "type": "character varying(32)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_updated",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_references_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_solution_supporting_media": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_solution_supporting_media_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_solution_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base64",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_solutions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_solutions_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_tags": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_tags_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tag",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_taxonomy_mappings": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_taxonomy_mappings_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "taxonomy_version",
+              "type": "character varying(128)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "taxonomy_name",
+              "type": "character varying(128)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_taxonomy_relations": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_taxonomy_relations_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_taxonomy_mapping_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "taxonomy_id",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "relationship_name",
+              "type": "character varying(128)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "relationship_value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_timelines": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_timelines_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "time",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_workaround_supporting_media": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_workaround_supporting_media_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_workaround_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base64",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitre_workarounds": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitre_workarounds_id_seq'::regclass)"
+            },
+            {
+              "name": "mitre_container_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "mitres": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.mitres_id_seq'::regclass)"
+            },
+            {
+              "name": "data_type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "data_version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_certs": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_certs_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "formatted_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "well_formed_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_sw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_cvss2_extras": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_cvss2_extras_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "authentication",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "obtain_all_privilege",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "obtain_user_privilege",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "obtain_other_privilege",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction_required",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_cvss3": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_cvss3_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "privileges_required",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "scope",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_cvss40": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_cvss40_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_cwes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_cwes_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cwe_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_descriptions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_descriptions_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_env_cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_env_cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_cpe_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "formatted_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "well_formed_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_sw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvd_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvd_references_id_seq'::regclass)"
+            },
+            {
+              "name": "nvd_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "nvds": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.nvds_id_seq'::regclass)"
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "published_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_modified_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_configurations": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_configurations_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "configuration",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_cvss3": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_cvss3_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "privileges_required",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "scope",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_cvss40": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_cvss40_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_descriptions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_descriptions_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "description",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_exploits": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_exploits_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploit",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_impacts": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_impacts_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "capec_id",
+              "type": "character varying(11)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_problem_types": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_problem_types_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cwe_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_products": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_products_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "formatted_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "well_formed_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_sw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_references_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_solutions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_solutions_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "solution",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloalto_workarounds": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloalto_workarounds_id_seq'::regclass)"
+            },
+            {
+              "name": "paloalto_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "workaround",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "paloaltos": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.paloaltos_id_seq'::regclass)"
+            },
+            {
+              "name": "advisory_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "character varying(256)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date_public",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_certs": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_certs_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "uri",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "formatted_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "well_formed_name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "part",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vendor",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "product",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "update",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "language",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "software_edition",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_sw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "target_hw",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "other",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_start_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_excluding",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version_end_including",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_cvss2_extras": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_cvss2_extras_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "access_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "authentication",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "obtain_all_privilege",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "obtain_user_privilege",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "obtain_other_privilege",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction_required",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_cvss3": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_cvss3_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_vector",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "attack_complexity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "privileges_required",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "user_interaction",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "scope",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "confidentiality_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "integrity_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "availability_impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "exploitability_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_cvss40": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_cvss40_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "vector_string",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "base_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "threat_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_score",
+              "type": "numeric",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "environmental_severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_cwes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_cwes_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "type",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cwe_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_descriptions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_descriptions_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "lang",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulncheck_references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulncheck_references_id_seq'::regclass)"
+            },
+            {
+              "name": "vulncheck_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "link",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "tags",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "vulnchecks": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('cve.vulnchecks_id_seq'::regclass)"
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "published_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_modified_date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        }
+      },
+      "relations": [
+        {
+          "from": "cisco_bug_ids",
+          "column": "cisco_id",
+          "to": "ciscos",
+          "inferred": true
+        },
+        {
+          "from": "cisco_cwe_ids",
+          "column": "cisco_id",
+          "to": "ciscos",
+          "inferred": true
+        },
+        {
+          "from": "cisco_products",
+          "column": "cisco_id",
+          "to": "ciscos",
+          "inferred": true
+        },
+        {
+          "from": "cisco_references",
+          "column": "cisco_id",
+          "to": "ciscos",
+          "inferred": true
+        },
+        {
+          "from": "euvd_aliases",
+          "column": "euvd_id",
+          "to": "euvds",
+          "inferred": true
+        },
+        {
+          "from": "euvd_references",
+          "column": "euvd_id",
+          "to": "euvds",
+          "inferred": true
+        },
+        {
+          "from": "fortinet_cpes",
+          "column": "fortinet_id",
+          "to": "fortinets",
+          "inferred": true
+        },
+        {
+          "from": "fortinet_cvss3",
+          "column": "fortinet_id",
+          "to": "fortinets",
+          "inferred": true
+        },
+        {
+          "from": "fortinet_cwes",
+          "column": "fortinet_id",
+          "to": "fortinets",
+          "inferred": true
+        },
+        {
+          "from": "fortinet_references",
+          "column": "fortinet_id",
+          "to": "fortinets",
+          "inferred": true
+        },
+        {
+          "from": "jvn_certs",
+          "column": "jvn_id",
+          "to": "jvns",
+          "inferred": true
+        },
+        {
+          "from": "jvn_cpes",
+          "column": "jvn_id",
+          "to": "jvns",
+          "inferred": true
+        },
+        {
+          "from": "jvn_cvss2",
+          "column": "jvn_id",
+          "to": "jvns",
+          "inferred": true
+        },
+        {
+          "from": "jvn_cvss3",
+          "column": "jvn_id",
+          "to": "jvns",
+          "inferred": true
+        },
+        {
+          "from": "jvn_references",
+          "column": "jvn_id",
+          "to": "jvns",
+          "inferred": true
+        },
+        {
+          "from": "mitre_configuration_supporting_media",
+          "column": "mitre_configuration_id",
+          "to": "mitre_configurations",
+          "inferred": true
+        },
+        {
+          "from": "mitre_configurations",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_containers",
+          "column": "mitre_id",
+          "to": "mitres",
+          "inferred": true
+        },
+        {
+          "from": "mitre_credits",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_cve_metadata",
+          "column": "mitre_id",
+          "to": "mitres",
+          "inferred": true
+        },
+        {
+          "from": "mitre_description_supporting_media",
+          "column": "mitre_description_id",
+          "to": "mitre_descriptions",
+          "inferred": true
+        },
+        {
+          "from": "mitre_descriptions",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_exploit_supporting_media",
+          "column": "mitre_exploit_id",
+          "to": "mitre_exploits",
+          "inferred": true
+        },
+        {
+          "from": "mitre_exploits",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_impact_description_supporting_media",
+          "column": "mitre_impact_description_id",
+          "to": "mitre_impact_descriptions",
+          "inferred": true
+        },
+        {
+          "from": "mitre_impact_descriptions",
+          "column": "mitre_impact_id",
+          "to": "mitre_impacts",
+          "inferred": true
+        },
+        {
+          "from": "mitre_impacts",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_cvss2",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_cvss30",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_cvss31",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_cvss40",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_kevs",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_others",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_scenarios",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metric_ssvcs",
+          "column": "mitre_metric_id",
+          "to": "mitre_metrics",
+          "inferred": true
+        },
+        {
+          "from": "mitre_metrics",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_problem_type_description_references",
+          "column": "mitre_problem_type_description_id",
+          "to": "mitre_problem_type_descriptions",
+          "inferred": true
+        },
+        {
+          "from": "mitre_problem_type_descriptions",
+          "column": "mitre_problem_type_id",
+          "to": "mitre_problem_types",
+          "inferred": true
+        },
+        {
+          "from": "mitre_problem_types",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_product_cpes",
+          "column": "mitre_product_id",
+          "to": "mitre_products",
+          "inferred": true
+        },
+        {
+          "from": "mitre_product_modules",
+          "column": "mitre_product_id",
+          "to": "mitre_products",
+          "inferred": true
+        },
+        {
+          "from": "mitre_product_platforms",
+          "column": "mitre_product_id",
+          "to": "mitre_products",
+          "inferred": true
+        },
+        {
+          "from": "mitre_product_program_files",
+          "column": "mitre_product_id",
+          "to": "mitre_products",
+          "inferred": true
+        },
+        {
+          "from": "mitre_product_program_routines",
+          "column": "mitre_product_id",
+          "to": "mitre_products",
+          "inferred": true
+        },
+        {
+          "from": "mitre_product_version_changes",
+          "column": "mitre_product_version_id",
+          "to": "mitre_product_versions",
+          "inferred": true
+        },
+        {
+          "from": "mitre_product_versions",
+          "column": "mitre_product_id",
+          "to": "mitre_products",
+          "inferred": true
+        },
+        {
+          "from": "mitre_products",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_provider_metadata",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_references",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_solution_supporting_media",
+          "column": "mitre_solution_id",
+          "to": "mitre_solutions",
+          "inferred": true
+        },
+        {
+          "from": "mitre_solutions",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_tags",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_taxonomy_mappings",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_taxonomy_relations",
+          "column": "mitre_taxonomy_mapping_id",
+          "to": "mitre_taxonomy_mappings",
+          "inferred": true
+        },
+        {
+          "from": "mitre_timelines",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "mitre_workaround_supporting_media",
+          "column": "mitre_workaround_id",
+          "to": "mitre_workarounds",
+          "inferred": true
+        },
+        {
+          "from": "mitre_workarounds",
+          "column": "mitre_container_id",
+          "to": "mitre_containers",
+          "inferred": true
+        },
+        {
+          "from": "nvd_certs",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "nvd_cpes",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "nvd_cvss2_extras",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "nvd_cvss3",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "nvd_cvss40",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "nvd_cwes",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "nvd_descriptions",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "nvd_env_cpes",
+          "column": "nvd_cpe_id",
+          "to": "nvd_cpes",
+          "inferred": true
+        },
+        {
+          "from": "nvd_references",
+          "column": "nvd_id",
+          "to": "nvds",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_configurations",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_cvss3",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_cvss40",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_descriptions",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_exploits",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_impacts",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_problem_types",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_products",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_references",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_solutions",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "paloalto_workarounds",
+          "column": "paloalto_id",
+          "to": "paloaltos",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_certs",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_cpes",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_cvss2_extras",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_cvss3",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_cvss40",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_cwes",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_descriptions",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        },
+        {
+          "from": "vulncheck_references",
+          "column": "vulncheck_id",
+          "to": "vulnchecks",
+          "inferred": true
+        }
+      ]
+    },
+    "meta": {
+      "owner": "vulnfeed_ingest",
+      "usage": [
+        "vulnfeed_serve"
+      ],
+      "tables": {
+        "source_status": {
+          "columns": [
+            {
+              "name": "source",
+              "type": "text",
+              "nullable": false,
+              "default": null
+            },
+            {
+              "name": "feed",
+              "type": "text",
+              "nullable": false,
+              "default": "''::text"
+            },
+            {
+              "name": "release",
+              "type": "text",
+              "nullable": false,
+              "default": "''::text"
+            },
+            {
+              "name": "last_attempt_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": null
+            },
+            {
+              "name": "last_success_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_error",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "upstream_version",
+              "type": "text",
+              "nullable": false,
+              "default": "''::text"
+            }
+          ],
+          "primaryKey": [
+            "source",
+            "feed",
+            "release"
+          ]
+        }
+      },
+      "relations": []
+    },
+    "msrc": {
+      "owner": "vulnfeed_ingest",
+      "usage": [
+        "vulnfeed_serve"
+      ],
+      "tables": {
+        "kb_supersedence": {
+          "columns": [
+            {
+              "name": "kb_id",
+              "type": "text",
+              "nullable": false,
+              "default": null
+            },
+            {
+              "name": "superseded_by",
+              "type": "text[]",
+              "nullable": false,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "kb_id"
+          ]
+        },
+        "load_meta": {
+          "columns": [
+            {
+              "name": "singleton",
+              "type": "boolean",
+              "nullable": false,
+              "default": "true"
+            },
+            {
+              "name": "commit_sha",
+              "type": "text",
+              "nullable": false,
+              "default": null
+            },
+            {
+              "name": "loaded_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": null
+            },
+            {
+              "name": "code_version",
+              "type": "text",
+              "nullable": false,
+              "default": "''::text"
+            },
+            {
+              "name": "schema_version",
+              "type": "integer",
+              "nullable": false,
+              "default": "0"
+            }
+          ],
+          "primaryKey": [
+            "singleton"
+          ]
+        },
+        "schema_migrations": {
+          "columns": [
+            {
+              "name": "version",
+              "type": "integer",
+              "nullable": false,
+              "default": null
+            },
+            {
+              "name": "applied_at",
+              "type": "timestamp with time zone",
+              "nullable": false,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "version"
+          ]
+        },
+        "vulnerabilities": {
+          "columns": [
+            {
+              "name": "cve_id",
+              "type": "text",
+              "nullable": false,
+              "default": null
+            },
+            {
+              "name": "record",
+              "type": "jsonb",
+              "nullable": false,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "cve_id"
+          ]
+        }
+      },
+      "relations": []
+    },
+    "oval": {
+      "owner": "vulnfeed_ingest",
+      "usage": [
+        "vulnfeed_serve"
+      ],
+      "tables": {
+        "advisories": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.advisories_id_seq'::regclass)"
+            },
+            {
+              "name": "definition_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "severity",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "affected_repository",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "issued",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "updated",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "bugzillas": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.bugzillas_id_seq'::regclass)"
+            },
+            {
+              "name": "advisory_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "bugzilla_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "url",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "components": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.components_id_seq'::regclass)"
+            },
+            {
+              "name": "resolution_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "component",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "cpes": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.cpes_id_seq'::regclass)"
+            },
+            {
+              "name": "advisory_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cpe",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "cves": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.cves_id_seq'::regclass)"
+            },
+            {
+              "name": "advisory_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cve_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cvss2",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cvss3",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "cwe",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "impact",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "href",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "public",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "debians": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.debians_id_seq'::regclass)"
+            },
+            {
+              "name": "definition_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "dsa",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "more_info",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "date",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "definitions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.definitions_id_seq'::regclass)"
+            },
+            {
+              "name": "root_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "definition_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "title",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "description",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "fetch_meta": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.fetch_meta_id_seq'::regclass)"
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "deleted_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "goval_dict_revision",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "schema_version",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "last_fetched_at",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "packages": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.packages_id_seq'::regclass)"
+            },
+            {
+              "name": "definition_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "name",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "arch",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "not_fixed_yet",
+              "type": "boolean",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "modularity_label",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "references": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.references_id_seq'::regclass)"
+            },
+            {
+              "name": "definition_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "source",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "ref_id",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "ref_url",
+              "type": "text",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "resolutions": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.resolutions_id_seq'::regclass)"
+            },
+            {
+              "name": "advisory_id",
+              "type": "bigint",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "state",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        },
+        "roots": {
+          "columns": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "nullable": false,
+              "default": "nextval('oval.roots_id_seq'::regclass)"
+            },
+            {
+              "name": "family",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "os_version",
+              "type": "character varying(255)",
+              "nullable": true,
+              "default": null
+            },
+            {
+              "name": "timestamp",
+              "type": "timestamp with time zone",
+              "nullable": true,
+              "default": null
+            }
+          ],
+          "primaryKey": [
+            "id"
+          ]
+        }
+      },
+      "relations": [
+        {
+          "from": "advisories",
+          "column": "definition_id",
+          "to": "definitions",
+          "inferred": true
+        },
+        {
+          "from": "bugzillas",
+          "column": "advisory_id",
+          "to": "advisories",
+          "inferred": true
+        },
+        {
+          "from": "components",
+          "column": "resolution_id",
+          "to": "resolutions",
+          "inferred": true
+        },
+        {
+          "from": "cpes",
+          "column": "advisory_id",
+          "to": "advisories",
+          "inferred": true
+        },
+        {
+          "from": "cves",
+          "column": "advisory_id",
+          "to": "advisories",
+          "inferred": true
+        },
+        {
+          "from": "debians",
+          "column": "definition_id",
+          "to": "definitions",
+          "inferred": true
+        },
+        {
+          "from": "definitions",
+          "column": "root_id",
+          "to": "roots",
+          "inferred": true
+        },
+        {
+          "from": "packages",
+          "column": "definition_id",
+          "to": "definitions",
+          "inferred": true
+        },
+        {
+          "from": "references",
+          "column": "definition_id",
+          "to": "definitions",
+          "inferred": true
+        },
+        {
+          "from": "resolutions",
+          "column": "advisory_id",
+          "to": "advisories",
+          "inferred": true
+        }
+      ]
+    }
+  }
+}

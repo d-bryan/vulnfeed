@@ -1,0 +1,56 @@
+---
+title: CVE routes
+description: The five CVE routes of the vulnfeed API (one CVE, a batch, ID lists, matching by CPE and advisory mappings), each with a curl command.
+sidebar:
+  order: 2
+---
+
+import RouteTable from '../../../../components/vulnfeed/RouteTable.astro';
+import Operation from '../../../../components/vulnfeed/Operation.astro';
+import CurlExample from '../../../../components/vulnfeed/CurlExample.astro';
+
+`getCve` returns one array per CVE feed, each as that feed states it, so NVD and Palo Alto can disagree about the same CVE and you see both. The feeds are NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN ([CVE spec](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/openspec/specs/cve-source/spec.md)). Paging, errors, 404 versus an empty page and the default address are on the [route conventions](/vulnfeed-docs/server/routes/).
+
+Matching a CVE to a CPE is the expensive read. Verified feeds (NVD, Fortinet, Palo Alto, Cisco) decide first, and VulnCheck and JVN count only for a CVE with no verified row. Going through upstream's per-CVE path took 114 s for `cpe:/o:linux:linux_kernel`, and SQL over the CPE rows took 0.42 s, held to upstream's answer by a test ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-005-cursor-pagination.md)).
+
+<RouteTable tag="cve" />
+
+## getCve
+
+<Operation id="getCve" link="sdk">
+
+<CurlExample op="getCve" />
+
+</Operation>
+
+## getCvesBatch
+
+<Operation id="getCvesBatch" link="sdk">
+
+<CurlExample op="getCvesBatch" />
+
+</Operation>
+
+## listCveAdvisories
+
+<Operation id="listCveAdvisories" link="sdk">
+
+<CurlExample op="listCveAdvisories" />
+
+</Operation>
+
+## listCveIds
+
+<Operation id="listCveIds" link="sdk">
+
+<CurlExample op="listCveIds" />
+
+</Operation>
+
+## listCvesByCpe
+
+<Operation id="listCvesByCpe" link="sdk">
+
+<CurlExample op="listCvesByCpe" />
+
+</Operation>

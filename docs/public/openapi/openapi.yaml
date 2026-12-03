@@ -1,0 +1,2683 @@
+components:
+  schemas:
+    AdvisoryCves:
+      additionalProperties: true
+      properties:
+        advisoryId:
+          description: The advisory's ID, as its feed writes it.
+          examples:
+            - cisco-sa-asaftd-websrvs-dos-X8gNucD2
+          type: string
+        cveIds:
+          description: The CVE IDs the advisory covers, each once, in numeric order. An advisory that names no CVE is not listed.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - advisoryId
+        - cveIds
+      type: object
+    CiscoRecord:
+      additionalProperties: true
+      properties:
+        advisoryId:
+          type: string
+        affected:
+          items:
+            $ref: "#/components/schemas/CveCpe"
+          type:
+            - array
+            - "null"
+        bugIds:
+          description: Cisco bug IDs.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        cveId:
+          type: string
+        cweIds:
+          description: CWE IDs, such as CWE-79.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        firstPublished:
+          format: date-time
+          type: string
+        lastUpdated:
+          format: date-time
+          type: string
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+        sir:
+          description: Cisco's Security Impact Rating.
+          type: string
+        summary:
+          type: string
+        title:
+          type: string
+      required:
+        - advisoryId
+        - cveId
+        - bugIds
+        - cweIds
+        - affected
+        - references
+      type: object
+    CpeEntry:
+      additionalProperties: true
+      properties:
+        deprecated:
+          description: Whether the feed that lists this CPE marks it deprecated.
+          type: boolean
+        formattedString:
+          description: CPE 2.3 formatted string (cpe:2.3:...).
+          type: string
+        uri:
+          description: CPE 2.2 URI binding (cpe:/...). listCveIds and listCvesByCpe take this form.
+          type: string
+      required:
+        - uri
+        - formattedString
+        - deprecated
+      type: object
+    CpeMatch:
+      additionalProperties: true
+      properties:
+        deprecated:
+          description: Whether the feed that lists this CPE marks it deprecated.
+          type: boolean
+        formattedString:
+          description: CPE 2.3 formatted string (cpe:2.3:...).
+          type: string
+        score:
+          description: Jaro similarity of title to the query, above 0 and at most 1.
+          format: float
+          type: number
+        title:
+          description: The CPE's title, which the search compared.
+          type: string
+        uri:
+          description: CPE 2.2 URI binding (cpe:/...).
+          type: string
+      required:
+        - title
+        - score
+        - uri
+        - formattedString
+        - deprecated
+      type: object
+    CpeSearchResult:
+      additionalProperties: true
+      properties:
+        matches:
+          description: Matches by score descending, then title, then uri.
+          items:
+            $ref: "#/components/schemas/CpeMatch"
+          type:
+            - array
+            - "null"
+      required:
+        - matches
+      type: object
+    CpeVendorProduct:
+      additionalProperties: true
+      properties:
+        product:
+          description: Product, as the CPE well-formed name stores it (special characters escaped with a backslash).
+          type: string
+        vendor:
+          description: Vendor, as the CPE well-formed name stores it (special characters escaped with a backslash).
+          type: string
+      required:
+        - vendor
+        - product
+      type: object
+    CveBatch:
+      additionalProperties: true
+      properties:
+        cves:
+          description: The known CVEs, in the order their IDs were first given. Unknown IDs are left out.
+          items:
+            $ref: "#/components/schemas/CveDetail"
+          type:
+            - array
+            - "null"
+      required:
+        - cves
+      type: object
+    CveBatchRequest:
+      additionalProperties: true
+      properties:
+        cveIds:
+          description: "1 to 50 CVE IDs, in upper case: CVE-<year>-<4 or more digits>. A repeated ID is answered once."
+          items:
+            pattern: ^CVE-\d{4}-\d{4,}$
+            type: string
+          maxItems: 50
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - cveIds
+      type: object
+    CveCert:
+      additionalProperties: true
+      properties:
+        link:
+          description: The URL.
+          type: string
+        title:
+          type: string
+      required:
+        - link
+      type: object
+    CveCpe:
+      additionalProperties: true
+      properties:
+        edition:
+          type: string
+        formattedString:
+          description: CPE 2.3 formatted string (cpe:2.3:...).
+          type: string
+        language:
+          type: string
+        other:
+          type: string
+        part:
+          type: string
+        product:
+          type: string
+        softwareEdition:
+          type: string
+        targetHw:
+          type: string
+        targetSw:
+          type: string
+        update:
+          type: string
+        uri:
+          description: CPE 2.2 URI binding (cpe:/...).
+          type: string
+        vendor:
+          type: string
+        version:
+          type: string
+        versionEndExcluding:
+          type: string
+        versionEndIncluding:
+          type: string
+        versionStartExcluding:
+          type: string
+        versionStartIncluding:
+          type: string
+        wellFormedName:
+          description: CPE well-formed name.
+          type: string
+      type: object
+    CveCvss2:
+      additionalProperties: true
+      properties:
+        accessComplexity:
+          type: string
+        accessVector:
+          type: string
+        authentication:
+          type: string
+        availabilityImpact:
+          type: string
+        baseScore:
+          description: CVSS v2 base score.
+          format: double
+          type: number
+        confidentialityImpact:
+          type: string
+        exploitabilityScore:
+          description: Where the feed gives it.
+          format: double
+          type: number
+        impactScore:
+          description: Where the feed gives it.
+          format: double
+          type: number
+        integrityImpact:
+          type: string
+        obtainAllPrivilege:
+          description: Where the feed gives it.
+          type: boolean
+        obtainOtherPrivilege:
+          description: Where the feed gives it.
+          type: boolean
+        obtainUserPrivilege:
+          description: Where the feed gives it.
+          type: boolean
+        severity:
+          type: string
+        source:
+          description: Who made the assessment, where the feed says.
+          type: string
+        type:
+          description: Primary or Secondary, where the feed says.
+          type: string
+        userInteractionRequired:
+          description: Where the feed gives it.
+          type: boolean
+        vectorString:
+          description: CVSS v2 vector string.
+          type: string
+      required:
+        - vectorString
+        - baseScore
+      type: object
+    CveCvss3:
+      additionalProperties: true
+      properties:
+        attackComplexity:
+          type: string
+        attackVector:
+          type: string
+        availabilityImpact:
+          type: string
+        baseScore:
+          description: CVSS v3.x base score.
+          format: double
+          type: number
+        baseSeverity:
+          type: string
+        confidentialityImpact:
+          type: string
+        exploitabilityScore:
+          format: double
+          type: number
+        impactScore:
+          format: double
+          type: number
+        integrityImpact:
+          type: string
+        privilegesRequired:
+          type: string
+        scope:
+          type: string
+        source:
+          description: Who made the assessment, where the feed says.
+          type: string
+        type:
+          description: Primary or Secondary, where the feed says.
+          type: string
+        userInteraction:
+          type: string
+        vectorString:
+          description: CVSS v3.x vector string.
+          type: string
+      required:
+        - vectorString
+        - baseScore
+        - exploitabilityScore
+        - impactScore
+      type: object
+    CveCvss40:
+      additionalProperties: true
+      properties:
+        baseScore:
+          description: CVSS v4.0 base score.
+          format: double
+          type: number
+        baseSeverity:
+          type: string
+        environmentalScore:
+          format: double
+          type: number
+        environmentalSeverity:
+          type: string
+        source:
+          description: Who made the assessment, where the feed says.
+          type: string
+        threatScore:
+          format: double
+          type: number
+        threatSeverity:
+          type: string
+        type:
+          description: Primary or Secondary, where the feed says.
+          type: string
+        vectorString:
+          description: CVSS v4.0 vector string.
+          type: string
+      required:
+        - vectorString
+        - baseScore
+      type: object
+    CveCwe:
+      additionalProperties: true
+      properties:
+        cweId:
+          description: CWE ID, such as CWE-79.
+          type: string
+        source:
+          description: Who assigned it, where the feed says.
+          type: string
+        type:
+          description: Primary or Secondary, where the feed says.
+          type: string
+      required:
+        - cweId
+      type: object
+    CveDescription:
+      additionalProperties: true
+      properties:
+        lang:
+          description: Language code, such as en.
+          type: string
+        value:
+          type: string
+      required:
+        - value
+      type: object
+    CveDetail:
+      additionalProperties: true
+      properties:
+        cisco:
+          description: Records from Cisco security advisories.
+          items:
+            $ref: "#/components/schemas/CiscoRecord"
+          type:
+            - array
+            - "null"
+        cveId:
+          description: The CVE ID, such as CVE-2024-3400.
+          type: string
+        euvd:
+          description: Records from ENISA's EUVD.
+          items:
+            $ref: "#/components/schemas/EuvdRecord"
+          type:
+            - array
+            - "null"
+        fortinet:
+          description: Records from FortiGuard PSIRT advisories.
+          items:
+            $ref: "#/components/schemas/FortinetRecord"
+          type:
+            - array
+            - "null"
+        jvn:
+          description: Records from JVN iPedia.
+          items:
+            $ref: "#/components/schemas/JvnRecord"
+          type:
+            - array
+            - "null"
+        mitre:
+          description: Records from the CVE Program's cvelistV5 (core subset).
+          items:
+            $ref: "#/components/schemas/MitreRecord"
+          type:
+            - array
+            - "null"
+        nvd:
+          description: Records from the NVD feed.
+          items:
+            $ref: "#/components/schemas/NvdRecord"
+          type:
+            - array
+            - "null"
+        paloalto:
+          description: Records from Palo Alto Networks security advisories.
+          items:
+            $ref: "#/components/schemas/PaloaltoRecord"
+          type:
+            - array
+            - "null"
+        vulncheck:
+          description: Records from VulnCheck's NVD++ feed.
+          items:
+            $ref: "#/components/schemas/VulnCheckRecord"
+          type:
+            - array
+            - "null"
+      required:
+        - cveId
+        - nvd
+        - vulncheck
+        - euvd
+        - cisco
+        - paloalto
+        - mitre
+        - fortinet
+        - jvn
+      type: object
+    CveReference:
+      additionalProperties: true
+      properties:
+        link:
+          description: The URL.
+          type: string
+        name:
+          type: string
+        source:
+          type: string
+        tags:
+          description: The feed's tags, as one string.
+          type: string
+      required:
+        - link
+      type: object
+    ErrorDetail:
+      additionalProperties: true
+      properties:
+        location:
+          description: Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'
+          type: string
+        message:
+          description: Error message text
+          type: string
+        value:
+          description: The value at the given location
+      type: object
+    ErrorModel:
+      additionalProperties: true
+      properties:
+        detail:
+          description: A human-readable explanation specific to this occurrence of the problem.
+          examples:
+            - Property foo is required but is missing.
+          type: string
+        errors:
+          description: Optional list of individual error details
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+          type:
+            - array
+            - "null"
+        instance:
+          description: A URI reference that identifies the specific occurrence of the problem.
+          examples:
+            - https://example.com/error-log/abc123
+          format: uri
+          type: string
+        status:
+          description: HTTP status code
+          examples:
+            - 400
+          format: int64
+          type: integer
+        title:
+          description: A short, human-readable summary of the problem type. This value should not change between occurrences of the error.
+          examples:
+            - Bad Request
+          type: string
+        type:
+          default: about:blank
+          description: A URI reference to human-readable documentation for the error.
+          examples:
+            - https://example.com/errors/example
+          format: uri
+          type: string
+      type: object
+    EuvdRecord:
+      additionalProperties: true
+      properties:
+        aliases:
+          description: Other IDs of the same vulnerability, CVE IDs among them.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        assigner:
+          type: string
+        baseScore:
+          description: Base score in the CVSS version given by baseScoreVersion.
+          format: double
+          type: number
+        baseScoreVector:
+          type: string
+        baseScoreVersion:
+          type: string
+        datePublished:
+          format: date-time
+          type: string
+        dateUpdated:
+          format: date-time
+          type: string
+        description:
+          type: string
+        enisaUuid:
+          type: string
+        epss:
+          description: EPSS score as EUVD states it.
+          format: double
+          type: number
+        euvdId:
+          description: EUVD ID, such as EUVD-2024-0001.
+          type: string
+        exploitedSince:
+          format: date-time
+          type: string
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+      required:
+        - euvdId
+        - baseScore
+        - references
+        - aliases
+        - epss
+      type: object
+    FortinetRecord:
+      additionalProperties: true
+      properties:
+        advisoryId:
+          type: string
+        advisoryUrl:
+          type: string
+        cpes:
+          items:
+            $ref: "#/components/schemas/CveCpe"
+          type:
+            - array
+            - "null"
+        cveId:
+          type: string
+        cvss3:
+          $ref: "#/components/schemas/CveCvss3"
+          description: The advisory's CVSS v3 assessment, when it gives one.
+        cwes:
+          description: CWE IDs, such as CWE-787.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        descriptions:
+          description: The advisory's description text.
+          type: string
+        lastModifiedDate:
+          format: date-time
+          type: string
+        publishedDate:
+          format: date-time
+          type: string
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+        summary:
+          type: string
+        title:
+          type: string
+      required:
+        - advisoryId
+        - cveId
+        - cwes
+        - cpes
+        - references
+      type: object
+    HealthStatus:
+      additionalProperties: true
+      properties:
+        status:
+          description: Always ok while the process runs.
+          enum:
+            - ok
+          type: string
+      required:
+        - status
+      type: object
+    JvnRecord:
+      additionalProperties: true
+      properties:
+        certs:
+          items:
+            $ref: "#/components/schemas/CveCert"
+          type:
+            - array
+            - "null"
+        cpes:
+          items:
+            $ref: "#/components/schemas/CveCpe"
+          type:
+            - array
+            - "null"
+        cveId:
+          type: string
+        cvss2:
+          $ref: "#/components/schemas/CveCvss2"
+          description: The entry's CVSS v2 assessment, when it gives one.
+        cvss3:
+          $ref: "#/components/schemas/CveCvss3"
+          description: The entry's CVSS v3 assessment, when it gives one.
+        jvnId:
+          description: JVN iPedia ID, such as JVNDB-2024-000001.
+          type: string
+        jvnLink:
+          type: string
+        lastModifiedDate:
+          format: date-time
+          type: string
+        publishedDate:
+          format: date-time
+          type: string
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+        summary:
+          type: string
+        title:
+          type: string
+      required:
+        - cveId
+        - jvnId
+        - cpes
+        - references
+        - certs
+      type: object
+    KbSupersededBy:
+      additionalProperties: true
+      properties:
+        kbIds:
+          description: Every KB that supersedes this one, directly or through others, each once, in ascending numeric order. Never the KB itself.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - kbIds
+      type: object
+    KbSupersedence:
+      additionalProperties: true
+      properties:
+        kbId:
+          description: The superseded KB, digits only, such as 4503327.
+          type: string
+        supersededBy:
+          $ref: "#/components/schemas/KbSupersededBy"
+          description: The updates that supersede it.
+      required:
+        - kbId
+        - supersededBy
+      type: object
+    MitreContainer:
+      additionalProperties: true
+      properties:
+        affected:
+          items:
+            $ref: "#/components/schemas/MitreProduct"
+          type:
+            - array
+            - "null"
+        containerType:
+          description: CNA or ADP.
+          type: string
+        datePublic:
+          format: date-time
+          type: string
+        descriptions:
+          items:
+            $ref: "#/components/schemas/CveDescription"
+          type:
+            - array
+            - "null"
+        metrics:
+          items:
+            $ref: "#/components/schemas/MitreMetric"
+          type:
+            - array
+            - "null"
+        problemTypes:
+          items:
+            $ref: "#/components/schemas/MitreProblemType"
+          type:
+            - array
+            - "null"
+        providerMetadata:
+          $ref: "#/components/schemas/MitreProviderMetadata"
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+        title:
+          type: string
+      required:
+        - containerType
+        - providerMetadata
+        - descriptions
+        - affected
+        - problemTypes
+        - metrics
+        - references
+      type: object
+    MitreKev:
+      additionalProperties: true
+      properties:
+        dateAdded:
+          format: date-time
+          type: string
+        reference:
+          type: string
+      type: object
+    MitreMetric:
+      additionalProperties: true
+      properties:
+        cvssV2:
+          $ref: "#/components/schemas/CveCvss2"
+        cvssV30:
+          $ref: "#/components/schemas/CveCvss3"
+        cvssV31:
+          $ref: "#/components/schemas/CveCvss3"
+        cvssV40:
+          $ref: "#/components/schemas/CveCvss40"
+        format:
+          type: string
+        kev:
+          $ref: "#/components/schemas/MitreKev"
+        ssvc:
+          $ref: "#/components/schemas/MitreSsvc"
+      type: object
+    MitreProblemType:
+      additionalProperties: true
+      properties:
+        descriptions:
+          items:
+            $ref: "#/components/schemas/MitreProblemTypeDescription"
+          type:
+            - array
+            - "null"
+      required:
+        - descriptions
+      type: object
+    MitreProblemTypeDescription:
+      additionalProperties: true
+      properties:
+        cweId:
+          type: string
+        description:
+          type: string
+        lang:
+          type: string
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+        type:
+          description: Such as CWE.
+          type: string
+      required:
+        - description
+        - references
+      type: object
+    MitreProduct:
+      additionalProperties: true
+      properties:
+        cpes:
+          description: CPE 2.3 strings the record lists.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        defaultStatus:
+          description: "Status of versions not listed: affected, unaffected or unknown."
+          type: string
+        product:
+          type: string
+        vendor:
+          type: string
+        versions:
+          items:
+            $ref: "#/components/schemas/MitreProductVersion"
+          type:
+            - array
+            - "null"
+      required:
+        - cpes
+        - versions
+      type: object
+    MitreProductVersion:
+      additionalProperties: true
+      properties:
+        lessThan:
+          type: string
+        lessThanOrEqual:
+          type: string
+        status:
+          description: affected, unaffected or unknown.
+          type: string
+        version:
+          type: string
+        versionType:
+          type: string
+      required:
+        - status
+        - version
+      type: object
+    MitreProviderMetadata:
+      additionalProperties: true
+      properties:
+        dateUpdated:
+          format: date-time
+          type: string
+        orgId:
+          type: string
+        shortName:
+          description: Such as CISA-ADP.
+          type: string
+      type: object
+    MitreRecord:
+      additionalProperties: true
+      properties:
+        assignerOrgId:
+          type: string
+        assignerShortName:
+          type: string
+        containers:
+          description: The CNA container and any ADP containers, such as CISA's.
+          items:
+            $ref: "#/components/schemas/MitreContainer"
+          type:
+            - array
+            - "null"
+        cveId:
+          type: string
+        datePublished:
+          format: date-time
+          type: string
+        dateRejected:
+          format: date-time
+          type: string
+        dateReserved:
+          format: date-time
+          type: string
+        dateUpdated:
+          format: date-time
+          type: string
+        state:
+          description: PUBLISHED or REJECTED.
+          type: string
+      required:
+        - cveId
+        - containers
+      type: object
+    MitreSsvc:
+      additionalProperties: true
+      properties:
+        automatable:
+          description: yes or no.
+          type: string
+        exploitation:
+          description: none, poc or active.
+          type: string
+        role:
+          type: string
+        technicalImpact:
+          description: partial or total.
+          type: string
+        timestamp:
+          format: date-time
+          type: string
+        version:
+          type: string
+      type: object
+    MsrcAcknowledgment:
+      additionalProperties: true
+      properties:
+        name:
+          description: Who is credited, as published. May hold HTML; do not render it unsanitized.
+          type: string
+        url:
+          description: A link for the credit.
+          type: string
+      type: object
+    MsrcKb:
+      additionalProperties: true
+      properties:
+        article:
+          description: The KB article number, such as 5040442, or a label such as Release Notes.
+          type: string
+        articleUrl:
+          description: The KB article's page.
+          type: string
+        downloadUrl:
+          description: Where to download the update.
+          type: string
+        fixedBuild:
+          description: The first build that has the fix.
+          type: string
+        restartRequired:
+          description: Whether installing it needs a restart, as published.
+          type: string
+        subType:
+          description: The kind of update, such as Security Update.
+          type: string
+      required:
+        - article
+      type: object
+    MsrcProduct:
+      additionalProperties: true
+      properties:
+        impact:
+          description: The impact on this product, such as Remote Code Execution.
+          type: string
+        kbs:
+          description: The updates that fix the vulnerability for this product.
+          items:
+            $ref: "#/components/schemas/MsrcKb"
+          type:
+            - array
+            - "null"
+        name:
+          description: The product's name.
+          type: string
+        productId:
+          description: Microsoft's product ID.
+          type: string
+        scoreSet:
+          $ref: "#/components/schemas/MsrcScoreSet"
+          description: CVSS scores for this product, where published.
+        severity:
+          description: The severity for this product, such as Critical.
+          type: string
+      required:
+        - name
+        - kbs
+      type: object
+    MsrcRevision:
+      additionalProperties: true
+      properties:
+        date:
+          description: The revision date as published, with or without a trailing Z.
+          type: string
+        description:
+          description: What changed. May hold HTML; do not render it unsanitized.
+          type: string
+        number:
+          description: The revision number, such as 1.0.
+          type: string
+      type: object
+    MsrcScoreSet:
+      additionalProperties: true
+      properties:
+        baseScore:
+          description: CVSS base score as published, such as "9.8".
+          type: string
+        temporalScore:
+          description: CVSS temporal score as published.
+          type: string
+        vector:
+          description: CVSS vector string.
+          type: string
+      type: object
+    MsrcVulnerability:
+      additionalProperties: true
+      properties:
+        acknowledgments:
+          description: Who reported the vulnerability.
+          items:
+            $ref: "#/components/schemas/MsrcAcknowledgment"
+          type:
+            - array
+            - "null"
+        cna:
+          description: The CVE Numbering Authority that assigned the ID.
+          type: string
+        cveId:
+          description: The CVE ID, such as CVE-2024-38063.
+          type: string
+        description:
+          description: Description as published. May hold HTML; do not render it unsanitized.
+          type: string
+        exploitStatus:
+          description: Exploitability as published, a semicolon-separated list such as Publicly Disclosed:No;Exploited:No.
+          type: string
+        faqs:
+          description: Frequently asked questions as published. May hold HTML; do not render it unsanitized.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        mitigation:
+          description: Mitigations as published. May hold HTML; do not render it unsanitized.
+          type: string
+        products:
+          description: Affected products, each with its fixing KBs.
+          items:
+            $ref: "#/components/schemas/MsrcProduct"
+          type:
+            - array
+            - "null"
+        revisions:
+          description: The record's revision history.
+          items:
+            $ref: "#/components/schemas/MsrcRevision"
+          type:
+            - array
+            - "null"
+        tag:
+          description: The affected component, such as Windows TCP/IP.
+          type: string
+        title:
+          description: The vulnerability's title.
+          type: string
+        url:
+          description: The vulnerability's page in the Security Update Guide.
+          type: string
+        workaround:
+          description: Workarounds as published. May hold HTML; do not render it unsanitized.
+          type: string
+      required:
+        - cveId
+        - faqs
+        - products
+        - acknowledgments
+        - revisions
+      type: object
+    NvdCpe:
+      additionalProperties: true
+      properties:
+        edition:
+          type: string
+        envCpes:
+          description: Environmental (not vulnerable) CPEs of the same configuration.
+          items:
+            $ref: "#/components/schemas/CveCpe"
+          type:
+            - array
+            - "null"
+        formattedString:
+          description: CPE 2.3 formatted string (cpe:2.3:...).
+          type: string
+        language:
+          type: string
+        other:
+          type: string
+        part:
+          type: string
+        product:
+          type: string
+        softwareEdition:
+          type: string
+        targetHw:
+          type: string
+        targetSw:
+          type: string
+        update:
+          type: string
+        uri:
+          description: CPE 2.2 URI binding (cpe:/...).
+          type: string
+        vendor:
+          type: string
+        version:
+          type: string
+        versionEndExcluding:
+          type: string
+        versionEndIncluding:
+          type: string
+        versionStartExcluding:
+          type: string
+        versionStartIncluding:
+          type: string
+        wellFormedName:
+          description: CPE well-formed name.
+          type: string
+      required:
+        - envCpes
+      type: object
+    NvdRecord:
+      additionalProperties: true
+      properties:
+        certs:
+          items:
+            $ref: "#/components/schemas/CveCert"
+          type:
+            - array
+            - "null"
+        cpes:
+          items:
+            $ref: "#/components/schemas/NvdCpe"
+          type:
+            - array
+            - "null"
+        cveId:
+          type: string
+        cvss2:
+          items:
+            $ref: "#/components/schemas/CveCvss2"
+          type:
+            - array
+            - "null"
+        cvss3:
+          items:
+            $ref: "#/components/schemas/CveCvss3"
+          type:
+            - array
+            - "null"
+        cvss40:
+          items:
+            $ref: "#/components/schemas/CveCvss40"
+          type:
+            - array
+            - "null"
+        cwes:
+          items:
+            $ref: "#/components/schemas/CveCwe"
+          type:
+            - array
+            - "null"
+        descriptions:
+          items:
+            $ref: "#/components/schemas/CveDescription"
+          type:
+            - array
+            - "null"
+        lastModifiedDate:
+          format: date-time
+          type: string
+        publishedDate:
+          format: date-time
+          type: string
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+      required:
+        - cveId
+        - descriptions
+        - cvss2
+        - cvss3
+        - cvss40
+        - cwes
+        - cpes
+        - references
+        - certs
+      type: object
+    OvalAdvisory:
+      additionalProperties: true
+      properties:
+        affectedCpes:
+          description: CPEs of the affected products.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        affectedRepository:
+          description: The repository the fix is in, for Amazon Linux's extras and livepatch, such as amzn2extra-nginx1.
+          type: string
+        affectedResolutions:
+          description: Red Hat's resolution states, such as Will not fix, with their components.
+          items:
+            $ref: "#/components/schemas/OvalResolution"
+          type:
+            - array
+            - "null"
+        bugzillas:
+          description: Bug reports the advisory names.
+          items:
+            $ref: "#/components/schemas/OvalBugzilla"
+          type:
+            - array
+            - "null"
+        cves:
+          description: The CVEs the advisory names. A feed may list one more than once.
+          items:
+            $ref: "#/components/schemas/OvalCve"
+          type:
+            - array
+            - "null"
+        issued:
+          description: When the advisory was issued, in RFC 3339; absent when the feed gives no date.
+          format: date-time
+          type: string
+        severity:
+          description: Severity as the feed states it, such as Important or MODERATE.
+          type: string
+        updated:
+          description: When the advisory was last updated, in RFC 3339; absent when the feed gives no date.
+          format: date-time
+          type: string
+      required:
+        - cves
+        - bugzillas
+        - affectedResolutions
+        - affectedCpes
+      type: object
+    OvalAdvisoryCves:
+      additionalProperties: true
+      properties:
+        advisoryId:
+          description: The advisory's ID, such as DSA-6182, USN-8174-1 or RHSA-2022:1728.
+          type: string
+        cveIds:
+          description: The CVEs it fixes, each once, in numeric order (year, then number).
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - advisoryId
+        - cveIds
+      type: object
+    OvalBugzilla:
+      additionalProperties: true
+      properties:
+        bugzillaId:
+          description: The bug's ID.
+          type: string
+        title:
+          description: The bug's title.
+          type: string
+        url:
+          description: The bug's page.
+          type: string
+      type: object
+    OvalCve:
+      additionalProperties: true
+      properties:
+        cveId:
+          description: The CVE ID.
+          type: string
+        cvss2:
+          description: CVSS v2 score and vector as the feed gives them.
+          type: string
+        cvss3:
+          description: CVSS v3 score and vector as the feed gives them.
+          type: string
+        cwe:
+          description: CWE ID as the feed gives it.
+          type: string
+        href:
+          description: A link for the CVE.
+          type: string
+        impact:
+          description: Impact as the feed gives it.
+          type: string
+        public:
+          description: When the CVE was made public, as the feed gives it.
+          type: string
+      required:
+        - cveId
+      type: object
+    OvalDebian:
+      additionalProperties: true
+      properties:
+        date:
+          description: The DSA's date, in RFC 3339; absent when the feed gives none.
+          format: date-time
+          type: string
+        dsa:
+          description: The Debian Security Advisory, such as DSA-6182.
+          type: string
+        moreInfo:
+          description: Debian's further information.
+          type: string
+      type: object
+    OvalDefinition:
+      additionalProperties: true
+      properties:
+        advisory:
+          $ref: "#/components/schemas/OvalAdvisory"
+          description: "The advisory: severity, CVEs, bugzillas, affected CPEs and dates."
+        affectedPackages:
+          description: The packages the definition affects. Version comparison is left to the client (OOS-001).
+          items:
+            $ref: "#/components/schemas/OvalPackage"
+          type:
+            - array
+            - "null"
+        debian:
+          $ref: "#/components/schemas/OvalDebian"
+          description: Debian's DSA record; only Debian definitions have one.
+        definitionId:
+          description: The definition's ID in its feed, such as oval:org.debian:def:1234 or ALAS2023-2026-1710.
+          type: string
+        description:
+          description: The definition's description as published.
+          type: string
+        references:
+          description: The definition's references.
+          items:
+            $ref: "#/components/schemas/OvalReference"
+          type:
+            - array
+            - "null"
+        title:
+          description: The definition's title.
+          type: string
+      required:
+        - definitionId
+        - advisory
+        - affectedPackages
+        - references
+      type: object
+    OvalDefinitions:
+      additionalProperties: true
+      properties:
+        definitions:
+          description: The matching definitions of the release, each once, ordered by definitionId in byte order.
+          items:
+            $ref: "#/components/schemas/OvalDefinition"
+          type:
+            - array
+            - "null"
+      required:
+        - definitions
+      type: object
+    OvalPackage:
+      additionalProperties: true
+      properties:
+        arch:
+          description: The architecture, for Amazon Linux, Oracle Linux and Fedora.
+          type: string
+        modularityLabel:
+          description: The module stream, for Red Hat 8 and later.
+          type: string
+        name:
+          description: The package name.
+          type: string
+        notFixedYet:
+          description: True when no fix is released. For Ubuntu this includes packages Canonical says might be affected.
+          type: boolean
+        version:
+          description: "The version that fixes the definition: versions earlier than it are affected. Absent when no fix exists."
+          type: string
+      required:
+        - name
+        - notFixedYet
+      type: object
+    OvalReference:
+      additionalProperties: true
+      properties:
+        refId:
+          description: The ID at that source.
+          type: string
+        refUrl:
+          description: A link for the reference.
+          type: string
+        source:
+          description: The reference's source, such as CVE, RHSA or USN.
+          type: string
+      type: object
+    OvalResolution:
+      additionalProperties: true
+      properties:
+        components:
+          description: The packages in that state.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        state:
+          description: The resolution state, such as Affected or Will not fix.
+          type: string
+      required:
+        - components
+      type: object
+    PageAdvisoryCves:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/AdvisoryCves"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageCpeEntry:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/CpeEntry"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageCpeVendorProduct:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/CpeVendorProduct"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageCveDetail:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/CveDetail"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageOvalAdvisoryCves:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/OvalAdvisoryCves"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageOvalDefinition:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            $ref: "#/components/schemas/OvalDefinition"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PageString:
+      additionalProperties: true
+      properties:
+        items:
+          description: Items on this page, in sort-key order.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Opaque cursor for the next page. Absent on the last page.
+          type: string
+      required:
+        - items
+      type: object
+    PaloaltoRecord:
+      additionalProperties: true
+      properties:
+        advisoryId:
+          type: string
+        affected:
+          items:
+            $ref: "#/components/schemas/CveCpe"
+          type:
+            - array
+            - "null"
+        configurations:
+          description: Configurations required to be vulnerable.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        cveId:
+          type: string
+        cvss3:
+          items:
+            $ref: "#/components/schemas/CveCvss3"
+          type:
+            - array
+            - "null"
+        cvss40:
+          items:
+            $ref: "#/components/schemas/CveCvss40"
+          type:
+            - array
+            - "null"
+        datePublic:
+          format: date-time
+          type: string
+        descriptions:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        exploits:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        impacts:
+          description: CAPEC IDs, such as CAPEC-88.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        problemTypes:
+          description: CWE IDs, such as CWE-77.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+        solutions:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        title:
+          type: string
+        workarounds:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - advisoryId
+        - cveId
+        - descriptions
+        - affected
+        - problemTypes
+        - impacts
+        - cvss3
+        - cvss40
+        - workarounds
+        - solutions
+        - exploits
+        - configurations
+        - references
+      type: object
+    ReadyStatus:
+      additionalProperties: true
+      properties:
+        status:
+          description: Always ready in a 200 response.
+          enum:
+            - ready
+          type: string
+      required:
+        - status
+      type: object
+    SourceList:
+      additionalProperties: true
+      properties:
+        items:
+          description: One entry per configured item of every known source.
+          items:
+            $ref: "#/components/schemas/SourceStatus"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    SourceStatus:
+      additionalProperties: true
+      properties:
+        enabled:
+          description: Whether configuration enables the item.
+          type: boolean
+        feed:
+          description: Feed, or OVAL family; absent where it does not apply.
+          type: string
+        lastAttemptAt:
+          description: When the last load finished, successfully or not.
+          format: date-time
+          type: string
+        lastError:
+          description: The last load's error, when it failed.
+          type: string
+        lastSuccessAt:
+          description: When the last successful load finished.
+          format: date-time
+          type: string
+        release:
+          description: Release; absent where it does not apply.
+          type: string
+        source:
+          description: Source name, such as cve.
+          type: string
+        status:
+          description: "Derived when read: disabled, never-loaded, unavailable (last load failed), stale (last success older than the stale threshold) or ok."
+          enum:
+            - disabled
+            - never-loaded
+            - ok
+            - stale
+            - unavailable
+          type: string
+        upstreamVersion:
+          description: "Upstream version of the data served: the data commit for msrc, the upstream library version for other sources. Absent when unknown."
+          type: string
+      required:
+        - source
+        - enabled
+        - status
+      type: object
+    VulnCheckRecord:
+      additionalProperties: true
+      properties:
+        certs:
+          items:
+            $ref: "#/components/schemas/CveCert"
+          type:
+            - array
+            - "null"
+        cpes:
+          items:
+            $ref: "#/components/schemas/CveCpe"
+          type:
+            - array
+            - "null"
+        cveId:
+          type: string
+        cvss2:
+          items:
+            $ref: "#/components/schemas/CveCvss2"
+          type:
+            - array
+            - "null"
+        cvss3:
+          items:
+            $ref: "#/components/schemas/CveCvss3"
+          type:
+            - array
+            - "null"
+        cvss40:
+          items:
+            $ref: "#/components/schemas/CveCvss40"
+          type:
+            - array
+            - "null"
+        cwes:
+          items:
+            $ref: "#/components/schemas/CveCwe"
+          type:
+            - array
+            - "null"
+        descriptions:
+          items:
+            $ref: "#/components/schemas/CveDescription"
+          type:
+            - array
+            - "null"
+        lastModifiedDate:
+          format: date-time
+          type: string
+        publishedDate:
+          format: date-time
+          type: string
+        references:
+          items:
+            $ref: "#/components/schemas/CveReference"
+          type:
+            - array
+            - "null"
+      required:
+        - cveId
+        - descriptions
+        - cvss2
+        - cvss3
+        - cvss40
+        - cwes
+        - cpes
+        - references
+        - certs
+      type: object
+info:
+  title: vulnfeed
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /healthz:
+    get:
+      description: Returns 200 while the serve process runs.
+      operationId: health
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Liveness
+      tags:
+        - meta
+  /readyz:
+    get:
+      description: Returns 200 when the database answers on serve's read-only connection, 503 otherwise.
+      operationId: ready
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyStatus"
+          description: OK
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Readiness
+      tags:
+        - meta
+  /v1/cpes/search:
+    get:
+      description: Returns the CPEs of the enabled-feed titles most similar to title by Jaro similarity, at most limit, by score descending, then title, then uri. Each title's CPEs come together. Not paged.
+      operationId: searchCpes
+      parameters:
+        - description: The title to match, 1 to 128 characters.
+          explode: false
+          in: query
+          name: title
+          required: true
+          schema:
+            description: The title to match, 1 to 128 characters.
+            examples:
+              - Go Programming Language
+            maxLength: 128
+            minLength: 1
+            type: string
+        - description: At most this many matches, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: At most this many matches, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CpeSearchResult"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Search CPEs by title
+      tags:
+        - cpe
+  /v1/cpes/vendor-products:
+    get:
+      description: Pages every vendor/product pair with a CPE, current or deprecated, in an enabled CPE feed, by vendor and then product in byte order. Follow nextCursor until it is absent to list them all.
+      operationId: listCpeVendorProducts
+      parameters:
+        - description: Items per page, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Items per page, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageCpeVendorProduct"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List CPE vendor/product pairs
+      tags:
+        - cpe
+  /v1/cpes/{vendor}/{product}:
+    get:
+      description: Pages the CPEs of enabled CPE feeds whose vendor and product equal the path values exactly, by uri in byte order, current before deprecated. A pair with no such CPE answers an empty page.
+      operationId: listCpes
+      parameters:
+        - description: The vendor, exactly as listCpeVendorProducts returns it.
+          in: path
+          name: vendor
+          required: true
+          schema:
+            description: The vendor, exactly as listCpeVendorProducts returns it.
+            examples:
+              - golang
+            maxLength: 255
+            type: string
+        - description: "The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."
+          in: path
+          name: product
+          required: true
+          schema:
+            description: "The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."
+            examples:
+              - go
+            maxLength: 255
+            type: string
+        - description: Items per page, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Items per page, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageCpeEntry"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List the CPEs of a vendor/product pair
+      tags:
+        - cpe
+  /v1/cves/advisories/{feed}:
+    get:
+      description: Pages the advisories of one advisory feed, ordered by advisory ID, each with the CVEs it covers. An advisory that names no CVE is left out. A feed disabled in configuration answers an empty page.
+      operationId: listCveAdvisories
+      parameters:
+        - description: "The advisory feed: euvd, fortinet, paloalto or cisco. Any other value is 404."
+          in: path
+          name: feed
+          required: true
+          schema:
+            description: "The advisory feed: euvd, fortinet, paloalto or cisco. Any other value is 404."
+            examples:
+              - cisco
+            type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageAdvisoryCves"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List a feed's advisory-to-CVE mappings
+      tags:
+        - cve
+  /v1/cves/batch:
+    post:
+      description: Returns the known CVEs among 1 to 50 IDs, in the order the IDs were first given. Unknown IDs are left out; a repeated ID is answered once.
+      operationId: getCvesBatch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CveBatchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CveBatch"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Bad Request
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Request Timeout
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Get CVEs in a batch
+      tags:
+        - cve
+  /v1/cves/by-cpe:
+    get:
+      description: Pages the details of the CVEs matching a CPE, in the same order as listCveIds with that cpe. Each detail keeps only the records that match the CPE.
+      operationId: listCvesByCpe
+      parameters:
+        - description: A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version.
+          explode: false
+          in: query
+          name: cpe
+          required: true
+          schema:
+            description: A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version.
+            type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageCveDetail"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List CVEs matching a CPE
+      tags:
+        - cve
+  /v1/cves/ids:
+    get:
+      description: "Pages the IDs of every CVE that an enabled CVE feed has, or with cpe only those matching that CPE, in numeric order: by year, then by number. Only IDs of the form CVE-YYYY-NNNN... are listed. Follow nextCursor until it is absent to list them all."
+      operationId: listCveIds
+      parameters:
+        - description: "Optional: list only the CVEs matching this CPE. A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version."
+          explode: false
+          in: query
+          name: cpe
+          schema:
+            description: "Optional: list only the CVEs matching this CPE. A CPE 2.2 URI, such as cpe:/a:paloaltonetworks:pan-os or cpe:/o:linux:linux_kernel:6.1. A CVE matches when an enabled feed has a record for the same part, vendor and product and, where the URI gives one, a matching version."
+            type: string
+        - description: Items per page, 1 to 50. Defaults to 50.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Items per page, 1 to 50. Defaults to 50.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageString"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List CVE IDs
+      tags:
+        - cve
+  /v1/cves/{cveId}:
+    get:
+      description: Returns what each CVE feed says about the CVE, one array per feed, as each feed states it. A feed with no record for the CVE, or disabled in configuration, has an empty array.
+      operationId: getCve
+      parameters:
+        - description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+          in: path
+          name: cveId
+          required: true
+          schema:
+            description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+            examples:
+              - CVE-2024-3400
+            pattern: ^CVE-\d{4}-\d{4,}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CveDetail"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Get a CVE
+      tags:
+        - cve
+  /v1/msrc/kbs/{kbId}/supersedence:
+    get:
+      description: Returns every KB that supersedes kbId, directly or through others. A KB with no supersedence entry, such as a current update, answers 404.
+      operationId: getKbSupersedence
+      parameters:
+        - description: The KB number, 5 to 8 digits, without a KB prefix.
+          in: path
+          name: kbId
+          required: true
+          schema:
+            description: The KB number, 5 to 8 digits, without a KB prefix.
+            examples:
+              - "4503327"
+            pattern: ^\d{5,8}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KbSupersedence"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Get the updates that supersede a KB
+      tags:
+        - msrc
+  /v1/msrc/vulnerabilities/{cveId}:
+    get:
+      description: "Returns Microsoft's record of a CVE from the Security Update Guide, through windows-vuln-feed: its products, each with the KBs that fix it, and its revisions. Values are as published; text fields may hold HTML."
+      operationId: getMsrcVulnerability
+      parameters:
+        - description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+          in: path
+          name: cveId
+          required: true
+          schema:
+            description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+            examples:
+              - CVE-2024-38063
+            pattern: ^CVE-\d{4}-\d{4,}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsrcVulnerability"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: Get a Microsoft vulnerability
+      tags:
+        - msrc
+  /v1/oval/{family}/{release}/advisories:
+    get:
+      description: Pages the release's advisories, such as DSA-6182, USN-8174-1 or RHSA-2022:1728, each with the CVEs it fixes, by advisoryId in byte order. alpine names no advisories and answers an empty page, as does a release not yet loaded. Follow nextCursor until it is absent to list them all.
+      operationId: listOvalAdvisories
+      parameters:
+        - description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+          in: path
+          name: family
+          required: true
+          schema:
+            description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+            examples:
+              - debian
+            type: string
+        - description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+          in: path
+          name: release
+          required: true
+          schema:
+            description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+            examples:
+              - "12"
+            type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageOvalAdvisoryCves"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List a release's OVAL advisories with their CVEs
+      tags:
+        - oval
+  /v1/oval/{family}/{release}/cves/{cveId}:
+    get:
+      description: Returns every definition of the release whose advisory names the CVE, each once, ordered by definitionId in byte order. Not paged. Before the release has loaded, definitions is empty.
+      operationId: listOvalByCve
+      parameters:
+        - description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+          in: path
+          name: family
+          required: true
+          schema:
+            description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+            examples:
+              - debian
+            type: string
+        - description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+          in: path
+          name: release
+          required: true
+          schema:
+            description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+            examples:
+              - "12"
+            type: string
+        - description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+          in: path
+          name: cveId
+          required: true
+          schema:
+            description: "The CVE ID, in upper case: CVE-<year>-<4 or more digits>."
+            examples:
+              - CVE-2024-6387
+            pattern: ^CVE-\d{4}-\d{4,}$
+            type: string
+        - description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+          explode: false
+          in: query
+          name: arch
+          schema:
+            description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+            examples:
+              - x86_64
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OvalDefinitions"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List the OVAL definitions naming a CVE
+      tags:
+        - oval
+  /v1/oval/{family}/{release}/packages/{name}:
+    get:
+      description: Pages the definitions of the release with an affected package named exactly name, each once, by definitionId in byte order. Follow nextCursor until it is absent to list them all. Before the release has loaded, the page is empty. Version comparison is left to the client.
+      operationId: listOvalByPackage
+      parameters:
+        - description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+          in: path
+          name: family
+          required: true
+          schema:
+            description: "The OVAL family: debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server or opensuse-leap. A family with no configured release answers 404."
+            examples:
+              - debian
+            type: string
+        - description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+          in: path
+          name: release
+          required: true
+          schema:
+            description: A configured release of the family, such as 12 or 24.04. For suse-enterprise-server, a configured release such as 15 also serves its service packs, such as 15.7. Anything else answers 404.
+            examples:
+              - "12"
+            type: string
+        - description: The package name, matched exactly.
+          in: path
+          name: name
+          required: true
+          schema:
+            description: The package name, matched exactly.
+            examples:
+              - openssl
+            maxLength: 256
+            minLength: 1
+            type: string
+        - description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+          explode: false
+          in: query
+          name: arch
+          schema:
+            description: Only packages of this architecture. Applies to amazon, oracle and fedora, whose feeds give one; other families ignore it.
+            examples:
+              - x86_64
+            type: string
+        - description: Items per page, 1 to 25. Defaults to 25.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 25
+            description: Items per page, 1 to 25. Defaults to 25.
+            format: int64
+            maximum: 25
+            minimum: 1
+            type: integer
+        - description: The nextCursor of the previous page. Omit it for the first page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: The nextCursor of the previous page. Omit it for the first page.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageOvalDefinition"
+          description: OK
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List the OVAL definitions affecting a package
+      tags:
+        - oval
+  /v1/sources:
+    get:
+      description: Returns the status of every configured source, feed and release. States are derived when read; data is refreshed only by running ingest.
+      operationId: listSources
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceList"
+          description: OK
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Service Unavailable
+      summary: List sources
+      tags:
+        - meta
+servers:
+  - url: http://127.0.0.1:8080

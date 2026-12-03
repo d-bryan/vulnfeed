@@ -50,3 +50,10 @@ go.work.sum
 
 # Repo-local Helm data: plugins installed by make tools
 .cache/
+
+# Site build
+node_modules/
+.astro/
+
+# Playwright MCP page snapshots (scratch)
+.playwright-mcp/

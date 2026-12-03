@@ -1,0 +1,39 @@
+---
+title: The database
+description: One PostgreSQL schema per source, who owns and who reads each, why the dump has no foreign keys, and a diagram page for every schema.
+sidebar:
+  label: Overview
+  order: 0
+---
+
+A full ingest leaves 113 tables in five PostgreSQL schemas: one per source, plus one for vulnfeed's own status table. Every number on these pages comes from my own schema-only dump of a full ingest, taken with `pg_dump` 18.7 and kept as `data/vulnfeed-db-schema.sql` in this repo.
+
+## One schema per source
+
+Upstream's three dictionaries each define a `fetch_meta` table, so loading them into one schema would collide. That is the only collision at the pinned versions, and it alone forced the decision: each source opens its own connection with `search_path=<schema>` in the DSN, and upstream's migrations run untouched inside it ([ADR-002](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)).
+
+| Schema | Tables | What it holds |
+|---|---|---|
+| [`cve`](/vulnfeed-docs/server/database/cve/) | 94 | Eight CVE feeds, one table family per feed |
+| [`cpe`](/vulnfeed-docs/server/database/cpe/) | 2 | The CPE dictionary |
+| [`oval`](/vulnfeed-docs/server/database/oval/) | 12 | OVAL definitions, advisories and package matches |
+| [`msrc`](/vulnfeed-docs/server/database/msrc/) | 4 | Microsoft vulnerabilities and KB supersedence |
+| [`meta`](/vulnfeed-docs/server/database/meta/) | 1 | The status table behind `GET /v1/sources` |
+
+`meta` is a schema of its own and never `public`. The `cve` and `cpe` migrations treat any table in `public` as a version 1 database and refuse to run, with a misleading "SchemaVersion is incompatible" error, so the status table stays out of it (ADR-002).
+
+## Who owns it and who reads it
+
+Two roles, and the split is the whole access model. `vulnfeed_ingest` owns every schema and can migrate and write. `vulnfeed_serve` has `USAGE` on each schema and `SELECT` on each of the 113 tables, and nothing else. The dump shows both: `ALTER SCHEMA ... OWNER TO vulnfeed_ingest` and `GRANT USAGE ON SCHEMA ... TO vulnfeed_serve` for all five, then one `GRANT SELECT` per table, plus default privileges so a table `ingest` creates later is readable too.
+
+The serve role also has `CONNECTION LIMIT 50`, and `serve` caps its pools so it holds at most 44 (ADR-002). `ingest` creates the schemas and the grants before it loads anything ([deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md)).
+
+## Why the lines are dashed
+
+The dump has no foreign key constraints. Upstream's GORM migrations create these tables and vulnfeed leaves them untouched (ADR-002), so no constraint ever gets added. I infer the relations instead: a `<singular>_id` integer column is drawn as a dashed line to the table named with the plural of that name (`advisory_id` points at `advisories`). That gives 85 relations in `cve` and 10 in `oval`, and none in the other three schemas. They are my reading of the names and nothing enforces them, so check a column before you build a join on one.
+
+Each diagram shows only the primary-key and `_id` columns, to keep a 94-table schema readable. Open a table under a diagram for every column, type and default.
+
+## Where the dump came from
+
+My own full ingest, dumped schema-only on 2026-12-03. It holds structure and no data: tables, columns, defaults, keys, indexes, owners and grants. To refresh it I take a new dump from a fresh ingest and regenerate the diagrams, and `data/README.md` in this repo has the steps.

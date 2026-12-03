@@ -1,0 +1,24 @@
+---
+// One SDK call in all five languages, as tabs, from examples/sdk/<lang>/<operationId>.<ext>. The tabs
+// share a syncKey, so choosing Go here keeps Go chosen on every other SDK page. The build fails if a
+// file is missing; `make examples-check` is what proves each file compiles against the SDK.
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { LANGS, snippetPath } from '../../lib/examples.mjs';
+
+interface Props {
+	op: string;
+}
+
+const { op } = Astro.props;
+const files = import.meta.glob('/examples/sdk/*/*.{ts,go,java,py}', { query: '?raw', import: 'default', eager: true });
+const tabs = LANGS.map((lang) => {
+	const path = snippetPath(lang.id, op);
+	const code = files[`/${path}`];
+	if (typeof code !== 'string') throw new Error(`SdkExample: ${path} is missing`);
+	return { label: lang.label, lang: lang.lang, title: path.split('/').pop(), code: code.trim() };
+});
+---
+
+<Tabs syncKey="sdk-lang">
+	{tabs.map((t) => <TabItem label={t.label}><Code code={t.code} lang={t.lang} title={t.title} /></TabItem>)}
+</Tabs>

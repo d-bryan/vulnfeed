@@ -1,0 +1,12 @@
+---
+title: The msrc schema
+description: The four tables of the msrc schema, which vulnfeed's own loader owns, migrations included.
+sidebar:
+  order: 4
+---
+
+import Erd from '../../../../components/vulnfeed/Erd.astro';
+
+MSRC is the one source with no vulsio library behind it, so vulnfeed owns these four tables and their migrations ([feeds](/vulnfeed-docs/server/feeds/)). `vulnerabilities` holds one record per CVE, `kb_supersedence` maps a KB to the KB that replaces it, `load_meta` is a single row with the commit SHA and the time of the last load, and `schema_migrations` tracks the migrations. There are no relations to draw.
+
+<Erd schema="msrc" />

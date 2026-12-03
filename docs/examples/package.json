@@ -1,0 +1,16 @@
+{
+  "name": "vulnfeed-docs-examples",
+  "private": true,
+  "type": "module",
+  "description": "Type-check dependencies for the SDK examples. Installed by make examples-check, never by CI.",
+  "devDependencies": {
+    "@angular/common": "22.3.0",
+    "@angular/core": "22.3.0",
+    "@tanstack/react-query": "5.108.4",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "rxjs": "7.8.2",
+    "typescript": "6.0.3"
+  }
+}

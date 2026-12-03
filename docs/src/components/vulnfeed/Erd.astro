@@ -1,0 +1,51 @@
+---
+// An ER diagram for one Postgres schema (or one group of the cve schema's tables) from db.json, as a
+// Mermaid <pre> that astro-mermaid renders in the dark well, then a closed <details> per table with
+// every column. The diagram shows only keys; the column tables carry the rest.
+import { db, erDiagram, tablesFor } from '../../lib/erd.mjs';
+
+interface Props {
+	schema: string;
+	group?: string;
+}
+
+const { schema, group } = Astro.props;
+const source = erDiagram(db, schema, group);
+const tables = tablesFor(db, schema, group).map((name) => ({ name, ...db.schemas[schema].tables[name] }));
+---
+
+<pre class="mermaid">{source}</pre>
+{
+	tables.map((t) => (
+		<details>
+			<summary>
+				<code>{t.name}</code> ({t.columns.length} columns)
+			</summary>
+			<table>
+				<caption class="ob-sr">Columns of {schema}.{t.name}</caption>
+				<thead>
+					<tr>
+						<th scope="col">Name</th>
+						<th scope="col">Type</th>
+						<th scope="col">Nullable</th>
+						<th scope="col">Default</th>
+					</tr>
+				</thead>
+				<tbody>
+					{t.columns.map((c) => (
+						<tr>
+							<th scope="row">
+								<code>{c.name}</code>
+							</th>
+							<td>
+								<code>{c.type}</code>
+							</td>
+							<td>{c.nullable ? 'yes' : 'no'}</td>
+							<td>{c.default === null ? 'none' : <code>{c.default}</code>}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</details>
+	))
+}

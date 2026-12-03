@@ -1,0 +1,27 @@
+{
+  "ref": "origin/master",
+  "base": "/vulnfeed-docs",
+  "prefix": "reference",
+  "outDir": "src/content/docs/reference",
+  "sources": [
+    { "repo": "vulnfeed",        "dir": "docs/architecture/diagrams","match": "\\.mmd$",       "dest": "server/diagrams" },
+    { "repo": "vulnfeed-client", "dir": "docs/superpowers/specs",    "match": "-design\\.md$", "dest": "client" },
+    { "repo": "vulnfeed-charts", "dir": "docs/superpowers/specs",    "match": "-design\\.md$", "dest": "charts" }
+  ],
+  "data": {
+    "provenance": { "out": "src/data/provenance.json", "repos": ["vulnfeed", "vulnfeed-sdk", "vulnfeed-client", "vulnfeed-charts"] },
+    "copies": [
+      { "repo": "vulnfeed", "path": "api/openapi.yaml",     "out": "public/openapi/openapi.yaml" },
+      { "repo": "vulnfeed", "path": "api/openapi-3.0.yaml", "out": "public/openapi/openapi-3.0.yaml" },
+      { "repo": "vulnfeed", "path": "deploy/config.yaml",   "out": "src/data/config.yaml" }
+    ],
+    "api": {
+      "repo": "vulnfeed",
+      "spec": "api/openapi.yaml",
+      "sdkRepo": "vulnfeed-sdk",
+      "sdkSpec": "spec/derived/openapi-3.0.yaml",
+      "out": "src/data/api.json"
+    },
+    "sdk": { "repo": "vulnfeed-sdk", "out": "src/data/sdk.json" }
+  }
+}

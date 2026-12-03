@@ -1,0 +1,281 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sync, checkSync } from '../sync-docs.mjs';
+import { makeRepo } from './helpers.mjs';
+
+const run = promisify(execFile);
+const IDENTITY = ['-c', 'user.name=vulnfeed-docs-test', '-c', 'user.email=test@example.invalid'];
+
+const manifest = {
+  ref: 'origin/master',
+  base: '/vulnfeed-docs',
+  prefix: 'reference',
+  outDir: 'unused',
+  sources: [
+    { repo: 'alpha', dir: 'docs/adr', match: '\\.md$', dest: 'alpha/adr' },
+    { repo: 'alpha', dir: 'docs/diagrams', match: '\\.mmd$', dest: 'alpha/diagrams' },
+    { repo: 'beta', dir: 'docs/specs', match: '-design\\.md$', dest: 'beta' },
+    { repo: 'gamma', dir: 'docs/adr', match: '\\.md$', dest: 'gamma/adr' },
+    { repo: 'delta', dir: 'docs/adr', match: '\\.md$', dest: 'delta/adr' },
+  ],
+};
+
+const dataManifest = {
+  ...manifest,
+  data: {
+    provenance: { out: 'src/data/provenance.json', repos: ['epsilon'] },
+    copies: [{ repo: 'alpha', path: 'conf/app.yaml', out: 'src/data/app.yaml' }],
+  },
+};
+const APP_YAML = 'name: app\nlevel: debug\n';
+
+const MINI_SPEC = await readFile(fileURLToPath(new URL('./fixtures/openapi-mini.yaml', import.meta.url)), 'utf8');
+const MINI_SPEC_NO_LIST = await readFile(fileURLToPath(new URL('./fixtures/openapi-mini-no-list.yaml', import.meta.url)), 'utf8');
+const apiConfig = (sdkRepo) => ({ repo: 'alpha', spec: 'api/openapi.yaml', sdkRepo, sdkSpec: 'spec/openapi-3.0.yaml', out: 'src/data/api.json' });
+
+async function setup() {
+  const root = await mkdtemp(join(tmpdir(), 'sync-test-'));
+  const vfRoot = join(root, 'vf');
+  const outDir = join(root, 'site', 'src', 'content', 'docs', 'reference');
+  const adr = (n, status) => `# ADR ${n}\n\n- Status: ${status}\n\nBody ${n}.\n`;
+  const repos = {
+    alpha: await makeRepo(vfRoot, 'alpha', {
+      'docs/adr/0001-first.md': adr(1, 'Accepted'),
+      'docs/adr/README.md': '# Index\n\nSee [first](0001-first.md).\n',
+      'docs/diagrams/flow.mmd': 'graph TD\n  A-->B\n',
+      'docs/adr/notes.txt': 'ignored',
+      'conf/app.yaml': APP_YAML,
+      'api/openapi.yaml': MINI_SPEC,
+    }),
+    beta: await makeRepo(vfRoot, 'beta', {
+      'spec/openapi-3.0.yaml': MINI_SPEC_NO_LIST,
+      'docs/specs/2026-01-01-thing-design.md': '# Thing design\n\nText.\n',
+      'docs/specs/2026-01-01-thing-plan.md': '# Plan\n',
+    }),
+    gamma: await makeRepo(vfRoot, 'gamma', { 'docs/adr/0001-g.md': adr(1, 'Accepted'), 'spec/openapi-3.0.yaml': MINI_SPEC }),
+    delta: await makeRepo(vfRoot, 'delta', { 'docs/adr/0001-d.md': adr(1, 'Accepted') }),
+    epsilon: await makeRepo(vfRoot, 'epsilon', { 'README.md': '# No source reads this\n' }),
+  };
+  return { root, vfRoot, outDir, repos };
+}
+
+async function listAll(dir, base = dir) {
+  const out = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...(await listAll(p, base)));
+    else out.push(p.slice(base.length + 1));
+  }
+  return out.sort();
+}
+
+const exists = (p) => access(p).then(() => true, () => false);
+
+/** Commit a change in a fixture repo and move its origin/master forward, as a fetch would. */
+async function advance(repo, mutate) {
+  const git = (...args) => run('git', ['-C', repo.dir, ...args]);
+  await mutate();
+  await git('add', '-A');
+  await git(...IDENTITY, 'commit', '--quiet', '--no-gpg-sign', '-m', 'change');
+  await git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+}
+
+test('sync writes the expected pages with matching slugs', async (t) => {
+  const { root, vfRoot, outDir, repos } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { files, shas } = await sync({ vfRoot, manifest, outDir, fetch: false });
+
+  assert.deepEqual(await listAll(outDir), [
+    'alpha/adr/0001-first.md',
+    'alpha/adr/index.md',
+    'alpha/diagrams/flow.md',
+    'beta/2026-01-01-thing-design.md',
+    'delta/adr/0001-d.md',
+    'gamma/adr/0001-g.md',
+  ]);
+  assert.equal(files.length, 6);
+  assert.deepEqual(shas, {
+    alpha: repos.alpha.sha,
+    beta: repos.beta.sha,
+    gamma: repos.gamma.sha,
+    delta: repos.delta.sha,
+  });
+  for (const f of files) {
+    const text = await readFile(join(outDir, f.destPath), 'utf8');
+    assert.match(text, new RegExp(`^slug: ${f.slug}$`, 'm'), f.destPath);
+  }
+  const flow = files.find((f) => f.destPath === 'alpha/diagrams/flow.md');
+  assert.equal(flow.kind, 'mmd');
+  assert.match(await readFile(join(outDir, 'alpha/adr/index.md'), 'utf8'), /\]\(\/vulnfeed-docs\/reference\/alpha\/adr\/0001-first\/\)/);
+});
+
+test('sync rejects a missing checkout and leaves outDir untouched', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await rm(join(vfRoot, 'gamma'), { recursive: true });
+  await mkdir(outDir, { recursive: true });
+  await writeFile(join(outDir, 'keep.md'), 'keep');
+  await assert.rejects(sync({ vfRoot, manifest, outDir, fetch: false }), /checkout not found/);
+  assert.equal(await readFile(join(outDir, 'keep.md'), 'utf8'), 'keep');
+});
+
+test('sync rejects a missing ref and leaves outDir untouched', async (t) => {
+  const { root, vfRoot, outDir, repos } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await run('git', ['-C', repos.beta.dir, 'update-ref', '-d', 'refs/remotes/origin/master']);
+  await mkdir(outDir, { recursive: true });
+  await writeFile(join(outDir, 'keep.md'), 'keep');
+  await assert.rejects(sync({ vfRoot, manifest, outDir, fetch: false }), /ref origin\/master not found/);
+  assert.equal(await readFile(join(outDir, 'keep.md'), 'utf8'), 'keep');
+});
+
+test('sync refuses an outDir that is not the reference content directory', async (t) => {
+  const { root, vfRoot } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const bad = join(root, 'precious');
+  await mkdir(bad, { recursive: true });
+  await writeFile(join(bad, 'keep.md'), 'keep');
+  await assert.rejects(sync({ vfRoot, manifest, outDir: bad, fetch: false }), /outDir/);
+  await assert.rejects(checkSync({ vfRoot, manifest, outDir: bad, fetch: false }), /outDir/);
+  assert.equal(await readFile(join(bad, 'keep.md'), 'utf8'), 'keep');
+});
+
+test('a failure while building leaves outDir untouched', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(outDir, { recursive: true });
+  await writeFile(join(outDir, 'keep.md'), 'keep');
+  const broken = { ...manifest, sources: [...manifest.sources, { repo: 'alpha', dir: 'docs/adr', match: '(', dest: 'x' }] };
+  await assert.rejects(sync({ vfRoot, manifest: broken, outDir, fetch: false }));
+  assert.equal(await readFile(join(outDir, 'keep.md'), 'utf8'), 'keep');
+});
+
+test('checkSync detects an upstream deletion and sync removes the page', async (t) => {
+  const { root, vfRoot, outDir, repos } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await sync({ vfRoot, manifest, outDir, fetch: false });
+  assert.deepEqual(await checkSync({ vfRoot, manifest, outDir, fetch: false }), { ok: true, diff: [] });
+
+  await advance(repos.gamma, () => rm(join(repos.gamma.dir, 'docs/adr/0001-g.md')));
+  await advance(repos.gamma, () => writeFile(join(repos.gamma.dir, 'docs/adr/0002-new.md'), '# New\n'));
+  const res = await checkSync({ vfRoot, manifest, outDir, fetch: false });
+  assert.equal(res.ok, false);
+  assert.ok(res.diff.some((d) => d.includes('gamma/adr/0001-g.md')));
+  assert.ok(res.diff.some((d) => d.includes('gamma/adr/0002-new.md')));
+  assert.ok(await exists(join(outDir, 'gamma/adr/0001-g.md')), 'checkSync must not write');
+
+  await sync({ vfRoot, manifest, outDir, fetch: false });
+  assert.equal(await exists(join(outDir, 'gamma/adr/0001-g.md')), false);
+  assert.equal((await checkSync({ vfRoot, manifest, outDir, fetch: false })).ok, true);
+});
+
+test('checkSync reports changed content', async (t) => {
+  const { root, vfRoot, outDir, repos } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await sync({ vfRoot, manifest, outDir, fetch: false });
+  await advance(repos.delta, () => writeFile(join(repos.delta.dir, 'docs/adr/0001-d.md'), '# D\n\n- Status: Accepted\n\nEdited.\n'));
+  const res = await checkSync({ vfRoot, manifest, outDir, fetch: false });
+  assert.equal(res.ok, false);
+  assert.ok(res.diff.some((d) => d.includes('delta/adr/0001-d.md')));
+});
+
+test('checkSync ignores uncommitted working-tree edits', async (t) => {
+  const { root, vfRoot, outDir, repos } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await sync({ vfRoot, manifest, outDir, fetch: false });
+  await writeFile(join(repos.alpha.dir, 'docs/adr/0001-first.md'), '# Edited, not committed\n');
+  assert.deepEqual(await checkSync({ vfRoot, manifest, outDir, fetch: false }), { ok: true, diff: [] });
+});
+
+test('sync writes provenance for every repo it read or was told to pin', async (t) => {
+  const { root, vfRoot, outDir, repos } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await sync({ vfRoot, manifest: dataManifest, outDir, fetch: false });
+  const text = await readFile(join(root, 'site', 'src', 'data', 'provenance.json'), 'utf8');
+  const expected = {
+    alpha: repos.alpha.sha,
+    beta: repos.beta.sha,
+    delta: repos.delta.sha,
+    epsilon: repos.epsilon.sha,
+    gamma: repos.gamma.sha,
+  };
+  assert.deepEqual(JSON.parse(text), expected);
+  assert.deepEqual(Object.keys(JSON.parse(text)), ['alpha', 'beta', 'delta', 'epsilon', 'gamma']);
+  assert.equal(text, JSON.stringify(expected, null, 2) + '\n');
+});
+
+test('sync copies data files verbatim under the site root', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await sync({ vfRoot, manifest: dataManifest, outDir, fetch: false });
+  assert.equal(await readFile(join(root, 'site', 'src', 'data', 'app.yaml'), 'utf8'), APP_YAML);
+});
+
+test('checkSync reports a stale data file', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await sync({ vfRoot, manifest: dataManifest, outDir, fetch: false });
+  assert.deepEqual(await checkSync({ vfRoot, manifest: dataManifest, outDir, fetch: false }), { ok: true, diff: [] });
+  await writeFile(join(root, 'site', 'src', 'data', 'app.yaml'), 'edited\n');
+  const res = await checkSync({ vfRoot, manifest: dataManifest, outDir, fetch: false });
+  assert.equal(res.ok, false);
+  assert.ok(res.diff.includes('changed: src/data/app.yaml'), res.diff.join('\n'));
+  await rm(join(root, 'site', 'src', 'data', 'app.yaml'));
+  const missing = await checkSync({ vfRoot, manifest: dataManifest, outDir, fetch: false });
+  assert.ok(missing.diff.includes('added: src/data/app.yaml'), missing.diff.join('\n'));
+});
+
+test('refuses a data output outside src/data or public/openapi', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const out of ['../escape.txt', 'src/content/x.md']) {
+    const bad = { ...dataManifest, data: { ...dataManifest.data, copies: [{ repo: 'alpha', path: 'conf/app.yaml', out }] } };
+    await assert.rejects(sync({ vfRoot, manifest: bad, outDir, fetch: false }), /must start with src\/data\/ or public\/openapi\//);
+    await assert.rejects(checkSync({ vfRoot, manifest: bad, outDir, fetch: false }), /must start with src\/data\/ or public\/openapi\//);
+  }
+});
+
+test('refuses two data outputs with the same path', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const copy = { repo: 'alpha', path: 'conf/app.yaml', out: 'src/data/app.yaml' };
+  const twoCopies = { ...dataManifest, data: { ...dataManifest.data, copies: [copy, { ...copy, path: 'api/openapi.yaml' }] } };
+  const overProvenance = { ...dataManifest, data: { ...dataManifest.data, copies: [{ ...copy, out: 'src/data/provenance.json' }] } };
+  const overApi = { ...dataManifest, data: { ...dataManifest.data, api: apiConfig('gamma'), copies: [{ ...copy, out: 'src/data/api.json' }] } };
+  for (const [bad, out] of [[twoCopies, 'src/data/app.yaml'], [overProvenance, 'src/data/provenance.json'], [overApi, 'src/data/api.json']]) {
+    const message = new RegExp(`duplicate data output ${out.replace(/\./g, '\\.')}`);
+    await assert.rejects(sync({ vfRoot, manifest: bad, outDir, fetch: false }), message);
+    await assert.rejects(checkSync({ vfRoot, manifest: bad, outDir, fetch: false }), message);
+  }
+});
+
+test('sync writes api.json when the server and SDK operations agree', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const apiManifest = { ...manifest, data: { api: apiConfig('gamma') } };
+  const { dataFiles } = await sync({ vfRoot, manifest: apiManifest, outDir, fetch: false });
+  assert.deepEqual(dataFiles, ['src/data/api.json']);
+  const text = await readFile(join(root, 'site', 'src', 'data', 'api.json'), 'utf8');
+  assert.ok(text.endsWith('}\n'));
+  assert.deepEqual(Object.keys(JSON.parse(text).operations), ['getThing', 'listThings', 'makeThing']);
+  assert.deepEqual(await checkSync({ vfRoot, manifest: apiManifest, outDir, fetch: false }), { ok: true, diff: [] });
+});
+
+test('sync stops before writing when operations differ', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(outDir, { recursive: true });
+  await writeFile(join(outDir, 'keep.md'), 'keep');
+  const bad = { ...manifest, data: { api: apiConfig('beta') } };
+  const message = /operations differ between alpha and beta: server only: listThings; sdk only: \(none\)\. Release the SDK, then re-sync\./;
+  await assert.rejects(sync({ vfRoot, manifest: bad, outDir, fetch: false }), message);
+  await assert.rejects(checkSync({ vfRoot, manifest: bad, outDir, fetch: false }), message);
+  assert.equal(await readFile(join(outDir, 'keep.md'), 'utf8'), 'keep');
+  assert.equal(await exists(join(root, 'site', 'src', 'data', 'api.json')), false);
+});

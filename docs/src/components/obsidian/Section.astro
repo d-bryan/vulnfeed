@@ -1,0 +1,26 @@
+---
+// A page band on canvas: section padding, an optional radial glow anchored at the top, and a header
+// with an eyebrow over a display-lg title and a divider-soft rule. Never two glows in one section,
+// never one in the hero.
+import SectionEyebrow from './SectionEyebrow.astro';
+
+interface Props {
+	id: string;
+	eyebrow: string;
+	title: string;
+	glow?: 'blue' | 'green';
+}
+
+const { id, eyebrow, title, glow } = Astro.props;
+---
+
+<section class="ob-section not-content" id={id} aria-labelledby={`${id}-title`}>
+	{glow && <div class:list={['ob-glow', `ob-glow-${glow}`]} aria-hidden="true" />}
+	<div class="ob-container">
+		<header class="ob-section-head">
+			<SectionEyebrow>{eyebrow}</SectionEyebrow>
+			<h2 class="ob-title" id={`${id}-title`}>{title}</h2>
+		</header>
+		<slot />
+	</div>
+</section>
