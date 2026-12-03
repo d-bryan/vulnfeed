@@ -31,7 +31,7 @@ The cost is coupling. Some upstream fetch logic lives in unexported command code
 
 All three dictionaries create a table called `fetch_meta`, so they cannot share a schema. Each source gets its own (`cve`, `cpe`, `oval`, `msrc`) through `search_path`, and the server's own status table lives in `meta`. SQLite, one file per source, was the other option, but writes block reads during a refresh ([ADR-002](/vulnfeed-docs/reference/server/adr/adr-002-postgres-schema-per-source/)).
 
-The cost is a container or a local PostgreSQL, and four connection pools. Those pools are bounded: `serve` holds at most 44 connections, under its role's limit of 50.
+The cost is a container or a local PostgreSQL, and four connection pools. Those pools are bounded: `serve` holds at most 44 connections, under its role's limit of 50 ([deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md#serves-connection-limit-and-statement-timeout)).
 
 ### 3. Own versioned types, not upstream's models
 

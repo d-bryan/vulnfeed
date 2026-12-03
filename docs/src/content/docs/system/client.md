@@ -51,7 +51,7 @@ The cost is a second file, `compose.vulnfeed.yaml`, merged over the included one
 
 ## Data and checks
 
-The README lists six ingests that light up every screen and every cross-link; the largest, MITRE's CVE records, is about 210 MB and takes about 9 minutes on a laptop. CI runs one job, `check`, which runs typecheck, oxlint, Vitest, Prettier and the production build through the same `make` targets a developer runs ([CI design](/vulnfeed-docs/reference/client/2026-12-01-ci-staging-flow-design/)). The browser check against a running server stays manual, because CI cannot run the stack.
+The README lists six ingests that light up every screen and every cross-link; the largest, MITRE's CVE records, is about 210 MB and takes about 9 minutes on a laptop ([README](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/README.md#load-the-data)). CI runs one job, `check`, which runs typecheck, oxlint, Vitest, Prettier and the production build through the same `make` targets a developer runs ([CI design](/vulnfeed-docs/reference/client/2026-12-01-ci-staging-flow-design/)). The browser check against a running server stays manual, because CI cannot run the stack.
 
 ## Read more
 

@@ -6,7 +6,7 @@ sidebar:
   label: SDKs
 ---
 
-`vulnfeed-sdk` holds five client SDKs and two formats of API reference, and every file in them is generated from one pinned server release. Nothing in `sdks/` is written by hand, and nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md)).
+`vulnfeed-sdk` holds five client SDKs and two formats of API reference, all generated from one pinned server release. The SDK folders hold only generated code plus each one's `.openapi-generator-ignore` ([ADR-0005](/vulnfeed-docs/reference/sdk/adr/0005-commit-generated-output-with-drift-checks/)). The one handwritten part of the output is a few sections the AsciiDoc reference pulls in: sources and staleness, paging, errors, and OVAL releases. Nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md#api-reference)).
 
 ```mermaid
 flowchart TB
@@ -59,7 +59,7 @@ For that, `make fixtures` builds a data snapshot with the pinned ingest image, i
 
 ## Release rules
 
-One version covers all five SDKs. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor, and tooling alone a patch; `make bump-check` enforces it. The changelog and the compatibility table are generated from the pinned inputs, so neither can drift ([ADR-0010](/vulnfeed-docs/reference/sdk/adr/0010-no-publishing-versioning-and-changelog/)).
+One version covers all five SDKs. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor, and tooling alone a patch; `make bump-check` enforces it ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md#releases)). The changelog and the compatibility table are generated from the pinned inputs, so neither can drift ([ADR-0010](/vulnfeed-docs/reference/sdk/adr/0010-no-publishing-versioning-and-changelog/)).
 
 ## Read more
 
