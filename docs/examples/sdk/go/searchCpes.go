@@ -20,7 +20,8 @@ func main() {
 		Title("Go Programming Language").Limit(3).Execute()
 	if err != nil {
 		log.Fatal(err)
-	} else if items := result.Matches; len(items) > 0 {
-		fmt.Println(items[0].Uri)
+	}
+	if len(result.Matches) > 0 {
+		fmt.Println(result.Matches[0].Uri)
 	}
 }

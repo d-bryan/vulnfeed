@@ -19,7 +19,8 @@ func main() {
 	page, _, err := api.ListCveIds(context.Background()).Limit(5).Execute()
 	if err != nil {
 		log.Fatal(err)
-	} else if items := page.Items; len(items) > 0 {
-		fmt.Println(items[0], page.GetNextCursor())
+	}
+	if len(page.Items) > 0 {
+		fmt.Println(page.Items[0], page.GetNextCursor())
 	}
 }

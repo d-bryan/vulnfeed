@@ -113,8 +113,9 @@ test('no snippet for an unknown operation', () => {
   }
 });
 
-// Go needs a package clause, an import block and func main before the call, so it gets more room.
-const MAX_LINES = { go: 26 };
+// Go needs a package clause, an import block and func main before the call, and its early-return error block and
+// guarded print of a first item add more, so it gets 27 lines.
+const MAX_LINES = { go: 27 };
 const MAX_COLUMNS = 80;
 
 test('every snippet is short and opens with a one-line comment', () => {

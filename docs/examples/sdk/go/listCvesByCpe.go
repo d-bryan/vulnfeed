@@ -20,7 +20,8 @@ func main() {
 		Cpe("cpe:/a:paloaltonetworks:pan-os").Limit(1).Execute()
 	if err != nil {
 		log.Fatal(err)
-	} else if items := page.Items; len(items) > 0 {
-		fmt.Println(items[0].CveId, page.GetNextCursor())
+	}
+	if len(page.Items) > 0 {
+		fmt.Println(page.Items[0].CveId, page.GetNextCursor())
 	}
 }

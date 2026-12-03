@@ -3,7 +3,7 @@
 // (run `MISE_ENV=examples mise install` once). Usage: node scripts/examples-check.mjs [--lang=<group>]
 //
 // The SDK repo is read through `git archive` into a temp dir; its working tree is never touched.
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { findVfRoot } from './lib/vf-root.mjs';
 import { resolveCommit } from './lib/git.mjs';
+import { extractArchive } from './lib/extract-archive.mjs';
 
 const run = promisify(execFile);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,30 +59,11 @@ async function tool(cmd, args, opts = {}) {
 const usage = (message) => Object.assign(new Error(`examples-check: ${message}`), { reported: true });
 
 /** Unpack `sdks/` at `sha` into `dir`: `git archive` streams a tar into `tar -x`. Only the object database is read. */
-function extractArchive(sdk, sha, dir) {
-  return new Promise((ok, fail) => {
-    const stdio = ['ignore', 'pipe', 'pipe'];
-    const git = spawn('git', ['-C', sdk, 'archive', sha, 'sdks'], { stdio });
-    const tar = spawn('tar', ['-x', '-C', dir], { stdio: ['pipe', 'ignore', 'pipe'] });
-    const errors = { git: '', tar: '' };
-    git.stderr.on('data', (d) => (errors.git += d));
-    tar.stderr.on('data', (d) => (errors.tar += d));
-    git.stdout.pipe(tar.stdin);
-    tar.stdin.on('error', () => {}); // an early tar exit is reported by its close code, not as EPIPE
-    const codes = {};
-    const done = (name) => (code) => {
-      codes[name] = code;
-      if (codes.git === undefined || codes.tar === undefined) return;
-      if (codes.git !== 0) fail(usage(`git archive ${sha} sdks failed: ${errors.git.trim()}`));
-      else if (codes.tar !== 0) fail(usage(`tar failed: ${errors.tar.trim()}`));
-      else ok();
-    };
-    git.on('error', fail);
-    tar.on('error', fail);
-    git.on('close', done('git'));
-    tar.on('close', done('tar'));
+const unpackSdk = (sdk, sha, dir) =>
+  extractArchive({ archiveCmd: ['git', '-C', sdk, 'archive', sha, 'sdks'], extractCmd: ['tar', '-x'], dir }).catch((err) => {
+    throw usage(err.message);
   });
-}
+
 
 /** Write a tsconfig for `files` and run the pinned tsc on it. `paths` maps package names to SDK sources. */
 async function tsc(tmp, name, fileList, paths, extra = {}) {
@@ -228,7 +210,7 @@ async function main() {
   if (sha !== pinned) throw usage(`vulnfeed-sdk origin/master is ${sha}, docs are pinned to ${pinned}; run make sync`);
   const tmp = await mkdtemp(join(tmpdir(), 'vulnfeed-examples-'));
   try {
-    await extractArchive(sdk, sha, tmp);
+    await unpackSdk(sdk, sha, tmp);
     await stat(join(tmp, 'sdks'));
     // The SDK sources sit outside examples/, so their own imports (rxjs, @angular/*) resolve through this link.
     await symlink(join(EXAMPLES, 'node_modules'), join(tmp, 'node_modules'), 'dir');
