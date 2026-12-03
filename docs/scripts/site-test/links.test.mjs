@@ -55,13 +55,12 @@ test('root-relative hrefs and srcs carry the base', () => {
 });
 
 test('every internal href and src resolves to a built file', async () => {
-  // Floors are low while the reference sections are gone; Task 14 raises them.
-  assert.ok(pages.length >= 15, `only ${pages.length} pages`);
+  assert.ok(pages.length >= 40, `only ${pages.length} pages`);
   const urls = new Map(); // url → pages that use it
   for (const [from, url] of refs) {
     if (url.startsWith(PREFIX)) urls.set(url, [...(urls.get(url) ?? []), from]);
   }
-  assert.ok(urls.size >= 15, `only ${urls.size} internal URLs found`);
+  assert.ok(urls.size >= 50, `only ${urls.size} internal URLs found`);
   const broken = [];
   for (const [url, from] of urls) {
     if (!(await isFile(target(url)))) for (const page of from) broken.push(`${page} → ${url}`);

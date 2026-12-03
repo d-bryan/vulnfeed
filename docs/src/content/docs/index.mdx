@@ -54,43 +54,43 @@ flowchart TB
         href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-001-embed-upstream-libraries.md"
         title="One Go binary embeds the upstream libraries"
         summary="The writer and the reader stay on one pinned upstream version, and the whole server still runs with one command."
-        meta={['vulnfeed', 'ADR-001']}
+        meta={['vulnfeed', 'ADR-001', 'GitHub']}
       />
       <ArticleRow
         href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md"
         title="The server writes OpenAPI 3.1 and 3.0.3, and the SDKs generate from the 3.0.3 file"
         summary="The 3.0.3 conversion gets one owner, and both contract files are committed where a reviewer can diff them, so the SDK repo dropped its own converter."
-        meta={['vulnfeed', 'ADR-004']}
+        meta={['vulnfeed', 'ADR-004', 'GitHub']}
       />
       <ArticleRow
         href="https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
         title="The SDKs take the server's API as published"
         summary="Nothing in the SDK repo waits on server work, and its lock file records the server tag, its commit and the SHA-256 of both spec files."
-        meta={['vulnfeed-sdk', 'ADR-0015']}
+        meta={['vulnfeed-sdk', 'ADR-0015', 'GitHub']}
       />
       <ArticleRow
         href="https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0005-commit-generated-output-with-drift-checks.md"
         title="Generated code is committed, and CI fails on drift"
         summary="CI regenerates all five SDKs from a clean checkout, so a reviewer sees exactly what a spec change or a generator upgrade does to each one."
-        meta={['vulnfeed-sdk', 'ADR-0005']}
+        meta={['vulnfeed-sdk', 'ADR-0005', 'GitHub']}
       />
       <ArticleRow
         href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md"
         title="PostgreSQL, one schema per source"
         summary="All three upstream dictionaries create a table called fetch_meta, and SQLite, the other option, blocks reads while a refresh writes."
-        meta={['vulnfeed', 'ADR-002']}
+        meta={['vulnfeed', 'ADR-002', 'GitHub']}
       />
       <ArticleRow
         href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-005-cursor-pagination.md"
         title="Cursor pagination over cached sorted sets"
         summary="Offset pages shift during a re-ingest. A cursor on the last sort key still resumes after a reload removes that key."
-        meta={['vulnfeed', 'ADR-005']}
+        meta={['vulnfeed', 'ADR-005', 'GitHub']}
       />
       <ArticleRow
         href="https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md"
         title="No auth, so loopback by default"
         summary="The API has no authentication, so serve listens on 127.0.0.1:8080 and answers 421 to any Host outside its allow list, a guard against DNS rebinding."
-        meta={['vulnfeed', 'ADR-008']}
+        meta={['vulnfeed', 'ADR-008', 'GitHub']}
       />
       <ArticleRow
         href="/vulnfeed-docs/reference/client/2026-12-01-vulnfeed-client-design/"
@@ -108,7 +108,7 @@ flowchart TB
         href="https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0019-staging-branch-before-master.md"
         title="Staging before master, in all four repos"
         summary="master only receives work that was already integrated and checked together, and release tags are cut there and nowhere else."
-        meta={['vulnfeed-sdk', 'ADR-0019']}
+        meta={['vulnfeed-sdk', 'ADR-0019', 'GitHub']}
       />
     </ul>
   </div>
@@ -139,6 +139,23 @@ flowchart TB
       title="vulnfeed-charts"
       summary="Two Helm charts and a kind cluster on Podman, driven by Tilt, that run the whole stack on loopback."
       stack={['Helm', 'kind', 'Tilt', 'Podman']}
+    />
+  </div>
+</Section>
+
+<Section id="reference" eyebrow="Reference" title="Look something up">
+  <div class="ob-grid ob-home-repos">
+    <ProjectCard
+      href="/vulnfeed-docs/server/feeds/"
+      title="Server reference"
+      summary="The feeds it loads, the routes it serves, its schemas and database tables, and the config ingest reads, with sources linked at the commit I synced from."
+      stack={['Feeds', 'Routes', 'Schemas', 'Database', 'Ingest config']}
+    />
+    <ProjectCard
+      href="/vulnfeed-docs/sdk/overview/"
+      title="Using the SDKs"
+      summary="How to install the SDKs, three patterns for using one, and a type-checked example of each of the 14 operations in all five languages."
+      stack={['TypeScript', 'Angular', 'Go', 'Java', 'Python']}
     />
   </div>
 </Section>

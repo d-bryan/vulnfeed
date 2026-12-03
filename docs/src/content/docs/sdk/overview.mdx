@@ -26,7 +26,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
-    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise install` in the SDK checkout, per the README). Then pack, and add the tarball.
+    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise install` in the SDK checkout, per the README). Then pack and add the tarball.
 
     ```sh
     make -C ../vulnfeed-sdk build LANG=typescript-fetch
@@ -36,7 +36,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     pnpm add ./vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz
     ```
 
-    `pnpm add` of a local tarball writes the same `file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz` dependency that the client commits and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I checked that on a dummy package and did not run it against the SDK.
+    `pnpm add` of a local tarball writes the same `file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz` dependency that the client commits, and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I checked that on a dummy package and did not run it against the SDK.
 
     The fetch folder's [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
   </TabItem>
