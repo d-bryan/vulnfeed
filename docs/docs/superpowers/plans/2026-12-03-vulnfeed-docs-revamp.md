@@ -755,7 +755,8 @@
 - Consumes: `src/data/sdk.json` (Task 4), `<SdkSetup />` (Task 10), and Starlight `<Code>`.
 - Produces:
   - **Overview** (`sidebar.order` 0) covers:
-    - the five SDKs in a table built from `sdk.json`: label, package, version (Go: "repo tag"), import;
+    - the five SDKs in a table built from `sdk.json`'s `sdks` array (Task 10 changed the shape to `{ sdks, excludedOperations }`): label, package, version (Go: "repo tag"), import;
+    - that the SDKs leave out `health` and `ready` (`sdk.json` `excludedOperations`, from the pinned `config/sdk-common.yaml`), so the setup calls `listSources`;
     - how to get each, as the SDK README describes it at the pinned SHA: local checkout, packed tarball for TypeScript (as `vulnfeed-client` does), Go `replace`, `mvn install`, `pip install -e`;
     - `<SdkSetup />`;
     - common concerns: the cursor paging loop, 404 versus empty, problem details errors per language, timeouts.
