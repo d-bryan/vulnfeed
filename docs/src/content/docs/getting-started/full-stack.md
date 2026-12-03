@@ -6,21 +6,21 @@ sidebar:
   label: Full stack
 ---
 
-The full stack is `make up`, `make e2e` and `make down` in vulnfeed-charts. It creates a kind cluster on Podman, has Tilt build the server, ingest and client images from your sibling checkouts, installs both Helm charts and runs the smoke checks. Nothing in this path runs in CI. It is the one end-to-end check, and it runs on your machine.
+The full stack is `make up`, `make e2e` and `make down` in vulnfeed-charts. It creates a kind cluster on Podman, has Tilt build the server, ingest and client images from your sibling checkouts, installs both Helm charts and runs the smoke checks. Nothing in this path runs in CI. It is the one end-to-end check of all four repos together, and it runs on your machine.
 
 This is the largest path. It is for anyone who wants to see the four repos work together on Kubernetes. For less, [the server path](/vulnfeed-docs/getting-started/server/) and [the client path](/vulnfeed-docs/getting-started/client/) need no cluster.
 
 ## Prerequisites
 
-- A running Podman machine. On this setup `docker` is Podman, and the machine's default connection is rootful. This path is built around Podman: Tilt talks to the machine's API socket and kind runs on Podman.
+- A running Podman machine. This path expects `docker` to be Podman, with a rootful default connection. It is built around Podman: Tilt talks to the machine's API socket and kind runs on Podman.
 - [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml` (kind, Tilt, Helm, kubectl and the rest). The Makefile puts those versions first on its PATH, so `make` uses them even without `mise activate`.
 - All four repos in one directory. Tilt builds the server, ingest and client images from the sibling checkouts, and it stops at load time, naming the variable, if one is missing.
 
 ```sh
-git clone git@github.com:d-bryan/vulnfeed.git
-git clone git@github.com:d-bryan/vulnfeed-sdk.git
-git clone git@github.com:d-bryan/vulnfeed-client.git
-git clone git@github.com:d-bryan/vulnfeed-charts.git
+git clone https://github.com/d-bryan/vulnfeed.git
+git clone https://github.com/d-bryan/vulnfeed-sdk.git
+git clone https://github.com/d-bryan/vulnfeed-client.git
+git clone https://github.com/d-bryan/vulnfeed-charts.git
 ```
 
 The siblings are found from git's common dir, so the same layout works from a worktree. `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` override where each one is, and `VF_ROOT` sets their parent directory. Run everything below from the `vulnfeed-charts` directory.
@@ -39,6 +39,11 @@ Pick one of the next two. `make up` is for poking around, and `make e2e` is for 
 
 ```sh
 make up     # create the kind cluster if needed, then tilt up (UI on http://localhost:10350)
+```
+
+Or, for the non-interactive run:
+
+```sh
 make e2e    # the same, non-interactive (tilt ci); exits 0 once the smoke checks pass
 ```
 
@@ -63,7 +68,7 @@ Sanity check with `make e2e`: the command exits 0. It waits up to 45 minutes bef
 make down   # tilt down, then delete the cluster
 ```
 
-`make down` deletes the cluster, releases included.
+`make up` holds the terminal until you press Ctrl-C, so run `make down` from a second terminal or after you stop it. `make down` deletes the cluster, releases included.
 
 ## When it breaks
 

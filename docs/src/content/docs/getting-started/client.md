@@ -1,6 +1,6 @@
 ---
 title: Run the React client against the server
-description: One compose file starts the React demo, the server and PostgreSQL together, then six small loads light up every screen.
+description: One compose file starts the React demo, the server and PostgreSQL together, then six loads light up every screen.
 sidebar:
   order: 2
   label: Server and client
@@ -12,16 +12,16 @@ This path is for anyone who wants to click through every API call in a browser. 
 
 ## Prerequisites
 
-- Podman or Docker with Compose 2.20 or later. The client's compose file uses `include`, which older Compose versions do not have.
+- Podman or Docker with Compose 2.20 or later. The client's compose file uses `include`, which older Compose versions do not have. Docker users type `docker compose` where the commands below say `podman compose`.
 - `openssl`, plus network access for the feed downloads.
 - Sibling checkouts of the server and the SDK next to the client. The SDK is only needed to refresh the vendored copy in `vendor/`, so the stack runs without touching it.
 - mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/README.md#develop).
 
 ```sh
-git clone git@github.com:d-bryan/vulnfeed.git
-git clone git@github.com:d-bryan/vulnfeed-sdk.git
-git clone git@github.com:d-bryan/vulnfeed-client.git
-git clone git@github.com:d-bryan/vulnfeed-charts.git
+git clone https://github.com/d-bryan/vulnfeed.git
+git clone https://github.com/d-bryan/vulnfeed-sdk.git
+git clone https://github.com/d-bryan/vulnfeed-client.git
+git clone https://github.com/d-bryan/vulnfeed-charts.git
 ```
 
 That leaves four directories side by side, the layout every path in this section assumes. Run the commands below from the `vulnfeed-client` directory.
@@ -44,7 +44,7 @@ EOF
 podman compose up --build -d      # or: docker compose up --build -d
 ```
 
-Sanity check: `podman compose ps` lists `vulnfeed-client-web`, `vulnfeed-serve` and `vulnfeed-db`. The first build takes a while, because the server image builds from `../vulnfeed`.
+Sanity check: `podman compose ps` lists `vulnfeed-client-web`, `vulnfeed-client-serve` and `vulnfeed-client-db`. The first build takes a while, because the server image builds from `../vulnfeed`.
 
 ## 3. Load the data
 

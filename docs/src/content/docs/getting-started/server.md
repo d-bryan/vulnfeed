@@ -1,12 +1,12 @@
 ---
 title: Run the server on its own
-description: Start vulnfeed's compose stack, load two small feeds and query the API in a few minutes, with nothing else checked out.
+description: Start vulnfeed's compose stack, load two small feeds and query the API, with only the server checked out.
 sidebar:
   order: 1
   label: Server only
 ---
 
-The server runs alone with one compose file, two small loads and a few curl calls. Once the images are built the stack starts in seconds, and the two loads are small enough to finish about as fast. A first build takes longer.
+The server runs alone with one compose file, two small loads and a few curl calls.
 
 This is the smallest of the three paths. It is for anyone who wants to see the API answer real data. It is not for anyone who wants the browser app (that is [the client path](/vulnfeed-docs/getting-started/client/)) or the Kubernetes setup ([the full stack](/vulnfeed-docs/getting-started/full-stack/)).
 
@@ -19,10 +19,10 @@ This is the smallest of the three paths. It is for anyone who wants to see the A
 Clone the server. The other repos can wait until a later path needs them, but if you plan to run all three paths, put the four in one directory now:
 
 ```sh
-git clone git@github.com:d-bryan/vulnfeed.git
-git clone git@github.com:d-bryan/vulnfeed-sdk.git
-git clone git@github.com:d-bryan/vulnfeed-client.git
-git clone git@github.com:d-bryan/vulnfeed-charts.git
+git clone https://github.com/d-bryan/vulnfeed.git
+git clone https://github.com/d-bryan/vulnfeed-sdk.git
+git clone https://github.com/d-bryan/vulnfeed-client.git
+git clone https://github.com/d-bryan/vulnfeed-charts.git
 ```
 
 Every command below runs from the `vulnfeed` directory.
@@ -39,7 +39,7 @@ VULNFEED_SERVE_PASSWORD=$(openssl rand -hex 24)
 EOF
 ```
 
-Three passwords because the database has three users: a superuser that only the first-run init script uses, an ingest role that writes, and a read-only serve role.
+Three passwords because the database has three users: a superuser that is used mainly by the first-run init script, an ingest role that writes, and a read-only serve role.
 
 ## 2. Start PostgreSQL and the API
 
@@ -48,7 +48,7 @@ podman compose -f deploy/compose.yaml up --build -d
 curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
 ```
 
-Sanity check: the curl prints `{"status":"ok"}` with status 200. The API listens on `127.0.0.1:8080` only and has no authentication, so leave it on loopback.
+Sanity check: the curl prints `{"status":"ok"}`. If it refuses the connection, wait a moment for the API to start and run it again. The API listens on `127.0.0.1:8080` only and has no authentication, so leave it on loopback.
 
 ## 3. Load two small items
 
@@ -59,7 +59,7 @@ podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto
 podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --release 3.24
 ```
 
-Sanity check: each run ends with an `item loaded` log line. The Palo Alto load prints a few `Failed to interpret affected version` warnings first. They come from the upstream parser, and the load still succeeds.
+Sanity check: each run ends with an `item loaded` log line.
 
 ## 4. Query them
 
