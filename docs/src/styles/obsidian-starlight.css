@@ -476,3 +476,62 @@ footer.sl-flex {
 	font-family: var(--font-ui);
 	color: var(--charcoal);
 }
+
+/* ---------- Splash home: full-width bands ---------- */
+
+/* Starlight centres splash content in a 67.5rem column inside a 1rem to 1.5rem panel, and each
+ * Section adds its own side padding on top, which left the bands and the card grid cramped. On the
+ * home page (its content is wrapped in `.ob-home`) the panel carries the design system's side margins
+ * (16px, 24px from 768px, 32px from 1280px) around the 1200px container, and the hero and every band
+ * use the container's full width. */
+.content-panel:has(.ob-home) {
+	padding-inline: 16px;
+}
+
+@media (min-width: 768px) {
+	.content-panel:has(.ob-home) {
+		padding-inline: 24px;
+	}
+}
+
+@media (min-width: 1280px) {
+	.content-panel:has(.ob-home) {
+		padding-inline: 32px;
+	}
+}
+
+.content-panel:has(.ob-home) > .sl-container {
+	max-width: var(--container-max);
+	margin-inline: auto;
+}
+
+.ob-home > * + * {
+	margin-top: 0;
+}
+
+.ob-home .ob-section {
+	padding-inline: 0;
+}
+
+/* The two paths under the diagram read at measure, below the well. */
+.ob-home .ob-home-paths {
+	margin-top: var(--space-xxl);
+}
+
+.ob-home .ob-home-paths p:last-child {
+	margin-bottom: 0;
+}
+
+/* Below 768px the home diagram would shrink to about 6px text. Hold it at a legible size (about 12px
+ * text) and let the well scroll sideways inside its own box; the page itself never scrolls. */
+@media (max-width: 767px) {
+	:root[data-theme] .ob-home pre.mermaid {
+		padding: var(--space-lg);
+		text-align: start;
+	}
+
+	:root[data-theme] .ob-home pre.mermaid svg {
+		min-width: 540px;
+		max-width: none;
+	}
+}
