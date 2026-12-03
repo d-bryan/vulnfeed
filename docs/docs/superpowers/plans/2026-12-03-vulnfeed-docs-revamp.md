@@ -76,7 +76,7 @@
   - manifest key `data`:
     ```json
     "data": {
-      "provenance": "src/data/provenance.json",
+      "provenance": { "out": "src/data/provenance.json", "repos": ["vulnfeed", "vulnfeed-sdk", "vulnfeed-client", "vulnfeed-charts"] },
       "copies": [
         { "repo": "vulnfeed", "path": "api/openapi.yaml",     "out": "public/openapi/openapi.yaml" },
         { "repo": "vulnfeed", "path": "api/openapi-3.0.yaml", "out": "public/openapi/openapi-3.0.yaml" },
@@ -87,14 +87,14 @@
     Tasks 3 and 4 add `api` and `sdk` keys to it.
   - The site root is derived from `outDir`: `outDir` minus the `src/content/docs/reference` suffix that `assertOutDir` already guarantees. Every `data` output is resolved against it.
   - `assertDataPath(out)` throws unless `out` is relative, has no `..` segment, and starts with `src/data/` or `public/openapi/`.
-  - `src/data/provenance.json`: `{ "<repo>": "<40-hex sha>" }` with keys sorted, covering every repo that the sources or data entries read, then `JSON.stringify(v, null, 2) + '\n'`.
+  - `src/data/provenance.json`: `{ "<repo>": "<40-hex sha>" }` with keys sorted, then `JSON.stringify(v, null, 2) + '\n'`. It covers the union of `data.provenance.repos` (the repos authored pages pin, listed explicitly) and every repo that the sources or data entries read. The explicit list is what keeps `vulnfeed-sdk` pinned in Task 2, after its pages are removed and before Task 3 reads its spec.
   - `renderToTemp` renders the reference pages to `<tmp>/reference/` and each data output to `<tmp>/files/<out>`, before anything is written.
   - `sync()` replaces `outDir`, then writes each data file. `checkSync()` also compares each data file, reporting `changed: <out>` or `added: <out>`.
   - The plan's repos are the union of `sources[].repo` and `data.copies[].repo`, plus any repo named by `data.api` or `data.sdk` (Tasks 3 and 4).
   - `scripts/lib/provenance-pins.mjs`: delete `syncedShas` (and its test); `pinMismatches` is unchanged.
 
-- [ ] **Step 1: Write the failing tests** in `scripts/test/sync.test.mjs`. Reuse `setup()`, give the `alpha` fixture repo a file `conf/app.yaml`, and add `data: { provenance: 'src/data/provenance.json', copies: [{ repo: 'alpha', path: 'conf/app.yaml', out: 'src/data/app.yaml' }] }` to a copy of the fixture manifest.
-  - `'sync writes provenance for every repo it read'`: `JSON.parse(provenance.json)` deep-equals `{ alpha, beta, delta, gamma }`, each mapped to its fixture SHA, with keys in sorted order.
+- [ ] **Step 1: Write the failing tests** in `scripts/test/sync.test.mjs`. Reuse `setup()`, give the `alpha` fixture repo a file `conf/app.yaml`, and add `data: { provenance: { out: 'src/data/provenance.json', repos: ['epsilon'] }, copies: [{ repo: 'alpha', path: 'conf/app.yaml', out: 'src/data/app.yaml' }] }` to a copy of the fixture manifest, and add a fixture repo `epsilon` that no source reads.
+  - `'sync writes provenance for every repo it read or was told to pin'`: `JSON.parse(provenance.json)` deep-equals `{ alpha, beta, delta, epsilon, gamma }`, each mapped to its fixture SHA, with keys in sorted order.
   - `'sync copies data files verbatim under the site root'`: `<root>/site/src/data/app.yaml` equals the fixture text.
   - `'checkSync reports a stale data file'`: edit `src/data/app.yaml` after a sync; `checkSync` returns `{ ok: false }` with a diff containing `'changed: src/data/app.yaml'`.
   - `'refuses a data output outside src/data or public/openapi'`: `out: '../escape.txt'` and `out: 'src/content/x.md'` each reject with `/must start with src\/data\/ or public\/openapi\//`.
@@ -219,8 +219,9 @@
   - **`compareOperations(serverSpecText, sdkSpecText): { serverOnly: string[], sdkOnly: string[] }`**, each list sorted.
   - **Sync:** if either list is non-empty, it throws before writing anything:
     ```
-    operations differ between vulnfeed and vulnfeed-sdk: server only: <ids or (none)>; sdk only: <ids or (none)>. Release the SDK, then re-sync.
+    operations differ between <api.repo> and <api.sdkRepo>: server only: <ids or (none)>; sdk only: <ids or (none)>. Release the SDK, then re-sync.
     ```
+    With the real manifest, that reads "between vulnfeed and vulnfeed-sdk"; the fixture test below sees "between alpha and beta".
   - **Output:** `src/data/api.json` is written as `JSON.stringify(api, null, 2) + '\n'`.
 
 - [ ] **Step 1: Add `yaml` as an exact dependency:** `pnpm add -D yaml@2.9.1`. Check that `package.json` says `"yaml": "2.9.1"`.
