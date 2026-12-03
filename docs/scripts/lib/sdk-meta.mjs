@@ -76,7 +76,7 @@ function fromPyproject(file, text) {
   return { package: name, version, import: name };
 }
 
-/** The operations every SDK leaves out (`excludeOperations`), sorted. A missing key means none. */
+/** The operations every SDK leaves out (`excludeOperations`), sorted. A missing key is an error: an empty list says none. */
 function fromConfig(file, text) {
   let config;
   try {
@@ -84,7 +84,8 @@ function fromConfig(file, text) {
   } catch (err) {
     throw fail(file, `invalid YAML (${err.message})`);
   }
-  const ids = config?.excludeOperations ?? [];
+  const ids = config?.excludeOperations;
+  if (ids === undefined) throw fail(file, 'no excludeOperations list');
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id)) {
     throw fail(file, 'excludeOperations must be a list of operation ids');
   }

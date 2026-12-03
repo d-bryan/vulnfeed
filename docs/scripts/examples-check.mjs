@@ -67,6 +67,7 @@ function extractArchive(sdk, sha, dir) {
     git.stderr.on('data', (d) => (errors.git += d));
     tar.stderr.on('data', (d) => (errors.tar += d));
     git.stdout.pipe(tar.stdin);
+    tar.stdin.on('error', () => {}); // an early tar exit is reported by its close code, not as EPIPE
     const codes = {};
     const done = (name) => (code) => {
       codes[name] = code;

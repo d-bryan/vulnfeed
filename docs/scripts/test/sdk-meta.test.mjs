@@ -73,7 +73,12 @@ test('reads each package', () => {
 
 test('excludedOperations comes from the SDK config, sorted', () => {
   assert.deepEqual(build().excludedOperations, ['health', 'ready']);
-  assert.deepEqual(build({ ...FILES, 'config/sdk-common.yaml': 'other: 1\n' }).excludedOperations, []);
+  assert.deepEqual(build({ ...FILES, 'config/sdk-common.yaml': 'excludeOperations: []\n' }).excludedOperations, []);
+});
+
+test('a missing excludeOperations list names the file', () => {
+  const bad = { ...FILES, 'config/sdk-common.yaml': 'other: 1\n' };
+  assert.throws(() => build(bad), /config\/sdk-common\.yaml: no excludeOperations list/);
 });
 
 test('a malformed excludeOperations names the file', () => {
