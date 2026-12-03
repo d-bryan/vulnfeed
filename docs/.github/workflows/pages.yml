@@ -14,9 +14,10 @@ on:
 permissions:
   contents: read
 
+# Queue rather than cancel: cancelling mid-run could stop a gh-pages push halfway.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
