@@ -12,5 +12,9 @@ import { CveService } from '@d-bryan/vulnfeed-sdk-angular';
 export class ListCvesByCpeComponent {
   readonly page$ = inject(CveService)
     .listCvesByCpe('cpe:/a:paloaltonetworks:pan-os', 1)
-    .pipe(map((page) => [page.items?.[0]?.cveId, page.nextCursor].join(' ')));
+    .pipe(
+      map(({ items, nextCursor }) =>
+        [items?.[0]?.cveId, nextCursor].join(' '),
+      ),
+    );
 }

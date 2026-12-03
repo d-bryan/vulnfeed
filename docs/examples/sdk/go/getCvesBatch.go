@@ -12,13 +12,16 @@ import (
 )
 
 func main() {
-	url := cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")
+	url := cmp.Or(os.Getenv("VULNFEED_URL"),
+		"http://127.0.0.1:8080")
 	cfg := vulnfeed.NewConfiguration()
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).CveAPI
+	ctx := context.Background()
 	ids := []string{"CVE-2024-3400", "CVE-2024-3094"}
-	batch, _, err := api.GetCvesBatch(context.Background()).
-		CveBatchRequest(vulnfeed.CveBatchRequest{CveIds: ids}).Execute()
+	req := vulnfeed.CveBatchRequest{CveIds: ids}
+	batch, _, err := api.GetCvesBatch(ctx).
+		CveBatchRequest(req).Execute()
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-// Exposes the first Debian 12 definition for openssl, and the next cursor.
+// Exposes Debian 12's first openssl definition and next cursor.
 import { Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { map } from 'rxjs';
@@ -13,6 +13,8 @@ export class ListOvalByPackageComponent {
   readonly page$ = inject(OvalService)
     .listOvalByPackage('debian', '12', 'openssl', undefined, 5)
     .pipe(
-      map((page) => [page.items?.[0]?.definitionId, page.nextCursor].join(' ')),
+      map(({ items, nextCursor }) =>
+        [items?.[0]?.definitionId, nextCursor].join(' '),
+      ),
     );
 }

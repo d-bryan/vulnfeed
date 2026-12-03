@@ -1,4 +1,4 @@
-# Builds the client from VULNFEED_URL and checks the server answers.
+# Builds the client from VULNFEED_URL and pings the server.
 import os
 
 import vulnfeed_sdk as vf

@@ -7,12 +7,16 @@ public class ListCvesByCpe {
   public static void main(String[] args) throws Exception {
     URI u = URI.create(System.getenv().getOrDefault(
         "VULNFEED_URL", "http://127.0.0.1:8080"));
-    ApiClient client = new ApiClient().setScheme(u.getScheme())
-        .setHost(u.getHost()).setPort(u.getPort()).setBasePath("");
+    ApiClient client = new ApiClient()
+        .setScheme(u.getScheme())
+        .setHost(u.getHost())
+        .setPort(u.getPort())
+        .setBasePath("");
     var page = new CveApi(client).listCvesByCpe(
         "cpe:/a:paloaltonetworks:pan-os", 1L, null);
     var items = page.getItems();
-    System.out.println((items == null || items.isEmpty() ? null
-        : items.get(0).getCveId()) + " " + page.getNextCursor());
+    var first = items == null || items.isEmpty() ? null
+        : items.get(0).getCveId();
+    System.out.println(first + " " + page.getNextCursor());
   }
 }

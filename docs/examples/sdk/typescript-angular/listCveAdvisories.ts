@@ -1,4 +1,4 @@
-// Exposes the first Cisco advisory ID on a page of five, and the next cursor.
+// Exposes the first Cisco advisory ID and the next cursor.
 import { Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { map } from 'rxjs';
@@ -13,6 +13,8 @@ export class ListCveAdvisoriesComponent {
   readonly page$ = inject(CveService)
     .listCveAdvisories('cisco', 5)
     .pipe(
-      map((page) => [page.items?.[0]?.advisoryId, page.nextCursor].join(' ')),
+      map(({ items, nextCursor }) =>
+        [items?.[0]?.advisoryId, nextCursor].join(' '),
+      ),
     );
 }

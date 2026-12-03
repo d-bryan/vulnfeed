@@ -1,4 +1,4 @@
-# Prints the first CVE ID on a page of five, and the next cursor.
+# Prints the first CVE ID and the next cursor.
 import os
 
 import vulnfeed_sdk as vf

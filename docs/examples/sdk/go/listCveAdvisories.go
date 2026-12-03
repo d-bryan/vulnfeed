@@ -1,4 +1,4 @@
-// Prints the first Cisco advisory ID on a page of five, and the next cursor.
+// Prints the first Cisco advisory ID and the next cursor.
 package main
 
 import (
@@ -12,11 +12,13 @@ import (
 )
 
 func main() {
-	url := cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")
+	url := cmp.Or(os.Getenv("VULNFEED_URL"),
+		"http://127.0.0.1:8080")
 	cfg := vulnfeed.NewConfiguration()
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).CveAPI
-	page, _, err := api.ListCveAdvisories(context.Background(), "cisco").
+	ctx := context.Background()
+	page, _, err := api.ListCveAdvisories(ctx, "cisco").
 		Limit(5).Execute()
 	if err != nil {
 		log.Fatal(err)

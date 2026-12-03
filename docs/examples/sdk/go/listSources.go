@@ -12,11 +12,13 @@ import (
 )
 
 func main() {
-	url := cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")
+	url := cmp.Or(os.Getenv("VULNFEED_URL"),
+		"http://127.0.0.1:8080")
 	cfg := vulnfeed.NewConfiguration()
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).MetaAPI
-	sources, _, err := api.ListSources(context.Background()).Execute()
+	ctx := context.Background()
+	sources, _, err := api.ListSources(ctx).Execute()
 	if err != nil {
 		log.Fatal(err)
 	}

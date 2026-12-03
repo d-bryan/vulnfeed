@@ -1,4 +1,4 @@
-// Prints the first golang/go CPE URI on a page of five, and the next cursor.
+// Prints the first golang/go CPE URI and the next cursor.
 package main
 
 import (
@@ -12,11 +12,13 @@ import (
 )
 
 func main() {
-	url := cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")
+	url := cmp.Or(os.Getenv("VULNFEED_URL"),
+		"http://127.0.0.1:8080")
 	cfg := vulnfeed.NewConfiguration()
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).CpeAPI
-	page, _, err := api.ListCpes(context.Background(), "golang", "go").
+	ctx := context.Background()
+	page, _, err := api.ListCpes(ctx, "golang", "go").
 		Limit(5).Execute()
 	if err != nil {
 		log.Fatal(err)

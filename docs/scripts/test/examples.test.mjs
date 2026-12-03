@@ -145,10 +145,14 @@ test('no snippet for an unknown operation', () => {
   }
 });
 
-// Go needs a package clause, an import block and func main before the call, and its early-return error block and
-// guarded print of a first item add more, so it gets 27 lines.
-const MAX_LINES = { go: 27 };
-const MAX_COLUMNS = 80;
+// The 66-column rule below breaks long lines, and each break costs a line, so some languages get a higher cap than the
+// default of 18:
+// - Go needs a package clause, an import block and func main before the call, and its early-return error block and
+//   guarded print of a first item add more. The URL default, a ctx local and a wrapped call add a few: 29.
+// - Java builds ApiClient one setter per line, and a null-safe first item takes a local, so a list call needs 22.
+// - Angular wraps the pipe, map and join one per line, so a list call needs 20.
+const MAX_LINES = { go: 29, java: 22, 'typescript-angular': 20 };
+const MAX_COLUMNS = 66;
 
 test('every snippet is short and opens with a one-line comment', () => {
   const comment = { go: '//', java: '//', python: '#', 'typescript-fetch': '//', 'typescript-angular': '//' };
@@ -164,19 +168,19 @@ test('every snippet is short and opens with a one-line comment', () => {
   }
 });
 
-test('every snippet and setup line fits in 80 columns', () => {
-  for (const kind of ['sdk', 'setup']) {
-    for (const lang of LANGS) {
-      const dir = join(ROOT, 'examples', kind, lang.id);
-      for (const file of readdirSync(dir)) {
-        readFileSync(join(dir, file), 'utf8')
-          .split('\n')
-          .forEach((line, i) => {
-            // A tab counts as 4 columns, the width Expressive Code shows.
-            const width = line.replaceAll('\t', '    ').length;
-            assert.ok(width <= MAX_COLUMNS, `${kind}/${lang.id}/${file}:${i + 1} is ${width} columns, want at most ${MAX_COLUMNS}`);
-          });
-      }
+test('every snippet, setup and pattern line fits in 66 columns', () => {
+  const dirs = [];
+  for (const kind of ['sdk', 'setup']) for (const lang of LANGS) dirs.push(join(ROOT, 'examples', kind, lang.id));
+  dirs.push(join(ROOT, 'examples', 'patterns'));
+  for (const dir of dirs) {
+    for (const path of walk(dir)) {
+      readFileSync(path, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          // A tab counts as 2 columns, the width Expressive Code shows.
+          const width = line.replaceAll('\t', '  ').length;
+          assert.ok(width <= MAX_COLUMNS, `${path.slice(ROOT.length + 1)}:${i + 1} is ${width} columns, want at most ${MAX_COLUMNS}`);
+        });
     }
   }
 });

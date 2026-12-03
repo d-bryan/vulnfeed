@@ -12,12 +12,14 @@ import (
 )
 
 func main() {
-	url := cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")
+	url := cmp.Or(os.Getenv("VULNFEED_URL"),
+		"http://127.0.0.1:8080")
 	cfg := vulnfeed.NewConfiguration()
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).OvalAPI
-	page, _, err := api.ListOvalAdvisories(context.Background(), "debian",
-		"12").Limit(5).Execute()
+	ctx := context.Background()
+	page, _, err := api.ListOvalAdvisories(ctx, "debian", "12").
+		Limit(5).Execute()
 	if err != nil {
 		log.Fatal(err)
 	}

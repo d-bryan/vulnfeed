@@ -1,6 +1,9 @@
 // Gives the SDK an HttpClient on fetch and the server's base URL.
 import { ApplicationConfig } from '@angular/core';
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withFetch,
+} from '@angular/common/http';
 import { BASE_PATH } from '@d-bryan/vulnfeed-sdk-angular';
 
 export const appConfig: ApplicationConfig = {

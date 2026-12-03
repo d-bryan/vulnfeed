@@ -8,10 +8,14 @@ public class GetCvesBatch {
   public static void main(String[] args) throws Exception {
     URI u = URI.create(System.getenv().getOrDefault(
         "VULNFEED_URL", "http://127.0.0.1:8080"));
-    ApiClient client = new ApiClient().setScheme(u.getScheme())
-        .setHost(u.getHost()).setPort(u.getPort()).setBasePath("");
+    ApiClient client = new ApiClient()
+        .setScheme(u.getScheme())
+        .setHost(u.getHost())
+        .setPort(u.getPort())
+        .setBasePath("");
     var req = new CveBatchRequest()
-        .addCveIdsItem("CVE-2024-3400").addCveIdsItem("CVE-2024-3094");
+        .addCveIdsItem("CVE-2024-3400")
+        .addCveIdsItem("CVE-2024-3094");
     var cves = new CveApi(client).getCvesBatch(req).getCves();
     System.out.println(cves == null ? 0 : cves.size());
   }

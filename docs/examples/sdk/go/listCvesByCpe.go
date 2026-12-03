@@ -12,11 +12,13 @@ import (
 )
 
 func main() {
-	url := cmp.Or(os.Getenv("VULNFEED_URL"), "http://127.0.0.1:8080")
+	url := cmp.Or(os.Getenv("VULNFEED_URL"),
+		"http://127.0.0.1:8080")
 	cfg := vulnfeed.NewConfiguration()
 	cfg.Servers = vulnfeed.ServerConfigurations{{URL: url}}
 	api := vulnfeed.NewAPIClient(cfg).CveAPI
-	page, _, err := api.ListCvesByCpe(context.Background()).
+	ctx := context.Background()
+	page, _, err := api.ListCvesByCpe(ctx).
 		Cpe("cpe:/a:paloaltonetworks:pan-os").Limit(1).Execute()
 	if err != nil {
 		log.Fatal(err)

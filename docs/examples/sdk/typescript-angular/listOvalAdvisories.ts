@@ -13,6 +13,8 @@ export class ListOvalAdvisoriesComponent {
   readonly page$ = inject(OvalService)
     .listOvalAdvisories('debian', '12', 5)
     .pipe(
-      map((page) => [page.items?.[0]?.advisoryId, page.nextCursor].join(' ')),
+      map(({ items, nextCursor }) =>
+        [items?.[0]?.advisoryId, nextCursor].join(' '),
+      ),
     );
 }
