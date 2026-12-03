@@ -10,7 +10,9 @@ The site is not built yet. On `master` there is only the design system and `SUGG
 
 `SUGGESTED.md` evaluates a different repo (`vulnfeed-parent`, git submodules, MkDocs). MkDocs was rejected in favour of Starlight. Keep the file where it is, but don't treat it as the plan.
 
-## Boundaries (enforced by `.claude/hooks/guard-readonly.sh`)
+## Boundaries
+
+`.claude/hooks/guard-readonly.sh` blocks file-tool edits to these paths. It does not see Bash, so never write to them from the shell either.
 
 - `obsidian-portfolio-design-system/` is read-only. Import its tokens, fonts and CSS; never copy or edit them. No React and no `components/bundle.js` at runtime.
 - The four source repos are read-only from here. Reference material is synced from each repo's `origin/master` via `git show`, never its working tree. Synced output is committed and never hand-edited.
