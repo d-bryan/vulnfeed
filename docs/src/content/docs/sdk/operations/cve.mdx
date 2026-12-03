@@ -12,7 +12,7 @@ import SdkExample from '../../../../components/vulnfeed/SdkExample.astro';
 
 Each paged snippet fetches one page with `limit` set and prints the first item's key and `nextCursor`, which is absent on the last page. The feed arrays and `items` can come back as JSON null ([CveDetail.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/src/models/CveDetail.ts), [PageString.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/src/models/PageString.ts)), so every snippet guards them. The argument values are the ones the curl commands use, and `getCve` prints how many NVD records it got back.
 
-The five SDKs differ in how they take arguments. TypeScript passes one request object, Go chains a builder ending in `.Execute()`, Java passes arguments in order with `null` for the ones it skips, Angular passes them in order and returns an observable, and Python uses snake_case names. The Python batch request is built with `cveIds`, the JSON name, because that is the keyword type checkers accept for the generated model (`cve_ids` also works at runtime).
+How each SDK takes arguments, including why the Python batch request says `cveIds`, is on the [SDK overview](/vulnfeed-docs/sdk/overview/#how-the-sdks-take-arguments).
 
 ## getCve
 

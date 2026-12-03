@@ -1,0 +1,40 @@
+---
+// The five SDKs from src/data/sdk.json: label, package, version and import. Go has no version of its
+// own (a Go module is versioned by a tag on the repo), so it shows "repo tag".
+import sdk from '../../data/sdk.json';
+---
+
+<table>
+	<caption class="ob-sr">The vulnfeed SDKs</caption>
+	<thead>
+		<tr>
+			<th scope="col">SDK</th>
+			<th scope="col">Package</th>
+			<th scope="col">Version</th>
+			<th scope="col">Import</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			sdk.sdks.map((s) => (
+				<tr>
+					<th scope="row">{s.label}</th>
+					<td>
+						<code>{s.package}</code>
+					</td>
+					<td>{s.version ?? 'repo tag'}</td>
+					<td>
+						<code>{s.import}</code>
+					</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+
+<style>
+	/* Package names and imports are long unbroken strings: wrap them so the table fits the measure. */
+	td code {
+		overflow-wrap: anywhere;
+	}
+</style>

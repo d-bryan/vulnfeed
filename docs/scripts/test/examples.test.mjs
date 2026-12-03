@@ -186,3 +186,23 @@ test('every setup file exists', () => {
     assert.ok(existsSync(join(ROOT, setupPath(lang.id))), `missing ${setupPath(lang.id)}`);
   }
 });
+
+/** Every file under `dir`, as absolute paths. */
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+}
+
+test('every pattern file is shown on its page', () => {
+  const root = join(ROOT, 'examples', 'patterns');
+  const names = readdirSync(root).sort();
+  assert.deepEqual(names, ['cli', 'service', 'ui-component']);
+  for (const name of names) {
+    const page = join(ROOT, 'src', 'content', 'docs', 'sdk', 'patterns', `${name}.mdx`);
+    assert.ok(existsSync(page), `missing sdk/patterns/${name}.mdx`);
+    const text = readFileSync(page, 'utf8');
+    for (const file of walk(join(root, name))) {
+      const path = `examples/patterns/${file.slice(root.length + 1)}`;
+      assert.ok(text.includes(`${path}?raw'`), `${name}.mdx: no raw import of ${path}`);
+    }
+  }
+});

@@ -1,0 +1,106 @@
+---
+title: SDK overview
+description: The five generated vulnfeed SDKs side by side, how to get each from a checkout, how they take arguments and what every call shares.
+sidebar:
+  order: 0
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import SdkSetup from '../../../components/vulnfeed/SdkSetup.astro';
+import SdkTable from '../../../components/vulnfeed/SdkTable.astro';
+import sdk from '../../../data/sdk.json';
+
+There are five SDKs, all generated from the same pinned server release, so a method has the same name and the same parameters in every language and only the calling style changes ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md)). The [operations pages](/vulnfeed-docs/sdk/operations/cve/) show each call in all five, and the [patterns pages](/vulnfeed-docs/sdk/patterns/cli/) put the SDKs to work in a command line tool, a service and a UI component.
+
+<SdkTable />
+
+Go has no version column because a Go module takes its version from a tag on the repo.
+
+## Two operations are missing on purpose
+
+The SDKs leave out {sdk.excludedOperations.flatMap((id, i) => [i ? ' and ' : '', <code>{id}</code>])}, the server's liveness and readiness probes. They are the `excludeOperations` list in [config/sdk-common.yaml](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/config/sdk-common.yaml), and it is why the setup snippet further down calls `listSources`, the one meta route that has an SDK method. To hit the probes, use the [curl commands on the Meta routes page](/vulnfeed-docs/server/routes/meta/#health).
+
+## Getting them
+
+None of the SDKs is on a package registry, and the README says to use them from a local checkout. Each SDK folder's README shows how for its language, and the commands below come from those READMEs, from `go.mod` in the Go example and from the [testing spec](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/specs/SPEC-003-testing.md) for Python. I use `../vulnfeed-sdk` for the checkout, so adjust the path to wherever yours sits.
+
+<Tabs syncKey="sdk-lang">
+  <TabItem label="TypeScript">
+    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file, which is the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/package.json). The pack builds the package first (its `prepare` script runs `npm run build`).
+
+    ```sh
+    pnpm --dir ../vulnfeed-sdk/sdks/typescript-fetch pack --pack-destination "$PWD/vendor"
+    ```
+
+    ```json
+    "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz"
+    ```
+
+    The fetch folder's [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which only works once the package is published.
+  </TabItem>
+  <TabItem label="Angular">
+    Build the package, then install it from the built folder as the [README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-angular/README.md) describes (a tarball, or `npm link`).
+
+    ```sh
+    cd ../vulnfeed-sdk/sdks/typescript-angular
+    npm install
+    npm run build
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    Import the package, point `replace` at the checkout in your `go.mod`, and run `go mod tidy` ([Go README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/go/README.md)). The SDK's own [kb-superseded example](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/examples/go/kb-superseded/go.mod) does the same with a relative path.
+
+    ```text
+    replace github.com/d-bryan/vulnfeed-sdk/sdks/go => ../vulnfeed-sdk/sdks/go
+    ```
+
+    ```sh
+    go mod tidy
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    Install it into your local Maven repository, then depend on `io.github.dbryan:vulnfeed-sdk` ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/java/README.md)). It needs Java 11 or later.
+
+    ```sh
+    cd ../vulnfeed-sdk/sdks/java
+    mvn clean install
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    An editable install from the checkout ([testing spec](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/docs/specs/SPEC-003-testing.md), which uses it for its own tests). The package README offers `pip install git+...` instead, which needs the repo to be reachable.
+
+    ```sh
+    pip install -e ../vulnfeed-sdk/sdks/python
+    ```
+  </TabItem>
+</Tabs>
+
+## Building a client
+
+Every snippet on these pages starts from the same place: the base URL comes from `VULNFEED_URL` and falls back to `http://127.0.0.1:8080` (Angular takes it from `BASE_PATH` in the app config). This one builds the client and calls `listSources` to check the server answers.
+
+<SdkSetup />
+
+## How the SDKs take arguments
+
+The five SDKs differ in how they take arguments. TypeScript passes one request object, Go chains a builder ending in `.Execute()`, Java passes arguments in order with `null` for the ones it skips, Angular passes them in order and returns an observable, and Python uses snake_case names. The Python batch request is built with `cveIds`, the JSON name, because that is the keyword type checkers accept for the generated model (`cve_ids` also works at runtime).
+
+## What every call shares
+
+The server's rules apply to every SDK call, and they are written down once, on the [routes pages](/vulnfeed-docs/server/routes/cpe/#shared-conventions). What changes per language is how you meet them.
+
+**Paging.** A list call returns `items` and, unless it is the last page, `nextCursor`. You loop until `nextCursor` is absent, and `items` can come back `null`, so guard it ([paging rules](/vulnfeed-docs/server/routes/cpe/#paging)). The [CLI pattern](/vulnfeed-docs/sdk/patterns/cli/) is that loop in TypeScript and Go.
+
+**404 or an empty page.** A 404 means there is no record, and an empty page means the question was valid and the answer is nothing ([404 rules](/vulnfeed-docs/server/routes/cpe/#404-or-an-empty-page)). The SDKs throw on a 404 like on any other error status, so a lookup that expects misses has to catch it. The [UI pattern](/vulnfeed-docs/sdk/patterns/ui-component/) turns it into `null`, and the [service pattern](/vulnfeed-docs/sdk/patterns/service/) into a 404 of its own.
+
+**Problem details.** Errors are RFC 9457 problem details, and each SDK has one helper that gives you the HTTP status and the server's `ErrorModel`, for any status ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/README.md)). A body that is not a problem document gives a status and no model.
+
+| SDK | Helper |
+|---|---|
+| TypeScript | `toProblem(e)` from `@d-bryan/vulnfeed-sdk-fetch/dist/problem.js`, returns `{ status, error? }` |
+| Angular | `toProblem(e)` from `@d-bryan/vulnfeed-sdk-angular/problem`, for an `HttpErrorResponse` |
+| Go | `vulnfeed.AsProblem(err, resp)` with what `Execute()` returned, returns `(status, model)` |
+| Java | `Problems.status(e)` and `Problems.errorModel(e)` for an `ApiException` |
+| Python | `to_problem(e)` from `vulnfeed_sdk.problem`, returns `(status, model)` |
+
+**Timeouts.** The generated clients do not set one for you, as far as I checked. The fetch client has none and takes `RequestInit` overrides per call ([runtime.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/typescript-fetch/src/runtime.ts)), Go builds its client on `http.DefaultClient` ([client.go](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/go/client.go)) and leaves the deadline to the `context` you pass, Java has `setReadTimeout` and `setConnectTimeout` on `ApiClient` with null as the default ([ApiClient.java](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/java/src/main/java/io/github/dbryan/vulnfeed/ApiClient.java)), and Python takes `_request_timeout` on each call ([cve_api.py](https://github.com/d-bryan/vulnfeed-sdk/blob/9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993/sdks/python/vulnfeed_sdk/api/cve_api.py)). I have not looked at Angular's. The [service pattern](/vulnfeed-docs/sdk/patterns/service/) shows the first two with a 5 second limit.
