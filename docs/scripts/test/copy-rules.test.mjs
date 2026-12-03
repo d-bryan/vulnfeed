@@ -10,7 +10,7 @@ import { copyViolations } from '../lib/copy-rules.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DOCS = join(ROOT, 'src', 'content', 'docs');
-const TARGETS = ['index.mdx', 'system', 'getting-started'];
+const TARGETS = ['index.mdx', 'system', 'getting-started', 'server', 'sdk'];
 
 async function exists(path) {
   try {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, posix, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findVfRoot } from './lib/vf-root.mjs';
 import { destPathFor, slugFor } from './lib/routes.mjs';
@@ -22,12 +22,49 @@ function assertOutDir(outDir) {
   }
 }
 
+/** The site root: `outDir` minus the reference suffix that `assertOutDir` guarantees. */
+function siteRootFor(outDir) {
+  const normalised = resolve(outDir).split(sep).join('/');
+  return normalised.slice(0, -(OUT_DIR_SUFFIX.length + 1));
+}
+
+const DATA_PREFIXES = ['src/data/', 'public/openapi/'];
+
+/** Data outputs are written under the site root, so they must be relative and stay inside `src/data/` or `public/openapi/`. */
+function assertDataPath(out) {
+  const ok =
+    typeof out === 'string' &&
+    !isAbsolute(out) &&
+    !out.split(/[\\/]/).includes('..') &&
+    DATA_PREFIXES.some((prefix) => out.startsWith(prefix));
+  if (!ok) throw new Error(`refusing data output ${out}: it must start with src/data/ or public/openapi/`);
+}
+
+/** Every data output path the manifest names, validated. */
+function dataOutputs(manifest) {
+  const data = manifest.data ?? {};
+  const outs = [...(data.copies ?? []).map((c) => c.out)];
+  if (data.provenance) outs.push(data.provenance.out);
+  for (const out of outs) assertDataPath(out);
+  return outs;
+}
+
+/** The repos a plan must resolve: the sources, the data copies and the repos provenance is told to pin. */
+function repoNames(manifest) {
+  const data = manifest.data ?? {};
+  const names = [
+    ...manifest.sources.map((s) => s.repo),
+    ...(data.copies ?? []).map((c) => c.repo),
+    ...(data.provenance?.repos ?? []),
+  ];
+  return [...new Set(names)];
+}
+
 /** Resolve every repo at `manifest.ref`, then list every source file into FileEntries. Writes nothing. */
 async function plan({ vfRoot, manifest, fetch }) {
   const repoDirs = {};
   const shas = {};
-  for (const { repo } of manifest.sources) {
-    if (repo in shas) continue;
+  for (const repo of repoNames(manifest)) {
     const dir = join(vfRoot, repo);
     if (!(await exists(dir))) throw new Error(`checkout not found: ${dir} (set VF_ROOT)`);
     if (fetch) await fetchMaster(dir);
@@ -58,37 +95,61 @@ async function plan({ vfRoot, manifest, fetch }) {
   return { files, shas, repoDirs };
 }
 
-/** Plan, then render every page into a fresh temp directory. Returns the directory and the plan. */
+/** `{ "<repo>": "<sha>" }` with sorted keys, for the repos the plan resolved. */
+function renderProvenance(shas) {
+  const sorted = Object.fromEntries(Object.entries(shas).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return JSON.stringify(sorted, null, 2) + '\n';
+}
+
+/**
+ * Plan, then render every page into `<tmp>/reference/` and every data output into `<tmp>/files/<out>`.
+ * Returns the directory, the plan and the data output paths. Writes nothing outside the temp directory.
+ */
 async function renderToTemp({ vfRoot, manifest, fetch }) {
+  const outs = dataOutputs(manifest);
   const { files, shas, repoDirs } = await plan({ vfRoot, manifest, fetch });
   const tmp = await mkdtemp(join(tmpdir(), 'vulnfeed-docs-sync-'));
+  const put = async (target, text) => {
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, text);
+  };
   try {
     for (const file of files) {
       const text = await readSource(repoDirs[file.repo], shas[file.repo], file.repoPath);
       const page = renderPage({ text, file, sha: shas[file.repo], files, base: manifest.base });
-      const target = join(tmp, file.destPath);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, page);
+      await put(join(tmp, 'reference', file.destPath), page);
     }
+    // Data generators render here, beside the pages and the provenance file.
+    const data = manifest.data ?? {};
+    for (const { repo, path, out } of data.copies ?? []) {
+      await put(join(tmp, 'files', out), await readSource(repoDirs[repo], shas[repo], path));
+    }
+    if (data.provenance) await put(join(tmp, 'files', data.provenance.out), renderProvenance(shas));
   } catch (err) {
     await rm(tmp, { recursive: true, force: true });
     throw err;
   }
-  return { tmp, files, shas };
+  return { tmp, files, shas, outs };
 }
 
-/** Regenerate `outDir` from each repo's `manifest.ref`. All-or-nothing: outDir is replaced only after every page rendered. */
+/** Regenerate `outDir` and the data files from each repo's `manifest.ref`. All-or-nothing: nothing is written until everything rendered. */
 export async function sync({ vfRoot, manifest, outDir, fetch = true }) {
   assertOutDir(outDir);
-  const { tmp, files, shas } = await renderToTemp({ vfRoot, manifest, fetch });
+  const siteRoot = siteRootFor(outDir);
+  const { tmp, files, shas, outs } = await renderToTemp({ vfRoot, manifest, fetch });
   try {
     await rm(outDir, { recursive: true, force: true });
     await mkdir(dirname(outDir), { recursive: true });
-    await cp(tmp, outDir, { recursive: true });
+    await cp(join(tmp, 'reference'), outDir, { recursive: true });
+    for (const out of outs) {
+      const target = join(siteRoot, out);
+      await mkdir(dirname(target), { recursive: true });
+      await cp(join(tmp, 'files', out), target);
+    }
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
-  return { files, shas };
+  return { files, shas, dataFiles: outs };
 }
 
 async function listRelative(dir) {
@@ -103,18 +164,24 @@ async function listRelative(dir) {
 /** Render to a temp dir and compare with `outDir`; never writes to outDir. */
 export async function checkSync({ vfRoot, manifest, outDir, fetch = true }) {
   assertOutDir(outDir);
-  const { tmp } = await renderToTemp({ vfRoot, manifest, fetch });
+  const siteRoot = siteRootFor(outDir);
+  const { tmp, outs } = await renderToTemp({ vfRoot, manifest, fetch });
   try {
-    const fresh = await listRelative(tmp);
+    const fresh = await listRelative(join(tmp, 'reference'));
     const current = await listRelative(outDir);
     const freshSet = new Set(fresh);
     const currentSet = new Set(current);
     const diff = [];
     for (const p of fresh) {
       if (!currentSet.has(p)) diff.push(`added: ${p}`);
-      else if (!(await readFile(join(tmp, p))).equals(await readFile(join(outDir, p)))) diff.push(`changed: ${p}`);
+      else if (!(await readFile(join(tmp, 'reference', p))).equals(await readFile(join(outDir, p)))) diff.push(`changed: ${p}`);
     }
     for (const p of current) if (!freshSet.has(p)) diff.push(`removed: ${p}`);
+    for (const out of outs) {
+      const target = join(siteRoot, out);
+      if (!(await exists(target))) diff.push(`added: ${out}`);
+      else if (!(await readFile(join(tmp, 'files', out))).equals(await readFile(target))) diff.push(`changed: ${out}`);
+    }
     return { ok: diff.length === 0, diff };
   } finally {
     await rm(tmp, { recursive: true, force: true });
@@ -142,9 +209,10 @@ async function main(argv) {
     return;
   }
 
-  const { files, shas } = await sync(args);
+  const { files, shas, dataFiles } = await sync(args);
   for (const [repo, sha] of Object.entries(shas)) console.log(`${repo} @ ${sha.slice(0, 7)}`);
   console.log(`${files.length} pages written to ${manifest.outDir}`);
+  console.log(`${dataFiles.length} data files written`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

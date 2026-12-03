@@ -11,5 +11,13 @@
     { "repo": "vulnfeed-sdk",    "dir": "docs/specs",                "match": "\\.md$",        "dest": "sdk/specs" },
     { "repo": "vulnfeed-client", "dir": "docs/superpowers/specs",    "match": "-design\\.md$", "dest": "client" },
     { "repo": "vulnfeed-charts", "dir": "docs/superpowers/specs",    "match": "-design\\.md$", "dest": "charts" }
-  ]
+  ],
+  "data": {
+    "provenance": { "out": "src/data/provenance.json", "repos": ["vulnfeed", "vulnfeed-sdk", "vulnfeed-client", "vulnfeed-charts"] },
+    "copies": [
+      { "repo": "vulnfeed", "path": "api/openapi.yaml",     "out": "public/openapi/openapi.yaml" },
+      { "repo": "vulnfeed", "path": "api/openapi-3.0.yaml", "out": "public/openapi/openapi-3.0.yaml" },
+      { "repo": "vulnfeed", "path": "deploy/config.yaml",   "out": "src/data/config.yaml" }
+    ]
+  }
 }
