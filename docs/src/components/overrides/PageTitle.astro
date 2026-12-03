@@ -3,16 +3,17 @@
 // the accent-blue glow at the top, like project pages and posts on the portfolio. The home page has
 // no title here: its Hero carries the page's one h1 (id `_top`, the skip link's target).
 //
-// Reference pages (synced from the source repos) get a legibility floor for their Mermaid diagrams.
-// Fitting a wide diagram into the 36rem column can shrink its labels to 6px. On those pages only, each
-// rendered diagram keeps a minimum width at which its smallest label is about 10px, and the dark well
-// scrolls sideways instead. Home and system diagrams are authored to fit and keep plain fit-to-width.
+// Reference pages (synced from the source repos) and the database pages (server/database, whose
+// ER diagrams come from db.json) get a legibility floor for their Mermaid diagrams. Fitting a wide
+// diagram into the 36rem column can shrink its labels to 6px. On those pages only, each rendered
+// diagram keeps a minimum width at which its smallest label is about 10px, and the dark well scrolls
+// sideways instead. Home and system diagrams are authored to fit and keep plain fit-to-width.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 
 const { id } = Astro.locals.starlightRoute;
 const isHome = id === '';
 const glow = id.startsWith('system/');
-const reference = id.startsWith('reference/');
+const reference = id.startsWith('reference/') || id.startsWith('server/database');
 ---
 
 {
