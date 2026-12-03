@@ -13,7 +13,7 @@ const operations = operationsFor(tag);
 ---
 
 <table>
-	<caption class="ob-sr">Routes tagged {tag}</caption>
+	<caption class="ob-sr">{tag === 'meta' ? 'Meta' : tag.toUpperCase()} routes</caption>
 	<thead>
 		<tr>
 			<th scope="col">Method</th>

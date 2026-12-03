@@ -3,6 +3,7 @@
 // Put it under a `## <operationId>` heading. `link` adds a pointer to the same operation's other page.
 import Badge from '../obsidian/Badge.astro';
 import TypeRef from './TypeRef.astro';
+import { siteHref } from '../../../scripts/lib/routes.mjs';
 import { operation, routeHref, sdkHref } from '../../lib/api.mjs';
 
 interface Props {
@@ -13,6 +14,21 @@ interface Props {
 const { id, link } = Astro.props;
 const op = operation(id);
 const base = import.meta.env.BASE_URL;
+
+// Responses that share a type collapse into one row, in the order of their first status, so seven
+// problem+json errors read as one line. The shared rules for those errors are on the CPE routes page.
+const errorsHref = siteHref(base, 'server/routes/cpe', '#shared-conventions');
+const groups: { statuses: string[]; type?: string; ref?: string; problem: boolean; descriptions: string[] }[] = [];
+for (const r of op.responses) {
+	const problem = r.contentType === 'application/problem+json';
+	const found = groups.find((g) => g.type === r.type && g.ref === r.ref && g.problem === problem);
+	if (found) {
+		found.statuses.push(r.status);
+		found.descriptions.push(r.description);
+	} else {
+		groups.push({ statuses: [r.status], type: r.type, ref: r.ref, problem, descriptions: [r.description] });
+	}
+}
 ---
 
 <div class="vf-op">
@@ -29,9 +45,9 @@ const base = import.meta.env.BASE_URL;
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
-						<th scope="col">In</th>
+						<th scope="col" class="vf-short">In</th>
 						<th scope="col">Type</th>
-						<th scope="col">Required</th>
+						<th scope="col" class="vf-short">Required</th>
 						<th scope="col">Description</th>
 					</tr>
 				</thead>
@@ -41,11 +57,11 @@ const base = import.meta.env.BASE_URL;
 							<th scope="row">
 								<code>{p.name}</code>
 							</th>
-							<td>{p.in}</td>
+							<td class="vf-short">{p.in}</td>
 							<td>
 								<TypeRef type={p.type} ref={p.ref} />
 							</td>
-							<td>{p.required ? 'yes' : 'no'}</td>
+							<td class="vf-short">{p.required ? 'yes' : 'no'}</td>
 							<td>{p.description}</td>
 						</tr>
 					))}
@@ -67,21 +83,32 @@ const base = import.meta.env.BASE_URL;
 		<thead>
 			<tr>
 				<th scope="col">Status</th>
-				<th scope="col">Content type</th>
 				<th scope="col">Type</th>
 				<th scope="col">Description</th>
 			</tr>
 		</thead>
 		<tbody>
 			{
-				op.responses.map((r) => (
+				groups.map((g) => (
 					<tr>
 						<th scope="row">
-							<code>{r.status}</code>
+							{g.statuses.map((status, i) => (
+								<>
+									{i > 0 && ', '}
+									<code>{status}</code>
+								</>
+							))}
 						</th>
-						<td>{r.contentType && <code>{r.contentType}</code>}</td>
-						<td>{r.type && <TypeRef type={r.type} ref={r.ref} />}</td>
-						<td>{r.description}</td>
+						<td>{g.type && <TypeRef type={g.type} ref={g.ref} />}</td>
+						<td>
+							{g.problem ? (
+								<>
+									Problem details, <a href={errorsHref}>see errors</a>
+								</>
+							) : (
+								g.descriptions.join(', ')
+							)}
+						</td>
 					</tr>
 				))
 			}
@@ -105,6 +132,16 @@ const base = import.meta.env.BASE_URL;
 </div>
 
 <style>
+	/* Long values (paths, type names, descriptions) wrap instead of scrolling. The short columns do not,
+	   or "query" and "Required" would split mid-word. */
+	.vf-op td,
+	.vf-op th {
+		overflow-wrap: anywhere;
+	}
+	.vf-op .vf-short {
+		white-space: nowrap;
+		overflow-wrap: normal;
+	}
 	.vf-op-line {
 		display: flex;
 		flex-wrap: wrap;

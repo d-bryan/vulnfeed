@@ -1,14 +1,15 @@
 // Literal token values read from the vendored design system's tokens.css.
 // Expressive Code and Mermaid need literal colours (they compute contrast and derive shades at build
 // time), so they read them here instead of copying hex values that could drift from the design system.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// Next to this file's source tree. The <Code> component re-imports ec.config.mjs inside the SSR bundle,
-// where import.meta.url points into dist/, so fall back to the project root (the build's working directory).
-const FROM_SOURCE = fileURLToPath(new URL('../../obsidian-portfolio-design-system/tokens.css', import.meta.url));
-const TOKENS_CSS = existsSync(FROM_SOURCE) ? FROM_SOURCE : join(process.cwd(), 'obsidian-portfolio-design-system', 'tokens.css');
+// astro.config.mjs sets VF_TOKENS_CSS from its own location. The <Code> component re-imports
+// ec.config.mjs inside the SSR bundle, where import.meta.url points into dist/ and this file's own
+// relative path no longer exists, so the env var (inherited by that same process) comes first.
+const tokensCss = () =>
+  process.env.VF_TOKENS_CSS ||
+  fileURLToPath(new URL('../../obsidian-portfolio-design-system/tokens.css', import.meta.url));
 
 /** Selector of each theme's colour block in tokens.css. */
 const THEME_SELECTORS = {
@@ -42,7 +43,8 @@ function blocks(css) {
 export function readTokens(theme) {
   const selector = THEME_SELECTORS[theme];
   if (!selector) throw new Error(`readTokens: unknown theme "${theme}" (expected dark or light)`);
-  const all = blocks(readFileSync(TOKENS_CSS, 'utf8'));
-  if (!(selector in all)) throw new Error(`readTokens: no "${selector}" block in ${TOKENS_CSS}`);
+  const file = tokensCss();
+  const all = blocks(readFileSync(file, 'utf8'));
+  if (!(selector in all)) throw new Error(`readTokens: no "${selector}" block in ${file}`);
   return { ...declarations(all[':root'] ?? ''), ...declarations(all[selector]) };
 }

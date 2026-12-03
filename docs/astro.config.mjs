@@ -3,7 +3,11 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import mermaid from 'astro-mermaid';
+import { fileURLToPath } from 'node:url';
 import { readTokens } from './src/lib/tokens.mjs';
+
+// Tell tokens.mjs where the design system is, for the copy of ec.config.mjs bundled into the SSR build.
+process.env.VF_TOKENS_CSS ??= fileURLToPath(new URL('./obsidian-portfolio-design-system/tokens.css', import.meta.url));
 
 // Mermaid diagrams are code wells: one fixed dark theme from the dark token values, in both modes.
 const dark = readTokens('dark');
