@@ -17,9 +17,11 @@ Run through mise (`mise exec -- make <target>`) if the tools are not on your PAT
 - `make preview`: serve the built site.
 - `make sync`: refresh `src/content/docs/reference/` from each sibling repo's `origin/master`.
 - `make sync-check`: fail if the committed reference pages are stale.
-- `make test`: sync script tests.
+- `make test`: unit tests (sync, copy rules, tokens, provenance pins). The copy rules gate the authored pages, and after `make sync` the provenance-pins test flags authored pages that still link an old SHA.
 - `make test-site`: tests on the built site; run `make build` first.
 - `make lint`: actionlint on the workflow.
+
+Before upgrading `@astrojs/starlight`, read README § Upgrading Starlight: the skin depends on Starlight selectors, its `starlight-theme` localStorage key and four component overrides.
 
 The site base is `/vulnfeed-docs`, set in `astro.config.mjs` and mirrored in `scripts/sync-manifest.json`; change both together.
 
