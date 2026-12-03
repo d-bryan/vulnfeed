@@ -17,6 +17,9 @@ export function typeOf(schema) {
     const name = refName(schema.$ref);
     return { type: name, ref: name, nullable: false };
   }
+  for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
+    if (schema[keyword]) throw new Error(`unsupported schema keyword ${keyword}`);
+  }
   const kinds = [].concat(schema.type ?? []);
   const nullable = kinds.includes('null');
   const kind = kinds.find((k) => k !== 'null');
@@ -30,7 +33,8 @@ export function typeOf(schema) {
     const value = typeOf(extra);
     return { type: `map<string, ${value.type}>`, ref: value.ref, nullable };
   }
-  const base = kind ?? 'object';
+  // No `type` means any value, unless the schema describes an object's members.
+  const base = kind ?? (schema.properties || extra ? 'object' : 'any');
   return { type: schema.format ? `${base}<${schema.format}>` : base, ref: null, nullable };
 }
 
@@ -82,11 +86,13 @@ function propertyOf(name, schema, required) {
   return { name, required: required.includes(name), description: schema.description ?? '', ...typeOf(schema) };
 }
 
-/** Every operation in `doc`, as `[path, method, operation]`. */
+/** Every operation in `doc`, as `[path, method, operation]`. Each must carry an operationId. */
 function* operationsIn(doc) {
   for (const [path, item] of Object.entries(doc.paths ?? {})) {
     for (const method of METHODS) {
-      if (item[method]) yield [path, method, item[method]];
+      if (!item[method]) continue;
+      if (!item[method].operationId) throw new Error(`operation ${method.toUpperCase()} ${path} has no operationId`);
+      yield [path, method, item[method]];
     }
   }
 }

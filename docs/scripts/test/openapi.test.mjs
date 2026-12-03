@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildApi, compareOperations, typeOf } from '../lib/openapi.mjs';
 
 const fixture = await readFile(fileURLToPath(new URL('./fixtures/openapi-mini.yaml', import.meta.url)), 'utf8');
+const fixtureNoList = await readFile(fileURLToPath(new URL('./fixtures/openapi-mini-no-list.yaml', import.meta.url)), 'utf8');
 const api = buildApi(fixture);
 
 test('groups operations by tag, sorted', () => {
@@ -67,9 +68,26 @@ test('typeOf handles refs, nullable types, arrays, formats and maps', () => {
   assert.deepEqual(typeOf({ type: 'object', additionalProperties: true, properties: { a: { type: 'string' } } }), { type: 'object', ref: null, nullable: false });
 });
 
+test('typeOf calls an untyped schema any and refuses composition keywords', () => {
+  assert.deepEqual(typeOf({ description: 'x' }), { type: 'any', ref: null, nullable: false });
+  assert.deepEqual(typeOf({ properties: { a: { type: 'string' } } }), { type: 'object', ref: null, nullable: false });
+  assert.deepEqual(typeOf({ additionalProperties: true }), { type: 'object', ref: null, nullable: false });
+  for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
+    assert.throws(() => typeOf({ [keyword]: [{ type: 'string' }] }), new RegExp(`unsupported schema keyword ${keyword}`));
+  }
+});
+
+test('an operation without an operationId is refused', () => {
+  const missing = fixture.replace('      operationId: listThings\n', '');
+  assert.notEqual(missing, fixture);
+  const expected = /operation GET \/v1\/things has no operationId/;
+  assert.throws(() => buildApi(missing), expected);
+  assert.throws(() => compareOperations(missing, fixture), expected);
+  assert.throws(() => compareOperations(fixture, missing), expected);
+});
+
 test('compareOperations names both sides', () => {
-  const without = fixture.replace(/ {2}\/v1\/things:\n {4}get:[\s\S]*? {4}post:/, '  /v1/things:\n    post:');
-  assert.notEqual(without, fixture);
+  const without = fixtureNoList;
   assert.deepEqual(compareOperations(fixture, without), { serverOnly: ['listThings'], sdkOnly: [] });
   assert.deepEqual(compareOperations(without, fixture), { serverOnly: [], sdkOnly: ['listThings'] });
   assert.deepEqual(compareOperations(fixture, fixture), { serverOnly: [], sdkOnly: [] });
@@ -87,4 +105,5 @@ test('api.json from the real spec has 16 operations in 5 tags', async () => {
     oval: ['listOvalAdvisories', 'listOvalByCve', 'listOvalByPackage'],
   });
   assert.equal(Object.keys(real.schemas).length, 65);
+  assert.equal(real.schemas.ErrorDetail.properties.find((p) => p.name === 'value').type, 'any');
 });

@@ -2008,7 +2008,7 @@
           "name": "value",
           "required": false,
           "description": "The value at the given location",
-          "type": "object",
+          "type": "any",
           "ref": null,
           "nullable": false
         }

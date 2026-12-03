@@ -36,7 +36,7 @@ const dataManifest = {
 const APP_YAML = 'name: app\nlevel: debug\n';
 
 const MINI_SPEC = await readFile(fileURLToPath(new URL('./fixtures/openapi-mini.yaml', import.meta.url)), 'utf8');
-const MINI_SPEC_NO_LIST = MINI_SPEC.replace(/ {2}\/v1\/things:\n {4}get:[\s\S]*? {4}post:/, '  /v1/things:\n    post:');
+const MINI_SPEC_NO_LIST = await readFile(fileURLToPath(new URL('./fixtures/openapi-mini-no-list.yaml', import.meta.url)), 'utf8');
 const apiConfig = (sdkRepo) => ({ repo: 'alpha', spec: 'api/openapi.yaml', sdkRepo, sdkSpec: 'spec/openapi-3.0.yaml', out: 'src/data/api.json' });
 
 async function setup() {
