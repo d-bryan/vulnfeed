@@ -5,7 +5,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DIST = join(ROOT, 'dist');
 
 async function walk(dir) {
   const out = [];
@@ -95,5 +96,17 @@ test('the Obsidian theme switch replaces Starlight’s select on every page', ()
       label.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
     );
     assert.deepEqual(labels, ['System', 'Light', 'Dark'], `${path} radio labels`);
+  }
+});
+
+test('vulnfeed components use tokens only', async () => {
+  const dir = join(ROOT, 'src', 'components', 'vulnfeed');
+  const names = (await readdir(dir)).filter((f) => f.endsWith('.astro'));
+  assert.ok(names.length >= 3, `only ${names.length} vulnfeed components`);
+  for (const name of names) {
+    const source = await readFile(join(dir, name), 'utf8');
+    for (const [, style] of source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)) {
+      assert.doesNotMatch(style, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/, `${name} has a colour literal in <style>`);
+    }
   }
 });

@@ -1,0 +1,118 @@
+---
+// One operation from api.json: method and path, description, parameters, request body and responses.
+// Put it under a `## <operationId>` heading. `link` adds a pointer to the same operation's other page.
+import Badge from '../obsidian/Badge.astro';
+import TypeRef from './TypeRef.astro';
+import { operation, routeHref, sdkHref } from '../../lib/api.mjs';
+
+interface Props {
+	id: string;
+	link?: 'sdk' | 'route';
+}
+
+const { id, link } = Astro.props;
+const op = operation(id);
+const base = import.meta.env.BASE_URL;
+---
+
+<div class="vf-op">
+	<p class="vf-op-line">
+		<Badge>{op.method}</Badge>
+		<code>{op.path}</code>
+	</p>
+	{op.description && <p>{op.description}</p>}
+
+	{
+		op.parameters.length > 0 && (
+			<table>
+				<caption class="ob-sr">Parameters</caption>
+				<thead>
+					<tr>
+						<th scope="col">Name</th>
+						<th scope="col">In</th>
+						<th scope="col">Type</th>
+						<th scope="col">Required</th>
+						<th scope="col">Description</th>
+					</tr>
+				</thead>
+				<tbody>
+					{op.parameters.map((p) => (
+						<tr>
+							<th scope="row">
+								<code>{p.name}</code>
+							</th>
+							<td>{p.in}</td>
+							<td>
+								<TypeRef type={p.type} ref={p.ref} />
+							</td>
+							<td>{p.required ? 'yes' : 'no'}</td>
+							<td>{p.description}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		)
+	}
+
+	{
+		op.requestBody && (
+			<p>
+				Request body: <TypeRef type={op.requestBody.type} ref={op.requestBody.ref} />
+				{op.requestBody.required ? ', required.' : ', optional.'}
+			</p>
+		)
+	}
+
+	<table>
+		<caption class="ob-sr">Responses</caption>
+		<thead>
+			<tr>
+				<th scope="col">Status</th>
+				<th scope="col">Content type</th>
+				<th scope="col">Type</th>
+				<th scope="col">Description</th>
+			</tr>
+		</thead>
+		<tbody>
+			{
+				op.responses.map((r) => (
+					<tr>
+						<th scope="row">
+							<code>{r.status}</code>
+						</th>
+						<td>{r.contentType && <code>{r.contentType}</code>}</td>
+						<td>{r.type && <TypeRef type={r.type} ref={r.ref} />}</td>
+						<td>{r.description}</td>
+					</tr>
+				))
+			}
+		</tbody>
+	</table>
+
+	{
+		link === 'sdk' && (
+			<p>
+				<a href={sdkHref(base, id)}>Call it from an SDK</a>
+			</p>
+		)
+	}
+	{
+		link === 'route' && (
+			<p>
+				<a href={routeHref(base, id)}>HTTP reference</a>
+			</p>
+		)
+	}
+</div>
+
+<style>
+	.vf-op-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+	}
+	.vf-op-line :global(code) {
+		overflow-wrap: anywhere;
+	}
+</style>

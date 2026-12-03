@@ -359,6 +359,11 @@ button.sl-menu-button:hover {
 	border-bottom-color: var(--hairline-strong);
 }
 
+/* A row header is a label in the body, not the column header: it keeps the soft row divider. */
+.sl-markdown-content tbody th[scope='row']:not(:where(.not-content *)) {
+	border-bottom-color: var(--divider-soft);
+}
+
 /* ---------- Asides: level 2, the accent on the icon and title only ---------- */
 
 .starlight-aside {

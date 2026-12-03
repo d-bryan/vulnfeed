@@ -1,0 +1,19 @@
+---
+// A type as the API data spells it (`CveDetail[]`, `string<date-time>`). The schema it names, if any,
+// becomes a link to the schemas page; the rest stays plain code.
+import { schemaHref } from '../../lib/api.mjs';
+
+interface Props {
+	type: string;
+	ref?: string | null;
+}
+
+const { type, ref = null } = Astro.props;
+const at = ref ? type.indexOf(ref) : -1;
+const before = at === -1 ? type : type.slice(0, at);
+const after = at === -1 ? '' : type.slice(at + (ref as string).length);
+---
+
+<code
+	>{before}{at !== -1 && <a href={schemaHref(import.meta.env.BASE_URL, ref as string)}>{ref}</a>}{after}</code
+>

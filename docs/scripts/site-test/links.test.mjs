@@ -68,3 +68,28 @@ test('every internal href and src resolves to a built file', async () => {
   }
   assert.deepEqual(broken, [], `broken internal links:\n${broken.join('\n')}`);
 });
+
+test('every internal fragment lands on an id', async () => {
+  const ids = new Map(); // built file → ids on it
+  async function idsOf(file) {
+    if (!ids.has(file)) {
+      const html = await readFile(file, 'utf8');
+      const found = [...html.matchAll(/\sid=(?:"([^"]*)"|([^\s"'=<>`]+))/g)].map((m) => m[1] ?? m[2]);
+      ids.set(file, new Set(found));
+    }
+    return ids.get(file);
+  }
+  const broken = [];
+  let checked = 0;
+  for (const [from, url] of refs) {
+    const hash = url.indexOf('#');
+    if (hash === -1 || hash === url.length - 1) continue;
+    if (!url.startsWith('#') && !url.startsWith(PREFIX)) continue;
+    checked++;
+    const frag = decodeURIComponent(url.slice(hash + 1));
+    const file = url.startsWith('#') ? join(DIST, from) : target(url);
+    if (!(await isFile(file)) || !(await idsOf(file)).has(frag)) broken.push(`${from} → ${url}`);
+  }
+  assert.ok(checked > 0, 'no internal fragments found');
+  assert.deepEqual(broken, [], `fragments without a matching id:\n${broken.join('\n')}`);
+});
