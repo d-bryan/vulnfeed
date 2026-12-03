@@ -36,6 +36,12 @@ export async function listFiles(repoDir, sha, dir) {
     .sort();
 }
 
+/** Sorted repo-relative paths of every blob under `dir` at commit `sha`, at any depth. */
+export async function listTree(repoDir, sha, dir) {
+  const { stdout } = await git(repoDir, 'ls-tree', '-r', '-z', '--name-only', sha, '--', `${dir.replace(/\/+$/, '')}/`);
+  return stdout.split('\0').filter(Boolean).sort();
+}
+
 /** File content at commit `sha`, read from the object database (never the working tree). */
 export async function readFile(repoDir, sha, path) {
   const { stdout } = await git(repoDir, 'show', `${sha}:${path}`);

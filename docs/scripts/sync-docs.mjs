@@ -5,7 +5,8 @@ import { dirname, isAbsolute, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findVfRoot } from './lib/vf-root.mjs';
 import { destPathFor, slugFor } from './lib/routes.mjs';
-import { fetchMaster, resolveCommit, listFiles, readFile as readSource } from './lib/git.mjs';
+import { fetchMaster, resolveCommit, listFiles, listTree, readFile as readSource } from './lib/git.mjs';
+import { buildSdkMeta, JAVA_SRC, SDK_FILES } from './lib/sdk-meta.mjs';
 import { renderPage } from './lib/transform.mjs';
 import { buildApi, compareOperations } from './lib/openapi.mjs';
 
@@ -64,6 +65,13 @@ async function renderApi(ctx, api) {
   return JSON.stringify(buildApi(serverText), null, 2) + '\n';
 }
 
+/** Build `sdk.json` from the SDK packages' own metadata at the synced commit. */
+async function renderSdk(ctx, sdk) {
+  const texts = Object.fromEntries(await Promise.all(SDK_FILES.map(async (path) => [path, await readAt(ctx, sdk.repo, path)])));
+  const javaPaths = await listTree(ctx.repoDirs[sdk.repo], ctx.shas[sdk.repo], JAVA_SRC);
+  return JSON.stringify(buildSdkMeta((path) => texts[path], javaPaths), null, 2) + '\n';
+}
+
 /**
  * Every data output the manifest declares, as `{ out, repos, render }`: the path under the site root,
  * the repos it reads (resolved by the plan) and `render({ repoDirs, shas })` returning its text.
@@ -79,6 +87,9 @@ function dataGenerators(manifest) {
   }
   if (data.api) {
     generators.push({ out: data.api.out, repos: [data.api.repo, data.api.sdkRepo], render: (ctx) => renderApi(ctx, data.api) });
+  }
+  if (data.sdk) {
+    generators.push({ out: data.sdk.out, repos: [data.sdk.repo], render: (ctx) => renderSdk(ctx, data.sdk) });
   }
   const seen = new Set();
   for (const { out } of generators) {

@@ -21,6 +21,7 @@
       "sdkRepo": "vulnfeed-sdk",
       "sdkSpec": "spec/derived/openapi-3.0.yaml",
       "out": "src/data/api.json"
-    }
+    },
+    "sdk": { "repo": "vulnfeed-sdk", "out": "src/data/sdk.json" }
   }
 }
