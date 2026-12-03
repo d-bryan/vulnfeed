@@ -27,7 +27,7 @@
 ## Global Constraints
 
 **Where work happens**
-- The four source repos (`../vulnfeed`, `../vulnfeed-sdk`, `../vulnfeed-client`, `../vulnfeed-charts`) are **read only**. Task 0 is the single exception: ADR status lines in `vulnfeed-sdk`, made through its own flow.
+- The four source repos (`../vulnfeed`, `../vulnfeed-sdk`, `../vulnfeed-client`, `../vulnfeed-charts`) are **read only**. The single exception, Task 0 (ADR status lines in `vulnfeed-sdk`), is done. No task in this plan touches a source repo.
 - `vf/` (the parent dir) gets no files.
 - All work happens in `vulnfeed-docs`. Nothing is pushed, and no GitHub repo is created. Publishing waits until all four source repos are public.
 
@@ -111,24 +111,15 @@ vulnfeed-docs/
 
 ### Task 0: Accept SDK ADR-0014 to 0020 (in `vulnfeed-sdk`, through its own flow)
 
-This task runs in `../vulnfeed-sdk`, not in `vulnfeed-docs`. It is independent of Tasks 1–10, and only Task 11 depends on it.
+**Done (2026-12-03), by the owner, in a `vulnfeed-sdk` session.** The instructions are in `docs/superpowers/handoffs/2026-12-03-task-0-accept-sdk-adrs.md`.
 
-**It needs its own Claude session, started in `vulnfeed-sdk`.** This repo's `.claude/hooks/guard-readonly.sh` denies file edits to the source repos, and `CLAUDE.md` forbids getting around that from Bash. The executor of this plan doesn't do this task; it hands the steps below to the owner, to run in a `vulnfeed-sdk` session.
+Verified from `vulnfeed-docs`:
+- `vulnfeed-sdk` `origin/master` is at **`9a2f9e0`**: PR #1 merged `accept-adrs-0014-0020` into staging (`1e74569`), and PR #2 promoted it.
+- ADR-0014 to 0020 are `Accepted`, with 0018 `Accepted, amended by ADR-0020`.
+- The ADR index has no `Proposed` rows.
+- Only those 8 doc files changed, plus the OpenSpec change folder.
 
-**Files (in `vulnfeed-sdk`):**
-- Modify: `docs/adr/0014-…` through `docs/adr/0020-…`, the `- Status:` line only.
-- Modify: `docs/adr/README.md`, the status column of rows 0014–0020 (lines 20–26).
-
-- [ ] **Step 1:** Follow `vulnfeed-sdk/CLAUDE.md`.
-  - Work in a worktree of `vulnfeed-sdk`, on a branch from `staging`.
-  - Start a small OpenSpec change with `/opsx:propose`, named `accept-adrs-0014-0020`. Its rationale: the code already implements all seven ADRs, so their status moves from Proposed to Accepted.
-- [ ] **Step 2:** Make the edits.
-  - Change `Proposed` to `Accepted` in each of the seven files and the seven README rows.
-  - ADR-0018 becomes `Accepted, amended by ADR-0020`.
-  - Nothing else changes.
-- [ ] **Step 3:** Run `grep -n 'Status:' docs/adr/00{14..20}*.md` and `grep -c Proposed docs/adr/README.md`.
-  Expected: seven `Accepted` lines and a count of `0`.
-- [ ] **Step 4:** Commit, push the branch, and open a PR against `staging`. Stop there: **the owner approves and merges it, then promotes `staging` to `master`** (their checkpoint).
+Nothing in this plan waits on it any more. The first real sync (Task 5) reads the Accepted statuses directly.
 
 ---
 
@@ -359,7 +350,9 @@ Copied from [`<repo>/<repoPath>`](<github blob url>) at commit `<sha 7>`.
 - [ ] **Step 3:** Implement `sync`, `checkSync` and the CLI wrapper. Run the CLI only when the file is executed directly (`import.meta.url` compared with `process.argv[1]`).
 - [ ] **Step 4:** Run `make test`. Expected: all script tests PASS.
 - [ ] **Step 5: Run the first real sync.**
-  - Run `make sync`. Expected: four `<repo> @ <sha7>` lines and roughly 50 pages (11 architecture, 8 server ADRs, 4 diagrams, 21 SDK ADRs, 6 SDK specs, 1 client spec, 1 charts spec).
+  - Run `make sync`. Expected: four `<repo> @ <sha7>` lines, with `vulnfeed-sdk @ 9a2f9e0` or later, and roughly 50 pages (11 architecture, 8 server ADRs, 4 diagrams, 21 SDK ADRs, 6 SDK specs, 1 client spec, 1 charts spec).
+  - Run `grep -rl 'text: Proposed' src/content/docs/reference/`. Expected: no output, since Task 0 accepted every Proposed ADR.
+  - Check `reference/sdk/adr/0001-…md` and `0003-…md`. Each must have a `:::caution[Superseded]` aside linking `../0015-…/` and `../0016-…/` respectively, and both of those pages carry no badge.
   - Run `make build`. Expected: exit 0, with the links validator reporting no errors.
   - If the validator flags links, fix the cause in `links.mjs`, with a test. **Never edit a generated page.**
 - [ ] **Step 6:** Run `make sync-check`. Expected: exit 0.
@@ -570,12 +563,10 @@ Write the copy with `dylan-blog-voice` and the copy rules.
 
 ---
 
-### Task 11: Re-sync after the SDK promotion, then the owner review
+### Task 11: Final checks and owner review
 
-Depends on Task 0 being merged and promoted by the owner.
-
-- [ ] **Step 1:** Run `make sync`. Expected: the `vulnfeed-sdk @ <sha7>` line shows the new master, and `git diff --stat` touches `reference/sdk/adr/0014…0020` and `0001`/`0003` only where status or provenance changed.
-- [ ] **Step 2:** Run `grep -l 'text: Proposed' -r src/content/docs/reference/sdk/adr`. Expected: no output.
+- [ ] **Step 1:** Run `make sync-check`. If it fails because a source repo's `origin/master` moved since Task 5, run `make sync`, review `git diff --stat src/content/docs/reference/`, and commit with the message `docs: re-sync reference`. Expected after that: `make sync-check` exits 0.
+- [ ] **Step 2:** Run `grep -rl 'text: Proposed' src/content/docs/reference/`. Expected: no output.
 - [ ] **Step 3:** Run `make test && make sync-check && make build && make test-site && make lint`. Expected: all exit 0.
 - [ ] **Step 4:** Run `make preview`. With the Playwright MCP, take screenshots in both light and dark of:
   - the home page;
@@ -584,4 +575,4 @@ Depends on Task 0 being merged and promoted by the owner.
   - the home page at 375px wide.
 
   Send them to the owner with the local URL.
-- [ ] **Step 5:** Commit with the message `docs: re-sync after SDK ADR acceptance`. **Phase 1 is done when the owner has reviewed the rendered site.** Publishing (Phase 2) is out of scope for this plan.
+- [ ] **Step 5:** Commit anything outstanding. **Phase 1 is done when the owner has reviewed the rendered site.** Publishing (Phase 2) is out of scope for this plan.

@@ -61,9 +61,10 @@ can read the full documentation and actually build and run the application.
     - **to do:** review the committed `.claude/` and `.agents/` tooling.
 - **Source refs:** `vulnfeed-charts` is checked out on `staging`, while the others are on `master`.
   Server, SDK and charts are tagged `v0.1.0`; the client has no tag.
-- **ADR statuses:** SDK ADR-0014 to 0020 are `Proposed`. That includes 0015 (`SERVER_TAG` pin),
-  0016 (generate from the server's OpenAPI 3.0) and 0019 (staging before master). ADR-0001 and 0003 are
-  "Superseded by" ADRs that are only Proposed. All server ADRs are `Accepted`.
+- **ADR statuses:** all server ADRs are `Accepted`. SDK ADR-0014 to 0020 were `Proposed`, and became
+  `Accepted` on 2026-12-03 (`vulnfeed-sdk` `origin/master` `9a2f9e0`; 0018 is "Accepted, amended by
+  ADR-0020"). No ADR on either `origin/master` is still Proposed. The renderer keeps its Proposed badge for
+  future ADRs.
 - **Deployment:** the site is served by GitHub Pages from a **`gh-pages` branch** (owner's choice).
 - **Pinning:** the existing repos pin everything, so this repo must too:
   - toolchains via `mise.toml`;
@@ -319,8 +320,8 @@ Synced reference copies are exempt, because they're copies of the source.
 
 ## Phases
 
-0. **Prerequisite.** In `vulnfeed-sdk`, mark ADR-0014 to 0020 `Accepted` (status line only), through
-   feature → staging → master, so `origin/master` has them before the first sync.
+0. **Prerequisite, done 2026-12-03.** In `vulnfeed-sdk`, ADR-0014 to 0020 were marked `Accepted`
+   (status line only), through feature → staging → master (PRs #1 and #2, `origin/master` `9a2f9e0`).
 1. **Local site.** Scaffold, sync, Layer 1 and 2 content, getting started.
    - The owner reviews the rendered site with `make dev` or `make preview`.
    - The Pages workflow file can be written and the build checked locally, but no GitHub repo is created and
