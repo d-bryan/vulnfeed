@@ -21,6 +21,9 @@ const (
 	tempSuffix     = ".sqlite.tmp"
 )
 
+// syncDir is a seam so a test can see when Publish syncs the directory.
+var syncDir = durable.SyncDir
+
 // ErrNotPublished is returned when an item has no CURRENT file, so no
 // generation has been published.
 var ErrNotPublished = errors.New("not published")
@@ -30,7 +33,7 @@ var ErrNotPublished = errors.New("not published")
 // discards.
 type Build struct {
 	// DB is the build connection: one connection, journal off, synchronous
-	// off. The file is not durable until Publish.
+	// off, foreign keys enforced. The file is not durable until Publish.
 	DB *sql.DB
 	// Generation is the file name the build takes once published.
 	Generation string
@@ -57,7 +60,7 @@ func NewBuild(ctx context.Context, root, source, item string) (*Build, error) {
 		return nil, err
 	}
 	tmp := filepath.Join(dir, "."+gen+".tmp")
-	db, err := sql.Open(Driver, fileURI(tmp, "_pragma=journal_mode(OFF)&_pragma=synchronous(OFF)"))
+	db, err := sql.Open(Driver, fileURI(tmp, "_pragma=journal_mode(OFF)&_pragma=synchronous(OFF)&_pragma=foreign_keys(1)"))
 	if err != nil {
 		return nil, fmt.Errorf("open build file %s: %w", tmp, err)
 	}
@@ -92,9 +95,9 @@ func (b *Build) Discard() error {
 
 // Publish stores m as the meta row (with Generation set from the build),
 // analyzes and closes the database, makes the file durable, renames it into
-// place and points CURRENT at it. It then removes old generations. When it
-// fails before the rename it removes the temporary file and CURRENT is
-// unchanged.
+// place, syncs the directory and points CURRENT at it. It then removes old
+// generations. When it fails before CURRENT is written it removes the file and
+// CURRENT is unchanged.
 func (b *Build) Publish(ctx context.Context, m Meta) error {
 	m.Generation = b.Generation
 	if err := b.finish(ctx, m); err != nil {
@@ -105,6 +108,14 @@ func (b *Build) Publish(ctx context.Context, m Meta) error {
 	if err := os.Rename(b.tmpPath, final); err != nil {
 		_ = b.Discard()
 		return fmt.Errorf("rename %s to %s: %w", b.tmpPath, final, err)
+	}
+	// Make the rename durable before CURRENT names the file: otherwise a
+	// crash could keep CURRENT and lose the directory entry it points at.
+	if err := syncDir(b.dir); err != nil {
+		if rmErr := os.Remove(final); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			b.warn("remove unpublished generation", "path", final, "error", rmErr)
+		}
+		return fmt.Errorf("sync item directory %s: %w", b.dir, err)
 	}
 	// The generation CURRENT names now becomes the previous one. A CURRENT
 	// that is missing or unreadable means there is none to keep.
@@ -120,7 +131,7 @@ func (b *Build) Publish(ctx context.Context, m Meta) error {
 		}
 		return err
 	}
-	if err := durable.SyncDir(b.dir); err != nil {
+	if err := syncDir(b.dir); err != nil {
 		// CURRENT already names the new generation, so it stays.
 		return err
 	}
@@ -215,15 +226,6 @@ func Readable(ctx context.Context, root, source, item string, schema int) error 
 		return &SchemaError{Item: item, Have: m.SchemaVersion, Want: schema}
 	}
 	return nil
-}
-
-// Published reports whether the item has a CURRENT file.
-func Published(root, source, item string) (bool, error) {
-	_, err := readCurrent(ItemDir(root, source, item))
-	if errors.Is(err, ErrNotPublished) {
-		return false, nil
-	}
-	return err == nil, err
 }
 
 // readCurrent returns the generation file name in dir's CURRENT, or

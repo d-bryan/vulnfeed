@@ -706,7 +706,7 @@ func TestRunDBSourceRecordsInFiles(t *testing.T) {
 	if r := e.records(t)["jvn"]; !strings.Contains(r.LastError, "boom") || strings.Contains(r.LastError, "db.internal") {
 		t.Errorf("record jvn = %+v, want the redacted error", r)
 	}
-	if published, err := store.Published(e.dir, "cve", "nvd"); err != nil || published {
-		t.Errorf("a DBSource item was published to storage.dir: %v, %v", published, err)
+	if _, err := store.Current(context.Background(), e.dir, "cve", "nvd"); !errors.Is(err, store.ErrNotPublished) {
+		t.Errorf("a DBSource item was published to storage.dir: Current error = %v, want ErrNotPublished", err)
 	}
 }

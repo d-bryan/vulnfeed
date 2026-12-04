@@ -69,10 +69,6 @@ func TestPublishNamesGeneration(t *testing.T) {
 	if got := currentLine(t, root); got != b.Generation+"\n" {
 		t.Errorf("CURRENT = %q, want %q", got, b.Generation+"\n")
 	}
-	ok, err := Published(root, "msrc", "msrc")
-	if err != nil || !ok {
-		t.Fatalf("Published = %v, %v", ok, err)
-	}
 	m, err := Current(context.Background(), root, "msrc", "msrc")
 	if err != nil {
 		t.Fatal(err)
@@ -113,10 +109,6 @@ func TestCurrentBeforePublish(t *testing.T) {
 	_, err := Current(context.Background(), root, "msrc", "msrc")
 	if !errors.Is(err, ErrNotPublished) {
 		t.Fatalf("Current err = %v, want ErrNotPublished", err)
-	}
-	ok, err := Published(root, "msrc", "msrc")
-	if err != nil || ok {
-		t.Errorf("Published = %v, %v, want false, nil", ok, err)
 	}
 }
 
@@ -302,9 +294,6 @@ func TestReadCurrentRejectsBadNames(t *testing.T) {
 			if err == nil || errors.Is(err, ErrNotPublished) {
 				t.Errorf("Current err = %v, want an error that is not ErrNotPublished", err)
 			}
-			if ok, err := Published(root, "msrc", "msrc"); ok || err == nil {
-				t.Errorf("Published = %v, %v, want false and an error", ok, err)
-			}
 		})
 	}
 }
@@ -395,5 +384,120 @@ func TestBuildRoot(t *testing.T) {
 	defer func() { _ = b.Discard() }()
 	if b.Root() != root {
 		t.Errorf("Root = %q, want %q", b.Root(), root)
+	}
+}
+
+// swapSyncDir replaces syncDir for the test and returns the directories it
+// was called with.
+func swapSyncDir(t *testing.T, fn func(call int, dir string) error) *[]string {
+	t.Helper()
+	var dirs []string
+	old := syncDir
+	syncDir = func(dir string) error {
+		dirs = append(dirs, dir)
+		return fn(len(dirs), dir)
+	}
+	t.Cleanup(func() { syncDir = old })
+	return &dirs
+}
+
+// The generation's directory entry must be durable before CURRENT names it,
+// or a crash could leave CURRENT pointing at a file the directory lost.
+func TestPublishSyncsDirBeforeCurrent(t *testing.T) {
+	root := t.TempDir()
+	prev := publishOne(t, root).Generation
+	ctx := context.Background()
+	b, err := NewBuild(ctx, root, "msrc", "msrc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := ItemDir(root, "msrc", "msrc")
+	dirs := swapSyncDir(t, func(call int, d string) error {
+		switch call {
+		case 1:
+			if _, err := os.Stat(filepath.Join(d, b.Generation)); err != nil {
+				t.Errorf("at sync 1 the generation file is missing: %v", err)
+			}
+			if got := currentLine(t, root); got != prev+"\n" {
+				t.Errorf("at sync 1 CURRENT = %q, want the previous %q", got, prev+"\n")
+			}
+		case 2:
+			if got := currentLine(t, root); got != b.Generation+"\n" {
+				t.Errorf("at sync 2 CURRENT = %q, want %q", got, b.Generation+"\n")
+			}
+		}
+		return nil
+	})
+	if err := b.Publish(ctx, testMeta()); err != nil {
+		t.Fatal(err)
+	}
+	if len(*dirs) != 2 || (*dirs)[0] != dir || (*dirs)[1] != dir {
+		t.Errorf("syncDir calls = %q, want two of %q", *dirs, dir)
+	}
+}
+
+func TestPublishSyncsDirOnFirstPublish(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	b, err := NewBuild(ctx, root, "msrc", "msrc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := swapSyncDir(t, func(call int, d string) error {
+		if call == 1 {
+			if _, err := os.Stat(filepath.Join(d, "CURRENT")); !os.IsNotExist(err) {
+				t.Errorf("at sync 1 CURRENT exists: %v", err)
+			}
+		}
+		return nil
+	})
+	if err := b.Publish(ctx, testMeta()); err != nil {
+		t.Fatal(err)
+	}
+	if len(*dirs) != 2 {
+		t.Errorf("syncDir calls = %d, want 2", len(*dirs))
+	}
+}
+
+func TestPublishFirstDirSyncFails(t *testing.T) {
+	root := t.TempDir()
+	prev := publishOne(t, root).Generation
+	ctx := context.Background()
+	b, err := NewBuild(ctx, root, "msrc", "msrc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	boom := errors.New("sync boom")
+	dirs := swapSyncDir(t, func(int, string) error { return boom })
+	if err := b.Publish(ctx, testMeta()); !errors.Is(err, boom) {
+		t.Fatalf("Publish error = %v, want %v", err, boom)
+	}
+	if len(*dirs) != 1 {
+		t.Errorf("syncDir calls = %d, want 1: CURRENT must not be written after a failed sync", len(*dirs))
+	}
+	if got := currentLine(t, root); got != prev+"\n" {
+		t.Errorf("CURRENT = %q, want %q", got, prev+"\n")
+	}
+	wantDir(t, root, "CURRENT", prev)
+}
+
+func TestBuildEnforcesForeignKeys(t *testing.T) {
+	ctx := context.Background()
+	b, err := NewBuild(ctx, t.TempDir(), "msrc", "msrc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = b.Discard() })
+	for _, q := range []string{
+		"CREATE TABLE p(k TEXT PRIMARY KEY) STRICT",
+		"CREATE TABLE c(k TEXT REFERENCES p(k)) STRICT",
+	} {
+		if _, err := b.DB.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = b.DB.ExecContext(ctx, "INSERT INTO c VALUES('x')")
+	if err == nil || !strings.Contains(err.Error(), "FOREIGN KEY") {
+		t.Errorf("insert of an orphan row error = %v, want a FOREIGN KEY error", err)
 	}
 }
