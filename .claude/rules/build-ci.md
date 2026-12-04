@@ -25,6 +25,7 @@ Every tool has its own module file and runs as `go tool -modfile=tools/<name>/go
 | oasdiff | v1.41.0 | `tools/oasdiff/` | TEST-006 |
 | go-licenses | v2.0.1 | `tools/go-licenses/` | `make licences` |
 | goreleaser | v2.20.3 | `tools/goreleaser/` | `make release-*`, with `.goreleaser.yml` |
+| sqlc | v1.31.1 | `tools/sqlc/` | `make sqlc`, `make sqlc-check` |
 
 Never put a tool in the main `go.mod`. The tools do not build in one graph: gopls breaks on golangci-lint's `golang.org/x/tools`, and gitleaks on its `charmbracelet` libraries. A tool there would also change the modules compiled into the binary.
 

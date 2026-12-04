@@ -92,13 +92,14 @@ How `docs/architecture/` is kept in step with what was built is to be redesigned
 Spikes S1 to S4 are done; results are in `spikes/s<N>/RESULT.md`. Re-run one only when the owner asks (`/spike <id>`).
 
 ```sh
-make check                              # lint, test, hooks-test, spec, api-breaking, tidy, secret-scan. CI runs only lint, test, spec, breaking-change and secret-scan, so also run test-integration and e2e yourself
+make check                              # lint, test, hooks-test, spec, api-breaking, sqlc-check, tidy, secret-scan. CI runs only lint, test, spec, breaking-change and secret-scan, so also run test-integration and e2e yourself
 make test                               # unit tests (-race)
 make test-integration                   # unit + PostgreSQL tests (testcontainers, finds the Podman socket)
 go test -tags integration -run '^TestName$' ./internal/source/oval/   # one test; in-session, the SessionStart hook has set DOCKER_HOST
 make e2e                                # compose up, TEST-018 checks, down -v (project vulnfeed-e2e)
 make full-ingest                        # full real ingest, cve then cpe (SOURCES=...), down -v (project vulnfeed-test; uses the network)
 make git-hooks                          # once per clone: enable the .githooks pre-commit rules
+make sqlc / sqlc-check                  # sqlc v1.31.1 (tools/sqlc): regenerate internal/source/*/sqlitedb from each sqlc.yaml / fail on a diff; sqlc-check is part of check
 make api-breaking BASE=<ref>            # TEST-006: oasdiff against <ref>'s api/openapi-3.0.yaml (default master)
 make hooks-test                         # table tests for .claude/hooks
 make secret-scan                        # gitleaks over every commit of every ref; a finding fails it (triage rule in .gitleaksignore)

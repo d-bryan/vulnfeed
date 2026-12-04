@@ -1,6 +1,7 @@
 # Local entry points. `make check` is the local gate: lint, unit tests, hook
 # tests, the committed spec (TEST-005), breaking changes against master
-# (TEST-006), go mod tidy -diff, and the secret scan of the whole git history.
+# (TEST-006), the committed sqlc output, go mod tidy -diff, and the secret
+# scan of the whole git history.
 # CI (.github/workflows/ci.yml) runs lint, the unit tests, the spec diff, the
 # breaking-change check and the secret scan, and nothing that needs a
 # database: run `make test-integration` and `make e2e` by hand
@@ -14,6 +15,9 @@ GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 OASDIFF := go tool -modfile=tools/oasdiff/go.mod oasdiff
 GO_LICENSES := go tool -modfile=tools/go-licenses/go.mod go-licenses
 GORELEASER := go tool -modfile=tools/goreleaser/go.mod goreleaser
+# sqlc generates each SQLite module's internal/source/<name>/sqlitedb from its
+# sqlc.yaml (owned-sqlite-storage).
+SQLC := go tool -modfile=tools/sqlc/go.mod sqlc
 # api-breaking compares REVISION with BASE's committed api/openapi-3.0.yaml.
 BASE ?= master
 REVISION ?= api/openapi-3.0.yaml
@@ -30,7 +34,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up sync down clean clean-image
+.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync down clean clean-image
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -61,6 +65,15 @@ spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 secret-scan: ## secret-scan: gitleaks over the whole git history (pinned in tools/gitleaks/go.mod)
 	$(GITLEAKS) git --log-opts=--all --redact --no-banner --verbose \
 		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" .
+
+# One sqlc.yaml per module that owns a SQLite schema. Commit the result.
+sqlc: ## sqlc: regenerate internal/source/*/sqlitedb from each module's sqlc.yaml (pinned in tools/sqlc/go.mod)
+	@for f in internal/source/*/sqlc.yaml; do \
+		$(SQLC) generate -f "$$f" || exit 1; \
+	done
+
+sqlc-check: sqlc ## sqlc-check: fail if the committed sqlitedb code differs from what sqlc generates
+	git diff --exit-code -- 'internal/source/*/sqlitedb'
 
 # TEST-006 (add-staging-branch-flow D3): a breaking change to the 3.0.3
 # contract fails unless info.version got a major increase (oasdiff's
@@ -108,7 +121,7 @@ hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hook
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff
 
-check: lint test hooks-test spec api-breaking tidy secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), tidy, secret scan
+check: lint test hooks-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
 	git diff --exit-code api/
 
 image: clean-image ## image: remove, then build the serve and ingest images the compose file uses
