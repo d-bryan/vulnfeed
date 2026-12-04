@@ -21,7 +21,8 @@ const readConns = 4
 // generation is opened), "stat" (after the file is found, before it is opened)
 // and "joined" (after an open finished, before the caller takes its reference).
 // "open" is also called, once per attempt to open a generation, so a test can
-// count the attempts.
+// count the attempts, and "open-failed", when Acquire is about to record a
+// failed open.
 var testHook func(point string)
 
 func hook(point string) {
@@ -126,7 +127,7 @@ func (r *Reader[Q]) Acquire(ctx context.Context) (*Handle[Q], error) {
 		name, err := readCurrent(r.dir)
 		if err != nil {
 			if errors.Is(err, ErrNotPublished) {
-				r.dropStale()
+				r.dropStale("", nil)
 			}
 			return nil, err
 		}
@@ -144,30 +145,14 @@ func (r *Reader[Q]) Acquire(ctx context.Context) (*Handle[Q], error) {
 			retried = true
 			continue
 		default:
+			hook("open-failed")
 			// A caller that gave up says nothing about the generation.
 			if ctx.Err() == nil {
-				r.dropStale()
-				r.cacheFailure(name, err)
+				r.dropStale(name, err)
 			}
 			return nil, err
 		}
 	}
-}
-
-// cacheFailure remembers err as the failure of opening the generation called
-// name, when a retry would repeat it. A failure that may pass, such as running
-// out of file descriptors, is not kept.
-func (r *Reader[Q]) cacheFailure(name string, err error) {
-	var (
-		se *SchemaError
-		de *deterministicError
-	)
-	if !errors.As(err, &se) && !errors.As(err, &de) && !errors.Is(err, os.ErrNotExist) {
-		return
-	}
-	r.mu.Lock()
-	r.failed.name, r.failed.err = name, err
-	r.mu.Unlock()
 }
 
 // dropStale drops the Reader's own reference to the open generation when
@@ -175,27 +160,43 @@ func (r *Reader[Q]) cacheFailure(name string, err error) {
 // as soon as its last handle is released. CURRENT is read again under r.mu, as
 // openAndInstall does, so a stale read can never drop a newer generation. A
 // missing or unreadable CURRENT counts as naming something else.
-func (r *Reader[Q]) dropStale() {
+//
+// A non-nil err is the failure of opening the generation called name. It is
+// remembered, in the same critical section as the drop, when a retry would
+// repeat it: a failure that may pass, such as running out of file descriptors,
+// is not kept. It is also not kept when name has been installed meanwhile by
+// another caller's open, because the generation is then healthy.
+func (r *Reader[Q]) dropStale(name string, err error) {
 	r.mu.Lock()
 	g := r.open
-	if g == nil {
-		r.mu.Unlock()
-		return
+	var drop bool
+	if g != nil {
+		if cur, curErr := readCurrent(r.dir); curErr != nil || cur != g.name {
+			r.open = nil
+			g.refs--
+			drop = g.refs == 0 && !g.closed
+			if drop {
+				g.closed = true
+			}
+		}
 	}
-	if cur, err := readCurrent(r.dir); err == nil && cur == g.name {
-		r.mu.Unlock()
-		return
-	}
-	r.open = nil
-	g.refs--
-	drop := g.refs == 0 && !g.closed
-	if drop {
-		g.closed = true
+	if err != nil && (r.open == nil || r.open.name != name) && cacheable(err) {
+		r.failed.name, r.failed.err = name, err
 	}
 	r.mu.Unlock()
 	if drop {
 		closeDB(g.db)
 	}
+}
+
+// cacheable reports whether err is a failure that opening the same generation
+// again would repeat.
+func cacheable(err error) bool {
+	var (
+		se *SchemaError
+		de *deterministicError
+	)
+	return errors.As(err, &se) || errors.As(err, &de) || errors.Is(err, os.ErrNotExist)
 }
 
 // acquireNamed returns the generation called name with one more reference

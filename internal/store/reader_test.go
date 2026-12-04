@@ -650,6 +650,70 @@ func TestReaderRetriesAfterCurrentChanges(t *testing.T) {
 	}
 }
 
+func TestReaderCachesFailedPrepare(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	errPrepare := errors.New("prepare broke")
+	r := NewReader(root, "msrc", "msrc", 1, func(context.Context, *sql.DB) (*sql.DB, error) {
+		return nil, errPrepare
+	})
+	t.Cleanup(func() { _ = r.Close() })
+	publishValue(t, root, "a", 1)
+	count := countingHook(t, nil)
+
+	for i := range 2 {
+		if _, err := r.Acquire(ctx); !errors.Is(err, errPrepare) {
+			t.Fatalf("Acquire %d error = %v, want the prepare error", i, err)
+		}
+	}
+	if n := count("open"); n != 1 {
+		t.Errorf("generation opened %d times, want 1", n)
+	}
+}
+
+func TestReaderDoesNotCacheFailureOfInstalledGeneration(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	errPrepare := errors.New("prepare broke")
+	// The first open of the generation fails and the second succeeds, as when
+	// prepare fails on a condition that has passed by the next attempt.
+	var calls atomic.Int32
+	r := NewReader(root, "msrc", "msrc", 1, func(_ context.Context, db *sql.DB) (*sql.DB, error) {
+		if calls.Add(1) == 1 {
+			return nil, errPrepare
+		}
+		return db, nil
+	})
+	t.Cleanup(func() { _ = r.Close() })
+	publishValue(t, root, "a", 1)
+	// Between the failed open and the moment Acquire records it, another
+	// request opens the same generation and installs it.
+	inner := onceAt("open-failed", func() {
+		h, err := r.Acquire(ctx)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		h.Release()
+	})
+	count := countingHook(t, func(p string, _ int) { inner(p) })
+
+	if _, err := r.Acquire(ctx); !errors.Is(err, errPrepare) {
+		t.Fatalf("first Acquire error = %v, want the prepare error", err)
+	}
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire of the installed generation: %v", err)
+	}
+	defer h.Release()
+	if got := readV(t, h); got != "a" {
+		t.Errorf("reads %q, want a", got)
+	}
+	if n := count("open"); n != 2 {
+		t.Errorf("generation opened %d times, want 2", n)
+	}
+}
+
 func TestReaderDoesNotCacheTransientOpen(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a mode 0 file, so the open would not fail")
