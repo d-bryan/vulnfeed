@@ -88,10 +88,19 @@ type `docker compose`.
    them. Each release downloads its vendor's own feed: Oracle's is one file
    of about 288 MB for every release, and SLES 15's peaks near 5 GiB of
    memory while it loads on its own (near 7.7 GiB inside `ingest all`, under
-   `ingest`'s 8 GiB soft limit). A release only `sources.oval` lists is served;
-   any other answers 404, even if its rows remain from an earlier
-   configuration. A configured SLES release such as `15` also serves its
-   service packs (`15.7`). Package lookups and advisory lists come 25 at a
+   `ingest`'s 8 GiB soft limit). Like `msrc`, each release is stored as a
+   SQLite file under `storage.dir` (`oval/<family>-<release>/`), not in
+   PostgreSQL, and every run reloads it. A release is replaced whole: if any
+   part of it fails to load, such as one SLES service pack, the release
+   keeps its whole previous load and shows as `unavailable`. A release only
+   `sources.oval` lists is served; any other answers 404, even if its file
+   remains from an earlier configuration. A configured SLES release such as
+   `15` also serves its service packs (`15.7`); a service pack you also list
+   on its own (`15.3`) answers from its own file. After upgrading from a
+   version that kept OVAL in PostgreSQL, every OVAL lookup answers empty
+   until `ingest oval` runs, and `GET /v1/sources` shows each release loaded
+   before as `unavailable`, asking for that run; the old `oval` schema is
+   left in place, unread. Package lookups and advisory lists come 25 at a
    time; follow `nextCursor` for the rest. Then:
 
    ```sh
