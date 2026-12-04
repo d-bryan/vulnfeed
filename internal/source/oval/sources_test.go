@@ -134,8 +134,8 @@ func TestScanDefinitionsIgnoresNested(t *testing.T) {
 
 func TestScanDefinitionsMissingID(t *testing.T) {
 	err := scanDefinitions([]byte(`<r><definitions><definition class="x"/></definitions></r>`), func(string, []byte) error { return nil })
-	if err == nil || !strings.Contains(err.Error(), "id") {
-		t.Errorf("err = %v, want a missing-id error", err)
+	if !errors.Is(err, errNoSource) {
+		t.Errorf("err = %v, want errNoSource", err)
 	}
 }
 
@@ -359,5 +359,89 @@ func TestCaptureSourcesFirstIDWins(t *testing.T) {
 	}
 	if string(raw) != `<definition id="x"><a/></definition>` || len(recs) != 2 {
 		t.Errorf("x = %q, %d records", raw, len(recs))
+	}
+}
+
+// Upstream's Red Hat converter drops a "** REJECT **" copy before its
+// first-wins check, so a REJECT copy seen first must not shadow a valid one
+// in a later file.
+func TestCaptureSourcesRedHatRejectDoesNotShadow(t *testing.T) {
+	const valid = `<definition id="x"><metadata><description>fine</description></metadata><criteria/></definition>`
+	const rejected = `<definition id="x"><metadata><description>** REJECT ** do not use</description></metadata></definition>`
+	const onlyRejected = `<definition id="y"><metadata><title>t</title><description>** REJECT **</description></metadata></definition>`
+	wrap := func(defs string) []byte {
+		return []byte(`<oval_definitions><definitions>` + defs + `</definitions></oval_definitions>`)
+	}
+	fetched := Fetched{Files: []fetchFile{
+		// The fetcher's order (v1 first) differs from redhatFiles order, so the
+		// REJECT copy in the v2 file is read first.
+		{URL: "https://example.invalid/com.redhat.rhsa-RHEL9.xml", Body: wrap(valid)},
+		{URL: "https://example.invalid/rhel-9-including-unpatched.oval.xml.bz2", Body: wrap(rejected + onlyRejected)},
+	}}
+	recs, err := captureSources(familyByName("redhat"), "9", fetched)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := store.Decompress(recs["x"].zstd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != valid {
+		t.Errorf("x = %q, want the second copy %q", raw, valid)
+	}
+	if _, ok := recs["y"]; ok {
+		t.Error("a definition whose only copy is REJECT has a record")
+	}
+}
+
+// The REJECT rule is Red Hat's; another family keeps the text as it is.
+func TestCaptureSourcesRejectOnlyForRedHat(t *testing.T) {
+	body := []byte(`<r><definitions><definition id="x"><metadata><description>** REJECT **</description></metadata></definition></definitions></r>`)
+	recs, err := captureSources(familyByName("debian"), "12", Fetched{Files: []fetchFile{{URL: "https://example.invalid/d.xml", Body: body}}})
+	if err != nil || recs["x"].zstd == nil {
+		t.Errorf("recs = %v, err = %v, want a record for x", recs, err)
+	}
+}
+
+// What cannot be captured as published is errNoSource, which the caller turns
+// into a NULL source; malformed XML and an empty body stay errors.
+func TestCaptureSourcesErrorKinds(t *testing.T) {
+	const url = "https://example.invalid/d.xml"
+	tests := []struct {
+		name      string
+		family    string
+		body      string
+		wantNoSrc bool // the error satisfies errors.Is(err, errNoSource)
+		wantErr   bool
+	}{
+		{"declared ISO-8859-1", "debian", `<?xml version="1.0" encoding="ISO-8859-1"?><r><definitions><definition id="x"/></definitions></r>`, true, true},
+		{"declared UTF-8 in lower case", "debian", `<?xml version="1.0" encoding="utf-8"?><r><definitions><definition id="x"/></definitions></r>`, false, false},
+		{"definition without id", "ubuntu", `<r><definitions><definition id="a"/><definition class="c"/></definitions></r>`, true, true},
+		{"empty id", "oracle", `<r><definitions><definition id=""/></definitions></r>`, true, true},
+		{"malformed", "debian", `<r><definitions><definition id="a"></definitions></r>`, false, true},
+		{"empty body", "debian", ``, false, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			recs, err := captureSources(familyByName(tt.family), "1", Fetched{Files: []fetchFile{{URL: url, Body: []byte(tt.body)}}})
+			if got := errors.Is(err, errNoSource); got != tt.wantNoSrc {
+				t.Errorf("errors.Is(%v, errNoSource) = %v, want %v", err, got, tt.wantNoSrc)
+			}
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, want error: %v", err, tt.wantErr)
+			}
+			if !tt.wantErr {
+				if recs["x"].zstd == nil {
+					t.Errorf("recs = %v, want a record for x", recs)
+				}
+				return
+			}
+			if recs != nil {
+				t.Errorf("recs = %v, want nil on error", recs)
+			}
+			if tt.wantNoSrc && !strings.Contains(err.Error(), url) {
+				t.Errorf("err = %v, want one naming %s", err, url)
+			}
+		})
 	}
 }
