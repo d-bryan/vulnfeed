@@ -22,8 +22,9 @@ const storeItem = Name
 
 // insertBatch bounds the rows of one build transaction. One transaction per
 // row is slow even with the journal off; one for the whole file would hold
-// every page of a 244 MB feed dirty at once.
-const insertBatch = 5000
+// every page of a 244 MB feed dirty at once. It is a variable so a test can
+// cross a batch boundary with a small fixture.
+var insertBatch = 5000
 
 // loadSummaryMsg is the message of the line each load logs with its counts.
 const loadSummaryMsg = "msrc records stored"
@@ -133,14 +134,6 @@ func (s *Source) write(ctx context.Context, db *sql.DB, vulnPath, supPath string
 		return 0, err
 	}
 
-	level := slog.LevelInfo
-	if sv+ss > 0 {
-		level = slog.LevelWarn
-	}
-	s.logger().Log(ctx, level, loadSummaryMsg,
-		"vulnerabilities", nv, "supersedences", ns,
-		"skipped_vulnerabilities", sv, "skipped_supersedences", ss)
-
 	// An empty table would publish the source as holding nothing (design
 	// D10); a file whose every record was skipped counts as empty.
 	if nv == 0 {
@@ -149,6 +142,16 @@ func (s *Source) write(ctx context.Context, db *sql.DB, vulnPath, supPath string
 	if ns == 0 {
 		return 0, fmt.Errorf("%s: %w", supersedenceFile, errNoRecords)
 	}
+
+	// Logged only once the load can succeed, so a failed one never shows a
+	// line that reads as stored records.
+	level := slog.LevelInfo
+	if sv+ss > 0 {
+		level = slog.LevelWarn
+	}
+	s.logger().Log(ctx, level, loadSummaryMsg,
+		"vulnerabilities", nv, "supersedences", ns,
+		"skipped_vulnerabilities", sv, "skipped_supersedences", ss)
 	return nv, nil
 }
 

@@ -8,11 +8,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // fakeReader answers from its maps, or fails with err, and counts reads.
@@ -176,36 +179,22 @@ func TestMsrcErrors(t *testing.T) {
 // sources.msrc.enabled false the store answers not found without reading,
 // so the operations answer 404 (design D8).
 func TestMsrcDisabled(t *testing.T) {
-	// Port 1 refuses connections: any read would fail, not answer 404.
-	s, err := NewStore("postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed?connect_timeout=1", config.MSRCSource{Enabled: false}, slog.New(slog.DiscardHandler))
-	if err != nil {
+	// CURRENT names a generation that does not exist: any read would answer
+	// 503, not 404.
+	root := t.TempDir()
+	dir := store.ItemDir(root, Name, Name)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "CURRENT"), []byte("20991231T000000Z-deadbeef.sqlite\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(root, config.MSRCSource{Enabled: false}, slog.New(slog.DiscardHandler))
 	defer s.Close()
 	a := msrcAPI(t, s)
 	for _, path := range []string{"/v1/msrc/vulnerabilities/CVE-2024-38063", "/v1/msrc/kbs/4503327/supersedence"} {
 		if rec := get(t, a, path); rec.Code != http.StatusNotFound || !isProblem(rec) {
 			t.Errorf("%s: status %d, body %s; want 404 problem+json", path, rec.Code, rec.Body)
 		}
-	}
-	if s.pool.Opened() {
-		t.Error("a disabled store opened its pool")
-	}
-}
-
-// Design D8: the store maps an unreachable database to ErrUnavailable, a
-// missing table (never migrated) to not found, and other errors to
-// themselves.
-func TestStoreReadFailure(t *testing.T) {
-	s, err := NewStore("postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed?connect_timeout=1", defaultMSRC, slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	if _, _, err := s.Vulnerability(context.Background(), "CVE-2024-38063"); !errors.Is(err, ErrUnavailable) {
-		t.Errorf("unreachable: err = %v, want ErrUnavailable", err)
-	}
-	if _, _, err := s.Supersedence(context.Background(), "4503327"); !errors.Is(err, ErrUnavailable) {
-		t.Errorf("unreachable: err = %v, want ErrUnavailable", err)
 	}
 }

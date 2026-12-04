@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -628,5 +629,59 @@ func TestFileSourceIdentity(t *testing.T) {
 	it := s.Items()[0]
 	if s.StoreItem(it) != "msrc" || s.SchemaVersion() != storeSchemaVersion {
 		t.Errorf("StoreItem, SchemaVersion = %q, %d; want msrc, %d", s.StoreItem(it), s.SchemaVersion(), storeSchemaVersion)
+	}
+}
+
+// Every row is stored whatever the insert batch size: rows that end a batch,
+// a batch left part full, and an empty last batch after an exact multiple.
+// The parity fixture stores 4 of its 6 vulnerabilities and 6 of its 7
+// supersedences.
+func TestLoadFileAcrossBatches(t *testing.T) {
+	saved := insertBatch
+	t.Cleanup(func() { insertBatch = saved })
+	var want snapshot
+	for _, size := range []int{saved, 1, 2, 3} {
+		t.Run(strconv.Itoa(size), func(t *testing.T) {
+			insertBatch = size
+			e := newFileEnv(t)
+			vulns, sup := parityFixture(t)
+			e.upstream.Publish(t, "main", shaB, vulns, sup)
+			if err := e.run(t, e.source("main"), nil); err != nil {
+				t.Fatal(err)
+			}
+			got := e.snapshot(t)
+			if size == saved {
+				if len(got.Titles) != 4 || len(got.KBs) != 6 {
+					t.Fatalf("batch size %d stored %d vulnerabilities and %d supersedences, want 4 and 6", size, len(got.Titles), len(got.KBs))
+				}
+				want = got
+				return
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("batch size %d stored %+v, want %+v", size, got, want)
+			}
+		})
+	}
+}
+
+// A load that fails because a file stores nothing logs no summary, so no
+// success-looking line comes before the failure.
+func TestLoadFileEmptyLogsNoSummary(t *testing.T) {
+	for name, files := range map[string][2]string{
+		"no vulnerability": {`[{"CVEID":"ADV990001"}]`, supB},
+		"no supersedence":  {vulnsB, `[{"KBID":"123456789","Supersededby":{"KBIDs":["4000003"]}}]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newFileEnv(t)
+			e.upstream.Publish(t, "main", shaB, files[0], files[1])
+			var buf bytes.Buffer
+			err := e.run(t, e.source("main", withLogger(slog.New(slog.NewJSONHandler(&buf, nil)))), nil)
+			if !errors.Is(err, errNoRecords) {
+				t.Fatalf("load = %v, want errNoRecords", err)
+			}
+			if strings.Contains(buf.String(), loadSummaryMsg) {
+				t.Errorf("a load that stored nothing logged its summary:\n%s", buf.String())
+			}
+		})
 	}
 }

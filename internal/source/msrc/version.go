@@ -1,6 +1,6 @@
 // Package msrc is the MSRC source module: it loads windows-vuln-feed's
-// published vulnerability and KB supersedence files into its own tables in
-// the msrc schema, and serves them through getMsrcVulnerability and
+// published vulnerability and KB supersedence files into a SQLite generation
+// under storage.dir, and serves them through getMsrcVulnerability and
 // getKbSupersedence (spec msrc-source; add-msrc-module design D1).
 //
 // Only upstream's two model packages are imported, and their types never

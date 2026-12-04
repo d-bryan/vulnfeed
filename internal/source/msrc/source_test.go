@@ -15,8 +15,8 @@ import (
 // defaultMSRC is sources.msrc with its defaults (design D12).
 var defaultMSRC = config.MSRCSource{Enabled: true, Ref: config.DefaultMSRCRef}
 
-// The source's identity: name msrc, which ingest accepts. Serve still
-// reads the msrc schema, one of db.SourceSchemas, until Task 11.
+// The source's identity: name msrc, which ingest accepts. The old msrc
+// schema stays one of db.SourceSchemas until Task 12.
 func TestName(t *testing.T) {
 	s := NewSource(defaultMSRC, "")
 	if s.Name() != "msrc" {

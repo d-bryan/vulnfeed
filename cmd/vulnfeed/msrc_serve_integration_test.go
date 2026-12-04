@@ -3,16 +3,20 @@
 package main
 
 import (
-	"context"
+	"fmt"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/jackc/pgx/v5"
+	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // msrcPaths calls both MSRC operations for IDs the fixtures hold.
@@ -26,66 +30,34 @@ func serveGet(t *testing.T, h http.Handler, path string) *httptest.ResponseRecor
 	return rec
 }
 
-// msrcState is what serve must never change: the msrc tables and their
-// rows, read as the ingest role.
-func msrcState(t *testing.T) string {
+// storageState lists every entry under storage.dir with its size, mode and
+// modification time: what serve, which only reads, must never change.
+func storageState(t *testing.T) string {
 	t.Helper()
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, cfg.Database.IngestDSN)
+	var b strings.Builder
+	err = filepath.WalkDir(cfg.Storage.Dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(cfg.Storage.Dir, path)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(&b, "%s %d %s %s\n", rel, info.Size(), info.Mode(), info.ModTime().Format(time.RFC3339Nano))
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close(ctx) }()
-	var tables, rows string
-	if err := conn.QueryRow(ctx, `SELECT coalesce(string_agg(table_name, ',' ORDER BY table_name), '')
-		FROM information_schema.tables WHERE table_schema = 'msrc'`).Scan(&tables); err != nil {
-		t.Fatal(err)
-	}
-	if tables == "" {
-		return ""
-	}
-	if err := conn.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM msrc.vulnerabilities)::text || '/' ||
-		(SELECT count(*) FROM msrc.kb_supersedence)::text || '/' ||
-		(SELECT commit_sha || '@' || loaded_at::text FROM msrc.load_meta)`).Scan(&rows); err != nil {
-		t.Fatal(err)
-	}
-	return tables + " " + rows
-}
-
-// seedMsrcPostgres stores msrcVulns and msrcSup in the msrc schema as the
-// PostgreSQL load did, as the ingest role. ingest msrc now publishes to
-// storage.dir while serve still reads PostgreSQL, until owned-sqlite-storage
-// Task 11 moves the reads and replaces this seed with an ingest.
-func seedMsrcPostgres(t *testing.T) {
-	t.Helper()
-	cfg, err := config.Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, cfg.Database.IngestDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(ctx) }()
-	if _, err := conn.Exec(ctx, `
-CREATE TABLE msrc.vulnerabilities (cve_id text PRIMARY KEY, record jsonb NOT NULL);
-CREATE TABLE msrc.kb_supersedence (kb_id text PRIMARY KEY, superseded_by text[] NOT NULL);
-CREATE TABLE msrc.load_meta (
-  singleton bool PRIMARY KEY DEFAULT true CHECK (singleton), commit_sha text NOT NULL,
-  loaded_at timestamptz NOT NULL, code_version text NOT NULL DEFAULT '', schema_version int NOT NULL DEFAULT 0);
-INSERT INTO msrc.vulnerabilities SELECT r->>'CVEID', r FROM jsonb_array_elements('`+msrcVulns+`'::jsonb) r;
-INSERT INTO msrc.kb_supersedence
-  SELECT r->>'KBID', ARRAY(SELECT jsonb_array_elements_text(r->'Supersededby'->'KBIDs'))
-  FROM jsonb_array_elements('`+msrcSup+`'::jsonb) r;
-INSERT INTO msrc.load_meta (commit_sha, loaded_at) VALUES ('`+msrcShaA+`', now());`); err != nil {
-		t.Fatal(err)
-	}
+	return b.String()
 }
 
 // Spec msrc-source, "Serve reads MSRC data without writing": scenario
@@ -94,8 +66,11 @@ INSERT INTO msrc.load_meta (commit_sha, loaded_at) VALUES ('`+msrcShaA+`', now()
 // "Superseded KB".
 func TestServeMsrcReadsReadOnly(t *testing.T) {
 	serveDB(t)
-	seedMsrcPostgres(t)
-	before := msrcState(t)
+	withMsrc(t)
+	if code, _, stderr := runCLI(t, "ingest", "msrc"); code != 0 {
+		t.Fatalf("ingest msrc: exit %d; stderr:\n%s", code, stderr)
+	}
+	before := storageState(t)
 	h := cpeHandler(t) // serve's handler for the environment's configuration
 
 	v := getJSON[msrc.MsrcVulnerability](t, h, msrcPaths[0])
@@ -106,22 +81,23 @@ func TestServeMsrcReadsReadOnly(t *testing.T) {
 	if k.KbID != "4000001" || len(k.SupersededBy.KbIDs) != 1 || k.SupersededBy.KbIDs[0] != "4000002" {
 		t.Errorf("supersedence = %+v, want 4000001 superseded by 4000002", k)
 	}
-	if after := msrcState(t); after != before {
-		t.Errorf("serve changed the msrc schema: %q -> %q", before, after)
-	}
 	for _, path := range []string{"/v1/msrc/vulnerabilities/CVE-2099-9999", "/v1/msrc/kbs/4999999/supersedence"} {
 		if rec := serveGet(t, h, path); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status %d, want 404", path, rec.Code)
 		}
 	}
+	if after := storageState(t); after != before {
+		t.Errorf("serve changed storage.dir:\n%s\n->\n%s", before, after)
+	}
 }
 
 // Spec msrc-source, "MSRC endpoints before the first load": scenario "Never
 // loaded"; and "Serve reads MSRC data without writing": scenario "Empty
-// schema".
+// schema", now an empty storage.dir that serve leaves empty.
 func TestServeMsrcNeverLoaded(t *testing.T) {
 	serveDB(t)
 	withMsrc(t)
+	before := storageState(t)
 	h := cpeHandler(t)
 	for _, path := range msrcPaths {
 		rec := serveGet(t, h, path)
@@ -129,8 +105,8 @@ func TestServeMsrcNeverLoaded(t *testing.T) {
 			t.Errorf("%s: status %d, body %s; want 404 problem+json", path, rec.Code, rec.Body)
 		}
 	}
-	if st := msrcState(t); st != "" {
-		t.Errorf("serve created tables in msrc: %s", st)
+	if after := storageState(t); after != before {
+		t.Errorf("serve changed storage.dir:\n%s\n->\n%s", before, after)
 	}
 	if st := msrcStatus(t); st["status"] != "never-loaded" {
 		t.Errorf("msrc status = %v, want never-loaded", st["status"])
@@ -154,5 +130,45 @@ func TestServeMsrcDisabledWithOldRows(t *testing.T) {
 	}
 	if st := msrcStatus(t); st["status"] != "disabled" {
 		t.Errorf("msrc status = %v, want disabled", st["status"])
+	}
+}
+
+// msrc's Mount.Ready reaches serve's /readyz through newServeHandler: a
+// generation this binary cannot read holds serve back, and an empty
+// storage.dir is ready (review focus 1). The database is up in both cases,
+// so the generation alone decides.
+func TestServeReadyzFollowsMsrcGeneration(t *testing.T) {
+	pg := dbtest.Start(t)
+	for name, tc := range map[string]struct {
+		prepare func(t *testing.T, dir string)
+		want    int
+	}{
+		"empty storage.dir": {func(*testing.T, string) {}, http.StatusOK},
+		"wrong schema version": {func(t *testing.T, dir string) {
+			b, err := store.NewBuild(t.Context(), dir, "msrc", "msrc")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := b.Publish(t.Context(), store.Meta{Module: "msrc", Item: "msrc", SchemaVersion: 999}); err != nil {
+				t.Fatal(err)
+			}
+		}, http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			tc.prepare(t, dir)
+			cfg := config.Config{
+				Database: config.Database{ServeDSN: pg.ServeDSN},
+				Storage:  config.Storage{Dir: dir},
+			}
+			h, closeAll, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer closeAll()
+			if rec := serveGet(t, h, "/readyz"); rec.Code != tc.want {
+				t.Errorf("GET /readyz = %d %s, want %d", rec.Code, rec.Body, tc.want)
+			}
+		})
 	}
 }

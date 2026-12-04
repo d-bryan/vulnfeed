@@ -67,7 +67,7 @@ var sourceModules = []sourceModule{
 	{
 		name: "msrc",
 		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
-			return msrc.Mount(cfg.Database.ServeDSN, cfg.Sources.MSRC, logger)
+			return msrc.Mount(cfg.Storage.Dir, cfg.Sources.MSRC, logger)
 		},
 		spec: func(logger *slog.Logger) api.Module { return msrc.Register(nil, logger) },
 	},

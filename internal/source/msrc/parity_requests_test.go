@@ -50,7 +50,7 @@ var (
 )
 
 // parityRequests is the full list, each request once enabled and once not.
-// Task 11 of owned-sqlite-storage replays it against the SQLite path.
+// TestParity replays it against the published SQLite generation.
 var parityRequests = func() []parityRequest {
 	var out []parityRequest
 	for _, enabled := range []bool{true, false} {
