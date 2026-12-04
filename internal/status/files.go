@@ -8,10 +8,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/d-bryan/vulnfeed/internal/durable"
 )
 
 // Files keeps the status records of sources whose data lives in storage.dir,
@@ -103,7 +104,7 @@ func (f Files) update(k Key, change func(*Record)) error {
 		return fmt.Errorf("record status for %s: %w", k, err)
 	}
 	i := slices.IndexFunc(recs, func(r Record) bool {
-		return r.Feed == k.Feed && r.Release == k.Release
+		return Key{r.Source, r.Feed, r.Release} == k
 	})
 	if i < 0 {
 		recs = append(recs, Record{Source: k.Source, Feed: k.Feed, Release: k.Release})
@@ -212,8 +213,8 @@ func readFile(path string) ([]Record, error) {
 	return recs, nil
 }
 
-// write replaces path with recs through path.tmp: written, synced, renamed,
-// then the directory synced, so a crash leaves the old file or the new one.
+// write replaces path with recs: written through a temporary name, synced,
+// renamed, then the directory synced, so a crash leaves the old file or the new one.
 func (f Files) write(path string, recs []Record) error {
 	raw := make([]fileRecord, len(recs))
 	for i, r := range recs {
@@ -230,47 +231,8 @@ func (f Files) write(path string, recs []Record) error {
 	if err := os.MkdirAll(f.Dir, 0o750); err != nil {
 		return fmt.Errorf("create status directory: %w", err)
 	}
-	tmp := path + ".tmp"
-	if err := writeSynced(tmp, b); err != nil {
+	if err := durable.WriteFile(path, b, 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		return fmt.Errorf("rename %s: %w", tmp, err)
-	}
-	return syncDir(f.Dir)
-}
-
-// writeSynced writes data to path and fsyncs it.
-func writeSynced(path string, data []byte) error {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // G304: a path under the storage status directory
-	if err != nil {
-		return fmt.Errorf("create %s: %w", path, err)
-	}
-	if _, err := file.Write(data); err != nil {
-		_ = file.Close() // The write error is the one to report.
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	if err := file.Sync(); err != nil {
-		_ = file.Close() // The sync error is the one to report.
-		return fmt.Errorf("sync %s: %w", path, err)
-	}
-	if err := file.Close(); err != nil {
-		return fmt.Errorf("close %s: %w", path, err)
-	}
-	return nil
-}
-
-// syncDir fsyncs dir. Windows cannot sync a directory, so a sync error is
-// ignored there. It repeats internal/store's helper because importing the
-// store package for ten lines would tie status to SQLite code.
-func syncDir(dir string) error {
-	d, err := os.Open(dir) //nolint:gosec // G304: the status directory under the storage root
-	if err != nil {
-		return fmt.Errorf("open %s to sync: %w", dir, err)
-	}
-	defer func() { _ = d.Close() }() // read-only: a close error loses nothing
-	if err := d.Sync(); err != nil && runtime.GOOS != "windows" {
-		return fmt.Errorf("sync %s: %w", dir, err)
-	}
-	return nil
+	return durable.SyncDir(f.Dir)
 }

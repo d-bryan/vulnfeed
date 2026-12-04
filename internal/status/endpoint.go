@@ -90,14 +90,18 @@ func Register(e Endpoint) func(huma.API) {
 			if e.Now != nil {
 				now = e.Now()
 			}
-			return &sourceListOutput{Body: SourceList{Items: list(e.Items, recs, e.StaleAfter, now)}}, nil
+			return &sourceListOutput{Body: SourceList{Items: list(ctx, logger, e.Items, recs, e.StaleAfter, now)}}, nil
 		})
 	}
 }
 
+// publishedUnreadable is the lastError of an item whose published data cannot
+// be checked. It is fixed text: the cause is in the serve log.
+const publishedUnreadable = "the published data cannot be read; see the serve log"
+
 // list joins the configured items with their records, in item order.
 // Records of items no longer configured are not reported.
-func list(items []Item, recs []Record, global time.Duration, now time.Time) []SourceStatus {
+func list(ctx context.Context, logger *slog.Logger, items []Item, recs []Record, global time.Duration, now time.Time) []SourceStatus {
 	byKey := make(map[Key]*Record, len(recs))
 	for i := range recs {
 		r := &recs[i]
@@ -113,7 +117,11 @@ func list(items []Item, recs []Record, global time.Duration, now time.Time) []So
 			ok, err := it.Published()
 			switch {
 			case err != nil:
-				movedErr = err.Error()
+				// The error names files under storage.dir, which the body
+				// must not carry; the log does, as for a status read error.
+				logger.ErrorContext(ctx, "checking published data failed",
+					"source", it.Source, "feed", it.Feed, "release", it.Release, "error", err)
+				movedErr = publishedUnreadable
 			case !ok:
 				movedErr = "the data now lives in storage.dir; run vulnfeed ingest " + it.Source
 			}

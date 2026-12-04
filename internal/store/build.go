@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
+
+	"github.com/d-bryan/vulnfeed/internal/durable"
 )
 
 const (
@@ -119,7 +120,7 @@ func (b *Build) Publish(ctx context.Context, m Meta) error {
 		}
 		return err
 	}
-	if err := syncDir(b.dir); err != nil {
+	if err := durable.SyncDir(b.dir); err != nil {
 		// CURRENT already names the new generation, so it stays.
 		return err
 	}
@@ -139,21 +140,14 @@ func (b *Build) finish(ctx context.Context, m Meta) error {
 	if err := b.DB.Close(); err != nil {
 		return fmt.Errorf("close build file %s: %w", b.tmpPath, err)
 	}
-	return syncFile(b.tmpPath)
+	return durable.SyncFile(b.tmpPath)
 }
 
 // point writes CURRENT through CURRENT.tmp: the new generation's name,
 // synced, then renamed over CURRENT.
 func (b *Build) point() error {
-	tmp := filepath.Join(b.dir, currentTmpFile)
-	if err := writeSynced(tmp, []byte(b.Generation+"\n")); err != nil {
-		return err
-	}
-	cur := filepath.Join(b.dir, currentFile)
-	if err := os.Rename(tmp, cur); err != nil {
-		return fmt.Errorf("rename %s to %s: %w", tmp, cur, err)
-	}
-	return nil
+	// durable.WriteFile writes CURRENT+".tmp", which is currentTmpFile.
+	return durable.WriteFile(filepath.Join(b.dir, currentFile), []byte(b.Generation+"\n"), 0o600)
 }
 
 // gc keeps the new generation and previous (which may be empty) and removes
@@ -255,54 +249,4 @@ func removeStaleTemps(dir string) error {
 func fileURI(path, query string) string {
 	esc := strings.NewReplacer("%", "%25", "?", "%3F", "#", "%23").Replace(path)
 	return "file:" + esc + "?" + query
-}
-
-// syncFile fsyncs the file at path.
-func syncFile(path string) error {
-	f, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // G304: a path under the storage root
-	if err != nil {
-		return fmt.Errorf("open %s to sync: %w", path, err)
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close() // The sync error is the one to report.
-		return fmt.Errorf("sync %s: %w", path, err)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("close %s: %w", path, err)
-	}
-	return nil
-}
-
-// writeSynced writes data to path and fsyncs it.
-func writeSynced(path string, data []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // G304: a path under the storage root
-	if err != nil {
-		return fmt.Errorf("create %s: %w", path, err)
-	}
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close() // The write error is the one to report.
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close() // The sync error is the one to report.
-		return fmt.Errorf("sync %s: %w", path, err)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("close %s: %w", path, err)
-	}
-	return nil
-}
-
-// syncDir fsyncs the directory dir. Windows cannot sync a directory, so a
-// sync error is ignored there.
-func syncDir(dir string) error {
-	d, err := os.Open(dir) //nolint:gosec // G304: the item directory under the storage root
-	if err != nil {
-		return fmt.Errorf("open %s to sync: %w", dir, err)
-	}
-	defer func() { _ = d.Close() }() // read-only: a close error loses nothing
-	if err := d.Sync(); err != nil && runtime.GOOS != "windows" {
-		return fmt.Errorf("sync %s: %w", dir, err)
-	}
-	return nil
 }

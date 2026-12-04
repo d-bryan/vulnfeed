@@ -364,9 +364,34 @@ func TestDeriveMovedSourceNoRecord(t *testing.T) {
 }
 
 func TestListPublishedError(t *testing.T) {
+	const cause = "open /var/lib/vulnfeed/msrc/CURRENT: permission denied"
 	rec := &status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now}
-	got := listItem(t, publishedItem("msrc", func() (bool, error) { return true, errors.New("open store: denied") }), rec)
-	if got["status"] != "unavailable" || got["lastError"] != "open store: denied" {
-		t.Errorf("item = %v, want unavailable with the error's text", got)
+	items := []status.Item{publishedItem("msrc", func() (bool, error) { return true, errors.New(cause) })}
+	var logs bytes.Buffer
+	e := endpoint(items, func(context.Context) ([]status.Record, error) { return []status.Record{*rec}, nil })
+	e.Logger = slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	resp := get(t, newAPI(t, e))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", resp.Code, resp.Body)
+	}
+	if strings.Contains(resp.Body.String(), "/var/lib") || strings.Contains(resp.Body.String(), "permission denied") {
+		t.Errorf("body leaks the error: %s", resp.Body)
+	}
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
+		t.Fatalf("body = %s, %v", resp.Body, err)
+	}
+	got := body.Items[0]
+	if got["status"] != "unavailable" || got["lastError"] != "the published data cannot be read; see the serve log" {
+		t.Errorf("item = %v, want unavailable with the fixed text", got)
+	}
+	var line map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(logs.Bytes()), &line); err != nil {
+		t.Fatalf("log = %q: %v", logs.String(), err)
+	}
+	if line["level"] != "ERROR" || line["source"] != "msrc" || !strings.Contains(fmt.Sprint(line["error"]), cause) {
+		t.Errorf("log line = %v, want an ERROR for msrc with the cause", line)
 	}
 }
