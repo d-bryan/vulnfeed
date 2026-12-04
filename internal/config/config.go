@@ -26,6 +26,7 @@ type Config struct {
 	Server   Server   `mapstructure:"server"`
 	Database Database `mapstructure:"database"`
 	Ingest   Ingest   `mapstructure:"ingest"`
+	Storage  Storage  `mapstructure:"storage"`
 	// StaleAfter is the global stale threshold: an item whose last success
 	// is older is reported stale (NFR-008; add-ingest-framework design D5).
 	// Default 168h. A source may set its own.
@@ -181,6 +182,14 @@ type Ingest struct {
 	HTTPProxy string `mapstructure:"http_proxy"`
 }
 
+// Storage holds the settings for the directory that holds the per-source
+// SQLite files: ingest writes them, serve reads them.
+type Storage struct {
+	// Dir is the directory the source files live in. Default ./data; compose
+	// sets /var/lib/vulnfeed. It must not be empty.
+	Dir string `mapstructure:"dir"`
+}
+
 // Server holds the HTTP server settings.
 type Server struct {
 	// Listen is the host:port serve listens on (ADR-008). Default 127.0.0.1:8080.
@@ -209,6 +218,9 @@ const (
 	DefaultIngestDSN = "postgres://vulnfeed_ingest@127.0.0.1:5432/vulnfeed"
 	DefaultServeDSN  = "postgres://vulnfeed_serve@127.0.0.1:5432/vulnfeed"
 	DefaultServeRole = "vulnfeed_serve"
+	// DefaultStorageDir is the default storage.dir: relative to the working
+	// directory, so a local run needs no setting.
+	DefaultStorageDir = "./data"
 	// DefaultStaleAfter is 7 days (owner decision, add-ingest-framework D5).
 	DefaultStaleAfter = "168h"
 	// DefaultMSRCRef is the windows-vuln-feed ref MSRC data follows by
@@ -260,6 +272,7 @@ func Load(path string) (Config, error) {
 	v.SetDefault("database.serve_role", DefaultServeRole)
 	v.SetDefault("stale_after", DefaultStaleAfter)
 	v.SetDefault("ingest.http_proxy", "")
+	v.SetDefault("storage.dir", DefaultStorageDir)
 	v.SetDefault(msrcRefKey, DefaultMSRCRef)
 	for _, l := range ovalReleaseLists {
 		v.SetDefault(ovalKey(l.key), l.def)
@@ -343,6 +356,9 @@ func Load(path string) (Config, error) {
 	}
 	if err := validateDSN(cfg.Database.ServeDSN); err != nil {
 		return Config{}, fmt.Errorf("database.serve_dsn: %w", err)
+	}
+	if cfg.Storage.Dir == "" {
+		return Config{}, errors.New("storage.dir: must not be empty")
 	}
 	if !roleName.MatchString(cfg.Database.ServeRole) {
 		return Config{}, fmt.Errorf("database.serve_role %q: want a lower-case PostgreSQL identifier ([a-z_][a-z0-9_]*, at most 63 characters)", cfg.Database.ServeRole)

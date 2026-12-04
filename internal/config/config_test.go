@@ -211,3 +211,36 @@ func TestAllowedHostsYAMLNotText(t *testing.T) {
 		t.Errorf("Load error = %v, want an error naming server.allowed_hosts", err)
 	}
 }
+
+// Spec service-config: storage.dir defaults to ./data.
+func TestStorageDirDefault(t *testing.T) {
+	t.Setenv("VULNFEED_STORAGE_DIR", "") // viper ignores an empty value (no AllowEmptyEnv)
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Storage.Dir != "./data" {
+		t.Errorf("storage.dir = %q, want ./data", cfg.Storage.Dir)
+	}
+}
+
+// Spec service-config: VULNFEED_STORAGE_DIR overrides the default.
+func TestStorageDirFromEnv(t *testing.T) {
+	t.Setenv("VULNFEED_STORAGE_DIR", "/x")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Storage.Dir != "/x" {
+		t.Errorf("storage.dir = %q, want /x", cfg.Storage.Dir)
+	}
+}
+
+// Spec service-config: an empty storage.dir is a usage error naming the key.
+func TestStorageDirEmpty(t *testing.T) {
+	t.Setenv("VULNFEED_STORAGE_DIR", "")
+	_, err := Load(writeFile(t, "storage:\n  dir: \"\"\n"))
+	if err == nil || !strings.Contains(err.Error(), "storage.dir") {
+		t.Fatalf("Load error = %v, want an error naming storage.dir", err)
+	}
+}
