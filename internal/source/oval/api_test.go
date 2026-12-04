@@ -27,11 +27,12 @@ type fakeReader struct {
 }
 
 func newFakeReader() *fakeReader {
-	return &fakeReader{store: newStore(secretDSN, defaultOVAL, slog.New(slog.DiscardHandler), nil)}
+	// The store only resolves: it never reads, so its storage.dir is never opened.
+	return &fakeReader{store: NewStore(".", defaultOVAL, slog.New(slog.DiscardHandler))}
 }
 
 func (f *fakeReader) lookup(family, release, arch string) ([]OvalDefinition, error) {
-	if _, _, err := f.store.resolve(family, release); err != nil {
+	if _, err := f.store.resolve(family, release); err != nil {
 		return nil, err
 	}
 	f.gotArch = arch
@@ -64,7 +65,7 @@ func (f *fakeReader) ByCve(_ context.Context, family, release, _, arch string) (
 }
 
 func (f *fakeReader) Advisories(_ context.Context, family, release string) ([]OvalAdvisoryCves, error) {
-	if _, _, err := f.store.resolve(family, release); err != nil {
+	if _, err := f.store.resolve(family, release); err != nil {
 		return nil, err
 	}
 	if f.err != nil {

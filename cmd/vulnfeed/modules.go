@@ -60,7 +60,7 @@ var sourceModules = []sourceModule{
 	{
 		name: "oval",
 		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
-			return oval.Mount(cfg.Database.ServeDSN, cfg.Sources.OVAL, logger)
+			return oval.Mount(cfg.Storage.Dir, cfg.Sources.OVAL, logger)
 		},
 		spec: func(logger *slog.Logger) api.Module { return oval.Register(nil, logger) },
 	},

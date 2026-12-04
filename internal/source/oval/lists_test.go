@@ -1,20 +1,14 @@
 package oval
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"reflect"
-	"strings"
-	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
-	ovaldb "github.com/vulsio/goval-dictionary/db"
 )
 
 // Design D9: advisories in byte order of advisoryId; each one's CVE IDs
@@ -41,160 +35,100 @@ func TestAdvisoryOrder(t *testing.T) {
 	}
 }
 
-// fakeDriver is goval's DB with GetLastModified and GetAdvisories
-// replaced; any other method panics (the embedded interface is nil).
-type fakeDriver struct {
-	ovaldb.DB
-	stamps     map[string]time.Time // by "family/release"
-	stampErr   error
-	advisories map[string]map[string][]string
-	builds     atomic.Int32
-	// stampSeq, when not empty, gives the stamps of successive
-	// GetLastModified calls, whatever the release; the last one repeats.
-	stampSeq []time.Time
-	stampN   int
-}
-
-func (f *fakeDriver) GetLastModified(family, osVer string) (time.Time, error) {
-	if f.stampErr != nil {
-		return time.Time{}, f.stampErr
+// countingBuild returns a build giving list, and counts its calls in n.
+func countingBuild(n *int, list []OvalAdvisoryCves) func(context.Context) ([]OvalAdvisoryCves, error) {
+	return func(context.Context) ([]OvalAdvisoryCves, error) {
+		*n++
+		return list, nil
 	}
-	if len(f.stampSeq) > 0 {
-		at := f.stampSeq[min(f.stampN, len(f.stampSeq)-1)]
-		f.stampN++
-		return at, nil
-	}
-	if at, ok := f.stamps[family+"/"+osVer]; ok {
-		return at, nil
-	}
-	return time.Now().AddDate(-100, 0, 0), nil // goval's answer for a missing root
 }
 
-func (f *fakeDriver) GetAdvisories(family, osVer string) (map[string][]string, error) {
-	f.builds.Add(1)
-	return f.advisories[family+"/"+osVer], nil
-}
-
-func fakeStore(drv *fakeDriver) *Store {
-	return newStore(secretDSN, defaultOVAL, slog.New(slog.DiscardHandler), func(string) (ovaldb.DB, error) { return drv, nil })
-}
-
-// Design D9: a cached list is kept while its release's stamp holds; a
-// changed stamp rebuilds that key only.
+// Design D9, spec section 5 "List caches": a cached list is kept while its
+// release's generation holds; another generation rebuilds that key only.
 func TestAdvisoryCacheStamp(t *testing.T) {
-	t1 := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	drv := &fakeDriver{
-		stamps: map[string]time.Time{"redhat/9": t1, "oracle/9": t1},
-		advisories: map[string]map[string][]string{
-			"redhat/9": {"RHSA-2022:1728": {"CVE-2022-21426"}},
-			"oracle/9": {"ELSA-2025-7043": {"CVE-2024-28047"}},
-		},
-	}
-	s := fakeStore(drv)
+	c := newAdvisoryCache(slog.New(slog.DiscardHandler))
 	ctx := context.Background()
-	read := func(family string) []OvalAdvisoryCves {
+	rh := []OvalAdvisoryCves{{AdvisoryID: "RHSA-2022:1728", CveIDs: []string{"CVE-2022-21426"}}}
+	ol := []OvalAdvisoryCves{{AdvisoryID: "ELSA-2025-7043", CveIDs: []string{"CVE-2024-28047"}}}
+	const g1, g2 = "20261126T090000Z-aaaaaaaa.sqlite", "20261126T100000Z-bbbbbbbb.sqlite"
+	builds := 0
+	get := func(key, gen string, list []OvalAdvisoryCves) []OvalAdvisoryCves {
 		t.Helper()
-		got, err := s.Advisories(ctx, family, "9")
+		got, err := c.get(ctx, key, gen, countingBuild(&builds, list))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return got
 	}
-	read("redhat")
-	read("oracle")
-	read("redhat")
-	read("oracle")
-	if n := drv.builds.Load(); n != 2 {
-		t.Fatalf("%d builds for two keys read twice, want 2", n)
+	for range 2 {
+		get("redhat-9/9", g1, rh)
+		get("oracle-9/9", g1, ol)
 	}
-
-	drv.stamps["redhat/9"] = t1.Add(time.Hour)
-	drv.advisories["redhat/9"] = map[string][]string{"RHSA-2026:0001": {"CVE-2026-0001"}}
-	if got := read("redhat"); len(got) != 1 || got[0].AdvisoryID != "RHSA-2026:0001" {
-		t.Errorf("after a reload: %+v, want the new advisory (scenario \"Cache follows a reload\")", got)
+	if builds != 2 {
+		t.Fatalf("%d builds for two keys read twice, want 2", builds)
 	}
-	read("oracle")
-	if n := drv.builds.Load(); n != 3 {
-		t.Errorf("%d builds after one release's stamp changed, want 3 (that key only)", n)
+	fresh := []OvalAdvisoryCves{{AdvisoryID: "RHSA-2026:0001", CveIDs: []string{"CVE-2026-0001"}}}
+	if got := get("redhat-9/9", g2, fresh); !reflect.DeepEqual(got, fresh) {
+		t.Errorf("after a publish: %+v, want the new list (scenario \"Cache follows a reload\")", got)
 	}
-}
-
-// fix-oval-read-consistency design D3: after a build the stamp is read
-// again. A stamp that moved during the build keeps nothing and builds once
-// more under the new stamp; a second move answers ErrUnavailable, keeps
-// nothing and logs a warning naming the release.
-func TestAdvisoryStampCheck(t *testing.T) {
-	t1 := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	t2, t3 := t1.Add(time.Hour), t1.Add(2*time.Hour)
-	advisories := map[string]map[string][]string{"redhat/9": {"RHSA-2022:1728": {"CVE-2022-21426"}}}
-	for _, c := range []struct {
-		name       string
-		seq        []time.Time
-		wantErr    error
-		wantBuilds int32
-		kept       []time.Time // stamps the cache must hold the list under
-		notKept    []time.Time
-	}{
-		{"unchanged", []time.Time{t1, t1}, nil, 1, []time.Time{t1}, nil},
-		{"moved once", []time.Time{t1, t2, t2}, nil, 2, []time.Time{t2}, []time.Time{t1}},
-		{"moved twice", []time.Time{t1, t2, t3}, ErrUnavailable, 2, nil, []time.Time{t1, t2, t3}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			drv := &fakeDriver{stampSeq: c.seq, advisories: advisories}
-			var logs bytes.Buffer
-			s := newStore(secretDSN, defaultOVAL, slog.New(slog.NewJSONHandler(&logs, nil)), func(string) (ovaldb.DB, error) { return drv, nil })
-			got, err := s.Advisories(context.Background(), "redhat", "9")
-			if !errors.Is(err, c.wantErr) || (c.wantErr == nil && len(got) != 1) {
-				t.Fatalf("Advisories = %+v, %v; want %v", got, err, c.wantErr)
-			}
-			if n := drv.builds.Load(); n != c.wantBuilds {
-				t.Errorf("%d builds, want %d", n, c.wantBuilds)
-			}
-			for _, at := range c.kept {
-				if _, ok := s.advisories.lookup("redhat/9", at); !ok {
-					t.Errorf("the list is not kept under %v", at)
-				}
-			}
-			for _, at := range c.notKept {
-				if _, ok := s.advisories.lookup("redhat/9", at); ok {
-					t.Errorf("the list is kept under %v", at)
-				}
-			}
-			warned := strings.Contains(logs.String(), `"level":"WARN"`) && strings.Contains(logs.String(), "redhat/9")
-			if warned != (c.wantErr != nil) {
-				t.Errorf("warning naming redhat/9 logged: %v, want %v; logs:\n%s", warned, c.wantErr != nil, logs.String())
-			}
-		})
+	get("oracle-9/9", g1, ol)
+	if builds != 3 {
+		t.Errorf("%d builds after one release's generation changed, want 3 (that key only)", builds)
+	}
+	if n := c.len(); n != 2 {
+		t.Errorf("%d cached lists, want 2 (one per key)", n)
 	}
 }
 
-// Design D9, D11: a never-loaded schema (42P01 on the stamp) and a release
-// with no root give an empty list and build nothing.
-func TestAdvisoryCacheNeverLoaded(t *testing.T) {
-	for name, drv := range map[string]*fakeDriver{
-		"schema":  {stampErr: &pgconn.PgError{Code: "42P01", Message: `relation "roots" does not exist`}},
-		"release": {stamps: map[string]time.Time{}},
-	} {
-		s := fakeStore(drv)
-		got, err := s.Advisories(context.Background(), "redhat", "9")
-		if err != nil || got == nil || len(got) != 0 {
-			t.Errorf("%s never loaded: %#v, %v; want an empty list", name, got, err)
-		}
-		if n := drv.builds.Load(); n != 0 {
-			t.Errorf("%s never loaded: %d builds, want none", name, n)
-		}
-		if s.advisories.len() != 0 {
-			t.Errorf("%s never loaded: %d cached entries, want none", name, s.advisories.len())
-		}
+// A failed build keeps nothing: the next request builds again.
+func TestAdvisoryCacheFailedBuild(t *testing.T) {
+	c := newAdvisoryCache(slog.New(slog.DiscardHandler))
+	boom := errors.New("boom")
+	if _, err := c.get(context.Background(), "k", "g", func(context.Context) ([]OvalAdvisoryCves, error) { return nil, boom }); !errors.Is(err, boom) {
+		t.Fatalf("get = %v, want the build's error", err)
+	}
+	if n := c.len(); n != 0 {
+		t.Errorf("%d cached lists after a failed build, want none", n)
+	}
+	builds := 0
+	if _, err := c.get(context.Background(), "k", "g", countingBuild(&builds, []OvalAdvisoryCves{})); err != nil || builds != 1 {
+		t.Errorf("after a failed build: %d builds, %v; want one, nil", builds, err)
 	}
 }
 
-// Design D9: alpine names no advisories (upstream answers nil): an empty
-// list. An unconfigured release is a NotConfiguredError, read nowhere.
+// Design D9: at most 64 releases' lists are kept; the least recently used
+// goes first.
+func TestAdvisoryCacheLRU(t *testing.T) {
+	c := newAdvisoryCache(slog.New(slog.DiscardHandler))
+	ctx := context.Background()
+	builds := 0
+	get := func(i int) {
+		t.Helper()
+		if _, err := c.get(ctx, fmt.Sprintf("suse-enterprise-server-15/15.%d", i), "g", countingBuild(&builds, []OvalAdvisoryCves{})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range advisoryListsMax + 1 {
+		get(i)
+	}
+	if n := c.len(); n != advisoryListsMax {
+		t.Errorf("%d cached lists, want %d", n, advisoryListsMax)
+	}
+	before := builds
+	get(0)                // evicted first
+	get(advisoryListsMax) // still cached
+	if n := builds - before; n != 1 {
+		t.Errorf("%d rebuilds, want 1 (the evicted 15.0 only)", n)
+	}
+}
+
+// Design D9: alpine names no advisories, so a published alpine release
+// answers an empty list. An unconfigured release is a NotConfiguredError,
+// read nowhere.
 func TestAdvisoriesEdges(t *testing.T) {
-	t1 := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	drv := &fakeDriver{stamps: map[string]time.Time{"alpine/3.24": t1}}
-	s := fakeStore(drv)
+	root := t.TempDir()
+	publishRoots(t, root, "alpine", "3.24", storeSchemaVersion, testRoot(ovalconfig.Alpine, "3.24", "alpine", 2))
+	s := testStore(t, root, defaultOVAL, nil)
 	got, err := s.Advisories(context.Background(), "alpine", "3.24")
 	if err != nil || got == nil || len(got) != 0 {
 		t.Errorf("alpine = %#v, %v; want an empty list", got, err)
@@ -202,39 +136,6 @@ func TestAdvisoriesEdges(t *testing.T) {
 	var nc *NotConfiguredError
 	if _, err := s.Advisories(context.Background(), "debian", "11"); !errors.As(err, &nc) {
 		t.Errorf("debian/11 err = %v, want NotConfiguredError", err)
-	}
-}
-
-// Design D9: at most 64 releases' lists are kept; the least recently used
-// goes first.
-func TestAdvisoryCacheLRU(t *testing.T) {
-	t1 := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	drv := &fakeDriver{stamps: map[string]time.Time{}, advisories: map[string]map[string][]string{}}
-	cfg := defaultOVAL
-	cfg.SUSE.SUSEEnterpriseServer = []string{"15"}
-	for i := range advisoryListsMax + 1 {
-		rel := fmt.Sprintf("15.%d", i)
-		drv.stamps[ovalconfig.SUSEEnterpriseServer+"/"+rel] = t1
-	}
-	s := newStore(secretDSN, cfg, slog.New(slog.DiscardHandler), func(string) (ovaldb.DB, error) { return drv, nil })
-	ctx := context.Background()
-	for i := range advisoryListsMax + 1 {
-		if _, err := s.Advisories(ctx, "suse-enterprise-server", fmt.Sprintf("15.%d", i)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if n := s.advisories.len(); n != advisoryListsMax {
-		t.Errorf("%d cached lists, want %d", n, advisoryListsMax)
-	}
-	before := drv.builds.Load()
-	if _, err := s.Advisories(ctx, "suse-enterprise-server", "15.0"); err != nil { // evicted first
-		t.Fatal(err)
-	}
-	if _, err := s.Advisories(ctx, "suse-enterprise-server", fmt.Sprintf("15.%d", advisoryListsMax)); err != nil { // still cached
-		t.Fatal(err)
-	}
-	if n := drv.builds.Load() - before; n != 1 {
-		t.Errorf("%d rebuilds, want 1 (the evicted 15.0 only)", n)
 	}
 }
 
@@ -257,18 +158,18 @@ func TestAdvisoryListBytes(t *testing.T) {
 	}
 
 	c := newAdvisoryCache(slog.New(slog.DiscardHandler))
-	t1 := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	c.keep("a", t1, list)
-	c.keep("b", t1, list[:1])
+	const g1, g2 = "g1", "g2"
+	c.keep("a", g1, list)
+	c.keep("b", g1, list[:1])
 	if got, want := c.bytes(), advisoryListBytes(list)+advisoryListBytes(list[:1]); got != want {
 		t.Errorf("after two builds: %d bytes, want %d", got, want)
 	}
-	c.keep("a", t1.Add(time.Hour), list[1:]) // a rebuild replaces
+	c.keep("a", g2, list[1:]) // a rebuild replaces
 	if got, want := c.bytes(), advisoryListBytes(list[1:])+advisoryListBytes(list[:1]); got != want {
 		t.Errorf("after a rebuild: %d bytes, want %d", got, want)
 	}
 	for i := range advisoryListsMax {
-		c.keep(fmt.Sprintf("k%d", i), t1, nil) // evicts a and b
+		c.keep(fmt.Sprintf("k%d", i), g1, nil) // evicts a and b
 	}
 	if got := c.bytes(); got != 0 {
 		t.Errorf("after evicting every sized list: %d bytes, want 0", got)

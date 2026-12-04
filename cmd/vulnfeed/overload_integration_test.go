@@ -84,8 +84,8 @@ type overloadedRequest struct {
 var overloadedRequests = []overloadedRequest{
 	{"cve", http.MethodPost, "/v1/cves/batch", `{"cveIds":["CVE-2024-3400"]}`}, // getCvesBatch
 	{"cpe", http.MethodGet, "/v1/cpes/vendor-products", ""},                    // listCpeVendorProducts
-	{"oval", http.MethodGet, "/v1/oval/debian/12/cves/CVE-2006-10003", ""},     // listOvalByCve
-	// msrc reads its generation in storage.dir and needs no connection.
+	// oval and msrc read their generations in storage.dir and need no
+	// connection.
 }
 
 // do sends one request to h.
@@ -122,7 +122,7 @@ func check503(t *testing.T, pg *dbtest.Postgres, rec *httptest.ResponseRecorder,
 	}
 }
 
-// Specs cve-, cpe- and oval-source, "... answer 503 while the database
+// Specs cve- and cpe-source, "... answer 503 while the database
 // is overloaded": scenario "Too many connections". With every serve
 // connection held, each source's first request needs a new connection and
 // answers 503, logged as overloaded (bound-serve-database-access design D6).

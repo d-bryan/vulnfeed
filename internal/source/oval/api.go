@@ -12,10 +12,11 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/api"
 )
 
-// Reader is what the OVAL operations read through: *Store in serve.
+// Reader is what the OVAL operations read through: *Store in serve, over
+// the generations published under storage.dir.
 type Reader interface {
 	// PackagePage returns one page of the definitions of a release affecting
-	// a package (design D16).
+	// a package (design D16), read from one generation.
 	PackagePage(ctx context.Context, family, release, name, arch, cursor string, limit int) (api.Page[OvalDefinition], error)
 	// ByCve returns the definitions of a release naming a CVE.
 	ByCve(ctx context.Context, family, release, cveID, arch string) ([]OvalDefinition, error)

@@ -17,7 +17,7 @@ var copiedFromGoval = []string{
 	"glue.go",
 	"glue_alpine.go", "glue_amazon.go", "glue_debian.go", "glue_fedora.go",
 	"glue_oracle.go", "glue_redhat.go", "glue_suse.go", "glue_ubuntu.go",
-	"pages.go", "rules.go", "fedora.go", "ubuntu.go",
+	"rules.go", "fedora.go", "ubuntu.go",
 }
 
 // harden-deployment-config design D7 (CR-045; CON-004), as changed by

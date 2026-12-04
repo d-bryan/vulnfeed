@@ -3,13 +3,10 @@ package oval
 import (
 	"container/list"
 	"context"
-	"errors"
 	"log/slog"
 	"sync"
 	"time"
 
-	ovalconfig "github.com/vulsio/goval-dictionary/config"
-	ovaldb "github.com/vulsio/goval-dictionary/db"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -18,16 +15,14 @@ import (
 // make the key count open-ended.
 const advisoryListsMax = 64
 
-// neverLoadedBefore separates a root's load time from goval's answer for a
-// missing root, "now minus 100 years", which changes on every call.
-var neverLoadedBefore = time.Date(1970, time.January, 1, 0, 0, 0, 0, time.UTC)
-
 // advisoryCache is serve's in-memory cache of each release's sorted
 // advisory list (ADR-005; design D9), copied in kind from the cpe module's.
-// Each entry belongs to its root's load time: when a release is reloaded,
-// its entry is rebuilt; other entries stay. Entries are built on first use,
-// one build per key at a time; failed builds are not kept. Nothing
-// refreshes on a timer (NFR-008).
+// Each entry belongs to the generation it was built from, its stamp (spec
+// section 5, "List caches"): when the release's item publishes another, its
+// entry is rebuilt; other entries stay. A generation never changes once
+// published, so a stamp cannot lag a load. Entries are built on first use,
+// one build per key and stamp at a time; failed builds are not kept.
+// Nothing refreshes on a timer (NFR-008).
 type advisoryCache struct {
 	logger *slog.Logger
 	group  singleflight.Group
@@ -40,7 +35,7 @@ type advisoryCache struct {
 
 type advisoryEntry struct {
 	key   string
-	stamp time.Time
+	stamp string // the generation's file name
 	items []OvalAdvisoryCves
 	size  int // advisoryListBytes(items)
 }
@@ -69,11 +64,11 @@ func newAdvisoryCache(logger *slog.Logger) *advisoryCache {
 // get returns key's list for stamp, building it when the cache holds none
 // for that stamp. build runs without the request's cancellation, because
 // requests waiting on the same build share its result.
-func (c *advisoryCache) get(ctx context.Context, key string, stamp time.Time, build func(context.Context) ([]OvalAdvisoryCves, error)) ([]OvalAdvisoryCves, error) {
+func (c *advisoryCache) get(ctx context.Context, key, stamp string, build func(context.Context) ([]OvalAdvisoryCves, error)) ([]OvalAdvisoryCves, error) {
 	if items, ok := c.lookup(key, stamp); ok {
 		return items, nil
 	}
-	v, err, _ := c.group.Do(key+"@"+stamp.Format(time.RFC3339Nano), func() (any, error) {
+	v, err, _ := c.group.Do(key+"@"+stamp, func() (any, error) {
 		if items, ok := c.lookup(key, stamp); ok {
 			return items, nil
 		}
@@ -94,7 +89,7 @@ func (c *advisoryCache) get(ctx context.Context, key string, stamp time.Time, bu
 }
 
 // lookup returns key's list if it was built for stamp.
-func (c *advisoryCache) lookup(key string, stamp time.Time) ([]OvalAdvisoryCves, bool) {
+func (c *advisoryCache) lookup(key, stamp string) ([]OvalAdvisoryCves, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.entries[key]
@@ -102,7 +97,7 @@ func (c *advisoryCache) lookup(key string, stamp time.Time) ([]OvalAdvisoryCves,
 		return nil, false
 	}
 	entry := e.Value.(*advisoryEntry)
-	if !entry.stamp.Equal(stamp) {
+	if entry.stamp != stamp {
 		return nil, false
 	}
 	c.order.MoveToFront(e)
@@ -112,7 +107,7 @@ func (c *advisoryCache) lookup(key string, stamp time.Time) ([]OvalAdvisoryCves,
 // keep stores key's list for stamp, replacing an older one, evicts the
 // least recently used entries beyond advisoryListsMax, and returns the
 // cache's estimated size.
-func (c *advisoryCache) keep(key string, stamp time.Time, items []OvalAdvisoryCves) int {
+func (c *advisoryCache) keep(key, stamp string, items []OvalAdvisoryCves) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry := &advisoryEntry{key: key, stamp: stamp, items: items, size: advisoryListBytes(items)}
@@ -146,104 +141,4 @@ func (c *advisoryCache) len() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.order.Len()
-}
-
-// Advisories returns the advisories of family's release with their CVE IDs,
-// sorted for paging (spec oval-source, "List OVAL advisories"; design D9),
-// from the cache. A never-loaded schema or release, and alpine, give an
-// empty list; an unconfigured family or release is a NotConfiguredError; an
-// unreachable database is ErrUnavailable. The slice is shared: callers must
-// not change it.
-//
-// A list is kept only under a stamp read both before and after its build
-// (fix-oval-read-consistency design D3): goval replaces a root in one
-// transaction and stamps every load anew, and loads never overlap, so two
-// equal readings bracket no commit of that root. A stamp that moved keeps
-// nothing and builds once more under the new stamp; a second move answers
-// ErrUnavailable (503) and logs a warning naming the release.
-func (s *Store) Advisories(ctx context.Context, family, release string) ([]OvalAdvisoryCves, error) {
-	gfam, rel, err := s.resolve(family, release)
-	if err != nil {
-		return nil, err
-	}
-	stamp, loaded, err := s.stamp(ctx, gfam, rel)
-	if err != nil {
-		return nil, err
-	}
-	if !loaded {
-		return []OvalAdvisoryCves{}, nil
-	}
-	key := gfam + "/" + rel
-	for range 2 {
-		items, err := s.advisories.get(ctx, key, stamp, func(ctx context.Context) ([]OvalAdvisoryCves, error) {
-			items, err := s.buildAdvisories(ctx, gfam, rel)
-			if err != nil {
-				return nil, err
-			}
-			if s.afterAdvisoryBuild != nil {
-				s.afterAdvisoryBuild()
-			}
-			now, loaded, err := s.stamp(ctx, gfam, rel)
-			if err != nil {
-				return nil, err
-			}
-			if !loaded || !now.Equal(stamp) {
-				return nil, &stampMovedError{stamp: now, loaded: loaded}
-			}
-			return items, nil
-		})
-		var moved *stampMovedError
-		if !errors.As(err, &moved) {
-			return items, err
-		}
-		if !moved.loaded {
-			return []OvalAdvisoryCves{}, nil
-		}
-		stamp = moved.stamp
-	}
-	s.logger.WarnContext(ctx, "an OVAL advisory list changed twice while it was built; the request answers 503", "release", key)
-	return nil, ErrUnavailable
-}
-
-// stampMovedError is a build whose release stamp changed while it ran: its
-// list is not kept. stamp is the new one; loaded is false when the release
-// no longer has a root.
-type stampMovedError struct {
-	stamp  time.Time
-	loaded bool
-}
-
-func (e *stampMovedError) Error() string { return "the OVAL release was reloaded during the build" }
-
-// stamp returns the release's load time from goval's GetLastModified;
-// loaded is false when the schema or the release was never loaded.
-func (s *Store) stamp(ctx context.Context, gfam, rel string) (stamp time.Time, loaded bool, err error) {
-	loaded, err = s.query(ctx, "advisory list stamp", func(d ovaldb.DB) (err error) {
-		stamp, err = d.GetLastModified(gfam, rel)
-		return err
-	})
-	if err != nil || !loaded || stamp.Before(neverLoadedBefore) {
-		return time.Time{}, false, err
-	}
-	return stamp, true, nil
-}
-
-// buildAdvisories reads the release's advisory map, Debian's through our
-// own read (debian_advisories.go) and the others' through goval's
-// GetAdvisories, and sorts it.
-func (s *Store) buildAdvisories(ctx context.Context, gfam, rel string) ([]OvalAdvisoryCves, error) {
-	var m map[string][]string
-	var err error
-	if gfam == ovalconfig.Debian {
-		m, _, err = s.debianAdvisories(ctx, rel)
-	} else {
-		_, err = s.query(ctx, "advisories", func(d ovaldb.DB) (err error) {
-			m, err = d.GetAdvisories(gfam, rel)
-			return err
-		})
-	}
-	if err != nil {
-		return nil, err
-	}
-	return sortAdvisories(m), nil
 }

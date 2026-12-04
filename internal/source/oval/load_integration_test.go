@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	ovaldb "github.com/vulsio/goval-dictionary/db"
 	"github.com/vulsio/goval-dictionary/models"
 	gormschema "gorm.io/gorm/schema"
@@ -259,143 +258,18 @@ func TestReloadOrphans(t *testing.T) {
 	}
 }
 
-// rootCves lists the distinct CVE IDs of goval family gfam's release rel,
-// read as the ingest role.
-func rootCves(t *testing.T, sourceDSN, gfam, rel string) []string {
+// loadEveryFamily loads a fixture release of every family.
+func loadEveryFamily(t *testing.T, ingestDSN string) {
 	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, sourceDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(ctx) }()
-	rows, err := conn.Query(ctx, `SELECT DISTINCT c.cve_id FROM roots r
-		JOIN definitions d ON d.root_id = r.id JOIN advisories a ON a.definition_id = d.id
-		JOIN cves c ON c.advisory_id = a.id WHERE r.family = $1 AND r.os_version = $2 ORDER BY 1`, gfam, rel)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ids
-}
-
-// canonical is defs as JSON with every nested list in a fixed order. The
-// order of a definition's packages, references, CVEs and other lists is
-// neither specified nor stable across loads: goval's preloads read them
-// with no ORDER BY.
-func canonical(t *testing.T, defs []OvalDefinition) string {
-	t.Helper()
-	sortJSON := func(v any) {
-		switch l := v.(type) {
-		case []OvalPackage:
-			slices.SortFunc(l, func(a, b OvalPackage) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
-		case []OvalReference:
-			slices.SortFunc(l, func(a, b OvalReference) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
-		case []OvalCve:
-			slices.SortFunc(l, func(a, b OvalCve) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
-		case []OvalBugzilla:
-			slices.SortFunc(l, func(a, b OvalBugzilla) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
-		case []OvalResolution:
-			for i := range l {
-				slices.Sort(l[i].Components)
-			}
-			slices.SortFunc(l, func(a, b OvalResolution) int { return strings.Compare(mustJSON(t, a), mustJSON(t, b)) })
-		case []string:
-			slices.Sort(l)
-		}
-	}
-	for i := range defs {
-		d := &defs[i]
-		sortJSON(d.AffectedPackages)
-		sortJSON(d.References)
-		sortJSON(d.Advisory.Cves)
-		sortJSON(d.Advisory.Bugzillas)
-		sortJSON(d.Advisory.AffectedResolutions)
-		sortJSON(d.Advisory.AffectedCpes)
-	}
-	return mustJSON(t, defs)
-}
-
-// Design D6 (owner decision O2 A): the orphan delete keeps every component
-// a definition still reaches. Every Red Hat answer, through PackagePage for
-// each package and ByCve for each CVE of redhat/9, is the same before and
-// after a reload, nested lists compared in canonical order, and the answers
-// carry components.
-func TestReloadKeepsReachableComponents(t *testing.T) {
-	pg, dsn := loadDB(t)
-	step := filesStep(redhatSamples(t).Files...)
-	mustLoadItem(t, dsn, "redhat", "9", step)
-	s := serveStore(t, pg.ServeDSN)
-
-	answers := func() (map[string]string, int) {
-		out, components := map[string]string{}, 0
-		count := func(defs []OvalDefinition) {
-			for _, d := range defs {
-				for _, r := range d.Advisory.AffectedResolutions {
-					components += len(r.Components)
-				}
-			}
-		}
-		for _, p := range rootPackages(t, pg)[[2]string{"redhat", "9"}] {
-			got, err := allPages(t, s, "redhat", "9", p[0], "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			out["package "+p[0]] = canonical(t, got)
-			count(got)
-		}
-		for _, id := range rootCves(t, dsn, "redhat", "9") {
-			got, err := s.ByCve(context.Background(), "redhat", "9", id, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			out["cve "+id] = canonical(t, got)
-			count(got)
-		}
-		return out, components
-	}
-	before, n := answers()
-	if n == 0 {
-		t.Fatal("no Red Hat answer carries a component; the test reaches none")
-	}
-	mustLoadItem(t, dsn, "redhat", "9", step)
-	after, m := answers()
-	if !maps.Equal(after, before) || m != n {
-		for k := range before {
-			if after[k] != before[k] {
-				t.Errorf("%s after the reload:\n got %s\nwant %s", k, after[k], before[k])
-			}
-		}
-		t.Errorf("answers: %d before, %d after; components reached: %d before, %d after", len(before), len(after), n, m)
-	}
-	t.Logf("compared %d Red Hat answers reaching %d components", len(before), n)
-}
-
-// Design D3: each load of a release gives its root a new stamp, the premise
-// of the advisory builds' stamp check. goval's GetLastModified returns the
-// root's Timestamp, which every build step sets to time.Now().
-func TestLoadStampsEachReload(t *testing.T) {
-	_, dsn := loadDB(t)
-	drv, err := ovaldb.NewDB(dialect, dsn, false, ovaldb.Option{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = drv.CloseDB() }()
-	step := filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL))
-	stamp := func() time.Time {
-		t.Helper()
-		mustLoadItem(t, dsn, "debian", "12", step)
-		s, err := drv.GetLastModified(ovalconfig.Debian, "12")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
-	first, second := stamp(), stamp()
-	if first.Before(neverLoadedBefore) || second.Equal(first) {
-		t.Errorf("stamps %v then %v; want two load times that differ", first, second)
-	}
+	mustLoadItem(t, ingestDSN, "debian", "12", filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)))
+	mustLoadItem(t, ingestDSN, "amazon", "2023", func(string) (Fetched, error) { return amazonSamples(t, "2023"), nil })
+	mustLoadItem(t, ingestDSN, "suse-enterprise-server", "15", filesStep(slesSamples(t).Files...))
+	mustLoadItem(t, ingestDSN, "ubuntu", "24.04", filesStep(sample(t, "ubuntu/oci.com.ubuntu.noble.cve.oval.xml", "24.04", ubuntuURL)))
+	mustLoadItem(t, ingestDSN, "alpine", "3.24", filesStep(alpineSamples(t).Files...))
+	mustLoadItem(t, ingestDSN, "redhat", "9", filesStep(redhatSamples(t).Files...))
+	mustLoadItem(t, ingestDSN, "oracle", "9", filesStep(oracleSamples(t).Files...))
+	mustLoadItem(t, ingestDSN, "amazon", "2", func(string) (Fetched, error) { return amazonSamples(t, "2"), nil })
+	newFedoraServer(t, "pub", "45")
+	mustLoadItem(t, ingestDSN, "fedora", "45", fedoraFetch)
+	mustLoadItem(t, ingestDSN, "opensuse-leap", "16.0", filesStep(sample(t, "suse/opensuse.leap.16.0.xml", "16.0", leapURL)))
 }

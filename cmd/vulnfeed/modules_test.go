@@ -21,6 +21,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/internal/source/oval"
 	"github.com/d-bryan/vulnfeed/internal/status"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
@@ -458,5 +459,70 @@ func TestStatusEndpointCorruptFile(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "msrc.json") || !strings.Contains(logs.String(), `"level":"ERROR"`) {
 		t.Errorf("no ERROR log line naming msrc.json: %s", logs.String())
+	}
+}
+
+// Review focus 5 of owned-sqlite-storage phase 2: oval is a FileSource, so
+// an oval item with a record from the PostgreSQL days and nothing published
+// reads unavailable with the moved-source text, and ok once its generation
+// is published under storage.dir.
+func TestStatusEndpointOvalItems(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Storage.Dir = t.TempDir()
+	cfg.Sources.OVAL = config.OVALSource{Debian: []string{"12"}}
+	at := time.Now().UTC().Add(-time.Minute)
+	dbRecord := status.Record{Source: "oval", Feed: "debian", Release: "12", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.15.3"}
+	e := statusEndpoint(cfg, nil, nil)
+	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return []status.Record{dbRecord}, nil })
+	a, err := api.New(status.Register(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	debian12 := func() (state, lastError string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /v1/sources = %d %s, want 200", rec.Code, rec.Body)
+		}
+		var body struct {
+			Items []struct {
+				Source    string `json:"source"`
+				Feed      string `json:"feed"`
+				Release   string `json:"release"`
+				Status    string `json:"status"`
+				LastError string `json:"lastError"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range body.Items {
+			if it.Source == "oval" && it.Feed == "debian" && it.Release == "12" {
+				return it.Status, it.LastError
+			}
+		}
+		t.Fatalf("no oval debian/12 item in %s", rec.Body)
+		return "", ""
+	}
+
+	if state, lastError := debian12(); state != "unavailable" || lastError != "the data now lives in storage.dir; run vulnfeed ingest oval" {
+		t.Errorf("before a publish: %s %q, want unavailable with the moved-source text", state, lastError)
+	}
+
+	src := oval.NewSource(cfg.Sources.OVAL)
+	it := src.Items()[0]
+	b, err := store.NewBuild(t.Context(), cfg.Storage.Dir, src.Name(), src.StoreItem(it))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish(t.Context(), store.Meta{Module: src.Name(), Item: src.StoreItem(it), SchemaVersion: src.SchemaVersion()}); err != nil {
+		t.Fatal(err)
+	}
+	if state, lastError := debian12(); state != "ok" || lastError != "" {
+		t.Errorf("after a publish in oval/debian-12: %s %q, want ok", state, lastError)
 	}
 }
