@@ -6,45 +6,40 @@ paths:
 
 # The `oval` module and goval-dictionary
 
-Loaded when you touch `internal/source/oval/` or `go.mod`. The shared rules (linkname drivers, `TestLinknameSignatures`, read-only `serve`) are in CLAUDE.md.
+Loaded when you touch `internal/source/oval/` or `go.mod`. The shared rules (read-only `serve`, no upstream globals in `serve`) are in CLAUDE.md.
 
 ## Layout
 
-The OVAL source module (goval-dictionary v0.15.3): `ingest.Source` with one item per configured family and release (`source.go`, the family table in `families.go`). Each family has a fetch step, upstream's fetcher call (`fetch.go`), and a pure build step, the ported body of goval's `commands/fetch-<distro>.go` (`glue_<distro>.go`). Two ports go further: the non-modular half of goval's Fedora fetcher (`fedora.go`, S3 D1) and goval's Ubuntu converter with Canonical's current phrases (`ubuntu.go`, O8). The shared load with the empty-load, package-floor and definition-ID checks and the orphan-components delete (`load.go`), the linkname read driver (`driver.go`), the store with configured-release resolution and the CVE lookup (`store.go`), the paged package reads and the CVE lookup's reads, each in one read-only snapshot (`pages.go`), Debian's own advisory read (`debian_advisories.go`; both name goval's tables from `table.go`), the advisory cache and order (`lists.go`, `order.go`), DTOs and mapper, `listOvalByPackage`/`listOvalByCve`/`listOvalAdvisories` (`api.go`); `version.go` sets `config.Revision`. Trimmed real feeds in `testdata/feeds/` (sources in its `README.md`).
+The OVAL source module (goval-dictionary v0.15.3), on `storage.dir` since owned-sqlite-storage phase 2: an `ingest.FileSource` with one item per configured family and release (`source.go`, the family table in `families.go`). It has no PostgreSQL schema, table, driver or linkname, and `go list -deps ./cmd/vulnfeed` shows no goval `db` package. goval is linked for its fetchers and models only.
 
-The ports of goval code keep their Apache-2.0 notices; `TestCopiedFilesCarryNotice` holds the list of copied files and fails when a goval bump leaves a header's version stale.
+- **Fetch and build.** Each family has a fetch step, upstream's fetcher call (`fetch.go`), and a pure build step, the ported body of goval's `commands/fetch-<distro>.go` (`glue_<distro>.go`). Two ports go further: the non-modular half of goval's Fedora fetcher (`fedora.go`, S3 D1) and goval's Ubuntu converter with Canonical's current phrases (`ubuntu.go`, O8).
+- **Write side.** `LoadFile` (`load.go`) fetches and builds a release, runs the empty-load, package-floor and definition-ID checks before any write, and writes every root of the release into one `store.Build`, which ingest publishes as one generation under `<storage.dir>/oval/<family>-<release>/` (owner decision O4: a failure on any root keeps every root's earlier load). The schema is `sql/schema.sql` (four `STRICT`, `WITHOUT ROWID` tables, `definition`, `package`, `cve` and `advisory`), with queries in `sql/query.sql` and the sqlc output in `sqlitedb/` (`make sqlc`, `make sqlc-check`); `storeSchemaVersion` is in `sqlite.go`. A definition row holds goval's model as zstd JSON and, for the families that need it, the definition's source element as published (`sources.go`). Arrays whose order the converter varies are sorted at write time, and only those (`canonicalOrder`; `TestCanonicalOrder`, `TestWriteRootsKeepsConverterOrder`).
+- **Read side.** `store.go` is one `store.Reader` per configured item, following its published generation. `resolve` maps a family and release to an item; an unconfigured release is a `NotConfiguredError` (404, nothing read). `reads.go` has the three reads (package page, CVE lookup, advisories), each on one handle; `rules.go` is the goval read rules applied to stored definitions; `lists.go` and `order.go` are the advisory cache and order; `api.go` has `listOvalByPackage`, `listOvalByCve` and `listOvalAdvisories`; `dto.go` and `map.go` are the DTOs and mapper. `ErrUnavailable` still says "database", so the API answers as it did on PostgreSQL. `version.go` sets goval's `config.Revision`.
+- **Overlap rule (spec section 5).** A configured release reads its own item. Otherwise a SUSE service pack (`<base>.<n>`) of a configured dotless base reads the base's item, so a service pack configured on its own answers from its own item only (`TestResolve`, `TestOverlappingServicePackItem`).
+- **Parity.** `testdata/parity/` holds goldens recorded from the PostgreSQL implementation, one file per configured item. `TestParity` loads every parity release through `LoadFile`, publishes it and replays every line through the full API, with the arrays whose order is unspecified compared as sets. Keep it passing. `TestParityGoldens` and `TestParityEqual` keep the goldens and the comparison in step.
+
+The ports of goval code keep their Apache-2.0 notices; `TestCopiedFilesCarryNotice` holds the list of copied files and fails when a goval bump leaves a header's version stale. Trimmed real feeds are in `testdata/feeds/` (sources in its `README.md`); the build goldens are in `testdata/build/` and the DTO goldens in `testdata/dto-*.golden.json`.
 
 ## What it relies on upstream
 
-The module links goval's `newDB` (`driver.go`; `TestNewDBName`). It reads goval's tables itself in three places, as the read-only role, and writes them in one, as the ingest role, with names from `table.go` (`TestOvalTableNames`, which also names `resolutions` and `components`):
+It reads no goval table and writes none. What it takes from goval:
 
-- Debian's DSA-to-CVE map, because goval's own rule (`dsa != ""`) fails on PostgreSQL (`debian_advisories.go`; `TestDebianAdvisoriesMatchUpstream`, which compares with goval on SQLite).
-- The paged package reads behind `listOvalByPackage`: the matching definition IDs, then one page with goval's preloads (`pages.go`; `add-oval-module` O9, D16). `TestPackagePagesMatchUpstream` holds every page walk equal to goval's `GetByPackName`, and `TestReleaseRulesMatchUpstream` hashes the two goval functions it copies, `formatFamilyAndOSVer`'s release rules and `filterByRedHatMajor`. Both steps run in one read-only REPEATABLE READ transaction (`snapshot`; `fix-oval-read-consistency` D1; `TestPackagePageDuringReload`).
-- The CVE lookup behind `listOvalByCve`: the IDs of the definitions whose advisory names the CVE, then those definitions with the same preloads, in the same kind of snapshot, in place of goval's `GetByCveID` (`pages.go`, `cveDefinitions`; `fix-oval-read-consistency` O1 a, D2). `TestCveLookupMatchesUpstream` holds every fixture CVE equal to `GetByCveID`, and `TestCveLookupDuringReload` holds the snapshot. It runs on the oval read pool, so goval's driver serves only the advisory stamps (`GetLastModified`) and `GetAdvisories`.
-- The one write, in `ingest`: after a load's last `InsertOval`, `deleteOrphanComponents` deletes the `components` rows whose `resolutions` row is gone, because gorm v1.25.7's `DeleteBeforeAssociations` skips the nested has-many delete under `InsertOval`'s `Select(clause.Associations)`. A failure fails the item (`load.go`; `fix-oval-read-consistency` O2 A, D6; `TestReloadOrphans`, `TestReloadKeepsReachableComponents`).
+- The fetchers and models, and the converters its glue calls.
+- `rules.go`, which copies and restates goval's `db/db.go` and `db/rdb.go`: `filterByRedHatMajor`, the release rules of `formatFamilyAndOSVer`, and the per-definition rules of `GetByPackName`, `GetByCveID` and `GetAdvisories` (`applyReadRules`, `advisoryRows`). `TestReadRulesMatchUpstream` and `TestReleaseRulesMatchUpstream` hash the upstream functions.
+- Red Hat's two skip rules in `models/redhat`'s `ConvertToModel`, restated for the source records (`sources.go`, `TestCaptureSourcesCoverBuild`).
+- It ports two pieces beyond command glue, because goval as pinned cannot read a vendor's current feed: `fetcher/fedora` (Fedora retired Modular) and the `models/ubuntu` converter.
 
-It also ports two pieces of goval beyond command glue, because goval as pinned cannot read a vendor's current feed: the non-modular half of `fetcher/fedora` (`fedora.go`; Fedora retired Modular) and the `models/ubuntu` converter (`ubuntu.go`; goval knows none of Canonical's current status phrases).
+A load fails before any write when one root repeats a definition ID, which keeps the package cursor's key unique within a root (`TestUniqueDefinitionIDs`, `TestLoadFileRepeatedDefinitionIDFails`).
 
-Three upstream behaviours it relies on:
-
-- `InsertOval`'s one transaction per root with a checked commit (a SUSE release is several roots);
-- each load giving its root a new `Timestamp`, which the advisory builds' stamp check needs (`fix-oval-read-consistency` D3; `TestLoadStampsEachReload`);
-- `formatFamilyAndOSVer`'s release rules, for the configured-release check.
-
-A load fails before any write when one root repeats a definition ID, which keeps the package cursor's key unique within a root (`fix-oval-read-consistency` D4; `TestUniqueDefinitionIDs`, `TestLoadRepeatedDefinitionIDFails`).
-
-## On a goval (or gorm) bump
+## On a goval bump
 
 Check:
 
-- `TestNewDBName` and `TestLinknameSignatures`; `TestOvalTableNames`;
+- `TestReadRulesMatchUpstream` and `TestReleaseRulesMatchUpstream`, which hash the goval code `rules.go` restates;
 - `TestFedoraPortMatchesUpstream` and `TestUbuntuPortMatchesUpstream`, which hash the upstream code each port copies; `TestCopiedFilesCarryNotice`;
-- the two Debian-read tests; `TestPackagePagesMatchUpstream` and `TestReleaseRulesMatchUpstream`; `TestCveLookupMatchesUpstream`;
-- the read-during-reload tests (`TestPackagePageDuringReload`, `TestCveLookupDuringReload`, `TestAdvisoriesDuringReload`) and `TestLoadStampsEachReload`;
-- `TestReloadOrphans`, which shows whether the nested delete still skips components after a goval or gorm bump, and `TestReloadKeepsReachableComponents`;
-- `TestOvalFieldCoverage`;
+- `TestParity`: a goval model or converter change shows there, with `TestOvalFieldCoverage`;
+- `TestBuildDeterministic` and `TestCaptureSourcesCoverBuild`;
 - `TestHTTPPathsMatchUpstream`, which hashes `fetchFileWithUA` and lists every HTTP client site (`harden-ingest-fetch` D8);
-- the TEST-009 build goldens, which also show whether Canonical changed its phrasing again;
-- the three upstream behaviours above.
+- the TEST-009 build goldens, which also show whether Canonical changed its phrasing again.
 
-Sources: `add-oval-module` D4, D7, D9, D10, D14, D15; `fix-oval-read-consistency` D3.
+Sources: `add-oval-module` D4, D7, D9, D10, D14, D15; owned-sqlite-storage spec sections 3, 5 and 6.

@@ -46,7 +46,7 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
 - **`internal/ingest/`**: ingest runs.
   - `Source`/`Item`, and selection: a source with no configured item has nothing to ingest.
   - A per-source file lock at `<storage.dir>/<source>/.lock` (`store.TryLock`), taken before anything else, so a fresh `storage.dir` is created by the first run. A held lock cannot be lost mid-run. A `storage.dir` that cannot be created or locked stops the source, counted in `Result.Stopped`, and `ingest all` goes on.
-  - `Source` is either an `ingest.DBSource` (loads into PostgreSQL: `Schema`, `Load`) or an `ingest.FileSource` (loads into a SQLite file under `storage.dir`: `StoreItem`, `LoadFile`). `cve`, `cpe` and `oval` are `DBSource`s; `msrc` is a `FileSource`.
+  - `Source` is either an `ingest.DBSource` (loads into PostgreSQL: `Schema`, `Load`) or an `ingest.FileSource` (loads into a SQLite file under `storage.dir`: `StoreItem`, `LoadFile`). `cve` and `cpe` are `DBSource`s; `msrc` and `oval` are `FileSource`s.
   - Every outcome is recorded in `<storage.dir>/status/<source>.json` (`status.Files`), whichever kind the source is.
   - Skip-and-flag: a panic in `Load` is the item's failure, and an unrecordable outcome fails only its item.
   - Redaction (`newRedactors`): logs keep the database location, but the stored `lastError` drops it.
@@ -70,8 +70,8 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
   - The lazy handles every source store uses (`lazy.go`), with `ReadFailure` and `OpenCause`:
     - `LazyDriver[D]`, opened through singleflight, with every read through `Do`, at most `DriverCalls` at a time;
     - `LazyPool`, capped by `PoolConfig` at `PoolConns`.
-    - Together `serve` holds at most 3 x `DriverCalls` + 4 x `PoolConns` = 3 x 8 + 4 x 4 = 40 connections (the `cve`, `cpe` and `oval` drivers and pools, and serve's own pool), under the serve role's `CONNECTION LIMIT 50`. `msrc` holds none.
-    - `SourceSchemas` lists the schemas of the sources still on PostgreSQL (`cve`, `cpe`, `oval`); `Prepare` creates those and `meta`, never `msrc`, and leaves an existing `msrc` schema alone.
+    - Together `serve` holds at most 2 x `DriverCalls` + 3 x `PoolConns` = 2 x 8 + 3 x 4 = 28 connections (the `cve` and `cpe` drivers and pools, and serve's own pool), under the serve role's `CONNECTION LIMIT 50` (unchanged). `msrc` and `oval` hold none.
+    - `SourceSchemas` lists the schemas of the sources still on PostgreSQL (`cve`, `cpe`); `Prepare` creates those and `meta`, never `msrc` or `oval`, and leaves an existing `msrc` or `oval` schema alone (`TestPrepareLeavesMsrcSchemaAlone`, `TestPrepareLeavesOvalSchemaAlone`).
   - `dbtest/`: the testcontainers harness, with `SampleServeConnections` for connection bounds, and `Forwarder` (`StartForwarder`, `ViaForwarder`, `Cut`, `Restore`; `forwarder.go`), a TCP relay that takes the database away and back on the same port.
 
 ## Upstream globals: what `SetUpstreamSettings` sets

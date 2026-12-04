@@ -30,7 +30,7 @@ var feeds = stubSource{name: "s", schema: "cve", items: []Item{
 	{Feed: "c", Enabled: false, Switch: "sources.s.c"},
 }}
 
-var releases = stubSource{name: "r", schema: "oval", items: []Item{
+var releases = stubSource{name: "r", schema: "cpe", items: []Item{
 	{Family: "debian", Release: "13", Enabled: true, Switch: "sources.r.debian"},
 	{Family: "debian", Release: "12", Enabled: true, Switch: "sources.r.debian"},
 	{Family: "ubuntu", Release: "24.04", Enabled: false, Switch: "sources.r.ubuntu"},
@@ -103,7 +103,7 @@ func TestSelectDisabledOnly(t *testing.T) {
 // error; a flag stays a usage error that says the source has no item
 // (harden-ingest-runs design D1).
 func TestSelectNoItems(t *testing.T) {
-	empty := stubSource{name: "oval", schema: "oval"}
+	empty := stubSource{name: "oval", schema: "cpe"}
 	got, err := Select(empty, Selection{})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("Select = %q, %v; want nothing and no error", labels(got), err)

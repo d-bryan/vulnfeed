@@ -2,7 +2,7 @@
 
 ## What this is
 
-`vulnfeed` is a greenfield rewrite that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. `cve`, `cpe` and `oval` are each stored in their own PostgreSQL schema; `msrc` is stored as one SQLite generation per load under `storage.dir` (owned-sqlite-storage, phase 1; the others follow). All four are served through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
+`vulnfeed` is a greenfield rewrite that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. `cve` and `cpe` are each stored in their own PostgreSQL schema; `msrc` and `oval` are stored as SQLite generations under `storage.dir`, one per load (owned-sqlite-storage, phases 1 and 2; the others follow). All four are served through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
 
 The old repo is a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, its own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
 
@@ -20,7 +20,7 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `internal/status/` | Status records (`status/<source>.json` in `storage.dir`, `meta.source_status` for items without a file) and `GET /v1/sources` |
 | `internal/{buildinfo,cache,cveid,linkcheck}/` | Code the modules share: upstream version, list cache, CVE ID order, linkname test helpers |
 | `internal/config/`, `internal/archtest/` | Our configuration (private `viper.New()`); the TEST-010 module-boundary check |
-| `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations. `msrc` is the first on `storage.dir`: it writes a SQLite generation through `ingest.FileSource` (`load.go`, `sql/schema.sql`, sqlc queries in `sqlitedb/`) and reads it through `store.Reader` (`store.go`); it has no PostgreSQL schema, tables or migrations |
+| `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations. `msrc` and `oval` are on `storage.dir`: each writes a SQLite generation through `ingest.FileSource` (`load.go`, `sql/schema.sql`, sqlc queries in `sqlitedb/`) and reads it through `store.Reader` (`store.go`); neither has a PostgreSQL schema, tables or migrations |
 | `internal/{store,durable}/` | `storage.dir`: generations, `CURRENT`, the per-source file lock, and the write-fsync-rename sequence the status files share |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |
 | `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `sql/roles.sql`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
@@ -95,7 +95,7 @@ Spikes S1 to S4 are done; results are in `spikes/s<N>/RESULT.md`. Re-run one onl
 make check                              # lint, test, hooks-test, spec, api-breaking, sqlc-check, tidy, secret-scan. CI runs only lint, test, spec, sqlc-check, breaking-change and secret-scan, so also run test-integration and e2e yourself
 make test                               # unit tests (-race)
 make test-integration                   # unit + PostgreSQL tests (testcontainers, finds the Podman socket)
-go test -tags integration -run '^TestName$' ./internal/source/oval/   # one test; in-session, the SessionStart hook has set DOCKER_HOST
+go test -tags integration -run '^TestName$' ./internal/source/cve/   # one test; in-session, the SessionStart hook has set DOCKER_HOST
 make e2e                                # compose up, TEST-018 checks, down -v (project vulnfeed-e2e)
 make full-ingest                        # full real ingest, cve then cpe (SOURCES=...), down -v (project vulnfeed-test; uses the network)
 make git-hooks                          # once per clone: enable the .githooks pre-commit rules
@@ -127,6 +127,7 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 
 **Upstream drivers in `serve`:**
 
+- These apply to `cve` and `cpe`, the modules still on PostgreSQL. `msrc` and `oval` read their own SQLite files and link no upstream driver.
 - `serve` runs as a read-only role, so it calls only `OpenDB()`, never `NewDB()` or `MigrateDB()`.
 - Upstream's only exported constructor migrates, so each driver comes from the upstream's unexported `db.newDB`, through `//go:linkname` inside the module that owns it. `TestNewDBName` asserts `newDB("postgres").Name() == "postgres"`.
 - A linkname binds by symbol name only: a rename upstream fails the link, but a changed signature still links. `TestLinknameSignatures` in each linking module therefore compares every linkname's types with the pinned upstream source.
@@ -146,8 +147,8 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 **`serve`'s PostgreSQL use is bounded.** These numbers must change together:
 
 - Every upstream driver call goes through `LazyDriver.Do`, at most 8 at a time per store (`db.DriverCalls`). A store read never calls the driver's `Get` directly, and no `fn` passed to `Do` calls `Do`.
-- Every `serve` pgx pool (the `cve`, `cpe` and `oval` modules' `LazyPool`, and the serve pool) is capped at 4 (`db.PoolConns`, via `db.PoolConfig`). `msrc` reads files under `storage.dir` and holds no PostgreSQL connection.
-- Together that is 3 × 8 + 4 × 4 = 40 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`.
+- Every `serve` pgx pool (the `cve` and `cpe` modules' `LazyPool`, and the serve pool) is capped at 4 (`db.PoolConns`, via `db.PoolConfig`). `msrc` and `oval` read files under `storage.dir` and hold no PostgreSQL connection.
+- Together that is 2 × 8 + 3 × 4 = 28 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`.
 - A serve or per-source DSN without `connect_timeout` gets 5 s (`db.ServeDSN`, `db.SourceDSN`).
 - Overload (SQLSTATE class 53, or 57014 from the role's 60 s `statement_timeout`) answers 503. A request whose client left answers 499.
 

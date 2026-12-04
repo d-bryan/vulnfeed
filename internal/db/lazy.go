@@ -208,8 +208,8 @@ func NewLazyPool(dsn, name string) *LazyPool {
 
 // PoolConns caps every pgx pool serve opens: each module's LazyPool and the
 // serve pool. pgxpool's own default grows with the CPU count, so without it
-// serve's ceiling of 3 x DriverCalls + 4 x PoolConns = 40 connections (the
-// cve, cpe and oval pools plus serve's own; msrc reads files), under
+// serve's ceiling of 2 x DriverCalls + 3 x PoolConns = 28 connections (the
+// cve and cpe pools plus serve's own; msrc and oval read files), under
 // the serve role's limit of 50, would not be fixed
 // (bound-serve-database-access design D5, O1). It is set in code, not in
 // the DSN: serve_dsn also reaches upstream's gorm.Open, which forwards a
@@ -297,7 +297,7 @@ func ReadFailure(ctx context.Context, logger *slog.Logger, err, unavailable erro
 
 // OpenCause drops an upstream open error's outer message, which repeats the
 // DSN with its password ("Failed to open DB. dbtype: %s, dbpath: %s, err: %w"
-// in go-cve, go-cpe and goval), and keeps the driver's cause, which names
+// in go-cve and go-cpe), and keeps the driver's cause, which names
 // neither. An unwrapped error is named by its type only.
 func OpenCause(err error) string {
 	if cause := errors.Unwrap(err); cause != nil {

@@ -14,10 +14,6 @@ import (
 // Name is the source argument and the source column of its status records.
 const Name = "oval"
 
-// schema is the PostgreSQL schema serve still reads goval-dictionary's
-// tables from (ADR-002), until the read side moves to storage.dir too.
-const schema = "oval"
-
 // Fetched is what a fetch step returns for one release: the raw feed files,
 // or for amazon and fedora the parsed updateinfo, as upstream's fetchers
 // return them. Nothing is written yet; the family's pure build step turns it

@@ -65,10 +65,10 @@ ALTER ROLE vulnfeed_serve SET default_transaction_read_only = on;
 GRANT CONNECT ON DATABASE :"DBNAME" TO vulnfeed_serve;
 
 -- serve's limits (bound-serve-database-access design D8). serve holds at
--- most 40 connections itself (8 upstream calls per driver for cve, cpe and
--- oval, plus 4 per pgx pool: the cve, cpe and oval pools and serve's own;
--- msrc reads files under storage.dir and holds none), so this limit is a backstop that
--- keeps PostgreSQL's other connections for ingest and administrators. The
+-- most 28 connections itself (8 upstream calls per driver for cve and cpe,
+-- plus 4 per pgx pool: the cve and cpe pools and serve's own; msrc and oval
+-- read files under storage.dir and hold none), so this limit is a backstop
+-- that keeps PostgreSQL's other connections for ingest and administrators. The
 -- slowest legitimate serve read takes about 2 s; a statement past 60 s is
 -- cancelled, and serve answers 503. Each statement stands alone and is safe
 -- to run again.

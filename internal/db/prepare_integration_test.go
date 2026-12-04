@@ -61,7 +61,7 @@ func TestPrepareCreatesSchemas(t *testing.T) {
 	prepare(t, pg)
 
 	owners := schemaOwners(t, pg)
-	for _, s := range []string{"cve", "cpe", "oval", "meta"} {
+	for _, s := range []string{"cve", "cpe", "meta"} {
 		if owners[s] != dbtest.IngestRole {
 			t.Errorf("schema %s owner = %q, want %s", s, owners[s], dbtest.IngestRole)
 		}
@@ -103,6 +103,40 @@ func TestPrepareLeavesMsrcSchemaAlone(t *testing.T) {
 	var x int
 	if err := admin.QueryRow(ctx, `SELECT x FROM msrc.old`).Scan(&x); err != nil || x != 7 {
 		t.Errorf("msrc.old after Prepare: x = %d, err = %v, want 7", x, err)
+	}
+}
+
+// oval stores its data under storage.dir as well, so Prepare neither creates
+// an oval schema nor touches one an older deployment left behind
+// (owned-sqlite-storage phase 2). The fresh-database half fails while
+// SourceSchemas still lists oval.
+func TestPrepareLeavesOvalSchemaAlone(t *testing.T) {
+	pg := dbtest.Start(t)
+	ctx := context.Background()
+	admin := connect(t, pg.SuperuserDSN)
+	exists := func() bool {
+		var n int
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM pg_namespace WHERE nspname = 'oval'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n > 0
+	}
+
+	prepare(t, pg)
+	if exists() {
+		t.Fatal("Prepare created an oval schema, want none")
+	}
+	if slices.Contains(db.SourceSchemas, "oval") {
+		t.Errorf("SourceSchemas = %v, want no oval", db.SourceSchemas)
+	}
+
+	if _, err := admin.Exec(ctx, `CREATE SCHEMA oval; CREATE TABLE oval.old (x int); INSERT INTO oval.old VALUES (7)`); err != nil {
+		t.Fatal(err)
+	}
+	prepare(t, pg)
+	var x int
+	if err := admin.QueryRow(ctx, `SELECT x FROM oval.old`).Scan(&x); err != nil || x != 7 {
+		t.Errorf("oval.old after Prepare: x = %d, err = %v, want 7", x, err)
 	}
 }
 
@@ -157,8 +191,8 @@ func TestPrepareIdempotent(t *testing.T) {
 			tables++
 		}
 	}
-	if schemas != 4 || defaults != 2 || tables != 1 {
-		t.Fatalf("after the first Prepare: %d schemas, %d default privileges, %d readable status tables; want 4, 2, 1:\n%s",
+	if schemas != 3 || defaults != 2 || tables != 1 {
+		t.Fatalf("after the first Prepare: %d schemas, %d default privileges, %d readable status tables; want 3, 2, 1:\n%s",
 			schemas, defaults, tables, strings.Join(before, "\n"))
 	}
 	prepare(t, pg)
