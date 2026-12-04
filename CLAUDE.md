@@ -2,57 +2,68 @@
 
 ## What this is
 
-A greenfield rewrite of `vulnfeed` that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`) embeds four vulsio upstreams as libraries (go-cve-dictionary, go-cpe-dictionary, goval-dictionary, windows-vuln-feed), stores each in its own PostgreSQL schema (`cve`, `cpe`, `oval`, `msrc`) and serves them through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
+`vulnfeed` is a greenfield rewrite that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. Each upstream is stored in its own PostgreSQL schema (`cve`, `cpe`, `oval`, `msrc`), and all four are served through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
 
-The old repo is a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
+The old repo is a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, its own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
+
+Each rule's source decision is in `.claude/provenance.md`; read it only when you need the reason behind a rule.
 
 ## Repo map
 
 | Path | Holds |
 | --- | --- |
-| `docs/architecture/` | The design (canonical; see below) |
-| `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the same design |
-| `docs/superpowers/` | Each change's design spec (`specs/YYYY-MM-DD-<topic>-design.md`, `superpowers:brainstorming`) and implementation plan (`plans/YYYY-MM-DD-<topic>.md`, `superpowers:writing-plans`), committed |
-| `docs/archive/openspec/` | Read-only record of the OpenSpec process, retired 2026-12-04: `config.yaml`, the capability specs as they stood then (`specs/`, 14) and every change made under it (`changes/archive/<date>-<name>/`, 59). A citation such as (`add-cve-module` D2) or (`harden-serve-http` O1 c) names an archived change and a decision (D) or owner decision (O) in its `design.md`. Never add to it |
-| `.claude/skills/spike/` | `/spike <id>`; user-invoked only (`disable-model-invocation`) |
-| `.claude/settings.json` | `permissions.deny` for `git push`, `git tag`, `gh pr create`, `gh release`. Hooks, all scripts in `.claude/hooks/` (shared helpers in `lib.sh`, bash 3.2): **SessionStart** `session-start.sh` (exports the testcontainers variables, prints branch and locked worktrees); **PreToolUse** `protected-paths.sh` (Write/Edit: generated `api/` spec, frozen snapshot, `machine-readable/`), `bash-guard.sh` (the earlier project's compose project and volumes, pruning and `system reset`, other projects' containers, pods and networks, checked per simple command and per full resource name, with a flag allowlist, `remove` as well as `rm`, stop, kill and remove behind `xargs`, `parallel` or `find -exec` refused, and a compose `down`, `stop`, `kill` or `rm` held to this repository's `-p` names or exactly `-f deploy/compose.yaml` (limits: "Local environment"), removing `hardening-proposals`, shell writes to protected paths), `port-check.sh` (publish port before `compose up`; 18080 for `vulnfeed-test`); **PostToolUse** `go-fmt.sh` (pinned `golangci-lint fmt`, this project only), `pin-check.sh` (digests, action SHAs, no `latest`; compose files under `deploy/` and its subdirectories). Tests: `make hooks-test` (`.claude/hooks/test/run.sh`, one section per hook) |
-| `.golangci.yml` | Linters and formatters, including the depguard module boundaries (per-module `source-*` rules; `shared` for non-test files under `internal/` outside `internal/source`; `cmd`) and the forbidigo ban on every package-level `viper.*` except `viper.New` |
-| `.claude/lsp-marketplace/` | Directory marketplace `vulnfeed-dev` with one plugin, `vulnfeed-gopls`, whose `.lsp.json` runs the pinned gopls (`go tool -modfile=${CLAUDE_PROJECT_DIR}/tools/gopls/go.mod gopls`) with `buildFlags: ["-tags=integration"]`, so the integration tests are indexed. Enabled per machine: `claude plugin marketplace add <absolute path to it>`, `claude plugin install vulnfeed-gopls@vulnfeed-dev`, then in `.claude/settings.local.json` `enabledPlugins` set it `true` and `gopls-lsp@claude-plugins-official` `false` (two servers claiming `.go` leaves only the first registered in use) |
-| `go.mod`, `tools/<name>/go.mod` | Module `github.com/d-bryan/vulnfeed`; every tool in its own module file, run as `go tool -modfile=tools/<name>/go.mod <name>` (`tools/README.md`; `uniform-tool-modules`): golangci-lint v2.15.0 (`tools/golangci-lint/`), gopls v0.24.0 (`tools/gopls/`), gitleaks v8.30.1 (`tools/gitleaks/`), oasdiff v1.41.0 (`tools/oasdiff/`, TEST-006), go-licenses v2.0.1 (`tools/go-licenses/`, `make licences`), goreleaser v2.20.3 (`tools/goreleaser/`, `make release-*`; `.goreleaser.yml`). Never in the main `go.mod`: the tools do not build in one graph (gopls breaks on golangci-lint's `golang.org/x/tools`, gitleaks on its `charmbracelet` libraries), and a tool there changes modules compiled into the binary |
-| `.github/workflows/ci.yml`, `.githooks/`, `CONTRIBUTING.md` | CI never starts a database (`simplify-ci-release`): pull requests into `staging` and pushes to `staging` and `master` run `lint`, then `test` (unit tests), and `spec` (TEST-005), `breaking-change` (TEST-006) and `secret-scan`; a `staging` to `master` pull request reuses `staging`'s push-run checks. A `v*` tag runs them, then `images` (serve and ingest, `linux/amd64` and `linux/arm64`, to GHCR, version and minor tags, never `latest`) and `release` (goreleaser's GitHub release; `release.disable` is false only under `GITHUB_ACTIONS`). Integration tests and e2e run only locally (`make test-integration`, `make e2e`). `.githooks/pre-commit`, enabled per clone by `make git-hooks` (`core.hooksPath`): gitleaks on the staged diff, the format of staged Go files, `go mod tidy -diff` when `go.mod`/`go.sum` is staged. `CONTRIBUTING.md`: the flow and the GitHub settings the owner applies (`add-staging-branch-flow` D1 to D6) |
-| `.gitleaksignore` | Reviewed false positives of `make secret-scan`, one `#` reason line and one fingerprint each, with the triage rule in its header (a real credential is rotated, never listed; `add-secret-scan` D4, D6). Empty since the first full-history scan (2026-11-27) found nothing |
-| `cmd/vulnfeed/` | The binary: `serve`, `ingest`, `spec`, `version` (one JSON line from build info: the version Go stamps from VCS, the revision, the four upstreams; `version.go`, `add-goreleaser` D3); `modules.go` wires source modules into `internal/api` and `internal/ingest` (`newSources`, and the `sourceModules` table: each module's `Mount` for `serve` and its `Register` for `spec`); `serve` mounts them in order and closes them in reverse; `serve` sets fixed idle, write and header limits and, on a shutdown overrun or a second signal, closes the connections and exits 0 (`serve.go`); `upstreamlog.go` routes upstream log15 lines into the JSON logger; `main.go` sets `//go:debug tarinsecurepath=0` and `zipinsecurepath=0`, so an archive entry with a non-local name fails its item (`TestDefaultGODEBUG`; `harden-ingest-fetch`) |
-| `internal/api/`, `internal/config/`, `internal/archtest/` | Huma API builder with `Page[T]`, `Paginate` and the page queries (`page.go`), the shared read-error mapping `ReadError`/`Unavailable` (`readerror.go`; 499 for a request whose client left), `Mount` (`mount.go`) and `CheckHost` (`host.go`), the Host check; configuration (including `server.allowed_hosts`, and Amazon Linux `1` refused at load); module-boundary check (TEST-010: modules never import each other; the shared packages, every `internal/` directory except `internal/source`, import no module; only modules import upstream) |
-| `internal/buildinfo/`, `internal/cache/`, `internal/cveid/`, `internal/linkcheck/` | Code the source modules share (`lift-shared-module-code`): the upstream version from build info (`ModuleVersion`); the stamp-scoped list cache `Lists` of `cve` and `cpe` (its `Stamp` is a time and a sequence number; a replaced stamp never resets it); the CVE ID form and numeric order (`Pattern`, `Valid`, `Compare`, `Sort`); the test helpers `linkcheck.Signatures`, which holds each `//go:linkname` declaration to the pinned upstream function's parameter and result types, and `linkcheck.ModuleDir`, a module's directory in the module cache (`strengthen-test-suite` D1). None imports an upstream package or a module |
-| `internal/ingest/` | Ingest runs: `Source`/`Item`, selection (a source with no configured item has nothing to ingest), per-source advisory lock (its connection turns `idle_session_timeout` off), skip-and-flag (a panic in `Load` is the item's failure; an unrecordable outcome fails only its item; a lost connection stops the source, counted in `Result.Stopped`, and `ingest all` goes on), redaction (`newRedactors`: logs keep the database location, the stored `lastError` drops it); the optional `LoadedVersioner` hook, through which a source records the data revision it loaded instead of its library version (`msrc`), while a failure keeps the stored version for every source (`harden-ingest-runs`); `upstream.go` is the only file that sets global viper, and also replaces `http.DefaultTransport` with the bounded fetch transport and sets the git environment (`harden-ingest-fetch`); `ingesttest/` is the fake source |
-| `internal/source/cve/` | The CVE source module (go-cve-dictionary v0.16.2): `ingest.Source` with eight feeds, per-feed loads with the empty-load checks (`load.go`), the linkname read driver and CPE helpers (`driver.go`), store, DTOs and mappers, `getCve`/`getCvesBatch`; the list operations (`list_api.go`) over the list cache (`lists.go`), the narrow per-feed ID reads (`ids.go`), CPE lists from the CPE rows (`cpe_rows.go`), CPE details (`cpe.go`), advisories (`advisories.go`) and CVE order (`order.go`), where every listed ID and every advisory `cveIds` entry passes `cveid.Valid` and an advisory left with none is not listed; worker panic recovery for batch and by-CPE reads (`recover.go`); `version.go` sets `config.Revision` |
-| `internal/source/cpe/` | The CPE source module (go-cpe-dictionary v0.10.0): `ingest.Source` with three feeds (`nvd`, `vuls`, `jvn`), per-feed loads with the empty-fetch and commit checks (`load.go`), the linkname read driver (`driver.go`), store, the narrow reads of `categorized_cpes` (`rows.go`, names from `table.go`), the list cache, stamped by `LastFetchedAt` and `MAX(id)` (`lists.go`), and orders (`order.go`), title search behind a two-slot gate (`search.go`, `api.go`), DTOs and mappers, `listCpeVendorProducts`/`listCpes`/`searchCpes` (`api.go`; an unknown pair's empty list is not cached, `lists.go`); `version.go` sets `config.Revision` |
-| `internal/source/oval/` | The OVAL source module (goval-dictionary v0.15.3): `ingest.Source` with one item per configured family and release (`source.go`, the family table in `families.go`). Each family has a fetch step, upstream's fetcher call (`fetch.go`), and a pure build step, the ported body of goval's `commands/fetch-<distro>.go` (`glue_<distro>.go`). Two ports go further: the non-modular half of goval's Fedora fetcher (`fedora.go`, S3 D1) and goval's Ubuntu converter with Canonical's current phrases (`ubuntu.go`, O8). The shared load with the empty-load, package-floor and definition-ID checks and the orphan-components delete (`load.go`), the linkname read driver (`driver.go`), the store with configured-release resolution and the CVE lookup (`store.go`), the paged package reads and the CVE lookup's reads, each in one read-only snapshot (`pages.go`), Debian's own advisory read (`debian_advisories.go`; both name goval's tables from `table.go`), the advisory cache and order (`lists.go`, `order.go`), DTOs and mapper, `listOvalByPackage`/`listOvalByCve`/`listOvalAdvisories` (`api.go`); `version.go` sets `config.Revision`. Trimmed real feeds in `testdata/feeds/` (sources in its `README.md`) |
-| `make licences`, `build/licences/` | Third-party licences, generated, never committed (CON-004; `untrack-spikes-generate-licences`): go-licenses v2.0.1 (`tools/go-licenses/go.mod`) saves the licence of every module linked into `vulnfeed` but our own into `build/licences/<module path>/`, and fails on a licence it cannot classify; log15's Apache-2.0 short notice is the one exception, left out of the classifier and copied as is (owner decision O5). The image build stage runs it and both images carry the result under `/usr/share/doc/vulnfeed/third_party/`, beside the project's `LICENSE`; e2e compares the four upstreams with the module cache and requires a licence for every module in the image binary. The `oval` module's ports of goval code keep their Apache-2.0 notices; `TestCopiedFilesCarryNotice` holds the list of copied files and fails when a goval bump leaves a header's version stale |
-| `spikes/` | Only each spike's `RESULT.md` is tracked; the spike code is ignored (`untrack-spikes-generate-licences` D1) |
-| `internal/source/msrc/` | The MSRC source module (windows-vuln-feed code pinned in `go.mod`; only its two `model` packages are imported): `ingest.Source` with one item and `LoadedVersion` (`source.go`). Data comes from `sources.msrc.ref` (default `main`), which one GitHub API call resolves to a commit; both files are fetched at that commit with size caps and redirects kept on the first request's scheme and host (`fetch.go`). It has a streaming decoder with record checks and a 16 MiB per-record budget (`decode.go`), its own tables and migrations, run by `ingest` only (`migrate.go`), and a one-transaction DELETE plus COPY replace that skips a load only when the commit, the code pin and the schema version all match (`load.go`; migration 2 in `migrate.go`) and fails on a file with no record. Also a read-only store (`store.go`), DTOs and mapper (`kbIds` in numeric order, never the KB: `map.go`), and `getMsrcVulnerability`/`getKbSupersedence` (`api.go`). `msrctest/` is a fake upstream |
-| `internal/status/` | `meta.source_status` records, state derivation, `GET /v1/sources` (a missing status table or schema reads as no records, so a fresh deployment gets 200; any other read error is logged and answered 503) |
-| `internal/db/` | Per-source `search_path` DSNs and the serve DSN, both with a default `connect_timeout` (`SourceDSN`/`ServeDSN`), `Prepare` (schemas, grants and the status table, run by `ingest`, serialized by a transaction advisory lock on `PrepareLockKeys`), password-free `Describe`, the shared PostgreSQL error checks `IsUndefinedTable`/`IsUnreachable`/`IsOverloaded` (`pgerr.go`); the lazy handles every source store uses, `LazyDriver[D]` (opened through singleflight; every read through `Do`, at most `DriverCalls`) and `LazyPool` (capped by `PoolConfig` at `PoolConns`), with `ReadFailure` and `OpenCause` (`lazy.go`); `dbtest/` is the testcontainers harness, with `SampleServeConnections` for connection bounds and `Forwarder` (`StartForwarder`, `ViaForwarder`, `Cut`, `Restore`; `forwarder.go`), a TCP relay that takes the database away and back on the same port |
+| `go.mod` | Module `github.com/d-bryan/vulnfeed`; upstream pins (CON-003) |
+| `cmd/vulnfeed/` | The binary. `modules.go` is the one place source modules are wired, into `internal/api.New` (`Mount` for `serve`, `Register` for `spec`) and `internal/ingest` (`newSources`) |
+| `internal/api/` | Huma builder, `Page[T]`/`Paginate` (`page.go`), `ReadError`/`Unavailable` (`readerror.go`), `Mount`, `CheckHost` (`host.go`) |
+| `internal/db/` | DSNs, `Prepare`, PostgreSQL error checks, `LazyDriver`/`LazyPool` (`lazy.go`); `dbtest/` is the testcontainers harness and `Forwarder` |
+| `internal/ingest/` | Ingest runs: selection, per-source lock, skip-and-flag, redaction; `upstream.go` sets upstream globals; `ingesttest/` is a fake source |
+| `internal/status/` | `meta.source_status` and `GET /v1/sources` |
+| `internal/{buildinfo,cache,cveid,linkcheck}/` | Code the modules share: upstream version, list cache, CVE ID order, linkname test helpers |
+| `internal/config/`, `internal/archtest/` | Our configuration (private `viper.New()`); the TEST-010 module-boundary check |
+| `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |
-| `examples/` | Five client examples in bash 3.2 + curl + jq (`add-examples` D1): `check-sources.sh`, `cve-card.sh`, `cpe-exposure.sh`, `oval-package-fix.sh`, `kb-coverage.sh`, sharing `lib.sh` (`VULNFEED_URL`, `VULNFEED_PAGE_LIMIT`, exit codes 0 clean, 1 finding, 2 could not answer, 3 not found, cursor paging, `best_score`). Lookups only, never a host scan (D3, OOS-001). `deploy/e2e.sh` runs each against its loaded data, between its `>>> examples` markers (D2, D6); an API change that breaks one fails `make e2e` |
-| `Dockerfile`, `deploy/` | Two images from one `Dockerfile`: `serve` (distroless, no shell, no `git`) and `ingest` (`debian:trixie-slim` with pinned `git`, which upstream's GHCR fetchers run, plus git hardening); `compose.yaml` (project `vulnfeed-local`, which runs both vulnfeed services with `no-new-privileges` and `cap_drop: [ALL]`, `serve` also with `read_only: true` and `GOMEMLIMIT` from `VULNFEED_SERVE_GOMEMLIMIT` (default 1GiB), and `ingest` with no hard memory limit but `GOMEMLIMIT` from `VULNFEED_INGEST_GOMEMLIMIT` (default 8GiB)), `config.yaml` (the settings file compose mounts read-only into `serve` and `ingest` with `--config`, all commented out; `VULNFEED_CONFIG_FILE` names another; Q-009), `sql/roles.sql` (passwords from the environment through `\getenv`, safe to run again) and `initdb/` first-run roles, `e2e.sh` (TEST-017 in part, TEST-018, the settings file, the Host refusal, the licence files in both images, read from a created container), `README.md`; `tests/`: the `vulnfeed-test` project for full real ingests (`compose.yaml`, an override of `deploy/compose.yaml` with its own `:test` image tags and `127.0.0.1:18080`; `full-ingest.sh`, also `make full-ingest`; `README.md` with a full run's time, memory and disk) |
-| `README.md`, `LICENSE` | The public overview: what vulnfeed is, a quick start checked as written, the API table, security, `make` targets, links to the design (no account of how it was built; `add-readme-and-license` D6); the project's licence, Apache-2.0, unmodified from apache.org, also in both images (`.dockerignore` admits it) |
-| `spikes/` | Phase 0 spike modules and their `RESULT.md` files |
+| `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `sql/roles.sql`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
+| `examples/` | Five bash + curl + jq client examples; `make e2e` runs them |
+| `tools/<name>/go.mod` | One module per pinned tool (`tools/README.md`); never in the main `go.mod` |
+| `.github/workflows/ci.yml`, `.githooks/`, `CONTRIBUTING.md` | CI, the pre-commit hook (`make git-hooks`), the branch flow |
+| `.golangci.yml` | Linters, depguard module boundaries, forbidigo `viper.*` ban |
+| `.claude/hooks/`, `.claude/settings.json` | Session, path, bash, port, format and pin hooks; `make hooks-test` |
+| `.claude/rules/` | Path-scoped detail, loaded when you touch a matching file (below) |
+| `.claude/skills/spike/`, `.claude/lsp-marketplace/` | `/spike <id>` (user-invoked only); the `vulnfeed-gopls` plugin (Local environment) |
+| `docs/architecture/` | The canonical design |
+| `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the design |
+| `docs/superpowers/` | Per change: `specs/YYYY-MM-DD-<topic>-design.md` and `plans/YYYY-MM-DD-<topic>.md` |
+| `docs/archive/openspec/` | Read-only record of the OpenSpec process, retired 2026-12-04 (14 specs, 59 changes) |
+| `docs/reviews/` | Dated code reviews |
+| `spikes/` | Only each spike's `RESULT.md` is tracked |
+| `README.md`, `LICENSE` | Public overview (quick start checked as written; no account of how it was built) and the unmodified Apache-2.0 licence |
 
-Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/*}`, `api/`, `deploy/`): `docs/architecture/06-ARCHITECTURE.md`.
+## Path-scoped rules
+
+These files in `.claude/rules/` load only when you read or edit a matching file. When a task touches one of these areas but you haven't opened a matching file, read the rule file first.
+
+| File | Loads for | Holds |
+| --- | --- | --- |
+| `upstream-cve.md`, `upstream-cpe.md`, `upstream-oval.md`, `upstream-msrc.md` | that module's directory, and `go.mod` | The module's layout, what it relies on upstream, and the tests to check on an upstream bump |
+| `core.md` | `cmd/`, the shared `internal/` packages | Package detail; every upstream global setting and its value |
+| `deploy.md` | `Dockerfile`, `deploy/`, `examples/`, `Makefile` | Images, compose limits, e2e, examples |
+| `build-ci.md` | `.github/`, `.githooks/`, `tools/`, lint, release and gitleaks files | Tool versions, CI jobs, licences |
+| `hooks.md` | `.claude/hooks/`, `.claude/settings.json` | What each hook does, and the bash guard's accepted limits |
 
 ## Sources of truth, in order
 
 1. `docs/architecture/`. Read the relevant file before touching an area:
-   - `02-REQUIREMENTS.md`: FR/NFR/BR/CON, assumptions A-001 to A-006, out of scope
-   - `adr/ADR-00N-*.md`: one file per decision; its Status line is authoritative
-   - `04-DOMAIN-MODEL.md`: DTOs, status states; `06-ARCHITECTURE.md`: components, API surface, config
-   - `08-IMPLEMENTATION-ROADMAP.md`: phases and gates; `09-VALIDATION-PLAN.md`: TEST-001 to TEST-019 (S1 to S4 are TEST-001 to TEST-004)
-   - `10-OPEN-QUESTIONS.md`: Q-001 to Q-007
-2. The package snapshot. Where it disagrees with `docs/architecture/`, the split wins. It is the only place the S2 and S4 fallbacks are written down.
-3. `docs/superpowers/specs/`: the design specs of changes planned since 2026-12-04, then `docs/archive/openspec/specs/`, the requirements as they stood when OpenSpec was retired. A later spec wins over the archive.
+   - `02-REQUIREMENTS.md`: FR/NFR/BR/CON, assumptions A-001 to A-006, out of scope.
+   - `adr/ADR-00N-*.md`: one file per decision; its Status line is authoritative.
+   - `04-DOMAIN-MODEL.md`: DTOs and status states.
+   - `06-ARCHITECTURE.md`: components, API surface, config, and the per-package detail.
+   - `08-IMPLEMENTATION-ROADMAP.md`: phases and gates.
+   - `09-VALIDATION-PLAN.md`: TEST-001 to TEST-021 (spikes S1 to S4 are TEST-001 to TEST-004).
+   - `10-OPEN-QUESTIONS.md`: Q-001 to Q-010.
+2. The package snapshot. Where it disagrees with `docs/architecture/`, `docs/architecture/` wins. The snapshot is the only place the S2 and S4 fallbacks are written down.
+3. Change specs. `docs/superpowers/specs/` holds specs from 2026-12-04 on; `docs/archive/openspec/specs/` holds the requirements as they stood when OpenSpec was retired. A later spec wins over the archive.
 
-`docs/architecture/machine-readable/*.json` is a dated snapshot of the 2026-11-24 package, kept but not updated (`sync-docs-catch-up` D7); it lags the markdown (no Q-005 to Q-008; ADR-008 flattened to accepted). Never cite it over the markdown.
+`docs/architecture/machine-readable/*.json` is a dated snapshot of the 2026-11-24 package and lags the markdown. Never cite it over the markdown.
 
 ## Workflow
 
@@ -60,121 +71,129 @@ Specs come first: new behaviour starts as a requirement, then a test, then code.
 
 1. `superpowers:brainstorming` writes the design spec to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and commits it.
 2. `superpowers:writing-plans` writes the implementation plan to `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`.
-3. `superpowers:subagent-driven-development` or `superpowers:executing-plans` carries the plan out, test first (`superpowers:test-driven-development`), and `superpowers:verification-before-completion` comes before any claim that it is done.
+3. `superpowers:subagent-driven-development` or `superpowers:executing-plans` carries out the plan, test first (`superpowers:test-driven-development`).
+4. `superpowers:verification-before-completion` runs before any claim that the work is done.
 
-Review on decisions only. This overrides the skills' own review stops: brainstorming asks the owner a question only when it meets a decision, and planning runs straight from the spec to the plan without a spec-review stop. Stop for the owner only after the step that raises a decision. A decision is any of:
+**Review on decisions only.** This overrides the skills' own review stops: brainstorming asks the owner a question only when it meets a decision, and planning runs straight from the spec to the plan, with no spec-review stop. Stop for the owner only after the step that raises a decision. A decision is any of:
 
 - a tradeoff between viable options that `docs/architecture/`, an accepted ADR or a project convention does not settle;
 - an open question (Q-) or TBD the change touches;
-- a new, proposed or superseding ADR;
+- a new or superseding ADR;
 - scope that differs from the spec (behaviour added, dropped or deferred);
 - a breaking OpenAPI change (an `info.version` major bump).
 
-When you stop, give the options, the evidence and a recommended default (AskUserQuestion), then continue once the owner answers. Choices that the design or a convention already settles are recorded in the spec, but they are not stops. The spec lists the owner decisions taken, or says there were none. When the plan is written, stop before implementation with a short summary; the owner starts implementation. Implementation still pauses on blockers and on a design that proves wrong.
+When you stop, give the options, the evidence and a recommended default (AskUserQuestion), then continue once the owner answers. Choices that the design or a convention already settles are recorded in the spec, but they are not stops. The spec lists the owner decisions taken, or says there were none.
 
-How `docs/architecture/` follows what was built is to be redesigned (owner, 2026-12-04). Until then each spec lists the `docs/architecture/` updates its change implies; an edit to the canonical design is a decision, so it waits for the owner.
+When the plan is written, stop before implementation with a short summary; the owner starts implementation. Implementation still pauses on blockers, and on a design that proves wrong.
 
-Phase 0 (the skeleton plus spikes S1, S2, S4) comes before any module work. S3 belongs to phase 2: it needs the ported goval glue.
+How `docs/architecture/` is kept in step with what was built is to be redesigned (owner, 2026-12-04). Until then, each spec lists the `docs/architecture/` updates its change implies. An edit to the canonical design is a decision, so it waits for the owner.
+
+Spikes S1 to S4 are done; results are in `spikes/s<N>/RESULT.md`. Re-run one only when the owner asks (`/spike <id>`).
 
 ```sh
-make check                              # lint, test, hooks-test, spec, api-breaking (TEST-006), go mod tidy -diff, secret-scan; CI runs only lint, test, spec, breaking-change and secret-scan, so run make test-integration and make e2e yourself
-make git-hooks                          # once per clone: enable the pre-commit rules in .githooks
-make api-breaking BASE=<ref>            # TEST-006: oasdiff breaking --fail-on MISSING-VERSION-BUMP against <ref>'s api/openapi-3.0.yaml (default master)
-make release-check                      # goreleaser check of .goreleaser.yml (tools/goreleaser/go.mod)
-make release-snapshot                   # linux, windows, darwin x amd64, arm64 archives + SHA-256 checksums.txt into dist/; nothing published (release: disable)
-make licences                           # licence of every linked module into build/licences (tools/go-licenses/go.mod)
-make secret-scan                        # gitleaks (tools/gitleaks/go.mod) over every commit of every ref, redacted, report in $TMPDIR; a finding fails it (triage rule in .gitleaksignore)
-make hooks-test                         # table tests for the Claude Code hooks in .claude/hooks
-make test-integration                   # adds the PostgreSQL tests (testcontainers; finds the Podman socket itself)
+make check                              # lint, test, hooks-test, spec, api-breaking, tidy, secret-scan. CI runs only lint, test, spec, breaking-change and secret-scan, so also run test-integration and e2e yourself
+make test                               # unit tests (-race)
+make test-integration                   # unit + PostgreSQL tests (testcontainers, finds the Podman socket)
+go test -tags integration -run '^TestName$' ./internal/source/oval/   # one test; in-session, the SessionStart hook has set DOCKER_HOST
 make e2e                                # compose up, TEST-018 checks, down -v (project vulnfeed-e2e)
-make full-ingest                        # full real ingest cve then cpe (SOURCES=...), down -v (project vulnfeed-test; reaches the network)
-make up                                 # owner's stack (project vulnfeed-local): clean-image + image, then compose up -d --wait; loads no data. Force-removes the vulnfeed images and any container using them, so check nothing of the owner's runs first
-make sync                               # full sync into the running vulnfeed-local stack: compose run --rm ingest $(SYNC) (default all); exit 3 warns and passes, 1/2 fail (add-make-up-sync O1)
-make down / make clean-all              # stop vulnfeed-local (volume kept) / also delete vulnfeed-local_pgdata and bin/: never run clean-all on the owner's data without asking
-go tool -modfile=tools/golangci-lint/go.mod golangci-lint run   # lint with the pinned version
-go tool -modfile=tools/golangci-lint/go.mod golangci-lint fmt <file>   # gofumpt + goimports, not gofmt; the go-fmt hook runs it on .go edits
-go tool -modfile=tools/gopls/go.mod gopls version   # the pinned gopls the LSP tool runs
-go run ./cmd/vulnfeed spec              # regenerate api/; commit the result
+make full-ingest                        # full real ingest, cve then cpe (SOURCES=...), down -v (project vulnfeed-test; uses the network)
+make git-hooks                          # once per clone: enable the .githooks pre-commit rules
+make api-breaking BASE=<ref>            # TEST-006: oasdiff against <ref>'s api/openapi-3.0.yaml (default master)
+make hooks-test                         # table tests for .claude/hooks
+make secret-scan                        # gitleaks over every commit of every ref; a finding fails it (triage rule in .gitleaksignore)
+make licences                           # licence of every linked module into build/licences
+make release-check / release-snapshot   # goreleaser check / local archives in dist/, nothing published
+make up                                 # owner's stack (vulnfeed-local), no data. Its clean-image step force-removes every image named *vulnfeed* (rmi --force): check nothing of the owner's is running first
+make sync                               # ingest $(SYNC) (default all) into the running vulnfeed-local stack; exit 3 warns, 1/2 fail
+make down / make clean                  # stop vulnfeed-local (volume kept) / also delete its volume (all loaded data and roles) and bin/. Never run clean on the owner's data without asking
+go tool -modfile=tools/golangci-lint/go.mod golangci-lint run          # lint, pinned
+go tool -modfile=tools/golangci-lint/go.mod golangci-lint fmt <file>   # gofumpt + goimports (not gofmt); the go-fmt hook runs it on .go edits
+go run ./cmd/vulnfeed spec              # regenerate api/, then commit the result
 ```
 
-golangci-lint keeps one issue per line, so a finding can hide behind another on the same line.
+golangci-lint reports only one issue per line, so a finding can hide behind another on the same line.
 
 ## Hard rules
 
-- **Never contradict an accepted ADR.** If work shows one is wrong, stop and propose a superseding ADR. Proposed ADRs (005 mechanism, 007) need the owner's sign-off.
-- **Pin everything.** Upstream modules at the versions in CON-003, tools each through its own `tools/<name>/go.mod` and `go tool -modfile=<that file>` (`tools/README.md`), GitHub Actions by SHA, images by digest. No `latest`.
-- **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything unverifiable `UNVERIFIED`.
-- **The canonical design changes only with the owner.** A change lists the `docs/architecture/` updates it implies in its spec (Workflow). The frozen package snapshot in `docs/` and `docs/archive/` are never edited.
-- Branches: `master` is protected and receives only `staging`, by pull request with a merge commit; feature and change branches start from `staging` and merge into it by pull request, where every CI check runs (`add-staging-branch-flow`; CONTRIBUTING.md). Until `staging` exists on GitHub, branch from `master`, which `staging` starts equal to.
+- **Never contradict an accepted ADR** (all eight are accepted). If work shows one is wrong, stop and propose a superseding ADR; it needs the owner's sign-off.
+- **Pin everything.** Upstream modules stay at the CON-003 versions, each tool runs from its own `tools/<name>/go.mod` with `go tool -modfile=<that file>`, GitHub Actions are pinned by SHA and images by digest. Never use `latest`.
+- **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything you can't verify `UNVERIFIED`.
+- **The canonical design changes only with the owner.** Each spec lists the `docs/architecture/` updates its change implies. Never edit the frozen package snapshot in `docs/`, or anything in `docs/archive/`.
+- **Branches.** Start every branch from `staging`, and merge it back by pull request. `master` is protected and receives only `staging`, by pull request with a merge commit (CONTRIBUTING.md).
 
 ## Design invariants that are easy to break
 
-- `serve` builds the upstream drivers and calls only `OpenDB()`, never `NewDB()`/`MigrateDB()`, because it runs as a read-only role. Upstream's only exported constructor migrates, so each driver comes from the upstream's unexported `db.newDB` through `//go:linkname`, inside the module that owns it. A per-module test asserts `newDB("postgres").Name() == "postgres"` (S4 decision D1). A linkname binds by symbol name only: a rename upstream fails the link, but a changed signature still links, so `TestLinknameSignatures` in each linking module (`internal/linkcheck`) compares every linkname's parameter and result types with the pinned upstream source (`strengthen-test-suite` D1). The `cve` module also linknames three CPE helpers, each with its own test: `filterByCpe` (`filterCveDetailByCpeURI`), `matchRow` (`match`) and `samePVP` (`isSamePartVendorProduct`). It reads upstream tables itself in two places, as the read-only role, with names from upstream's models:
-- the eight CVE-ID columns of `GetCveIDs`, to mask disabled feeds (`ids.go`; `TestFeedIDReadsMatchUpstream`);
-- the six CPE tables, to build CPE lists (`cpe_rows.go`; `TestCpeTableQueries`, `TestCpeRowsMatchPerCVEPath`).
+**Upstream drivers in `serve`:**
 
-The `cve` loads also rely on how upstream's `Insert*` behave. Each deletes the feed's rows and inserts in one transaction, but `InsertEuvd`, `InsertCisco`, `InsertPaloalto` and `InsertFortinet` return on a mid-stream error without `tx.Rollback()`; the earlier rows survive because that transaction never commits (`TestLoadIteratorErrorKeepsRows`, `TestLoadFailureKeepsRows`). An empty fetch is refused before any `Insert*`: `nonEmpty` peeks at the iterator feeds and `fortinet` checks its slice (`TestLoadEmptyFetchKeepsRows`). `nvd`, `mitre` and `jvn` download inside their `Insert*`, so after every load `loadWith` calls the feed's `Count*`, and zero fails the item and still stamps `LastFetchedAt` (`TestLoadEmptyAfterInsertFails`, `TestListsFollowEmptiedFeed`). Source: `guard-empty-loads` D4, D5, D9.
+- `serve` runs as a read-only role, so it calls only `OpenDB()`, never `NewDB()` or `MigrateDB()`.
+- Upstream's only exported constructor migrates, so each driver comes from the upstream's unexported `db.newDB`, through `//go:linkname` inside the module that owns it. `TestNewDBName` asserts `newDB("postgres").Name() == "postgres"`.
+- A linkname binds by symbol name only: a rename upstream fails the link, but a changed signature still links. `TestLinknameSignatures` in each linking module therefore compares every linkname's types with the pinned upstream source.
+- The modules also read some upstream tables directly and rely on specific upstream behaviours. Before any upstream bump, read that module's `.claude/rules/upstream-*.md`.
 
-The `cpe` module reads go-cpe's `categorized_cpes` itself, with names from `models.CategorizedCpe` (`table.go`; `TestCpeTableName`):
-- `serve`, as the read-only role: the pairs, the CPEs of one exact pair, the titles and the CPEs of chosen titles, each filtered by the enabled feeds' `fetch_type` and matched with `=`, never `LIKE` (`rows.go`; `TestReadsMatchUpstream`); and `MAX(id)`, which with `LastFetchedAt` is the list cache's stamp, so the lists follow every committed insert, even one whose load then failed (`lists.go`; `TestListsFollowCommittedInsertOfFailedLoad`; `fix-api-data-edge-cases` D4);
-- `ingest`, after each insert: `id` and `fetch_type`, because upstream ignores `Commit`'s result, and the row count, which must equal the fetched count for `nvd` and `vuls` and be above zero for `jvn` (`load.go`; `TestLoadDetectsUncommittedInsert`, `TestLoadDetectsShortInsert`). An empty fetch fails before `InsertCpes`, which would delete the feed's rows (`TestFetchStepEmptyFails`, `TestLoadEmptyFetchKeepsRows`; `guard-empty-loads` D2, D3).
+**Upstream globals** are set once, at `ingest` startup, never in `serve` or `spec`:
 
-It also relies on upstream's insert: one transaction per fetch type, the ignored `Commit` result, and one result per `FetchedCPE` in `ConvertToModels`. `TestFieldCoverage` fails when `CategorizedCpe` gains or loses a field.
+- Our own configuration uses a private `viper.New()`.
+- forbidigo bans every package-level `viper.*` identifier (`^viper\.\w+$`, except `viper.New`) outside `internal/ingest/upstream.go`, whose `SetUpstreamSettings` sets them all: the viper keys, `http.DefaultTransport` and the git environment.
+- Each module's `ApplyUpstreamSettings()` sets its upstream's `config.Revision`.
+- Two values break things silently if changed: `http-proxy` must stay empty (the proxy goes on the default transport instead), and `threads` must be set (unset, go-cpe deadlocks).
+- `TestServeLeavesUpstreamSettingsUnset` guards all of this.
+- Values and reasons: `.claude/rules/core.md`.
 
-Both modules also hash their upstream's HTTP fetch functions and list every site that builds an HTTP client or reads `http-proxy` (`TestHTTPPathsMatchUpstream`), because `ingest` relies on each fetch path using `http.DefaultTransport` when `http-proxy` is empty (`harden-ingest-fetch` D8).
+**Upstream logs** go through log15's global root logger, which `run()` routes into our JSON logger in every subcommand (`err` becomes `error`, `logger: upstream`).
 
-Check all of these, and `TestLinknameSignatures`, on every upstream bump (`add-cursor-pagination` D3, D4; `speed-up-cpe-matching` D2, D3; `add-cpe-module` D3, D5, D10, D17; `guard-empty-loads` D2 to D5, D9; `harden-ingest-fetch` D8).
+**`serve`'s PostgreSQL use is bounded.** These numbers must change together:
 
-The `oval` module links goval's `newDB` the same way (`driver.go`; `TestNewDBName`). It reads goval's tables itself in three places, as the read-only role, and writes them in one, as the ingest role, with names from `table.go` (`TestOvalTableNames`, which also names `resolutions` and `components`):
-- Debian's DSA-to-CVE map, because goval's own rule (`dsa != ""`) fails on PostgreSQL (`debian_advisories.go`; `TestDebianAdvisoriesMatchUpstream`, which compares with goval on SQLite);
-- the paged package reads behind `listOvalByPackage`: the matching definition IDs, then one page with goval's preloads (`pages.go`; `add-oval-module` O9, D16). `TestPackagePagesMatchUpstream` holds every page walk equal to goval's `GetByPackName`, and `TestReleaseRulesMatchUpstream` hashes the two goval functions it copies, `formatFamilyAndOSVer`'s release rules and `filterByRedHatMajor`. Both steps run in one read-only REPEATABLE READ transaction (`snapshot`; `fix-oval-read-consistency` D1; `TestPackagePageDuringReload`);
-- the CVE lookup behind `listOvalByCve`: the IDs of the definitions whose advisory names the CVE, then those definitions with the same preloads, in the same kind of snapshot, in place of goval's `GetByCveID` (`pages.go`, `cveDefinitions`; `fix-oval-read-consistency` O1 a, D2). `TestCveLookupMatchesUpstream` holds every fixture CVE equal to `GetByCveID`, and `TestCveLookupDuringReload` holds the snapshot. It runs on the oval read pool, so goval's driver serves only the advisory stamps (`GetLastModified`) and `GetAdvisories`;
-- the one write, in `ingest`: after a load's last `InsertOval`, `deleteOrphanComponents` deletes the `components` rows whose `resolutions` row is gone, because gorm v1.25.7's `DeleteBeforeAssociations` skips the nested has-many delete under `InsertOval`'s `Select(clause.Associations)`. A failure fails the item (`load.go`; `fix-oval-read-consistency` O2 A, D6; `TestReloadOrphans`, `TestReloadKeepsReachableComponents`).
+- Every upstream driver call goes through `LazyDriver.Do`, at most 8 at a time per store (`db.DriverCalls`). A store read never calls the driver's `Get` directly, and no `fn` passed to `Do` calls `Do`.
+- Every `serve` pgx pool (each module's `LazyPool`, and the serve pool) is capped at 4 (`db.PoolConns`, via `db.PoolConfig`).
+- Together that is 3 × 8 + 5 × 4 = 44 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`.
+- A serve or per-source DSN without `connect_timeout` gets 5 s (`db.ServeDSN`, `db.SourceDSN`).
+- Overload (SQLSTATE class 53, or 57014 from the role's 60 s `statement_timeout`) answers 503. A request whose client left answers 499.
 
-It also ports two pieces of goval beyond command glue, because goval as pinned cannot read a vendor's current feed: the non-modular half of `fetcher/fedora` (`fedora.go`; Fedora retired Modular) and the `models/ubuntu` converter (`ubuntu.go`; goval knows none of Canonical's current status phrases). It relies on `InsertOval`'s one transaction per root with a checked commit (a SUSE release is several roots), on each load giving its root a new `Timestamp`, which the advisory builds' stamp check needs (`fix-oval-read-consistency` D3; `TestLoadStampsEachReload`), and on `formatFamilyAndOSVer`'s release rules for the configured-release check. A load fails before any write when one root repeats a definition ID, which keeps the package cursor's key unique within a root (D4; `TestUniqueDefinitionIDs`, `TestLoadRepeatedDefinitionIDFails`). On a goval bump, check: `TestNewDBName` and `TestLinknameSignatures`; `TestOvalTableNames`; `TestFedoraPortMatchesUpstream` and `TestUbuntuPortMatchesUpstream`, which hash the upstream code each port copies; the two Debian-read tests; `TestPackagePagesMatchUpstream` and `TestReleaseRulesMatchUpstream`; `TestCveLookupMatchesUpstream`; the read-during-reload tests (`TestPackagePageDuringReload`, `TestCveLookupDuringReload`, `TestAdvisoriesDuringReload`) and `TestLoadStampsEachReload`; `TestReloadOrphans`, which shows whether the nested delete still skips components after a goval or gorm bump, and `TestReloadKeepsReachableComponents`; `TestOvalFieldCoverage`; `TestHTTPPathsMatchUpstream`, which hashes `fetchFileWithUA` and lists every HTTP client site (`harden-ingest-fetch` D8); the TEST-009 build goldens, which also show whether Canonical changed its phrasing again; and those three upstream behaviours (`add-oval-module` D4, D7, D9, D10, D14, D15; `fix-oval-read-consistency` D3).
+**Writes and status.** Only `ingest` writes to the database. `meta.source_status` stores ingest outcomes; `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. Nothing refreshes on a timer (NFR-008).
 
-The `msrc` module has no upstream driver, so no linkname and no `MigrateDB`. It owns its tables and migrations, which only `ingest` applies; `serve` only reads them. Its pin is code only: data follows `sources.msrc.ref`, and `/v1/sources` records the loaded data commit (`add-msrc-module` O1, O6). On a windows-vuln-feed bump, `TestMsrcFieldCoverage` fails when the `model` types gain or lose a field. A windows-vuln-feed bump, or a new MSRC migration, makes the next `ingest msrc` reload even when the commit is unchanged, because `load_meta` records the code pin and the schema version beside the commit (`fix-api-data-edge-cases` D5, O2).
-- Upstream package globals are set once, at `ingest` startup, never in `serve`. Our own configuration uses a private `viper.New()` instance; forbidigo bans every package-level `viper.*` identifier (`^viper\.\w+$`), except `viper.New` and except in `internal/ingest/upstream.go`, the one file that sets these globals (`SetUpstreamSettings`):
-  - Every viper key the libraries read, with its value: `batch-size` 25 (one global value for all sources, S4 decision D2), `threads` the CPU count (unset deadlocks go-cpe ingest silently), `wait` 0, `full` false, `without-jvncert` false, `no-details` false, `log-json` **true** (false draws upstream progress bars on stderr), `http-proxy` **empty**: every upstream fetch path then uses `http.DefaultTransport`, which carries `ingest.http_proxy` instead; with the key set, goval and go-cve's JVN cert fetch would build bare transports with no limits (`harden-ingest-fetch` D2, owner decision O1 b).
-  - `http.DefaultTransport`: a clone of Go's own, with a 2-minute idle deadline on every connection, a 60 s response-header timeout and `ingest.http_proxy` as its `Proxy` (`ProxyFromEnvironment` when empty). It stays an `*http.Transport`, because go-cve's GHCR proxy branch and the MSRC fetcher type-assert it (`harden-ingest-fetch` D1, D3).
-  - The git environment of the ingest image (`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL`, `GIT_ATTR_NOSYSTEM`, and `GIT_CONFIG_COUNT` forcing `core.fsmonitor=false` and `core.hooksPath=/dev/null`), set with `os.Setenv` so the `git` that upstream's GHCR fetchers run has it on a host too (`harden-ingest-fetch` D5).
-  - `serve` and `spec` change none of these; `TestServeLeavesUpstreamSettingsUnset` checks the viper keys, `config.Revision`, the default transport and the git variables.
-  - Each upstream's `config.Revision`, taken from build info (S1 decision D2). It is not a viper key, so each source module sets its own through `ingest.Source.ApplyUpstreamSettings()`, which `cmd/vulnfeed/ingest.go` calls once per planned source right after `SetUpstreamSettings` (`add-cve-module` design D2). `cve`, `cpe` and `oval` set it in their `version.go`; a source with no such setting implements a no-op, as `msrc` does: it reads no upstream globals.
-  - `debug-sql` is not a viper key; it is `OpenDB`'s `debugSQL` argument, and modules always pass false (gorm would print plain text). Source: `spikes/s4/RESULT.md`; `add-ingest-framework` design D7, D14.
-- Upstream logs go through log15's global root logger, which `run()` routes into our JSON logger in every subcommand (`err` becomes `error`, `logger: upstream`). That is output routing, not an upstream setting, so `serve` and `spec` do it too (`add-ingest-framework` design D6).
-- `serve`'s use of PostgreSQL is bounded (`bound-serve-database-access`). The three numbers must change together:
-  - Every upstream driver call in `serve` goes through `LazyDriver.Do`, 8 at a time per store (`db.DriverCalls`). A store read never calls the driver's `Get` directly, and no `fn` passed to `Do` calls `Do`.
-  - Every `serve` pgx pool, each module's `LazyPool` and the serve pool, is capped at 4 (`db.PoolConns`, through `db.PoolConfig`).
-  - That caps `serve` at 3 × 8 + 5 × 4 = 44 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`. Every serve and per-source DSN without `connect_timeout` gets 5 s (`db.ServeDSN`, `db.SourceDSN`).
-  - Overload (SQLSTATE class 53, or 57014 from the role's 60 s `statement_timeout`) answers 503. A request whose client left answers 499.
-- Only `ingest` writes to the database. `meta.source_status` stores ingest outcomes; `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. Nothing refreshes on a timer (NFR-008).
-- `internal/source/*` modules never import each other, and no shared package (every `internal/` directory except `internal/source`) imports a module: `cmd/vulnfeed/modules.go` wires each module into `internal/api.New` (its `Mount` for `serve`, its `Register` for `spec`), the one place modules are wired. Only the modules import upstream packages (`github.com/vulsio/…`, `gorm.io/…`); no non-test file under `cmd/` or a shared package does. `internal/archtest` (TEST-010) and depguard enforce all three. Code the modules share lives outside `internal/source` (`internal/buildinfo`, `internal/cache`, `internal/cveid`, and `internal/api`/`internal/db`); linkname drivers, masks, mappers and DTOs stay per module (`lift-shared-module-code`).
-- Upstream GORM structs never leave their module. Map them to our own camelCase DTOs with names that are unique across the API (`CveReference`, `OvalReference`, not `Reference`).
-- Every Huma operation has an explicit `OperationID` and `Tags`. `config.CreateHooks = nil`. `info.version` is semver and is bumped by hand.
-- `api/openapi.yaml` and `api/openapi-3.0.yaml` are generated by `spec`. Never hand-edit them. CI's `spec` job and `make check` fail on any diff.
-- Disabled feeds keep their endpoints and return empty results (BR-002). Unavailable feeds are skipped and flagged, never deleted (BR-004, ADR-006).
-- `serve` binds `127.0.0.1` by default, and compose publishes on `127.0.0.1` by default. Both addresses are configuration, never hard-coded (ADR-008): `server.listen` for `serve`, and a host publish address for compose. Inside the container compose sets `server.listen` to `0.0.0.0:8080`; the loopback publish address on the host is what keeps the default safe. `serve` also answers 421 to a `Host` that is not `localhost`, an IP literal or a `server.allowed_hosts` name, on every listener and every path (`/healthz` included), so a probe must use an IP literal or a listed name (`harden-serve-http` O1 c).
-- Compose runs both vulnfeed services with `no-new-privileges` and `cap_drop: [ALL]`, and `serve` with a read-only root filesystem, so `serve` must write no file; `ingest` unpacks several GiB under `/tmp`, keeps a writable root and has no hard memory limit, because an out-of-memory kill would skip skip-and-flag (ADR-006). It does have Go's soft `GOMEMLIMIT` from `VULNFEED_INGEST_GOMEMLIMIT` (default 8GiB): without it a full `ingest all` was killed at 10.4 GiB on 12 GiB, and with it peaks at 7.65 GiB; the SUSE build drops each parsed file's raw XML and every OVAL load drops each root once stored, so keep those (`bound-ingest-memory` D1 to D3). Check the capabilities on the container (`EffectiveCaps` and `BoundingCaps` empty, or `CapEff` and `CapBnd` zero in `ingest`), never `HostConfig.CapDrop`, which Podman fills with its default list. The role passwords reach `deploy/sql/roles.sql` through the environment (`\getenv`), never as a `psql -v` argument, and the script stays safe to run again (`harden-deployment-config` D1, D2, D5).
+**Module boundaries:**
+
+- `internal/source/*` modules never import each other; no shared package (any `internal/` directory except `internal/source`) imports a module; only the modules import upstream packages (`github.com/vulsio/…`, `gorm.io/…`). `internal/archtest` (TEST-010) and depguard enforce all three.
+- Shared code lives outside `internal/source`. Linkname drivers, masks, mappers and DTOs stay per module.
+
+**API:**
+
+- Upstream GORM structs never leave their module. Map them to our own camelCase DTOs, with names unique across the API (`CveReference`, `OvalReference`, never `Reference`).
+- Every Huma operation has an explicit `OperationID` and `Tags`. Set `config.CreateHooks = nil`.
+- `info.version` is semver and is bumped by hand.
+- `api/openapi.yaml` and `api/openapi-3.0.yaml` are generated by `spec`; never hand-edit them. CI's `spec` job and `make check` fail on any diff.
+- Disabled feeds keep their endpoints and return empty results (BR-002).
+- Unavailable feeds are skipped and flagged, never deleted (BR-004, ADR-006).
+
+**Network exposure (ADR-008):**
+
+- `serve` binds `127.0.0.1` by default, and compose publishes on `127.0.0.1`. Both addresses are configuration, never hard-coded: `server.listen` for `serve`, and the host publish address for compose.
+- Inside the container, compose sets `server.listen` to `0.0.0.0:8080`. The loopback publish address on the host is what keeps the default safe.
+- `serve` answers 421 to any `Host` that is not `localhost`, an IP literal or a `server.allowed_hosts` name. This applies on every listener and every path, `/healthz` included, so a probe must use an IP literal or a listed name.
+
+**Containers:**
+
+- Both vulnfeed services run with `no-new-privileges` and `cap_drop: [ALL]`. `serve` has a read-only root filesystem, so it must write no file.
+- `ingest` unpacks several GiB under `/tmp`, so it keeps a writable root. It has no hard memory limit, because an out-of-memory kill would bypass skip-and-flag (ADR-006). Instead it has Go's soft `GOMEMLIMIT` (default 8GiB). Numbers, the capability check and the roles script: `.claude/rules/deploy.md`.
 
 ## Local environment
 
-The container engine is Podman on macOS, so use `podman compose` where the design says `docker compose`. For testcontainers, Ryuk fails on rootless Podman:
-
-```sh
-export DOCKER_HOST="unix://$(podman machine inspect "$(podman machine list --format '{{.Name}}' | head -n1 | tr -d '*')" --format '{{.ConnectionInfo.PodmanSocket.Path}}')" TESTCONTAINERS_RYUK_DISABLED=true
-```
-
-The `SessionStart` hook exports both for the session's shell when `DOCKER_HOST` is unset, so this is only needed outside Claude Code.
-
-Never stop other projects' containers. Check that ports 5432 and 8080 are free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). The compose project name `vulnfeed` and its volumes (`vulnfeed_pgdata`, `vulnfeed_vfwork`) belong to the earlier vulnerability-feed project; this repo uses `vulnfeed-local`, `vulnfeed-e2e` and `vulnfeed-test` (full real ingests, `deploy/tests/`, API on `127.0.0.1:18080`), and never touches those volumes.
-
-- The bash guard (`bash-guard.sh`) prevents accidental damage, not a determined bypass (`strengthen-test-suite` task 7.2, three review rounds approved by the owner on 2026-11-27). It matches commands with quotes and backslashes removed, so it also refuses harmless text that quotes a destructive command, such as a `grep` for one (an accepted side effect): search with the Grep tool or a bracket pattern such as `docker r[m]`. Residual limits, accepted:
-  - a `COMPOSE_PROJECT_NAME` exported by an earlier, separate Bash call, or set in a `.env` file in the compose project directory, is invisible under the `-f deploy/compose.yaml` fallback;
-  - the fallback refuses `cd` and `pushd` but not `popd`, `env -C`/`--chdir` or another way to change directory, and it does not compare the hook's working directory with the repository root (found by a fourth security review after the guard was merged);
-  - indirection it cannot read: a variable expanded in `sh -c`/`bash -c` or `eval`, shell functions and aliases, a script written and then run;
-  - argument-appending wrappers other than `xargs`, `parallel` and `find -exec`/`-execdir`/`-ok`/`-okdir`; and the wrapper check reads only the text before the matched command in its segment, so a command split from its wrapper at a literal `{}` placeholder (for example `xargs -I{} … {}`) evades it (fourth review);
-  - false positives it accepts: quoted destructive text, a compose file spelled other than `-f deploy/compose.yaml` under the fallback, pods named `pod_<project>` (podman-compose's naming), any `cd` in a fallback command line (use `-p` there);
-  - whether the Docker CLI has `container remove` and `network remove` aliases is UNVERIFIED; the guard refuses them either way.
-- The shell is zsh: unquoted `$var` does not word-split (`set -- $r` silently fails). Wrap such loops in `bash -c`.
-- Read upstream code at a pinned version: `gh api "repos/vulsio/<repo>/contents/<path>?ref=<tag-or-sha>" --jq .content | base64 -d`.
-- Navigate Go application code (`cmd/`, `internal/`, and the pinned upstream modules it resolves) with the `LSP` tool before grep or sed. It is the project's `vulnfeed-gopls` plugin (repo map, `.claude/lsp-marketplace/`): gopls v0.24.0 from `tools/gopls/go.mod`, built with the `integration` tag so `*_integration_test.go` files resolve. Use `goToDefinition`, `findReferences`, `goToImplementation`, `hover`, `documentSymbol`, `workspaceSymbol` and the call-hierarchy operations. `LSP` is a deferred tool; load it with ToolSearch `select:LSP` first. Grep stays for non-Go files (specs and plans, YAML, shell, `.claude/hooks`, docs) and for plain-text searches such as log or error strings.
+- **Podman on macOS.** Use `podman compose` where the design says `docker compose`.
+- **Testcontainers.** Ryuk fails on rootless Podman. The SessionStart hook exports `DOCKER_HOST` and `TESTCONTAINERS_RYUK_DISABLED=true` for the session's shell. Outside Claude Code, run:
+  ```sh
+  export DOCKER_HOST="unix://$(podman machine inspect "$(podman machine list --format '{{.Name}}' | head -n1 | tr -d '*')" --format '{{.ConnectionInfo.PodmanSocket.Path}}')" TESTCONTAINERS_RYUK_DISABLED=true
+  ```
+- **Other projects' containers.** Never stop them.
+- **Ports.** Check that 5432 and 8080 are free first: `lsof -nP -iTCP:<port> -sTCP:LISTEN`.
+- **Compose projects.** The project name `vulnfeed` and its volumes (`vulnfeed_pgdata`, `vulnfeed_vfwork`) belong to the earlier project; never touch them. This repo uses `vulnfeed-local`, `vulnfeed-e2e` and `vulnfeed-test` (full real ingests, `deploy/tests/`, API on `127.0.0.1:18080`).
+- **The bash guard** (`bash-guard.sh`) matches commands with quotes removed, so it refuses harmless text that quotes a destructive command, such as a `grep` for one. Search with the Grep tool, or a bracket pattern such as `docker r[m]`. In a `-f deploy/compose.yaml` command line, use `-p` instead of `cd`. Its accepted limits: `.claude/rules/hooks.md`.
+- **zsh.** Unquoted `$var` does not word-split (`set -- $r` silently fails). Wrap such loops in `bash -c`.
+- **Upstream code at a pinned version:**
+  ```sh
+  gh api "repos/vulsio/<repo>/contents/<path>?ref=<tag-or-sha>" --jq .content | base64 -d
+  ```
+- **Navigating Go code.** For `cmd/`, `internal/` and the pinned upstream modules, use the `LSP` tool before grep or sed. Load it with ToolSearch `select:LSP`.
+  - It is the `vulnfeed-gopls` plugin. Its `.lsp.json` runs `go tool -modfile=${CLAUDE_PROJECT_DIR}/tools/gopls/go.mod gopls` (v0.24.0) with `buildFlags: ["-tags=integration"]`, so `*_integration_test.go` files resolve. Check the version with `go tool -modfile=tools/gopls/go.mod gopls version`.
+  - Use `goToDefinition`, `findReferences`, `goToImplementation`, `hover`, `documentSymbol`, `workspaceSymbol` and the call hierarchy.
+  - Enable it once per machine: `claude plugin marketplace add <absolute path to .claude/lsp-marketplace>`, then `claude plugin install vulnfeed-gopls@vulnfeed-dev`, then in `.claude/settings.local.json` `enabledPlugins` set it `true` and `gopls-lsp@claude-plugins-official` `false` (two servers claiming `.go` leaves only the first registered in use).
+  - Grep stays for non-Go files (specs and plans, YAML, shell, hooks, docs) and for plain-text searches such as log strings.
