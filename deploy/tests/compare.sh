@@ -17,12 +17,15 @@
 #     The working tree, the branch and the index are never touched.
 #  2. Resolves `main` of vulsio/windows-vuln-feed to a commit, once, and pins
 #     sources.msrc.ref to it for both runs through a settings file.
-#  3. Downloads the two data files at that commit and picks the IDs. The
-#     sample is the first N IDs of each file after ordering them by a
-#     Park-Miller generator (x = 16807 * x mod 2147483647) seeded with 5, with
-#     one draw per ID in file order. The first 10 draws are dropped, since a
-#     small seed starts small. The generator is written out in awk, so the
-#     same commit gives the same sample on every awk and every machine.
+#  3. Downloads the two data files at that commit and picks the IDs. Only IDs
+#     in the API's forms are kept: CVE-<4 digits>-<4 or more digits> for CVEs
+#     and 5 to 8 digits for KBs. Any other ID is 422 on both sides before a
+#     lookup runs, so it would only shrink the sample. The sample is the first
+#     N kept IDs of each file after ordering them by a Park-Miller generator
+#     (x = 16807 * x mod 2147483647) seeded with 5, with one draw per kept ID
+#     in file order. The first 10 draws are dropped, since a small seed starts
+#     small. The filter and the generator are written out in awk, so the same
+#     commit gives the same sample on every awk and every machine.
 #  4. For each build in turn (old, then new): builds its images (tags
 #     localhost/vulnfeed:cmp-old and cmp-new, and the ingest pair), starts
 #     PostgreSQL and serve, runs `ingest msrc`, requests getMsrcVulnerability
@@ -39,9 +42,15 @@
 # the ingests fetch the real MSRC files. It names only the project
 # vulnfeed-test, its volumes and its own two image pairs; never vulnfeed,
 # vulnfeed-local or vulnfeed-e2e. Like full-ingest.sh, it refuses to start if
-# the project, its volume or its port exists, and it uses `podman compose`
-# when available, else `docker compose` (override with COMPOSE="docker
-# compose"). Needs git, curl, jq, awk, sort, gzip, tar and openssl.
+# the project, either of its volumes (vulnfeed-test_pgdata,
+# vulnfeed-test_vfdata) or its port exists. deploy/compose.yaml pins its
+# container names (container_name), so it also refuses while any container
+# of those names exists, such as the vulnfeed-local stack's vulnfeed-db: it
+# never starts beside another stack, and never takes one down. It checks the
+# old ref's compose file the same way, and both again before each side
+# starts. It uses `podman compose` when available, else `docker compose`
+# (override with COMPOSE="docker compose"). Needs git, curl, jq, awk, sort,
+# gzip, tar and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -111,14 +120,25 @@ ENGINE=${COMPOSE%% *}
 # container_name settings exists. deploy/compose.yaml pins those names, so
 # the owner's vulnfeed-local stack (vulnfeed-db and the others) blocks this
 # one, and a failed `up` here must never lead to a `down` that reaches it.
-# The names come from the file, not from a list kept here.
+# The names come from the file, not from a list kept here. A file with none
+# is refused too: either the parse missed them, and the check would pass
+# without checking, or the file changed and this check needs a new look.
 check_names() {
-	local name taken=
+	local name taken='' count=0
 	while read -r name; do
+		# YAML may quote the name.
+		name=${name#[\"\']}
+		name=${name%[\"\']}
+		[ -n "$name" ] || continue
+		count=$((count + 1))
 		if $ENGINE container inspect "$name" >/dev/null 2>&1; then
 			taken="$taken $name"
 		fi
 	done < <(sed -n 's/^[[:space:]]*container_name:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$1")
+	if [ "$count" -eq 0 ]; then
+		echo "compare: found no container_name in $1, so cannot check that its containers are free; refusing. Nothing was started or removed." >&2
+		return 1
+	fi
 	if [ -n "$taken" ]; then
 		echo "compare: container(s)$taken already exist, and $1 pins those names." >&2
 		echo "compare: another stack (vulnfeed-local?) is up; run \`make down\` first. Nothing was started or removed." >&2
@@ -128,7 +148,8 @@ check_names() {
 
 check_names deploy/compose.yaml || exit 1
 if [ -n "$($ENGINE ps -a -q --filter "label=com.docker.compose.project=$PROJECT")" ] ||
-	$ENGINE volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then
+	$ENGINE volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1 ||
+	$ENGINE volume inspect "${PROJECT}_vfdata" >/dev/null 2>&1; then
 	echo "compare: project $PROJECT already exists; remove it first with deploy/tests/full-ingest.sh --down" >&2
 	exit 1
 fi
@@ -251,9 +272,27 @@ sample() {
 		awk -v n="$1" 'NR <= n' | cut -f2
 }
 
+# in_form <cve|kb>: keeps the IDs on stdin that match the API's path pattern
+# (^CVE-\d{4}-\d{4,}$, ^\d{5,8}$). Spelled without {m,n} intervals, which
+# some awks lack.
+in_form() {
+	case $1 in
+	cve) awk '/^CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9]*$/' ;;
+	kb) awk '/^[0-9][0-9][0-9][0-9][0-9]+$/ && length($0) <= 8' ;;
+	esac
+}
+
 echo "compare: sampling $SAMPLE CVE IDs and $SAMPLE KB IDs (seed $SEED)"
-ids "$data/vulnerability.json.gz" CVEID | sample "$SAMPLE" >"$work/cve-ids"
-ids "$data/supercedence.json.gz" KBID | sample "$SAMPLE" >"$work/kb-ids"
+ids "$data/vulnerability.json.gz" CVEID >"$work/cve-all"
+ids "$data/supercedence.json.gz" KBID >"$work/kb-all"
+in_form cve <"$work/cve-all" | sample "$SAMPLE" >"$work/cve-ids"
+in_form kb <"$work/kb-all" | sample "$SAMPLE" >"$work/kb-ids"
+for kind in cve kb; do
+	all=$(wc -l <"$work/$kind-all" | tr -d ' ')
+	kept=$(in_form "$kind" <"$work/$kind-all" | wc -l | tr -d ' ')
+	echo "compare: $kind: $kept of $all IDs in the API's form"
+done
+rm -f "$work/cve-all" "$work/kb-all"
 echo "compare: $(wc -l <"$work/cve-ids" | tr -d ' ') CVE IDs, $(wc -l <"$work/kb-ids" | tr -d ' ') KB IDs sampled"
 rm -rf "$data"
 

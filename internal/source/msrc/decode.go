@@ -148,10 +148,11 @@ func (r *records[T]) end() error {
 }
 
 // newVulnerabilities reads the vulnerability file's records. Each needs a
-// CVEID, and no text in it may hold U+0000, which PostgreSQL rejects in
-// jsonb (design D3). Every record is kept, those without a CVE-form ID
-// included (O5): LoadFile, not the decoder, skips those, so the PostgreSQL
-// load stores what it always did until it is removed.
+// CVEID, and no text in it may hold U+0000. SQLite stores such text, but the
+// PostgreSQL load refused it (jsonb, design D3), so the rule stays to keep
+// the load's semantics: a file the old load failed still fails. Every record
+// is kept, those without a CVE-form ID included (O5): LoadFile, not the
+// decoder, skips those.
 func newVulnerabilities(r io.Reader, budget int64) (*records[vulnmodel.Vulnerability], error) {
 	return newRecords(r, vulnerabilityFile, budget, func(v *vulnmodel.Vulnerability) (bool, error) {
 		if v.CVEID == "" {

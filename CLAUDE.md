@@ -18,7 +18,6 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `internal/db/` | DSNs, `Prepare`, PostgreSQL error checks, `LazyDriver`/`LazyPool` (`lazy.go`); `dbtest/` is the testcontainers harness and `Forwarder` |
 | `internal/ingest/` | Ingest runs: selection, per-source lock, skip-and-flag, redaction; `upstream.go` sets upstream globals; `ingesttest/` is a fake source |
 | `internal/status/` | Status records (`status/<source>.json` in `storage.dir`, `meta.source_status` for items without a file) and `GET /v1/sources` |
-| `internal/store/`, `internal/durable/` | The SQLite files under `storage.dir` (layout, generations, the per-source file lock); the shared durable file write |
 | `internal/{buildinfo,cache,cveid,linkcheck}/` | Code the modules share: upstream version, list cache, CVE ID order, linkname test helpers |
 | `internal/config/`, `internal/archtest/` | Our configuration (private `viper.New()`); the TEST-010 module-boundary check |
 | `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations. `msrc` is the first on `storage.dir`: it writes a SQLite generation through `ingest.FileSource` (`load.go`, `sql/schema.sql`, sqlc queries in `sqlitedb/`) and reads it through `store.Reader` (`store.go`); it has no PostgreSQL schema, tables or migrations |

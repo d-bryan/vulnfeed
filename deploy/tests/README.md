@@ -106,7 +106,8 @@ touches the working tree or the branch:
    `sources.msrc.ref` to it for both builds, through a settings file;
 3. it downloads the two data files at that commit and samples 2,000 CVE IDs
    and 2,000 KB IDs with seed 5 (a Park-Miller generator written out in awk,
-   so the sample depends on the commit only);
+   so the sample depends on the commit only), from the IDs in the API's
+   forms only, since any other ID is 422 on both sides;
 4. for the old build, then the new one, it starts the stack, runs
    `ingest msrc`, requests `getMsrcVulnerability` for the CVE IDs and
    `getKbSupersedence` for the KB IDs, keeps each response's status and

@@ -392,6 +392,11 @@ Each phase ships on its own, with `make check`, `make test-integration`, `make e
 - **`09-VALIDATION-PLAN.md`:** the MSRC parity goldens (34, in `internal/source/msrc/testdata/parity/`) and `compare.sh` are the phase's evidence.
 - **ADR-002** (superseded by the new ADR-009 above) names the four schemas; its Status line changes with that ADR.
 
+**Where phase 1 departs from this spec.** Both are recorded here; §1 and §2 above are not edited.
+
+- **`meta` for `msrc`.** `upstream_version` holds the windows-vuln-feed code pin and `upstream_revision` the data commit, not the data revision in `upstream_version` that §2 names. The skip rule compares both, with the schema version. `/v1/sources` still reports the commit as `upstreamVersion`, through the status record.
+- **Status files.** There is one file per source, `status/<source>.json`, holding a JSON array of that source's item records. §1 shows one file per item (`<source>[-<feed>][-<family>-<release>].json`). Each record rewrites its source's whole file through a temporary name, under that source's lock.
+
 ## Risks
 
 - **sqlc may not build in CI.** The pinned binary compiles its PostgreSQL parser with cgo (UNVERIFIED for CI). Mitigation: generated code is committed and checked locally by `make check`. If CI can't build sqlc, CI skips the regeneration check.

@@ -60,7 +60,9 @@ type `docker compose`.
 
    `msrc` is one item, the whole feed, so `--feed`, `--family` and
    `--release` do not apply to it. It stores its data as a SQLite file under
-   `storage.dir`, not in PostgreSQL. It downloads windows-vuln-feed's two
+   `storage.dir`, not in PostgreSQL. `storage.dir` (compose: the `vfdata`
+   volume) must be on local disk, not a network filesystem: the ingest lock
+   and SQLite's file locking are unreliable there. It downloads windows-vuln-feed's two
    published files (about 11 MB gzipped) from `raw.githubusercontent.com`,
    at the commit that `sources.msrc.ref` (default `main`) names when the run
    starts. One anonymous `api.github.com` call resolves that commit; GitHub
