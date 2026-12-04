@@ -25,7 +25,7 @@ This points git at `.githooks/`, whose `pre-commit` hook checks what you stage, 
 
 `git commit --no-verify` skips it. Before opening a pull request, run:
 
-- `make check`: lint, unit tests, hook tests, the generated contract (TEST-005), breaking changes against `master` (TEST-006), module tidiness, OpenSpec validation and the full-history secret scan;
+- `make check`: lint, unit tests, hook tests, the generated contract (TEST-005), breaking changes against `master` (TEST-006), module tidiness and the full-history secret scan;
 - `make test-integration` and `make e2e` when a change touches the database, ingest or the deployment: CI never starts a database, so nothing else runs them.
 
 ## CI checks
@@ -67,4 +67,4 @@ The repository owner applies these once, after the first push of `master`:
 
 ## Changes
 
-Behaviour starts as a specification: each change is planned under `openspec/changes/` (proposal, specs, design, tasks) and archived when done; `openspec/specs/` holds the current requirements. The design lives in `docs/architecture/`.
+Behaviour starts as a specification: each change gets a design spec in `docs/superpowers/specs/` and an implementation plan in `docs/superpowers/plans/`, written with the Superpowers skills (brainstorming, then writing-plans), before any code. The design lives in `docs/architecture/`. `docs/archive/openspec/` keeps the capability specs and the archived changes (proposal, design, tasks) of the earlier OpenSpec process, read-only.

@@ -1,7 +1,6 @@
 # Local entry points. `make check` is the local gate: lint, unit tests, hook
 # tests, the committed spec (TEST-005), breaking changes against master
-# (TEST-006), go mod tidy -diff, OpenSpec validation of the specs and the
-# planning-complete changes, and the secret scan of the whole git history.
+# (TEST-006), go mod tidy -diff, and the secret scan of the whole git history.
 # CI (.github/workflows/ci.yml) runs lint, the unit tests, the spec diff, the
 # breaking-change check and the secret scan, and nothing that needs a
 # database: run `make test-integration` and `make e2e` by hand
@@ -31,7 +30,7 @@ endif
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy openspec check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up sync down clean clean-image
+.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking git-hooks licences release-snapshot release-check up sync down clean clean-image
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -109,19 +108,7 @@ hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hook
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff
 
-# The openspec-validate hook's rule (strengthen-test-suite O1): the specs,
-# and each active change whose planning is complete; a change paused on an
-# owner decision is skipped. Needs jq.
-openspec: ## openspec: validate the specs and every planning-complete change (skipped without the CLI)
-	@if ! command -v openspec >/dev/null 2>&1; then echo 'skip openspec validate: openspec CLI missing'; exit 0; fi; \
-	openspec validate --specs --strict --no-interactive || exit 1; \
-	for c in $$(openspec list --json | jq -r '.changes[].name'); do \
-		planned=$$(openspec status --change "$$c" --json | jq -r '.isPlanningComplete // .isComplete // false'); \
-		if [ "$$planned" = true ]; then openspec validate "$$c" --type change --strict --no-interactive || exit 1; \
-		else echo "skip $$c: planning not complete"; fi; \
-	done
-
-check: lint test hooks-test spec api-breaking tidy openspec secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), tidy, OpenSpec, secret scan
+check: lint test hooks-test spec api-breaking tidy secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), tidy, secret scan
 	git diff --exit-code api/
 
 image: clean-image ## image: remove, then build the serve and ingest images the compose file uses

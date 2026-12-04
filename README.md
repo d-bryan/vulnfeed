@@ -116,7 +116,7 @@ make test               # unit tests with the race detector
 make test-integration   # adds the PostgreSQL tests (testcontainers; needs Podman or Docker)
 make lint               # golangci-lint
 make spec               # regenerate api/
-make check              # lint, tests, a stale api/, go mod tidy, OpenSpec validation, the history secret scan
+make check              # lint, tests, a stale api/, go mod tidy, the history secret scan
 make e2e                # bring up the compose deployment and check it end to end
 make licences           # the licence of every linked module, into build/licences
 ```
@@ -139,7 +139,8 @@ The design is written down before the code:
 
 - [`docs/architecture/`](docs/architecture/README.md): problem statement, requirements, quality attributes, domain model, architecture, roadmap, validation plan and open questions.
 - [`docs/architecture/adr/`](docs/architecture/adr/): the architecture decisions, from embedding the upstreams as libraries (ADR-001) to the loopback default (ADR-008).
-- [`openspec/`](openspec/): the specification of each capability in [`openspec/specs/`](openspec/specs/), and every change made to it, archived with its proposal, design and tasks in [`openspec/changes/archive/`](openspec/changes/archive/).
+- [`docs/superpowers/`](docs/superpowers/): the design spec (`specs/`) and implementation plan (`plans/`) of each change.
+- [`docs/archive/openspec/`](docs/archive/openspec/): the earlier record, kept read-only: the specification of each capability in [`specs/`](docs/archive/openspec/specs/), and every change made under it, archived with its proposal, design and tasks in [`changes/archive/`](docs/archive/openspec/changes/archive/).
 
 ## Licence
 
