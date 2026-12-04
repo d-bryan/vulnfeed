@@ -515,6 +515,40 @@ func TestStoreConcurrentReads(t *testing.T) {
 	}
 }
 
+// goval applies ?arch only to amazon, oracle and fedora (GetByPackName,
+// GetByCveID): for any other family an arch none of the packages carries
+// changes nothing, on either read.
+func TestNonArchFamilyIgnoresArch(t *testing.T) {
+	root := t.TempDir()
+	publishRoots(t, root, "debian", "12", storeSchemaVersion, testRoot(ovalconfig.Debian, "12", "deb", 3))
+	s := testStore(t, root, defaultOVAL, nil)
+	ctx := t.Context()
+	for _, limit := range []int{1, api.ObjectPageSize} {
+		want, err := s.PackagePage(ctx, "debian", "12", "pkg", "", "", limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.PackagePage(ctx, "debian", "12", "pkg", "s390x", "", limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(want.Items) == 0 || mustJSON(t, got) != mustJSON(t, want) {
+			t.Errorf("PackagePage limit %d with arch s390x = %s, want the answer without arch %s", limit, mustJSON(t, got), mustJSON(t, want))
+		}
+	}
+	want, err := s.ByCve(ctx, "debian", "12", "CVE-2024-0001", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ByCve(ctx, "debian", "12", "CVE-2024-0001", "s390x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(want) == 0 || mustJSON(t, got) != mustJSON(t, want) {
+		t.Errorf("ByCve with arch s390x = %s, want the answer without arch %s", mustJSON(t, got), mustJSON(t, want))
+	}
+}
+
 // Every definition maps through applyReadRules: Debian's field only for
 // Debian, as GetByPackName preloads it.
 func TestReadRulesApplied(t *testing.T) {

@@ -38,6 +38,7 @@ Check:
 - `TestReadRulesMatchUpstream` and `TestReleaseRulesMatchUpstream`, which hash the goval code `rules.go` restates;
 - `TestFedoraPortMatchesUpstream` and `TestUbuntuPortMatchesUpstream`, which hash the upstream code each port copies; `TestCopiedFilesCarryNotice`;
 - `TestParity`: a goval model or converter change shows there, with `TestOvalFieldCoverage`;
+- `TestPackageReadsMatchUpstream` and `TestCveReadsMatchUpstream`, which compare every fixture package and CVE read with goval's own `GetByPackName` and `GetByCveID` on goval's SQLite driver (the test binary links goval's `db` package; the `serve` binary does not);
 - `TestBuildDeterministic` and `TestCaptureSourcesCoverBuild`;
 - `TestHTTPPathsMatchUpstream`, which hashes `fetchFileWithUA` and lists every HTTP client site (`harden-ingest-fetch` D8);
 - the TEST-009 build goldens, which also show whether Canonical changed its phrasing again.
