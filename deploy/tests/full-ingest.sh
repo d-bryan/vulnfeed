@@ -17,9 +17,9 @@
 # PostgreSQL and serve under the project vulnfeed-test with throwaway
 # passwords, publishes the API on 127.0.0.1:${VULNFEED_TEST_PORT:-18080}
 # only, runs each ingest while sampling its container's peak memory and /tmp
-# use, prints each item's outcome, the PostgreSQL schema sizes and GET
-# /v1/sources (the only report of msrc, whose data is a file under
-# storage.dir), and removes the project with its volume (down -v) and its two
+# use, prints each item's outcome, the PostgreSQL schema sizes, the sizes of
+# oval and msrc under storage.dir (du of the vfdata volume) and GET
+# /v1/sources, and removes the project with its volume (down -v) and its two
 # images unless --keep is given.
 #
 # It reaches the real network: the ingests fetch the upstream feeds. It
@@ -200,14 +200,27 @@ for args in "$@"; do
 	fi
 done
 
-# msrc stores its data in a SQLite file under storage.dir, not in PostgreSQL, so
-# it has no schema to size; its commit and state are in GET /v1/sources below.
-echo "full-ingest: schema sizes (PostgreSQL; msrc is not in it)"
+# msrc and oval store their data as SQLite generations under storage.dir, not
+# in PostgreSQL, so they have no schema to size.
+echo "full-ingest: schema sizes (PostgreSQL; msrc and oval are not in it)"
 compose exec -T postgres psql --no-psqlrc -U postgres -d vulnfeed -At -F ' ' -c \
 	"SELECT n.nspname, pg_size_pretty(sum(pg_total_relation_size(c.oid))::bigint)
 	 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-	 WHERE n.nspname IN ('cve', 'cpe', 'oval', 'meta') AND c.relkind IN ('r', 'm')
+	 WHERE n.nspname IN ('cve', 'cpe', 'meta') AND c.relkind IN ('r', 'm')
 	 GROUP BY n.nspname ORDER BY n.nspname" 2>/dev/null | sed 's/^/  /' || true
+
+# The vfdata volume is read through a container of the ingest image (it has a
+# shell; serve's has none), read-only and removed at once, so that `down -v`
+# can still remove the volume. A generation's size is its whole item: the
+# previous generation, kept for in-flight readers, is counted too.
+echo "full-ingest: storage.dir sizes (the vfdata volume)"
+# shellcheck disable=SC2016 # expanded by the container's shell
+$ENGINE run --rm --network none -v "${PROJECT}_vfdata:/var/lib/vulnfeed:ro" --entrypoint sh \
+	localhost/vulnfeed-ingest:test -c '
+		cd /var/lib/vulnfeed 2>/dev/null || exit 0
+		for d in oval msrc; do [ -d "$d" ] && du -sh "$d"; done
+		[ -d oval ] && for d in oval/*/; do du -sh "${d%/}"; done
+		true' 2>/dev/null | sed 's/^/  /' || true
 
 echo "full-ingest: GET /v1/sources"
 sources=$(curl -s --max-time 30 "http://127.0.0.1:$PORT/v1/sources" || true)

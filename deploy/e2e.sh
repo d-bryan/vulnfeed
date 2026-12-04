@@ -224,6 +224,14 @@ status_file_exists() { # status_file_exists <source>
 		jq -e . "$docdir/$1.status.json" >/dev/null
 }
 check "ingest wrote /var/lib/vulnfeed/status/cve.json into the vfdata volume" status_file_exists cve
+# vfdata_file_exists <path under /var/lib/vulnfeed>: the same, for a file
+# whose content this script does not read, such as an item's CURRENT.
+vfdata_file_exists() {
+	local id
+	id=$($ENGINE create -v "${PROJECT}_vfdata:/var/lib/vulnfeed:ro" localhost/vulnfeed-ingest:local) || return 1
+	created+=("$id")
+	$ENGINE cp "$id:/var/lib/vulnfeed/$1" "$docdir/vfdata-probe" && [ -s "$docdir/vfdata-probe" ]
+}
 cve_id=$(compose exec -T postgres psql -U postgres -d vulnfeed -tAc \
 	"SELECT cve_id FROM cve.paloaltos WHERE cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY cve_id LIMIT 1" \
 	2>/dev/null | tr -d '[:space:]' || true)
@@ -289,8 +297,13 @@ check "GET /v1/cpes/search?title=<that title>&limit=1 returns it with score 1" \
 
 # TEST-017, OVAL part (add-oval-module design D12): Alpine 3.24 is two small
 # YAML files from secdb.alpinelinux.org, loaded by the one-shot ingest
-# service; serve reads it back through all three OVAL operations, for a
-# package and a CVE taken from the loaded rows. Alpine names no advisories.
+# service; serve reads it back through all three OVAL operations. Alpine
+# names no advisories. OVAL data is a SQLite generation in vfdata
+# (owned-sqlite-storage phase 2), so the package and CVE come from the feed
+# itself: main.yaml, the first of goval's two alpine URLs (fetcher/alpine at
+# v0.15.3). goval makes one definition per CVE a package's secfixes list,
+# so the package is the first one with a CVE, and the CVE the first in the
+# API's form (goval keeps the text before a space).
 set +e
 oval_out=$(compose run --rm ingest oval --family alpine --release 3.24 2>&1)
 oval_code=$?
@@ -300,12 +313,18 @@ if [ "$oval_code" != 0 ]; then
 	echo "e2e: ingest output (last 20 lines):" >&2
 	printf '%s\n' "$oval_out" | tail -20 >&2
 fi
-oval_pkg=$(psql_one "SELECT p.name FROM oval.packages p JOIN oval.definitions d ON p.definition_id = d.id
-	JOIN oval.roots r ON d.root_id = r.id WHERE r.family = 'alpine' AND r.os_version = '3.24' ORDER BY p.name LIMIT 1" | tr -d '[:space:]')
-oval_cve=$(psql_one "SELECT c.cve_id FROM oval.cves c JOIN oval.advisories a ON c.advisory_id = a.id
-	JOIN oval.definitions d ON a.definition_id = d.id JOIN oval.roots r ON d.root_id = r.id
-	WHERE r.family = 'alpine' AND r.os_version = '3.24' AND c.cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY c.cve_id LIMIT 1" | tr -d '[:space:]')
-check "oval tables hold an alpine/3.24 package ('${oval_pkg}') and CVE ('${oval_cve}')" \
+check "ingest published /var/lib/vulnfeed/oval/alpine-3.24/CURRENT into the vfdata volume" \
+	vfdata_file_exists oval/alpine-3.24/CURRENT
+alpine_secdb=$docdir/alpine-3.24-main.yaml
+oval_pkg=
+oval_cve=
+if curl -sf --max-time 120 -o "$alpine_secdb" https://secdb.alpinelinux.org/v3.24/main.yaml; then
+	oval_pkg=$(awk '/^packages:/ { p = 1; next }
+		p && $1 == "name:" { name = $2; next }
+		p && name != "" && $1 == "-" && $2 ~ /^CVE-/ { print name; exit }' "$alpine_secdb")
+	oval_cve=$(awk '$1 == "-" && $2 ~ /^CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9]*$/ { print $2; exit }' "$alpine_secdb")
+fi
+check "Alpine's secdb v3.24/main.yaml gives a package ('${oval_pkg}') and a CVE ('${oval_cve}')" \
 	bash -c "[ -n '$oval_pkg' ] && [[ '$oval_cve' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]]"
 check "GET /v1/oval/alpine/3.24/packages/$oval_pkg is 200 with a page of definitions" \
 	bash -c "curl -sf \"$base/v1/oval/alpine/3.24/packages/\$1\" | jq -e '.items | length > 0' >/dev/null" \

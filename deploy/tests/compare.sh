@@ -2,14 +2,15 @@
 # Real-data comparison of two vulnfeed builds (deploy/tests/README.md).
 #
 #   deploy/tests/compare.sh <old-git-ref> msrc
+#   deploy/tests/compare.sh <old-git-ref> oval
 #
-# Confirms that the build in the working tree answers the MSRC operations
-# byte for byte as the build at <old-git-ref> does, on real data. Only `msrc`
-# is supported today; the second argument names the source so that `oval`
-# can follow. Environment: COMPARE_SAMPLE (default 2000) sets how many CVE IDs
-# and how many KB IDs are requested; VULNFEED_TEST_PORT (default 18080).
+# Confirms that the build in the working tree answers the MSRC or the OVAL
+# operations byte for byte as the build at <old-git-ref> does, on real data.
+# Environment: COMPARE_SAMPLE (default 2000) sets how many IDs of each kind
+# are requested; VULNFEED_TEST_PORT (default 18080); for oval,
+# COMPARE_OVAL_RELEASES (below).
 #
-# What it does, in order, on the vulnfeed-test compose project:
+# msrc mode, in order, on the vulnfeed-test compose project:
 #
 #  1. Extracts <old-git-ref> with `git archive` into a directory under build/
 #     (git-ignored, and inside the repository because the Podman machine
@@ -35,22 +36,55 @@
 #     the old PostgreSQL path and the new one the storage.dir path.
 #  5. Compares the two directories and prints how many requests differ.
 #
+# oval mode: steps 1, 4 and 5 as above, with `ingest oval`, and:
+#
+#  - Settings. A settings file pins sources.oval to one release per family,
+#    from COMPARE_OVAL_RELEASES (default "debian=12 ubuntu=24.04 alpine=3.24
+#    redhat=9 oracle=9 amazon=2023 fedora=45 suse.suse-enterprise-server=15
+#    suse.opensuse-leap=16.0"). A family it leaves out is turned off ([]).
+#    OVAL feeds have no revision to pin, so the two ingests run back to back
+#    and a difference is checked against the feed before it counts
+#    (deploy/tests/README.md).
+#  - Request list, made once from the old side after its ingest:
+#    listOvalAdvisories of each release, every page (limit=25, the
+#    maximum); the (release, CVE) pairs from those pages and, for alpine,
+#    which names no advisories, from Alpine's two secdb files; the (release,
+#    package) pairs from the old side's listOvalByCve answers for the sampled
+#    CVEs (affectedPackages[].name). The same sampler, seed 5, picks
+#    COMPARE_SAMPLE pairs of each kind from the sorted, distinct pairs, CVE
+#    IDs in the API's form only. A dotless suse-enterprise-server release
+#    such as 15 also serves its service packs, so each of its requests is
+#    also made for 15.1 to 15.7; one with no root answers empty on both sides.
+#  - Replay. The list is replayed on each side. A package or advisories
+#    request follows nextCursor and keeps every page's status and body, in
+#    order, as one request.
+#  - Comparison. Status and body compare byte for byte. A package or CVE
+#    body that differs is compared again after a jq canonicalization that
+#    sorts, by tojson, the arrays inside each definition whose order is
+#    unspecified today (affectedPackages, references, and the advisory's
+#    cves, bugzillas, affectedResolutions with their components, and
+#    affectedCpes), as the parity tests do.
+#  - On a difference it lists every differing request and keeps both
+#    directories, the request list, the ingest logs and each side's
+#    GET /v1/sources.
+#
 # Exit 0 only when no request differs. Exit 1 for a difference or any failure,
 # 2 for a bad argument.
 #
-# It reaches the real network: GitHub's API and raw.githubusercontent.com, and
-# the ingests fetch the real MSRC files. It names only the project
-# vulnfeed-test, its volumes and its own two image pairs; never vulnfeed,
-# vulnfeed-local or vulnfeed-e2e. Like full-ingest.sh, it refuses to start if
-# the project, either of its volumes (vulnfeed-test_pgdata,
-# vulnfeed-test_vfdata) or its port exists. deploy/compose.yaml pins its
-# container names (container_name), so it also refuses while any container
-# of those names exists, such as the vulnfeed-local stack's vulnfeed-db: it
-# never starts beside another stack, and never takes one down. It checks the
-# old ref's compose file the same way, and both again before each side
-# starts. It uses `podman compose` when available, else `docker compose`
-# (override with COMPOSE="docker compose"). Needs git, curl, jq, awk, sort,
-# gzip, tar and openssl.
+# It reaches the real network: for msrc, GitHub's API and
+# raw.githubusercontent.com, and the ingests fetch the real MSRC files; for
+# oval, secdb.alpinelinux.org and every configured release's feeds. It names
+# only the project vulnfeed-test, its volumes and its own two image pairs;
+# never vulnfeed, vulnfeed-local or vulnfeed-e2e. Like full-ingest.sh, it
+# refuses to start if the project, either of its volumes
+# (vulnfeed-test_pgdata, vulnfeed-test_vfdata) or its port exists.
+# deploy/compose.yaml pins its container names (container_name), so it also
+# refuses while any container of those names exists, such as the
+# vulnfeed-local stack's vulnfeed-db: it never starts beside another stack,
+# and never takes one down. It checks the old ref's compose file the same
+# way, and both again before each side starts. It uses `podman compose` when
+# available, else `docker compose` (override with COMPOSE="docker compose").
+# Needs git, curl, jq, awk, sort, gzip, tar and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -59,6 +93,11 @@ PORT=${VULNFEED_TEST_PORT:-18080}
 SAMPLE=${COMPARE_SAMPLE:-2000}
 SEED=5
 REPO=vulsio/windows-vuln-feed
+OVAL_RELEASES=${COMPARE_OVAL_RELEASES:-debian=12 ubuntu=24.04 alpine=3.24 redhat=9 oracle=9 amazon=2023 fedora=45 suse.suse-enterprise-server=15 suse.opensuse-leap=16.0}
+# The keys of sources.oval, in deploy/config.yaml's order.
+OVAL_KEYS="debian ubuntu alpine redhat oracle amazon fedora suse.suse-enterprise-server suse.opensuse-leap"
+# listOvalAdvisories' largest page (api.ObjectPageSize).
+OVAL_PAGE=25
 
 usage() {
 	sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -75,10 +114,13 @@ if [ $# -ne 2 ]; then
 fi
 OLD_REF=$1
 MODE=$2
-if [ "$MODE" != msrc ]; then
-	echo "compare: unsupported source '$MODE' (only msrc)" >&2
+case "$MODE" in
+msrc | oval) ;;
+*)
+	echo "compare: unsupported source '$MODE' (msrc or oval)" >&2
 	exit 2
-fi
+	;;
+esac
 for v in PORT SAMPLE; do
 	case "${!v}" in
 	'' | *[!0-9]*)
@@ -95,6 +137,48 @@ if [ "$SAMPLE" -lt 1 ]; then
 	echo "compare: COMPARE_SAMPLE must be at least 1" >&2
 	exit 2
 fi
+
+# oval_release <key>: the release COMPARE_OVAL_RELEASES gives the key, or
+# nothing.
+oval_release() {
+	local tok
+	for tok in $OVAL_RELEASES; do
+		if [ "${tok%%=*}" = "$1" ]; then
+			printf '%s\n' "${tok#*=}"
+			return 0
+		fi
+	done
+}
+if [ "$MODE" = oval ]; then
+	seen=' '
+	for tok in $OVAL_RELEASES; do
+		key=${tok%%=*}
+		rel=${tok#*=}
+		case " $OVAL_KEYS " in
+		*" $key "*) ;;
+		*)
+			echo "compare: COMPARE_OVAL_RELEASES: unknown family '$key' (one of: $OVAL_KEYS)" >&2
+			exit 2
+			;;
+		esac
+		case "$seen" in
+		*" $key "*)
+			echo "compare: COMPARE_OVAL_RELEASES: '$key' given twice; give one release per family" >&2
+			exit 2
+			;;
+		esac
+		seen="$seen$key "
+		if ! [[ $rel =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+			echo "compare: COMPARE_OVAL_RELEASES: '$tok' is not <family>=<release>, such as debian=12" >&2
+			exit 2
+		fi
+	done
+	if [ "$seen" = ' ' ]; then
+		echo "compare: COMPARE_OVAL_RELEASES names no release" >&2
+		exit 2
+	fi
+fi
+
 for tool in git curl jq awk sort gzip tar openssl; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
 		echo "compare: $tool is required" >&2
@@ -205,24 +289,59 @@ echo "compare: extracting $OLD_REF ($OLD_SHA) into ${old_tree#"$repo_root"/}"
 chmod -R u=rwX,go=rX "$old_tree"
 check_names "$old_tree/deploy/compose.yaml" || exit 1
 
-echo "compare: resolving $REPO main"
-commit=$(curl -sf --max-time 60 -H 'Accept: application/vnd.github.sha' \
-	"https://api.github.com/repos/$REPO/commits/main") ||
-	{ echo "compare: could not resolve $REPO main on api.github.com" >&2; exit 1; }
-if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
-	echo "compare: main resolved to '$commit', not a commit SHA" >&2
-	exit 1
-fi
-echo "compare: pinned MSRC commit $commit"
+# The settings file both builds read (readable by the images' users).
+commit=
+if [ "$MODE" = msrc ]; then
+	echo "compare: resolving $REPO main"
+	commit=$(curl -sf --max-time 60 -H 'Accept: application/vnd.github.sha' \
+		"https://api.github.com/repos/$REPO/commits/main") ||
+		{ echo "compare: could not resolve $REPO main on api.github.com" >&2; exit 1; }
+	if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
+		echo "compare: main resolved to '$commit', not a commit SHA" >&2
+		exit 1
+	fi
+	echo "compare: pinned MSRC commit $commit"
 
-# The settings file both builds read. A SHA pins the data (deploy/config.yaml).
-umask 022
-cat >"$work/config.yaml" <<EOF
+	# A SHA pins the data (deploy/config.yaml).
+	umask 022
+	cat >"$work/config.yaml" <<EOF
 sources:
   msrc:
     ref: $commit
 EOF
-umask 077
+	umask 077
+else
+	# Every key of sources.oval, so that a family left out is off rather
+	# than at its default releases.
+	umask 022
+	{
+		echo "sources:"
+		echo "  oval:"
+		for key in $OVAL_KEYS; do
+			rel=$(oval_release "$key")
+			list='[]'
+			[ -n "$rel" ] && list="[\"$rel\"]"
+			case "$key" in
+			suse.suse-enterprise-server)
+				echo "    suse:"
+				echo "      ${key#suse.}: $list"
+				;;
+			suse.*) echo "      ${key#suse.}: $list" ;;
+			*) echo "    $key: $list" ;;
+			esac
+		done
+	} >"$work/config.yaml"
+	umask 077
+	# One line per configured release: the family as the API's path names
+	# it, a tab, the release.
+	for key in $OVAL_KEYS; do
+		rel=$(oval_release "$key")
+		if [ -n "$rel" ]; then
+			printf '%s\t%s\n' "${key#suse.}" "$rel"
+		fi
+	done >"$work/oval-targets"
+	echo "compare: OVAL releases $(tr '\t\n' '/ ' <"$work/oval-targets")"
+fi
 {
 	echo "POSTGRES_PASSWORD=test-only-$(openssl rand -hex 16)"
 	echo "VULNFEED_INGEST_PASSWORD=test-only-$(openssl rand -hex 16)"
@@ -244,32 +363,15 @@ services:
 EOF
 done
 
-# Both files at the pinned commit, and their IDs.
-raw="https://raw.githubusercontent.com/$REPO/$commit"
-echo "compare: downloading the two files at the pinned commit"
-curl -sf --max-time 600 -o "$data/vulnerability.json.gz" "$raw/dist/vulnerability/vulnerability.json.gz" ||
-	{ echo "compare: could not download the vulnerability file at $commit" >&2; exit 1; }
-curl -sf --max-time 600 -o "$data/supercedence.json.gz" "$raw/dist/supercedence/supercedence.json.gz" ||
-	{ echo "compare: could not download the supersedence file at $commit" >&2; exit 1; }
-
-# ids <file.gz> <field>: the field of every element of the top-level array,
-# in file order. --stream keeps memory to one value, because the vulnerability
-# file is 244 MB as JSON; a path of length 2 is [index, field], so a field of
-# the same name deeper in a record is not matched.
-ids() {
-	gzip -dc "$1" | jq -r --stream -n --arg f "$2" \
-		'inputs | select(length == 2 and (.[0] | length) == 2 and .[0][1] == $f) | .[1]'
-}
-
-# sample <count>: reads IDs on stdin, writes count of them, in an order set by
-# the seeded generator (see the header). awk, not head, takes the first count,
-# because head's early exit would fail the pipeline under pipefail. Ties,
-# which a generator period far beyond the input size makes rare, break on the
-# ID.
+# sample <count>: reads lines on stdin, writes count of them, in an order set
+# by the seeded generator (see the header). awk, not head, takes the first
+# count, because head's early exit would fail the pipeline under pipefail.
+# Ties, which a generator period far beyond the input size makes rare, break
+# on the rest of the line (an ID, or oval's tab-separated pair).
 sample() {
 	awk -v seed="$SEED" 'BEGIN { x = seed; for (i = 0; i < 10; i++) x = (x * 16807) % 2147483647 } { x = (x * 16807) % 2147483647; printf "%d\t%s\n", x, $0 }' |
-		LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2 |
-		awk -v n="$1" 'NR <= n' | cut -f2
+		LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2 |
+		awk -v n="$1" 'NR <= n' | cut -f2-
 }
 
 # in_form <cve|kb>: keeps the IDs on stdin that match the API's path pattern
@@ -282,18 +384,37 @@ in_form() {
 	esac
 }
 
-echo "compare: sampling $SAMPLE CVE IDs and $SAMPLE KB IDs (seed $SEED)"
-ids "$data/vulnerability.json.gz" CVEID >"$work/cve-all"
-ids "$data/supercedence.json.gz" KBID >"$work/kb-all"
-in_form cve <"$work/cve-all" | sample "$SAMPLE" >"$work/cve-ids"
-in_form kb <"$work/kb-all" | sample "$SAMPLE" >"$work/kb-ids"
-for kind in cve kb; do
-	all=$(wc -l <"$work/$kind-all" | tr -d ' ')
-	kept=$(in_form "$kind" <"$work/$kind-all" | wc -l | tr -d ' ')
-	echo "compare: $kind: $kept of $all IDs in the API's form"
-done
-rm -f "$work/cve-all" "$work/kb-all"
-echo "compare: $(wc -l <"$work/cve-ids" | tr -d ' ') CVE IDs, $(wc -l <"$work/kb-ids" | tr -d ' ') KB IDs sampled"
+if [ "$MODE" = msrc ]; then
+	# Both files at the pinned commit, and their IDs.
+	raw="https://raw.githubusercontent.com/$REPO/$commit"
+	echo "compare: downloading the two files at the pinned commit"
+	curl -sf --max-time 600 -o "$data/vulnerability.json.gz" "$raw/dist/vulnerability/vulnerability.json.gz" ||
+		{ echo "compare: could not download the vulnerability file at $commit" >&2; exit 1; }
+	curl -sf --max-time 600 -o "$data/supercedence.json.gz" "$raw/dist/supercedence/supercedence.json.gz" ||
+		{ echo "compare: could not download the supersedence file at $commit" >&2; exit 1; }
+
+	# ids <file.gz> <field>: the field of every element of the top-level
+	# array, in file order. --stream keeps memory to one value, because the
+	# vulnerability file is 244 MB as JSON; a path of length 2 is [index,
+	# field], so a field of the same name deeper in a record is not matched.
+	ids() {
+		gzip -dc "$1" | jq -r --stream -n --arg f "$2" \
+			'inputs | select(length == 2 and (.[0] | length) == 2 and .[0][1] == $f) | .[1]'
+	}
+
+	echo "compare: sampling $SAMPLE CVE IDs and $SAMPLE KB IDs (seed $SEED)"
+	ids "$data/vulnerability.json.gz" CVEID >"$work/cve-all"
+	ids "$data/supercedence.json.gz" KBID >"$work/kb-all"
+	in_form cve <"$work/cve-all" | sample "$SAMPLE" >"$work/cve-ids"
+	in_form kb <"$work/kb-all" | sample "$SAMPLE" >"$work/kb-ids"
+	for kind in cve kb; do
+		all=$(wc -l <"$work/$kind-all" | tr -d ' ')
+		kept=$(in_form "$kind" <"$work/$kind-all" | wc -l | tr -d ' ')
+		echo "compare: $kind: $kept of $all IDs in the API's form"
+	done
+	rm -f "$work/cve-all" "$work/kb-all"
+	echo "compare: $(wc -l <"$work/cve-ids" | tr -d ' ') CVE IDs, $(wc -l <"$work/kb-ids" | tr -d ' ') KB IDs sampled"
+fi
 rm -rf "$data"
 
 # request <dir> <name> <path>: the response's status and body, in files named
@@ -304,9 +425,113 @@ request() {
 	printf '%s\n' "${code:-000}" >"$1/$2.status"
 }
 
+# fetch_pages <file prefix> <path>: requests path and, while the answer is a
+# 200 with a nextCursor, the next page. Each page's status is a line of
+# <prefix>.status and its body a line of <prefix>.body, in order. A request
+# with no cursor (listOvalByCve) is one page.
+fetch_pages() {
+	local prefix=$1 path=$2 sep='?' cursor='' code pages=0
+	case $path in *\?*) sep='&' ;; esac
+	: >"$prefix.status"
+	: >"$prefix.body"
+	while :; do
+		pages=$((pages + 1))
+		if [ -n "$cursor" ]; then
+			code=$(curl -s --max-time 60 -o "$work/page" -w '%{http_code}' \
+				"http://127.0.0.1:$PORT$path${sep}cursor=$cursor" || true)
+		else
+			code=$(curl -s --max-time 60 -o "$work/page" -w '%{http_code}' "http://127.0.0.1:$PORT$path" || true)
+		fi
+		: >>"$work/page"
+		printf '%s\n' "${code:-000}" >>"$prefix.status"
+		cat "$work/page" >>"$prefix.body"
+		printf '\n' >>"$prefix.body"
+		[ "$code" = 200 ] || return 0
+		# The cursor arrives URI-encoded for the next request.
+		cursor=$(jq -r '.nextCursor // empty | @uri' "$work/page" 2>/dev/null || true)
+		[ -n "$cursor" ] || return 0
+		# A cursor that never ends is a failure of its own; the line makes
+		# the request differ from any real answer.
+		if [ "$pages" -ge 100000 ]; then
+			printf 'compare: gave up after %s pages\n' "$pages" >>"$prefix.status"
+			return 0
+		fi
+	done
+}
+
+# oval_expand <family> <release>: the releases a request for this release
+# is made for. A dotless suse-enterprise-server release also serves its
+# service packs <release>.1 to <release>.7.
+oval_expand() {
+	printf '%s\n' "$2"
+	if [ "$1" = suse-enterprise-server ] && [[ $2 != *.* ]]; then
+		local n
+		for n in 1 2 3 4 5 6 7; do
+			printf '%s.%s\n' "$2" "$n"
+		done
+	fi
+}
+
+# oval_list: writes the request list, one "<kind>\t<path>" line per request
+# (kind adv, cve or pkg), from the old side's answers (see the header).
+oval_list() {
+	local fam rel r cve name repo probe=$work/probe
+	: >"$work/requests"
+	: >"$work/cve-pool"
+	while IFS=$'\t' read -r fam rel; do
+		for r in $(oval_expand "$fam" "$rel"); do
+			printf 'adv\t/v1/oval/%s/%s/advisories?limit=%s\n' "$fam" "$r" "$OVAL_PAGE" >>"$work/requests"
+			fetch_pages "$probe" "/v1/oval/$fam/$r/advisories?limit=$OVAL_PAGE"
+			{ jq -r '.items[]?.cveIds[]?' "$probe.body" 2>/dev/null || true; } | in_form cve |
+				awk -v f="$fam" -v r="$rel" '{ print f "\t" r "\t" $0 }' >>"$work/cve-pool"
+		done
+		if [ "$fam" = alpine ]; then
+			# goval's two URLs (fetcher/alpine at v0.15.3); goval keeps the
+			# text of a secfixes entry before its first space.
+			for repo in main community; do
+				curl -sf --max-time 120 -o "$probe.yaml" "https://secdb.alpinelinux.org/v$rel/$repo.yaml" ||
+					{ echo "compare: could not download Alpine's v$rel/$repo.yaml" >&2; return 1; }
+				awk '$1 == "-" && $2 ~ /^CVE-/ { print $2 }' "$probe.yaml" | in_form cve |
+					awk -v f="$fam" -v r="$rel" '{ print f "\t" r "\t" $0 }' >>"$work/cve-pool"
+			done
+		fi
+	done <"$work/oval-targets"
+	LC_ALL=C sort -u "$work/cve-pool" | sample "$SAMPLE" >"$work/cve-sample"
+	echo "compare: $(wc -l <"$work/cve-sample" | tr -d ' ') (release, CVE) pairs sampled of $(LC_ALL=C sort -u "$work/cve-pool" | wc -l | tr -d ' ')"
+
+	: >"$work/pkg-pool"
+	while IFS=$'\t' read -r fam rel cve; do
+		for r in $(oval_expand "$fam" "$rel"); do
+			printf 'cve\t/v1/oval/%s/%s/cves/%s\n' "$fam" "$r" "$cve" >>"$work/requests"
+			fetch_pages "$probe" "/v1/oval/$fam/$r/cves/$cve"
+			{ jq -r '.definitions[]?.affectedPackages[]?.name' "$probe.body" 2>/dev/null || true; } |
+				awk -v f="$fam" -v r="$rel" 'NF { print f "\t" r "\t" $0 }' >>"$work/pkg-pool"
+		done
+	done <"$work/cve-sample"
+	LC_ALL=C sort -u "$work/pkg-pool" | sample "$SAMPLE" >"$work/pkg-sample"
+	echo "compare: $(wc -l <"$work/pkg-sample" | tr -d ' ') (release, package) pairs sampled of $(LC_ALL=C sort -u "$work/pkg-pool" | wc -l | tr -d ' ')"
+
+	while IFS=$'\t' read -r fam rel name; do
+		for r in $(oval_expand "$fam" "$rel"); do
+			printf 'pkg\t/v1/oval/%s/%s/packages/%s\n' "$fam" "$r" "$(jq -rn --arg v "$name" '$v | @uri')" >>"$work/requests"
+		done
+	done <"$work/pkg-sample"
+	rm -f "$probe.status" "$probe.body" "$probe.yaml"
+	echo "compare: $(wc -l <"$work/requests" | tr -d ' ') requests in the list"
+}
+
+# oval_replay <dir>: every request of the list, request i into <dir>/req-i.
+oval_replay() {
+	local i=0 kind path
+	while IFS=$'\t' read -r kind path; do
+		i=$((i + 1))
+		fetch_pages "$1/req-$i" "$path"
+	done <"$work/requests"
+}
+
 # run_side <old|new> <out dir>
 run_side() {
-	local side=$1 dir=$2 tag=cmp-$1 i id enc code tree=$repo_root
+	local side=$1 dir=$2 tag=cmp-$1 i id enc code tree=$repo_root first
 	[ "$side" = old ] && tree=$old_tree
 	# Checked again right before anything starts, since the earlier check
 	# was minutes ago (builds, downloads).
@@ -320,28 +545,38 @@ run_side() {
 	echo "compare: [$side] starting project $PROJECT (API on 127.0.0.1:$PORT)"
 	side_compose "$side" up --wait --quiet-pull postgres vulnfeed >"$work/$side-up.log" 2>&1 ||
 		{ tail -20 "$work/$side-up.log" >&2; return 1; }
-	echo "compare: [$side] ingest msrc"
-	if ! side_compose "$side" run --rm ingest msrc >"$work/$side-ingest.log" 2>&1; then
-		echo "compare: [$side] ingest msrc failed; last lines:" >&2
+	echo "compare: [$side] ingest $MODE ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+	if ! side_compose "$side" run --rm ingest "$MODE" >"$work/$side-ingest.log" 2>&1; then
+		echo "compare: [$side] ingest $MODE failed; last lines:" >&2
 		tail -20 "$work/$side-ingest.log" >&2
 		return 1
 	fi
+	curl -s --max-time 30 -o "$work/$side-sources.json" "http://127.0.0.1:$PORT/v1/sources" || true
 	echo "compare: [$side] requesting"
-	i=0
-	while IFS= read -r id; do
-		i=$((i + 1))
-		enc=$(jq -rn --arg v "$id" '$v | @uri')
-		request "$dir" "cve-$i" "/v1/msrc/vulnerabilities/$enc"
-	done <"$work/cve-ids"
-	i=0
-	while IFS= read -r id; do
-		i=$((i + 1))
-		enc=$(jq -rn --arg v "$id" '$v | @uri')
-		request "$dir" "kb-$i" "/v1/msrc/kbs/$enc/supersedence"
-	done <"$work/kb-ids"
+	if [ "$MODE" = msrc ]; then
+		i=0
+		while IFS= read -r id; do
+			i=$((i + 1))
+			enc=$(jq -rn --arg v "$id" '$v | @uri')
+			request "$dir" "cve-$i" "/v1/msrc/vulnerabilities/$enc"
+		done <"$work/cve-ids"
+		i=0
+		while IFS= read -r id; do
+			i=$((i + 1))
+			enc=$(jq -rn --arg v "$id" '$v | @uri')
+			request "$dir" "kb-$i" "/v1/msrc/kbs/$enc/supersedence"
+		done <"$work/kb-ids"
+		first=$dir/cve-1.status
+	else
+		if [ "$side" = old ]; then
+			oval_list || return 1
+		fi
+		oval_replay "$dir"
+		first=$dir/req-1.status
+	fi
 	# A run that answered nothing at all (serve down) is a failure of the
 	# run, not a difference.
-	code=$(cat "$dir/cve-1.status" 2>/dev/null || echo 000)
+	code=$(head -n 1 "$first" 2>/dev/null || echo 000)
 	if [ "$code" = 000 ]; then
 		echo "compare: [$side] serve did not answer on 127.0.0.1:$PORT" >&2
 		return 1
@@ -353,34 +588,93 @@ run_side() {
 run_side old "$out_old"
 run_side new "$out_new"
 
+# The unspecified-order arrays of each definition, sorted by their JSON
+# (parityEqual in internal/source/oval/parity_requests_test.go). Every other
+# array, the definitions' own order and the key order count.
+canon='def srt(k): if (.[k] | type) == "array" then .[k] |= sort_by(tojson) else . end;
+def defn: srt("affectedPackages") | srt("references")
+	| if (.advisory | type) == "object" then .advisory |= (
+		(if (.affectedResolutions | type) == "array"
+			then .affectedResolutions |= map(if type == "object" then srt("components") else . end)
+			else . end)
+		| srt("cves") | srt("bugzillas") | srt("affectedResolutions") | srt("affectedCpes"))
+	else . end;
+def defs(k): if (.[k] | type) == "array" then .[k] |= map(if type == "object" then defn else . end) else . end;
+if type == "object" then defs("items") | defs("definitions") else . end'
+
+# same_canonical <old body> <new body>: both bodies equal after canon.
+same_canonical() {
+	local a b
+	a=$(jq -c "$canon" "$1" 2>/dev/null) || return 1
+	b=$(jq -c "$canon" "$2" 2>/dev/null) || return 1
+	[ "$a" = "$b" ]
+}
+
 # Per request: it differs when its status or its body does.
 differ=0
 total=0
 : >"$work/differing"
-for f in "$out_old"/*.status; do
-	name=$(basename "$f" .status)
-	total=$((total + 1))
-	if ! cmp -s "$f" "$out_new/$name.status" || ! cmp -s "$out_old/$name.body" "$out_new/$name.body"; then
-		differ=$((differ + 1))
-		echo "$name" >>"$work/differing"
+if [ "$MODE" = msrc ]; then
+	for f in "$out_old"/*.status; do
+		name=$(basename "$f" .status)
+		total=$((total + 1))
+		if ! cmp -s "$f" "$out_new/$name.status" || ! cmp -s "$out_old/$name.body" "$out_new/$name.body"; then
+			differ=$((differ + 1))
+			echo "$name" >>"$work/differing"
+		fi
+	done
+	# Files only one side wrote count as differences too.
+	if ! diff -rq "$out_old" "$out_new" >"$work/diff.txt" 2>&1 && [ "$differ" -eq 0 ]; then
+		differ=$(wc -l <"$work/diff.txt" | tr -d ' ')
+		cat "$work/diff.txt" >&2
 	fi
-done
-# Files only one side wrote count as differences too.
-if ! diff -rq "$out_old" "$out_new" >"$work/diff.txt" 2>&1 && [ "$differ" -eq 0 ]; then
-	differ=$(wc -l <"$work/diff.txt" | tr -d ' ')
-	cat "$work/diff.txt" >&2
+else
+	# Every request of the list on both sides; a missing file differs.
+	i=0
+	while IFS=$'\t' read -r kind path; do
+		i=$((i + 1))
+		total=$((total + 1))
+		name=req-$i
+		same=1
+		if ! cmp -s "$out_old/$name.status" "$out_new/$name.status"; then
+			same=0
+		elif ! cmp -s "$out_old/$name.body" "$out_new/$name.body"; then
+			same=0
+			if [ "$kind" != adv ] && same_canonical "$out_old/$name.body" "$out_new/$name.body"; then
+				same=1
+			fi
+		fi
+		if [ "$same" = 0 ]; then
+			differ=$((differ + 1))
+			printf '%s\t%s\n' "$name" "$path" >>"$work/differing"
+		fi
+	done <"$work/requests"
 fi
 
 if [ "$differ" -gt 0 ]; then
-	echo "compare: first differing requests (status old/new):" >&2
-	head -n 10 "$work/differing" | while read -r name; do
-		echo "  $name: $(cat "$out_old/$name.status") / $(cat "$out_new/$name.status")" >&2
-	done
 	# The directories are removed with the work directory; keep the evidence.
 	keep=$(mktemp -d "${TMPDIR:-/tmp}/vulnfeed-compare.XXXXXX")
 	cp -R "$out_old" "$keep/old"
 	cp -R "$out_new" "$keep/new"
+	if [ "$MODE" = msrc ]; then
+		echo "compare: first differing requests (status old/new):" >&2
+		head -n 10 "$work/differing" | while read -r name; do
+			echo "  $name: $(cat "$out_old/$name.status") / $(cat "$out_new/$name.status")" >&2
+		done
+	else
+		cp "$work/requests" "$work/differing" "$keep/"
+		cp "$work"/*-ingest.log "$work"/*-sources.json "$keep/" 2>/dev/null || true
+		echo "compare: differing requests (status old / new, one per page):" >&2
+		while IFS=$'\t' read -r name path; do
+			echo "  $name $path: $(tr '\n' ' ' <"$out_old/$name.status" 2>/dev/null)/ $(tr '\n' ' ' <"$out_new/$name.status" 2>/dev/null)" >&2
+		done <"$work/differing"
+		echo "compare: check each against its feed before counting it (deploy/tests/README.md)" >&2
+	fi
 	echo "compare: responses kept in $keep" >&2
 fi
-echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, MSRC commit $commit)"
+if [ "$MODE" = msrc ]; then
+	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, MSRC commit $commit)"
+else
+	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, OVAL releases $(tr '\t\n' '/ ' <"$work/oval-targets" | sed 's/ $//'))"
+fi
 [ "$differ" -eq 0 ]
