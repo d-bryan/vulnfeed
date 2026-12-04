@@ -284,6 +284,27 @@ func TestCaptureSourcesCoverBuild(t *testing.T) {
 	}
 }
 
+// A record holds its compressed bytes only. zstd's EncodeAll gives a small
+// input a buffer as large as the input itself, so an uncopied record would
+// keep the definition's full size alive: on the real Oracle file (279 MB,
+// 11,260 definitions) that was 457 MB of heap for 21.6 MB of records.
+func TestCaptureSourcesRecordsAreCompact(t *testing.T) {
+	for _, c := range sourceCases() {
+		recs, err := captureSources(familyByName(c.family), c.rel, c.files(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var length, capacity int
+		for _, r := range recs {
+			length += len(r.zstd)
+			capacity += cap(r.zstd)
+		}
+		if capacity > length+length/4+64*len(recs) {
+			t.Errorf("%s: records hold %d bytes of capacity for %d bytes of data", c.name, capacity, length)
+		}
+	}
+}
+
 // A capture reads the bodies and leaves them alone.
 func TestCaptureSourcesKeepsBodies(t *testing.T) {
 	for _, c := range sourceCases() {

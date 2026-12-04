@@ -1,8 +1,6 @@
 package oval
 
 import (
-	"context"
-	"fmt"
 	"time"
 
 	fetchutil "github.com/vulsio/goval-dictionary/fetcher/util"
@@ -16,8 +14,8 @@ import (
 // Name is the source argument and the source column of its status records.
 const Name = "oval"
 
-// schema is the PostgreSQL schema goval-dictionary migrates and loads into
-// (ADR-002).
+// schema is the PostgreSQL schema serve still reads goval-dictionary's
+// tables from (ADR-002), until the read side moves to storage.dir too.
 const schema = "oval"
 
 // Fetched is what a fetch step returns for one release: the raw feed files,
@@ -37,7 +35,7 @@ type Fetched struct {
 // FetchStep fetches one release of a family over the network.
 type FetchStep = func(release string) (Fetched, error)
 
-// Source is the oval source for ingest (ingest.Source).
+// Source is the oval source for ingest (ingest.FileSource).
 type Source struct {
 	cfg config.OVALSource
 	// steps replaces the default fetch step of the families it names.
@@ -66,9 +64,6 @@ func NewSource(cfg config.OVALSource, opts ...Option) *Source {
 // Name implements ingest.Source.
 func (s *Source) Name() string { return Name }
 
-// Schema implements ingest.DBSource.
-func (s *Source) Schema() string { return schema }
-
 // Items implements ingest.Source: one item per configured family and
 // release, families in the fixed order of families, releases in configured
 // order (spec oval-source, "OVAL release items"; design D3). Every item is
@@ -92,22 +87,5 @@ func (s *Source) StaleAfter() time.Duration { return s.cfg.StaleAfter }
 func (s *Source) UpstreamVersion() string { return upstreamVersion() }
 
 // ApplyUpstreamSettings implements ingest.Source: it sets goval's
-// config.Revision, which fetch_meta records (design D2).
+// config.Revision, which goval's fetchers send in the User-Agent (design D2).
 func (s *Source) ApplyUpstreamSettings() { setUpstreamRevision() }
-
-// Load implements ingest.DBSource: it loads one family and release through
-// sourceDSN, the ingest role's DSN with search_path set to the oval schema.
-func (s *Source) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
-	f := familyByName(it.Family)
-	if f == nil {
-		return fmt.Errorf("oval family %q is unknown", it.Family)
-	}
-	fetch, ok := s.steps[f.name]
-	if !ok {
-		fetch = f.fetch
-	}
-	if fetch == nil {
-		return fmt.Errorf("oval family %s has no fetch step", f.name)
-	}
-	return load(ctx, sourceDSN, f, it.Release, fetch)
-}

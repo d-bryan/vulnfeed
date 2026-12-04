@@ -94,7 +94,10 @@ func captureSources(f *family, rel string, fetched Fetched) (map[string]sourceRe
 				return nil
 			}
 			sum := sha256.Sum256(raw)
-			recs[id] = sourceRecord{zstd: store.Compress(raw), sha256: hex.EncodeToString(sum[:])}
+			// zstd gives a small input a buffer as large as the input; the
+			// copy keeps only the compressed bytes alive until the write
+			// (TestCaptureSourcesRecordsAreCompact).
+			recs[id] = sourceRecord{zstd: bytes.Clone(store.Compress(raw)), sha256: hex.EncodeToString(sum[:])}
 			return nil
 		})
 		if err != nil {

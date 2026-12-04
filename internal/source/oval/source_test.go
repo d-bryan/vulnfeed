@@ -8,7 +8,6 @@ import (
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
@@ -139,19 +138,6 @@ func TestStaleAfter(t *testing.T) {
 	c.StaleAfter = 48 * time.Hour
 	if d := NewSource(c).StaleAfter(); d != 48*time.Hour {
 		t.Errorf("StaleAfter() = %v, want 48h", d)
-	}
-}
-
-func TestNameAndSchema(t *testing.T) {
-	src := NewSource(defaultOVAL)
-	if src.Name() != "oval" || src.Schema() != "oval" {
-		t.Errorf("Name, Schema = %q, %q; want oval, oval", src.Name(), src.Schema())
-	}
-	if !slices.Contains(db.SourceSchemas, src.Schema()) {
-		t.Errorf("schema %q is not one of %v", src.Schema(), db.SourceSchemas)
-	}
-	if err := ingest.CheckSources([]ingest.Source{src}); err != nil {
-		t.Error(err)
 	}
 }
 

@@ -24,9 +24,9 @@ func upstreamVersion() string {
 }
 
 // setUpstreamRevision sets goval-dictionary's config.Revision, which its
-// GetFetchMeta and UpsertFetchMeta write into fetch_meta (db/rdb.go) and its
-// fetchers send in the User-Agent (fetcher/util/fetcher.go, v0.15.3). config.Version stays empty, as goval's own release
-// build sets it through ldflags. Only ingest calls it, through
+// fetchers send in the User-Agent (fetcher/util/fetcher.go, v0.15.3).
+// config.Version stays empty, as goval's own release build sets it through
+// ldflags. Only ingest calls it, through
 // Source.ApplyUpstreamSettings (spec ingest-runs, "Source upstream settings
 // are set by ingest only").
 func setUpstreamRevision() {

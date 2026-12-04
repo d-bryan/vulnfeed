@@ -1,27 +1,40 @@
-//go:build integration
-
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
+	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	fetchutil "github.com/vulsio/goval-dictionary/fetcher/util"
 
+	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/source/oval"
+	"github.com/d-bryan/vulnfeed/internal/status"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // ovalSamples is the oval module's sample feed directory.
 const ovalSamples = "../../internal/source/oval/testdata/feeds"
+
+// ovalStorage points storage.dir at a new empty directory and the ingest
+// DSN at a database that does not answer: `ingest oval` loads into
+// storage.dir and must never need PostgreSQL. It returns storage.dir.
+func ovalStorage(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("VULNFEED_STORAGE_DIR", dir)
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	return dir
+}
 
 // withOvalSteps makes the binary know only the oval source, configured
 // with the families in keep (each with its configured releases) and loading
@@ -95,63 +108,51 @@ func oracleStep(t *testing.T) oval.FetchStep {
 	}
 }
 
-// ovalStatus returns each oval entry of GET /v1/sources by family/release.
-func ovalStatus(t *testing.T) map[string]map[string]any {
+// ovalStatus returns each oval entry of GET /v1/sources by family/release,
+// as serve derives it from the status files and the published generations
+// in storage.dir; the PostgreSQL half of the list is left empty.
+func ovalStatus(t *testing.T) map[string]status.SourceStatus {
 	t.Helper()
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, items := listSources(t, cfg)
-	if code != http.StatusOK {
-		t.Fatalf("/v1/sources status = %d", code)
+	e := statusEndpoint(cfg, nil, nil)
+	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return nil, nil })
+	a, err := api.New(status.Register(e))
+	if err != nil {
+		t.Fatal(err)
 	}
-	out := map[string]map[string]any{}
-	for _, it := range items {
-		if it["source"] == "oval" {
-			out[it["feed"].(string)+"/"+it["release"].(string)] = it
+	rec := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/sources = %d %s", rec.Code, rec.Body)
+	}
+	var body status.SourceList
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]status.SourceStatus{}
+	for _, it := range body.Items {
+		if it.Source == oval.Name {
+			out[it.Feed+"/"+it.Release] = it
 		}
 	}
 	return out
 }
 
-// ovalDefinitions counts each root's definitions by goval
-// "family/os_version", read as the ingest role.
-func ovalDefinitions(t *testing.T) map[string]int {
+// ovalGeneration is the meta of family/rel's published generation, or the
+// zero Meta when nothing is published.
+func ovalGeneration(t *testing.T, dir, family, rel string) store.Meta {
 	t.Helper()
-	cfg, err := config.Load("")
+	m, err := store.Current(t.Context(), dir, oval.Name, family+"-"+rel)
+	if errors.Is(err, store.ErrNotPublished) {
+		return store.Meta{}
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	dsn, err := db.SourceDSN(cfg.Database.IngestDSN, "oval")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(ctx) }()
-	rows, err := conn.Query(ctx, `SELECT r.family || '/' || r.os_version, count(*)::int
-		FROM roots r JOIN definitions d ON d.root_id = r.id GROUP BY 1`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	out := map[string]int{}
-	for rows.Next() {
-		var k string
-		var n int
-		if err := rows.Scan(&k, &n); err != nil {
-			t.Fatal(err)
-		}
-		out[k] = n
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return out
+	return m
 }
 
 // Spec oval-source, "An OVAL release load replaces that release's
@@ -159,18 +160,18 @@ func ovalDefinitions(t *testing.T) map[string]int {
 // gate); "OVAL loads record the upstream version": scenario "Version
 // recorded". After a first load of every alpine and debian item, a run
 // where debian/12 answers 404 exits 3, flags debian/12 unavailable with its
-// earlier rows kept, and loads the rest.
+// published generation kept, and loads the rest. No PostgreSQL is needed.
 func TestIngestOvalReleaseFailsExit3(t *testing.T) {
-	serveDB(t)
+	dir := ovalStorage(t)
 	keep := []string{"debian", "alpine"}
 	withOvalSteps(t, keep, map[string]oval.FetchStep{"debian": debianStep(t), "alpine": alpineStep(t)})
 	if code, _, stderr := runCLI(t, "ingest", "oval"); code != 0 {
 		t.Fatalf("first run: exit %d; stderr:\n%s", code, stderr)
 	}
-	before := ovalDefinitions(t)
-	for _, k := range []string{"debian/13", "debian/12", "alpine/3.24", "alpine/3.23"} {
-		if before[k] == 0 {
-			t.Fatalf("first run stored no definitions for %s: %v", k, before)
+	debian12 := ovalGeneration(t, dir, "debian", "12")
+	for _, k := range [][2]string{{"debian", "13"}, {"debian", "12"}, {"alpine", "3.24"}, {"alpine", "3.23"}} {
+		if m := ovalGeneration(t, dir, k[0], k[1]); m.Records == 0 {
+			t.Fatalf("first run published no definitions for %s/%s: %+v", k[0], k[1], m)
 		}
 	}
 
@@ -179,17 +180,20 @@ func TestIngestOvalReleaseFailsExit3(t *testing.T) {
 	if code != 3 {
 		t.Fatalf("second run: exit %d, want 3; stderr:\n%s", code, stderr)
 	}
+	if strings.Contains(stderr, "preparing database") {
+		t.Errorf("ingest oval prepared the database:\n%s", stderr)
+	}
 
-	if after := ovalDefinitions(t); after["debian/12"] != before["debian/12"] {
-		t.Errorf("debian/12 has %d definitions after the failed reload, want the earlier %d", after["debian/12"], before["debian/12"])
+	if m := ovalGeneration(t, dir, "debian", "12"); m.Generation != debian12.Generation {
+		t.Errorf("debian/12 publishes %s after the failed reload, want the earlier %s", m.Generation, debian12.Generation)
 	}
 	st := ovalStatus(t)
-	if s := st["debian/12"]; s["status"] != "unavailable" || !strings.Contains(s["lastError"].(string), "404") {
-		t.Errorf("debian/12 status = %v, want unavailable with the 404", s)
+	if s := st["debian/12"]; s.Status != status.Unavailable || !strings.Contains(s.LastError, "404") {
+		t.Errorf("debian/12 status = %+v, want unavailable with the 404", s)
 	}
 	for _, k := range []string{"debian/13", "alpine/3.24", "alpine/3.23"} {
-		if s := st[k]; s["status"] != "ok" || s["upstreamVersion"] != "v0.15.3" {
-			t.Errorf("%s status = %v, want ok with upstreamVersion v0.15.3", k, s)
+		if s := st[k]; s.Status != status.OK || s.UpstreamVersion != "v0.15.3" {
+			t.Errorf("%s status = %+v, want ok with upstreamVersion v0.15.3", k, s)
 		}
 	}
 }
@@ -199,17 +203,17 @@ func TestIngestOvalReleaseFailsExit3(t *testing.T) {
 // fix-oval-read-consistency design D4). After a first load of debian/12, a
 // run of that one item whose feed repeats a definition exits 1, flags
 // debian/12 unavailable with an error naming debian, 12 and the ID, and
-// keeps its earlier definitions.
+// keeps its published generation.
 func TestIngestOvalRepeatedDefinitionIDExit1(t *testing.T) {
-	serveDB(t)
+	dir := ovalStorage(t)
 	keep := []string{"debian"}
 	withOvalSteps(t, keep, map[string]oval.FetchStep{"debian": debianStep(t)})
 	if code, _, stderr := runCLI(t, "ingest", "oval", "--family", "debian", "--release", "12"); code != 0 {
 		t.Fatalf("first run: exit %d; stderr:\n%s", code, stderr)
 	}
-	before := ovalDefinitions(t)
-	if before["debian/12"] == 0 {
-		t.Fatalf("first run stored no debian/12 definitions: %v", before)
+	before := ovalGeneration(t, dir, "debian", "12")
+	if before.Records == 0 {
+		t.Fatalf("first run published no debian/12 definitions: %+v", before)
 	}
 
 	const id = "oval:org.debian:def:71475824035904533640313774911074609996"
@@ -228,38 +232,74 @@ func TestIngestOvalRepeatedDefinitionIDExit1(t *testing.T) {
 		t.Fatalf("second run: exit %d, want 1; stderr:\n%s", code, stderr)
 	}
 
-	if after := ovalDefinitions(t); after["debian/12"] != before["debian/12"] {
-		t.Errorf("debian/12 has %d definitions after the failed reload, want the earlier %d", after["debian/12"], before["debian/12"])
+	if m := ovalGeneration(t, dir, "debian", "12"); m.Generation != before.Generation {
+		t.Errorf("debian/12 publishes %s after the failed reload, want the earlier %s", m.Generation, before.Generation)
 	}
 	s := ovalStatus(t)["debian/12"]
-	lastError, _ := s["lastError"].(string)
-	if s["status"] != "unavailable" || !strings.Contains(lastError, id) || !strings.Contains(lastError, "debian 12") {
-		t.Errorf("debian/12 status = %v, want unavailable naming debian 12 and %s", s, id)
+	if s.Status != status.Unavailable || !strings.Contains(s.LastError, id) || !strings.Contains(s.LastError, "debian 12") {
+		t.Errorf("debian/12 status = %+v, want unavailable naming debian 12 and %s", s, id)
 	}
 }
 
 // Spec oval-source, "An OVAL load that stores nothing fails": scenario
 // "Release the feed does not hold" (TEST-011, OVAL case at CLI level;
 // CR-051, strengthen-test-suite design D6). Oracle's file holds 9 and 10,
-// not the configured 8.9: the run exits 1 and /v1/sources flags oracle/8.9
-// unavailable with an error naming the family and the release.
+// not the configured 8.9: the run exits 1, nothing is published for
+// oracle/8.9, and /v1/sources flags it unavailable with an error naming the
+// family and the release.
 func TestIngestOvalReleaseNotHeldExit1(t *testing.T) {
-	serveDB(t)
+	dir := ovalStorage(t)
 	t.Setenv("VULNFEED_SOURCES_OVAL_ORACLE", "8.9")
 	withOvalSteps(t, []string{"oracle"}, map[string]oval.FetchStep{"oracle": oracleStep(t)})
 	code, _, stderr := runCLI(t, "ingest", "oval", "--family", "oracle", "--release", "8.9")
 	if code != 1 {
 		t.Fatalf("exit %d, want 1; stderr:\n%s", code, stderr)
 	}
-	s := ovalStatus(t)["oracle/8.9"]
-	if s == nil {
+	s, ok := ovalStatus(t)["oracle/8.9"]
+	if !ok {
 		t.Fatalf("/v1/sources lists no oracle/8.9: %v", ovalStatus(t))
 	}
-	msg, _ := s["lastError"].(string)
-	if s["status"] != "unavailable" || !strings.Contains(msg, "oracle") || !strings.Contains(msg, "8.9") {
-		t.Errorf("oracle/8.9 status = %v, want unavailable with an error naming oracle and 8.9", s)
+	if s.Status != status.Unavailable || !strings.Contains(s.LastError, "oracle") || !strings.Contains(s.LastError, "8.9") {
+		t.Errorf("oracle/8.9 status = %+v, want unavailable with an error naming oracle and 8.9", s)
 	}
-	if n := ovalDefinitions(t)["oracle/8.9"]; n != 0 {
-		t.Errorf("oracle/8.9 stored %d definitions, want none", n)
+	if m := ovalGeneration(t, dir, "oracle", "8.9"); m != (store.Meta{}) {
+		t.Errorf("oracle/8.9 published %+v, want nothing", m)
+	}
+}
+
+// ovalRevisionProbe is the oval source with LoadFile replaced: it records
+// goval's config.Revision when an item loads, and loads nothing.
+type ovalRevisionProbe struct {
+	*oval.Source
+	seen string
+}
+
+func (p *ovalRevisionProbe) LoadFile(context.Context, *store.Build, ingest.Item) (store.Meta, error) {
+	if p.seen == "" {
+		p.seen = ovalconfig.Revision
+	}
+	return store.Meta{}, ingest.ErrUnchanged
+}
+
+// Spec ingest-runs, "Source upstream settings are set by ingest only":
+// scenario "OVAL revision in place before the first item". goval's fetchers
+// send config.Revision in the User-Agent, so ingest sets it before the
+// first item loads.
+func TestIngestAppliesOvalRevision(t *testing.T) {
+	ovalStorage(t)
+	old := ovalconfig.Revision
+	t.Cleanup(func() { ovalconfig.Revision = old })
+	ovalconfig.Revision = ""
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe := &ovalRevisionProbe{Source: oval.NewSource(cfg.Sources.OVAL)}
+	withSources(t, probe)
+	if code, _, stderr := runCLI(t, "ingest", "oval", "--family", "alpine", "--release", "3.24"); code != 0 {
+		t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
+	}
+	if probe.seen == "" || probe.seen != probe.UpstreamVersion() {
+		t.Errorf("goval config.Revision = %q when the first item loaded, want %q", probe.seen, probe.UpstreamVersion())
 	}
 }

@@ -1,172 +1,343 @@
 package oval
 
 import (
+	"cmp"
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
+	"slices"
 	"strings"
-	"time"
 
-	"github.com/jackc/pgx/v5"
-	ovaldb "github.com/vulsio/goval-dictionary/db"
 	"github.com/vulsio/goval-dictionary/models"
+
+	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/source/oval/sqlitedb"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// dialect is goval-dictionary's dbtype for PostgreSQL.
-const dialect = "postgres"
+// insertBatch bounds the rows of one build transaction (store.Batcher). It
+// is a variable so a test can cross a batch boundary with a small fixture.
+var insertBatch = 5000
 
-// load runs the database half shared by every goval command
-// (commands/fetch-<distro>.go at v0.15.3) around one release's fetch and
-// build (design D3):
+// loadSummaryMsg is the message of the line each load logs with its counts.
+const loadSummaryMsg = "oval definitions stored"
+
+// afterRootWritten, when set, is called after each root's rows are in the
+// build, with the root's release; an error fails the load there. It is a
+// test seam, nil in production: it lets a test fail a load after some roots
+// are written, which no fixture can do through the build.
+var afterRootWritten func(osVersion string) error
+
+// StoreItem implements ingest.FileSource: each configured family and
+// release is its own item file.
+func (s *Source) StoreItem(it ingest.Item) string { return storeItem(it.Family, it.Release) }
+
+// SchemaVersion implements ingest.FileSource.
+func (s *Source) SchemaVersion() int { return storeSchemaVersion }
+
+// step returns the family of it and the fetch step that loads it.
+func (s *Source) step(it ingest.Item) (*family, FetchStep, error) {
+	f := familyByName(it.Family)
+	if f == nil {
+		return nil, nil, fmt.Errorf("oval family %q is unknown", it.Family)
+	}
+	fetch, ok := s.steps[f.name]
+	if !ok {
+		fetch = f.fetch
+	}
+	if fetch == nil {
+		return nil, nil, fmt.Errorf("oval family %s has no fetch step", f.name)
+	}
+	return f, fetch, nil
+}
+
+// LoadFile implements ingest.FileSource: it fetches one family and release,
+// builds every root its glue returns, and writes them all into b, which
+// ingest publishes as one generation (spec section 3; owner decision O4).
+// A failure anywhere, on any root, discards the build, so every root keeps
+// its earlier load.
 //
-//	NewDB (migrates the oval schema) -> GetFetchMeta -> OutDated check ->
-//	UpsertFetchMeta -> fetch -> build -> checks -> one InsertOval per root ->
-//	delete orphan components -> LastFetchedAt -> UpsertFetchMeta
+// The definitions are captured as published before the build, because
+// buildSUSE clears each body it parses. A body that cannot be captured as
+// published (errNoSource) still loads, with NULL sources and a warning; any
+// other capture error fails the item.
 //
-// Nothing is written before the whole release is fetched, built and checked
-// (at least one definition; no definition ID twice in a root), so a failed
-// fetch, build or check keeps the release's rows. InsertOval replaces one
-// root in one transaction and returns Commit's error, so a failed insert
-// keeps that root's earlier rows; a SUSE release's earlier service-pack roots
-// in the same load stay replaced (spec scenario "SUSE service pack fails part
-// way"). Fedora's load stamps LastFetchedAt too, which its upstream command
-// skips.
-//
-// After the inserts, load deletes the components a reload left behind
-// (deleteOrphanComponents). A failure there fails the item, as a failed
-// UpsertFetchMeta after the inserts does; the roots stay replaced.
-//
-// Upstream ignores ctx, so cancelling stops before a release, not inside one.
-// Errors may carry the DSN; ingest redacts every recorded or logged error.
-func load(ctx context.Context, sourceDSN string, f *family, rel string, fetch FetchStep) (err error) {
+// Nothing is written before the whole release is fetched, built and checked:
+// at least one definition, at least one affected package, and no definition
+// ID twice in a root. goval's fetchers ignore ctx, so cancelling stops
+// between steps and between roots, not inside a fetch.
+func (s *Source) LoadFile(ctx context.Context, b *store.Build, it ingest.Item) (store.Meta, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return store.Meta{}, err
 	}
-
-	drv, err := ovaldb.NewDB(dialect, sourceDSN, false, ovaldb.Option{})
-	if drv != nil {
-		// Upstream's commands never close it.
-		defer func() {
-			if cerr := drv.CloseDB(); cerr != nil {
-				err = errors.Join(err, fmt.Errorf("close oval database: %w", cerr))
-			}
-		}()
-	}
+	f, fetch, err := s.step(it)
 	if err != nil {
-		return fmt.Errorf("open oval database: %w", err)
+		return store.Meta{}, err
 	}
-
-	meta, err := drv.GetFetchMeta()
-	if err != nil {
-		return fmt.Errorf("read oval fetch metadata: %w", err)
-	}
-	if meta.OutDated() {
-		return fmt.Errorf("oval schema version %d is older than goval-dictionary's %d; drop the oval schema's tables and ingest again", meta.SchemaVersion, models.LatestSchemaVersion)
-	}
-	// As upstream does: record the schema version before the first insert.
-	if err := drv.UpsertFetchMeta(meta); err != nil {
-		return fmt.Errorf("write oval fetch metadata: %w", err)
-	}
-
+	rel := it.Release
 	fetched, err := fetch(rel)
 	if err != nil {
-		return fmt.Errorf("fetch oval %s %s: %w", f.name, rel, err)
+		return store.Meta{}, fmt.Errorf("fetch oval %s %s: %w", f.name, rel, err)
+	}
+
+	sources, err := captureSources(f, rel, fetched)
+	switch {
+	case errors.Is(err, errNoSource):
+		slog.Default().Warn("oval definitions cannot be kept as published; their source is left empty",
+			"source", Name, "item", it.String(), "error", err.Error())
+		sources = nil
+	case err != nil:
+		return store.Meta{}, fmt.Errorf("oval %s %s: %w", f.name, rel, err)
 	}
 	roots, err := f.build(rel, fetched)
 	if err != nil {
-		return fmt.Errorf("build oval %s %s: %w", f.name, rel, err)
+		return store.Meta{}, fmt.Errorf("build oval %s %s: %w", f.name, rel, err)
 	}
+	keepBuiltSources(sources, roots)
+
 	// Upstream skips a release it does not know without error (Oracle's
 	// filter, Amazon's "Skip unknown amazon"); fail it before any write
 	// instead (design D6).
 	if definitionsFor(f, rel, roots) == 0 {
-		return fmt.Errorf("no definitions loaded for %s %s", f.name, rel)
+		return store.Meta{}, fmt.Errorf("no definitions loaded for %s %s", f.name, rel)
 	}
 	// Definitions that name no affected package are as empty for a scanner:
 	// a vendor's new phrasing builds definitions the converter finds no
 	// package in (Ubuntu, O8). The floor is per release, not per definition,
 	// because Debian legitimately has definitions without packages (design D7).
 	if packagesFor(f, rel, roots) == 0 {
-		return fmt.Errorf("no affected packages loaded for %s %s", f.name, rel)
+		return store.Meta{}, fmt.Errorf("no affected packages loaded for %s %s", f.name, rel)
 	}
-	// A root holding a definition ID twice would break the package pages'
-	// cursor key; fail before any write (design D4 of
+	// A root holding a definition ID twice would fail on the definition
+	// table's key; fail before any write, naming it (design D4 of
 	// fix-oval-read-consistency).
 	if err := uniqueDefinitionIDs(f, rel, roots); err != nil {
-		return err
+		return store.Meta{}, err
 	}
 
-	if err := insertRoots(drv, f, rel, roots); err != nil {
-		return err
+	if _, err := b.DB.ExecContext(ctx, schemaSQL); err != nil {
+		return store.Meta{}, fmt.Errorf("create the oval tables: %w", err)
 	}
-
-	if err := deleteOrphanComponents(ctx, sourceDSN); err != nil {
-		return fmt.Errorf("oval %s %s: %w", f.name, rel, err)
+	n, err := writeRoots(ctx, b.DB, roots, sources)
+	if err != nil {
+		return store.Meta{}, fmt.Errorf("oval %s %s: %w", f.name, rel, err)
 	}
-
-	meta.LastFetchedAt = time.Now()
-	if err := drv.UpsertFetchMeta(meta); err != nil {
-		return fmt.Errorf("write oval fetch metadata: %w", err)
-	}
-	return nil
+	return store.Meta{UpstreamVersion: upstreamVersion(), Records: n}, nil
 }
 
-// rootInserter is the part of goval's db.DB that insertRoots uses
-// (InsertOval(*models.Root) error at v0.15.3, db/db.go).
-type rootInserter interface {
-	InsertOval(root *models.Root) error
-}
-
-// insertRoots stores roots in order, one InsertOval (one transaction) each,
-// and drops each root once it is stored, so a SUSE release's inserted
-// service packs can be collected while the next one inserts
-// (bound-ingest-memory design D3). InsertOval keeps no reference to a root
-// after it returns. The first error stops it; the roots after the failed one
-// are left as they were, and nothing reads roots afterwards.
-func insertRoots(drv rootInserter, f *family, rel string, roots []models.Root) error {
-	for i := range roots {
-		if err := drv.InsertOval(&roots[i]); err != nil {
-			return fmt.Errorf("insert oval %s %s (release %s): %w", f.name, rel, roots[i].OSVersion, err)
+// keepBuiltSources deletes the records of every definition no root holds.
+// Oracle's one file holds every Oracle Linux release, so its capture holds
+// records for the definitions the build drops; the rows are written while
+// the roots are still held, so only the kept records should be (the task 7
+// note on bound-ingest-memory). A nil map is left as it is.
+func keepBuiltSources(sources map[string]sourceRecord, roots []models.Root) {
+	if sources == nil {
+		return
+	}
+	built := map[string]bool{}
+	for _, r := range roots {
+		for _, d := range r.Definitions {
+			built[d.DefinitionID] = true
 		}
+	}
+	maps.DeleteFunc(sources, func(id string, _ sourceRecord) bool { return !built[id] })
+}
+
+// writeRoots writes every root into db, whose tables schemaSQL created, and
+// returns the number of definitions written. For each root, in build order:
+// each definition's row, with its source record when sources has one, then
+// its packages, deduplicated by (name, arch), then its CVEs, deduplicated by
+// ID; then the root's advisory rows by goval's GetAdvisories rules,
+// deduplicated by (advisory, CVE).
+//
+// A CVE ID outside the API's form gets no cve row, since no lookup could
+// reach it (spec section 2); it is counted, and the model and the advisory
+// rows keep it, as goval's reads do. Each root is dropped once written
+// (bound-ingest-memory D3), so a written service pack can be collected while
+// the next one is written. Rows go in transactions of at most insertBatch.
+// The first error stops it; the caller discards the build.
+func writeRoots(ctx context.Context, db *sql.DB, roots []models.Root, sources map[string]sourceRecord) (defs int64, err error) {
+	q, err := sqlitedb.Prepare(ctx, db)
+	if err != nil {
+		return 0, fmt.Errorf("prepare the oval inserts: %w", err)
+	}
+	defer func() { _ = q.Close() }() // statements on a build that is published or discarded next
+	bt := store.NewBatcher(db, insertBatch, q.WithTx)
+	defer bt.Rollback()
+
+	var c writeCounts
+	var releases []string
+	for i := range roots {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		r := &roots[i]
+		if err := c.writeRoot(ctx, bt, r, sources); err != nil {
+			return 0, fmt.Errorf("write release %s: %w", r.OSVersion, err)
+		}
+		if afterRootWritten != nil {
+			if err := afterRootWritten(r.OSVersion); err != nil {
+				return 0, fmt.Errorf("write release %s: %w", r.OSVersion, err)
+			}
+		}
+		releases = append(releases, r.OSVersion)
 		roots[i] = models.Root{}
 	}
+	if err := bt.Commit(); err != nil {
+		return 0, err
+	}
+	// Logged only once every row is in, so a failed load never shows a line
+	// that reads as stored definitions.
+	slog.Default().Info(loadSummaryMsg, "source", Name, "releases", strings.Join(releases, ","),
+		"definitions", c.definitions, "packages", c.packages, "cves", c.cves, "advisories", c.advisories,
+		"skipped_cves", c.skippedCves, "without_source", c.withoutSource)
+	return c.definitions, nil
+}
+
+// writeCounts counts what writeRoots wrote, for its summary line.
+type writeCounts struct {
+	definitions, packages, cves, advisories, skippedCves int64
+	// withoutSource counts the definitions of a capturing family that got
+	// no source record. TestCaptureSourcesCoverBuild keeps it at zero for
+	// the samples; a real feed that differs shows here.
+	withoutSource int64
+}
+
+// writeRoot writes one root's rows through bt.
+func (c *writeCounts) writeRoot(ctx context.Context, bt *store.Batcher[*sqlitedb.Queries], r *models.Root, sources map[string]sourceRecord) error {
+	for j := range r.Definitions {
+		d := &r.Definitions[j]
+		canonicalOrder(d)
+		raw, err := json.Marshal(d)
+		if err != nil {
+			return fmt.Errorf("definition %s: %w", d.DefinitionID, err)
+		}
+		row := sqlitedb.InsertDefinitionParams{OsVersion: r.OSVersion, DefID: d.DefinitionID, Model: store.Compress(raw)}
+		if rec, ok := sources[d.DefinitionID]; ok {
+			row.Source, row.SourceSha256 = rec.zstd, sql.NullString{String: rec.sha256, Valid: true}
+		} else if sources != nil {
+			c.withoutSource++
+		}
+		tq, err := bt.Row(ctx)
+		if err != nil {
+			return err
+		}
+		if err := tq.InsertDefinition(ctx, row); err != nil {
+			return fmt.Errorf("insert definition %s: %w", d.DefinitionID, err)
+		}
+		c.definitions++
+
+		packs := map[[2]string]bool{}
+		for _, p := range d.AffectedPacks {
+			k := [2]string{p.Name, p.Arch}
+			if packs[k] {
+				continue
+			}
+			packs[k] = true
+			tq, err := bt.Row(ctx)
+			if err != nil {
+				return err
+			}
+			if err := tq.InsertPackage(ctx, sqlitedb.InsertPackageParams{OsVersion: r.OSVersion, Name: p.Name, DefID: d.DefinitionID, Arch: p.Arch}); err != nil {
+				return fmt.Errorf("insert package %s (%s) of %s: %w", p.Name, p.Arch, d.DefinitionID, err)
+			}
+			c.packages++
+		}
+
+		cves := map[string]bool{}
+		for _, cv := range d.Advisory.Cves {
+			if cves[cv.CveID] {
+				continue
+			}
+			cves[cv.CveID] = true
+			if !cveid.Valid(cv.CveID) {
+				c.skippedCves++
+				continue
+			}
+			tq, err := bt.Row(ctx)
+			if err != nil {
+				return err
+			}
+			if err := tq.InsertCve(ctx, sqlitedb.InsertCveParams{OsVersion: r.OSVersion, CveID: cv.CveID, DefID: d.DefinitionID}); err != nil {
+				return fmt.Errorf("insert %s of %s: %w", cv.CveID, d.DefinitionID, err)
+			}
+			c.cves++
+		}
+	}
+
+	advs := advisoryRows(r.Family, r.Definitions)
+	for _, adv := range slices.Sorted(maps.Keys(advs)) {
+		seen := map[string]bool{}
+		for _, id := range advs[adv] {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			tq, err := bt.Row(ctx)
+			if err != nil {
+				return err
+			}
+			if err := tq.InsertAdvisory(ctx, sqlitedb.InsertAdvisoryParams{OsVersion: r.OSVersion, AdvisoryID: adv, CveID: id}); err != nil {
+				return fmt.Errorf("insert advisory %s %s: %w", adv, id, err)
+			}
+			c.advisories++
+		}
+	}
 	return nil
 }
 
-// deleteOrphanComponents deletes, as the ingest role through sourceDSN, the
-// components whose resolution is gone (fix-oval-read-consistency design D6,
-// owner decision O2 A; CR-014). InsertOval deletes a root's old advisories
-// with Select(clause.Associations), and gorm v1.25.7's
-// DeleteBeforeAssociations builds the nested has-many delete from an empty
-// Resolution, whose ID list is empty, so it skips Resolution.Components:
-// every reload of a release with components (Red Hat's) leaves them behind.
-// Nothing reads them, since no resolution reaches them. It runs on every
-// load, also clearing what earlier loads left; loads of oval never overlap
-// (the source's advisory lock), so no uncommitted insert races it. This is
-// a write in goval's tables outside goval's API, a bounded coupling under
-// ADR-001, held by TestReloadOrphans, TestReloadKeepsReachableComponents and
-// TestOvalTableNames.
-func deleteOrphanComponents(ctx context.Context, sourceDSN string) (err error) {
-	n, err := tableNames()
-	if err != nil {
-		return err
+// canonicalOrder sorts, in place, the lists of d that the build fills from
+// map iteration, so the stored model does not change from one load of the
+// same feed to the next. Which lists those are is found by
+// TestBuildDeterministic, over every parity release:
+//
+//   - AffectedPacks: goval's Red Hat converter collects them through a map
+//     (models/redhat collectRedHatPacks), and the Fedora port merges each
+//     update's packages across arches through one (uniqueFedoraPackages);
+//   - Advisory.Cves: the Fedora port deduplicates each update's CVE IDs with
+//     goval's fetchutil.UniqueStrings, a map.
+//
+// Both are sorted by every field, for every family: the order of these lists
+// was never part of an answer (PostgreSQL's preloads had no ORDER BY, and
+// the parity check compares them in canonical order). Every other list keeps
+// the build's order.
+func canonicalOrder(d *models.Definition) {
+	slices.SortStableFunc(d.AffectedPacks, func(a, b models.Package) int {
+		return cmp.Or(
+			strings.Compare(a.Name, b.Name),
+			strings.Compare(a.ModularityLabel, b.ModularityLabel),
+			strings.Compare(a.Arch, b.Arch),
+			strings.Compare(a.Version, b.Version),
+			compareBool(a.NotFixedYet, b.NotFixedYet),
+		)
+	})
+	slices.SortStableFunc(d.Advisory.Cves, func(a, b models.Cve) int {
+		return cmp.Or(
+			strings.Compare(a.CveID, b.CveID),
+			strings.Compare(a.Href, b.Href),
+			strings.Compare(a.Cvss2, b.Cvss2),
+			strings.Compare(a.Cvss3, b.Cvss3),
+			strings.Compare(a.Cwe, b.Cwe),
+			strings.Compare(a.Impact, b.Impact),
+			strings.Compare(a.Public, b.Public),
+		)
+	})
+}
+
+// compareBool orders false before true.
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case !a:
+		return -1
 	}
-	q := fmt.Sprintf(`DELETE FROM %s c WHERE NOT EXISTS (SELECT 1 FROM %s r WHERE r.%s = c.%s)`,
-		pgx.Identifier{n.components}.Sanitize(), pgx.Identifier{n.resolutions}.Sanitize(),
-		pgx.Identifier{n.resolutionID}.Sanitize(), pgx.Identifier{n.componentResolution}.Sanitize())
-	conn, err := pgx.Connect(ctx, sourceDSN)
-	if err != nil {
-		return fmt.Errorf("delete orphan components: connect: %w", err)
-	}
-	defer func() {
-		if cerr := conn.Close(context.WithoutCancel(ctx)); cerr != nil {
-			err = errors.Join(err, fmt.Errorf("delete orphan components: close: %w", cerr))
-		}
-	}()
-	if _, err := conn.Exec(ctx, q); err != nil {
-		return fmt.Errorf("delete orphan components: %w", err)
-	}
-	return nil
+	return 1
 }
 
 // uniqueDefinitionIDs checks that no root of a release's load holds one

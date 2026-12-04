@@ -3,9 +3,7 @@
 package oval
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -45,24 +43,11 @@ func loadDB(t *testing.T) (pg *dbtest.Postgres, sourceDSN string) {
 	return pg, sourceDSN
 }
 
-// filesStep is a fetch step that returns files, whatever the release. Each
-// call returns its own slice, as a real fetch does: a build step may clear a
-// parsed file's Body (bound-ingest-memory design D2), which must not reach
-// the next call.
-func filesStep(files ...fetchFile) FetchStep {
-	return func(string) (Fetched, error) { return Fetched{Files: slices.Clone(files)}, nil }
-}
-
-// failStep is a fetch step that fails as a missing URL does.
-func failStep(msg string) FetchStep {
-	return func(string) (Fetched, error) { return Fetched{}, errors.New(msg) }
-}
-
 // loadItem loads family/rel with family's fetch step replaced by step.
 func loadItem(t *testing.T, sourceDSN, family, rel string, step FetchStep) error {
 	t.Helper()
 	src := NewSource(defaultOVAL, WithFetchSteps(map[string]FetchStep{family: step}))
-	return src.Load(context.Background(), sourceDSN, ingest.Item{Family: family, Release: rel})
+	return src.loadPostgres(context.Background(), sourceDSN, ingest.Item{Family: family, Release: rel})
 }
 
 func mustLoadItem(t *testing.T, sourceDSN, family, rel string, step FetchStep) {
@@ -138,53 +123,6 @@ func TestLoadMigratesAndStampsFetchMeta(t *testing.T) {
 }
 
 // Spec oval-source, "An OVAL release load replaces that release's
-// definitions": scenario "Reload". Reloading alpine/3.24 with only main.yaml
-// replaces its definitions and leaves alpine/3.23 as it was.
-func TestLoadReplacesOnlyItsRelease(t *testing.T) {
-	_, dsn := loadDB(t)
-	both := alpineSamples(t).Files
-	mustLoadItem(t, dsn, "alpine", "3.24", filesStep(both...))
-	other := []fetchFile{
-		sample(t, "alpine/v3.24-main.yaml", "3.23", alpineMainURL),
-		sample(t, "alpine/v3.24-community.yaml", "3.23", alpineCommunityURL),
-	}
-	mustLoadItem(t, dsn, "alpine", "3.23", filesStep(other...))
-	before := stored(t, dsn)
-
-	mustLoadItem(t, dsn, "alpine", "3.24", filesStep(both[0]))
-	after := stored(t, dsn)
-	if !slices.Equal(after["alpine/3.23"], before["alpine/3.23"]) {
-		t.Error("reloading alpine/3.24 changed alpine/3.23")
-	}
-	for _, d := range after["alpine/3.24"] {
-		if strings.HasPrefix(d, "def-community-") {
-			t.Errorf("alpine/3.24 still holds %s after a reload without community.yaml", d)
-		}
-	}
-	if len(after["alpine/3.24"]) == 0 || len(after["alpine/3.24"]) >= len(before["alpine/3.24"]) {
-		t.Errorf("alpine/3.24 has %d definitions after the reload, %d before; want fewer, not none", len(after["alpine/3.24"]), len(before["alpine/3.24"]))
-	}
-}
-
-// Spec oval-source, "An OVAL release load replaces that release's
-// definitions": scenario "Missing URL", at the store. A failed fetch writes
-// nothing.
-func TestLoadFetchFailureKeepsRows(t *testing.T) {
-	_, dsn := loadDB(t)
-	step := filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL))
-	mustLoadItem(t, dsn, "debian", "12", step)
-	before := stored(t, dsn)
-
-	err := loadItem(t, dsn, "debian", "12", failStep("Failed to HTTP GET. url: https://www.debian.org/..., response: 404"))
-	if err == nil || !strings.Contains(err.Error(), "404") {
-		t.Fatalf("error = %v, want the fetch's 404", err)
-	}
-	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
-		t.Error("a failed fetch changed the stored definitions")
-	}
-}
-
-// Spec oval-source, "An OVAL release load replaces that release's
 // definitions": scenario "Insert fails part way". InsertOval deletes
 // debian/12's rows, then fails on a definition ID too long for its column;
 // its transaction rolls back and the earlier rows remain.
@@ -228,74 +166,6 @@ func TestLoadSUSEPartialFailure(t *testing.T) {
 	}
 	if !slices.Equal(after[fam+"15.7"], before[fam+"15.7"]) {
 		t.Errorf("15.7 holds %v, want the earlier %v", after[fam+"15.7"], before[fam+"15.7"])
-	}
-}
-
-// Spec oval-source, "An OVAL load that stores nothing fails": scenario
-// "Release the feed does not hold" (design D6). Oracle's file holds no 8.9,
-// so the load fails before writing: oracle/9's rows, and every other
-// root's, stay as they were.
-func TestLoadEmptyFailsBeforeWrite(t *testing.T) {
-	_, dsn := loadDB(t)
-	step := filesStep(oracleSamples(t).Files...)
-	mustLoadItem(t, dsn, "oracle", "9", step)
-	mustLoadItem(t, dsn, "debian", "12", filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)))
-	before := stored(t, dsn)
-
-	err := loadItem(t, dsn, "oracle", "8.9", step)
-	if err == nil || !strings.Contains(err.Error(), "no definitions loaded for oracle 8.9") {
-		t.Fatalf("error = %v, want \"no definitions loaded for oracle 8.9\"", err)
-	}
-	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
-		t.Error("an empty load changed the stored definitions")
-	}
-}
-
-// unknownPhraseUbuntu is the Ubuntu sample with every criterion's
-// package phrase replaced by one the converter does not know, as a change in
-// Canonical's wording would.
-func unknownPhraseUbuntu(t *testing.T) fetchFile {
-	t.Helper()
-	f := sample(t, "ubuntu/oci.com.ubuntu.noble.cve.oval.xml", "24.04", ubuntuURL)
-	for _, phrase := range []string{
-		"source package in noble, might be affected and may need fixing.",
-		"source package in noble, is affected and has been fixed",
-		"source package in noble, is affected and may need fixing.",
-	} {
-		f.Body = bytes.ReplaceAll(f.Body, []byte(phrase), []byte("package in noble, is subject to a new phrase"))
-	}
-	return f
-}
-
-// Spec oval-source, "An OVAL load that stores nothing fails": scenario
-// "Definitions without packages" (design D7, CR-013). Over a loaded
-// ubuntu/24.04, a feed whose criteria all use an unknown phrase builds
-// definitions with no package, so the load fails before any write.
-func TestLoadNoPackagesFailsBeforeWrite(t *testing.T) {
-	_, dsn := loadDB(t)
-	mustLoadItem(t, dsn, "ubuntu", "24.04", filesStep(sample(t, "ubuntu/oci.com.ubuntu.noble.cve.oval.xml", "24.04", ubuntuURL)))
-	before := stored(t, dsn)
-	if len(before["ubuntu/24.04"]) == 0 {
-		t.Fatal("the first load stored no ubuntu/24.04 definitions")
-	}
-
-	err := loadItem(t, dsn, "ubuntu", "24.04", filesStep(unknownPhraseUbuntu(t)))
-	if err == nil || !strings.Contains(err.Error(), "no affected packages loaded for ubuntu 24.04") {
-		t.Fatalf("error = %v, want \"no affected packages loaded for ubuntu 24.04\"", err)
-	}
-	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
-		t.Error("a load without packages changed the stored definitions")
-	}
-}
-
-// Spec oval-source, "An OVAL load that stores nothing fails": scenario "Some
-// definitions without packages". The Debian 12 sample has one definition
-// without a package among its five; the load stores all five.
-func TestLoadKeepsDefinitionsWithoutPackages(t *testing.T) {
-	_, dsn := loadDB(t)
-	mustLoadItem(t, dsn, "debian", "12", filesStep(sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)))
-	if got := len(stored(t, dsn)["debian/12"]); got != 5 {
-		t.Errorf("debian/12 stored %d definitions, want 5", got)
 	}
 }
 
@@ -527,48 +397,5 @@ func TestLoadStampsEachReload(t *testing.T) {
 	first, second := stamp(), stamp()
 	if first.Before(neverLoadedBefore) || second.Equal(first) {
 		t.Errorf("stamps %v then %v; want two load times that differ", first, second)
-	}
-}
-
-// repeatedDefinitionID is the first definition of debian/12's sample, which
-// withRepeatedDefinition repeats.
-const repeatedDefinitionID = "oval:org.debian:def:71475824035904533640313774911074609996"
-
-// withRepeatedDefinition returns r with its first <definition> element
-// written twice, one after the other.
-func withRepeatedDefinition(t *testing.T, r fetchFile) fetchFile {
-	t.Helper()
-	body := string(r.Body)
-	start := strings.Index(body, `<definition id="`+repeatedDefinitionID+`"`)
-	end := strings.Index(body, "</definition>")
-	if start < 0 || end < start {
-		t.Fatalf("%s has no definition %s first", r.URL, repeatedDefinitionID)
-	}
-	end += len("</definition>")
-	r.Body = []byte(body[:end] + "\n" + body[start:end] + body[end:])
-	return r
-}
-
-// Spec oval-source, "An OVAL load with a repeated definition ID fails":
-// scenario "Repeated definition ID" (fix-oval-read-consistency design D4).
-// A reload of debian/12 whose feed repeats a definition fails before any
-// write, naming debian, 12 and the ID; the earlier rows remain.
-func TestLoadRepeatedDefinitionIDFails(t *testing.T) {
-	_, dsn := loadDB(t)
-	good := sample(t, "debian/oval-definitions-bookworm.xml", "12", debianURL)
-	mustLoadItem(t, dsn, "debian", "12", filesStep(good))
-	before := stored(t, dsn)
-
-	err := loadItem(t, dsn, "debian", "12", filesStep(withRepeatedDefinition(t, good)))
-	if err == nil {
-		t.Fatal("a load with a repeated definition ID succeeded")
-	}
-	for _, want := range []string{"debian", "12", repeatedDefinitionID} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("error %q does not name %s", err, want)
-		}
-	}
-	if after := stored(t, dsn); !maps.EqualFunc(after, before, slices.Equal) {
-		t.Errorf("a load with a repeated definition ID changed the stored definitions:\n got %v\nwant %v", after, before)
 	}
 }

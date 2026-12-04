@@ -20,10 +20,8 @@ import (
 // storeItem is the one item's directory under <storage.dir>/msrc.
 const storeItem = Name
 
-// insertBatch bounds the rows of one build transaction. One transaction per
-// row is slow even with the journal off; one for the whole file would hold
-// every page of a 244 MB feed dirty at once. It is a variable so a test can
-// cross a batch boundary with a small fixture.
+// insertBatch bounds the rows of one build transaction (store.Batcher). It
+// is a variable so a test can cross a batch boundary with a small fixture.
 var insertBatch = 5000
 
 // loadSummaryMsg is the message of the line each load logs with its counts.
@@ -162,26 +160,34 @@ func (s *Source) insertVulnerabilities(ctx context.Context, db *sql.DB, q *sqlit
 	if err != nil {
 		return 0, 0, err
 	}
-	err = inBatches(ctx, db, q, func(q *sqlitedb.Queries) (bool, error) {
+	bt := store.NewBatcher(db, insertBatch, q.WithTx)
+	defer bt.Rollback()
+	for {
 		v, err := recs.Next()
-		if err != nil || v == nil {
-			return false, err
+		if err != nil {
+			return 0, 0, err
+		}
+		if v == nil {
+			break
 		}
 		if !cveid.Valid(v.CVEID) {
 			skipped++
-			return true, nil
+			continue
 		}
 		raw, err := json.Marshal(v)
 		if err != nil {
-			return false, fmt.Errorf("%s: %s: %w", vulnerabilityFile, v.CVEID, err)
+			return 0, 0, fmt.Errorf("%s: %s: %w", vulnerabilityFile, v.CVEID, err)
 		}
-		if err := q.InsertVulnerability(ctx, sqlitedb.InsertVulnerabilityParams{CveID: v.CVEID, Record: store.Compress(raw)}); err != nil {
-			return false, fmt.Errorf("%s: insert %s: %w", vulnerabilityFile, v.CVEID, err)
+		tq, err := bt.Row(ctx)
+		if err != nil {
+			return 0, 0, err
+		}
+		if err := tq.InsertVulnerability(ctx, sqlitedb.InsertVulnerabilityParams{CveID: v.CVEID, Record: store.Compress(raw)}); err != nil {
+			return 0, 0, fmt.Errorf("%s: insert %s: %w", vulnerabilityFile, v.CVEID, err)
 		}
 		stored++
-		return true, nil
-	})
-	return stored, skipped, err
+	}
+	return stored, skipped, bt.Commit()
 }
 
 // insertSupersedences stores each superseded KB with its successors as a
@@ -192,48 +198,34 @@ func (s *Source) insertSupersedences(ctx context.Context, db *sql.DB, q *sqlited
 	if err != nil {
 		return 0, 0, err
 	}
-	err = inBatches(ctx, db, q, func(q *sqlitedb.Queries) (bool, error) {
+	bt := store.NewBatcher(db, insertBatch, q.WithTx)
+	defer bt.Rollback()
+	for {
 		e, err := recs.Next()
-		if err != nil || e == nil {
-			return false, err
+		if err != nil {
+			return 0, 0, err
+		}
+		if e == nil {
+			break
 		}
 		if !kbKey.MatchString(e.KBID) {
 			skipped++
-			return true, nil
+			continue
 		}
 		by, err := json.Marshal(e.Supersededby.KBIDs)
 		if err != nil {
-			return false, fmt.Errorf("%s: %s: %w", supersedenceFile, e.KBID, err)
+			return 0, 0, fmt.Errorf("%s: %s: %w", supersedenceFile, e.KBID, err)
 		}
-		if err := q.InsertSupersedence(ctx, sqlitedb.InsertSupersedenceParams{KbID: e.KBID, SupersededBy: string(by)}); err != nil {
-			return false, fmt.Errorf("%s: insert %s: %w", supersedenceFile, e.KBID, err)
+		tq, err := bt.Row(ctx)
+		if err != nil {
+			return 0, 0, err
+		}
+		if err := tq.InsertSupersedence(ctx, sqlitedb.InsertSupersedenceParams{KbID: e.KBID, SupersededBy: string(by)}); err != nil {
+			return 0, 0, fmt.Errorf("%s: insert %s: %w", supersedenceFile, e.KBID, err)
 		}
 		stored++
-		return true, nil
-	})
-	return stored, skipped, err
-}
-
-// inBatches calls next, with q bound to the open transaction, until it
-// reports no more, committing every insertBatch calls.
-func inBatches(ctx context.Context, db *sql.DB, q *sqlitedb.Queries, next func(*sqlitedb.Queries) (bool, error)) error {
-	for more := true; more; {
-		tx, err := db.BeginTx(ctx, nil)
-		if err != nil {
-			return fmt.Errorf("begin a build transaction: %w", err)
-		}
-		tq := q.WithTx(tx)
-		for i := 0; i < insertBatch && more; i++ {
-			if more, err = next(tq); err != nil {
-				_ = tx.Rollback() // the build is discarded; its error is the one to report
-				return err
-			}
-		}
-		if err := tx.Commit(); err != nil {
-			return fmt.Errorf("commit a build transaction: %w", err)
-		}
 	}
-	return nil
+	return stored, skipped, bt.Commit()
 }
 
 // setLoaded records the commit a successful load loaded (design D7).

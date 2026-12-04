@@ -18,7 +18,6 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/source/cve"
-	"github.com/d-bryan/vulnfeed/internal/source/oval"
 )
 
 // serveRoleLimit is the serve role's CONNECTION LIMIT in deploy/sql/roles.sql.
@@ -237,18 +236,4 @@ func TestServeCveStatementTimeoutIs503(t *testing.T) {
 	}
 	h, logs := statementTimeoutHandler(t, pg, "cve")
 	check503(t, pg, do(t, h, http.MethodGet, "/v1/cves/ids", ""), logs, "cve", "listCveIds")
-}
-
-// Spec oval-source, "OVAL operations answer 503 while the database is
-// overloaded": scenario "Statement timeout".
-func TestServeOvalStatementTimeoutIs503(t *testing.T) {
-	pg, _ := preparedDB(t)
-	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", pg.IngestDSN)
-	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", pg.ServeDSN)
-	withOvalSteps(t, []string{"debian"}, map[string]oval.FetchStep{"debian": debianStep(t)})
-	if code, _, stderr := runCLI(t, "ingest", "oval"); code != 0 {
-		t.Fatalf("ingest oval: exit %d; stderr:\n%s", code, stderr)
-	}
-	h, logs := statementTimeoutHandler(t, pg, "oval")
-	check503(t, pg, do(t, h, http.MethodGet, "/v1/oval/debian/12/cves/CVE-2006-10003", ""), logs, "oval", "listOvalByCve")
 }

@@ -31,7 +31,7 @@ func TestRecordParity(t *testing.T) {
 	pg, dsn := loadDB(t)
 	for _, l := range parityLoads {
 		src := NewSource(parityOVAL, WithFetchSteps(map[string]FetchStep{l.Family: l.Step(t)}))
-		if err := src.Load(context.Background(), dsn, ingest.Item{Family: l.Family, Release: l.Release}); err != nil {
+		if err := src.loadPostgres(context.Background(), dsn, ingest.Item{Family: l.Family, Release: l.Release}); err != nil {
 			t.Fatalf("load %s/%s: %v", l.Family, l.Release, err)
 		}
 	}
