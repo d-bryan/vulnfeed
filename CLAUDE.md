@@ -92,7 +92,7 @@ How `docs/architecture/` is kept in step with what was built is to be redesigned
 Spikes S1 to S4 are done; results are in `spikes/s<N>/RESULT.md`. Re-run one only when the owner asks (`/spike <id>`).
 
 ```sh
-make check                              # lint, test, hooks-test, spec, api-breaking, sqlc-check, tidy, secret-scan. CI runs only lint, test, spec, breaking-change and secret-scan, so also run test-integration and e2e yourself
+make check                              # lint, test, hooks-test, spec, api-breaking, sqlc-check, tidy, secret-scan. CI runs only lint, test, spec, sqlc-check, breaking-change and secret-scan, so also run test-integration and e2e yourself
 make test                               # unit tests (-race)
 make test-integration                   # unit + PostgreSQL tests (testcontainers, finds the Podman socket)
 go test -tags integration -run '^TestName$' ./internal/source/oval/   # one test; in-session, the SessionStart hook has set DOCKER_HOST

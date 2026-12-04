@@ -399,7 +399,7 @@ Each phase ships on its own, with `make check`, `make test-integration`, `make e
 
 ## Risks
 
-- **sqlc may not build in CI.** The pinned binary compiles its PostgreSQL parser with cgo (UNVERIFIED for CI). Mitigation: generated code is committed and checked locally by `make check`. If CI can't build sqlc, CI skips the regeneration check.
+- **sqlc in CI (resolved, first CI run pending).** The pinned sqlc v1.31.1 builds and runs with `CGO_ENABLED=0` (`go tool -modfile=tools/sqlc/go.mod sqlc version`, and `make sqlc-check` with `CGO_ENABLED=0` in a Linux `golang:1.27.4-trixie` container, both exit 0), so no C toolchain is needed. CI job `sqlc` runs `make sqlc-check`, which also fails on an untracked generated file. (Phase 1's pathspec `internal/source/*/sqlitedb` matched no file, so its `git diff --exit-code` could never fail; the pathspec is now `internal/source/*/sqlitedb/*`, proven to fail on a staged stale file and on an untracked one.) The job itself is UNVERIFIED until the owner's first push runs it. If it ever cannot build sqlc, CI skips the regeneration check and `make check` keeps it locally.
 - **The SQLite driver lags until phase 4** (glebarez bundles 3.41.2). Every feature used, STRICT and `WITHOUT ROWID` included, exists in 3.41. Nothing newer may be used before phase 4.
 - **Windows file semantics** (not a supported runtime). The design never renames over an open file. Whether glebarez or modernc opens files with delete sharing is UNVERIFIED, so a failed GC delete is retried, never fatal.
 - **`serve` memory with about 30 open files** (8 + 3 + up to about 18 + 1) at 4 connections each. SQLite's page cache is per connection (default 2 MiB). It is measured in phase 4; a lower `cache_size` is the knob.

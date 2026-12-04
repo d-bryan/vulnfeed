@@ -3,8 +3,8 @@
 # (TEST-006), the committed sqlc output, go mod tidy -diff, and the secret
 # scan of the whole git history.
 # CI (.github/workflows/ci.yml) runs lint, the unit tests, the spec diff, the
-# breaking-change check and the secret scan, and nothing that needs a
-# database: run `make test-integration` and `make e2e` by hand
+# breaking-change check, the sqlc check and the secret scan, and nothing that
+# needs a database: run `make test-integration` and `make e2e` by hand
 # (simplify-ci-release).
 ENGINE ?= podman
 GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
@@ -72,8 +72,17 @@ sqlc: ## sqlc: regenerate internal/source/*/sqlitedb from each module's sqlc.yam
 		$(SQLC) generate -f "$$f" || exit 1; \
 	done
 
-sqlc-check: sqlc ## sqlc-check: fail if the committed sqlitedb code differs from what sqlc generates
-	git diff --exit-code -- 'internal/source/*/sqlitedb'
+# git diff alone misses a generated file that was never committed; ls-files
+# --others lists only untracked, not-ignored files, so a file that is already
+# staged does not trip the check. The pathspec ends in /*: a wildcard pathspec
+# naming only the directory matches no file under it, so without the /* neither
+# command ever reports anything.
+sqlc-check: sqlc ## sqlc-check: fail if the committed sqlitedb code differs from what sqlc generates, or a generated file is untracked
+	git diff --exit-code -- 'internal/source/*/sqlitedb/*'
+	@untracked="$$(git ls-files --others --exclude-standard -- 'internal/source/*/sqlitedb/*')"; \
+	if [ -n "$$untracked" ]; then \
+		echo "sqlc-check: untracked generated files (git add them):"; echo "$$untracked"; exit 1; \
+	fi
 
 # TEST-006 (add-staging-branch-flow D3): a breaking change to the 3.0.3
 # contract fails unless info.version got a major increase (oasdiff's

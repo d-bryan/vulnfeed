@@ -38,7 +38,7 @@ Never put a tool in the main `go.mod`. The tools do not build in one graph: gopl
 
 CI never starts a database (`simplify-ci-release`).
 
-- Pull requests into `staging`, and pushes to `staging` and `master`, run `lint`, then `test` (unit tests), plus `spec` (TEST-005), `breaking-change` (TEST-006) and `secret-scan`.
+- Pull requests into `staging`, and pushes to `staging` and `master`, run `lint`, then `test` (unit tests), plus `spec` (TEST-005), `sqlc` (`make sqlc-check`: the committed `sqlitedb` code matches the pinned sqlc and no generated file is untracked), `breaking-change` (TEST-006) and `secret-scan`.
 - A `staging` to `master` pull request reuses `staging`'s push-run checks.
 - A `v*` tag runs those checks and `tag-on-master`, which requires the tagged commit to be on `master`. Then come:
   - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags, never `latest`;

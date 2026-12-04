@@ -3,7 +3,7 @@
 # PostgreSQL: the integration tests and e2e stay `make test-integration` and
 # `make e2e`, run by hand.
 #
-# Pull requests into staging and pushes to staging and master run the five
+# Pull requests into staging and pushes to staging and master run the six
 # checks; a staging -> master pull request's head is staging's tip, whose push
 # run already reported them (add-staging-branch-flow D1). A tag vX.Y.Z runs
 # the checks, then publishes. Actions are pinned by commit SHA, with the
@@ -74,6 +74,22 @@ jobs:
       - name: Fail if api/ differs from the committed spec
         run: git diff --exit-code api/
 
+  sqlc:
+    # owned-sqlite-storage: the committed internal/source/*/sqlitedb must match
+    # what the pinned sqlc (tools/sqlc/go.mod) generates, and no generated file
+    # may be untracked. sqlc builds and runs with CGO_ENABLED=0 (checked
+    # locally), so the job sets no cgo variable. It needs no database.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make sqlc-check
+
   breaking-change:
     # TEST-006 (simplify-ci-release D3): a breaking change to the 3.0.3
     # contract needs a major info.version increase. The base is a pull
@@ -131,7 +147,7 @@ jobs:
     # On a version tag on master, after every check: the serve and ingest
     # images for linux/amd64 and linux/arm64, pushed to GHCR, tagged with the
     # version and its minor, never latest (simplify-ci-release D1, D2, D4).
-    needs: [test, spec, breaking-change, secret-scan, tag-on-master]
+    needs: [test, spec, sqlc, breaking-change, secret-scan, tag-on-master]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -178,7 +194,7 @@ jobs:
     # On a version tag on master, after every check: goreleaser builds the six
     # archives and checksums.txt and creates the GitHub release
     # (release.disable is false in Actions; simplify-ci-release D6).
-    needs: [test, spec, breaking-change, secret-scan, tag-on-master]
+    needs: [test, spec, sqlc, breaking-change, secret-scan, tag-on-master]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
