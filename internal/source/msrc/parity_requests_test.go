@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -28,6 +29,9 @@ var (
 		{"ADV990001-advisory", "ADV990001"},
 		{"CVE-2099-9999-unknown", "CVE-2099-9999"},
 		{"cve-2024-0001-lowercase", "cve-2024-0001"},
+		// The record is stored lower case, so the upper-case ID has no row:
+		// the lookup is exact.
+		{"CVE-2024-0001-uppercase", "CVE-2024-0001"},
 	}
 	parityKBs = []struct{ name, id string }{
 		{"4000001", "4000001"},
@@ -36,6 +40,12 @@ var (
 		{"4100000-three-unordered", "4100000"},
 		{"123456789-nine-digits", "123456789"},
 		{"9999999-unknown", "9999999"},
+		// 4000003 is only ever a successor, never a key.
+		{"4000003-successor-only", "4000003"},
+		// A 9-digit successor under a valid key: only keys are filtered.
+		{"4200000-nine-digit-successor", "4200000"},
+		// Duplicates in the stored list are listed once.
+		{"4300000-duplicate-successors", "4300000"},
 	}
 )
 
@@ -72,22 +82,47 @@ func parityFixture(t *testing.T) (vulnerabilities, supersedence string) {
 	return read("vulnerability.json"), read("supercedence.json")
 }
 
-var parityNameOK = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+var (
+	parityNameOK     = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	goldenStatusLine = regexp.MustCompile(`^\d{3}\n`)
+)
 
 // Every request has a recorded answer, under a name that is safe as a file
-// name and unique.
+// name and unique, and every golden file belongs to a request.
 func TestParityGoldensPresent(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range parityRequests {
 		if !parityNameOK.MatchString(r.Name) {
 			t.Errorf("request name %q is not file-name safe", r.Name)
 		}
-		if seen[r.Name] {
+		// Lower-cased: the goldens must also stay distinct on a
+		// case-insensitive file system.
+		if key := strings.ToLower(r.Name); seen[key] {
 			t.Errorf("request name %q is used twice", r.Name)
+		} else {
+			seen[key] = true
 		}
-		seen[r.Name] = true
-		if _, err := os.Stat(filepath.Join("testdata", "parity", r.Name+".golden")); err != nil {
+		path := filepath.Join("testdata", "parity", r.Name+".golden")
+		b, err := os.ReadFile(path) //nolint:gosec // G304: a request name under testdata/
+		if err != nil {
 			t.Errorf("%s: no golden file: %v", r.Name, err)
+			continue
+		}
+		if !goldenStatusLine.Match(b) {
+			t.Errorf("%s: golden does not start with a 3-digit status line", path)
+		}
+	}
+	files, err := filepath.Glob(filepath.Join("testdata", "parity", "*.golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{}
+	for _, r := range parityRequests {
+		known[r.Name+".golden"] = true
+	}
+	for _, f := range files {
+		if !known[filepath.Base(f)] {
+			t.Errorf("%s belongs to no request", f)
 		}
 	}
 	if len(parityRequests) == 0 {
