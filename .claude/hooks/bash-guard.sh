@@ -145,11 +145,5 @@ docs/vulnerability-feed-*)
 	block "$target is the frozen design package snapshot and is never edited." ;;
 docs/architecture/machine-readable/*)
 	block "$target belongs to the dated snapshot in docs/architecture/machine-readable/, which is not updated (sync-docs-catch-up D7)." ;;
-docs/architecture/*)
-	branch=$(branch_of "${cwd:-.}")
-	case "$branch" in
-	sync-docs-*) exit 0 ;;
-	esac
-	block "$target can only be edited by a sync-docs-<name> change (on a sync-docs-* branch); this is branch '${branch:-unknown}'." ;;
 esac
 exit 0

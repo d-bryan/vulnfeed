@@ -49,26 +49,23 @@ scratch_repo() {
 # --- cases (one section per hook) ---------------------------------------------
 
 # 1. protected-paths.sh
-dev="$tmp/dev" sync="$tmp/sync"
+dev="$tmp/dev"
 scratch_repo "$dev" dev-hooks
-scratch_repo "$sync" sync-docs-x
-mkdir -p "$dev/api" "$dev/docs/architecture" "$sync/docs/architecture"
+mkdir -p "$dev/api" "$dev/docs/architecture"
 pp() { expect "protected-paths: $1" protected-paths.sh "$2" "$3" "$(file_in PreToolUse "${5:-Edit}" "$4")"; }
 pp "generated 3.1 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/api/openapi.yaml"
 pp "generated 3.0 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/api/openapi-3.0.yaml" Write
 pp "other api file" 0 - "$dev/api/README.md"
 pp "frozen snapshot" 2 "frozen" "$dev/docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
-pp "frozen snapshot on sync-docs" 2 "frozen" "$sync/docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
-pp "architecture off sync-docs" 2 "sync-docs-" "$dev/docs/architecture/06-ARCHITECTURE.md"
-pp "new architecture file in new dir" 2 "sync-docs-" "$dev/docs/architecture/new/x.md" Write
-pp "architecture on sync-docs" 0 - "$sync/docs/architecture/06-ARCHITECTURE.md"
-pp "machine-readable on sync-docs" 2 "snapshot" "$sync/docs/architecture/machine-readable/requirements.json"
+pp "architecture file" 0 - "$dev/docs/architecture/06-ARCHITECTURE.md"
+pp "new architecture file in new dir" 0 - "$dev/docs/architecture/new/x.md" Write
+pp "machine-readable" 2 "snapshot" "$dev/docs/architecture/machine-readable/requirements.json"
 pp "ordinary source" 0 - "$dev/internal/x/x.go" Write
 pp "outside any repository" 0 - "$tmp/loose/api/openapi.yaml" Write
 pp "dot-dot through a missing dir" 2 "generated" "$dev/new/../api/openapi.yaml" Write
 pp "dot segments" 2 "generated" "$dev/./api/./openapi.yaml"
 pp "other case (case-insensitive FS)" 2 "generated" "$dev/API/OpenAPI.yaml"
-pp "other case, architecture" 2 "sync-docs-" "$dev/docs/Architecture/x.md" Write
+pp "other case, machine-readable" 2 "snapshot" "$dev/docs/Architecture/Machine-Readable/x.json" Write
 
 # 2. bash-guard.sh
 bg() { expect "bash-guard: $1" bash-guard.sh "$2" "$3" "$(bash_in "$4" "${5:-/}")"; }
@@ -94,12 +91,11 @@ bg "test project volume rm" 2 "other projects' data" "podman volume rm vulnfeed-
 bg "remove locked worktree" 2 "hardening-proposals" "git worktree remove -f -f .claude/worktrees/hardening-proposals"
 bg "delete locked branch" 2 "hardening-proposals" "git branch -D hardening-proposals"
 bg "unlock locked worktree" 0 "git worktree lock" "git worktree unlock .claude/worktrees/hardening-proposals"
-bg "remove other worktree" 0 - "git worktree remove .claude/worktrees/sync-docs-x"
+bg "remove other worktree" 0 - "git worktree remove .claude/worktrees/other-x"
 bg "sed on generated spec" 2 "generated" "sed -i '' 's/a/b/' api/openapi.yaml"
 bg "redirect into frozen snapshot" 2 "frozen" "echo x > docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
-bg "append to architecture off sync-docs" 2 "sync-docs-" "printf x >> docs/architecture/02-REQUIREMENTS.md" "$dev"
-bg "append to architecture on sync-docs" 0 - "printf x >> docs/architecture/02-REQUIREMENTS.md" "$sync"
-bg "tee into machine-readable" 2 "snapshot" "echo {} | tee docs/architecture/machine-readable/a.json" "$sync"
+bg "append to architecture" 0 - "printf x >> docs/architecture/02-REQUIREMENTS.md" "$dev"
+bg "tee into machine-readable" 2 "snapshot" "echo {} | tee docs/architecture/machine-readable/a.json" "$dev"
 bg "cp over generated spec" 2 "generated" "cp /tmp/x.yaml api/openapi-3.0.yaml"
 bg "regenerate spec" 0 - "go run ./cmd/vulnfeed spec"
 bg "read generated spec" 0 - "grep -n Page api/openapi.yaml && cp api/openapi.yaml /tmp/x"
@@ -234,86 +230,7 @@ else
 	printf 'skip port-check busy cases: lsof or python3 missing\n'
 fi
 
-# 4. docs-sync-after-archive.sh (PostToolUse after a commit). Every case runs
-# in a scratch repository under $tmp, whose worktrees land in
-# <scratch>/.claude/worktrees/, so the real checkout is never touched; the
-# last check proves it.
-real_worktrees=$(git -C "$repo" worktree list --porcelain)
-real_branches=$(git -C "$repo" branch --list 'sync-docs-*')
-ds_out=""
-# ds_run <command> <cwd> [PATH]: run the hook; its output lands in ds_out.
-ds_run() {
-	ds_out=$(jq -n --arg c "$1" --arg d "$2" \
-		'{hook_event_name: "PostToolUse", cwd: $d, tool_name: "Bash", tool_input: {command: $c}}' |
-		env PATH="${3:-$PATH}" "$hooks/docs-sync-after-archive.sh" 2>&1)
-}
-# ds_commit <repo> <path>: commit an empty file at path.
-ds_commit() {
-	mkdir -p "$1/$(dirname "$2")"
-	: >"$1/$2"
-	git -C "$1" add "$2" &&
-		git -C "$1" -c user.name=hooks-test -c user.email=hooks-test@example.invalid -c commit.gpgsign=false \
-			commit -q -m "add $2"
-}
-# check <name> <command...>: one case that passes when the command does.
-check() {
-	local name=$1
-	shift
-	if "$@"; then pass=$((pass + 1)); else
-		fail=$((fail + 1))
-		printf 'FAIL docs-sync: %s\n%s\n\n' "$name" "$ds_out" >&2
-	fi
-}
-ds_empty() { [ -z "$ds_out" ]; }
-ds_says() { [[ $ds_out == *"$1"* ]]; }
-ds_branch() { git -C "$1" show-ref --verify --quiet "refs/heads/$2"; }
-ds_context_names() { printf '%s' "$ds_out" | jq -e --arg n "$1" '.hookSpecificOutput.additionalContext | contains($n)' >/dev/null 2>&1; }
-ds_worktrees() { git -C "$1" worktree list --porcelain | grep -c '^worktree '; }
-
-ds="$tmp/docs-sync"
-scratch_repo "$ds" master
-ds_commit "$ds" README.md
-ds_run "git status" "$ds"
-check "not a commit: no output" ds_empty
-ds_commit "$ds" notes.txt
-ds_run "git commit -m notes" "$ds"
-check "commit that archives nothing: no output" ds_empty
-
-mkdir -p "$tmp/osfail"
-printf '#!/bin/sh\nexit 1\n' >"$tmp/osfail/openspec"
-chmod +x "$tmp/osfail/openspec"
-ds_commit "$ds" openspec/changes/archive/2026-01-01-foo/proposal.md
-ds_run "git commit -m 'foo: archive'" "$ds" "$tmp/osfail:$PATH"
-check "archive: branch created" ds_branch "$ds" sync-docs-foo
-check "archive: worktree at HEAD" test "$(git -C "$ds/.claude/worktrees/sync-docs-foo" rev-parse HEAD 2>/dev/null)" = "$(git -C "$ds" rev-parse HEAD)"
-check "archive: context names the change" ds_context_names sync-docs-foo
-check "archive, openspec failing: NOT scaffolded" ds_says "NOT scaffolded"
-before=$(ds_worktrees "$ds")
-ds_run "git commit -m 'foo: archive'" "$ds" "$tmp/osfail:$PATH"
-check "existing follow-up: already exists" ds_says "sync-docs-foo already exists"
-check "existing follow-up: no second worktree" test "$(ds_worktrees "$ds")" = "$before"
-ds_commit "$ds" openspec/changes/archive/2026-01-02-sync-docs-bar/proposal.md
-ds_run "git commit -m 'sync-docs-bar: archive'" "$ds"
-check "sync-docs archive: no output" ds_empty
-check "sync-docs archive: no branch" test -z "$(git -C "$ds" branch --list 'sync-docs-sync-docs-*')"
-
-if command -v openspec >/dev/null; then
-	dsr="$tmp/docs-sync-real"
-	scratch_repo "$dsr" master
-	mkdir -p "$dsr/openspec/specs" "$dsr/openspec/changes"
-	cp "$repo/openspec/config.yaml" "$dsr/openspec/"
-	git -C "$dsr" add openspec
-	ds_commit "$dsr" openspec/changes/archive/2026-01-01-foo/proposal.md
-	ds_run "git commit -m 'foo: archive'" "$dsr"
-	check "archive, real openspec: scaffolded" ds_says "scaffolded with"
-	check "archive, real openspec: skip_specs set" test "$(tail -n1 "$dsr/.claude/worktrees/sync-docs-foo/openspec/changes/sync-docs-foo/.openspec.yaml" 2>/dev/null)" = "skip_specs: true"
-else
-	printf 'skip docs-sync real-CLI case: openspec CLI missing\n'
-fi
-check "real checkout's worktrees unchanged" test "$(git -C "$repo" worktree list --porcelain)" = "$real_worktrees"
-check "real checkout's sync-docs branches unchanged" test "$(git -C "$repo" branch --list 'sync-docs-*')" = "$real_branches"
-
-# 5. pin-check.sh
+# 4. pin-check.sh
 pin() { expect "pin-check: $1" pin-check.sh "$2" "$3" "$(file_in PostToolUse Edit "$4")"; }
 sha=$(printf '%064d' 0)
 pin "repo Dockerfile" 0 - "$repo/Dockerfile"
@@ -342,32 +259,7 @@ printf '# no :latest here, only a comment\nFROM scratch\n' >"$dev/Dockerfile"
 pin ":latest in a comment" 0 - "$dev/Dockerfile"
 pin "unrelated file" 0 - "$dev/README.md"
 
-# 6. openspec-validate.sh (needs the openspec CLI; CI's lint job has none)
-ov() { expect "openspec-validate: $1" openspec-validate.sh "$2" "$3" "$(file_in PostToolUse Write "$4")"; }
-if command -v openspec >/dev/null; then
-	os="$tmp/os"
-	scratch_repo "$os" dev-hooks
-	mkdir -p "$os/openspec/specs" "$os/openspec/changes/half" "$os/openspec/changes/bad/specs/x" "$os/openspec/changes/archive/old"
-	cp "$repo/openspec/config.yaml" "$os/openspec/"
-	printf 'schema: spec-driven\ncreated: 2026-11-25\n' >"$os/openspec/changes/half/.openspec.yaml"
-	printf '# Proposal\n\n## Why\n\nx\n' >"$os/openspec/changes/half/proposal.md"
-	ov "half-planned change is skipped" 0 - "$os/openspec/changes/half/proposal.md"
-	cp "$os/openspec/changes/half/.openspec.yaml" "$os/openspec/changes/half/proposal.md" "$os/openspec/changes/bad/"
-	printf '# Design\n' >"$os/openspec/changes/bad/design.md"
-	printf '# Tasks\n\n- [ ] 1.1 x\n' >"$os/openspec/changes/bad/tasks.md"
-	printf '# not a delta\n' >"$os/openspec/changes/bad/specs/x/spec.md"
-	ov "planned change that is invalid" 2 "bad" "$os/openspec/changes/bad/tasks.md"
-	ov "archived change is skipped" 0 - "$os/openspec/changes/archive/old/tasks.md"
-	ov "repo main specs are valid" 0 - "$repo/openspec/specs/ingest-runs/spec.md"
-	mkdir -p "$os/openspec/specs/broken"
-	printf '# broken\n' >"$os/openspec/specs/broken/spec.md"
-	ov "invalid main spec" 2 "broken" "$os/openspec/specs/broken/spec.md"
-	ov "outside openspec" 0 - "$os/README.md"
-else
-	printf 'skip openspec-validate cases: openspec CLI missing\n'
-fi
-
-# 7. go-fmt.sh (formats with the pinned golangci-lint, in the file's repo)
+# 5. go-fmt.sh (formats with the pinned golangci-lint, in the file's repo)
 if command -v go >/dev/null; then
 	fmtdir=$(mktemp -d "$repo/.hooks-fmt-test.XXXXXX")
 	printf 'package x\nfunc  f( ) {\n}\n' >"$fmtdir/x.go"
@@ -401,7 +293,7 @@ else
 	printf 'skip go-fmt cases: go missing\n'
 fi
 
-# 8. session-start.sh
+# 6. session-start.sh
 ss_in=$(jq -n --arg d "$repo" '{hook_event_name: "SessionStart", source: "startup", cwd: $d}')
 saved_docker_host=${DOCKER_HOST-}
 export CLAUDE_ENV_FILE="$tmp/envfile"

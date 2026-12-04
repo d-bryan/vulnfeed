@@ -9,7 +9,7 @@
 #    already finds the socket for make targets; same lookup as its
 #    PODMAN_SOCKET).
 # 2. Prints a short status, which Claude receives as context: the branch,
-#    OpenSpec changes in flight, and locked worktrees with their reasons.
+#    and locked worktrees with their reasons.
 set -u
 . "$(dirname "$0")/lib.sh"
 
@@ -28,13 +28,6 @@ if [ -z "${DOCKER_HOST:-}" ] && [ -n "${CLAUDE_ENV_FILE:-}" ] && command -v podm
 	fi
 fi
 
-changes=none
-if command -v openspec >/dev/null 2>&1; then
-	c=$(cd "$root" && openspec list --json 2>/dev/null |
-		jq -r '[.changes[] | "\(.name) (\(.completedTasks // 0)/\(.totalTasks // 0) tasks)"] | join(", ")' 2>/dev/null)
-	[ -z "$c" ] || changes=$c
-fi
-
 locked=$(git -C "$root" worktree list --porcelain 2>/dev/null | awk '
 	/^worktree / { n = split($2, p, "/"); name = p[n] }
 	/^locked/ { r = substr($0, 8); out = out (out ? "; " : "") name (r ? " (" r ")" : "") }
@@ -42,7 +35,6 @@ locked=$(git -C "$root" worktree list --porcelain 2>/dev/null | awk '
 
 printf 'vulnfeed session status\n'
 printf 'Branch: %s in %s\n' "$(branch_of "$root")" "$root"
-printf 'OpenSpec changes in flight: %s\n' "$changes"
 printf 'Locked worktrees: %s\n' "${locked:-none}"
 [ -z "$env_note" ] || printf '%s\n' "$env_note"
 exit 0
