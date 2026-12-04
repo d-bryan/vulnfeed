@@ -231,15 +231,6 @@ func TestLoadSUSEPartialFailure(t *testing.T) {
 	}
 }
 
-// fedoraFetch is fedora's real fetch step, pointed at a fedoraServer.
-func fedoraFetch(rel string) (Fetched, error) {
-	m, err := fetchFedora([]string{rel})
-	if err != nil {
-		return Fetched{}, err
-	}
-	return Fetched{Fedora: m[rel]}, nil
-}
-
 // Spec oval-source, "An OVAL load that stores nothing fails": scenario
 // "Release the feed does not hold" (design D6). Oracle's file holds no 8.9,
 // so the load fails before writing: oracle/9's rows, and every other

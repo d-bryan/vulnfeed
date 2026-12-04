@@ -1,0 +1,9 @@
+/v1/oval/debian/13/packages/libfile-find-rule-perl	200	{"items":[]}
+/v1/oval/debian/13/packages/libfile-find-rule-perl?limit=1	200	{"items":[]}
+/v1/oval/debian/13/packages/libfile-find-rule-perl?cursor=AAAA	200	{"items":[]}
+/v1/oval/debian/13/packages/libfile-find-rule-perl?cursor=!!	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"not a cursor this operation returned","location":"query.cursor","value":"!!"}]}
+/v1/oval/debian/13/cves/CVE-2001-1534	200	{"definitions":[]}
+/v1/oval/debian/13/cves/cve-2024-0001	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected string to match pattern ^CVE-\\d{4}-\\d{4,}$","location":"path.cveId","value":"cve-2024-0001"}]}
+/v1/oval/debian/13/advisories?limit=2	200	{"items":[]}
+/v1/oval/debian/13/advisories?cursor=AAAA	200	{"items":[]}
+/v1/oval/debian/13/advisories?cursor=!!	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"not a cursor this operation returned","location":"query.cursor","value":"!!"}]}

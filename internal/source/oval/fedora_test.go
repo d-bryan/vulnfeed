@@ -112,6 +112,15 @@ func newFedoraServer(t *testing.T, root, rel string) *fedoraServer {
 	return s
 }
 
+// fedoraFetch is fedora's real fetch step, pointed at a fedoraServer.
+func fedoraFetch(rel string) (Fetched, error) {
+	m, err := fetchFedora([]string{rel})
+	if err != nil {
+		return Fetched{}, err
+	}
+	return Fetched{Fedora: m[rel]}, nil
+}
+
 // Spec oval-source, "Fedora releases load without the Modular repository":
 // the Everything repository of both arches is read, Modular never is; only
 // security updates are kept, each once, with packages deduplicated across

@@ -1,0 +1,9 @@
+/v1/oval/debian/11/packages/libfile-find-rule-perl	404	{"title":"Not Found","status":404,"detail":"release \"11\" of debian is not configured; configured: 12, 13"}
+/v1/oval/debian/11/cves/CVE-2001-1534	404	{"title":"Not Found","status":404,"detail":"release \"11\" of debian is not configured; configured: 12, 13"}
+/v1/oval/debian/11/advisories	404	{"title":"Not Found","status":404,"detail":"release \"11\" of debian is not configured; configured: 12, 13"}
+/v1/oval/nosuchfamily/1/packages/libfile-find-rule-perl	404	{"title":"Not Found","status":404,"detail":"\"nosuchfamily\" is not an OVAL family; the families are debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server, opensuse-leap"}
+/v1/oval/nosuchfamily/1/cves/CVE-2001-1534	404	{"title":"Not Found","status":404,"detail":"\"nosuchfamily\" is not an OVAL family; the families are debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server, opensuse-leap"}
+/v1/oval/nosuchfamily/1/advisories	404	{"title":"Not Found","status":404,"detail":"\"nosuchfamily\" is not an OVAL family; the families are debian, ubuntu, alpine, redhat, oracle, amazon, fedora, suse-enterprise-server, opensuse-leap"}
+/v1/oval/suse-enterprise-server/12/packages/libfile-find-rule-perl	404	{"title":"Not Found","status":404,"detail":"release \"12\" of suse-enterprise-server is not configured; configured: 15"}
+/v1/oval/suse-enterprise-server/12/cves/CVE-2001-1534	404	{"title":"Not Found","status":404,"detail":"release \"12\" of suse-enterprise-server is not configured; configured: 15"}
+/v1/oval/suse-enterprise-server/12/advisories	404	{"title":"Not Found","status":404,"detail":"release \"12\" of suse-enterprise-server is not configured; configured: 15"}
