@@ -38,7 +38,7 @@ func TestDerive(t *testing.T) {
 		{"source threshold 48h makes a 3-day load stale", Item{Enabled: true, StaleAfter: 48 * time.Hour}, loaded(3), week, Stale},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Derive(tc.item, tc.rec, tc.global, now); got != tc.want {
+			if got := Derive(t.Context(), tc.item, tc.rec, tc.global, now); got != tc.want {
 				t.Errorf("Derive = %q, want %q", got, tc.want)
 			}
 		})

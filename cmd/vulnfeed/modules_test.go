@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 	"github.com/d-bryan/vulnfeed/internal/status"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // A source whose data lives in storage.dir gets a Published check on every
@@ -44,7 +46,7 @@ func TestStatusEndpointPublishedWiring(t *testing.T) {
 	if e.Items[1].Published == nil {
 		t.Fatal("a FileSource item has no Published check")
 	}
-	if ok, err := e.Items[1].Published(); err != nil || ok {
+	if ok, err := e.Items[1].Published(t.Context()); err != nil || ok {
 		t.Errorf("Published before any publish = %v, %v; want false, nil", ok, err)
 	}
 
@@ -85,6 +87,159 @@ func TestStatusEndpointPublishedWiring(t *testing.T) {
 		return
 	}
 	t.Errorf("no %s item in %s", ingesttest.FileName, rec.Body)
+}
+
+// Final review finding 2 (spec §5, "Schema version not this binary's"): a
+// FileSource item reads ok only when its published generation is one this
+// build reads. A schema mismatch reports the SchemaError, which names no
+// path; any other unreadable generation reports fixed text and logs the cause.
+func TestStatusEndpointReadable(t *testing.T) {
+	const fixed = "the published data cannot be read; see the serve log"
+	for _, tc := range []struct {
+		name string
+		// publish fills the item directory.
+		publish    func(t *testing.T, root, item string)
+		wantStatus string
+		wantError  string
+		// wantLog is text the ERROR log must hold; empty means no log.
+		wantLog string
+	}{
+		{
+			name:       "readable",
+			publish:    func(t *testing.T, root, item string) { publishFake(t, root, item, ingesttest.FileSchemaVersion) },
+			wantStatus: "ok",
+		},
+		{
+			name:       "schema mismatch",
+			publish:    func(t *testing.T, root, item string) { publishFake(t, root, item, ingesttest.FileSchemaVersion+1) },
+			wantStatus: "unavailable",
+			wantError:  fmt.Sprintf("main: data schema version %d, this vulnfeed reads %d: run vulnfeed ingest", ingesttest.FileSchemaVersion+1, ingesttest.FileSchemaVersion),
+		},
+		{
+			name: "CURRENT names a missing generation",
+			publish: func(t *testing.T, root, item string) {
+				t.Helper()
+				writeCurrent(t, store.ItemDir(root, ingesttest.FileName, item), "20991231T000000Z-deadbeef.sqlite")
+			},
+			wantStatus: "unavailable",
+			wantError:  fixed,
+			wantLog:    "20991231T000000Z-deadbeef.sqlite",
+		},
+		{
+			name: "corrupt generation",
+			publish: func(t *testing.T, root, item string) {
+				t.Helper()
+				dir := store.ItemDir(root, ingesttest.FileName, item)
+				writeCurrent(t, dir, "20991231T000000Z-deadbeef.sqlite")
+				if err := os.WriteFile(filepath.Join(dir, "20991231T000000Z-deadbeef.sqlite"), []byte("not a database"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			wantStatus: "unavailable",
+			wantError:  fixed,
+			wantLog:    "20991231T000000Z-deadbeef.sqlite",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			item := ingest.Item{Feed: "main", Enabled: true}
+			file := ingesttest.NewFileFake([]ingest.Item{item})
+			withSources(t, file)
+			cfg, err := config.Load("")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.Storage.Dir = t.TempDir()
+			tc.publish(t, cfg.Storage.Dir, file.StoreItem(item))
+			files := status.Files{Dir: filepath.Join(cfg.Storage.Dir, "status")}
+			if err := files.RecordSuccess(status.Key{Source: ingesttest.FileName, Feed: "main"}, time.Now().UTC(), "v"); err != nil {
+				t.Fatal(err)
+			}
+			before := treeOf(t, cfg.Storage.Dir)
+
+			var logs bytes.Buffer
+			e := statusEndpoint(cfg, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
+			e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return nil, nil })
+			a, err := api.New(status.Register(e))
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET /v1/sources = %d %s, want 200", rec.Code, rec.Body)
+			}
+			var body struct {
+				Items []struct {
+					Status    string `json:"status"`
+					LastError string `json:"lastError"`
+				} `json:"items"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
+				t.Fatalf("body = %s, %v", rec.Body, err)
+			}
+			if got := body.Items[0]; got.Status != tc.wantStatus || got.LastError != tc.wantError {
+				t.Errorf("item = %+v, want status %q and lastError %q", got, tc.wantStatus, tc.wantError)
+			}
+			if strings.Contains(rec.Body.String(), cfg.Storage.Dir) {
+				t.Errorf("the body names storage.dir: %s", rec.Body)
+			}
+			switch {
+			case tc.wantLog == "" && logs.Len() != 0:
+				t.Errorf("log = %s, want nothing", logs.String())
+			case tc.wantLog != "" && (!strings.Contains(logs.String(), tc.wantLog) || !strings.Contains(logs.String(), `"level":"ERROR"`)):
+				t.Errorf("log = %s, want an ERROR naming %s", logs.String(), tc.wantLog)
+			}
+			// serve must write nothing under storage.dir: no journal, no
+			// created database file.
+			if after := treeOf(t, cfg.Storage.Dir); !slices.Equal(after, before) {
+				t.Errorf("storage.dir changed while reading status:\nbefore %v\nafter  %v", before, after)
+			}
+		})
+	}
+}
+
+// publishFake publishes one empty generation of the FileFake item with the
+// given schema version, as ingest would.
+func publishFake(t *testing.T, root, item string, schema int) {
+	t.Helper()
+	b, err := store.NewBuild(t.Context(), root, ingesttest.FileName, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish(t.Context(), store.Meta{Module: ingesttest.FileName, Item: item, SchemaVersion: schema}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeCurrent(t *testing.T, dir, generation string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "CURRENT"), []byte(generation+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// treeOf lists every path under root with its size.
+func treeOf(t *testing.T, root string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		out = append(out, fmt.Sprintf("%s %d", path, info.Size()))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 // Spec cve-source, "CVE feeds": scenario "Listed in source status".

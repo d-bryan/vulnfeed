@@ -43,6 +43,7 @@ func (r fileRecord) record() Record {
 		LastAttemptAt:   r.LastAttemptAt.UTC(),
 		LastError:       r.LastError,
 		UpstreamVersion: r.UpstreamVersion,
+		InFile:          true,
 	}
 	if r.LastSuccessAt != nil {
 		out.LastSuccessAt = r.LastSuccessAt.UTC()
@@ -228,10 +229,12 @@ func (f Files) write(path string, recs []Record) error {
 	}
 	b = append(b, '\n')
 
-	if err := os.MkdirAll(f.Dir, 0o750); err != nil {
+	// Readable by all: serve may run as another user, and the records hold
+	// nothing secret (lastError is redacted before it is recorded).
+	if err := os.MkdirAll(f.Dir, 0o755); err != nil { //nolint:gosec // G301: serve, possibly another user, reads the status files
 		return fmt.Errorf("create status directory: %w", err)
 	}
-	if err := durable.WriteFile(path, b, 0o600); err != nil {
+	if err := durable.WriteFile(path, b, 0o644); err != nil {
 		return err
 	}
 	return durable.SyncDir(f.Dir)

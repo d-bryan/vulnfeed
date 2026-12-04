@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 
@@ -120,10 +121,10 @@ func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.
 				Enabled: it.Enabled, StaleAfter: src.StaleAfter(),
 			}
 			// A source whose data lives in storage.dir may have its status
-			// file before its data: Published lets /v1/sources tell.
+			// file before its data, or data this build cannot read:
+			// Published lets /v1/sources tell.
 			if fs, ok := src.(ingest.FileSource); ok {
-				name, dir, storeItem := src.Name(), cfg.Storage.Dir, fs.StoreItem(it)
-				item.Published = func() (bool, error) { return store.Published(dir, name, storeItem) }
+				item.Published = publishedCheck(cfg.Storage.Dir, src.Name(), fs.StoreItem(it), fs.SchemaVersion())
 			}
 			items = append(items, item)
 		}
@@ -135,6 +136,28 @@ func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.
 			return status.List(ctx, d)
 		}),
 		Logger: logger,
+	}
+}
+
+// publishedCheck returns the status.Item.Published check of one FileSource
+// item: whether its published generation is one this build reads. A schema
+// mismatch is reported as is, since its text holds no path and says what to
+// run; any other failure names files under storage.dir, so status logs it
+// and shows fixed text.
+func publishedCheck(root, source, item string, schema int) func(context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) {
+		err := store.Readable(ctx, root, source, item, schema)
+		var schemaErr *store.SchemaError
+		switch {
+		case err == nil:
+			return true, nil
+		case errors.Is(err, store.ErrNotPublished):
+			return false, nil
+		case errors.As(err, &schemaErr):
+			return false, &status.PublicError{Err: schemaErr}
+		default:
+			return false, err
+		}
 	}
 }
 

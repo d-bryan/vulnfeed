@@ -88,7 +88,7 @@ func TestStalledFetchFailsItem(t *testing.T) {
 		t.Fatalf("no record for fedora/45: %v", slices.Sorted(maps.Keys(recs)))
 	}
 	item := status.Item{Source: Name, Release: "45", Enabled: true}
-	if st := status.Derive(item, &fedora, time.Hour, time.Now()); st != status.Unavailable {
+	if st := status.Derive(t.Context(), item, &fedora, time.Hour, time.Now()); st != status.Unavailable {
 		t.Errorf("fedora/45 is %s, want %s", st, status.Unavailable)
 	}
 	if !strings.Contains(fedora.LastError, "timeout") {

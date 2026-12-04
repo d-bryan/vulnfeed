@@ -96,8 +96,15 @@ func Register(e Endpoint) func(huma.API) {
 }
 
 // publishedUnreadable is the lastError of an item whose published data cannot
-// be checked. It is fixed text: the cause is in the serve log.
+// be read for a reason that is not a PublicError. It is fixed text: the cause
+// is in the serve log.
 const publishedUnreadable = "the published data cannot be read; see the serve log"
+
+// movedText is the lastError of an item whose record says nothing of the
+// missing data: the source moved to storage.dir and was not ingested since.
+func movedText(source string) string {
+	return "the data now lives in storage.dir; run vulnfeed ingest " + source
+}
 
 // list joins the configured items with their records, in item order.
 // Records of items no longer configured are not reported.
@@ -112,24 +119,15 @@ func list(ctx context.Context, logger *slog.Logger, items []Item, recs []Record,
 		rec := byKey[Key{it.Source, it.Feed, it.Release}]
 		// Published can touch the disk, so ask once and hand Derive the
 		// answer. Disabled and never-loaded items do not need it.
-		var movedErr string
+		var dataErr string
 		if it.Published != nil && it.Enabled && rec != nil {
-			ok, err := it.Published()
-			switch {
-			case err != nil:
-				// The error names files under storage.dir, which the body
-				// must not carry; the log does, as for a status read error.
-				logger.ErrorContext(ctx, "checking published data failed",
-					"source", it.Source, "feed", it.Feed, "release", it.Release, "error", err)
-				movedErr = publishedUnreadable
-			case !ok:
-				movedErr = "the data now lives in storage.dir; run vulnfeed ingest " + it.Source
-			}
-			it.Published = func() (bool, error) { return ok, err }
+			ok, err := it.Published(ctx)
+			dataErr = publishedError(ctx, logger, it, rec, ok, err)
+			it.Published = func(context.Context) (bool, error) { return ok, err }
 		}
 		s := SourceStatus{
 			Source: it.Source, Feed: it.Feed, Release: it.Release, Enabled: it.Enabled,
-			Status: Derive(it, rec, global, now),
+			Status: Derive(ctx, it, rec, global, now),
 		}
 		if rec != nil {
 			attempt := rec.LastAttemptAt
@@ -139,12 +137,37 @@ func list(ctx context.Context, logger *slog.Logger, items []Item, recs []Record,
 				s.LastSuccessAt = &success
 			}
 			s.LastError = rec.LastError
-			if movedErr != "" {
-				s.LastError = movedErr
+			if dataErr != "" {
+				s.LastError = dataErr
 			}
 			s.UpstreamVersion = rec.UpstreamVersion
 		}
 		out = append(out, s)
 	}
 	return out
+}
+
+// publishedError returns the lastError that replaces rec's for an item whose
+// Published check answered ok and err, or "" when rec's stands.
+func publishedError(ctx context.Context, logger *slog.Logger, it Item, rec *Record, ok bool, err error) string {
+	var public *PublicError
+	switch {
+	case errors.As(err, &public):
+		return public.Error()
+	case err != nil:
+		// The error names files under storage.dir, which the body must not
+		// carry; the log does, as for a status read error.
+		logger.ErrorContext(ctx, "checking published data failed",
+			"source", it.Source, "feed", it.Feed, "release", it.Release, "error", err)
+		return publishedUnreadable
+	case ok:
+		return ""
+	case rec.InFile && rec.LastError != "":
+		// ingest recorded this failure itself, so it already knows where the
+		// data lives: telling the operator to run the command that just
+		// failed would hide the reason it failed.
+		return ""
+	default:
+		return movedText(it.Source)
+	}
 }

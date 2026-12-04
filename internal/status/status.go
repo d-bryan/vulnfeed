@@ -7,7 +7,10 @@
 // database when a threshold passes (spec ingest-runs, "Only ingest writes").
 package status
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // State is an item's reported state.
 type State string
@@ -30,12 +33,26 @@ type Item struct {
 	// StaleAfter is the source's own threshold; zero means the global
 	// stale_after (design D5).
 	StaleAfter time.Duration
-	// Published reports whether the item's data is published in storage.dir.
-	// It is nil for a source still on PostgreSQL. A source whose status moved
-	// to files before its data did must not look healthy, so a record
-	// without published data is unavailable.
-	Published func() (bool, error)
+	// Published reports whether the item's data is published in storage.dir
+	// and can be read: false and a nil error when nothing is published, an
+	// error when what is published cannot be read. It is nil for a source
+	// still on PostgreSQL. A source whose status moved to files before its
+	// data did must not look healthy, and neither may one whose every lookup
+	// answers 503, so a record without readable published data is
+	// unavailable.
+	Published func(context.Context) (bool, error)
 }
+
+// PublicError marks a Published error whose text /v1/sources may report as
+// lastError, because it names no file, host or role. Any other Published
+// error is logged, and lastError carries fixed text instead.
+type PublicError struct {
+	Err error
+}
+
+func (e *PublicError) Error() string { return e.Err.Error() }
+
+func (e *PublicError) Unwrap() error { return e.Err }
 
 // Record is the stored outcome of an item's loads.
 type Record struct {
@@ -51,15 +68,20 @@ type Record struct {
 	// the upstream library version otherwise (add-msrc-module O6). Empty if
 	// unknown.
 	UpstreamVersion string
+	// InFile is true for a record read from a status file in storage.dir and
+	// false for one from meta.source_status. Only a run from before a source
+	// moved to storage.dir wrote the latter, so /v1/sources tells a moved
+	// source from a failed load by it. It is not stored.
+	InFile bool
 }
 
 // Derive returns item's state from its stored record (nil when it has none),
 // the global stale threshold and the current time. The first match wins:
 // disabled, never-loaded, unavailable, stale, ok. A record whose item has a
 // Published check that fails or says false is unavailable. Derive calls
-// Published itself, so a caller that needs its result too passes a memoized
-// copy (see list).
-func Derive(item Item, rec *Record, global time.Duration, now time.Time) State {
+// Published itself with ctx, so a caller that needs its result too passes a
+// memoized copy (see list).
+func Derive(ctx context.Context, item Item, rec *Record, global time.Duration, now time.Time) State {
 	switch {
 	case !item.Enabled:
 		return Disabled
@@ -69,7 +91,7 @@ func Derive(item Item, rec *Record, global time.Duration, now time.Time) State {
 		return Unavailable
 	}
 	if item.Published != nil {
-		if ok, err := item.Published(); err != nil || !ok {
+		if ok, err := item.Published(ctx); err != nil || !ok {
 			return Unavailable
 		}
 	}

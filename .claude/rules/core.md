@@ -35,7 +35,7 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
   - `CheckHost` (`host.go`), the Host check.
 - **`internal/config/`**: configuration, including `server.allowed_hosts` and `storage.dir` (env `VULNFEED_STORAGE_DIR`, default `./data`, never empty). Amazon Linux `1` is refused at load.
 - **`internal/store/`** and **`internal/durable/`**: `storage.dir`. Neither imports a module or an upstream package.
-  - `store` owns the layout `<storage.dir>/<source>/<item>/` with its `CURRENT` file and generation files, and `TryLock`, the exclusive file lock `<storage.dir>/<source>/.lock` that serializes ingest runs of a source (a crash releases it). `Published(root, source, item)` says whether an item has a `CURRENT` file.
+  - `store` owns the layout `<storage.dir>/<source>/<item>/` with its `CURRENT` file and generation files, and `TryLock`, the exclusive file lock `<storage.dir>/<source>/.lock` that serializes ingest runs of a source (a crash releases it). `Published(root, source, item)` says whether an item has a `CURRENT` file; `Readable(ctx, root, source, item, schema)` also reads the generation's `meta` row (read-only, immutable) and returns a `*SchemaError` for another schema version. Item directories are 0755 and `CURRENT` 0644, like the generation files, because `serve` may run as another user.
   - `durable` is the write-through-a-temporary-name, fsync and rename sequence that `store` (`CURRENT`) and `status` (status files) share.
 - **`internal/archtest/`**: the module-boundary check (TEST-010).
 - **Shared module code** (`lift-shared-module-code`). None of these imports an upstream package or a module.
@@ -56,7 +56,11 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
 - **`internal/status/`**: the status records, state derivation and `GET /v1/sources`.
   - Records live in `<storage.dir>/status/<source>.json` (`status.Files`) and, for items an earlier run recorded before the move, in `meta.source_status`. `status.Merge` combines them and a file record wins for its key. `cmd/vulnfeed/modules.go` `mergedStatus` reads the files first, then the table.
   - A missing status table or schema, or a missing status directory, reads as no records, so a fresh deployment gets 200. Any other read error, a corrupt status file included, is logged and answered 503.
-  - `Item.Published` is set for each item of a `FileSource` (`statusEndpoint`). A status record on an item whose data is not published reads `unavailable`, with `lastError` `the data now lives in storage.dir; run vulnfeed ingest <source>`.
+  - `Item.Published` is set for each item of a `FileSource` (`statusEndpoint`, `publishedCheck` over `store.Readable`). A status record on an item whose data is not readable reads `unavailable`:
+    - nothing published: `lastError` is `the data now lives in storage.dir; run vulnfeed ingest <source>` for a `meta.source_status` record or a file record without an error; a file record with an error keeps it (`Record.InFile`);
+    - another schema version: the `SchemaError` text, through `status.PublicError`;
+    - any other read error: the fixed `the published data cannot be read; see the serve log`, with the cause logged.
+  - Status files are 0644 in a 0755 directory, so a `serve` running as another user reads them.
 - **`internal/db/`**: database access.
   - Per-source `search_path` DSNs and the serve DSN (`SourceDSN`/`ServeDSN`), both with a default `connect_timeout`.
   - `Prepare` (schemas, grants and the status table), run by `ingest` and serialized by a transaction advisory lock on `PrepareLockKeys`.

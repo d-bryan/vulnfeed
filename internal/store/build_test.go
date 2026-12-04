@@ -120,6 +120,109 @@ func TestCurrentBeforePublish(t *testing.T) {
 	}
 }
 
+func TestReadable(t *testing.T) {
+	const missing = "20991231T000000Z-deadbeef.sqlite"
+	for _, tc := range []struct {
+		name   string
+		setup  func(t *testing.T, root string)
+		schema int
+		// check judges Readable's error.
+		check func(err error) bool
+		want  string
+	}{
+		{
+			name:  "not published",
+			setup: func(*testing.T, string) {},
+			check: func(err error) bool { return errors.Is(err, ErrNotPublished) },
+			want:  "ErrNotPublished",
+		},
+		{
+			name:  "same schema",
+			setup: func(t *testing.T, root string) { t.Helper(); publishOne(t, root) },
+			check: func(err error) bool { return err == nil },
+			want:  "nil",
+		},
+		{
+			name:   "other schema",
+			setup:  func(t *testing.T, root string) { t.Helper(); publishOne(t, root) },
+			schema: 2,
+			check: func(err error) bool {
+				var se *SchemaError
+				return errors.As(err, &se) && *se == SchemaError{Item: "msrc", Have: 1, Want: 2}
+			},
+			want: "a *SchemaError{msrc 1 2}",
+		},
+		{
+			name: "missing generation",
+			setup: func(t *testing.T, root string) {
+				t.Helper()
+				dir := ItemDir(root, "msrc", "msrc")
+				if err := os.MkdirAll(dir, 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "CURRENT"), []byte(missing+"\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			check: func(err error) bool {
+				var se *SchemaError
+				return err != nil && !errors.Is(err, ErrNotPublished) && !errors.As(err, &se)
+			},
+			want: "an open error",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			tc.setup(t, root)
+			schema := tc.schema
+			if schema == 0 {
+				schema = testMeta().SchemaVersion
+			}
+			if err := Readable(context.Background(), root, "msrc", "msrc", schema); !tc.check(err) {
+				t.Errorf("Readable = %v, want %s", err, tc.want)
+			}
+			// A read-only check must not create the generation it names.
+			if _, err := os.Stat(filepath.Join(ItemDir(root, "msrc", "msrc"), missing)); !os.IsNotExist(err) {
+				t.Errorf("Readable created %s: %v", missing, err)
+			}
+		})
+	}
+}
+
+// Final review finding 4: serve may run as another user than ingest, so the
+// item directory and CURRENT are readable by all, as the generation files
+// are. The reference file and directory take the same umask, so the test
+// holds whatever umask it runs under.
+func TestPublishModes(t *testing.T) {
+	root := t.TempDir()
+	publishOne(t, root)
+	dir := ItemDir(root, "msrc", "msrc")
+	refDir := filepath.Join(t.TempDir(), "ref")
+	if err := os.Mkdir(refDir, 0o755); err != nil { //nolint:gosec // G301: the reference for a world-readable directory
+		t.Fatal(err)
+	}
+	refFile := filepath.Join(refDir, "f")
+	if err := os.WriteFile(refFile, nil, 0o644); err != nil { //nolint:gosec // G306: the reference for a world-readable file
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ path, ref string }{
+		{dir, refDir},
+		{filepath.Join(dir, "CURRENT"), refFile},
+	} {
+		got, err := os.Stat(tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.Stat(tc.ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Mode().Perm() != want.Mode().Perm() {
+			t.Errorf("mode of %s = %v, want %v", filepath.Base(tc.path), got.Mode().Perm(), want.Mode().Perm())
+		}
+	}
+}
+
 func TestGCKeepsCurrentAndPrevious(t *testing.T) {
 	root := t.TempDir()
 	var gens []string

@@ -295,7 +295,7 @@ func TestListSourcesFreshDeployment(t *testing.T) {
 }
 
 func publishedItem(source string, published func() (bool, error)) status.Item {
-	return status.Item{Source: source, Enabled: true, Published: published}
+	return status.Item{Source: source, Enabled: true, Published: func(context.Context) (bool, error) { return published() }}
 }
 
 func listItem(t *testing.T, item status.Item, rec *status.Record) map[string]any {
@@ -324,7 +324,7 @@ func TestDeriveMovedSource(t *testing.T) {
 	rec := &status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now}
 	calls := 0
 	item := publishedItem("msrc", func() (bool, error) { calls++; return false, nil })
-	if got := status.Derive(item, rec, week, now); got != status.Unavailable {
+	if got := status.Derive(t.Context(), item, rec, week, now); got != status.Unavailable {
 		t.Errorf("Derive = %q, want unavailable", got)
 	}
 	calls = 0
@@ -340,6 +340,76 @@ func TestDeriveMovedSource(t *testing.T) {
 	}
 }
 
+// Final review finding 1: the moved-source text replaces lastError only when
+// the record cannot explain the missing data itself. A load that ingest
+// recorded as failed in its status file keeps its own error, so a failed
+// first ingest of msrc does not tell the operator to run that same ingest.
+func TestListUnpublishedLastError(t *testing.T) {
+	const moved = "the data now lives in storage.dir; run vulnfeed ingest msrc"
+	for _, tc := range []struct {
+		name string
+		rec  status.Record
+		want string
+	}{
+		{
+			name: "file record with an error keeps it",
+			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastError: "fetch: 429 Too Many Requests", InFile: true},
+			want: "fetch: 429 Too Many Requests",
+		},
+		{
+			name: "file record of a success",
+			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now, InFile: true},
+			want: moved,
+		},
+		{
+			name: "database record of a success",
+			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now},
+			want: moved,
+		},
+		{
+			name: "database record with an error",
+			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastError: "old PostgreSQL load failed"},
+			want: moved,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := listItem(t, publishedItem("msrc", func() (bool, error) { return false, nil }), &tc.rec)
+			if got["status"] != "unavailable" || got["lastError"] != tc.want {
+				t.Errorf("item = %v, want unavailable with lastError %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Final review finding 2: a PublicError's text is the lastError, and it is
+// not logged as a fault; the state is unavailable even after a success.
+func TestListPublishedPublicError(t *testing.T) {
+	const text = "msrc: data schema version 1, this vulnfeed reads 2: run vulnfeed ingest"
+	rec := status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now, InFile: true}
+	item := publishedItem("msrc", func() (bool, error) {
+		return false, &status.PublicError{Err: errors.New(text)}
+	})
+	var logs bytes.Buffer
+	e := endpoint([]status.Item{item}, func(context.Context) ([]status.Record, error) { return []status.Record{rec}, nil })
+	e.Logger = slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	resp := get(t, newAPI(t, e))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", resp.Code, resp.Body)
+	}
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
+		t.Fatalf("body = %s, %v", resp.Body, err)
+	}
+	if got := body.Items[0]; got["status"] != "unavailable" || got["lastError"] != text {
+		t.Errorf("item = %v, want unavailable with lastError %q", got, text)
+	}
+	if logs.Len() != 0 {
+		t.Errorf("log = %s, want nothing", logs.String())
+	}
+}
+
 func TestDeriveMovedSourcePublished(t *testing.T) {
 	rec := &status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now}
 	got := listItem(t, publishedItem("msrc", func() (bool, error) { return true, nil }), rec)
@@ -351,7 +421,7 @@ func TestDeriveMovedSourcePublished(t *testing.T) {
 func TestDeriveMovedSourceNoRecord(t *testing.T) {
 	called := false
 	item := publishedItem("msrc", func() (bool, error) { called = true; return false, nil })
-	if got := status.Derive(item, nil, week, now); got != status.NeverLoaded {
+	if got := status.Derive(t.Context(), item, nil, week, now); got != status.NeverLoaded {
 		t.Errorf("Derive = %q, want never-loaded", got)
 	}
 	got := listItem(t, item, nil)

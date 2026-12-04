@@ -46,7 +46,7 @@ type Build struct {
 // files that a killed build left there, and opens a new build file.
 func NewBuild(ctx context.Context, root, source, item string) (*Build, error) {
 	dir := ItemDir(root, source, item)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // G301: other users, such as serve's, read the published files
 		return nil, fmt.Errorf("create item directory %s: %w", dir, err)
 	}
 	if err := removeStaleTemps(dir); err != nil {
@@ -147,7 +147,8 @@ func (b *Build) finish(ctx context.Context, m Meta) error {
 // synced, then renamed over CURRENT.
 func (b *Build) point() error {
 	// durable.WriteFile writes CURRENT+".tmp", which is currentTmpFile.
-	return durable.WriteFile(filepath.Join(b.dir, currentFile), []byte(b.Generation+"\n"), 0o600)
+	// 0644, as the generation files are: serve may run as another user.
+	return durable.WriteFile(filepath.Join(b.dir, currentFile), []byte(b.Generation+"\n"), 0o644)
 }
 
 // gc keeps the new generation and previous (which may be empty) and removes
@@ -197,6 +198,23 @@ func Current(ctx context.Context, root, source, item string) (Meta, error) {
 		return Meta{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return m, nil
+}
+
+// Readable reports whether a build that reads schema can read the item's
+// published generation. It returns ErrNotPublished when the item has no
+// CURRENT, a *SchemaError when the generation's schema version is another,
+// and any other error when CURRENT or the generation cannot be read. It reads
+// only CURRENT and the meta row, opened read-only and immutable, so it is
+// cheap enough to run per request and writes nothing.
+func Readable(ctx context.Context, root, source, item string, schema int) error {
+	m, err := Current(ctx, root, source, item)
+	if err != nil {
+		return err
+	}
+	if m.SchemaVersion != schema {
+		return &SchemaError{Item: item, Have: m.SchemaVersion, Want: schema}
+	}
+	return nil
 }
 
 // Published reports whether the item has a CURRENT file.

@@ -28,7 +28,7 @@ func sameRecords(a, b []status.Record) bool {
 	return slices.EqualFunc(a, b, func(x, y status.Record) bool {
 		return x.Source == y.Source && x.Feed == y.Feed && x.Release == y.Release &&
 			x.LastAttemptAt.Equal(y.LastAttemptAt) && x.LastSuccessAt.Equal(y.LastSuccessAt) &&
-			x.LastError == y.LastError && x.UpstreamVersion == y.UpstreamVersion
+			x.LastError == y.LastError && x.UpstreamVersion == y.UpstreamVersion && x.InFile == y.InFile
 	})
 }
 
@@ -70,7 +70,7 @@ func TestFilesRecordSuccessThenFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT1, LastError: "boom", UpstreamVersion: "a"}}
+	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT1, LastError: "boom", UpstreamVersion: "a", InFile: true}}
 	if !sameRecords(got, want) {
 		t.Errorf("List = %+v, want %+v", got, want)
 	}
@@ -80,7 +80,7 @@ func TestFilesRecordSuccessThenFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ = f.List()
-	want = []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "b"}}
+	want = []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "b", InFile: true}}
 	if !sameRecords(got, want) {
 		t.Errorf("List after success = %+v, want %+v", got, want)
 	}
@@ -95,7 +95,7 @@ func TestFilesFailureBeforeAnySuccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT1, LastError: "unknown error"}}
+	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT1, LastError: "unknown error", InFile: true}}
 	if !sameRecords(got, want) {
 		t.Errorf("List = %+v, want %+v", got, want)
 	}
@@ -163,8 +163,8 @@ func TestFilesMatchesWholeKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []status.Record{
-		{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "v"},
-		{Source: "other", LastAttemptAt: fileT1, LastError: "x", UpstreamVersion: "keep"},
+		{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "v", InFile: true},
+		{Source: "other", LastAttemptAt: fileT1, LastError: "x", UpstreamVersion: "keep", InFile: true},
 	}
 	if !sameRecords(got, want) {
 		t.Errorf("List = %+v, want %+v", got, want)
@@ -265,7 +265,7 @@ func TestFilesLeavesNoTempFile(t *testing.T) {
 }
 
 func TestMerge(t *testing.T) {
-	file := []status.Record{{Source: "msrc", LastError: "from file"}, {Source: "oval", Feed: "debian", Release: "13", LastError: "file"}}
+	file := []status.Record{{Source: "msrc", LastError: "from file", InFile: true}, {Source: "oval", Feed: "debian", Release: "13", LastError: "file", InFile: true}}
 	db := []status.Record{
 		{Source: "oval", Feed: "debian", Release: "13", LastError: "db"},
 		{Source: "oval", Feed: "debian", Release: "12", LastError: "db only"},
@@ -275,14 +275,49 @@ func TestMerge(t *testing.T) {
 	got := status.Merge(file, db)
 	want := []status.Record{
 		{Source: "cve", LastError: "db only"},
-		{Source: "msrc", LastError: "from file"},
+		{Source: "msrc", LastError: "from file", InFile: true},
 		{Source: "oval", Feed: "debian", Release: "12", LastError: "db only"},
-		{Source: "oval", Feed: "debian", Release: "13", LastError: "file"},
+		{Source: "oval", Feed: "debian", Release: "13", LastError: "file", InFile: true},
 	}
 	if !sameRecords(got, want) {
 		t.Errorf("Merge = %+v, want %+v", got, want)
 	}
 	if got := status.Merge(nil, nil); len(got) != 0 {
 		t.Errorf("Merge(nil, nil) = %v", got)
+	}
+}
+
+// Final review finding 4: serve may run as another user than ingest, so the
+// status directory and files are readable by all. The reference directory
+// and file take the same umask, so the test holds whatever umask it runs
+// under.
+func TestFilesModes(t *testing.T) {
+	f := files(t)
+	if err := f.RecordSuccess(status.Key{Source: "msrc"}, fileT1, "v"); err != nil {
+		t.Fatal(err)
+	}
+	refDir := filepath.Join(t.TempDir(), "ref")
+	if err := os.Mkdir(refDir, 0o755); err != nil { //nolint:gosec // G301: the reference for a world-readable directory
+		t.Fatal(err)
+	}
+	refFile := filepath.Join(refDir, "f")
+	if err := os.WriteFile(refFile, nil, 0o644); err != nil { //nolint:gosec // G306: the reference for a world-readable file
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ path, ref string }{
+		{f.Dir, refDir},
+		{filepath.Join(f.Dir, "msrc.json"), refFile},
+	} {
+		got, err := os.Stat(tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.Stat(tc.ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Mode().Perm() != want.Mode().Perm() {
+			t.Errorf("mode of %s = %v, want %v", filepath.Base(tc.path), got.Mode().Perm(), want.Mode().Perm())
+		}
 	}
 }
