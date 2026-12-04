@@ -124,16 +124,85 @@ func TestGCKeepsCurrentAndPrevious(t *testing.T) {
 	root := t.TempDir()
 	var gens []string
 	for i := 0; i < 3; i++ {
-		b := publishOne(t, root)
-		gens = append(gens, b.Generation)
-		// Generation names sort by second; make them differ.
-		time.Sleep(1100 * time.Millisecond)
+		gens = append(gens, publishOne(t, root).Generation)
 	}
-	want := []string{"CURRENT", gens[1], gens[2]}
+	wantDir(t, root, "CURRENT", gens[1], gens[2])
+}
+
+// TestGCSameSecond publishes back to back, so generation names share a
+// second and only the random part differs: GC must keep the generation
+// published last and the one before it, whatever the names sort like.
+func TestGCSameSecond(t *testing.T) {
+	root := t.TempDir()
+	var gens []string
+	for i := 0; i < 6; i++ {
+		gens = append(gens, publishOne(t, root).Generation)
+		wantDir(t, root, append([]string{"CURRENT"}, gens[max(0, len(gens)-2):]...)...)
+	}
+}
+
+func wantDir(t *testing.T, root string, names ...string) {
+	t.Helper()
+	want := append([]string(nil), names...)
 	sort.Strings(want)
 	got := dirNames(t, root)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("dir = %v, want %v", got, want)
+	}
+}
+
+func TestPublishFailedPointLeavesNoOrphan(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	g1 := publishOne(t, root).Generation
+	g2 := publishOne(t, root).Generation
+
+	// A directory named CURRENT.tmp makes the write of CURRENT fail.
+	blocker := filepath.Join(ItemDir(root, "msrc", "msrc"), currentTmpFile)
+	if err := os.Mkdir(blocker, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewBuild(ctx, root, "msrc", "msrc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish(ctx, testMeta()); err == nil {
+		t.Fatal("Publish succeeded with CURRENT.tmp blocked")
+	}
+	if _, err := os.Stat(filepath.Join(ItemDir(root, "msrc", "msrc"), b.Generation)); !os.IsNotExist(err) {
+		t.Errorf("unpublished generation still there: %v", err)
+	}
+	if got := currentLine(t, root); got != g2+"\n" {
+		t.Errorf("CURRENT = %q, want %q", got, g2)
+	}
+	wantDir(t, root, "CURRENT", currentTmpFile, g1, g2)
+
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	g3 := publishOne(t, root).Generation
+	wantDir(t, root, "CURRENT", g2, g3)
+}
+
+func TestReadCurrentRejectsBadNames(t *testing.T) {
+	for _, name := range []string{".", "..", "x.tmp", ".hidden.sqlite", "../x.sqlite", ""} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := ItemDir(root, "msrc", "msrc")
+			if err := os.MkdirAll(dir, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "CURRENT"), []byte(name+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Current(context.Background(), root, "msrc", "msrc")
+			if err == nil || errors.Is(err, ErrNotPublished) {
+				t.Errorf("Current err = %v, want an error that is not ErrNotPublished", err)
+			}
+			if ok, err := Published(root, "msrc", "msrc"); ok || err == nil {
+				t.Errorf("Published = %v, %v, want false and an error", ok, err)
+			}
+		})
 	}
 }
 

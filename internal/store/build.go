@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 	"time"
 )
@@ -106,10 +105,25 @@ func (b *Build) Publish(ctx context.Context, m Meta) error {
 		_ = b.Discard()
 		return fmt.Errorf("rename %s to %s: %w", b.tmpPath, final, err)
 	}
+	// The generation CURRENT names now becomes the previous one. A CURRENT
+	// that is missing or unreadable means there is none to keep.
+	previous, err := readCurrent(b.dir)
+	if err != nil {
+		previous = ""
+	}
 	if err := b.point(); err != nil {
+		// CURRENT still names the earlier generation, so the file just
+		// renamed into place was never published: do not leave it behind.
+		if rmErr := os.Remove(final); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			b.warn("remove unpublished generation", "path", final, "error", rmErr)
+		}
 		return err
 	}
-	b.gc()
+	if err := syncDir(b.dir); err != nil {
+		// CURRENT already names the new generation, so it stays.
+		return err
+	}
+	b.gc(previous)
 	return nil
 }
 
@@ -128,7 +142,8 @@ func (b *Build) finish(ctx context.Context, m Meta) error {
 	return syncFile(b.tmpPath)
 }
 
-// point writes CURRENT through CURRENT.tmp and syncs the item directory.
+// point writes CURRENT through CURRENT.tmp: the new generation's name,
+// synced, then renamed over CURRENT.
 func (b *Build) point() error {
 	tmp := filepath.Join(b.dir, currentTmpFile)
 	if err := writeSynced(tmp, []byte(b.Generation+"\n")); err != nil {
@@ -138,35 +153,24 @@ func (b *Build) point() error {
 	if err := os.Rename(tmp, cur); err != nil {
 		return fmt.Errorf("rename %s to %s: %w", tmp, cur, err)
 	}
-	return syncDir(b.dir)
+	return nil
 }
 
-// gc removes every generation but the one CURRENT names and the newest other
-// one. A failed remove is reported through Warn and retried at the next
-// publish.
-func (b *Build) gc() {
-	current, err := readCurrent(b.dir)
-	if err != nil {
-		b.warn("garbage collection skipped", "dir", b.dir, "error", err)
-		return
-	}
+// gc keeps the new generation and previous (which may be empty) and removes
+// every other generation file. A failed remove is reported through Warn and
+// retried at the next publish.
+func (b *Build) gc(previous string) {
 	entries, err := os.ReadDir(b.dir)
 	if err != nil {
 		b.warn("garbage collection skipped", "dir", b.dir, "error", err)
 		return
 	}
-	var others []string
 	for _, e := range entries {
 		n := e.Name()
-		if strings.HasSuffix(n, generationExt) && !strings.HasPrefix(n, ".") && n != current {
-			others = append(others, n)
+		if !strings.HasSuffix(n, generationExt) || strings.HasPrefix(n, ".") ||
+			n == b.Generation || n == previous {
+			continue
 		}
-	}
-	sort.Strings(others)
-	if len(others) > 0 {
-		others = others[:len(others)-1] // keep the newest other generation
-	}
-	for _, n := range others {
 		p := filepath.Join(b.dir, n)
 		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 			b.warn("remove old generation", "path", p, "error", err)
@@ -222,7 +226,7 @@ func readCurrent(dir string) (string, error) {
 		return "", fmt.Errorf("read %s: %w", path, err)
 	}
 	name := strings.TrimSpace(string(data))
-	if name == "" || filepath.Base(name) != name {
+	if !strings.HasSuffix(name, generationExt) || strings.HasPrefix(name, ".") || filepath.Base(name) != name {
 		return "", fmt.Errorf("%s names no generation file: %q", path, name)
 	}
 	return name, nil
