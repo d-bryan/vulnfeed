@@ -57,7 +57,8 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
   - Records live in `<storage.dir>/status/<source>.json` (`status.Files`) and, for items an earlier run recorded before the move, in `meta.source_status`. `status.Merge` combines them and a file record wins for its key. `cmd/vulnfeed/modules.go` `mergedStatus` reads the files first, then the table.
   - A missing status table or schema, or a missing status directory, reads as no records, so a fresh deployment gets 200. Any other read error, a corrupt status file included, is logged and answered 503.
   - `Item.Published` is set for each item of a `FileSource` (`statusEndpoint`, `publishedCheck` over `store.Readable`). A status record on an item whose data is not readable reads `unavailable`:
-    - nothing published: `lastError` is `the data now lives in storage.dir; run vulnfeed ingest <source>` for a `meta.source_status` record or a file record without an error; a file record with an error keeps it (`Record.InFile`);
+    - nothing published: `lastError` is `the data now lives in storage.dir; run vulnfeed ingest <source>` for a `meta.source_status` record or a file record without an error;
+    - a file record with an error (`Record.InFile`) always keeps its own `lastError`, over every text below; an unreadable-data cause is still logged;
     - another schema version: the `SchemaError` text, through `status.PublicError`;
     - any other read error: the fixed `the published data cannot be read; see the serve log`, with the cause logged.
   - Status files are 0644 in a 0755 directory, so a `serve` running as another user reads them.

@@ -300,12 +300,21 @@ func publishedItem(source string, published func() (bool, error)) status.Item {
 
 func listItem(t *testing.T, item status.Item, rec *status.Record) map[string]any {
 	t.Helper()
+	got, _ := listItemLogged(t, item, rec)
+	return got
+}
+
+// listItemLogged is listItem that also returns what the endpoint logged.
+func listItemLogged(t *testing.T, item status.Item, rec *status.Record) (map[string]any, string) {
+	t.Helper()
 	var recs []status.Record
 	if rec != nil {
 		recs = append(recs, *rec)
 	}
-	a := newAPI(t, endpoint([]status.Item{item}, func(context.Context) ([]status.Record, error) { return recs, nil }))
-	resp := get(t, a)
+	var logs bytes.Buffer
+	e := endpoint([]status.Item{item}, func(context.Context) ([]status.Record, error) { return recs, nil })
+	e.Logger = slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	resp := get(t, newAPI(t, e))
 	if resp.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", resp.Code, resp.Body)
 	}
@@ -315,7 +324,7 @@ func listItem(t *testing.T, item status.Item, rec *status.Record) map[string]any
 	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
 		t.Fatalf("body = %s, %v", resp.Body, err)
 	}
-	return body.Items[0]
+	return body.Items[0], logs.String()
 }
 
 // A source whose status is on file but whose data is not published reports
@@ -346,10 +355,13 @@ func TestDeriveMovedSource(t *testing.T) {
 // first ingest of msrc does not tell the operator to run that same ingest.
 func TestListUnpublishedLastError(t *testing.T) {
 	const moved = "the data now lives in storage.dir; run vulnfeed ingest msrc"
+	ownError := status.Record{Source: "msrc", LastAttemptAt: now, LastError: "fetch: 429", InFile: true}
 	for _, tc := range []struct {
-		name string
-		rec  status.Record
-		want string
+		name      string
+		rec       status.Record
+		published func() (bool, error)
+		want      string
+		wantLog   string
 	}{
 		{
 			name: "file record with an error keeps it",
@@ -371,11 +383,36 @@ func TestListUnpublishedLastError(t *testing.T) {
 			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastError: "old PostgreSQL load failed"},
 			want: moved,
 		},
+		{
+			name:      "file record with an error beats a schema error",
+			rec:       ownError,
+			published: func() (bool, error) { return false, &status.PublicError{Err: errors.New("schema 1, reads 2")} },
+			want:      "fetch: 429",
+		},
+		{
+			// The unreadable cause is still news to the operator, so it is
+			// logged even though the body shows the record's own error.
+			name:      "file record with an error beats an unreadable file",
+			rec:       ownError,
+			published: func() (bool, error) { return false, errors.New("open /x: corrupt") },
+			want:      "fetch: 429",
+			wantLog:   "checking published data failed",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := listItem(t, publishedItem("msrc", func() (bool, error) { return false, nil }), &tc.rec)
+			published := tc.published
+			if published == nil {
+				published = func() (bool, error) { return false, nil }
+			}
+			got, logs := listItemLogged(t, publishedItem("msrc", published), &tc.rec)
 			if got["status"] != "unavailable" || got["lastError"] != tc.want {
 				t.Errorf("item = %v, want unavailable with lastError %q", got, tc.want)
+			}
+			if tc.wantLog == "" && logs != "" {
+				t.Errorf("logged %s, want nothing", logs)
+			}
+			if tc.wantLog != "" && !strings.Contains(logs, tc.wantLog) {
+				t.Errorf("log = %q, want it to contain %q", logs, tc.wantLog)
 			}
 		})
 	}

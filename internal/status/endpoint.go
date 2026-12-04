@@ -147,25 +147,35 @@ func list(ctx context.Context, logger *slog.Logger, items []Item, recs []Record,
 	return out
 }
 
+// logPublishedFailure logs a Published error. It names files under
+// storage.dir, which the body must not carry; the log does, as for a status
+// read error.
+func logPublishedFailure(ctx context.Context, logger *slog.Logger, it Item, err error) {
+	logger.ErrorContext(ctx, "checking published data failed",
+		"source", it.Source, "feed", it.Feed, "release", it.Release, "error", err)
+}
+
 // publishedError returns the lastError that replaces rec's for an item whose
 // Published check answered ok and err, or "" when rec's stands.
 func publishedError(ctx context.Context, logger *slog.Logger, it Item, rec *Record, ok bool, err error) string {
 	var public *PublicError
+	isPublic := errors.As(err, &public)
 	switch {
-	case errors.As(err, &public):
-		return public.Error()
-	case err != nil:
-		// The error names files under storage.dir, which the body must not
-		// carry; the log does, as for a status read error.
-		logger.ErrorContext(ctx, "checking published data failed",
-			"source", it.Source, "feed", it.Feed, "release", it.Release, "error", err)
-		return publishedUnreadable
-	case ok:
-		return ""
 	case rec.InFile && rec.LastError != "":
 		// ingest recorded this failure itself, so it already knows where the
-		// data lives: telling the operator to run the command that just
-		// failed would hide the reason it failed.
+		// data lives: a moved-data hint, a schema text or an unreadable
+		// notice would hide the reason the run failed.
+		if err != nil && !isPublic {
+			// The data being unreadable is still news to the operator.
+			logPublishedFailure(ctx, logger, it, err)
+		}
+		return ""
+	case isPublic:
+		return public.Error()
+	case err != nil:
+		logPublishedFailure(ctx, logger, it, err)
+		return publishedUnreadable
+	case ok:
 		return ""
 	default:
 		return movedText(it.Source)
