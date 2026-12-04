@@ -52,7 +52,7 @@ func TestSharedPackagesDerived(t *testing.T) {
 	}
 	for _, want := range []string{
 		"internal/api", "internal/buildinfo", "internal/cache", "internal/cveid",
-		"internal/db", "internal/ingest", "internal/status",
+		"internal/db", "internal/ingest", "internal/status", "internal/store",
 	} {
 		if !slices.Contains(got, want) {
 			t.Errorf("shared packages %v lack %s", got, want)
