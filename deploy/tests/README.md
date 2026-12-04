@@ -40,7 +40,9 @@ The script:
 4. prints, per run, the exit code, the time, the peak memory and `/tmp`, one
    line per item (loaded with its duration, or failed with its error) and a
    warning if any archive entry was refused as an insecure file path;
-5. prints each schema's size and `GET /v1/sources`;
+5. prints each PostgreSQL schema's size and `GET /v1/sources`. `msrc` is a
+   file under `storage.dir`, so it has no schema size; `/v1/sources` shows
+   its commit and state;
 6. removes the project with its volume (`down -v`) and its two `:test`
    images, unless `--keep`; the build cache stays.
 
@@ -89,3 +91,41 @@ PostgreSQL. `VULNFEED_INGEST_GOMEMLIMIT` changes it (`deploy/README.md`).
 The machine needs room for the largest of these at once: an ingest
 container's peak memory beside PostgreSQL, and the database plus the largest
 unpacked artifact on disk.
+
+## Comparisons: `compare.sh`
+
+`deploy/tests/compare.sh <old-git-ref> msrc` checks that the working tree
+answers the MSRC operations byte for byte as an older build does, on real
+data. It runs on the same `vulnfeed-test` project, sequentially, and never
+touches the working tree or the branch:
+
+1. it extracts `<old-git-ref>` with `git archive` into a directory under
+   `build/` and builds that tree's images as `:cmp-old`, and the working
+   tree's as `:cmp-new`;
+2. it resolves `main` of windows-vuln-feed to a commit and pins
+   `sources.msrc.ref` to it for both builds, through a settings file;
+3. it downloads the two data files at that commit and samples 2,000 CVE IDs
+   and 2,000 KB IDs with seed 5 (a Park-Miller generator written out in awk,
+   so the sample depends on the commit only);
+4. for the old build, then the new one, it starts the stack, runs
+   `ingest msrc`, requests `getMsrcVulnerability` for the CVE IDs and
+   `getKbSupersedence` for the KB IDs, keeps each response's status and
+   body, and runs `down -v`;
+5. it counts the requests whose status or body differ, and exits 0 only when
+   none does.
+
+It reaches the real network (GitHub's API and raw files, and the ingests).
+`COMPARE_SAMPLE` changes the sample size, for a quick trial.
+
+```sh
+deploy/tests/compare.sh staging msrc
+```
+
+| Date | Old ref | New | MSRC commit | CVE IDs | KB IDs | Requests that differ |
+|---|---|---|---|---|---|---|
+| pending the owner's run | `staging` | `owned-sqlite-storage` working tree | | 2,000 | 2,000 | |
+
+The first row is pending: it needs a machine where the `vulnfeed-test`
+project can start, and is added by the owner after the run. Add one row per
+run, with the date, both refs as commits, the pinned MSRC commit and the
+count.

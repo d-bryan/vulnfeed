@@ -29,10 +29,11 @@ The image build stage runs `make licences`. Both images carry the result under `
 - Both services mount the named volume `vfdata` at `/var/lib/vulnfeed` and set `VULNFEED_STORAGE_DIR` to it: `ingest` read-write, `serve` read-only (`:ro`). The `Dockerfile` creates that directory owned by `65532:65532` in both images, so a new volume takes the ownership. `make clean` (`down -v`) deletes `vfdata` with `pgdata`.
 - `config.yaml`: the settings file compose mounts read-only into `serve` and `ingest` with `--config`, all commented out. `VULNFEED_CONFIG_FILE` names another file (Q-009).
 - `sql/roles.sql` (passwords from the environment through `\getenv`, safe to run again) and `initdb/` (first-run roles).
-- `e2e.sh`: TEST-017 in part, TEST-018, `/v1/sources` 200 on a fresh deployment, `status/cve.json` in the `vfdata` volume after the first ingest (read through a created container), `serve`'s `/var/lib/vulnfeed` mount reading `RW` false in `inspect`, the settings file, the Host refusal, and the licence files in both images, read from a created container. It compares the four upstreams with the module cache and requires a licence for every module in the image binary.
+- `e2e.sh`: TEST-017 in part, TEST-018, `/v1/sources` 200 on a fresh deployment, `status/cve.json` and `status/msrc.json` in the `vfdata` volume after their ingests (read through a created container), `serve`'s `/var/lib/vulnfeed` mount reading `RW` false in `inspect`, the settings file, the Host refusal, and the licence files in both images, read from a created container. It compares the four upstreams with the module cache and requires a licence for every module in the image binary. MSRC data is a file in `vfdata`, so the IDs for its reads and for `kb-coverage.sh` come from the two published files at the commit `/v1/sources` reports (downloaded, streamed with `jq --stream`), not from PostgreSQL.
 - `tests/`: the `vulnfeed-test` project for full real ingests.
   - `compose.yaml` is an override of `deploy/compose.yaml`, with its own `:test` image tags and `127.0.0.1:18080`.
-  - `full-ingest.sh` is also `make full-ingest`.
+  - `full-ingest.sh` is also `make full-ingest`. Its schema sizes cover `cve`, `cpe`, `oval` and `meta`; `msrc` is reported through `GET /v1/sources`.
+  - `compare.sh <old-git-ref> msrc` builds an older ref (`git archive` into `build/`) and the working tree as `:cmp-old` and `:cmp-new`, ingests the same pinned MSRC commit in each, and compares 2,000 + 2,000 sampled responses byte for byte. It writes its own override files, so it needs neither `tests/compose.yaml` nor anything of the old ref's `tests/`.
   - `README.md` has a full run's time, memory and disk.
 
 ## Memory and capabilities

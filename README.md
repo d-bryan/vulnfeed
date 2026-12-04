@@ -12,8 +12,10 @@ vulnfeed collects public vulnerability data from four sources into PostgreSQL an
 ```mermaid
 flowchart LR
     up["Upstream feeds<br/>(GHCR, vendor sites, GitHub)"] --> ingest["vulnfeed ingest<br/>one-shot, ingest role"]
-    ingest --> pg[("PostgreSQL 18<br/>schemas cve, cpe, oval, msrc, meta")]
+    ingest --> pg[("PostgreSQL 18<br/>schemas cve, cpe, oval, meta")]
+    ingest --> files[("storage.dir<br/>msrc")]
     pg --> serve["vulnfeed serve<br/>read-only role"]
+    files --> serve
     serve --> clients["HTTP clients"]
     spec["vulnfeed spec"] --> oas["api/openapi.yaml<br/>api/openapi-3.0.yaml"]
     oas --> sdks["Generated SDKs<br/>(separate repository)"]
@@ -21,8 +23,8 @@ flowchart LR
 
 The binary has four commands:
 
-- `ingest` downloads and loads one source, or all of them. Each source lives in its own PostgreSQL schema. A feed that fails is logged, marked `unavailable` and skipped, and its previous data is kept. Data changes only when `ingest` runs; nothing refreshes on a timer.
-- `serve` answers the API. It connects as a read-only database role and never migrates or writes.
+- `ingest` downloads and loads one source, or all of them. `cve`, `cpe` and `oval` each live in their own PostgreSQL schema; `msrc` is a file under `storage.dir`. A feed that fails is logged, marked `unavailable` and skipped, and its previous data is kept. Data changes only when `ingest` runs; nothing refreshes on a timer.
+- `serve` answers the API. It connects as a read-only database role, opens `storage.dir` read-only, and never migrates or writes.
 - `spec` writes the OpenAPI documents (3.1 and 3.0.3) that the API is generated from. The committed files in [`api/`](api/) are the contract; client SDKs are generated from the 3.0.3 file.
 - `version` prints, as one JSON line, the build's version and commit (stamped by Go from git) and the versions of the four embedded dictionaries.
 

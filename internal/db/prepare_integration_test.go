@@ -61,7 +61,7 @@ func TestPrepareCreatesSchemas(t *testing.T) {
 	prepare(t, pg)
 
 	owners := schemaOwners(t, pg)
-	for _, s := range []string{"cve", "cpe", "oval", "msrc", "meta"} {
+	for _, s := range []string{"cve", "cpe", "oval", "meta"} {
 		if owners[s] != dbtest.IngestRole {
 			t.Errorf("schema %s owner = %q, want %s", s, owners[s], dbtest.IngestRole)
 		}
@@ -73,6 +73,36 @@ func TestPrepareCreatesSchemas(t *testing.T) {
 	}
 	if publicTables != 0 {
 		t.Errorf("public holds %d tables, want 0", publicTables)
+	}
+}
+
+// msrc stores its data under storage.dir, so Prepare neither creates an msrc
+// schema nor touches one an older deployment left behind (owned-sqlite-storage
+// phase 1).
+func TestPrepareLeavesMsrcSchemaAlone(t *testing.T) {
+	pg := dbtest.Start(t)
+	ctx := context.Background()
+	admin := connect(t, pg.SuperuserDSN)
+	exists := func() bool {
+		var n int
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM pg_namespace WHERE nspname = 'msrc'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n > 0
+	}
+
+	prepare(t, pg)
+	if exists() {
+		t.Fatal("Prepare created an msrc schema, want none")
+	}
+
+	if _, err := admin.Exec(ctx, `CREATE SCHEMA msrc; CREATE TABLE msrc.old (x int); INSERT INTO msrc.old VALUES (7)`); err != nil {
+		t.Fatal(err)
+	}
+	prepare(t, pg)
+	var x int
+	if err := admin.QueryRow(ctx, `SELECT x FROM msrc.old`).Scan(&x); err != nil || x != 7 {
+		t.Errorf("msrc.old after Prepare: x = %d, err = %v, want 7", x, err)
 	}
 }
 
@@ -127,8 +157,8 @@ func TestPrepareIdempotent(t *testing.T) {
 			tables++
 		}
 	}
-	if schemas != 5 || defaults != 2 || tables != 1 {
-		t.Fatalf("after the first Prepare: %d schemas, %d default privileges, %d readable status tables; want 5, 2, 1:\n%s",
+	if schemas != 4 || defaults != 2 || tables != 1 {
+		t.Fatalf("after the first Prepare: %d schemas, %d default privileges, %d readable status tables; want 4, 2, 1:\n%s",
 			schemas, defaults, tables, strings.Join(before, "\n"))
 	}
 	prepare(t, pg)

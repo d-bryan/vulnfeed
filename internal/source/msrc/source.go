@@ -12,11 +12,6 @@ import (
 // Name is the source argument and the source column of its status record.
 const Name = "msrc"
 
-// schema is the PostgreSQL schema MSRC lived in before storage.dir. Nothing
-// reads or loads it now; db.SourceSchemas and the migration tests still name
-// it until owned-sqlite-storage Task 12 removes them.
-const schema = "msrc"
-
 // The hosts MSRC data comes from (design D2). Both are constants; only tests
 // replace them, through WithBaseURLs.
 const (

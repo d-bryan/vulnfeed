@@ -3,20 +3,17 @@ package msrc
 import (
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
 // defaultMSRC is sources.msrc with its defaults (design D12).
 var defaultMSRC = config.MSRCSource{Enabled: true, Ref: config.DefaultMSRCRef}
 
-// The source's identity: name msrc, which ingest accepts. The old msrc
-// schema stays one of db.SourceSchemas until Task 12.
+// The source's identity: name msrc, which ingest accepts.
 func TestName(t *testing.T) {
 	s := NewSource(defaultMSRC, "")
 	if s.Name() != "msrc" {
@@ -24,9 +21,6 @@ func TestName(t *testing.T) {
 	}
 	if err := ingest.CheckSources([]ingest.Source{s}); err != nil {
 		t.Errorf("CheckSources: %v", err)
-	}
-	if !slices.Contains(db.SourceSchemas, schema) {
-		t.Errorf("schema %q is not in db.SourceSchemas %v", schema, db.SourceSchemas)
 	}
 }
 

@@ -110,6 +110,6 @@ func TestSourceModulesOrder(t *testing.T) {
 		names = append(names, m.name)
 	}
 	if want := []string{"cve", "cpe", "oval", "msrc"}; !slices.Equal(names, want) {
-		t.Errorf("source modules = %v, want %v (db.SourceSchemas order)", names, want)
+		t.Errorf("source modules = %v, want %v", names, want)
 	}
 }

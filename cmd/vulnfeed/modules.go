@@ -18,8 +18,7 @@ import (
 
 // newSources builds every source module's ingest.Source from the
 // configuration, in a fixed order: the order `ingest all` runs them and
-// /v1/sources lists them, matching db.SourceSchemas. Tests replace it with
-// fakes.
+// /v1/sources lists them. Tests replace it with fakes.
 var newSources = func(cfg config.Config) []ingest.Source {
 	return []ingest.Source{
 		cve.NewSource(cfg.Sources.CVE),
@@ -40,7 +39,7 @@ type sourceModule struct {
 }
 
 // sourceModules lists the source modules in the order the API registers
-// them, matching db.SourceSchemas. serve and spec both build from it, so the
+// them. serve and spec both build from it, so the
 // served and the written contract match (FR-012). Tests replace it.
 var sourceModules = []sourceModule{
 	{

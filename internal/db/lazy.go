@@ -208,7 +208,8 @@ func NewLazyPool(dsn, name string) *LazyPool {
 
 // PoolConns caps every pgx pool serve opens: each module's LazyPool and the
 // serve pool. pgxpool's own default grows with the CPU count, so without it
-// serve's ceiling of 3 x DriverCalls + 5 x PoolConns = 44 connections, under
+// serve's ceiling of 3 x DriverCalls + 4 x PoolConns = 40 connections (the
+// cve, cpe and oval pools plus serve's own; msrc reads files), under
 // the serve role's limit of 50, would not be fixed
 // (bound-serve-database-access design D5, O1). It is set in code, not in
 // the DSN: serve_dsn also reaches upstream's gorm.Open, which forwards a

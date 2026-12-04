@@ -376,6 +376,22 @@ Each phase ships on its own, with `make check`, `make test-integration`, `make e
 - **`08-IMPLEMENTATION-ROADMAP.md`:** the five phases.
 - **`09-VALIDATION-PLAN.md`:** TEST-001 and TEST-004 retired after phase 4; parity tests and the generation-safety test added; TEST-019 targets.
 
+**What phase 1 (`msrc`) built that these updates must record.** Found by reading `docs/architecture/` against the code at the phase's last commit; none of it is edited yet.
+
+- **`04-DOMAIN-MODEL.md`:**
+  - the storage row "MSRC (`msrc` schema) ... This service (own tables and migrations)" becomes one SQLite generation per load under `<storage.dir>/msrc/msrc/`, with no migrations;
+  - the `ingest msrc` row says the commit is recorded in the generation's `meta` and that the skip rule compares the commit, the code pin and the schema version there, instead of "`msrc` tables replaced".
+- **`02-REQUIREMENTS.md`:** CON-002 lists `cve`, `cpe` and `oval` as the PostgreSQL schemas, with `msrc` in `storage.dir`; FR-009 is unchanged on the wire (parity goldens).
+- **`01-PROBLEM-STATEMENT.md`:** the storage row `(cve, cpe, oval, msrc)` follows the same change.
+- **`05-ARCHITECTURE-EVALUATION.md`:** "the `msrc` and status tables are owned by this service" becomes "the `msrc` file and the status files".
+- **`06-ARCHITECTURE.md`:**
+  - "Database setup": `Prepare` creates `cve`, `cpe`, `oval` and `meta`, never `msrc`. A deployed `msrc` schema is left in place, unread and undropped;
+  - "Serve's connection bounds": 3 x 8 + 4 x 4 = 40 connections, not 44, under the unchanged `CONNECTION LIMIT 50`;
+  - the MSRC module's package detail: no migrations, a `store.Reader` over the published generation, `ErrUnavailable` keeping its "database" text.
+- **`08-IMPLEMENTATION-ROADMAP.md`:** the line "so `serve` holds at most 44" (the connection bound, about line 120) becomes 40; add phase 1 as built, with the real-data comparison pending the owner's run of `deploy/tests/compare.sh <old-git-ref> msrc`.
+- **`09-VALIDATION-PLAN.md`:** the MSRC parity goldens (34, in `internal/source/msrc/testdata/parity/`) and `compare.sh` are the phase's evidence.
+- **ADR-002** (superseded by the new ADR-009 above) names the four schemas; its Status line changes with that ADR.
+
 ## Risks
 
 - **sqlc may not build in CI.** The pinned binary compiles its PostgreSQL parser with cgo (UNVERIFIED for CI). Mitigation: generated code is committed and checked locally by `make check`. If CI can't build sqlc, CI skips the regeneration check.

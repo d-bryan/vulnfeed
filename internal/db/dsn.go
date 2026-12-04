@@ -17,8 +17,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// SourceSchemas are the schemas of the four sources, in a fixed order.
-var SourceSchemas = []string{"cve", "cpe", "oval", "msrc"}
+// SourceSchemas are the PostgreSQL schemas of the sources that still store
+// their data there, in a fixed order. msrc keeps its data under storage.dir
+// and has no schema; a database that already holds an msrc schema keeps it,
+// and nothing reads or drops it.
+var SourceSchemas = []string{"cve", "cpe", "oval"}
 
 // StatusSchema holds the service's own status table (add-local-deployment
 // design D3).

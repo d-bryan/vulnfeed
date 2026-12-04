@@ -2,7 +2,7 @@
 
 ## What this is
 
-`vulnfeed` is a greenfield rewrite that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. Each upstream is stored in its own PostgreSQL schema (`cve`, `cpe`, `oval`, `msrc`), and all four are served through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
+`vulnfeed` is a greenfield rewrite that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. `cve`, `cpe` and `oval` are each stored in their own PostgreSQL schema; `msrc` is stored as one SQLite generation per load under `storage.dir` (owned-sqlite-storage, phase 1; the others follow). All four are served through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
 
 The old repo is a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, its own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
 
@@ -21,7 +21,8 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `internal/store/`, `internal/durable/` | The SQLite files under `storage.dir` (layout, generations, the per-source file lock); the shared durable file write |
 | `internal/{buildinfo,cache,cveid,linkcheck}/` | Code the modules share: upstream version, list cache, CVE ID order, linkname test helpers |
 | `internal/config/`, `internal/archtest/` | Our configuration (private `viper.New()`); the TEST-010 module-boundary check |
-| `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations |
+| `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations. `msrc` is the first on `storage.dir`: it writes a SQLite generation through `ingest.FileSource` (`load.go`, `sql/schema.sql`, sqlc queries in `sqlitedb/`) and reads it through `store.Reader` (`store.go`); it has no PostgreSQL schema, tables or migrations |
+| `internal/{store,durable}/` | `storage.dir`: generations, `CURRENT`, the per-source file lock, and the write-fsync-rename sequence the status files share |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |
 | `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `sql/roles.sql`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
 | `examples/` | Five bash + curl + jq client examples; `make e2e` runs them |
@@ -146,12 +147,12 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 **`serve`'s PostgreSQL use is bounded.** These numbers must change together:
 
 - Every upstream driver call goes through `LazyDriver.Do`, at most 8 at a time per store (`db.DriverCalls`). A store read never calls the driver's `Get` directly, and no `fn` passed to `Do` calls `Do`.
-- Every `serve` pgx pool (each module's `LazyPool`, and the serve pool) is capped at 4 (`db.PoolConns`, via `db.PoolConfig`).
-- Together that is 3 × 8 + 5 × 4 = 44 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`.
+- Every `serve` pgx pool (the `cve`, `cpe` and `oval` modules' `LazyPool`, and the serve pool) is capped at 4 (`db.PoolConns`, via `db.PoolConfig`). `msrc` reads files under `storage.dir` and holds no PostgreSQL connection.
+- Together that is 3 × 8 + 4 × 4 = 40 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`.
 - A serve or per-source DSN without `connect_timeout` gets 5 s (`db.ServeDSN`, `db.SourceDSN`).
 - Overload (SQLSTATE class 53, or 57014 from the role's 60 s `statement_timeout`) answers 503. A request whose client left answers 499.
 
-**Writes and status.** Only `ingest` writes, to the database and to `storage.dir` (`storage.dir`, env `VULNFEED_STORAGE_DIR`, default `./data`; compose sets `/var/lib/vulnfeed`, a volume `ingest` mounts read-write and `serve` read-only). `ingest` takes a file lock at `<storage.dir>/<source>/.lock` for each source and records every outcome in `<storage.dir>/status/<source>.json`. `/v1/sources` reads those files and falls back to `meta.source_status` for an item without one. `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. `/readyz` also needs `storage.dir` to be readable; a missing directory is ready (a fresh deployment). Nothing refreshes on a timer (NFR-008).
+**Writes and status.** Only `ingest` writes, to the database and to `storage.dir` (`msrc` stores one generation per load under `<storage.dir>/msrc/msrc/`, skips a load by its `meta` (`upstream_revision` is the data commit, `upstream_version` the code pin, `schema_version` is `storeSchemaVersion`), and has no migrations; an `msrc` schema left in an older database is never read or dropped) (`storage.dir`, env `VULNFEED_STORAGE_DIR`, default `./data`; compose sets `/var/lib/vulnfeed`, a volume `ingest` mounts read-write and `serve` read-only). `ingest` takes a file lock at `<storage.dir>/<source>/.lock` for each source and records every outcome in `<storage.dir>/status/<source>.json`. `/v1/sources` reads those files and falls back to `meta.source_status` for an item without one. `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. `/readyz` also needs `storage.dir` to be readable; a missing directory is ready (a fresh deployment). Nothing refreshes on a timer (NFR-008).
 
 **Module boundaries:**
 

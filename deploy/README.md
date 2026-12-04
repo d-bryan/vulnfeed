@@ -59,7 +59,8 @@ type `docker compose`.
    ```
 
    `msrc` is one item, the whole feed, so `--feed`, `--family` and
-   `--release` do not apply to it. It downloads windows-vuln-feed's two
+   `--release` do not apply to it. It stores its data as a SQLite file under
+   `storage.dir`, not in PostgreSQL. It downloads windows-vuln-feed's two
    published files (about 11 MB gzipped) from `raw.githubusercontent.com`,
    at the commit that `sources.msrc.ref` (default `main`) names when the run
    starts. One anonymous `api.github.com` call resolves that commit; GitHub
@@ -74,8 +75,9 @@ type `docker compose`.
 
    To roll MSRC data back, set `sources.msrc.ref` to an earlier commit SHA
    of windows-vuln-feed and run `ingest msrc`. To force a reload of the
-   same commit, clear the recorded commit first, as the ingest role:
-   `DELETE FROM msrc.load_meta;`.
+   same commit, delete the published item first. `serve` answers 404 for MSRC
+   lookups until the next `ingest msrc` publishes again:
+   `podman compose -f deploy/compose.yaml run --rm --entrypoint rm ingest -rf /var/lib/vulnfeed/msrc/msrc`.
 
    `oval` has one item per configured family and release, 18 by default:
    Debian 13 and 12, Ubuntu 24.04 and 22.04, Alpine 3.24 and 3.23, RHEL 9
@@ -148,7 +150,7 @@ type `docker compose`.
      `podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed`.
      `ingest` reads it on every run.
 
-   Before loading, `ingest` creates the schemas `cve`, `cpe`, `oval`, `msrc`
+   Before loading, `ingest` creates the schemas `cve`, `cpe`, `oval`
    and `meta` and the status table `meta.source_status`, and grants
    `vulnfeed_serve` read access. It loads one item at a time; an item that
    fails is logged, flagged `unavailable` and skipped, and its old data is
@@ -197,7 +199,7 @@ make down    # stop; the data volume is kept
   `unavailable` in `GET /v1/sources` (or run `examples/check-sources.sh`).
   Any other failure fails `make sync`; make prints the `ingest` exit code as
   `Error N` (the table in step 4).
-- `make clean-all` also deletes the data volumes (`pgdata` and `vfdata`), with
+- `make clean` also deletes the data volumes (`pgdata` and `vfdata`), with
   every loaded source and the roles, and `bin/`. That is also the way out when the volume's
   roles were created with passwords that are no longer in `deploy/.env`
   (`make sync` then fails with "password authentication failed"); putting
@@ -285,7 +287,7 @@ ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;
 ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';
 ```
 
-`serve` holds at most 44 connections itself, so the limit only matters if
+`serve` holds at most 40 connections itself, so the limit only matters if
 something goes wrong. It keeps the rest of PostgreSQL's connections for
 `ingest` and administrators. A serve statement that runs past 60 seconds is
 cancelled and its request answers 503; the slowest normal read takes about

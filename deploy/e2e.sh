@@ -333,7 +333,9 @@ check "GET /v1/sources: oval alpine/3.99 is unavailable and alpine/3.24 ok at v0
 # TEST-017, MSRC part (add-msrc-module design D14): ingest resolves
 # sources.msrc.ref (default main) on api.github.com and downloads both files
 # (about 11 MB) from raw.githubusercontent.com, so this needs the network.
-# serve then reads both operations back for IDs taken from the loaded rows.
+# MSRC data lives in a SQLite file under storage.dir, not in PostgreSQL, so
+# the IDs for the reads below come from the two published files at the commit
+# serve reports in /v1/sources, which is the data ingest just loaded.
 set +e
 msrc_out=$(compose run --rm ingest msrc 2>&1)
 msrc_code=$?
@@ -343,13 +345,38 @@ if [ "$msrc_code" != 0 ]; then
 	echo "e2e: ingest output (last 20 lines):" >&2
 	printf '%s\n' "$msrc_out" | tail -20 >&2
 fi
+check "ingest wrote /var/lib/vulnfeed/status/msrc.json into the vfdata volume" status_file_exists msrc
 check "GET /v1/sources: msrc is ok with a 40-character commit as upstreamVersion" \
 	bash -c "curl -sf '$base/v1/sources' | jq -e '
 		[.items[] | select(.source == \"msrc\")] | length == 1 and .[0].status == \"ok\" and
 		(.[0].upstreamVersion | test(\"^[0-9a-f]{40}$\"))' >/dev/null"
-msrc_cve=$(psql_one "SELECT cve_id FROM msrc.vulnerabilities WHERE cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY cve_id LIMIT 1" | tr -d '[:space:]')
-msrc_kb=$(psql_one "SELECT kb_id FROM msrc.kb_supersedence WHERE kb_id ~ '^[0-9]{5,8}$' ORDER BY kb_id LIMIT 1" | tr -d '[:space:]')
-check "msrc tables hold a CVE ID ('${msrc_cve}') and a superseded KB ('${msrc_kb}')" \
+msrc_commit=$(curl -sf "$base/v1/sources" |
+	jq -r '[.items[] | select(.source == "msrc")][0].upstreamVersion // empty' || true)
+msrc_raw=https://raw.githubusercontent.com/vulsio/windows-vuln-feed/$msrc_commit/dist
+msrc_vuln=$docdir/msrc-vulnerability.json.gz
+msrc_sup=$docdir/msrc-supercedence.json.gz
+msrc_have_files() {
+	[[ $msrc_commit =~ ^[0-9a-f]{40}$ ]] &&
+		curl -sf --max-time 600 -o "$msrc_vuln" "$msrc_raw/vulnerability/vulnerability.json.gz" &&
+		curl -sf --max-time 600 -o "$msrc_sup" "$msrc_raw/supercedence/supercedence.json.gz"
+}
+# msrc_records <file>: each element of the file's top-level array as one JSON
+# line, read as a stream, because the vulnerability file is 244 MB as JSON.
+msrc_records() { gzip -dc "$1" | jq -cn --stream 'fromstream(1 | truncate_stream(inputs))'; }
+msrc_cve=
+msrc_kb=
+if msrc_have_files; then
+	# A pipeline cut short by head or awk exits non-zero, hence the || true.
+	msrc_cve=$(msrc_records "$msrc_vuln" |
+		jq -r 'select(.CVEID | test("^CVE-[0-9]{4}-[0-9]{4,}$")) | .CVEID' |
+		awk 'NR == 1 {print; exit}' || true)
+	# A KB with a successor other than itself, so the API's list is not empty.
+	msrc_kb=$(msrc_records "$msrc_sup" |
+		jq -r 'select(.KBID | test("^[0-9]{5,8}$")) | .KBID as $k
+			| select([.Supersededby.KBIDs[]? | select(. != $k)] | length > 0) | $k' |
+		awk 'NR == 1 {print; exit}' || true)
+fi
+check "the MSRC files at commit '${msrc_commit}' give a CVE ID ('${msrc_cve}') and a superseded KB ('${msrc_kb}')" \
 	bash -c "[[ '$msrc_cve' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]] && [[ '$msrc_kb' =~ ^[0-9]{5,8}\$ ]]"
 check "GET /v1/msrc/vulnerabilities/$msrc_cve is 200 with that cveId" \
 	bash -c "curl -sf '$base/v1/msrc/vulnerabilities/$msrc_cve' | jq -e '.cveId == \"$msrc_cve\"' >/dev/null"
@@ -383,20 +410,38 @@ ex() { # ex <want exit> <ERE the output must hold, or ''> <script> [args...]
 ere() { sed 's/[][\.*^$+?(){}|/]/\\&/g' <<<"$1"; }
 ex_cpe=$(psql_one "SELECT p.uri FROM cve.paloalto_products p JOIN cve.paloaltos a ON p.paloalto_id = a.id
 	WHERE a.cve_id = '$cve_id' AND p.uri LIKE 'cpe:/%' ORDER BY p.uri LIMIT 1" | tr -d '[:space:]')
-# A CVE with a numbered fixing KB that something supersedes, that KB, and its
-# first successor. The only read of the upstream record shape (D6).
-kb_row=$(psql_one "SELECT v.cve_id || ' ' || (a.article #>> '{}') || ' ' || s.superseded_by[1]
-	FROM msrc.vulnerabilities v
-	CROSS JOIN LATERAL jsonb_path_query(v.record, '\$.Products[*].KBs[*].Article') AS a(article)
-	JOIN msrc.kb_supersedence s ON s.kb_id = a.article #>> '{}'
-	WHERE v.cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' AND cardinality(s.superseded_by) > 0 ORDER BY 1 LIMIT 1")
-read -r kb_cve kb_fix kb_next <<<"$kb_row" || true
-# A product fixed by that KB whose name no other product's name contains, so
-# --product selects it alone.
-kb_product=$(curl -sf "$base/v1/msrc/vulnerabilities/${kb_cve:-none}" | jq -r --arg k "${kb_fix:-}" '
-	[.products[].name | ascii_downcase] as $all
-	| first(.products[] | select(any(.kbs[]?; .article == $k)) | .name
-		| select(ascii_downcase as $n | [$all[] | select(contains($n))] | length == 1))' || true)
+# A CVE with a numbered fixing KB that something supersedes, that KB, and a
+# successor of it, from the two files at the loaded commit. The only read of
+# the upstream record shape (D6). Candidates are tried until one has a
+# product the example can name.
+kb_cve=
+kb_fix=
+kb_next=
+kb_product=
+if [ -f "$msrc_vuln" ] && [ -f "$msrc_sup" ]; then
+	msrc_records "$msrc_sup" |
+		jq -c 'select(.KBID | test("^[0-9]{5,8}$")) | .KBID as $k
+			| [.Supersededby.KBIDs[]? | select(. != $k)] | select(length > 0) | {($k): .[0]}' |
+		jq -s 'add // {}' >"$docdir/msrc-successor.json" || true
+	kb_candidates=$(msrc_records "$msrc_vuln" |
+		jq -r --slurpfile m "$docdir/msrc-successor.json" '
+			select(.CVEID | test("^CVE-[0-9]{4}-[0-9]{4,}$")) | .CVEID as $c
+			| first(.Products[]?.KBs[]?.Article | select($m[0][.] != null)) as $a
+			| "\($c) \($a) \($m[0][$a])"' | head -n 20 || true)
+	while read -r c f n; do
+		[ -n "$c" ] || continue
+		# A product fixed by that KB whose name no other product's name
+		# contains, so --product selects it alone.
+		p=$(curl -sf "$base/v1/msrc/vulnerabilities/$c" | jq -r --arg k "$f" '
+			[.products[].name | ascii_downcase] as $all
+			| first(.products[] | select(any(.kbs[]?; .article == $k)) | .name
+				| select(ascii_downcase as $n | [$all[] | select(contains($n))] | length == 1))' || true)
+		if [ -n "$p" ]; then
+			kb_cve=$c kb_fix=$f kb_next=$n kb_product=$p
+			break
+		fi
+	done <<<"$kb_candidates"
+fi
 adv=$(curl -sf "$base/v1/cves/$cve_id" | jq -r '.paloalto[0].advisoryId // empty' || true)
 check "examples: inputs from the loaded rows (cpe '$ex_cpe'; '$kb_cve' fixed by KB$kb_fix, superseded by KB$kb_next, product '$kb_product'; advisory '$adv')" \
 	bash -c '[[ $1 == cpe:/* ]] && [[ $2 =~ ^CVE- ]] && [[ $3 =~ ^[0-9]{5,8}$ ]] && [[ $4 =~ ^[0-9]{5,8}$ ]] && [ -n "$5" ] && [ -n "$6" ]' \
