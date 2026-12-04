@@ -1,6 +1,6 @@
 # vulnfeed
 
-vulnfeed collects public vulnerability data from four sources into PostgreSQL and serves it through one REST API. It is a single Go binary that embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
+vulnfeed collects public vulnerability data from four sources, into PostgreSQL (`cve`, `cpe`, `oval`) and a file under `storage.dir` (`msrc`), and serves it through one REST API. It is a single Go binary that embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
 
 - **CVE**: NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN, through [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary).
 - **CPE**: the NVD, vuls and JVN CPE dictionaries, with vendor/product listing and title search, through [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary).

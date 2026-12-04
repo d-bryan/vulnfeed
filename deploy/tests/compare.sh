@@ -18,10 +18,10 @@
 #  2. Resolves `main` of vulsio/windows-vuln-feed to a commit, once, and pins
 #     sources.msrc.ref to it for both runs through a settings file.
 #  3. Downloads the two data files at that commit and picks the IDs. The
-#     sample is the first N of every ID of the file in an order set by a
-#     Park-Miller generator (x = 16807 * x mod 2147483647) seeded with 5 (its first
-#     10 draws dropped, since a small seed starts small), one draw per ID in
-#     file order. The generator is written out in awk, so the
+#     sample is the first N IDs of each file after ordering them by a
+#     Park-Miller generator (x = 16807 * x mod 2147483647) seeded with 5, with
+#     one draw per ID in file order. The first 10 draws are dropped, since a
+#     small seed starts small. The generator is written out in awk, so the
 #     same commit gives the same sample on every awk and every machine.
 #  4. For each build in turn (old, then new): builds its images (tags
 #     localhost/vulnfeed:cmp-old and cmp-new, and the ingest pair), starts
@@ -41,7 +41,7 @@
 # vulnfeed-local or vulnfeed-e2e. Like full-ingest.sh, it refuses to start if
 # the project, its volume or its port exists, and it uses `podman compose`
 # when available, else `docker compose` (override with COMPOSE="docker
-# compose"). Needs git, curl, jq, awk, sort, gzip and tar.
+# compose"). Needs git, curl, jq, awk, sort, gzip, tar and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -107,6 +107,26 @@ if [ -z "${COMPOSE:-}" ]; then
 fi
 ENGINE=${COMPOSE%% *}
 
+# check_names <compose file>: refuses when a container named by the file's
+# container_name settings exists. deploy/compose.yaml pins those names, so
+# the owner's vulnfeed-local stack (vulnfeed-db and the others) blocks this
+# one, and a failed `up` here must never lead to a `down` that reaches it.
+# The names come from the file, not from a list kept here.
+check_names() {
+	local name taken=
+	while read -r name; do
+		if $ENGINE container inspect "$name" >/dev/null 2>&1; then
+			taken="$taken $name"
+		fi
+	done < <(sed -n 's/^[[:space:]]*container_name:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$1")
+	if [ -n "$taken" ]; then
+		echo "compare: container(s)$taken already exist, and $1 pins those names." >&2
+		echo "compare: another stack (vulnfeed-local?) is up; run \`make down\` first. Nothing was started or removed." >&2
+		return 1
+	fi
+}
+
+check_names deploy/compose.yaml || exit 1
 if [ -n "$($ENGINE ps -a -q --filter "label=com.docker.compose.project=$PROJECT")" ] ||
 	$ENGINE volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then
 	echo "compare: project $PROJECT already exists; remove it first with deploy/tests/full-ingest.sh --down" >&2
@@ -131,7 +151,9 @@ out_new=$work/out-new
 data=$work/data
 mkdir -p "$old_tree" "$out_old" "$out_new" "$data"
 
-# The side whose stack is up, so cleanup can take it down.
+# The side whose stack this script started, so cleanup takes down only that.
+# It is set after check_names has passed for the side's compose file, and
+# never otherwise, so cleanup cannot run `down` on a stack that is not ours.
 active=
 cleanup() {
 	if [ -n "$active" ]; then
@@ -155,11 +177,17 @@ side_compose() {
 }
 
 echo "compare: extracting $OLD_REF ($OLD_SHA) into ${old_tree#"$repo_root"/}"
-git archive --format=tar "$OLD_SHA" | tar -x -C "$old_tree"
+# The old compose bind-mounts deploy/initdb and deploy/sql into PostgreSQL,
+# whose entrypoint reads them as the postgres user, so the tree must not
+# inherit this script's umask 077.
+(umask 022 && git archive --format=tar "$OLD_SHA" | tar -x -C "$old_tree")
+chmod -R u=rwX,go=rX "$old_tree"
+check_names "$old_tree/deploy/compose.yaml" || exit 1
 
 echo "compare: resolving $REPO main"
 commit=$(curl -sf --max-time 60 -H 'Accept: application/vnd.github.sha' \
-	"https://api.github.com/repos/$REPO/commits/main")
+	"https://api.github.com/repos/$REPO/commits/main") ||
+	{ echo "compare: could not resolve $REPO main on api.github.com" >&2; exit 1; }
 if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
 	echo "compare: main resolved to '$commit', not a commit SHA" >&2
 	exit 1
@@ -198,8 +226,10 @@ done
 # Both files at the pinned commit, and their IDs.
 raw="https://raw.githubusercontent.com/$REPO/$commit"
 echo "compare: downloading the two files at the pinned commit"
-curl -sf --max-time 600 -o "$data/vulnerability.json.gz" "$raw/dist/vulnerability/vulnerability.json.gz"
-curl -sf --max-time 600 -o "$data/supercedence.json.gz" "$raw/dist/supercedence/supercedence.json.gz"
+curl -sf --max-time 600 -o "$data/vulnerability.json.gz" "$raw/dist/vulnerability/vulnerability.json.gz" ||
+	{ echo "compare: could not download the vulnerability file at $commit" >&2; exit 1; }
+curl -sf --max-time 600 -o "$data/supercedence.json.gz" "$raw/dist/supercedence/supercedence.json.gz" ||
+	{ echo "compare: could not download the supersedence file at $commit" >&2; exit 1; }
 
 # ids <file.gz> <field>: the field of every element of the top-level array,
 # in file order. --stream keeps memory to one value, because the vulnerability
@@ -237,7 +267,11 @@ request() {
 
 # run_side <old|new> <out dir>
 run_side() {
-	local side=$1 dir=$2 tag=cmp-$1 i id enc code
+	local side=$1 dir=$2 tag=cmp-$1 i id enc code tree=$repo_root
+	[ "$side" = old ] && tree=$old_tree
+	# Checked again right before anything starts, since the earlier check
+	# was minutes ago (builds, downloads).
+	check_names "$tree/deploy/compose.yaml" || return 1
 	active=$side
 	echo "compare: [$side] building localhost/vulnfeed:$tag and localhost/vulnfeed-ingest:$tag"
 	side_compose "$side" build vulnfeed >"$work/$side-build.log" 2>&1 ||
