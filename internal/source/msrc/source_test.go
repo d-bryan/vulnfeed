@@ -3,6 +3,7 @@ package msrc
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -14,21 +15,18 @@ import (
 // defaultMSRC is sources.msrc with its defaults (design D12).
 var defaultMSRC = config.MSRCSource{Enabled: true, Ref: config.DefaultMSRCRef}
 
-// The source's identity: name msrc, schema msrc, one of db.SourceSchemas.
-func TestNameAndSchema(t *testing.T) {
+// The source's identity: name msrc, which ingest accepts. Serve still
+// reads the msrc schema, one of db.SourceSchemas, until Task 11.
+func TestName(t *testing.T) {
 	s := NewSource(defaultMSRC, "")
-	if s.Name() != "msrc" || s.Schema() != "msrc" {
-		t.Errorf("name %q, schema %q; want msrc, msrc", s.Name(), s.Schema())
+	if s.Name() != "msrc" {
+		t.Errorf("name %q, want msrc", s.Name())
 	}
 	if err := ingest.CheckSources([]ingest.Source{s}); err != nil {
 		t.Errorf("CheckSources: %v", err)
 	}
-	found := false
-	for _, sc := range db.SourceSchemas {
-		found = found || sc == s.Schema()
-	}
-	if !found {
-		t.Errorf("schema %q is not in db.SourceSchemas %v", s.Schema(), db.SourceSchemas)
+	if !slices.Contains(db.SourceSchemas, schema) {
+		t.Errorf("schema %q is not in db.SourceSchemas %v", schema, db.SourceSchemas)
 	}
 }
 

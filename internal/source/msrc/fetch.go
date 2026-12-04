@@ -165,6 +165,27 @@ func (f *fetcher) download(ctx context.Context, sha, path, dir string) (string, 
 	return out.Name(), nil
 }
 
+// downloadBoth saves both files of commit sha into a new directory under
+// os.TempDir, before any write to the store begins, so a failed download
+// leaves nothing half-written (design D2). cleanup removes the directory; it
+// is set only when err is nil.
+func (f *fetcher) downloadBoth(ctx context.Context, sha string) (vulnPath, supPath string, cleanup func(), err error) {
+	dir, err := os.MkdirTemp("", "vulnfeed-msrc-*")
+	if err != nil {
+		return "", "", nil, fmt.Errorf("create a temporary directory: %w", err)
+	}
+	remove := func() { _ = os.RemoveAll(dir) } // a leftover temp dir is harmless
+	if vulnPath, err = f.download(ctx, sha, vulnerabilityFile, dir); err != nil {
+		remove()
+		return "", "", nil, err
+	}
+	if supPath, err = f.download(ctx, sha, supersedenceFile, dir); err != nil {
+		remove()
+		return "", "", nil, err
+	}
+	return vulnPath, supPath, remove, nil
+}
+
 // openGzip opens a downloaded file for reading as decompressed JSON. Reading
 // past limit bytes (maxDecompressed, outside tests) fails with errTooLarge
 // instead of truncating.

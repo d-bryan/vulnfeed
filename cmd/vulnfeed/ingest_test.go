@@ -282,13 +282,20 @@ func TestIngestMsrcFeedFlag(t *testing.T) {
 }
 
 // Spec msrc-source, "MSRC item": scenario "Ingest MSRC". The argument passes
-// validation and ingest goes on to prepare the database (unreachable here,
-// so exit 1, not the usage code 2).
+// validation and ingest goes on to take the source's lock in storage.dir.
+// msrc is a file source, so the database is never prepared; a storage.dir
+// under a regular file cannot be created, so the run stops there (exit 1,
+// not the usage code 2) before any download.
 func TestIngestMsrcAccepted(t *testing.T) {
 	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VULNFEED_STORAGE_DIR", filepath.Join(file, "data"))
 	code, _, stderr := runCLI(t, "ingest", "msrc")
-	if code != 1 || !strings.Contains(stderr, "prepare database") {
-		t.Fatalf("exit code = %d, want 1 from preparation; stderr:\n%s", code, stderr)
+	if code != 1 || !strings.Contains(stderr, "storage.dir") || strings.Contains(stderr, "preparing database") {
+		t.Fatalf("exit code = %d, want 1 from storage.dir without preparing the database; stderr:\n%s", code, stderr)
 	}
 }
 

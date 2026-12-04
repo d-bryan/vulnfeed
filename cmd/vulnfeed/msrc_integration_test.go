@@ -4,21 +4,22 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc/msrctest"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // Two commits of a fake windows-vuln-feed (hand-built fixtures).
@@ -64,29 +65,41 @@ func msrcStatus(t *testing.T) map[string]any {
 	return nil
 }
 
-// msrcCVEs lists the stored CVE IDs, read as the ingest role.
+// msrcCVEs lists the CVE IDs of the published generation in storage.dir,
+// or none when nothing is published.
 func msrcCVEs(t *testing.T) []string {
 	t.Helper()
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	dsn, err := db.SourceDSN(cfg.Database.IngestDSN, "msrc")
+	dir := store.ItemDir(cfg.Storage.Dir, "msrc", "msrc")
+	cur, err := os.ReadFile(filepath.Join(dir, "CURRENT")) //nolint:gosec // G304: a path under the test's storage.dir
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, dsn)
+	conn, err := sql.Open(store.Driver, "file:"+filepath.Join(dir, strings.TrimSpace(string(cur)))+"?mode=ro&immutable=1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close(ctx) }()
-	rows, err := conn.Query(ctx, "SELECT cve_id FROM vulnerabilities ORDER BY 1")
+	defer func() { _ = conn.Close() }()
+	rows, err := conn.QueryContext(t.Context(), "SELECT cve_id FROM vulnerability ORDER BY 1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
+	defer func() { _ = rows.Close() }()
+	var got []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, id)
+	}
+	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
 	return got

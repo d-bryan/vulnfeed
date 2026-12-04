@@ -11,13 +11,6 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// The schema is first used in production by the loader; this keeps the
-// constants referenced until then.
-var (
-	_ = storeSchemaVersion
-	_ = schemaSQL
-)
-
 // newSchemaDB opens a throwaway build file with the MSRC schema applied.
 func newSchemaDB(t *testing.T) (context.Context, *sqlitedb.Queries, *store.Build) {
 	t.Helper()
@@ -148,28 +141,29 @@ func TestQueryPlans(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"GetVulnerability", "GetSupersedence"} {
-		rows, err := b.DB.QueryContext(ctx, "EXPLAIN QUERY PLAN "+queryText(t, name), "x")
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
 		n := 0
-		for rows.Next() {
-			var id, parent, notused int
-			var detail string
-			if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
-				_ = rows.Close()
+		func() {
+			rows, err := b.DB.QueryContext(ctx, "EXPLAIN QUERY PLAN "+queryText(t, name), "x")
+			if err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
-			n++
-			t.Logf("%s plan: %s", name, detail)
-			if strings.HasPrefix(detail, "SCAN") || !strings.HasPrefix(detail, "SEARCH ") {
-				t.Errorf("%s plan line %q, want SEARCH and no SCAN", name, detail)
+			defer func() { _ = rows.Close() }() // read-only: a close error loses nothing
+			for rows.Next() {
+				var id, parent, notused int
+				var detail string
+				if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				n++
+				t.Logf("%s plan: %s", name, detail)
+				if strings.HasPrefix(detail, "SCAN") || !strings.HasPrefix(detail, "SEARCH ") {
+					t.Errorf("%s plan line %q, want SEARCH and no SCAN", name, detail)
+				}
 			}
-		}
-		if err := rows.Err(); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		_ = rows.Close()
+			if err := rows.Err(); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}()
 		if n == 0 {
 			t.Errorf("%s: no plan lines", name)
 		}

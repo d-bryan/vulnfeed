@@ -33,7 +33,7 @@ func TestRecordParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := NewSource(config.MSRCSource{Enabled: true, Ref: "main"}, "", WithBaseURLs(up.URL, up.URL))
-	if err := src.Load(context.Background(), in, src.Items()[0]); err != nil {
+	if err := src.loadDB(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
 

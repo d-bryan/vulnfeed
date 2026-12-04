@@ -1,6 +1,7 @@
 package msrc
 
 import (
+	"log/slog"
 	"sync"
 	"time"
 
@@ -11,8 +12,8 @@ import (
 // Name is the source argument and the source column of its status record.
 const Name = "msrc"
 
-// schema is the PostgreSQL schema this module migrates and loads into
-// (ADR-002).
+// schema is the PostgreSQL schema serve still reads MSRC from until its
+// reads move to storage.dir (owned-sqlite-storage Task 11; ADR-002).
 const schema = "msrc"
 
 // The hosts MSRC data comes from (design D2). Both are constants; only tests
@@ -22,7 +23,7 @@ const (
 	defaultRawBase = "https://raw.githubusercontent.com"
 )
 
-// Source is the msrc source for ingest (ingest.Source and
+// Source is the msrc source for ingest (ingest.FileSource and
 // ingest.LoadedVersioner).
 type Source struct {
 	cfg       config.MSRCSource
@@ -45,13 +46,12 @@ type Source struct {
 	recordBudget int64
 
 	mu sync.Mutex
-	// loaded is the commit SHA the last successful Load loaded (design D7).
+	// loaded is the commit SHA the last successful load loaded (design D7).
 	loaded string
 
-	// beforeCommit, when set, runs inside the load's transaction just before
-	// it commits. Only this package's tests set it, to read while a load is
-	// in progress.
-	beforeCommit func()
+	// log receives the load summary; nil means slog.Default, which ingest
+	// sets to its JSON logger. Only this package's tests set it.
+	log *slog.Logger
 }
 
 // Option configures a Source.
@@ -86,6 +86,22 @@ func withRecordBudget(n int64) Option {
 	return func(s *Source) { s.recordBudget = n }
 }
 
+// withLogger sends the load summary to l instead of slog.Default. It is
+// unexported: only this package's tests read the summary.
+func withLogger(l *slog.Logger) Option {
+	return func(s *Source) { s.log = l }
+}
+
+// logger is resolved at log time, not in NewSource, so a default logger set
+// after the source is built is still the one used.
+func (s *Source) logger() *slog.Logger {
+	l := s.log
+	if l == nil {
+		l = slog.Default()
+	}
+	return l.With("source", Name)
+}
+
 // NewSource returns the msrc source for the sources.msrc settings.
 // httpProxy is ingest.http_proxy; empty means the environment's proxy
 // settings (design D2).
@@ -105,9 +121,6 @@ func NewSource(cfg config.MSRCSource, httpProxy string, opts ...Option) *Source 
 
 // Name implements ingest.Source.
 func (s *Source) Name() string { return Name }
-
-// Schema implements ingest.DBSource.
-func (s *Source) Schema() string { return schema }
 
 // Items implements ingest.Source: one item, the whole feed, with no feed,
 // family or release, enabled by sources.msrc.enabled (spec msrc-source,

@@ -57,16 +57,44 @@ func msrcState(t *testing.T) string {
 	return tables + " " + rows
 }
 
+// seedMsrcPostgres stores msrcVulns and msrcSup in the msrc schema as the
+// PostgreSQL load did, as the ingest role. ingest msrc now publishes to
+// storage.dir while serve still reads PostgreSQL, until owned-sqlite-storage
+// Task 11 moves the reads and replaces this seed with an ingest.
+func seedMsrcPostgres(t *testing.T) {
+	t.Helper()
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, cfg.Database.IngestDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	if _, err := conn.Exec(ctx, `
+CREATE TABLE msrc.vulnerabilities (cve_id text PRIMARY KEY, record jsonb NOT NULL);
+CREATE TABLE msrc.kb_supersedence (kb_id text PRIMARY KEY, superseded_by text[] NOT NULL);
+CREATE TABLE msrc.load_meta (
+  singleton bool PRIMARY KEY DEFAULT true CHECK (singleton), commit_sha text NOT NULL,
+  loaded_at timestamptz NOT NULL, code_version text NOT NULL DEFAULT '', schema_version int NOT NULL DEFAULT 0);
+INSERT INTO msrc.vulnerabilities SELECT r->>'CVEID', r FROM jsonb_array_elements('`+msrcVulns+`'::jsonb) r;
+INSERT INTO msrc.kb_supersedence
+  SELECT r->>'KBID', ARRAY(SELECT jsonb_array_elements_text(r->'Supersededby'->'KBIDs'))
+  FROM jsonb_array_elements('`+msrcSup+`'::jsonb) r;
+INSERT INTO msrc.load_meta (commit_sha, loaded_at) VALUES ('`+msrcShaA+`', now());`); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Spec msrc-source, "Serve reads MSRC data without writing": scenario
 // "Reads succeed read-only" (TEST-004, MSRC case); "Get an MSRC
 // vulnerability": scenario "Known CVE"; "Get KB supersedence": scenario
 // "Superseded KB".
 func TestServeMsrcReadsReadOnly(t *testing.T) {
 	serveDB(t)
-	withMsrc(t)
-	if code, _, stderr := runCLI(t, "ingest", "msrc"); code != 0 {
-		t.Fatalf("ingest msrc: exit %d; stderr:\n%s", code, stderr)
-	}
+	seedMsrcPostgres(t)
 	before := msrcState(t)
 	h := cpeHandler(t) // serve's handler for the environment's configuration
 
