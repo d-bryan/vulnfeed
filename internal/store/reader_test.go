@@ -350,3 +350,159 @@ func TestReadsDuringRepublish(t *testing.T) {
 		t.Fatal("no reads ran")
 	}
 }
+
+// setHook installs testHook for one test.
+func setHook(t *testing.T, f func(point string)) {
+	t.Helper()
+	testHook = f
+	t.Cleanup(func() { testHook = nil })
+}
+
+// onceAt returns a hook that runs f the first time point is reached. It is not
+// a sync.Once because f may re-enter the hook through a nested Acquire.
+func onceAt(point string, f func()) func(string) {
+	var fired atomic.Bool
+	return func(p string) {
+		if p == point && fired.CompareAndSwap(false, true) {
+			f()
+		}
+	}
+}
+
+// capturingReader returns a Reader whose prepare also records every database
+// it was given, in order, and runs onPrepare (which may be nil) with the
+// 1-based call number.
+func capturingReader(root string, onPrepare func(call int)) (*Reader[*sql.DB], func() []*sql.DB) {
+	var (
+		mu  sync.Mutex
+		dbs []*sql.DB
+	)
+	r := NewReader(root, "msrc", "msrc", 1, func(_ context.Context, db *sql.DB) (*sql.DB, error) {
+		mu.Lock()
+		dbs = append(dbs, db)
+		call := len(dbs)
+		mu.Unlock()
+		if onPrepare != nil {
+			onPrepare(call)
+		}
+		return db, nil
+	})
+	return r, func() []*sql.DB {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]*sql.DB(nil), dbs...)
+	}
+}
+
+func TestAcquireSupersededWhileOpening(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	publishValue(t, root, "one", 1)
+	// A newer generation is published while the first is being prepared, so
+	// CURRENT has moved by the time the first would be installed.
+	r, opened := capturingReader(root, func(call int) {
+		if call == 1 {
+			publishValue(t, root, "two", 1)
+		}
+	})
+	t.Cleanup(func() { _ = r.Close() })
+
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Release()
+	if got := readV(t, h); got != "two" {
+		t.Errorf("reads %q, want two", got)
+	}
+	dbs := opened()
+	if len(dbs) != 2 {
+		t.Fatalf("prepare ran %d times, want 2", len(dbs))
+	}
+	if err := dbs[0].Ping(); err == nil {
+		t.Error("superseded generation's database was left open")
+	}
+}
+
+func TestAcquireRetriesToNewerGeneration(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	publishValue(t, root, "one", 1)
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	// Two publishes after CURRENT was read garbage-collect the generation it
+	// named.
+	setHook(t, onceAt("current-read", func() {
+		publishValue(t, root, "two", 1)
+		publishValue(t, root, "three", 1)
+	}))
+
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	defer h.Release()
+	if got := readV(t, h); got != "three" {
+		t.Errorf("reads %q, want three", got)
+	}
+}
+
+func TestAcquireRetriesWhenUnlinkedWhileOpening(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	g1 := publishValue(t, root, "one", 1)
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	// The file is found, then removed and replaced by a newer generation
+	// before it can be opened: the driver reports only a generic open error.
+	setHook(t, onceAt("stat", func() {
+		if err := os.Remove(filepath.Join(ItemDir(root, "msrc", "msrc"), g1)); err != nil {
+			t.Error(err)
+		}
+		publishValue(t, root, "two", 1)
+	}))
+
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	defer h.Release()
+	if got := readV(t, h); got != "two" {
+		t.Errorf("reads %q, want two", got)
+	}
+}
+
+func TestAcquireReplacedBeforeReferenced(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	publishValue(t, root, "one", 1)
+	r, opened := capturingReader(root, nil)
+	t.Cleanup(func() { _ = r.Close() })
+	// Another request replaces the generation just opened, and releases it, in
+	// the gap before this caller takes its reference.
+	setHook(t, onceAt("joined", func() {
+		publishValue(t, root, "two", 1)
+		h, err := r.Acquire(t.Context())
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		h.Release()
+	}))
+
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	defer h.Release()
+	if got := readV(t, h); got != "two" {
+		t.Errorf("reads %q, want two", got)
+	}
+	dbs := opened()
+	if len(dbs) < 2 {
+		t.Fatalf("prepare ran %d times, want at least 2", len(dbs))
+	}
+	if err := dbs[0].Ping(); err == nil {
+		t.Error("replaced generation's database was left open")
+	}
+}

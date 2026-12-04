@@ -15,6 +15,19 @@ import (
 // readConns is the size of a generation's read pool.
 const readConns = 4
 
+// testHook is a test seam, nil in production. The tests set it to interleave a
+// publish at the points where Acquire is exposed to one, which no scheduler
+// can hit deterministically: "current-read" (after CURRENT is read, before the
+// generation is opened), "stat" (after the file is found, before it is opened)
+// and "joined" (after an open finished, before the caller takes its reference).
+var testHook func(point string)
+
+func hook(point string) {
+	if testHook != nil {
+		testHook(point)
+	}
+}
+
 var errReaderClosed = errors.New("store reader is closed")
 
 // errSuperseded tells Acquire that CURRENT moved while it opened a
@@ -99,6 +112,7 @@ func (r *Reader[Q]) Acquire(ctx context.Context) (*Handle[Q], error) {
 		if err != nil {
 			return nil, err
 		}
+		hook("current-read")
 		g, err := r.acquireNamed(ctx, name)
 		switch {
 		case err == nil:
@@ -138,6 +152,7 @@ func (r *Reader[Q]) acquireNamed(ctx context.Context, name string) (*openGenerat
 				return nil, res.Err
 			}
 			g := res.Val.(*openGeneration[Q]) //nolint:forcetypeassert // the func above returns only this type
+			hook("joined")
 			r.mu.Lock()
 			// The generation may have been replaced and fully released
 			// between the open and this lock.
@@ -176,8 +191,10 @@ func (r *Reader[Q]) openAndInstall(ctx context.Context, name string) (*openGener
 		return nil, err
 	}
 	r.mu.Lock()
-	// CURRENT is read under the lock so that a slower open of an older
-	// generation can never replace a newer one that is already installed.
+	// Reading CURRENT under r.mu is deliberate: the check and the swap are one
+	// step, so a slower open of an older generation can never be installed
+	// over a newer one. The read runs only here, on the install path; the ref
+	// hot path never touches the file system.
 	cur, curErr := readCurrent(r.dir)
 	if r.closed || curErr != nil || cur != name {
 		closed := r.closed
@@ -216,6 +233,7 @@ func (r *Reader[Q]) openGeneration(ctx context.Context, name string) (*openGener
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("open generation %s: %w", path, err)
 	}
+	hook("stat")
 	db, err := sql.Open(Driver, fileURI(path, "mode=ro&immutable=1"))
 	if err != nil {
 		return nil, fmt.Errorf("open generation %s: %w", path, err)
@@ -226,6 +244,12 @@ func (r *Reader[Q]) openGeneration(ctx context.Context, name string) (*openGener
 	db.SetConnMaxIdleTime(0)
 	if err := preconnect(ctx, db); err != nil {
 		closeDB(db)
+		// The file can be unlinked between the stat and the connect, and the
+		// driver then reports only "unable to open database file". Stat again
+		// so that Acquire's retry sees a not-exist error.
+		if _, statErr := os.Stat(path); statErr != nil {
+			err = errors.Join(statErr, err)
+		}
 		return nil, fmt.Errorf("open generation %s: %w", path, err)
 	}
 	m, err := readMeta(ctx, db)
