@@ -1,13 +1,10 @@
 package oval
 
-// This file copies three pieces of goval-dictionary v0.15.3 (tag commit
-// 2f5e347e8c3a) db/db.go, Copyright the goval-dictionary authors, Apache
-// License 2.0 (licence shipped with the binary): major, filterByRedHatMajor, and
-// the release rules of formatFamilyAndOSVer, which normalizeRelease restates.
-// Changed from upstream: normalizeRelease restates the release rules for this
-// module's families only; major and filterByRedHatMajor are as upstream
-// (add-oval-module O9, D16). TestReleaseRulesMatchUpstream holds them to
-// upstream.
+// This file restates, with our own queries, what goval-dictionary v0.15.3
+// (tag commit 2f5e347e8c3a) db/rdb.go GetByPackName and GetByCveID select and
+// preload, Copyright the goval-dictionary authors, Apache License 2.0
+// (licence shipped with the binary). The release and read rules it follows
+// live in rules.go, which holds them to upstream (add-oval-module O9, D16).
 
 import (
 	"cmp"
@@ -62,10 +59,6 @@ var defKeyOrder = api.Order[defKey]{
 	Compare: strings.Compare,
 	Valid:   func(key string) bool { return key != "" },
 }
-
-// archFamilies are the families whose package rows carry an arch, which
-// goval's reads filter on when one is given (db/rdb.go GetByPackName).
-var archFamilies = []string{ovalconfig.Amazon, ovalconfig.Oracle, ovalconfig.Fedora}
 
 // PackagePage returns one page of the definitions of family's release that
 // affect the package called name, by definitionId (spec oval-source, "OVAL
@@ -311,44 +304,4 @@ func (s *Store) closeGorm() {
 		_ = s.sqlDB.Close()
 		s.sqlDB, s.gorm = nil, nil
 	}
-}
-
-// normalizeRelease reduces rel as goval's formatFamilyAndOSVer does before
-// every read (db/db.go at v0.15.3), for our families: the major version for
-// debian, redhat, oracle and fedora; Amazon's 2023, 2022, 2 or 1; anything
-// else as it is (majorDotMinor keeps a release of one or two parts).
-// TestReleaseRulesMatchUpstream holds it to upstream.
-func normalizeRelease(gfam, rel string) string {
-	switch gfam {
-	case ovalconfig.Debian, ovalconfig.RedHat, ovalconfig.Oracle, ovalconfig.Fedora:
-		return major(rel)
-	case ovalconfig.Amazon:
-		switch strings.Fields(rel)[0] {
-		case "2023":
-			return "2023"
-		case "2022":
-			return "2022"
-		case "2":
-			return "2"
-		}
-		return "1"
-	}
-	return rel
-}
-
-// major is goval's major (db/db.go).
-func major(osVer string) string {
-	return strings.Split(osVer, ".")[0]
-}
-
-// filterByRedHatMajor is goval's (db/db.go at v0.15.3): a Red Hat
-// definition keeps its unfixed packages and those built for majorVer.
-func filterByRedHatMajor(packs []models.Package, majorVer string) (filtered []models.Package) {
-	for _, p := range packs {
-		if p.NotFixedYet ||
-			strings.Contains(p.Version, ".el"+majorVer) || strings.Contains(p.Version, ".module+el"+majorVer) {
-			filtered = append(filtered, p)
-		}
-	}
-	return
 }

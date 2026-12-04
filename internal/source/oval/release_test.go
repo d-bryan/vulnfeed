@@ -10,9 +10,9 @@ import (
 )
 
 // releaseRuleHashes are the SHA-256 sums of the goval db/db.go functions
-// pages.go follows: how goval reduces a release before every read, and how
+// rules.go follows: how goval reduces a release before every read, and how
 // it filters Red Hat's packages (design D16, O9). On a goval bump this test
-// fails when one changed: review the diff, carry it into pages.go, then
+// fails when one changed: review the diff, carry it into rules.go, then
 // update the sums.
 var releaseRuleHashes = map[string]string{
 	"formatFamilyAndOSVer": "4d380af0bde201bc705b79c23acdf2c383958b6aee9de06fa835b9548c88dbc4",
@@ -23,7 +23,7 @@ var releaseRuleHashes = map[string]string{
 }
 
 func TestReleaseRulesMatchUpstream(t *testing.T) {
-	checkPort(t, upstreamDecls(t, filepath.Join(upstreamDir(t), "db"), "db.go"), releaseRuleHashes, "pages.go", "releaseRuleHashes")
+	checkPort(t, upstreamDecls(t, filepath.Join(upstreamDir(t), "db"), "db.go"), releaseRuleHashes, "rules.go", "releaseRuleHashes")
 }
 
 // Design D16: the release a read uses, as goval's formatFamilyAndOSVer
