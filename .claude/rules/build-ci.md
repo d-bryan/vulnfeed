@@ -1,0 +1,64 @@
+---
+paths:
+  - ".github/**"
+  - ".githooks/**"
+  - ".goreleaser.yml"
+  - ".gitleaksignore"
+  - ".golangci.yml"
+  - "tools/**"
+  - "CONTRIBUTING.md"
+---
+
+# Tools, CI, release and licences
+
+Loaded when you touch CI, git hooks, release, lint or tool-module files.
+
+## Tool modules
+
+Every tool has its own module file and runs as `go tool -modfile=tools/<name>/go.mod <name>` (`tools/README.md`; `uniform-tool-modules`):
+
+| Tool | Version | Module dir | Used by |
+| --- | --- | --- | --- |
+| golangci-lint | v2.15.0 | `tools/golangci-lint/` | lint, and the `go-fmt` hook |
+| gopls | v0.24.0 | `tools/gopls/` | the LSP plugin |
+| gitleaks | v8.30.1 | `tools/gitleaks/` | `make secret-scan` |
+| oasdiff | v1.41.0 | `tools/oasdiff/` | TEST-006 |
+| go-licenses | v2.0.1 | `tools/go-licenses/` | `make licences` |
+| goreleaser | v2.20.3 | `tools/goreleaser/` | `make release-*`, with `.goreleaser.yml` |
+
+Never put a tool in the main `go.mod`. The tools do not build in one graph: gopls breaks on golangci-lint's `golang.org/x/tools`, and gitleaks on its `charmbracelet` libraries. A tool there would also change the modules compiled into the binary.
+
+## `.golangci.yml`
+
+- depguard holds the module boundaries: per-module `source-*` rules; `shared` for non-test files under `internal/` outside `internal/source`; and `cmd`.
+- forbidigo bans every package-level `viper.*` identifier except `viper.New`.
+
+## CI (`.github/workflows/ci.yml`)
+
+CI never starts a database (`simplify-ci-release`).
+
+- Pull requests into `staging`, and pushes to `staging` and `master`, run `lint`, then `test` (unit tests), plus `spec` (TEST-005), `breaking-change` (TEST-006) and `secret-scan`.
+- A `staging` to `master` pull request reuses `staging`'s push-run checks.
+- A `v*` tag runs those checks and `tag-on-master`, which requires the tagged commit to be on `master`. Then come:
+  - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags, never `latest`;
+  - `release`: goreleaser's GitHub release. `release.disable` is false only under `GITHUB_ACTIONS`.
+- Integration tests and e2e run only locally.
+
+## Git hooks and contributing
+
+- `.githooks/pre-commit`, enabled per clone by `make git-hooks` (`core.hooksPath`), runs:
+  - gitleaks on the staged diff;
+  - the format check on staged Go files;
+  - `go mod tidy -diff` when `go.mod` or `go.sum` is staged.
+- `CONTRIBUTING.md` holds the branch flow and the GitHub settings the owner applies (`add-staging-branch-flow` D1 to D6).
+- `.gitleaksignore` lists reviewed false positives of `make secret-scan`: one `#` reason line and one fingerprint each. The triage rule is in its header: a real credential is rotated, never listed (`add-secret-scan` D4, D6). The file has been empty since the first full-history scan (2026-11-27) found nothing.
+
+## Licences (CON-004)
+
+`make licences` writes into `build/licences/`, which is generated and never committed (`untrack-spikes-generate-licences`).
+
+- go-licenses saves the licence of every module linked into `vulnfeed`, except our own, into `build/licences/<module path>/`.
+- It fails on a licence it cannot classify.
+- log15's Apache-2.0 short notice is the one exception: it is left out of the classifier and copied as is (owner decision O5).
+
+The images carry the result (see the deploy rules).

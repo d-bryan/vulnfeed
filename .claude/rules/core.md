@@ -1,0 +1,77 @@
+---
+paths:
+  - "cmd/**"
+  - "internal/api/**"
+  - "internal/archtest/**"
+  - "internal/buildinfo/**"
+  - "internal/cache/**"
+  - "internal/config/**"
+  - "internal/cveid/**"
+  - "internal/db/**"
+  - "internal/ingest/**"
+  - "internal/linkcheck/**"
+  - "internal/status/**"
+---
+
+# The binary and the shared packages
+
+Loaded when you touch `cmd/` or a shared package under `internal/` (every directory except `internal/source`). The always-on invariants are in CLAUDE.md.
+
+## Layout
+
+- **`cmd/vulnfeed/`**: the binary, with four subcommands.
+  - `serve`, `ingest` and `spec`.
+  - `version` prints one JSON line from build info: the version Go stamps from VCS, the revision and the four upstreams (`version.go`, `add-goreleaser` D3).
+  - `modules.go` wires the source modules into `internal/api` and `internal/ingest`: `newSources`, and the `sourceModules` table with each module's `Mount` for `serve` and its `Register` for `spec`.
+  - `serve` mounts the modules in order and closes them in reverse. It sets fixed idle, write and header limits; on a shutdown overrun or a second signal, it closes the connections and exits 0 (`serve.go`).
+  - `upstreamlog.go` routes upstream log15 lines into the JSON logger.
+  - `main.go` sets `//go:debug tarinsecurepath=0` and `zipinsecurepath=0`, so an archive entry with a non-local name fails its item (`TestDefaultGODEBUG`; `harden-ingest-fetch`).
+- **`internal/api/`**: the Huma API builder.
+  - `Page[T]`, `Paginate` and the page queries (`page.go`).
+  - The shared read-error mapping `ReadError`/`Unavailable` (`readerror.go`; 499 for a request whose client left).
+  - `Mount` (`mount.go`).
+  - `CheckHost` (`host.go`), the Host check.
+- **`internal/config/`**: configuration, including `server.allowed_hosts`. Amazon Linux `1` is refused at load.
+- **`internal/archtest/`**: the module-boundary check (TEST-010).
+- **Shared module code** (`lift-shared-module-code`). None of these imports an upstream package or a module.
+  - `internal/buildinfo`: the upstream version from build info (`ModuleVersion`).
+  - `internal/cache`: the stamp-scoped list cache `Lists` used by `cve` and `cpe`. Its `Stamp` is a time and a sequence number; a replaced stamp never resets it.
+  - `internal/cveid`: the CVE ID form and numeric order (`Pattern`, `Valid`, `Compare`, `Sort`).
+  - `internal/linkcheck`: test helpers. `Signatures` holds each `//go:linkname` declaration to the pinned upstream function's parameter and result types; `ModuleDir` is a module's directory in the module cache (`strengthen-test-suite` D1).
+- **`internal/ingest/`**: ingest runs.
+  - `Source`/`Item`, and selection: a source with no configured item has nothing to ingest.
+  - A per-source advisory lock; its connection turns `idle_session_timeout` off.
+  - Skip-and-flag: a panic in `Load` is the item's failure, and an unrecordable outcome fails only its item. A lost connection stops the source, counted in `Result.Stopped`, and `ingest all` goes on.
+  - Redaction (`newRedactors`): logs keep the database location, but the stored `lastError` drops it.
+  - The optional `LoadedVersioner` hook, through which a source records the data revision it loaded instead of its library version (`msrc`). A failure keeps the stored version for every source (`harden-ingest-runs`).
+  - `upstream.go` (see below).
+  - `ingesttest/` is the fake source.
+- **`internal/status/`**: the `meta.source_status` records, state derivation and `GET /v1/sources`. A missing status table or schema reads as no records, so a fresh deployment gets 200; any other read error is logged and answered 503.
+- **`internal/db/`**: database access.
+  - Per-source `search_path` DSNs and the serve DSN (`SourceDSN`/`ServeDSN`), both with a default `connect_timeout`.
+  - `Prepare` (schemas, grants and the status table), run by `ingest` and serialized by a transaction advisory lock on `PrepareLockKeys`.
+  - Password-free `Describe`.
+  - The shared PostgreSQL error checks `IsUndefinedTable`/`IsUnreachable`/`IsOverloaded` (`pgerr.go`).
+  - The lazy handles every source store uses (`lazy.go`), with `ReadFailure` and `OpenCause`:
+    - `LazyDriver[D]`, opened through singleflight, with every read through `Do`, at most `DriverCalls` at a time;
+    - `LazyPool`, capped by `PoolConfig` at `PoolConns`.
+  - `dbtest/`: the testcontainers harness, with `SampleServeConnections` for connection bounds, and `Forwarder` (`StartForwarder`, `ViaForwarder`, `Cut`, `Restore`; `forwarder.go`), a TCP relay that takes the database away and back on the same port.
+
+## Upstream globals: what `SetUpstreamSettings` sets
+
+`internal/ingest/upstream.go` is the one file allowed package-level `viper.*`. It runs once, at `ingest` startup.
+
+- **Viper keys the libraries read**, with their values:
+  - `batch-size` 25: one global value for all sources (S4 decision D2).
+  - `threads`: the CPU count. Left unset, go-cpe ingest deadlocks silently.
+  - `wait` 0; `full`, `without-jvncert` and `no-details` all false.
+  - `log-json` **true**: false draws upstream progress bars on stderr.
+  - `http-proxy` **empty**: every upstream fetch path then uses `http.DefaultTransport`, which carries `ingest.http_proxy` instead. With the key set, goval and go-cve's JVN cert fetch would build bare transports with no limits (`harden-ingest-fetch` D2, owner decision O1 b).
+- **`http.DefaultTransport`**: a clone of Go's own, with a 2-minute idle deadline on every connection, a 60 s response-header timeout, and `ingest.http_proxy` as its `Proxy` (`ProxyFromEnvironment` when empty). It must stay an `*http.Transport`, because go-cve's GHCR proxy branch and the MSRC fetcher type-assert it (`harden-ingest-fetch` D1, D3).
+- **The ingest image's git environment**, set with `os.Setenv` so the `git` that upstream's GHCR fetchers run has it on a host too (`harden-ingest-fetch` D5):
+  - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM`;
+  - `GIT_CONFIG_COUNT`, forcing `core.fsmonitor=false` and `core.hooksPath=/dev/null`.
+- **Each upstream's `config.Revision`**, taken from build info (S1 decision D2). It is not a viper key, so each source module sets its own through `ingest.Source.ApplyUpstreamSettings()`. `cmd/vulnfeed/ingest.go` calls it once per planned source, right after `SetUpstreamSettings` (`add-cve-module` design D2). `cve`, `cpe` and `oval` set it in their `version.go`; `msrc` implements a no-op.
+- **`debug-sql`** is not a viper key. It is `OpenDB`'s `debugSQL` argument, and modules always pass false, because gorm would print plain text (`spikes/s4/RESULT.md`; `add-ingest-framework` design D7, D14).
+
+`TestServeLeavesUpstreamSettingsUnset` checks that `serve` and `spec` change none of these: the viper keys, `config.Revision`, the default transport and the git variables.
