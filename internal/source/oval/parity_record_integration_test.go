@@ -88,7 +88,7 @@ func nextCursor(t *testing.T, path string, status int, body []byte) string {
 	if status != http.StatusOK {
 		return ""
 	}
-	switch op(path) {
+	switch parityOp(path) {
 	case "listOvalByPackage", "listOvalAdvisories":
 	default:
 		return ""

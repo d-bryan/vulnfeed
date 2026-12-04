@@ -309,8 +309,8 @@ func parityFile(path string) string {
 	return "misc"
 }
 
-// op is the operation ID that serves path, or "" for none of oval's.
-func op(path string) string {
+// parityOp is the operation ID that serves path, or "" for none of oval's.
+func parityOp(path string) string {
 	seg := strings.Split(strings.SplitN(path, "?", 2)[0], "/")
 	if len(seg) < 6 || seg[1] != "v1" || seg[2] != "oval" {
 		return ""
@@ -533,15 +533,17 @@ func TestParityGoldens(t *testing.T) {
 			if f := parityFile(l.Path); f != name {
 				t.Errorf("%s.golden holds %s, which belongs in %s.golden", name, l.Path, f)
 			}
-			if op(l.Path) == "" && name != "misc" {
+			if parityOp(l.Path) == "" && name != "misc" {
 				t.Errorf("%s.golden: %s is no oval operation", name, l.Path)
 			}
 			if next < len(seeds) && l.Path == seeds[next] {
 				next++
 				continue
 			}
-			if next == 0 || !strings.Contains(l.Path, "cursor=") {
-				t.Errorf("%s.golden: %s is neither the next seed nor a further page", name, l.Path)
+			// A further page is the last seed's path with a cursor.
+			path, query, _ := strings.Cut(l.Path, "?")
+			if next == 0 || path != strings.SplitN(seeds[next-1], "?", 2)[0] || !strings.Contains(query, "cursor=") {
+				t.Errorf("%s.golden: %s is neither the next seed nor a further page of the last", name, l.Path)
 			}
 		}
 		if next != len(seeds) {
@@ -556,7 +558,9 @@ func TestParityGoldens(t *testing.T) {
 func TestParityEqual(t *testing.T) {
 	def := func(id, pkgs, comps string) string {
 		return `{"definitionId":"` + id + `","advisory":{"cves":[{"cveId":"CVE-2024-0001"},{"cveId":"CVE-2024-0002"}],` +
-			`"bugzillas":[],"affectedResolutions":[{"state":"Affected","components":[` + comps + `]}],"affectedCpes":["a","b"]},` +
+			`"bugzillas":[{"bugzillaId":"1"},{"bugzillaId":"2"}],` +
+			`"affectedResolutions":[{"state":"Affected","components":[` + comps + `]},{"state":"Will not fix","components":["z","w"]}],` +
+			`"affectedCpes":["a","b"]},` +
 			`"affectedPackages":[` + pkgs + `],"references":[{"source":"CVE","refId":"CVE-2024-0001"},{"source":"RHSA","refId":"RHSA-1"}]}`
 	}
 	const (
@@ -573,6 +577,10 @@ func TestParityEqual(t *testing.T) {
 	d1Reordered := strings.NewReplacer(
 		`{"cveId":"CVE-2024-0001"},{"cveId":"CVE-2024-0002"}`, `{"cveId":"CVE-2024-0002"},{"cveId":"CVE-2024-0001"}`,
 		`["a","b"]`, `["b","a"]`,
+		`{"bugzillaId":"1"},{"bugzillaId":"2"}`, `{"bugzillaId":"2"},{"bugzillaId":"1"}`,
+		// The resolutions swap, and each one's components are reordered.
+		`{"state":"Affected","components":["y","x"]},{"state":"Will not fix","components":["z","w"]}`,
+		`{"state":"Will not fix","components":["w","z"]},{"state":"Affected","components":["y","x"]}`,
 		`{"source":"CVE","refId":"CVE-2024-0001"},{"source":"RHSA","refId":"RHSA-1"}`, `{"source":"RHSA","refId":"RHSA-1"},{"source":"CVE","refId":"CVE-2024-0001"}`,
 	).Replace(def("d1", pb+","+pa, `"y","x"`))
 	d1Version := def("d1", pa+","+strings.Replace(pb, `"2"`, `"3"`, 1), `"x","y"`)
@@ -586,7 +594,7 @@ func TestParityEqual(t *testing.T) {
 		equal     bool
 	}{
 		{"identical bytes", "listOvalAdvisories", []byte(`{"items":[]}`), []byte(`{"items":[]}`), true},
-		{"affectedPackages and components reordered", "listOvalByPackage", page(d1Reordered, d2), page(d1, d2), true},
+		{"every unspecified-order array reordered", "listOvalByPackage", page(d1Reordered, d2), page(d1, d2), true},
 		{"the same reordered, by CVE", "listOvalByCve", cve(d2, d1Reordered), cve(d2, d1), true},
 		{"a package's version changed", "listOvalByPackage", page(d1Version, d2), page(d1, d2), false},
 		{"a member replaced by a duplicate", "listOvalByPackage", page(d1Dup, d2), page(d1, d2), false},
@@ -610,7 +618,7 @@ func TestParityEqual(t *testing.T) {
 	}
 }
 
-// op names the operation a recorded path asks.
+// parityOp names the operation a recorded path asks.
 func TestParityOp(t *testing.T) {
 	for path, want := range map[string]string{
 		"/v1/oval/debian/12/packages/openssl?limit=1":   "listOvalByPackage",
@@ -620,8 +628,8 @@ func TestParityOp(t *testing.T) {
 		"/v1/msrc/vulnerabilities/CVE-2024-0001":        "",
 		"/v1/oval/suse-enterprise-server/15.7/packages": "",
 	} {
-		if got := op(path); got != want {
-			t.Errorf("op(%q) = %q, want %q", path, got, want)
+		if got := parityOp(path); got != want {
+			t.Errorf("parityOp(%q) = %q, want %q", path, got, want)
 		}
 	}
 }
