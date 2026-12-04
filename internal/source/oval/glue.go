@@ -16,6 +16,9 @@ package oval
 // roots are returned instead of inserted one by one. A family's own changes
 // are named in its file: glue_suse.go returns its roots in release order and
 // clears each fetched file's Body once parsed (bound-ingest-memory design D2).
+// glue_redhat.go moves its file-name list into redhatFiles, which iterates in
+// the same order; sources.go reads it too, to capture definitions in the
+// order the converter keeps them.
 
 import (
 	"strings"

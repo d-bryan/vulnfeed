@@ -42,14 +42,7 @@ func buildRedHat(v string, f Fetched) ([]models.Root, error) {
 	}
 
 	roots := make([]redhat.Root, 0, len(m))
-	for _, k := range []string{
-		fmt.Sprintf("rhel-%s-including-unpatched.oval.xml.bz2", v),
-		fmt.Sprintf("rhel-%s-extras-including-unpatched.oval.xml.bz2", v),
-		fmt.Sprintf("rhel-%s-supplementary.oval.xml.bz2", v),
-		fmt.Sprintf("rhel-%s-els.oval.xml.bz2", v),
-		fmt.Sprintf("com.redhat.rhsa-RHEL%s.xml", v),
-		fmt.Sprintf("com.redhat.rhsa-RHEL%s-ELS.xml", v),
-	} {
+	for _, k := range redhatFiles(v) {
 		roots = append(roots, m[k])
 	}
 
@@ -59,4 +52,18 @@ func buildRedHat(v string, f Fetched) ([]models.Root, error) {
 		Definitions: redhat.ConvertToModel(v, roots),
 		Timestamp:   time.Now(),
 	}}, nil
+}
+
+// redhatFiles lists the feed file names buildRedHat reads for release v, in
+// upstream's fixed order, which decides which copy of a repeated definition
+// ID ConvertToModel keeps. captureSources reads the same order.
+func redhatFiles(v string) []string {
+	return []string{
+		fmt.Sprintf("rhel-%s-including-unpatched.oval.xml.bz2", v),
+		fmt.Sprintf("rhel-%s-extras-including-unpatched.oval.xml.bz2", v),
+		fmt.Sprintf("rhel-%s-supplementary.oval.xml.bz2", v),
+		fmt.Sprintf("rhel-%s-els.oval.xml.bz2", v),
+		fmt.Sprintf("com.redhat.rhsa-RHEL%s.xml", v),
+		fmt.Sprintf("com.redhat.rhsa-RHEL%s-ELS.xml", v),
+	}
 }
