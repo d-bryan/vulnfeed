@@ -506,3 +506,188 @@ func TestAcquireReplacedBeforeReferenced(t *testing.T) {
 		t.Error("replaced generation's database was left open")
 	}
 }
+
+// countingHook counts how many times each hook point is reached, and runs
+// next (which may be nil) after counting. It returns the counter.
+func countingHook(t *testing.T, next func(point string, n int)) func(point string) int {
+	t.Helper()
+	var mu sync.Mutex
+	counts := map[string]int{}
+	setHook(t, func(p string) {
+		mu.Lock()
+		counts[p]++
+		n := counts[p]
+		mu.Unlock()
+		if next != nil {
+			next(p, n)
+		}
+	})
+	return func(p string) int {
+		mu.Lock()
+		defer mu.Unlock()
+		return counts[p]
+	}
+}
+
+func isSchemaError(err error) bool {
+	var se *SchemaError
+	return errors.As(err, &se)
+}
+
+func TestReaderReleasesOrphanOnUnpublish(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	publishValue(t, root, "a", 1)
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g1 := h.Q
+	h.Release()
+
+	if err := os.Remove(filepath.Join(ItemDir(root, "msrc", "msrc"), "CURRENT")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Acquire(ctx); !errors.Is(err, ErrNotPublished) {
+		t.Fatalf("Acquire error = %v, want ErrNotPublished", err)
+	}
+	if err := g1.Ping(); err == nil {
+		t.Error("generation still open after CURRENT was removed")
+	}
+}
+
+func TestReaderReleasesOrphanOnFailedOpen(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	publishValue(t, root, "a", 1)
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g1 := h.Q
+	h.Release()
+
+	publishValue(t, root, "b", 2)
+	if _, err := r.Acquire(ctx); !isSchemaError(err) {
+		t.Fatalf("Acquire error = %v, want *SchemaError", err)
+	}
+	if err := g1.Ping(); err == nil {
+		t.Error("orphaned generation still open after a failed open of its successor")
+	}
+}
+
+func TestReaderOrphanWaitsForLastHandle(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	publishValue(t, root, "a", 1)
+	h1, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h1.Release()
+
+	publishValue(t, root, "b", 2)
+	if _, err := r.Acquire(ctx); !isSchemaError(err) {
+		t.Fatalf("Acquire error = %v, want *SchemaError", err)
+	}
+	if got := readV(t, h1); got != "a" {
+		t.Errorf("held handle reads %q, want a", got)
+	}
+	h1.Release()
+	if err := h1.Q.Ping(); err == nil {
+		t.Error("orphaned generation still open after its last Release")
+	}
+}
+
+func TestReaderCachesFailedOpen(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	publishValue(t, root, "b", 2)
+	count := countingHook(t, nil)
+
+	for i := range 10 {
+		if _, err := r.Acquire(ctx); !isSchemaError(err) {
+			t.Fatalf("Acquire %d error = %v, want *SchemaError", i, err)
+		}
+	}
+	if n := count("open"); n != 1 {
+		t.Errorf("generation opened %d times, want 1", n)
+	}
+}
+
+func TestReaderRetriesAfterCurrentChanges(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	publishValue(t, root, "b", 2)
+	count := countingHook(t, nil)
+	for range 3 {
+		if _, err := r.Acquire(ctx); !isSchemaError(err) {
+			t.Fatalf("Acquire error = %v, want *SchemaError", err)
+		}
+	}
+
+	publishValue(t, root, "c", 1)
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire after a new publish: %v", err)
+	}
+	defer h.Release()
+	if got := readV(t, h); got != "c" {
+		t.Errorf("reads %q, want c", got)
+	}
+	if n := count("open"); n != 2 {
+		t.Errorf("generation opened %d times, want 2", n)
+	}
+}
+
+func TestReaderDoesNotCacheTransientOpen(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode 0 file, so the open would not fail")
+	}
+	root := t.TempDir()
+	ctx := context.Background()
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	g := publishValue(t, root, "a", 1)
+	path := filepath.Join(ItemDir(root, "msrc", "msrc"), g)
+	// The first open finds the file, which is then made unreadable so that the
+	// pre-connect fails with an error that is not about the generation itself.
+	// The second open restores it.
+	count := countingHook(t, func(p string, n int) {
+		if p != "stat" {
+			return
+		}
+		mode := os.FileMode(0o644)
+		if n == 1 {
+			mode = 0
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if _, err := r.Acquire(ctx); err == nil {
+		t.Fatal("first Acquire succeeded on an unreadable file")
+	}
+	h, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("second Acquire: %v", err)
+	}
+	defer h.Release()
+	if got := readV(t, h); got != "a" {
+		t.Errorf("reads %q, want a", got)
+	}
+	if n := count("open"); n != 2 {
+		t.Errorf("generation opened %d times, want 2", n)
+	}
+}

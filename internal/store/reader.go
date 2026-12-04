@@ -20,6 +20,8 @@ const readConns = 4
 // can hit deterministically: "current-read" (after CURRENT is read, before the
 // generation is opened), "stat" (after the file is found, before it is opened)
 // and "joined" (after an open finished, before the caller takes its reference).
+// "open" is also called, once per attempt to open a generation, so a test can
+// count the attempts.
 var testHook func(point string)
 
 func hook(point string) {
@@ -33,6 +35,13 @@ var errReaderClosed = errors.New("store reader is closed")
 // errSuperseded tells Acquire that CURRENT moved while it opened a
 // generation, so it must read CURRENT again.
 var errSuperseded = errors.New("generation superseded while opening")
+
+// deterministicError marks an open failure that a retry on the same file would
+// repeat, so Reader may remember it. It keeps the wrapped error's message.
+type deterministicError struct{ err error }
+
+func (e *deterministicError) Error() string { return e.err.Error() }
+func (e *deterministicError) Unwrap() error { return e.err }
 
 // SchemaError reports that an item's published data has a schema version
 // other than the one this build of vulnfeed reads.
@@ -89,6 +98,12 @@ type Reader[Q any] struct {
 	mu     sync.Mutex // guards the fields below and every generation's refs and closed
 	open   *openGeneration[Q]
 	closed bool
+	// failed remembers the last deterministic open failure, so a generation that
+	// cannot be opened is not reopened by every request while CURRENT names it.
+	failed struct {
+		name string
+		err  error
+	}
 }
 
 // NewReader returns a Reader for one item. schema is the data schema version
@@ -110,6 +125,9 @@ func (r *Reader[Q]) Acquire(ctx context.Context) (*Handle[Q], error) {
 		}
 		name, err := readCurrent(r.dir)
 		if err != nil {
+			if errors.Is(err, ErrNotPublished) {
+				r.dropStale()
+			}
 			return nil, err
 		}
 		hook("current-read")
@@ -126,8 +144,57 @@ func (r *Reader[Q]) Acquire(ctx context.Context) (*Handle[Q], error) {
 			retried = true
 			continue
 		default:
+			// A caller that gave up says nothing about the generation.
+			if ctx.Err() == nil {
+				r.dropStale()
+				r.cacheFailure(name, err)
+			}
 			return nil, err
 		}
+	}
+}
+
+// cacheFailure remembers err as the failure of opening the generation called
+// name, when a retry would repeat it. A failure that may pass, such as running
+// out of file descriptors, is not kept.
+func (r *Reader[Q]) cacheFailure(name string, err error) {
+	var (
+		se *SchemaError
+		de *deterministicError
+	)
+	if !errors.As(err, &se) && !errors.As(err, &de) && !errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	r.mu.Lock()
+	r.failed.name, r.failed.err = name, err
+	r.mu.Unlock()
+}
+
+// dropStale drops the Reader's own reference to the open generation when
+// CURRENT no longer names it, so a generation that is no longer served closes
+// as soon as its last handle is released. CURRENT is read again under r.mu, as
+// openAndInstall does, so a stale read can never drop a newer generation. A
+// missing or unreadable CURRENT counts as naming something else.
+func (r *Reader[Q]) dropStale() {
+	r.mu.Lock()
+	g := r.open
+	if g == nil {
+		r.mu.Unlock()
+		return
+	}
+	if cur, err := readCurrent(r.dir); err == nil && cur == g.name {
+		r.mu.Unlock()
+		return
+	}
+	r.open = nil
+	g.refs--
+	drop := g.refs == 0 && !g.closed
+	if drop {
+		g.closed = true
+	}
+	r.mu.Unlock()
+	if drop {
+		closeDB(g.db)
 	}
 }
 
@@ -175,6 +242,9 @@ func (r *Reader[Q]) ref(name string) (*openGeneration[Q], error) {
 	if r.closed {
 		return nil, errReaderClosed
 	}
+	if r.failed.err != nil && r.failed.name == name {
+		return nil, r.failed.err
+	}
 	if r.open == nil || r.open.name != name {
 		return nil, nil //nolint:nilnil // nil, nil means "not open": the caller opens it
 	}
@@ -207,6 +277,7 @@ func (r *Reader[Q]) openAndInstall(ctx context.Context, name string) (*openGener
 	}
 	old := r.open
 	r.open = g
+	r.failed.name, r.failed.err = "", nil
 	g.refs = 1
 	var drop bool
 	if old != nil {
@@ -227,6 +298,7 @@ func (r *Reader[Q]) openAndInstall(ctx context.Context, name string) (*openGener
 // connection already connected, then reads and checks its meta row and runs
 // prepare.
 func (r *Reader[Q]) openGeneration(ctx context.Context, name string) (*openGeneration[Q], error) {
+	hook("open")
 	path := filepath.Join(r.dir, name)
 	// The driver reports a missing file only as a generic open failure, so
 	// stat first to give Acquire an error it can tell from a corrupt file.
@@ -255,7 +327,7 @@ func (r *Reader[Q]) openGeneration(ctx context.Context, name string) (*openGener
 	m, err := readMeta(ctx, db)
 	if err != nil {
 		closeDB(db)
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, &deterministicError{fmt.Errorf("%s: %w", path, err)}
 	}
 	if m.SchemaVersion != r.schema {
 		closeDB(db)
@@ -264,7 +336,7 @@ func (r *Reader[Q]) openGeneration(ctx context.Context, name string) (*openGener
 	q, err := r.prepare(ctx, db)
 	if err != nil {
 		closeDB(db)
-		return nil, fmt.Errorf("prepare %s: %w", path, err)
+		return nil, &deterministicError{fmt.Errorf("prepare %s: %w", path, err)}
 	}
 	return &openGeneration[Q]{name: name, db: db, q: q, meta: m}, nil
 }
