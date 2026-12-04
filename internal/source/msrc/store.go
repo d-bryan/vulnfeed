@@ -63,8 +63,11 @@ func (s *Store) lookup(ctx context.Context, what, key string, read func(*sqlited
 	}
 	h, err := s.reader.Acquire(ctx)
 	if err == nil {
-		err = read(h.Q)
-		h.Release()
+		// The deferred release also runs if read panics.
+		err = func() error {
+			defer h.Release()
+			return read(h.Q)
+		}()
 	}
 	switch {
 	case err == nil:
@@ -131,8 +134,15 @@ func (s *Store) Supersedence(ctx context.Context, kbID string) (KbSupersedence, 
 
 // Ready reports why the published generation cannot be read, for /readyz.
 // Nothing published yet is ready: lookups then answer 404, as for an empty
-// source (review focus 1).
-func (s *Store) Ready(ctx context.Context) error { return s.reader.Check(ctx) }
+// source (review focus 1). A disabled source is always ready and opens
+// nothing: /readyz fails as a whole on any module, and a feed the operator
+// turned off must not hold back the others (BR-002).
+func (s *Store) Ready(ctx context.Context) error {
+	if !s.enabled {
+		return nil
+	}
+	return s.reader.Check(ctx)
+}
 
 // Close releases the open generation. Reader.Close reports no error a caller
 // could act on.

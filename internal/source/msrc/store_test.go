@@ -85,7 +85,11 @@ func TestStoreSchemaMismatch(t *testing.T) {
 		t.Errorf("Ready = %v, want *store.SchemaError have 2, want %d", err, storeSchemaVersion)
 	}
 
-	wantEach(t, newStore(t, e.root, false, nil), http.StatusNotFound, "disabled")
+	disabled := newStore(t, e.root, false, nil)
+	wantEach(t, disabled, http.StatusNotFound, "disabled")
+	if err := disabled.Ready(t.Context()); err != nil {
+		t.Errorf("Ready while disabled = %v, want nil (BR-002)", err)
+	}
 }
 
 // Review focus 3: CURRENT names a generation that was deleted or damaged by

@@ -17,6 +17,14 @@ import (
 // path. It serves through api.New(...).Handler(), as the recorder did, so
 // both sides went through the same Huma pipeline.
 func TestParity(t *testing.T) {
+	goldens, err := filepath.Glob(filepath.Join("testdata", "parity", "*.golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(goldens) != len(parityRequests) {
+		t.Fatalf("%d golden files, %d parity requests; want one golden per request", len(goldens), len(parityRequests))
+	}
+
 	e := newFileEnv(t)
 	vulns, sup := parityFixture(t)
 	e.upstream.Publish(t, "main", shaB, vulns, sup)

@@ -135,24 +135,29 @@ func TestServeMsrcDisabledWithOldRows(t *testing.T) {
 
 // msrc's Mount.Ready reaches serve's /readyz through newServeHandler: a
 // generation this binary cannot read holds serve back, and an empty
-// storage.dir is ready (review focus 1). The database is up in both cases,
-// so the generation alone decides.
+// storage.dir is ready (review focus 1). A disabled msrc never holds serve
+// back, whatever its generation holds (BR-002). The database is up in every
+// case, so msrc alone decides.
 func TestServeReadyzFollowsMsrcGeneration(t *testing.T) {
 	pg := dbtest.Start(t)
+	wrongSchema := func(t *testing.T, dir string) {
+		t.Helper()
+		b, err := store.NewBuild(t.Context(), dir, "msrc", "msrc")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Publish(t.Context(), store.Meta{Module: "msrc", Item: "msrc", SchemaVersion: 999}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, tc := range map[string]struct {
+		enabled bool
 		prepare func(t *testing.T, dir string)
 		want    int
 	}{
-		"empty storage.dir": {func(*testing.T, string) {}, http.StatusOK},
-		"wrong schema version": {func(t *testing.T, dir string) {
-			b, err := store.NewBuild(t.Context(), dir, "msrc", "msrc")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := b.Publish(t.Context(), store.Meta{Module: "msrc", Item: "msrc", SchemaVersion: 999}); err != nil {
-				t.Fatal(err)
-			}
-		}, http.StatusServiceUnavailable},
+		"empty storage.dir":              {true, func(*testing.T, string) {}, http.StatusOK},
+		"wrong schema version":           {true, wrongSchema, http.StatusServiceUnavailable},
+		"disabled, wrong schema version": {false, wrongSchema, http.StatusOK},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -160,6 +165,7 @@ func TestServeReadyzFollowsMsrcGeneration(t *testing.T) {
 			cfg := config.Config{
 				Database: config.Database{ServeDSN: pg.ServeDSN},
 				Storage:  config.Storage{Dir: dir},
+				Sources:  config.Sources{MSRC: config.MSRCSource{Enabled: tc.enabled}},
 			}
 			h, closeAll, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
 			if err != nil {
