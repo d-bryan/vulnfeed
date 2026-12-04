@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // stubSource is a Source with fixed items and no loading.
@@ -124,6 +126,8 @@ func TestSourceNameAllReserved(t *testing.T) {
 		{"empty name", []Source{stubSource{name: "", schema: "cve"}}},
 		{"duplicate", []Source{feeds, feeds}},
 		{"unknown schema", []Source{stubSource{name: "x", schema: "public"}}},
+		{"neither kind", []Source{kindless{stubSource{name: "x"}}}},
+		{"both kinds", []Source{bothKinds{stubSource{name: "x", schema: "cve"}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := CheckSources(tc.srcs); err == nil {
@@ -131,20 +135,36 @@ func TestSourceNameAllReserved(t *testing.T) {
 			}
 		})
 	}
-	if err := CheckSources([]Source{feeds, releases}); err != nil {
+	if err := CheckSources([]Source{feeds, releases, fileStub{kindless{stubSource{name: "f"}}}}); err != nil {
 		t.Errorf("CheckSources rejected valid sources: %v", err)
 	}
 }
 
-// Design D7 (harden-ingest-runs): a source whose lock keys equal the keys
-// db.Prepare reserves is rejected, so preparation never waits on a source's
-// run.
-func TestCheckSourcesReservedLockKey(t *testing.T) {
-	saved := reservedLockKeys
-	t.Cleanup(func() { reservedLockKeys = saved })
-	reservedLockKeys = func() (int32, int32) { return LockKeys(feeds.name) }
-	err := CheckSources([]Source{feeds})
-	if err == nil || !strings.Contains(err.Error(), "lock key") {
-		t.Errorf("CheckSources = %v, want an error naming the reserved lock key", err)
-	}
+// kindless is a Source that is neither a DBSource nor a FileSource, so Run
+// would not know where its data goes.
+type kindless struct{ s stubSource }
+
+func (k kindless) Name() string              { return k.s.Name() }
+func (k kindless) Items() []Item             { return k.s.Items() }
+func (k kindless) StaleAfter() time.Duration { return 0 }
+func (k kindless) UpstreamVersion() string   { return "test" }
+func (k kindless) ApplyUpstreamSettings()    {}
+
+// fileStub is a FileSource with no loading; it has no schema to check.
+type fileStub struct{ kindless }
+
+func (fileStub) StoreItem(it Item) string { return it.String() }
+func (fileStub) SchemaVersion() int       { return 1 }
+func (fileStub) LoadFile(context.Context, *store.Build, Item) (store.Meta, error) {
+	return store.Meta{}, nil
+}
+
+// bothKinds is a DBSource that is also a FileSource, as a module half moved
+// to storage.dir would be.
+type bothKinds struct{ stubSource }
+
+func (bothKinds) StoreItem(it Item) string { return it.String() }
+func (bothKinds) SchemaVersion() int       { return 1 }
+func (bothKinds) LoadFile(context.Context, *store.Build, Item) (store.Meta, error) {
+	return store.Meta{}, nil
 }

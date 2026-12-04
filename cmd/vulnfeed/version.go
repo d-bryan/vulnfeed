@@ -58,6 +58,13 @@ func newVersionReport(info *debug.BuildInfo, ok bool) versionReport {
 	return r
 }
 
+// codeVersion is the version `vulnfeed version` reports. ingest records it in
+// each published generation, so a generation names the build that wrote it.
+func codeVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	return newVersionReport(info, ok).Version
+}
+
 // newVersionCmd prints the build's version report as one JSON line on
 // standard output. It reads no configuration and opens no database.
 func newVersionCmd(_ *slog.Logger) *cobra.Command {

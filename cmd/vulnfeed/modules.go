@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"path/filepath"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
@@ -105,9 +106,10 @@ func modules(d moduleDeps) []api.Module {
 }
 
 // statusEndpoint builds GET /v1/sources for serve: every configured item of
-// every known source, read from the status table through d, the read-only
-// pool (spec source-status; design D10). logger receives the cause of a
-// failed read (fix-api-data-edge-cases D3).
+// every known source, read from the status files in storage.dir and the
+// status table through d, the read-only pool (spec source-status; design
+// D10). logger receives the cause of a failed read (fix-api-data-edge-cases
+// D3).
 func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.Endpoint {
 	var items []status.Item
 	for _, src := range newSources(cfg) {
@@ -122,7 +124,30 @@ func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.
 	return status.Endpoint{
 		Items:      items,
 		StaleAfter: cfg.StaleAfter,
-		List:       func(ctx context.Context) ([]status.Record, error) { return status.List(ctx, d) },
-		Logger:     logger,
+		List: mergedStatus(cfg.Storage.Dir, func(ctx context.Context) ([]status.Record, error) {
+			return status.List(ctx, d)
+		}),
+		Logger: logger,
+	}
+}
+
+// mergedStatus lists the records in <storageDir>/status, where ingest records
+// every source, together with the PostgreSQL records that runs before the
+// move left; a file record wins for its key. Either read failing fails the
+// whole list, which /v1/sources answers with 503: a partial list would show
+// loaded items as never-loaded. The files are read first, so a corrupt one
+// is reported even when the database is fine.
+func mergedStatus(storageDir string, listDB func(context.Context) ([]status.Record, error)) func(context.Context) ([]status.Record, error) {
+	files := status.Files{Dir: filepath.Join(storageDir, "status")}
+	return func(ctx context.Context) ([]status.Record, error) {
+		fromFiles, err := files.List()
+		if err != nil {
+			return nil, err
+		}
+		fromDB, err := listDB(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return status.Merge(fromFiles, fromDB), nil
 	}
 }

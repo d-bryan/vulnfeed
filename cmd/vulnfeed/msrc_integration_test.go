@@ -178,7 +178,11 @@ func TestIngestMsrcBusyExit1(t *testing.T) {
 		defer close(done)
 		items, _ := ingest.Select(holder, ingest.Selection{})
 		_, _ = ingest.Run(context.Background(), holder, items,
-			ingest.Options{IngestDSN: os.Getenv("VULNFEED_DATABASE_INGEST_DSN"), Logger: slog.New(slog.DiscardHandler)})
+			ingest.Options{
+				IngestDSN:  os.Getenv("VULNFEED_DATABASE_INGEST_DSN"),
+				StorageDir: os.Getenv("VULNFEED_STORAGE_DIR"),
+				Logger:     slog.New(slog.DiscardHandler),
+			})
 	}()
 	defer func() { release(); <-done }()
 	select {

@@ -5,19 +5,27 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"runtime/debug"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/status"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // Options configures a run.
 type Options struct {
 	// IngestDSN is the ingest role's connection string, without search_path.
+	// Only DBSource items connect through it; every run redacts it from
+	// recorded errors.
 	IngestDSN string
+	// StorageDir is storage.dir: it holds every source's lock and status
+	// records, and the generations of FileSource items.
+	StorageDir string
+	// CodeVersion is this binary's version, recorded in each published
+	// generation.
+	CodeVersion string
 	// HTTPProxy is ingest.http_proxy; its credentials are redacted from
 	// recorded errors and logs.
 	HTTPProxy string
@@ -47,13 +55,17 @@ func (r Result) Add(o Result) Result {
 }
 
 // Run loads items of src one at a time, in order (spec ingest-runs), under
-// the source's lock: when another run holds it, Run loads and records
-// nothing and returns Result{Busy: 1}. A
-// failed item is logged, recorded with its error and skipped; its rows stay
-// as they were, because the upstream replaces an item's rows in its own
-// transaction (design D13). Each outcome is recorded after Load returns.
+// the source's file lock in storage.dir: when another run holds it, Run
+// loads and records nothing and returns Result{Busy: 1}. The lock is an
+// flock on an open file, so a killed run releases it with its process.
 //
-// A panic inside Load, on the goroutine Run calls it from, is that item's
+// A failed item is logged, recorded with its error and skipped, and the
+// data it had stays served: a DBSource's upstream replaces an item's rows
+// in its own transaction (design D13), and a FileSource's build is
+// discarded unpublished. Each outcome is recorded in
+// <storage.dir>/status/<source>.json after the load returns.
+//
+// A panic inside a load, on the goroutine Run calls it from, is that item's
 // failure: it is recorded as "load panicked: <value>" and logged with its
 // stack (spec ingest-runs, "A panic while loading is an item failure";
 // harden-ingest-runs design D3). A panic on a goroutine that the source or
@@ -61,46 +73,53 @@ func (r Result) Add(o Result) Result {
 // ends the process.
 //
 // An outcome that cannot be recorded fails its item, and the run goes on
-// while its connection is usable (spec ingest-runs, "An unrecorded outcome
-// fails the item"). When the connection is closed, the source's lock went
-// with it, so Run loads no further item (spec ingest-runs, "A lost hold
-// stops the source"; design D4).
+// (spec ingest-runs, "An unrecorded outcome fails the item"): unlike the
+// advisory lock it replaces, a held file lock cannot be lost mid-run.
 //
-// The returned error is for the run itself: it cannot connect, take or keep
-// its lock, or record outcomes. The Result returned with it counts the
-// source as Stopped (design D2), plus any items already loaded or failed.
+// The returned error is for the run itself: storage.dir cannot be created
+// or written, or the source is misconfigured. The Result returned with it
+// counts the source as Stopped (design D2).
 func Run(ctx context.Context, src Source, items []Item, o Options) (Result, error) {
 	log := o.Logger.With("source", src.Name())
 	if len(items) == 0 {
 		log.Info("nothing to ingest")
 		return Result{}, nil
 	}
-	sourceDSN, err := db.SourceDSN(o.IngestDSN, src.Schema())
-	if err != nil {
-		return Result{Stopped: 1}, err
+	r := runner{src: src, o: o, log: log}
+	switch s := src.(type) {
+	case FileSource:
+		r.file = s
+	case DBSource:
+		dsn, err := db.SourceDSN(o.IngestDSN, s.Schema())
+		if err != nil {
+			return Result{Stopped: 1}, err
+		}
+		r.db, r.sourceDSN = s, dsn
+	default:
+		return Result{Stopped: 1}, fmt.Errorf("source %s is neither a database nor a file source", src.Name())
 	}
-	conn, err := connectLock(ctx, o.IngestDSN)
-	if err != nil {
-		return Result{Stopped: 1}, fmt.Errorf("connect to %s: %w", db.Describe(o.IngestDSN), err)
-	}
-	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 
-	// The same connection holds the source's lock for the whole run and
-	// writes the outcomes.
-	locked, err := tryLock(ctx, conn, src.Name())
+	// The lock is taken first, so a fresh deployment's storage.dir is
+	// created here, and one that cannot be is reported once, naming it.
+	lock, ok, err := store.TryLock(o.StorageDir, src.Name())
 	if err != nil {
-		return Result{Stopped: 1}, err
+		return Result{Stopped: 1}, fmt.Errorf("storage.dir %s: take the ingest lock of source %s: %w",
+			o.StorageDir, src.Name(), err)
 	}
-	if !locked {
+	if !ok {
 		log.Error("source is already being ingested by another run; nothing loaded")
 		return Result{Busy: 1}, nil
 	}
-	defer unlock(context.WithoutCancel(ctx), conn, src.Name())
+	defer func() {
+		if err := lock.Unlock(); err != nil {
+			log.Warn("release the ingest lock", "error", err.Error())
+		}
+	}()
 
+	files := status.Files{Dir: filepath.Join(o.StorageDir, "status")}
 	// Logs keep the database location; the recorded error, which
 	// /v1/sources serves, does not (design D6).
 	redact, redactRecorded := newRedactors(o.IngestDSN, o.HTTPProxy)
-	version := src.UpstreamVersion()
 	lv, reportsLoaded := src.(LoadedVersioner)
 	var res Result
 	for _, it := range items {
@@ -112,7 +131,7 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		}
 		start := time.Now()
 		log.Info("loading item", "item", label)
-		loadErr := loadItem(ctx, src, sourceDSN, it)
+		unchanged, loadErr := r.load(ctx, it, label)
 		at := o.now()
 		if loadErr != nil {
 			attrs := []any{"item", label, "duration", time.Since(start).String(), "error", redact(loadErr.Error())}
@@ -121,69 +140,45 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 			}
 			log.Error("item failed; skipped and flagged unavailable", attrs...)
 			res.Failed++
-			if err := status.RecordFailure(ctx, conn, key, at, redactRecorded(loadErr.Error())); err != nil {
-				if stop := runStopped(ctx, conn, src.Name(), label, err); stop != nil {
-					res.Stopped = 1
-					return res, stop
-				}
+			if err := files.RecordFailure(key, at, redactRecorded(loadErr.Error())); err != nil {
 				log.Error("item outcome could not be recorded; counted as failed", "item", label,
 					"error", redact(err.Error()))
 			}
 			continue
 		}
-		loaded := version
+		loaded := src.UpstreamVersion()
 		if reportsLoaded {
 			if v := lv.LoadedVersion(it); v != "" {
 				loaded = v
 			}
 		}
-		if err := status.RecordSuccess(ctx, conn, key, at, loaded); err != nil {
+		if err := files.RecordSuccess(key, at, loaded); err != nil {
 			res.Failed++
-			if stop := runStopped(ctx, conn, src.Name(), label, err); stop != nil {
-				res.Stopped = 1
-				return res, stop
-			}
 			log.Error("item loaded but its outcome could not be recorded; counted as failed", "item", label,
 				"duration", time.Since(start).String(), "error", redact(err.Error()))
 			continue
 		}
-		log.Info("item loaded", "item", label, "duration", time.Since(start).String())
+		msg := "item loaded"
+		if unchanged {
+			msg = "item unchanged; published data kept"
+		}
+		log.Info(msg, "item", label, "duration", time.Since(start).String())
 		res.Succeeded++
 	}
 	return res, nil
 }
 
-// connectLock opens the connection that holds the source's lock and writes
-// its outcomes. It turns idle_session_timeout off for that session, so a
-// database or role setting cannot end it, and release the lock, while an
-// item loads and the connection sits idle (spec ingest-runs, "The hold
-// outlasts an idle session"; design D5). The setting is user-settable, and
-// 0 disables it.
-func connectLock(ctx context.Context, ingestDSN string) (*pgx.Conn, error) {
-	cfg, err := pgx.ParseConfig(ingestDSN)
-	if err != nil {
-		return nil, err
-	}
-	if cfg.RuntimeParams == nil {
-		cfg.RuntimeParams = map[string]string{}
-	}
-	cfg.RuntimeParams["idle_session_timeout"] = "0"
-	return pgx.ConnectConfig(ctx, cfg)
+// runner loads the items of one source: exactly one of db and file is set.
+type runner struct {
+	src       Source
+	db        DBSource
+	sourceDSN string
+	file      FileSource
+	o         Options
+	log       *slog.Logger
 }
 
-// runStopped returns the error that stops a run after a failed status write
-// of item, or nil when the run can go on: its connection is still open,
-// which means it still holds the source's lock, and ctx has not ended
-// (design D4). pgx closes a connection itself after a network error or a
-// FATAL server error, such as a terminated session.
-func runStopped(ctx context.Context, conn *pgx.Conn, source, item string, err error) error {
-	if conn.IsClosed() || ctx.Err() != nil {
-		return fmt.Errorf("source %s: run stopped after item %s: %w", source, item, err)
-	}
-	return nil
-}
-
-// panicError is a panic recovered from Source.Load, with the stack of the
+// panicError is a panic recovered from a load, with the stack of the
 // goroutine that panicked.
 type panicError struct {
 	value any
@@ -192,16 +187,62 @@ type panicError struct {
 
 func (e *panicError) Error() string { return fmt.Sprintf("load panicked: %v", e.value) }
 
-// loadItem calls src.Load and turns a panic in it into a *panicError
-// (design D3). The source's own deferred calls, such as closing its
-// upstream driver, run while the panic unwinds, before the recover.
-func loadItem(ctx context.Context, src Source, sourceDSN string, it Item) (err error) {
+// load loads one item and turns a panic in it into a *panicError (design
+// D3). The source's own deferred calls, such as closing its upstream
+// driver, and loadFile's discard of the build run while the panic unwinds,
+// before the recover. unchanged reports a FileSource's ErrUnchanged, which
+// is a success.
+func (r runner) load(ctx context.Context, it Item, label string) (unchanged bool, err error) {
 	defer func() {
-		if r := recover(); r != nil {
-			err = &panicError{value: r, stack: debug.Stack()}
+		if v := recover(); v != nil {
+			unchanged, err = false, &panicError{value: v, stack: debug.Stack()}
 		}
 	}()
-	return src.Load(ctx, sourceDSN, it)
+	if r.file == nil {
+		return false, r.db.Load(ctx, r.sourceDSN, it)
+	}
+	err = r.loadFile(ctx, it, label)
+	if errors.Is(err, ErrUnchanged) {
+		return true, nil
+	}
+	return false, err
+}
+
+// loadFile builds a new generation of it and publishes it. Every path that
+// does not publish discards the build, so the generation CURRENT names stays
+// and no temporary file is left behind.
+func (r runner) loadFile(ctx context.Context, it Item, label string) error {
+	storeItem := r.file.StoreItem(it)
+	b, err := store.NewBuild(ctx, r.o.StorageDir, r.src.Name(), storeItem)
+	if err != nil {
+		return err
+	}
+	b.Warn = func(msg string, args ...any) {
+		r.log.Warn(msg, append([]any{"item", label}, args...)...)
+	}
+	published := false
+	defer func() {
+		if published {
+			return
+		}
+		if derr := b.Discard(); derr != nil {
+			b.Warn("discard the unpublished build", "error", derr.Error())
+		}
+	}()
+	m, err := r.file.LoadFile(ctx, b, it)
+	if err != nil {
+		return err
+	}
+	m.Module = r.src.Name()
+	m.Item = storeItem
+	m.SchemaVersion = r.file.SchemaVersion()
+	m.CodeVersion = r.o.CodeVersion
+	m.LoadedAt = r.o.now()
+	if err := b.Publish(ctx, m); err != nil {
+		return err
+	}
+	published = true
+	return nil
 }
 
 // StatusKey is the status record key of an item: the status feed column

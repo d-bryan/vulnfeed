@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -19,7 +20,8 @@ type target struct {
 
 // newIngestCmd builds `vulnfeed ingest <source|all>` (spec service-cli,
 // spec ingest-runs): it validates the source and selection, prepares the
-// database as the ingest role (spec database-setup), then runs each source.
+// database as the ingest role (spec database-setup) when a planned source
+// loads into it, then runs each source under storage.dir.
 func newIngestCmd(logger *slog.Logger) *cobra.Command {
 	var sel ingest.Selection
 	cmd := &cobra.Command{
@@ -51,16 +53,25 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 			}
 			logUpstreamSettings(logger, cfg.Ingest.HTTPProxy)
 
-			logger.Info("preparing database", "database", db.Describe(cfg.Database.IngestDSN))
-			if err := db.Prepare(cmd.Context(), cfg.Database.IngestDSN, cfg.Database.ServeRole); err != nil {
-				return err
+			// A run of file sources alone must not need PostgreSQL.
+			if slices.ContainsFunc(targets, func(t target) bool { _, ok := t.src.(ingest.DBSource); return ok }) {
+				logger.Info("preparing database", "database", db.Describe(cfg.Database.IngestDSN))
+				if err := db.Prepare(cmd.Context(), cfg.Database.IngestDSN, cfg.Database.ServeRole); err != nil {
+					return err
+				}
 			}
 			if len(targets) == 0 {
 				logger.Info("nothing to ingest: no source is known yet")
 				return nil
 			}
 
-			opts := ingest.Options{IngestDSN: cfg.Database.IngestDSN, HTTPProxy: cfg.Ingest.HTTPProxy, Logger: logger}
+			opts := ingest.Options{
+				IngestDSN:   cfg.Database.IngestDSN,
+				StorageDir:  cfg.Storage.Dir,
+				CodeVersion: codeVersion(),
+				HTTPProxy:   cfg.Ingest.HTTPProxy,
+				Logger:      logger,
+			}
 			// A source whose run stops with an error of its own is logged,
 			// counted (Run returns it as Stopped) and does not stop the
 			// sources after it (spec ingest-runs, "Ingest all";

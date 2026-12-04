@@ -9,15 +9,13 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
@@ -70,7 +68,7 @@ func TestStalledFetchFailsItem(t *testing.T) {
 	if len(items) != 2 || items[0].Family != "fedora" || items[1].Family != "suse-enterprise-server" {
 		t.Fatalf("items = %+v, want fedora/45 then suse-enterprise-server/15", items)
 	}
-	opts := ingest.Options{IngestDSN: pg.IngestDSN, Logger: slog.New(slog.DiscardHandler)}
+	opts := ingest.Options{IngestDSN: pg.IngestDSN, StorageDir: t.TempDir(), Logger: slog.New(slog.DiscardHandler)}
 
 	start := time.Now()
 	res, err := ingest.Run(context.Background(), src, items, opts)
@@ -84,7 +82,7 @@ func TestStalledFetchFailsItem(t *testing.T) {
 		t.Errorf("the run took %v; the stall should fail in about %v", d, idle)
 	}
 
-	recs := records(t, pg)
+	recs := records(t, opts.StorageDir)
 	fedora, ok := recs["oval/fedora/45"]
 	if !ok {
 		t.Fatalf("no record for fedora/45: %v", slices.Sorted(maps.Keys(recs)))
@@ -111,15 +109,11 @@ func TestStalledFetchFailsItem(t *testing.T) {
 	}
 }
 
-// records returns every status record by source/family/release.
-func records(t *testing.T, pg *dbtest.Postgres) map[string]status.Record {
+// records returns every status record ingest wrote under storageDir, by
+// source/family/release.
+func records(t *testing.T, storageDir string) map[string]status.Record {
 	t.Helper()
-	conn, err := pgx.Connect(context.Background(), pg.IngestDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(context.Background()) }()
-	recs, err := status.List(context.Background(), conn)
+	recs, err := status.Files{Dir: filepath.Join(storageDir, "status")}.List()
 	if err != nil {
 		t.Fatal(err)
 	}

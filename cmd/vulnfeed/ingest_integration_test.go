@@ -6,15 +6,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 
@@ -24,14 +24,26 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 	"github.com/d-bryan/vulnfeed/internal/source/oval"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// ingestDB starts PostgreSQL and points ingest at it.
+// ingestDB starts PostgreSQL and points ingest at it, with a storage.dir of
+// its own.
 func ingestDB(t *testing.T) *dbtest.Postgres {
 	t.Helper()
 	pg := dbtest.Start(t)
 	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", pg.IngestDSN)
+	useStorageDir(t)
 	return pg
+}
+
+// useStorageDir points storage.dir at a new empty directory for the rest of
+// the test, so no test sees another's locks or status files, and returns it.
+func useStorageDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("VULNFEED_STORAGE_DIR", dir)
+	return dir
 }
 
 // Spec service-cli, "Exit codes": scenario "Partial success".
@@ -61,6 +73,7 @@ func TestIngestAllFailExit1(t *testing.T) {
 // scenario "Second run of the same source" (TEST-016).
 func TestIngestBusyExit1(t *testing.T) {
 	pg := ingestDB(t)
+	dir := useStorageDir(t)
 	holder := ingesttest.New("fake", ingesttest.Feeds("a"))
 	started, release := holder.Hold("a")
 	done := make(chan struct{})
@@ -68,7 +81,7 @@ func TestIngestBusyExit1(t *testing.T) {
 		defer close(done)
 		items, _ := ingest.Select(holder, ingest.Selection{})
 		_, _ = ingest.Run(context.Background(), holder, items,
-			ingest.Options{IngestDSN: pg.IngestDSN, Logger: slog.New(slog.DiscardHandler)})
+			ingest.Options{IngestDSN: pg.IngestDSN, StorageDir: dir, Logger: slog.New(slog.DiscardHandler)})
 	}()
 	defer func() { release(); <-done }()
 	select {
@@ -88,7 +101,9 @@ func TestIngestBusyExit1(t *testing.T) {
 	}
 }
 
-// Spec ingest-runs, "Ingest all": scenario "No sources known".
+// Spec ingest-runs, "Ingest all": scenario "No sources known". With no
+// database source planned, the database is not prepared
+// (owned-sqlite-storage).
 func TestIngestAllNoSources(t *testing.T) {
 	ingestDB(t)
 	withSources(t) // a binary that knows no source
@@ -96,8 +111,8 @@ func TestIngestAllNoSources(t *testing.T) {
 	if code != 0 || !strings.Contains(stderr, "nothing to ingest") {
 		t.Fatalf("exit code = %d, want 0 with \"nothing to ingest\"; stderr:\n%s", code, stderr)
 	}
-	if !strings.Contains(stderr, "preparing database") {
-		t.Errorf("ingest all did not prepare the database:\n%s", stderr)
+	if strings.Contains(stderr, "preparing database") {
+		t.Errorf("ingest all prepared the database with no database source planned:\n%s", stderr)
 	}
 }
 
@@ -119,21 +134,16 @@ func TestIngestAllRunsEverySource(t *testing.T) {
 }
 
 // Spec ingest-runs, "Ingest all": scenario "A busy source does not stop the
-// others" (CR-020; strengthen-test-suite design D2). Another session holds
-// s's advisory lock, as a concurrent run would: ingest all skips s, still
-// loads r before it and t after it, and exits 3 (Q-002).
+// others" (CR-020; strengthen-test-suite design D2). Another holder has s's
+// file lock, as a concurrent run would: ingest all skips s, still loads r
+// before it and t after it, and exits 3 (Q-002).
 func TestIngestAllBusySourceExit3(t *testing.T) {
-	pg := ingestDB(t)
-	ctx := context.Background()
-	holder, err := pgx.Connect(ctx, pg.IngestDSN)
-	if err != nil {
-		t.Fatal(err)
+	ingestDB(t)
+	holder, ok, err := store.TryLock(useStorageDir(t), "s")
+	if err != nil || !ok {
+		t.Fatalf("TryLock = %v, %v", ok, err)
 	}
-	t.Cleanup(func() { _ = holder.Close(context.Background()) })
-	k1, k2 := ingest.LockKeys("s")
-	if _, err := holder.Exec(ctx, `SELECT pg_advisory_lock($1, $2)`, k1, k2); err != nil {
-		t.Fatal(err)
-	}
+	t.Cleanup(func() { _ = holder.Unlock() })
 
 	first := ingesttest.New("r", ingesttest.Feeds("a"))
 	busy := ingesttest.New("s", ingesttest.Feeds("a"))
@@ -353,24 +363,13 @@ func TestIngestPanicExit3(t *testing.T) {
 	}
 }
 
-// terminateLockHolder ends the session that holds source's ingest lock,
-// as an admin's pg_terminate_backend or a dropped connection would. The
-// ingest role may end its own role's sessions.
-func terminateLockHolder(ctx context.Context, dsn, source string) error {
-	k1, k2 := ingest.LockKeys(source)
-	conn, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		return err
+// blockSource makes storage.dir unusable for source alone: the path of its
+// lock directory is a regular file, so its run stops before any item loads.
+func blockSource(t *testing.T, dir, source string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, source), nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close(ctx) }()
-	var n int
-	err = conn.QueryRow(ctx, `SELECT count(pg_terminate_backend(pid)) FROM pg_locks
-		WHERE locktype = 'advisory' AND objsubid = 2 AND classid::bigint = $1 AND objid::bigint = $2 AND granted`,
-		int64(uint32(k1)), int64(uint32(k2))).Scan(&n) //nolint:gosec // int4 keys shown as oid, reinterpreted on purpose
-	if err == nil && n != 1 {
-		err = fmt.Errorf("terminated %d lock holders, want 1", n)
-	}
-	return err
 }
 
 // stoppedLine reports whether stderr has the ERROR line that names source
@@ -387,37 +386,33 @@ func stoppedLine(stderr, source string) bool {
 }
 
 // Spec ingest-runs, "Ingest all": scenario "A source whose run stops does
-// not stop the others" (CR-005). s loads a, then loses its session while b
-// loads; t still runs, and the run exits 3.
+// not stop the others" (CR-005). s cannot take its lock in storage.dir, so
+// its run stops; u still runs, and the run exits 3.
 func TestIngestAllSourceStopsOthersRun(t *testing.T) {
 	ingestDB(t)
+	blockSource(t, useStorageDir(t), "s")
 	s := ingesttest.New("s", ingesttest.Feeds("a", "b"))
-	s.AfterLoad("b", func(ctx context.Context, sourceDSN string) error {
-		return terminateLockHolder(ctx, sourceDSN, "s")
-	})
 	u := ingesttest.New("u", ingesttest.Feeds("a"))
 	withSources(t, s, u)
 	code, _, stderr := runCLI(t, "ingest", "all")
 	if code != 3 {
-		t.Fatalf("exit code = %d, want 3 (s stopped after a loaded, u loaded); stderr:\n%s", code, stderr)
+		t.Fatalf("exit code = %d, want 3 (s stopped, u loaded); stderr:\n%s", code, stderr)
 	}
 	if !stoppedLine(stderr, "s") {
 		t.Errorf("no ERROR line naming s as stopped:\n%s", stderr)
 	}
-	if !slices.Equal(u.Loaded(), []string{"a"}) {
-		t.Errorf("u loaded %v after s stopped, want [a]", u.Loaded())
+	if len(s.Loaded()) != 0 || !slices.Equal(u.Loaded(), []string{"a"}) {
+		t.Errorf("loaded: s %v, u %v; want s nothing and u [a]", s.Loaded(), u.Loaded())
 	}
 }
 
 // Spec ingest-runs, "A stopped source counts against the exit code":
-// scenario "Only a stopped source". s loses its session before any item is
-// recorded, so nothing loaded and the run exits 1.
+// scenario "Only a stopped source". s's run stops before any item loads, so
+// the run exits 1.
 func TestIngestStoppedSourceExit1(t *testing.T) {
 	ingestDB(t)
+	blockSource(t, useStorageDir(t), "s")
 	s := ingesttest.New("s", ingesttest.Feeds("a", "b"))
-	s.AfterLoad("a", func(ctx context.Context, sourceDSN string) error {
-		return terminateLockHolder(ctx, sourceDSN, "s")
-	})
 	withSources(t, s)
 	code, _, stderr := runCLI(t, "ingest", "s")
 	if code != 1 {
@@ -426,7 +421,7 @@ func TestIngestStoppedSourceExit1(t *testing.T) {
 	if !stoppedLine(stderr, "s") {
 		t.Errorf("no ERROR line naming s as stopped:\n%s", stderr)
 	}
-	if !slices.Equal(s.Loaded(), []string{"a"}) {
-		t.Errorf("s loaded %v, want only a", s.Loaded())
+	if len(s.Loaded()) != 0 {
+		t.Errorf("s loaded %v, want nothing", s.Loaded())
 	}
 }

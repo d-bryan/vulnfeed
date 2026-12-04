@@ -1,4 +1,4 @@
-// Package ingesttest provides a fake ingest.Source for tests of the ingest
+// Package ingesttest provides fake ingest sources for tests of the ingest
 // framework, before any real source module exists (add-ingest-framework
 // design D1). Only tests import it.
 package ingesttest
@@ -72,7 +72,7 @@ func New(name string, items []ingest.Item) *Fake {
 // Name implements ingest.Source.
 func (f *Fake) Name() string { return f.name }
 
-// Schema implements ingest.Source.
+// Schema implements ingest.DBSource.
 func (f *Fake) Schema() string { return Schema }
 
 // Items implements ingest.Source.
@@ -177,7 +177,7 @@ func (f *Fake) Loaded() []string {
 	return slices.Clone(f.loaded)
 }
 
-// Load implements ingest.Source.
+// Load implements ingest.DBSource.
 func (f *Fake) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
 	label := it.String()
 	f.mu.Lock()

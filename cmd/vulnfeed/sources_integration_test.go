@@ -23,9 +23,11 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
-// preparedDB starts PostgreSQL, prepares it and returns it with an ingest pool.
+// preparedDB starts PostgreSQL, prepares it and returns it with an ingest
+// pool. It also gives the test a storage.dir of its own.
 func preparedDB(t *testing.T) (*dbtest.Postgres, *pgxpool.Pool) {
 	t.Helper()
+	useStorageDir(t)
 	pg := dbtest.Start(t)
 	ctx := context.Background()
 	if err := db.Prepare(ctx, pg.IngestDSN, dbtest.ServeRole); err != nil {

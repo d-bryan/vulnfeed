@@ -1,10 +1,21 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
@@ -153,5 +164,77 @@ func TestSourcesStaleAfterPerSource(t *testing.T) {
 		if seen[s] == 0 {
 			t.Errorf("no %s item", s)
 		}
+	}
+}
+
+// /v1/sources reads the status files that ingest writes and the status table
+// that earlier runs left: a record in either is reported, and where both
+// hold a key, the file record wins.
+func TestStatusEndpointMergesFiles(t *testing.T) {
+	dir := t.TempDir()
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	files := status.Files{Dir: filepath.Join(dir, "status")}
+	if err := files.RecordSuccess(status.Key{Source: "cve", Feed: "nvd"}, at, "from-file"); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.RecordSuccess(status.Key{Source: "msrc"}, at, "file-only"); err != nil {
+		t.Fatal(err)
+	}
+	fromDB := []status.Record{
+		{Source: "cve", Feed: "nvd", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "from-db"},
+		{Source: "cpe", Feed: "vuls", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "db-only"},
+	}
+	list := mergedStatus(dir, func(context.Context) ([]status.Record, error) { return fromDB, nil })
+	recs, err := list(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range recs {
+		got[r.Source+"/"+r.Feed] = r.UpstreamVersion
+	}
+	want := map[string]string{"cve/nvd": "from-file", "msrc/": "file-only", "cpe/vuls": "db-only"}
+	if !maps.Equal(got, want) {
+		t.Errorf("merged versions = %v, want %v", got, want)
+	}
+
+	dbErr := errors.New("db down")
+	if _, err := mergedStatus(dir, func(context.Context) ([]status.Record, error) { return nil, dbErr })(t.Context()); !errors.Is(err, dbErr) {
+		t.Errorf("list with the database failing = %v, want its error", err)
+	}
+}
+
+// Review focus 5, serve half: a corrupt status file makes /v1/sources answer
+// 503, and the log names the file.
+func TestStatusEndpointCorruptFile(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Storage.Dir = t.TempDir()
+	statusDir := filepath.Join(cfg.Storage.Dir, "status")
+	if err := os.Mkdir(statusDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(statusDir, "msrc.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	// No pool: the files are read first, and their failure ends the list.
+	e := statusEndpoint(cfg, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
+	a, err := api.New(status.Register(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("GET /v1/sources = %d %s, want 503", rec.Code, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), cfg.Storage.Dir) {
+		t.Errorf("the 503 body names storage.dir: %s", rec.Body)
+	}
+	if !strings.Contains(logs.String(), "msrc.json") || !strings.Contains(logs.String(), `"level":"ERROR"`) {
+		t.Errorf("no ERROR log line naming msrc.json: %s", logs.String())
 	}
 }

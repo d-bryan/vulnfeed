@@ -10,6 +10,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // withSources makes the binary know srcs for the duration of a test.
@@ -359,5 +360,26 @@ func TestIngestOvalFlagWithoutReleases(t *testing.T) {
 	code, _, stderr := runCLI(t, "--config", noOvalReleases(t), "ingest", "oval", "--family", "debian")
 	if code != 2 || !strings.Contains(stderr, "source oval has no configured item") {
 		t.Fatalf("exit code = %d, want 2 saying source oval has no configured item; stderr:\n%s", code, stderr)
+	}
+}
+
+// A run of file sources alone does not touch PostgreSQL (unreachable here):
+// it publishes under storage.dir, and the generation records the version
+// `vulnfeed version` reports.
+func TestIngestFileSourceSkipsDatabase(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("VULNFEED_STORAGE_DIR", dir)
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+	withSources(t, ingesttest.NewFileFake(ingesttest.Feeds("a")))
+	code, _, stderr := runCLI(t, "ingest", ingesttest.FileName)
+	if code != 0 || strings.Contains(stderr, "preparing database") {
+		t.Fatalf("exit code = %d, want 0 without preparing the database; stderr:\n%s", code, stderr)
+	}
+	m, err := store.Current(t.Context(), dir, ingesttest.FileName, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := codeVersion(); m.CodeVersion != want {
+		t.Errorf("published CodeVersion = %q, want %q", m.CodeVersion, want)
 	}
 }

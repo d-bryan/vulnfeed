@@ -1,7 +1,8 @@
 // Package ingest runs `vulnfeed ingest`: it loads each source item by item,
 // skips and flags a failed item, keeps two runs of a source apart, and sets
 // the upstream libraries' global settings (spec ingest-runs;
-// add-ingest-framework design).
+// add-ingest-framework design). The lock and the recorded outcomes live in
+// storage.dir for every source (owned-sqlite-storage).
 //
 // It imports no source module. cmd/vulnfeed builds each module's Source and
 // hands it in (design D12).
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/db"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // All is the reserved argument that runs every known source (design D8).
@@ -38,13 +40,12 @@ func (it Item) String() string {
 	return strings.Join(parts, "/")
 }
 
-// Source is what a source module provides to ingest (design D12).
+// Source is what a source module provides to ingest (design D12). Every
+// source also implements exactly one of DBSource and FileSource, which says
+// where its data goes.
 type Source interface {
 	// Name is the source argument, such as "cve". Never "all".
 	Name() string
-	// Schema is the PostgreSQL schema the source loads into, one of
-	// db.SourceSchemas.
-	Schema() string
 	// Items lists every configured item, in a fixed order.
 	Items() []Item
 	// StaleAfter is the source's own stale threshold; zero means the global
@@ -61,6 +62,14 @@ type Source interface {
 	// settings are set by ingest only"; add-cve-module design D2). A source
 	// with no such settings does nothing.
 	ApplyUpstreamSettings()
+}
+
+// DBSource is a Source whose upstream library loads into PostgreSQL.
+type DBSource interface {
+	Source
+	// Schema is the PostgreSQL schema the source loads into, one of
+	// db.SourceSchemas.
+	Schema() string
 	// Load fetches and loads one item through sourceDSN, whose search_path
 	// is the source's schema. A returned error is the item's failure, and
 	// so is a panic on the calling goroutine, which Run recovers. A panic
@@ -68,6 +77,30 @@ type Source interface {
 	// process (harden-ingest-runs design D3).
 	Load(ctx context.Context, sourceDSN string, it Item) error
 }
+
+// FileSource is a Source whose data lives in storage.dir. Each load fills a
+// new SQLite generation of one item, and Run publishes it only when the load
+// succeeds, so a failed load leaves the published generation in place.
+type FileSource interface {
+	Source
+	// StoreItem names the item's directory under <storage.dir>/<source>.
+	StoreItem(it Item) string
+	// SchemaVersion is the version of the tables LoadFile writes. It is
+	// recorded in each generation, so a reader can refuse a layout it does
+	// not know.
+	SchemaVersion() int
+	// LoadFile fetches one item and writes it through b.DB. It returns the
+	// meta fields only the source knows, such as the upstream version and
+	// the record count; Run sets the rest before it publishes. Errors and
+	// panics are the item's failure, as for DBSource.Load.
+	LoadFile(ctx context.Context, b *store.Build, it Item) (store.Meta, error)
+}
+
+// ErrUnchanged is what FileSource.LoadFile returns when the published
+// generation already holds what the load would write. Run discards the
+// build and records a success: the data served is current, so the item
+// must not turn stale while its upstream is quiet.
+var ErrUnchanged = errors.New("unchanged")
 
 // LoadedVersioner is implemented by a Source whose loads report the
 // upstream version they loaded, such as a data commit (spec source-status,
@@ -82,14 +115,14 @@ type LoadedVersioner interface {
 }
 
 // CheckSources rejects a source list that ingest cannot run: an empty,
-// reserved or duplicate name, a schema that is not a source schema, or a
-// name whose lock keys are the ones db.Prepare reserves.
+// reserved or duplicate name, a source that is not exactly one of DBSource
+// and FileSource, or a DBSource schema that is not a source schema.
 func CheckSources(srcs []Source) error {
 	seen := map[string]bool{}
-	r1, r2 := reservedLockKeys()
 	for _, s := range srcs {
 		name := s.Name()
-		k1, k2 := LockKeys(name)
+		ds, isDB := s.(DBSource)
+		_, isFile := s.(FileSource)
 		switch {
 		case name == "":
 			return errors.New("a source has no name")
@@ -97,10 +130,10 @@ func CheckSources(srcs []Source) error {
 			return fmt.Errorf("source name %q is reserved", All)
 		case seen[name]:
 			return fmt.Errorf("source %q is registered twice", name)
-		case !slices.Contains(db.SourceSchemas, s.Schema()):
-			return fmt.Errorf("source %q uses schema %q, want one of %s", name, s.Schema(), strings.Join(db.SourceSchemas, ", "))
-		case k1 == r1 && k2 == r2:
-			return fmt.Errorf("source %q has the lock key that database preparation reserves; rename it", name)
+		case isDB == isFile:
+			return fmt.Errorf("source %q must be exactly one of a database source and a file source", name)
+		case isDB && !slices.Contains(db.SourceSchemas, ds.Schema()):
+			return fmt.Errorf("source %q uses schema %q, want one of %s", name, ds.Schema(), strings.Join(db.SourceSchemas, ", "))
 		}
 		seen[name] = true
 	}

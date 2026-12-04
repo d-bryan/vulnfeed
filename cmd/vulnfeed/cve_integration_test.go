@@ -257,7 +257,7 @@ func TestIngestCveBusyExit1(t *testing.T) {
 		items, _ := ingest.Select(holder, ingest.Selection{})
 		_ = ingest.SetUpstreamSettings("")
 		_, _ = ingest.Run(context.Background(), holder, items,
-			ingest.Options{IngestDSN: cfg.Database.IngestDSN, Logger: slog.New(slog.DiscardHandler)})
+			ingest.Options{IngestDSN: cfg.Database.IngestDSN, StorageDir: cfg.Storage.Dir, Logger: slog.New(slog.DiscardHandler)})
 	}()
 	defer func() { close(release); <-done }()
 	select {
