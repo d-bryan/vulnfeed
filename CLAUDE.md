@@ -12,9 +12,10 @@ The old repo is a source of lessons and reusable code (golden tests, Podman setu
 | --- | --- |
 | `docs/architecture/` | The design (canonical; see below) |
 | `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the same design |
-| `openspec/` | OpenSpec root: `config.yaml`, `specs/`, `changes/` |
+| `docs/superpowers/` | Each change's design spec (`specs/YYYY-MM-DD-<topic>-design.md`, `superpowers:brainstorming`) and implementation plan (`plans/YYYY-MM-DD-<topic>.md`, `superpowers:writing-plans`), committed |
+| `docs/archive/openspec/` | Read-only record of the OpenSpec process, retired 2026-12-04: `config.yaml`, the capability specs as they stood then (`specs/`, 14) and every change made under it (`changes/archive/<date>-<name>/`, 59). A citation such as (`add-cve-module` D2) or (`harden-serve-http` O1 c) names an archived change and a decision (D) or owner decision (O) in its `design.md`. Never add to it |
 | `.claude/skills/spike/` | `/spike <id>`; user-invoked only (`disable-model-invocation`) |
-| `.claude/settings.json` | `permissions.deny` for `git push`, `git tag`, `gh pr create`, `gh release`. Hooks, all scripts in `.claude/hooks/` (shared helpers in `lib.sh`, bash 3.2): **SessionStart** `session-start.sh` (exports the testcontainers variables, prints branch, changes in flight, locked worktrees); **PreToolUse** `protected-paths.sh` (Write/Edit: generated `api/` spec, frozen snapshot, `machine-readable/`, `docs/architecture/` off a `sync-docs-*` branch), `bash-guard.sh` (the earlier project's compose project and volumes, pruning and `system reset`, other projects' containers, pods and networks, checked per simple command and per full resource name, with a flag allowlist, `remove` as well as `rm`, stop, kill and remove behind `xargs`, `parallel` or `find -exec` refused, and a compose `down`, `stop`, `kill` or `rm` held to this repository's `-p` names or exactly `-f deploy/compose.yaml` (limits: "Local environment"), removing `hardening-proposals`, shell writes to protected paths), `port-check.sh` (publish port before `compose up`; 18080 for `vulnfeed-test`); **PostToolUse** `go-fmt.sh` (pinned `golangci-lint fmt`, this project only), `pin-check.sh` (digests, action SHAs, no `latest`; compose files under `deploy/` and its subdirectories), `openspec-validate.sh` (strict validation once a change's planning is complete), `docs-sync-after-archive.sh` (after an archive commit). Tests: `make hooks-test` (`.claude/hooks/test/run.sh`, one section per hook; the `docs-sync-after-archive.sh` cases run in scratch repositories) |
+| `.claude/settings.json` | `permissions.deny` for `git push`, `git tag`, `gh pr create`, `gh release`. Hooks, all scripts in `.claude/hooks/` (shared helpers in `lib.sh`, bash 3.2): **SessionStart** `session-start.sh` (exports the testcontainers variables, prints branch and locked worktrees); **PreToolUse** `protected-paths.sh` (Write/Edit: generated `api/` spec, frozen snapshot, `machine-readable/`), `bash-guard.sh` (the earlier project's compose project and volumes, pruning and `system reset`, other projects' containers, pods and networks, checked per simple command and per full resource name, with a flag allowlist, `remove` as well as `rm`, stop, kill and remove behind `xargs`, `parallel` or `find -exec` refused, and a compose `down`, `stop`, `kill` or `rm` held to this repository's `-p` names or exactly `-f deploy/compose.yaml` (limits: "Local environment"), removing `hardening-proposals`, shell writes to protected paths), `port-check.sh` (publish port before `compose up`; 18080 for `vulnfeed-test`); **PostToolUse** `go-fmt.sh` (pinned `golangci-lint fmt`, this project only), `pin-check.sh` (digests, action SHAs, no `latest`; compose files under `deploy/` and its subdirectories). Tests: `make hooks-test` (`.claude/hooks/test/run.sh`, one section per hook) |
 | `.golangci.yml` | Linters and formatters, including the depguard module boundaries (per-module `source-*` rules; `shared` for non-test files under `internal/` outside `internal/source`; `cmd`) and the forbidigo ban on every package-level `viper.*` except `viper.New` |
 | `.claude/lsp-marketplace/` | Directory marketplace `vulnfeed-dev` with one plugin, `vulnfeed-gopls`, whose `.lsp.json` runs the pinned gopls (`go tool -modfile=${CLAUDE_PROJECT_DIR}/tools/gopls/go.mod gopls`) with `buildFlags: ["-tags=integration"]`, so the integration tests are indexed. Enabled per machine: `claude plugin marketplace add <absolute path to it>`, `claude plugin install vulnfeed-gopls@vulnfeed-dev`, then in `.claude/settings.local.json` `enabledPlugins` set it `true` and `gopls-lsp@claude-plugins-official` `false` (two servers claiming `.go` leaves only the first registered in use) |
 | `go.mod`, `tools/<name>/go.mod` | Module `github.com/d-bryan/vulnfeed`; every tool in its own module file, run as `go tool -modfile=tools/<name>/go.mod <name>` (`tools/README.md`; `uniform-tool-modules`): golangci-lint v2.15.0 (`tools/golangci-lint/`), gopls v0.24.0 (`tools/gopls/`), gitleaks v8.30.1 (`tools/gitleaks/`), oasdiff v1.41.0 (`tools/oasdiff/`, TEST-006), go-licenses v2.0.1 (`tools/go-licenses/`, `make licences`), goreleaser v2.20.3 (`tools/goreleaser/`, `make release-*`; `.goreleaser.yml`). Never in the main `go.mod`: the tools do not build in one graph (gopls breaks on golangci-lint's `golang.org/x/tools`, gitleaks on its `charmbracelet` libraries), and a tool there changes modules compiled into the binary |
@@ -49,34 +50,34 @@ Planned code layout (`cmd/vulnfeed`, `internal/{api,config,status,ingest,source/
    - `08-IMPLEMENTATION-ROADMAP.md`: phases and gates; `09-VALIDATION-PLAN.md`: TEST-001 to TEST-019 (S1 to S4 are TEST-001 to TEST-004)
    - `10-OPEN-QUESTIONS.md`: Q-001 to Q-007
 2. The package snapshot. Where it disagrees with `docs/architecture/`, the split wins. It is the only place the S2 and S4 fallbacks are written down.
-3. `openspec/`: changes derived from `docs/architecture/`.
+3. `docs/superpowers/specs/`: the design specs of changes planned since 2026-12-04, then `docs/archive/openspec/specs/`, the requirements as they stood when OpenSpec was retired. A later spec wins over the archive.
 
 `docs/architecture/machine-readable/*.json` is a dated snapshot of the 2026-11-24 package, kept but not updated (`sync-docs-catch-up` D7); it lags the markdown (no Q-005 to Q-008; ADR-008 flattened to accepted). Never cite it over the markdown.
 
 ## Workflow
 
-Specs come first: new behaviour starts as a requirement, then a test, then code. The OpenSpec skills drive it: `/openspec-explore`, `/openspec-propose` (or `/openspec-new-change` then `/openspec-continue-change`), `/openspec-apply-change`, `/openspec-verify-change`, `/openspec-archive-change`.
+Specs come first: new behaviour starts as a requirement, then a test, then code. The Superpowers skills drive it:
 
-Review on decisions only. Planning runs straight through proposal, specs, design and tasks; `/openspec-continue-change` keeps creating the next artifact until planning is complete or a decision comes up. Stop for the owner only after the artifact that raises a decision. A decision is any of:
+1. `superpowers:brainstorming` writes the design spec to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and commits it.
+2. `superpowers:writing-plans` writes the implementation plan to `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`.
+3. `superpowers:subagent-driven-development` or `superpowers:executing-plans` carries the plan out, test first (`superpowers:test-driven-development`), and `superpowers:verification-before-completion` comes before any claim that it is done.
+
+Review on decisions only. This overrides the skills' own review stops: brainstorming asks the owner a question only when it meets a decision, and planning runs straight from the spec to the plan without a spec-review stop. Stop for the owner only after the step that raises a decision. A decision is any of:
 
 - a tradeoff between viable options that `docs/architecture/`, an accepted ADR or a project convention does not settle;
 - an open question (Q-) or TBD the change touches;
 - a new, proposed or superseding ADR;
-- scope that differs from the proposal (behaviour added, dropped or deferred);
+- scope that differs from the spec (behaviour added, dropped or deferred);
 - a breaking OpenAPI change (an `info.version` major bump).
 
-When you stop, give the options, the evidence and a recommended default (AskUserQuestion), then continue once the owner answers. Choices that the design or a convention already settles are recorded in `design.md`, but they are not stops. `design.md` lists the owner decisions taken, or says there were none. When planning is complete, stop before apply with a short summary; the owner starts apply. Apply still pauses on blockers and on a design that proves wrong.
+When you stop, give the options, the evidence and a recommended default (AskUserQuestion), then continue once the owner answers. Choices that the design or a convention already settles are recorded in the spec, but they are not stops. The spec lists the owner decisions taken, or says there were none. When the plan is written, stop before implementation with a short summary; the owner starts implementation. Implementation still pauses on blockers and on a design that proves wrong.
 
-Every archived change gets a documentation follow-up. When a commit archives a change (adds `openspec/changes/archive/<date>-<name>/proposal.md`), the hook `.claude/hooks/docs-sync-after-archive.sh` creates branch and worktree `sync-docs-<name>` from that commit, scaffolds the change `sync-docs-<name>` (`skip_specs: true`), and asks Claude to plan it: the `docs/architecture/` updates the change implies, checked against what was actually built. Proposal, design and tasks are written in one pass, pausing only on decisions. The `docs/` edits wait for the owner's review of that planning. It skips archives of `sync-docs-*` changes, and a follow-up that already exists. To undo one: `git worktree remove .claude/worktrees/sync-docs-<name>` and `git branch -D sync-docs-<name>`.
+How `docs/architecture/` follows what was built is to be redesigned (owner, 2026-12-04). Until then each spec lists the `docs/architecture/` updates its change implies; an edit to the canonical design is a decision, so it waits for the owner.
 
 Phase 0 (the skeleton plus spikes S1, S2, S4) comes before any module work. S3 belongs to phase 2: it needs the ported goval glue.
 
 ```sh
-openspec list --json                    # changes in flight
-openspec list --specs                   # durable capabilities
-openspec status --change <name> --json  # artifact state of one change
-openspec validate --all --strict        # before any PR
-make check                              # lint, test, hooks-test, spec, api-breaking (TEST-006), go mod tidy -diff, OpenSpec validation of specs and planning-complete changes, secret-scan; CI runs only lint, test, spec, breaking-change and secret-scan, so run make test-integration and make e2e yourself
+make check                              # lint, test, hooks-test, spec, api-breaking (TEST-006), go mod tidy -diff, secret-scan; CI runs only lint, test, spec, breaking-change and secret-scan, so run make test-integration and make e2e yourself
 make git-hooks                          # once per clone: enable the pre-commit rules in .githooks
 make api-breaking BASE=<ref>            # TEST-006: oasdiff breaking --fail-on MISSING-VERSION-BUMP against <ref>'s api/openapi-3.0.yaml (default master)
 make release-check                      # goreleaser check of .goreleaser.yml (tools/goreleaser/go.mod)
@@ -103,7 +104,7 @@ golangci-lint keeps one issue per line, so a finding can hide behind another on 
 - **Never contradict an accepted ADR.** If work shows one is wrong, stop and propose a superseding ADR. Proposed ADRs (005 mechanism, 007) need the owner's sign-off.
 - **Pin everything.** Upstream modules at the versions in CON-003, tools each through its own `tools/<name>/go.mod` and `go tool -modfile=<that file>` (`tools/README.md`), GitHub Actions by SHA, images by digest. No `latest`.
 - **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything unverifiable `UNVERIFIED`.
-- **Only a `sync-docs-<name>` change edits `docs/`.** Every other change lists the doc updates it implies (its design, and the archive summary) and leaves `docs/` alone; that change's `sync-docs-<name>` follow-up applies them to `docs/architecture/` after the owner reviews its planning (`openspec/config.yaml`, apply guidance). The frozen package snapshot in `docs/` is never edited.
+- **The canonical design changes only with the owner.** A change lists the `docs/architecture/` updates it implies in its spec (Workflow). The frozen package snapshot in `docs/` and `docs/archive/` are never edited.
 - Branches: `master` is protected and receives only `staging`, by pull request with a merge commit; feature and change branches start from `staging` and merge into it by pull request, where every CI check runs (`add-staging-branch-flow`; CONTRIBUTING.md). Until `staging` exists on GitHub, branch from `master`, which `staging` starts equal to.
 
 ## Design invariants that are easy to break
