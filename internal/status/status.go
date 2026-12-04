@@ -30,6 +30,11 @@ type Item struct {
 	// StaleAfter is the source's own threshold; zero means the global
 	// stale_after (design D5).
 	StaleAfter time.Duration
+	// Published reports whether the item's data is published in storage.dir.
+	// It is nil for a source still on PostgreSQL. A source whose status moved
+	// to files before its data did must not look healthy, so a record
+	// without published data is unavailable.
+	Published func() (bool, error)
 }
 
 // Record is the stored outcome of an item's loads.
@@ -50,7 +55,10 @@ type Record struct {
 
 // Derive returns item's state from its stored record (nil when it has none),
 // the global stale threshold and the current time. The first match wins:
-// disabled, never-loaded, unavailable, stale, ok.
+// disabled, never-loaded, unavailable, stale, ok. A record whose item has a
+// Published check that fails or says false is unavailable. Derive calls
+// Published itself, so a caller that needs its result too passes a memoized
+// copy (see list).
 func Derive(item Item, rec *Record, global time.Duration, now time.Time) State {
 	switch {
 	case !item.Enabled:
@@ -59,6 +67,11 @@ func Derive(item Item, rec *Record, global time.Duration, now time.Time) State {
 		return NeverLoaded
 	case rec.LastError != "":
 		return Unavailable
+	}
+	if item.Published != nil {
+		if ok, err := item.Published(); err != nil || !ok {
+			return Unavailable
+		}
 	}
 	threshold := item.StaleAfter
 	if threshold <= 0 {

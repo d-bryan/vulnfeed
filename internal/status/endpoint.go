@@ -106,6 +106,19 @@ func list(items []Item, recs []Record, global time.Duration, now time.Time) []So
 	out := make([]SourceStatus, 0, len(items))
 	for _, it := range items {
 		rec := byKey[Key{it.Source, it.Feed, it.Release}]
+		// Published can touch the disk, so ask once and hand Derive the
+		// answer. Disabled and never-loaded items do not need it.
+		var movedErr string
+		if it.Published != nil && it.Enabled && rec != nil {
+			ok, err := it.Published()
+			switch {
+			case err != nil:
+				movedErr = err.Error()
+			case !ok:
+				movedErr = "the data now lives in storage.dir; run vulnfeed ingest " + it.Source
+			}
+			it.Published = func() (bool, error) { return ok, err }
+		}
 		s := SourceStatus{
 			Source: it.Source, Feed: it.Feed, Release: it.Release, Enabled: it.Enabled,
 			Status: Derive(it, rec, global, now),
@@ -118,6 +131,9 @@ func list(items []Item, recs []Record, global time.Duration, now time.Time) []So
 				s.LastSuccessAt = &success
 			}
 			s.LastError = rec.LastError
+			if movedErr != "" {
+				s.LastError = movedErr
+			}
 			s.UpstreamVersion = rec.UpstreamVersion
 		}
 		out = append(out, s)

@@ -293,3 +293,80 @@ func TestListSourcesFreshDeployment(t *testing.T) {
 		}
 	}
 }
+
+func publishedItem(source string, published func() (bool, error)) status.Item {
+	return status.Item{Source: source, Enabled: true, Published: published}
+}
+
+func listItem(t *testing.T, item status.Item, rec *status.Record) map[string]any {
+	t.Helper()
+	var recs []status.Record
+	if rec != nil {
+		recs = append(recs, *rec)
+	}
+	a := newAPI(t, endpoint([]status.Item{item}, func(context.Context) ([]status.Record, error) { return recs, nil }))
+	resp := get(t, a)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", resp.Code, resp.Body)
+	}
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil || len(body.Items) != 1 {
+		t.Fatalf("body = %s, %v", resp.Body, err)
+	}
+	return body.Items[0]
+}
+
+// A source whose status is on file but whose data is not published reports
+// unavailable, whatever the record says.
+func TestDeriveMovedSource(t *testing.T) {
+	rec := &status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now}
+	calls := 0
+	item := publishedItem("msrc", func() (bool, error) { calls++; return false, nil })
+	if got := status.Derive(item, rec, week, now); got != status.Unavailable {
+		t.Errorf("Derive = %q, want unavailable", got)
+	}
+	calls = 0
+	got := listItem(t, item, rec)
+	if got["status"] != "unavailable" {
+		t.Errorf("status = %v", got["status"])
+	}
+	if got["lastError"] != "the data now lives in storage.dir; run vulnfeed ingest msrc" {
+		t.Errorf("lastError = %v", got["lastError"])
+	}
+	if calls != 1 {
+		t.Errorf("Published called %d times for one item, want 1", calls)
+	}
+}
+
+func TestDeriveMovedSourcePublished(t *testing.T) {
+	rec := &status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now}
+	got := listItem(t, publishedItem("msrc", func() (bool, error) { return true, nil }), rec)
+	if got["status"] != "ok" || got["lastError"] != nil {
+		t.Errorf("item = %v, want ok without an error", got)
+	}
+}
+
+func TestDeriveMovedSourceNoRecord(t *testing.T) {
+	called := false
+	item := publishedItem("msrc", func() (bool, error) { called = true; return false, nil })
+	if got := status.Derive(item, nil, week, now); got != status.NeverLoaded {
+		t.Errorf("Derive = %q, want never-loaded", got)
+	}
+	got := listItem(t, item, nil)
+	if got["status"] != "never-loaded" || got["lastError"] != nil {
+		t.Errorf("item = %v, want never-loaded", got)
+	}
+	if called {
+		t.Error("Published was called for an item with no record")
+	}
+}
+
+func TestListPublishedError(t *testing.T) {
+	rec := &status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now}
+	got := listItem(t, publishedItem("msrc", func() (bool, error) { return true, errors.New("open store: denied") }), rec)
+	if got["status"] != "unavailable" || got["lastError"] != "open store: denied" {
+		t.Errorf("item = %v, want unavailable with the error's text", got)
+	}
+}
