@@ -1,7 +1,10 @@
-// Package oval is the OVAL source module: it loads OVAL definitions per
-// family and release through the embedded goval-dictionary into the oval
-// schema, and serves them through listOvalByPackage, listOvalByCve and
-// listOvalAdvisories (spec oval-source; add-oval-module design D1).
+// Package oval is the OVAL source module: it fetches and converts OVAL
+// definitions per family and release through the embedded goval-dictionary
+// and its ported glue, loads each configured release into one SQLite
+// generation under storage.dir (<storage.dir>/oval/<family>-<release>;
+// owned-sqlite-storage), and serves them through listOvalByPackage,
+// listOvalByCve and listOvalAdvisories (spec oval-source; add-oval-module
+// design D1).
 //
 // Upstream types never leave this package: the API sees only the DTOs in
 // dto.go (ADR-003).

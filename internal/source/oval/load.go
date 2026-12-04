@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	"github.com/vulsio/goval-dictionary/models"
 
 	"github.com/d-bryan/vulnfeed/internal/cveid"
@@ -212,7 +213,7 @@ type writeCounts struct {
 func (c *writeCounts) writeRoot(ctx context.Context, bt *store.Batcher[*sqlitedb.Queries], r *models.Root, sources map[string]sourceRecord) error {
 	for j := range r.Definitions {
 		d := &r.Definitions[j]
-		canonicalOrder(d)
+		canonicalOrder(r.Family, d)
 		raw, err := json.Marshal(d)
 		if err != nil {
 			return fmt.Errorf("definition %s: %w", d.DefinitionID, err)
@@ -291,23 +292,35 @@ func (c *writeCounts) writeRoot(ctx context.Context, bt *store.Batcher[*sqlitedb
 	return nil
 }
 
-// canonicalOrder sorts, in place, the lists of d that the build fills from
-// map iteration, so the stored model does not change from one load of the
-// same feed to the next. Which lists those are is found by
-// TestBuildDeterministic, over every parity release:
+// canonicalOrder sorts, in place, the lists of a definition of goval family
+// gfam that the build fills from map iteration, so the stored model does not
+// change from one load of the same feed to the next. A list whose order is
+// unspecified keeps the converter's order, and is sorted by its natural key
+// only where that order also varies (spec section 6). Which lists vary is
+// found by TestBuildDeterministic, over every parity release:
 //
-//   - AffectedPacks: goval's Red Hat converter collects them through a map
-//     (models/redhat collectRedHatPacks), and the Fedora port merges each
-//     update's packages across arches through one (uniqueFedoraPackages);
-//   - Advisory.Cves: the Fedora port deduplicates each update's CVE IDs with
-//     goval's fetchutil.UniqueStrings, a map.
+//   - Red Hat's AffectedPacks: goval's converter collects them through a map
+//     (models/redhat collectRedHatPacks);
+//   - Fedora's AffectedPacks: the port merges each update's packages across
+//     arches through a map (uniqueFedoraPackages);
+//   - Fedora's Advisory.Cves: the port deduplicates each update's CVE IDs
+//     with goval's fetchutil.UniqueStrings, a map.
 //
-// Both are sorted by every field, for every family: the order of these lists
-// was never part of an answer (PostgreSQL's preloads had no ORDER BY, and
-// the parity check compares them in canonical order). Every other list keeps
-// the build's order.
-func canonicalOrder(d *models.Definition) {
-	slices.SortStableFunc(d.AffectedPacks, func(a, b models.Package) int {
+// Each is sorted by every field. Every other list, and every other family's
+// lists, keep the converter's order.
+func canonicalOrder(gfam string, d *models.Definition) {
+	switch gfam {
+	case ovalconfig.RedHat:
+		sortPackages(d.AffectedPacks)
+	case ovalconfig.Fedora:
+		sortPackages(d.AffectedPacks)
+		sortCves(d.Advisory.Cves)
+	}
+}
+
+// sortPackages sorts packs by every field.
+func sortPackages(packs []models.Package) {
+	slices.SortStableFunc(packs, func(a, b models.Package) int {
 		return cmp.Or(
 			strings.Compare(a.Name, b.Name),
 			strings.Compare(a.ModularityLabel, b.ModularityLabel),
@@ -316,7 +329,11 @@ func canonicalOrder(d *models.Definition) {
 			compareBool(a.NotFixedYet, b.NotFixedYet),
 		)
 	})
-	slices.SortStableFunc(d.Advisory.Cves, func(a, b models.Cve) int {
+}
+
+// sortCves sorts cves by every field.
+func sortCves(cves []models.Cve) {
+	slices.SortStableFunc(cves, func(a, b models.Cve) int {
 		return cmp.Or(
 			strings.Compare(a.CveID, b.CveID),
 			strings.Compare(a.Href, b.Href),

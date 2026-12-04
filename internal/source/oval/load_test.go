@@ -506,7 +506,7 @@ func TestLoadFileStoresModels(t *testing.T) {
 			for _, r := range roots {
 				for i := range r.Definitions {
 					d := &r.Definitions[i]
-					canonicalOrder(d)
+					canonicalOrder(r.Family, d)
 					want, err := json.Marshal(d)
 					if err != nil {
 						t.Fatal(err)
@@ -1027,7 +1027,7 @@ func TestBuildDeterministic(t *testing.T) {
 				got := map[[2]string][]byte{}
 				for _, r := range roots {
 					for j := range r.Definitions {
-						canonicalOrder(&r.Definitions[j])
+						canonicalOrder(r.Family, &r.Definitions[j])
 						raw, err := json.Marshal(&r.Definitions[j])
 						if err != nil {
 							t.Fatal(err)
@@ -1052,9 +1052,12 @@ func TestBuildDeterministic(t *testing.T) {
 	}
 }
 
-// Red Hat's converter and the Fedora port fill AffectedPacks, and the Fedora
-// port Advisory.Cves, through maps, so they come out in any order;
-// canonicalOrder sorts both by every field and leaves other lists alone.
+// Spec section 6: a list whose order is unspecified keeps the converter's
+// order, and is sorted by its natural key only where that order also varies.
+// Red Hat's converter fills AffectedPacks through a map, and the Fedora port
+// fills AffectedPacks and Advisory.Cves through maps (TestBuildDeterministic);
+// canonicalOrder sorts exactly those, by every field, and leaves every other
+// family's lists, and every other list, in the order given.
 func TestCanonicalOrder(t *testing.T) {
 	packs := []models.Package{
 		{Name: "a", Version: "1"},
@@ -1071,22 +1074,65 @@ func TestCanonicalOrder(t *testing.T) {
 		{CveID: "CVE-2025-1"},
 	}
 	refs := []models.Reference{{RefID: "z"}, {RefID: "a"}}
-	for _, perm := range [][]int{{4, 3, 2, 1, 0}, {1, 0, 3, 2, 4}, {2, 4, 0, 3, 1}} {
-		d := models.Definition{References: slices.Clone(refs)}
-		for _, i := range perm {
-			d.AffectedPacks = append(d.AffectedPacks, packs[i])
-			d.Advisory.Cves = append(d.Advisory.Cves, cves[i])
+	for _, tc := range []struct {
+		gfam                string
+		sortPacks, sortCves bool
+	}{
+		{ovalconfig.RedHat, true, false},
+		{ovalconfig.Fedora, true, true},
+		{ovalconfig.Debian, false, false},
+		{ovalconfig.Ubuntu, false, false},
+		{ovalconfig.Alpine, false, false},
+		{ovalconfig.Oracle, false, false},
+		{ovalconfig.Amazon, false, false},
+		{ovalconfig.SUSEEnterpriseServer, false, false},
+		{ovalconfig.OpenSUSELeap, false, false},
+	} {
+		for _, perm := range [][]int{{4, 3, 2, 1, 0}, {1, 0, 3, 2, 4}, {2, 4, 0, 3, 1}} {
+			d := models.Definition{References: slices.Clone(refs)}
+			for _, i := range perm {
+				d.AffectedPacks = append(d.AffectedPacks, packs[i])
+				d.Advisory.Cves = append(d.Advisory.Cves, cves[i])
+			}
+			givenPacks, givenCves := slices.Clone(d.AffectedPacks), slices.Clone(d.Advisory.Cves)
+			canonicalOrder(tc.gfam, &d)
+			wantPacks, wantCves := givenPacks, givenCves
+			if tc.sortPacks {
+				wantPacks = packs
+			}
+			if tc.sortCves {
+				wantCves = cves
+			}
+			if !reflect.DeepEqual(d.AffectedPacks, wantPacks) {
+				t.Errorf("%s, permutation %v: packages = %+v, want %+v", tc.gfam, perm, d.AffectedPacks, wantPacks)
+			}
+			if !reflect.DeepEqual(d.Advisory.Cves, wantCves) {
+				t.Errorf("%s, permutation %v: CVEs = %+v, want %+v", tc.gfam, perm, d.Advisory.Cves, wantCves)
+			}
+			if !reflect.DeepEqual(d.References, refs) {
+				t.Errorf("%s: references = %+v, want the converter's order %+v", tc.gfam, d.References, refs)
+			}
 		}
-		canonicalOrder(&d)
-		if !reflect.DeepEqual(d.AffectedPacks, packs) {
-			t.Errorf("packages of permutation %v = %+v, want %+v", perm, d.AffectedPacks, packs)
-		}
-		if !reflect.DeepEqual(d.Advisory.Cves, cves) {
-			t.Errorf("CVEs of permutation %v = %+v, want %+v", perm, d.Advisory.Cves, cves)
-		}
-		if !reflect.DeepEqual(d.References, refs) {
-			t.Errorf("references = %+v, want the build's order %+v", d.References, refs)
-		}
+	}
+}
+
+// A Debian root's packages, deliberately out of order, are stored in the
+// converter's order: only the families whose order varies are sorted.
+func TestWriteRootsKeepsConverterOrder(t *testing.T) {
+	ctx, _, b := newSchemaDB(t)
+	unsorted := []models.Package{{Name: "zlib"}, {Name: "apache2"}, {Name: "m4"}}
+	roots := []models.Root{{Family: ovalconfig.Debian, OSVersion: "12", Definitions: []models.Definition{{
+		DefinitionID: "oval:test:def:1", AffectedPacks: slices.Clone(unsorted),
+	}}}}
+	if _, err := writeRoots(ctx, b.DB, roots, nil); err != nil {
+		t.Fatal(err)
+	}
+	var d models.Definition
+	if err := json.Unmarshal(storedModels(t, b.DB)[[2]string{"12", "oval:test:def:1"}], &d); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(d.AffectedPacks, unsorted) {
+		t.Errorf("stored packages = %+v, want the converter's order %+v", d.AffectedPacks, unsorted)
 	}
 }
 
@@ -1187,7 +1233,7 @@ func TestStalledFetchFailsItem(t *testing.T) {
 	if !ok {
 		t.Fatalf("no record for fedora/45: %v", slices.Sorted(maps.Keys(recs)))
 	}
-	item := status.Item{Source: Name, Release: "45", Enabled: true}
+	item := status.Item{Source: Name, Feed: "fedora", Release: "45", Enabled: true}
 	if st := status.Derive(t.Context(), item, &fedora, time.Hour, time.Now()); st != status.Unavailable {
 		t.Errorf("fedora/45 is %s, want %s", st, status.Unavailable)
 	}
