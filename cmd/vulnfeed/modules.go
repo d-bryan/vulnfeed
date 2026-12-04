@@ -13,6 +13,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/source/msrc"
 	"github.com/d-bryan/vulnfeed/internal/source/oval"
 	"github.com/d-bryan/vulnfeed/internal/status"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // newSources builds every source module's ingest.Source from the
@@ -115,10 +116,17 @@ func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.
 	for _, src := range newSources(cfg) {
 		for _, it := range src.Items() {
 			k := ingest.StatusKey(src.Name(), it)
-			items = append(items, status.Item{
+			item := status.Item{
 				Source: k.Source, Feed: k.Feed, Release: k.Release,
 				Enabled: it.Enabled, StaleAfter: src.StaleAfter(),
-			})
+			}
+			// A source whose data lives in storage.dir may have its status
+			// file before its data: Published lets /v1/sources tell.
+			if fs, ok := src.(ingest.FileSource); ok {
+				name, dir, storeItem := src.Name(), cfg.Storage.Dir, fs.StoreItem(it)
+				item.Published = func() (bool, error) { return store.Published(dir, name, storeItem) }
+			}
+			items = append(items, item)
 		}
 	}
 	return status.Endpoint{

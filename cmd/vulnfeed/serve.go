@@ -155,6 +155,7 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 		}
 	}
 	mounted := make([]api.Module, 0, len(sourceModules))
+	var mountReady []func(context.Context) error
 	for _, m := range sourceModules {
 		mt, err := m.mount(cfg, logger)
 		if err != nil {
@@ -165,13 +166,16 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 		}
 		closers = append(closers, mt.Close)
 		mounted = append(mounted, mt.Module)
+		if mt.Ready != nil {
+			mountReady = append(mountReady, mt.Ready)
+		}
 	}
 	closeAll := func() {
 		closeMounts()
 		pool.Close()
 	}
 	a, err := api.New(modules(moduleDeps{
-		Ready:   pool,
+		Ready:   newReadiness(pool, cfg.Storage.Dir, mountReady),
 		Sources: statusEndpoint(cfg, pool, logger),
 		Mounted: mounted,
 		Logger:  logger,
@@ -184,6 +188,40 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 	// listen address (harden-serve-http design D3). spec builds the API
 	// without it, so the contract never depends on the setting.
 	return api.CheckHost(a.Handler(), cfg.Server.AllowedHosts, logger), closeAll, nil
+}
+
+// readiness is what /readyz asks of serve: the database, then storage.dir,
+// then each mounted module's own check.
+type readiness struct {
+	db     api.Pinger
+	dir    string
+	mounts []func(context.Context) error
+}
+
+// newReadiness builds the /readyz check. A storage.dir that does not exist
+// is ready: a fresh deployment has not ingested yet, and its status and
+// lookups answer as empty rather than failing (review focus 1). Any other
+// error from the directory, such as a permission failure, means serve cannot
+// read what ingest published, so it is not ready.
+func newReadiness(db api.Pinger, dir string, mounts []func(context.Context) error) api.Pinger {
+	return readiness{db: db, dir: dir, mounts: mounts}
+}
+
+// Ping implements api.Pinger. The caller's error never reaches the response
+// body (api.Readiness answers a fixed message), so these may name paths.
+func (r readiness) Ping(ctx context.Context) error {
+	if err := r.db.Ping(ctx); err != nil {
+		return err
+	}
+	if _, err := os.Stat(r.dir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("storage.dir: %w", err)
+	}
+	for _, ready := range r.mounts {
+		if err := ready(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // configPath returns the global --config flag's value.

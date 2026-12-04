@@ -43,10 +43,12 @@ docdir=$(mktemp -d)
 # Inventories and a jq-less PATH for the examples checks (add-examples).
 exdir=$(mktemp -d)
 cleanup() {
-	compose --profile ingest down -v >/dev/null 2>&1 || true
+	# The created containers first: one that mounts vfdata keeps `down -v`
+	# from removing the volume.
 	if [ "${#created[@]}" -gt 0 ]; then
 		$ENGINE rm -f "${created[@]}" >/dev/null 2>&1 || true
 	fi
+	compose --profile ingest down -v >/dev/null 2>&1 || true
 	rm -f "$envfile" "$cfgfile"
 	rm -rf "$docdir" "$exdir"
 }
@@ -160,6 +162,11 @@ for _ in $(seq 1 60); do
 	sleep 1
 done
 
+# Review focus 1, serve half: a fresh deployment, with nothing ingested yet,
+# answers /v1/sources 200 (every item never-loaded) as well as /readyz 200.
+check "GET /v1/sources on a fresh deployment is 200 with no item loaded" \
+	bash -c "curl -sf '$base/v1/sources' | jq -e '(.items | length > 0) and all(.items[]; .status == \"never-loaded\" or .status == \"disabled\")' >/dev/null"
+
 # Spec local-deployment, "Compose reads settings from a mounted config
 # file": scenario "Environment still wins" (the file sets 127.0.0.1:9090).
 check "GET /healthz on 127.0.0.1 is 200 (the environment's listen address wins over the file)" \
@@ -206,6 +213,17 @@ if [ "$ingest_code" != 0 ]; then
 	echo "e2e: ingest output (last 20 lines):" >&2
 	printf '%s\n' "$ingest_out" | tail -20 >&2
 fi
+# storage.dir: ingest records every source's outcome in <storage.dir>/status.
+# The file is read out of a created container that mounts the volume, as the
+# licence check reads files out of an image.
+status_file_exists() { # status_file_exists <source>
+	local id
+	id=$($ENGINE create -v "${PROJECT}_vfdata:/var/lib/vulnfeed:ro" localhost/vulnfeed-ingest:local) || return 1
+	created+=("$id")
+	$ENGINE cp "$id:/var/lib/vulnfeed/status/$1.json" "$docdir/$1.status.json" &&
+		jq -e . "$docdir/$1.status.json" >/dev/null
+}
+check "ingest wrote /var/lib/vulnfeed/status/cve.json into the vfdata volume" status_file_exists cve
 cve_id=$(compose exec -T postgres psql -U postgres -d vulnfeed -tAc \
 	"SELECT cve_id FROM cve.paloaltos WHERE cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY cve_id LIMIT 1" \
 	2>/dev/null | tr -d '[:space:]' || true)
@@ -433,6 +451,11 @@ check "examples: kb-coverage.sh $kb_cve 99999999 is not covered and exits 1" \
 	ex 1 "^NOT COVERED .*KB${kb_fix:-x}" kb-coverage.sh "${kb_cve:-x}" 99999999 --product "$kb_product"
 check "examples: kb-coverage.sh CVE-2099-0000001 exits 3" ex 3 '' kb-coverage.sh CVE-2099-0000001 99999999
 # <<< examples (add-examples)
+
+# serve cannot write the volume. Its image has no shell to try it with, so
+# read the mount's mode from the running container.
+check "serve mounts /var/lib/vulnfeed read-only" \
+	bash -c "[ \"\$($ENGINE inspect --format '{{range .Mounts}}{{if eq .Destination \"/var/lib/vulnfeed\"}}{{.RW}}{{end}}{{end}}' $(compose ps -q vulnfeed))\" = false ]"
 
 # Serve holds no ingest credentials.
 serve_id=$(compose ps -q vulnfeed)

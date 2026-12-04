@@ -51,7 +51,7 @@ func NewSource(cfg config.CPESource, opts ...Option) *Source {
 // Name implements ingest.Source.
 func (s *Source) Name() string { return Name }
 
-// Schema implements ingest.Source.
+// Schema implements ingest.DBSource.
 func (s *Source) Schema() string { return schema }
 
 // Items implements ingest.Source: one item per feed, enabled by its
@@ -83,7 +83,7 @@ func (s *Source) UpstreamVersion() string { return upstreamVersion() }
 // config.Revision, which fetch_meta records (design D2).
 func (s *Source) ApplyUpstreamSettings() { setUpstreamRevision() }
 
-// Load implements ingest.Source: it loads one feed through sourceDSN, the
+// Load implements ingest.DBSource: it loads one feed through sourceDSN, the
 // ingest role's DSN with search_path set to the cpe schema.
 func (s *Source) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
 	if step, ok := s.steps[it.Feed]; ok {

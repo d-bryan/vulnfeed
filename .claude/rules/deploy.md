@@ -26,9 +26,10 @@ The image build stage runs `make licences`. Both images carry the result under `
   - Both vulnfeed services run with `no-new-privileges` and `cap_drop: [ALL]`.
   - `serve` also runs with `read_only: true` and `GOMEMLIMIT` from `VULNFEED_SERVE_GOMEMLIMIT` (default 1GiB).
   - `ingest` has no hard memory limit, but `GOMEMLIMIT` from `VULNFEED_INGEST_GOMEMLIMIT` (default 8GiB).
+- Both services mount the named volume `vfdata` at `/var/lib/vulnfeed` and set `VULNFEED_STORAGE_DIR` to it: `ingest` read-write, `serve` read-only (`:ro`). The `Dockerfile` creates that directory owned by `65532:65532` in both images, so a new volume takes the ownership. `make clean` (`down -v`) deletes `vfdata` with `pgdata`.
 - `config.yaml`: the settings file compose mounts read-only into `serve` and `ingest` with `--config`, all commented out. `VULNFEED_CONFIG_FILE` names another file (Q-009).
 - `sql/roles.sql` (passwords from the environment through `\getenv`, safe to run again) and `initdb/` (first-run roles).
-- `e2e.sh`: TEST-017 in part, TEST-018, the settings file, the Host refusal, and the licence files in both images, read from a created container. It compares the four upstreams with the module cache and requires a licence for every module in the image binary.
+- `e2e.sh`: TEST-017 in part, TEST-018, `/v1/sources` 200 on a fresh deployment, `status/cve.json` in the `vfdata` volume after the first ingest (read through a created container), `serve`'s `/var/lib/vulnfeed` mount reading `RW` false in `inspect`, the settings file, the Host refusal, and the licence files in both images, read from a created container. It compares the four upstreams with the module cache and requires a licence for every module in the image binary.
 - `tests/`: the `vulnfeed-test` project for full real ingests.
   - `compose.yaml` is an override of `deploy/compose.yaml`, with its own `:test` image tags and `127.0.0.1:18080`.
   - `full-ingest.sh` is also `make full-ingest`.

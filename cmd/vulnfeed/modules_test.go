@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"maps"
@@ -17,8 +18,74 @@ import (
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
+
+// A source whose data lives in storage.dir gets a Published check on every
+// item, so a status record without published data reads unavailable with the
+// moved-source message. A source on PostgreSQL gets none.
+func TestStatusEndpointPublishedWiring(t *testing.T) {
+	file := ingesttest.NewFileFake([]ingest.Item{{Feed: "main", Enabled: true}})
+	withSources(t, ingesttest.New("fakedb", []ingest.Item{{Feed: "a", Enabled: true}}), file)
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Storage.Dir = t.TempDir()
+	e := statusEndpoint(cfg, nil, nil)
+	if len(e.Items) != 2 {
+		t.Fatalf("items = %+v, want 2", e.Items)
+	}
+	if e.Items[0].Published != nil {
+		t.Error("a DBSource item has a Published check")
+	}
+	if e.Items[1].Published == nil {
+		t.Fatal("a FileSource item has no Published check")
+	}
+	if ok, err := e.Items[1].Published(); err != nil || ok {
+		t.Errorf("Published before any publish = %v, %v; want false, nil", ok, err)
+	}
+
+	// ingest recorded a success in status/, but nothing is published. The
+	// database half of the list is left empty: no pool is needed here.
+	files := status.Files{Dir: filepath.Join(cfg.Storage.Dir, "status")}
+	if err := files.RecordSuccess(status.Key{Source: ingesttest.FileName, Feed: "main"}, time.Now().UTC(), "v"); err != nil {
+		t.Fatal(err)
+	}
+	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return nil, nil })
+	a, err := api.New(status.Register(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/sources = %d %s, want 200", rec.Code, rec.Body)
+	}
+	var body struct {
+		Items []struct {
+			Source    string `json:"source"`
+			Status    string `json:"status"`
+			LastError string `json:"lastError"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range body.Items {
+		if it.Source != ingesttest.FileName {
+			continue
+		}
+		want := "the data now lives in storage.dir; run vulnfeed ingest " + ingesttest.FileName
+		if it.Status != "unavailable" || it.LastError != want {
+			t.Errorf("unpublished item = %+v, want unavailable with the moved-source message", it)
+		}
+		return
+	}
+	t.Errorf("no %s item in %s", ingesttest.FileName, rec.Body)
+}
 
 // Spec cve-source, "CVE feeds": scenario "Listed in source status".
 // /v1/sources reports one entry per configured item, in this order; with the

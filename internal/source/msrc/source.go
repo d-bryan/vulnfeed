@@ -106,7 +106,7 @@ func NewSource(cfg config.MSRCSource, httpProxy string, opts ...Option) *Source 
 // Name implements ingest.Source.
 func (s *Source) Name() string { return Name }
 
-// Schema implements ingest.Source.
+// Schema implements ingest.DBSource.
 func (s *Source) Schema() string { return schema }
 
 // Items implements ingest.Source: one item, the whole feed, with no feed,

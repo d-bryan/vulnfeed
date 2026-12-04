@@ -66,7 +66,7 @@ func NewSource(cfg config.OVALSource, opts ...Option) *Source {
 // Name implements ingest.Source.
 func (s *Source) Name() string { return Name }
 
-// Schema implements ingest.Source.
+// Schema implements ingest.DBSource.
 func (s *Source) Schema() string { return schema }
 
 // Items implements ingest.Source: one item per configured family and
@@ -95,7 +95,7 @@ func (s *Source) UpstreamVersion() string { return upstreamVersion() }
 // config.Revision, which fetch_meta records (design D2).
 func (s *Source) ApplyUpstreamSettings() { setUpstreamRevision() }
 
-// Load implements ingest.Source: it loads one family and release through
+// Load implements ingest.DBSource: it loads one family and release through
 // sourceDSN, the ingest role's DSN with search_path set to the oval schema.
 func (s *Source) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
 	f := familyByName(it.Family)

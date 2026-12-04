@@ -168,8 +168,8 @@ type `docker compose`.
    7 days) shows as `stale`. `VULNFEED_INGEST_HTTP_PROXY` sets a proxy for
    ingest's downloads. Both can go in `deploy/.env`.
 
-5. Stop it. Data stays in the `vulnfeed-local_pgdata` volume; add `-v` to
-   delete it.
+5. Stop it. Data stays in the `vulnfeed-local_pgdata` and
+   `vulnfeed-local_vfdata` volumes; add `-v` to delete them.
 
    ```sh
    podman compose -f deploy/compose.yaml down
@@ -197,8 +197,8 @@ make down    # stop; the data volume is kept
   `unavailable` in `GET /v1/sources` (or run `examples/check-sources.sh`).
   Any other failure fails `make sync`; make prints the `ingest` exit code as
   `Error N` (the table in step 4).
-- `make clean-all` also deletes the data volume, with every loaded source
-  and the roles, and `bin/`. That is also the way out when the volume's
+- `make clean-all` also deletes the data volumes (`pgdata` and `vfdata`), with
+  every loaded source and the roles, and `bin/`. That is also the way out when the volume's
   roles were created with passwords that are no longer in `deploy/.env`
   (`make sync` then fails with "password authentication failed"); putting
   the old passwords back keeps the data instead.

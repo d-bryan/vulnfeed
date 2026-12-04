@@ -11,7 +11,7 @@ time, memory and disk that takes. It never shares anything with
 | Compose files | `deploy/compose.yaml` plus the override `deploy/tests/compose.yaml`, so every service setting, the container hardening included, is the deployment's |
 | Images | `localhost/vulnfeed:test` and `localhost/vulnfeed-ingest:test`, built from the repository's `Dockerfile` (base images pinned by digest there) |
 | API | `127.0.0.1:18080` only (`VULNFEED_TEST_PORT` changes the port; 8080 is refused) |
-| Data | the volume `vulnfeed-test_pgdata`, removed at the end |
+| Data | the volumes `vulnfeed-test_pgdata` and `vulnfeed-test_vfdata`, removed at the end |
 | Passwords | new throwaway `test-only-…` values for every run, in a temporary env file |
 
 **It reaches the real network.** The ingests download the upstream feeds

@@ -23,6 +23,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 COPY Makefile ./
 COPY tools/go-licenses ./tools/go-licenses
 RUN make licences && mv build/licences /out/licences
+# storage.dir, empty and owned by the images' UID 65532. A new named volume
+# mounted there takes this directory's ownership, so ingest can write it.
+RUN mkdir -p /out/vfdata && chown 65532:65532 /out/vfdata
 
 # Ingest: the embedded upstreams unpack each GHCR feed by running
 # `git -C <dir> restore .` (go-cve-dictionary v0.16.2 fetcher/fetcher.go),
@@ -43,6 +46,7 @@ COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
 # "Images carry the upstream licences", "Images carry the project licence").
 COPY --from=build /out/licences /usr/share/doc/vulnfeed/third_party
 COPY LICENSE /usr/share/doc/vulnfeed/LICENSE
+COPY --from=build --chown=65532:65532 /out/vfdata /var/lib/vulnfeed
 # The unpacked .git comes from a GHCR artifact fetched by tag, so git must not
 # take its behaviour from it: no system or global config, and configuration
 # from the environment, which overrides the repository's own, turns off the
@@ -73,6 +77,7 @@ COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
 # "Images carry the upstream licences", "Images carry the project licence").
 COPY --from=build /out/licences /usr/share/doc/vulnfeed/third_party
 COPY LICENSE /usr/share/doc/vulnfeed/LICENSE
+COPY --from=build --chown=65532:65532 /out/vfdata /var/lib/vulnfeed
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/vulnfeed"]

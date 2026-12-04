@@ -11,6 +11,8 @@ paths:
   - "internal/ingest/**"
   - "internal/linkcheck/**"
   - "internal/status/**"
+  - "internal/store/**"
+  - "internal/durable/**"
 ---
 
 # The binary and the shared packages
@@ -23,15 +25,18 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
   - `serve`, `ingest` and `spec`.
   - `version` prints one JSON line from build info: the version Go stamps from VCS, the revision and the four upstreams (`version.go`, `add-goreleaser` D3).
   - `modules.go` wires the source modules into `internal/api` and `internal/ingest`: `newSources`, and the `sourceModules` table with each module's `Mount` for `serve` and its `Register` for `spec`.
-  - `serve` mounts the modules in order and closes them in reverse. It sets fixed idle, write and header limits; on a shutdown overrun or a second signal, it closes the connections and exits 0 (`serve.go`).
+  - `serve` mounts the modules in order and closes them in reverse. Its `/readyz` pings the pool, then stats `storage.dir` (a missing directory is ready, any other error is not), then runs each mount's non-nil `Ready` (`newReadiness`). It sets fixed idle, write and header limits; on a shutdown overrun or a second signal, it closes the connections and exits 0 (`serve.go`).
   - `upstreamlog.go` routes upstream log15 lines into the JSON logger.
   - `main.go` sets `//go:debug tarinsecurepath=0` and `zipinsecurepath=0`, so an archive entry with a non-local name fails its item (`TestDefaultGODEBUG`; `harden-ingest-fetch`).
 - **`internal/api/`**: the Huma API builder.
   - `Page[T]`, `Paginate` and the page queries (`page.go`).
   - The shared read-error mapping `ReadError`/`Unavailable` (`readerror.go`; 499 for a request whose client left).
-  - `Mount` (`mount.go`).
+  - `Mount` (`mount.go`): a module's operations, its `Close` and an optional `Ready` check that `/readyz` runs.
   - `CheckHost` (`host.go`), the Host check.
-- **`internal/config/`**: configuration, including `server.allowed_hosts`. Amazon Linux `1` is refused at load.
+- **`internal/config/`**: configuration, including `server.allowed_hosts` and `storage.dir` (env `VULNFEED_STORAGE_DIR`, default `./data`, never empty). Amazon Linux `1` is refused at load.
+- **`internal/store/`** and **`internal/durable/`**: `storage.dir`. Neither imports a module or an upstream package.
+  - `store` owns the layout `<storage.dir>/<source>/<item>/` with its `CURRENT` file and generation files, and `TryLock`, the exclusive file lock `<storage.dir>/<source>/.lock` that serializes ingest runs of a source (a crash releases it). `Published(root, source, item)` says whether an item has a `CURRENT` file.
+  - `durable` is the write-through-a-temporary-name, fsync and rename sequence that `store` (`CURRENT`) and `status` (status files) share.
 - **`internal/archtest/`**: the module-boundary check (TEST-010).
 - **Shared module code** (`lift-shared-module-code`). None of these imports an upstream package or a module.
   - `internal/buildinfo`: the upstream version from build info (`ModuleVersion`).
@@ -40,13 +45,18 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
   - `internal/linkcheck`: test helpers. `Signatures` holds each `//go:linkname` declaration to the pinned upstream function's parameter and result types; `ModuleDir` is a module's directory in the module cache (`strengthen-test-suite` D1).
 - **`internal/ingest/`**: ingest runs.
   - `Source`/`Item`, and selection: a source with no configured item has nothing to ingest.
-  - A per-source advisory lock; its connection turns `idle_session_timeout` off.
-  - Skip-and-flag: a panic in `Load` is the item's failure, and an unrecordable outcome fails only its item. A lost connection stops the source, counted in `Result.Stopped`, and `ingest all` goes on.
+  - A per-source file lock at `<storage.dir>/<source>/.lock` (`store.TryLock`), taken before anything else, so a fresh `storage.dir` is created by the first run. A held lock cannot be lost mid-run. A `storage.dir` that cannot be created or locked stops the source, counted in `Result.Stopped`, and `ingest all` goes on.
+  - `Source` is either an `ingest.DBSource` (loads into PostgreSQL: `Schema`, `Load`) or an `ingest.FileSource` (loads into a SQLite file under `storage.dir`: `StoreItem`, `LoadFile`). `newSources` modules are all `DBSource` until `msrc` moves.
+  - Every outcome is recorded in `<storage.dir>/status/<source>.json` (`status.Files`), whichever kind the source is.
+  - Skip-and-flag: a panic in `Load` is the item's failure, and an unrecordable outcome fails only its item.
   - Redaction (`newRedactors`): logs keep the database location, but the stored `lastError` drops it.
   - The optional `LoadedVersioner` hook, through which a source records the data revision it loaded instead of its library version (`msrc`). A failure keeps the stored version for every source (`harden-ingest-runs`).
   - `upstream.go` (see below).
   - `ingesttest/` is the fake source.
-- **`internal/status/`**: the `meta.source_status` records, state derivation and `GET /v1/sources`. A missing status table or schema reads as no records, so a fresh deployment gets 200; any other read error is logged and answered 503.
+- **`internal/status/`**: the status records, state derivation and `GET /v1/sources`.
+  - Records live in `<storage.dir>/status/<source>.json` (`status.Files`) and, for items an earlier run recorded before the move, in `meta.source_status`. `status.Merge` combines them and a file record wins for its key. `cmd/vulnfeed/modules.go` `mergedStatus` reads the files first, then the table.
+  - A missing status table or schema, or a missing status directory, reads as no records, so a fresh deployment gets 200. Any other read error, a corrupt status file included, is logged and answered 503.
+  - `Item.Published` is set for each item of a `FileSource` (`statusEndpoint`). A status record on an item whose data is not published reads `unavailable`, with `lastError` `the data now lives in storage.dir; run vulnfeed ingest <source>`.
 - **`internal/db/`**: database access.
   - Per-source `search_path` DSNs and the serve DSN (`SourceDSN`/`ServeDSN`), both with a default `connect_timeout`.
   - `Prepare` (schemas, grants and the status table), run by `ingest` and serialized by a transaction advisory lock on `PrepareLockKeys`.

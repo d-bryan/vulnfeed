@@ -146,7 +146,7 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 down: ## down: stop the stack; the data volume is kept
 	$(COMPOSE) down
 
-clean: ## clean: stop the stack and delete its data volume (every loaded source and the roles) and bin/
+clean: ## clean: stop the stack and delete its data volumes (pgdata with the roles, vfdata with the published sources) and bin/
 	$(COMPOSE) down -v
 	rm -rf bin
 

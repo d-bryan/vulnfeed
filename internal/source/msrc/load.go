@@ -14,7 +14,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
-// Load implements ingest.Source: it loads the whole MSRC feed through
+// Load implements ingest.DBSource: it loads the whole MSRC feed through
 // sourceDSN, the ingest role's DSN with search_path set to msrc (design D6):
 //
 //  1. migrate the msrc tables (D5);

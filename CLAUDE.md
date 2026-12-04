@@ -17,7 +17,8 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `internal/api/` | Huma builder, `Page[T]`/`Paginate` (`page.go`), `ReadError`/`Unavailable` (`readerror.go`), `Mount`, `CheckHost` (`host.go`) |
 | `internal/db/` | DSNs, `Prepare`, PostgreSQL error checks, `LazyDriver`/`LazyPool` (`lazy.go`); `dbtest/` is the testcontainers harness and `Forwarder` |
 | `internal/ingest/` | Ingest runs: selection, per-source lock, skip-and-flag, redaction; `upstream.go` sets upstream globals; `ingesttest/` is a fake source |
-| `internal/status/` | `meta.source_status` and `GET /v1/sources` |
+| `internal/status/` | Status records (`status/<source>.json` in `storage.dir`, `meta.source_status` for items without a file) and `GET /v1/sources` |
+| `internal/store/`, `internal/durable/` | The SQLite files under `storage.dir` (layout, generations, the per-source file lock); the shared durable file write |
 | `internal/{buildinfo,cache,cveid,linkcheck}/` | Code the modules share: upstream version, list cache, CVE ID order, linkname test helpers |
 | `internal/config/`, `internal/archtest/` | Our configuration (private `viper.New()`); the TEST-010 module-boundary check |
 | `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations |
@@ -149,7 +150,7 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 - A serve or per-source DSN without `connect_timeout` gets 5 s (`db.ServeDSN`, `db.SourceDSN`).
 - Overload (SQLSTATE class 53, or 57014 from the role's 60 s `statement_timeout`) answers 503. A request whose client left answers 499.
 
-**Writes and status.** Only `ingest` writes to the database. `meta.source_status` stores ingest outcomes; `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. Nothing refreshes on a timer (NFR-008).
+**Writes and status.** Only `ingest` writes, to the database and to `storage.dir` (`storage.dir`, env `VULNFEED_STORAGE_DIR`, default `./data`; compose sets `/var/lib/vulnfeed`, a volume `ingest` mounts read-write and `serve` read-only). `ingest` takes a file lock at `<storage.dir>/<source>/.lock` for each source and records every outcome in `<storage.dir>/status/<source>.json`. `/v1/sources` reads those files and falls back to `meta.source_status` for an item without one. `stale`, `never-loaded` and `disabled` are derived when `/v1/sources` is read. `/readyz` also needs `storage.dir` to be readable; a missing directory is ready (a fresh deployment). Nothing refreshes on a timer (NFR-008).
 
 **Module boundaries:**
 
