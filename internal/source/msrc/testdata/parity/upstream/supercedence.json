@@ -1,0 +1,7 @@
+[
+  {"KBID":"4000001","Supersededby":{"KBIDs":["4000002","4000003"]}},
+  {"KBID":"4000009","Supersededby":{"KBIDs":["4000009"]}},
+  {"KBID":"4000020","Supersededby":{"KBIDs":["4000021","4000020"]}},
+  {"KBID":"4100000","Supersededby":{"KBIDs":["4000010","890830","4000002"]}},
+  {"KBID":"123456789","Supersededby":{"KBIDs":["123456790"]}}
+]

@@ -1,0 +1,2 @@
+422
+{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected string to match pattern ^\\d{5,8}$","location":"path.kbId","value":"123456789"}]}
