@@ -8,7 +8,6 @@ import (
 	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
@@ -68,14 +67,12 @@ func TestItemsEnabled(t *testing.T) {
 	}
 }
 
-// The source's identity: name and schema (ADR-002).
+// The source's identity: its name and version (the file source half is
+// TestFileSourceIdentity).
 func TestSourceIdentity(t *testing.T) {
 	s := NewSource(defaultCPE)
-	if s.Name() != "cpe" || s.Schema() != "cpe" {
-		t.Errorf("name %q, schema %q; want cpe, cpe", s.Name(), s.Schema())
-	}
-	if !slices.Contains(db.SourceSchemas, s.Schema()) {
-		t.Errorf("schema %q is not a source schema", s.Schema())
+	if s.Name() != "cpe" {
+		t.Errorf("name %q, want cpe", s.Name())
 	}
 	if err := ingest.CheckSources([]ingest.Source{s}); err != nil {
 		t.Error(err)
@@ -98,16 +95,16 @@ func TestStaleAfter(t *testing.T) {
 	}
 }
 
-// Spec ingest-runs, "Source upstream settings are set by ingest only":
-// scenario "CPE revision in place before the first item".
-func TestApplyUpstreamSettings(t *testing.T) {
+// go-cpe's config.Revision only reaches its fetch_meta table, which the
+// SQLite store does not have, and its fetchers read no other global a source
+// sets, so ApplyUpstreamSettings sets nothing.
+func TestApplyUpstreamSettingsSetsNothing(t *testing.T) {
 	old := cpeconfig.Revision
 	t.Cleanup(func() { cpeconfig.Revision = old })
-	cpeconfig.Revision = ""
+	cpeconfig.Revision = "x"
 
-	s := NewSource(defaultCPE)
-	s.ApplyUpstreamSettings()
-	if cpeconfig.Revision != s.UpstreamVersion() || cpeconfig.Revision == "" {
-		t.Errorf("config.Revision = %q, want %q", cpeconfig.Revision, s.UpstreamVersion())
+	NewSource(defaultCPE).ApplyUpstreamSettings()
+	if cpeconfig.Revision != "x" {
+		t.Errorf("config.Revision = %q after ApplyUpstreamSettings, want x (unchanged)", cpeconfig.Revision)
 	}
 }

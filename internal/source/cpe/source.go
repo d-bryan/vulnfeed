@@ -1,7 +1,6 @@
 package cpe
 
 import (
-	"context"
 	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
@@ -10,10 +9,6 @@ import (
 
 // Name is the source argument and the source column of its status records.
 const Name = "cpe"
-
-// schema is the PostgreSQL schema go-cpe-dictionary migrates and loads into
-// (ADR-002).
-const schema = "cpe"
 
 // The CPE feeds, in the fixed order ingest loads them and /v1/sources lists
 // them (spec cpe-source, "CPE feeds").
@@ -26,16 +21,16 @@ const (
 // Source is the cpe source for ingest (ingest.Source).
 type Source struct {
 	cfg config.CPESource
-	// steps replaces the default step of the feeds it names.
-	steps map[string]LoadStep
+	// steps replaces the fetch step of the feeds it names.
+	steps map[string]FetchStep
 }
 
 // Option configures a Source.
 type Option func(*Source)
 
-// WithLoadSteps replaces the load step of each feed it names. Tests use it
+// WithFetchSteps replaces the fetch step of each feed it names. Tests use it
 // to load fixtures without the network; ingest never passes it.
-func WithLoadSteps(steps map[string]LoadStep) Option {
+func WithFetchSteps(steps map[string]FetchStep) Option {
 	return func(s *Source) { s.steps = steps }
 }
 
@@ -50,9 +45,6 @@ func NewSource(cfg config.CPESource, opts ...Option) *Source {
 
 // Name implements ingest.Source.
 func (s *Source) Name() string { return Name }
-
-// Schema implements ingest.DBSource.
-func (s *Source) Schema() string { return schema }
 
 // Items implements ingest.Source: one item per feed, enabled by its
 // sources.cpe switch.
@@ -79,15 +71,8 @@ func (s *Source) StaleAfter() time.Duration { return s.cfg.StaleAfter }
 // UpstreamVersion implements ingest.Source.
 func (s *Source) UpstreamVersion() string { return upstreamVersion() }
 
-// ApplyUpstreamSettings implements ingest.Source: it sets go-cpe's
-// config.Revision, which fetch_meta records (design D2).
-func (s *Source) ApplyUpstreamSettings() { setUpstreamRevision() }
-
-// Load implements ingest.DBSource: it loads one feed through sourceDSN, the
-// ingest role's DSN with search_path set to the cpe schema.
-func (s *Source) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
-	if step, ok := s.steps[it.Feed]; ok {
-		return loadWith(ctx, sourceDSN, it.Feed, step)
-	}
-	return loadFeed(ctx, sourceDSN, it.Feed)
-}
+// ApplyUpstreamSettings implements ingest.Source. It sets nothing: go-cpe's
+// config.Revision only reaches its fetch_meta table, which the SQLite store
+// does not have, and its fetchers read no other global a source sets. The
+// viper keys its converter reads, such as threads, are SetUpstreamSettings'.
+func (s *Source) ApplyUpstreamSettings() {}

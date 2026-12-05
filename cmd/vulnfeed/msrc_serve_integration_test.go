@@ -71,7 +71,7 @@ func TestServeMsrcReadsReadOnly(t *testing.T) {
 		t.Fatalf("ingest msrc: exit %d; stderr:\n%s", code, stderr)
 	}
 	before := storageState(t)
-	h := cpeHandler(t) // serve's handler for the environment's configuration
+	h := serveHandler(t) // serve's handler for the environment's configuration
 
 	v := getJSON[msrc.MsrcVulnerability](t, h, msrcPaths[0])
 	if v.CveID != "CVE-2099-0001" || len(v.Products) != 1 || len(v.Products[0].Kbs) != 1 || v.Products[0].Kbs[0].Article != "5000001" {
@@ -98,7 +98,7 @@ func TestServeMsrcNeverLoaded(t *testing.T) {
 	serveDB(t)
 	withMsrc(t)
 	before := storageState(t)
-	h := cpeHandler(t)
+	h := serveHandler(t)
 	for _, path := range msrcPaths {
 		rec := serveGet(t, h, path)
 		if rec.Code != http.StatusNotFound || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") {
@@ -122,7 +122,7 @@ func TestServeMsrcDisabledWithOldRows(t *testing.T) {
 		t.Fatalf("ingest msrc: exit %d; stderr:\n%s", code, stderr)
 	}
 	t.Setenv("VULNFEED_SOURCES_MSRC_ENABLED", "false")
-	h := cpeHandler(t)
+	h := serveHandler(t)
 	for _, path := range msrcPaths {
 		if rec := serveGet(t, h, path); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status %d, body %s; want 404 while disabled", path, rec.Code, rec.Body)

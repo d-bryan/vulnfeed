@@ -15,13 +15,9 @@ import (
 	"testing"
 	"time"
 
-	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
-
-	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
-	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
@@ -215,39 +211,6 @@ func TestIngestAppliesSourceSettings(t *testing.T) {
 			}
 		}
 	})
-	// Spec ingest-runs, "Source upstream settings are set by ingest only":
-	// scenario "CPE revision in place before the first item".
-	t.Run("cpe", func(t *testing.T) {
-		old := cpeconfig.Revision
-		t.Cleanup(func() { cpeconfig.Revision = old })
-		cpeconfig.Revision = ""
-		cfg, err := config.Load("")
-		if err != nil {
-			t.Fatal(err)
-		}
-		probe := &revisionProbe{Source: cpe.NewSource(cfg.Sources.CPE)}
-		withSources(t, probe)
-		if code, _, stderr := runCLI(t, "ingest", "cpe", "--feed", "vuls"); code != 0 {
-			t.Fatalf("exit code = %d; stderr:\n%s", code, stderr)
-		}
-		if probe.seen == "" || probe.seen != probe.UpstreamVersion() {
-			t.Errorf("go-cpe config.Revision = %q when the first item loaded, want %q", probe.seen, probe.UpstreamVersion())
-		}
-	})
-}
-
-// revisionProbe is the cpe source with Load replaced: it records go-cpe's
-// config.Revision when an item loads, and loads nothing.
-type revisionProbe struct {
-	*cpe.Source
-	seen string
-}
-
-func (p *revisionProbe) Load(context.Context, string, ingest.Item) error {
-	if p.seen == "" {
-		p.seen = cpeconfig.Revision
-	}
-	return nil
 }
 
 // fakeProxy carries credentials the test checks never leak.

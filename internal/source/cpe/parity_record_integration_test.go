@@ -12,15 +12,13 @@ import (
 	"testing"
 
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
-
-	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
 // TestRecordParity records, for each parity scenario, the API's answer to
 // every parity seed with the scenario's feeds loaded into PostgreSQL through
-// today's Source.Load, in testdata/parity/<scenario>.golden. It walks every
-// paged answer through nextCursor and records each page under its full
-// path. It is a one-shot recorder and runs only with
+// loadPostgres (Source.Load before phase 3 Task 4), in
+// testdata/parity/<scenario>.golden. It walks every paged answer through
+// nextCursor and records each page under its full path. It is a one-shot recorder and runs only with
 // VULNFEED_RECORD_PARITY=1: the goldens are evidence of the PostgreSQL path,
 // so an ordinary run must never rewrite them.
 func TestRecordParity(t *testing.T) {
@@ -40,8 +38,7 @@ func TestRecordParity(t *testing.T) {
 					cpes := parityFeed(feed)
 					return len(cpes.CPEs) + len(cpes.Deprecated), drv.InsertCpes(fetchTypes[feed], cpes)
 				}
-				src := NewSource(sc.Feeds, WithLoadSteps(map[string]LoadStep{feed: step}))
-				if err := src.Load(context.Background(), sourceDSN, ingest.Item{Feed: feed}); err != nil {
+				if err := loadPostgres(context.Background(), sourceDSN, feed, step); err != nil {
 					t.Fatalf("load %s: %v", feed, err)
 				}
 			}

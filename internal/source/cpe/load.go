@@ -2,27 +2,30 @@ package cpe
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
-	"time"
+	"strings"
+	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5"
-	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 	"github.com/vulsio/go-cpe-dictionary/fetcher/jvn"
 	"github.com/vulsio/go-cpe-dictionary/fetcher/nvd"
 	"github.com/vulsio/go-cpe-dictionary/fetcher/vuls"
 	"github.com/vulsio/go-cpe-dictionary/models"
+
+	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/source/cpe/sqlitedb"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// LoadStep fetches one feed and inserts it through upstream's driver. It
-// returns how many CPEs the fetch produced, which the commit check compares
-// with what the insert left behind (design D3).
-type LoadStep = func(drv cpedb.DB) (fetched int, err error)
+// FetchStep fetches one whole feed. Tests replace a feed's step through
+// WithFetchSteps so that loads need no network.
+type FetchStep = func() (models.FetchedCPEs, error)
 
 // fetchers maps each feed to upstream's fetcher for it, as its
 // commands/fetch<feed>.go calls it at v0.10.0 (design D3 table). Each
 // returns the whole feed before anything is written.
-var fetchers = map[string]func() (models.FetchedCPEs, error){
+var fetchers = map[string]FetchStep{
 	// GHCR vuls-data-db:vuls-data-raw-nvd-api-cpe and
 	// vuls-data-raw-nvd-api-cpematch, unpacked with `git restore` (CON-007).
 	FeedNVD: nvd.FetchNVD,
@@ -32,221 +35,187 @@ var fetchers = map[string]func() (models.FetchedCPEs, error){
 	FeedJVN: jvn.FetchJVN,
 }
 
-// feedSteps maps each feed to its step: upstream's fetch, then InsertCpes,
-// which deletes the feed's rows and inserts the new ones in one transaction
-// and rolls back on error, so a failed step keeps the feed's earlier rows
-// (BR-004). Tests replace steps through WithLoadSteps so that loads need no
-// network.
-var feedSteps = func() map[string]LoadStep {
-	steps := make(map[string]LoadStep, len(fetchers))
-	for feed, fetch := range fetchers {
-		steps[feed] = fetchStep(fetch, fetchTypes[feed])
-	}
-	return steps
-}()
-
-// errNoCPEs is the empty-fetch failure (design D2): a fetch that yields no
-// CPE never reaches InsertCpes, which would delete the feed's rows.
-var errNoCPEs = errors.New("no CPEs fetched")
-
-// fetchStep fetches a whole feed and inserts it as fetchType. It reports
-// every CPE string fetched, current and deprecated. A fetch that yields none
-// fails before InsertCpes runs, so the feed keeps its earlier rows.
-func fetchStep(fetch func() (models.FetchedCPEs, error), fetchType models.FetchType) LoadStep {
-	return func(drv cpedb.DB) (int, error) {
-		cpes, err := fetch()
-		if err != nil {
-			return 0, fmt.Errorf("fetch: %w", err)
-		}
-		n := 0
-		for _, list := range [][]models.FetchedCPE{cpes.CPEs, cpes.Deprecated} {
-			for _, c := range list {
-				n += len(c.CPEs)
-			}
-		}
-		if n == 0 {
-			return 0, errNoCPEs
-		}
-		if err := drv.InsertCpes(fetchType, cpes); err != nil {
-			return n, fmt.Errorf("insert: %w", err)
-		}
-		return n, nil
-	}
-}
-
-// dialect is the upstream database type for PostgreSQL.
-const dialect = "postgres"
-
-// fetchTypes maps each feed to the fetch type its rows carry
-// (models/models.go at v0.10.0; the vuls feed's is "vls").
+// fetchTypes maps each feed to the fetch type upstream's converter is given
+// (models/models.go at v0.10.0; the vuls feed's is "vls"). It picks how a
+// CPE string is unbound: jvn's are 2.2 URIs, the others formatted strings.
 var fetchTypes = map[string]models.FetchType{
 	FeedNVD:  models.NVD,
 	FeedVuls: models.Vuls,
 	FeedJVN:  models.JVN,
 }
 
-// errNotCommitted is the commit check's failure (design D3, O5).
-var errNotCommitted = errors.New("the new CPEs were not committed: the earlier rows are still in place")
+// exactCount holds the fetch types whose converted count must equal the
+// fetched count. nvd and vuls were measured equal on real data
+// (add-cpe-module measurements); jvn never was, so it only fails on zero
+// (design D3).
+var exactCount = map[models.FetchType]bool{models.NVD: true, models.Vuls: true}
 
-// maxCpeID reads the highest row ID in the CPE table before a feed's insert,
-// 0 when the table is empty (design D3, "Commit check").
-func maxCpeID(ctx context.Context, sourceDSN string) (int64, error) {
-	n, err := tableNames()
+// insertBatch bounds the rows of one build transaction (store.Batcher). It
+// is a variable so a test can cross a batch boundary with a small fixture.
+var insertBatch = store.DefaultBatch
+
+// errNoCPEs is the empty-fetch failure (design D2): a fetch that yields no
+// CPE string fails before anything is written, so the feed keeps its
+// published generation.
+var errNoCPEs = errors.New("no CPEs fetched")
+
+// shortConvertError is the count guard's failure: upstream's converter
+// returned fewer rows than the fetch held CPE strings. It drops a CPE it
+// cannot unbind, and reads one result per entry, so an entry with several
+// CPEs keeps only one (owner default A: such a load fails as it did on
+// PostgreSQL). The build is discarded, so the published generation stays.
+type shortConvertError struct {
+	converted, fetched int
+}
+
+func (e *shortConvertError) Error() string {
+	return fmt.Sprintf("only part of the fetched CPEs converted: %d of %d CPEs", e.converted, e.fetched)
+}
+
+// StoreItem implements ingest.FileSource: each feed is its own item file.
+func (s *Source) StoreItem(it ingest.Item) string { return storeItem(it.Feed) }
+
+// SchemaVersion implements ingest.FileSource.
+func (s *Source) SchemaVersion() int { return storeSchemaVersion }
+
+// step returns the fetch step of feed: the one WithFetchSteps gave, or
+// upstream's fetcher.
+func (s *Source) step(feed string) (FetchStep, error) {
+	if step, ok := s.steps[feed]; ok {
+		return step, nil
+	}
+	if fetch, ok := fetchers[feed]; ok {
+		return fetch, nil
+	}
+	return nil, fmt.Errorf("cpe feed %q has no fetch step", feed)
+}
+
+// LoadFile implements ingest.FileSource: it fetches one feed and writes its
+// rows into b, which ingest publishes as the feed's new generation. Nothing
+// is written for a fetch that fails or yields no CPE string, and any later
+// failure discards the build, so the feed keeps its published generation.
+// go-cpe's fetchers ignore ctx, so cancelling stops before the fetch or
+// between chunks, not inside a fetch.
+func (s *Source) LoadFile(ctx context.Context, b *store.Build, it ingest.Item) (store.Meta, error) {
+	if err := ctx.Err(); err != nil {
+		return store.Meta{}, err
+	}
+	fetch, err := s.step(it.Feed)
+	if err != nil {
+		return store.Meta{}, err
+	}
+	cpes, err := fetch()
+	if err != nil {
+		return store.Meta{}, fmt.Errorf("fetch cpe feed %s: %w", it.Feed, err)
+	}
+	if fetchedCount(&cpes) == 0 {
+		return store.Meta{}, fmt.Errorf("cpe feed %s: %w", it.Feed, errNoCPEs)
+	}
+	if _, err := b.DB.ExecContext(ctx, schemaSQL); err != nil {
+		return store.Meta{}, fmt.Errorf("create the cpe table: %w", err)
+	}
+	rows, err := writeFeed(ctx, b.DB, it.Feed, &cpes)
+	if err != nil {
+		return store.Meta{}, err
+	}
+	return store.Meta{UpstreamVersion: upstreamVersion(), Records: rows}, nil
+}
+
+// fetchedCount counts the CPE strings of both lists of cpes.
+func fetchedCount(cpes *models.FetchedCPEs) int {
+	n := 0
+	for _, list := range [][]models.FetchedCPE{cpes.CPEs, cpes.Deprecated} {
+		for _, c := range list {
+			n += len(c.CPEs)
+		}
+	}
+	return n
+}
+
+// writeFeed converts cpes as feed and writes every row into db, whose table
+// schemaSQL created, in transactions of at most insertBatch rows. It returns
+// the rows written. A row that checkStorable refuses fails the feed, and so
+// does the count guard after the last chunk: nvd and vuls need every fetched
+// CPE converted, jvn at least one. Each chunk's fetched entries are dropped
+// once written (convertChunks). The first error stops it; the caller
+// discards the build.
+func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.FetchedCPEs) (rows int64, err error) {
+	fetchType, ok := fetchTypes[feed]
+	if !ok {
+		return 0, fmt.Errorf("cpe feed %q has no fetch type", feed)
+	}
+	// Counted before convertChunks zeroes the entries it reads.
+	fetched := fetchedCount(cpes)
+
+	q, err := sqlitedb.Prepare(ctx, db)
+	if err != nil {
+		return 0, fmt.Errorf("prepare the cpe insert: %w", err)
+	}
+	defer func() { _ = q.Close() }() // statements on a build that is published or discarded next
+	bt := store.NewBatcher(db, insertBatch, q.WithTx)
+	defer bt.Rollback()
+
+	converted, err := convertChunks(ctx, cpes, fetchType, func(chunk []models.CategorizedCpe) error {
+		for i := range chunk {
+			row := insertParams(&chunk[i])
+			if err := checkStorable(row); err != nil {
+				return fmt.Errorf("cpe feed %s, CPE %q: %w", feed, row.CpeFs, err)
+			}
+			tq, err := bt.Row(ctx)
+			if err != nil {
+				return err
+			}
+			if err := tq.InsertCpe(ctx, row); err != nil {
+				return fmt.Errorf("cpe feed %s: insert %q: %w", feed, row.CpeFs, err)
+			}
+			rows++
+		}
+		return nil
+	})
 	if err != nil {
 		return 0, err
 	}
-	var maxID int64
-	q := fmt.Sprintf("SELECT COALESCE(MAX(%s), 0) FROM %s",
-		pgx.Identifier{n.id}.Sanitize(), pgx.Identifier{n.table}.Sanitize())
-	err = withConn(ctx, sourceDSN, func(conn *pgx.Conn) error {
-		return conn.QueryRow(ctx, q).Scan(&maxID)
-	})
-	if err != nil {
-		return 0, fmt.Errorf("commit check: read the highest cpe row id: %w", err)
+	if err := bt.Commit(); err != nil {
+		return 0, err
 	}
-	return maxID, nil
+	if converted == 0 || (exactCount[fetchType] && converted != fetched) {
+		return 0, fmt.Errorf("cpe feed %s: %w", feed, &shortConvertError{converted: converted, fetched: fetched})
+	}
+	return rows, nil
 }
 
-// checkCommitted fails when upstream's insert reported success but its
-// transaction did not commit (upstream ignores Commit's result, db/rdb.go:304
-// at v0.10.0). InsertCpes deletes every row of fetchType, and new rows take
-// IDs above maxID from the table's sequence, so after a committed insert no
-// row of fetchType has an ID at or below maxID. The per-source lock keeps
-// other loads from writing meanwhile (FR-010).
-func checkCommitted(ctx context.Context, sourceDSN string, fetchType models.FetchType, maxID int64, fetched int) error {
-	n, err := tableNames()
-	if err != nil {
-		return err
+// insertParams is c as a cpe row: the columns the reads use.
+func insertParams(c *models.CategorizedCpe) sqlitedb.InsertCpeParams {
+	p := sqlitedb.InsertCpeParams{
+		Vendor: c.Vendor, Product: c.Product, CpeUri: c.CpeURI, CpeFs: c.CpeFS, Title: c.Title,
 	}
-	q := fmt.Sprintf("SELECT COUNT(*), COUNT(*) FILTER (WHERE %s <= $2) FROM %s WHERE %s = $1",
-		pgx.Identifier{n.id}.Sanitize(), pgx.Identifier{n.table}.Sanitize(), pgx.Identifier{n.fetchType}.Sanitize())
-	var total, old int64
-	err = withConn(ctx, sourceDSN, func(conn *pgx.Conn) error {
-		return conn.QueryRow(ctx, q, string(fetchType), maxID).Scan(&total, &old)
-	})
-	if err != nil {
-		return fmt.Errorf("commit check: count the %s rows: %w", fetchType, err)
+	if c.Deprecated {
+		p.Deprecated = 1
 	}
-	if old > 0 {
-		return errNotCommitted
-	}
-	// No earlier row of this fetch type is left, so the insert committed, or
-	// there was nothing to keep. Rows that upstream's ConvertToModels dropped
-	// leave fewer than were fetched. nvd and vuls were measured equal on real
-	// data (add-cpe-module measurements); jvn never was, so it only fails on
-	// zero (design D3).
-	if total == 0 || (exactCount[fetchType] && total < int64(fetched)) {
-		return &shortInsertError{inserted: total, fetched: fetched}
-	}
-	return nil
+	return p
 }
 
-// exactCount holds the fetch types whose inserted count must equal the
-// fetched count.
-var exactCount = map[models.FetchType]bool{models.NVD: true, models.Vuls: true}
-
-// shortInsertError is the commit check's failure when the insert committed
-// fewer CPEs than the fetch yielded. Unlike errNotCommitted it does not say
-// the earlier rows are in place: they are gone (design D3).
-type shortInsertError struct {
-	inserted int64
-	fetched  int
-}
-
-func (e *shortInsertError) Error() string {
-	return fmt.Sprintf("only part of the fetched CPEs were stored: inserted %d of %d CPEs", e.inserted, e.fetched)
-}
-
-// withConn runs f on a short-lived connection through sourceDSN.
-func withConn(ctx context.Context, sourceDSN string, f func(*pgx.Conn) error) (err error) {
-	conn, err := pgx.Connect(ctx, sourceDSN)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if cerr := conn.Close(ctx); cerr != nil {
-			err = errors.Join(err, cerr)
+// checkStorable refuses a row with a NUL byte or invalid UTF-8 in a text
+// column, naming the column. PostgreSQL refused such a value; SQLite would
+// store it, but the cursor keys join columns with a NUL separator (keySep,
+// order.go), and impossibleValue (api.go) answers a path value holding
+// either as matching nothing without a read, so the item fails as it did
+// (Review focus 5). Other PostgreSQL limits, such as
+// go-cpe's varchar(255), are not reproduced (phase 2 ruling A).
+func checkStorable(row sqlitedb.InsertCpeParams) error {
+	for _, c := range [...]struct{ name, value string }{
+		{"vendor", row.Vendor},
+		{"product", row.Product},
+		{"cpe_uri", row.CpeUri},
+		{"cpe_fs", row.CpeFs},
+		{"title", row.Title},
+	} {
+		if strings.IndexByte(c.value, 0) >= 0 {
+			return fmt.Errorf("the %s holds a NUL byte", c.name)
 		}
-	}()
-	return f(conn)
-}
-
-// loadFeed loads one feed through sourceDSN, the ingest role's DSN with
-// search_path set to the cpe schema.
-func loadFeed(ctx context.Context, sourceDSN, feed string) error {
-	step, ok := feedSteps[feed]
-	if !ok {
-		return fmt.Errorf("cpe feed %q has no load step", feed)
-	}
-	return loadWith(ctx, sourceDSN, feed, step)
-}
-
-// loadWith runs the sequence of upstream's commands/fetch<feed>.go at
-// v0.10.0 around step (design D3):
-//
-//	NewDB (migrates the cpe schema) -> GetFetchMeta -> OutDated check ->
-//	UpsertFetchMeta -> feed step -> LastFetchedAt -> UpsertFetchMeta
-//
-// Upstream ignores ctx, so cancelling stops before a feed, not inside one.
-// Errors may carry the DSN; ingest redacts every recorded or logged error.
-func loadWith(ctx context.Context, sourceDSN, feed string, step LoadStep) (err error) {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	drv, err := cpedb.NewDB(dialect, sourceDSN, false, cpedb.Option{})
-	if drv != nil {
-		// Upstream's commands never close it.
-		defer func() {
-			if cerr := drv.CloseDB(); cerr != nil {
-				err = errors.Join(err, fmt.Errorf("close cpe database: %w", cerr))
-			}
-		}()
-	}
-	if err != nil {
-		return fmt.Errorf("open cpe database: %w", err)
-	}
-
-	meta, err := drv.GetFetchMeta()
-	if err != nil {
-		return fmt.Errorf("read cpe fetch metadata: %w", err)
-	}
-	if meta.OutDated() {
-		return fmt.Errorf("cpe schema version %d is older than go-cpe-dictionary's; drop the cpe schema's tables and ingest again", meta.SchemaVersion)
-	}
-	// As upstream does: record the schema version before the first insert.
-	if err := drv.UpsertFetchMeta(meta); err != nil {
-		return fmt.Errorf("write cpe fetch metadata: %w", err)
-	}
-
-	fetchType, ok := fetchTypes[feed]
-	if !ok {
-		return fmt.Errorf("cpe feed %q has no fetch type", feed)
-	}
-	maxID, err := maxCpeID(ctx, sourceDSN)
-	if err != nil {
-		return err
-	}
-	fetched, err := step(drv)
-	if err != nil {
-		return fmt.Errorf("load cpe feed %s: %w", feed, err)
-	}
-	if err := checkCommitted(ctx, sourceDSN, fetchType, maxID, fetched); err != nil {
-		var short *shortInsertError
-		if errors.As(err, &short) {
-			// The insert committed, so the stored CPEs changed: move the
-			// stamp the list cache follows, as a success would (design D6).
-			meta.LastFetchedAt = time.Now()
-			if serr := drv.UpsertFetchMeta(meta); serr != nil {
-				err = errors.Join(err, fmt.Errorf("write cpe fetch metadata: %w", serr))
-			}
+		if !utf8.ValidString(c.value) {
+			return fmt.Errorf("the %s is not valid UTF-8", c.name)
 		}
-		return fmt.Errorf("load cpe feed %s: %w", feed, err)
-	}
-
-	meta.LastFetchedAt = time.Now()
-	if err := drv.UpsertFetchMeta(meta); err != nil {
-		return fmt.Errorf("write cpe fetch metadata: %w", err)
 	}
 	return nil
 }

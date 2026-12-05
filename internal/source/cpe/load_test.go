@@ -1,21 +1,267 @@
 package cpe
 
 import (
+	"cmp"
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 	"github.com/vulsio/go-cpe-dictionary/fetcher/jvn"
 	"github.com/vulsio/go-cpe-dictionary/fetcher/nvd"
 	"github.com/vulsio/go-cpe-dictionary/fetcher/vuls"
 	"github.com/vulsio/go-cpe-dictionary/models"
+
+	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/internal/source/cpe/sqlitedb"
+	"github.com/d-bryan/vulnfeed/internal/status"
+	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// Design D3 table: every CPE feed item has a load step, with upstream's
-// fetcher and fetch type for that feed, and nothing else does.
+var _ ingest.FileSource = (*Source)(nil)
+
+// allCPEFeeds is sources.cpe with every feed on.
+var allCPEFeeds = config.CPESource{NVD: true, Vuls: true, JVN: true}
+
+// discard is a logger for ingest.Run that drops every line.
+var discard = slog.New(slog.DiscardHandler)
+
+// cloneStep is a fetch step that returns cpes. Each call returns its own
+// copies of both lists, as a real fetch does: convertChunks zeroes the
+// entries it has read, and a FetchedCPEs copy shares them (phase 2 F12,
+// phase 3 F1).
+func cloneStep(cpes models.FetchedCPEs) FetchStep {
+	return func() (models.FetchedCPEs, error) {
+		return models.FetchedCPEs{CPEs: slices.Clone(cpes.CPEs), Deprecated: slices.Clone(cpes.Deprecated)}, nil
+	}
+}
+
+// failStep is a fetch step that fails with msg.
+func failStep(msg string) FetchStep {
+	return func() (models.FetchedCPEs, error) { return models.FetchedCPEs{}, errors.New(msg) }
+}
+
+// currentCPEs is a fetch result holding entries as current CPEs.
+func currentCPEs(entries ...parityEntry) models.FetchedCPEs {
+	out := make([]models.FetchedCPE, len(entries))
+	for i, e := range entries {
+		out[i] = models.FetchedCPE{Title: e.title, CPEs: []string{e.cpe}}
+	}
+	return models.FetchedCPEs{CPEs: out}
+}
+
+// loadFileWith does for one feed of src what ingest.Run does: a build,
+// LoadFile, then Publish on success and Discard otherwise. It returns
+// LoadFile's error.
+func loadFileWith(ctx context.Context, t *testing.T, root string, src *Source, feed string) error {
+	t.Helper()
+	it := ingest.Item{Feed: feed, Enabled: true}
+	b, err := store.NewBuild(ctx, root, Name, src.StoreItem(it))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := src.LoadFile(ctx, b, it)
+	if err != nil {
+		if derr := b.Discard(); derr != nil {
+			t.Fatal(derr)
+		}
+		return err
+	}
+	m.Module, m.Item, m.SchemaVersion, m.CodeVersion = Name, src.StoreItem(it), src.SchemaVersion(), "test"
+	if err := b.Publish(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	return nil
+}
+
+// loadFeedFile loads cpes as feed into root, through LoadFile and a step
+// that returns cpes, and returns LoadFile's error.
+func loadFeedFile(t *testing.T, root, feed string, cpes models.FetchedCPEs) error {
+	t.Helper()
+	upstreamSettings(t)
+	src := NewSource(allCPEFeeds, WithFetchSteps(map[string]FetchStep{feed: cloneStep(cpes)}))
+	return loadFileWith(context.Background(), t, root, src, feed)
+}
+
+// publishFeed loads cpes as feed into root and publishes it, as ingest.Run
+// does without its lock and status records, and returns the published meta.
+func publishFeed(t *testing.T, root, feed string, cpes models.FetchedCPEs) store.Meta {
+	t.Helper()
+	if err := loadFeedFile(t, root, feed, cpes); err != nil {
+		t.Fatalf("load %s: %v", feed, err)
+	}
+	m, err := store.Current(context.Background(), root, Name, storeItem(feed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// runFeed runs ingest for feed alone, with its fetch step replaced by step.
+func runFeed(t *testing.T, root, feed string, step FetchStep) ingest.Result {
+	t.Helper()
+	upstreamSettings(t)
+	src := NewSource(allCPEFeeds, WithFetchSteps(map[string]FetchStep{feed: step}))
+	items, err := ingest.Select(src, ingest.Selection{Feed: feed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ingest.Run(context.Background(), src, items, ingest.Options{StorageDir: root, CodeVersion: "test", Logger: discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// generation is the file CURRENT names for feed, or "" when nothing is
+// published.
+func generation(t *testing.T, root, feed string) string {
+	t.Helper()
+	m, err := store.Current(context.Background(), root, Name, storeItem(feed))
+	if errors.Is(err, store.ErrNotPublished) {
+		return ""
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m.Generation
+}
+
+// openFeed opens feed's published generation read-only.
+func openFeed(t *testing.T, root, feed string) *sql.DB {
+	t.Helper()
+	gen := generation(t, root, feed)
+	if gen == "" {
+		t.Fatalf("%s: nothing published", feed)
+	}
+	path := filepath.Join(store.ItemDir(root, Name, storeItem(feed)), gen)
+	db, err := sql.Open(store.Driver, "file:"+path+"?mode=ro&immutable=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
+// storedCpe is one row of a generation's cpe table.
+type storedCpe struct {
+	vendor, product, uri, fs, title string
+	deprecated                      bool
+}
+
+func compareStored(a, b storedCpe) int {
+	return cmp.Or(
+		strings.Compare(a.vendor, b.vendor), strings.Compare(a.product, b.product),
+		strings.Compare(a.uri, b.uri), strings.Compare(a.fs, b.fs),
+		strings.Compare(a.title, b.title), compareBool(a.deprecated, b.deprecated),
+	)
+}
+
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case !a:
+		return -1
+	}
+	return 1
+}
+
+// storedRows is every row of feed's published generation, sorted.
+func storedRows(t *testing.T, root, feed string) []storedCpe {
+	t.Helper()
+	rows, err := openFeed(t, root, feed).QueryContext(context.Background(),
+		`SELECT vendor, product, cpe_uri, cpe_fs, title, deprecated FROM cpe`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }() // read-only: a close error loses nothing
+	var out []storedCpe
+	for rows.Next() {
+		var r storedCpe
+		var dep int64
+		if err := rows.Scan(&r.vendor, &r.product, &r.uri, &r.fs, &r.title, &dep); err != nil {
+			t.Fatal(err)
+		}
+		r.deprecated = dep == 1
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(out, compareStored)
+	return out
+}
+
+// convertedRows is what upstream's ConvertToModels makes of both lists of
+// cpes as feed, as stored rows, sorted.
+func convertedRows(t *testing.T, feed string, cpes models.FetchedCPEs) []storedCpe {
+	t.Helper()
+	upstreamSettings(t)
+	var out []storedCpe
+	for _, l := range []struct {
+		entries    []models.FetchedCPE
+		deprecated bool
+	}{{cpes.CPEs, false}, {cpes.Deprecated, true}} {
+		for _, c := range models.ConvertToModels(l.entries, fetchTypes[feed], l.deprecated) {
+			out = append(out, storedCpe{c.Vendor, c.Product, c.CpeURI, c.CpeFS, c.Title, c.Deprecated})
+		}
+	}
+	slices.SortFunc(out, compareStored)
+	return out
+}
+
+// tempFiles lists the build files left in feed's item directory.
+func tempFiles(t *testing.T, root, feed string) []string {
+	t.Helper()
+	got, err := filepath.Glob(filepath.Join(store.ItemDir(root, Name, storeItem(feed)), ".*.tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// feedRecord returns feed's status record under root.
+func feedRecord(t *testing.T, root, feed string) (status.Record, bool) {
+	t.Helper()
+	recs, err := status.Files{Dir: filepath.Join(root, "status")}.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range recs {
+		if r.Source == Name && r.Feed == feed {
+			return r, true
+		}
+	}
+	return status.Record{}, false
+}
+
+// withConvert replaces the convert seam with f until the test ends.
+func withConvert(t *testing.T, f func([]models.FetchedCPE, models.FetchType, bool) []models.CategorizedCpe) {
+	t.Helper()
+	saved := convert
+	convert = f
+	t.Cleanup(func() { convert = saved })
+}
+
+// withConvertChunk sets the convert seam's chunk size until the test ends.
+func withConvertChunk(t *testing.T, n int) {
+	t.Helper()
+	saved := convertChunk
+	convertChunk = n
+	t.Cleanup(func() { convertChunk = saved })
+}
+
+// Phase 3 ruling F16 (design D3 table): every CPE feed item fetches through
+// upstream's fetcher for it, with its fetch type, and nothing else does.
 func TestEveryItemHasAStep(t *testing.T) {
 	want := map[string]struct {
 		fetch     any
@@ -25,111 +271,456 @@ func TestEveryItemHasAStep(t *testing.T) {
 		FeedVuls: {vuls.FetchVuls, models.Vuls},
 		FeedJVN:  {jvn.FetchJVN, models.JVN},
 	}
-	items := NewSource(defaultCPE).Items()
+	src := NewSource(allCPEFeeds)
+	items := src.Items()
 	for _, it := range items {
 		w, ok := want[it.Feed]
 		if !ok {
 			t.Errorf("feed %s is not in the design's table", it.Feed)
 			continue
 		}
-		if feedSteps[it.Feed] == nil {
-			t.Errorf("feed %s has no load step", it.Feed)
+		step, err := src.step(it.Feed)
+		if err != nil {
+			t.Errorf("feed %s: %v", it.Feed, err)
+			continue
 		}
-		if got := fetchers[it.Feed]; got == nil || reflect.ValueOf(got).Pointer() != reflect.ValueOf(w.fetch).Pointer() {
+		if reflect.ValueOf(step).Pointer() != reflect.ValueOf(w.fetch).Pointer() {
 			t.Errorf("feed %s does not fetch with upstream's fetcher for it", it.Feed)
 		}
 		if fetchTypes[it.Feed] != w.fetchType {
 			t.Errorf("feed %s fetch type = %q, want %q", it.Feed, fetchTypes[it.Feed], w.fetchType)
 		}
 	}
-	if len(feedSteps) != len(items) || len(fetchers) != len(items) || len(fetchTypes) != len(items) {
-		t.Errorf("%d steps, %d fetchers, %d fetch types for %d feeds", len(feedSteps), len(fetchers), len(fetchTypes), len(items))
+	if len(fetchers) != len(items) || len(fetchTypes) != len(items) {
+		t.Errorf("%d fetchers, %d fetch types for %d feeds", len(fetchers), len(fetchTypes), len(items))
+	}
+	if _, err := src.step("nope"); err == nil || !strings.Contains(err.Error(), `"nope"`) {
+		t.Errorf("step(nope) = %v, want an error naming the feed", err)
 	}
 }
 
-// insertFunc stands in for upstream's InsertCpes.
-type insertFunc func(models.FetchType, models.FetchedCPEs) error
-
-// stepDB is a driver whose InsertCpes calls insert; any other call panics on
-// the nil embedded driver.
-type stepDB struct {
-	cpedb.DB
-	insert insertFunc
-}
-
-func (d *stepDB) InsertCpes(ft models.FetchType, c models.FetchedCPEs) error { return d.insert(ft, c) }
-
-// A step counts every CPE string the fetch returned, current and
-// deprecated, and inserts them under the feed's fetch type; a failed fetch
-// inserts nothing.
-func TestFetchStep(t *testing.T) {
-	cpes := models.FetchedCPEs{
-		CPEs:       []models.FetchedCPE{{Title: "a", CPEs: []string{"x", "y"}}},
-		Deprecated: []models.FetchedCPE{{Title: "b", CPEs: []string{"z"}}},
+// The file source identity (global constraints, "Item names"): each feed is
+// its own item file, and ingest refuses a source that is both kinds.
+func TestFileSourceIdentity(t *testing.T) {
+	var src ingest.Source = NewSource(defaultCPE)
+	fs, ok := src.(ingest.FileSource)
+	if !ok {
+		t.Fatal("*Source is not an ingest.FileSource")
 	}
-	var gotType models.FetchType
-	var inserted bool
-	ins := insertFunc(func(ft models.FetchType, c models.FetchedCPEs) error {
-		gotType, inserted = ft, true
-		if !reflect.DeepEqual(c, cpes) {
-			t.Errorf("inserted %+v, want %+v", c, cpes)
-		}
-		return nil
-	})
-
-	n, err := fetchStep(func() (models.FetchedCPEs, error) { return cpes, nil }, models.Vuls)(&stepDB{insert: ins})
-	if err != nil || n != 3 || gotType != models.Vuls || !inserted {
-		t.Errorf("step = %d, %v, inserted %v as %q; want 3, nil, inserted as vls", n, err, inserted, gotType)
+	if _, ok := src.(ingest.DBSource); ok {
+		t.Error("*Source is an ingest.DBSource, want a file source only")
 	}
-
-	inserted = false
-	_, err = fetchStep(func() (models.FetchedCPEs, error) { return models.FetchedCPEs{}, errors.New("down") }, models.Vuls)(&stepDB{insert: ins})
-	if err == nil || !strings.Contains(err.Error(), "down") || inserted {
-		t.Errorf("failed fetch: err %v, inserted %v; want the fetch error and no insert", err, inserted)
+	if err := ingest.CheckSources([]ingest.Source{src}); err != nil {
+		t.Error(err)
+	}
+	if got := fs.StoreItem(ingest.Item{Feed: FeedVuls}); got != "vuls" {
+		t.Errorf("StoreItem(vuls) = %q, want vuls", got)
+	}
+	if got := fs.SchemaVersion(); got != 1 {
+		t.Errorf("SchemaVersion() = %d, want 1", got)
 	}
 }
 
-// A feed without a step fails without touching the database.
-func TestLoadUnknownFeed(t *testing.T) {
-	err := loadFeed(context.Background(), "postgres://nowhere.invalid/x", "nope")
-	if err == nil || !strings.Contains(err.Error(), `"nope"`) {
-		t.Fatalf("error = %v, want one naming the feed", err)
+// Spec section 3 and the global constraints' meta: a feed load publishes one
+// generation in cpe/<feed> whose meta names the module, the feed, go-cpe's
+// version, no revision, and the rows written.
+func TestLoadFilePublishesFeed(t *testing.T) {
+	root := t.TempDir()
+	if res := runFeed(t, root, FeedNVD, cloneStep(parityFeed(FeedNVD))); res != (ingest.Result{Succeeded: 1}) {
+		t.Fatalf("run = %+v, want one item loaded", res)
+	}
+	m, err := store.Current(context.Background(), root, Name, "nvd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows int64
+	if err := openFeed(t, root, FeedNVD).QueryRowContext(context.Background(), `SELECT count(*) FROM cpe`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	f := parityFeed(FeedNVD)
+	if fetched := int64(len(f.CPEs) + len(f.Deprecated)); rows != fetched {
+		t.Errorf("%d rows stored, want the %d fetched", rows, fetched)
+	}
+	if m.Module != "cpe" || m.Item != "nvd" || m.SchemaVersion != storeSchemaVersion ||
+		m.UpstreamVersion != upstreamVersion() || m.UpstreamRevision != "" || m.Records != rows {
+		t.Errorf("meta = %+v; want module cpe, item nvd, schema %d, upstream %s, no revision, %d records",
+			m, storeSchemaVersion, upstreamVersion(), rows)
 	}
 }
 
-// Cancelling stops before a feed starts (design D3).
-func TestLoadCancelledBeforeStart(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := loadFeed(ctx, "postgres://nowhere.invalid/x", FeedVuls); err == nil {
-		t.Fatal("a cancelled load started")
+// Spec section 3: each feed's rows are what upstream's ConvertToModels makes
+// of both fetched lists, current then deprecated, as InsertCpes stored them.
+func TestLoadFileStoresConvertedRows(t *testing.T) {
+	root := t.TempDir()
+	for _, feed := range parityFeedOrder {
+		t.Run(feed, func(t *testing.T) {
+			publishFeed(t, root, feed, parityFeed(feed))
+			got, want := storedRows(t, root, feed), convertedRows(t, feed, parityFeed(feed))
+			if len(want) == 0 {
+				t.Fatal("the fixture converts to nothing")
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("stored rows:\n got %v\nwant %v", got, want)
+			}
+		})
 	}
 }
 
-// Spec cpe-source, "An empty CPE fetch fails before writing" (design D2): a
-// fetch that yields no CPE fails with an error saying so, and InsertCpes,
-// which would delete the feed's rows, is never called. A feed that holds
-// only deprecated CPEs is not empty.
-func TestFetchStepEmptyFails(t *testing.T) {
-	var inserted bool
-	ins := insertFunc(func(models.FetchType, models.FetchedCPEs) error { inserted = true; return nil })
+// Spec cpe-source, "A CPE feed load replaces that feed's data": scenario
+// "Reload" (TestLoadReplacesOnlyItsFeed). Reloading vuls replaces its rows
+// and leaves nvd's generation untouched.
+func TestLoadFileFeedsAreSeparate(t *testing.T) {
+	root := t.TempDir()
+	kernel := currentCPEs(parityEntry{"Linux Kernel 6.1", "cpe:2.3:o:linux:linux_kernel:6.1:*:*:*:*:*:*:*"})
+	publishFeed(t, root, FeedNVD, kernel)
+	publishFeed(t, root, FeedVuls, currentCPEs(parityEntry{"Go 1.3rc1", "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*"}))
+	nvdGen, nvdRows := generation(t, root, FeedNVD), storedRows(t, root, FeedNVD)
+
+	go14 := currentCPEs(parityEntry{"Go 1.4", "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"})
+	publishFeed(t, root, FeedVuls, go14)
+
+	if got, want := storedRows(t, root, FeedVuls), convertedRows(t, FeedVuls, go14); !slices.Equal(got, want) {
+		t.Errorf("vuls rows after the reload = %v, want only %v", got, want)
+	}
+	if g := generation(t, root, FeedNVD); g != nvdGen {
+		t.Errorf("nvd CURRENT names %s after a vuls reload, want %s", g, nvdGen)
+	}
+	if got := storedRows(t, root, FeedNVD); !slices.Equal(got, nvdRows) {
+		t.Errorf("nvd rows = %v, want %v (untouched)", got, nvdRows)
+	}
+}
+
+// Spec cpe-source, "A CPE feed load replaces that feed's data": scenario
+// "Unreachable feed" (TestLoadFetchFailureKeepsRows). The item fails, the
+// published generation stays, and the status record names the fetch.
+func TestLoadFileFetchFailureKeepsCurrent(t *testing.T) {
+	root := t.TempDir()
+	if res := runFeed(t, root, FeedVuls, cloneStep(parityFeed(FeedVuls))); res != (ingest.Result{Succeeded: 1}) {
+		t.Fatalf("first run = %+v", res)
+	}
+	gen := generation(t, root, FeedVuls)
+
+	if res := runFeed(t, root, FeedVuls, failStep("download failed: connection refused")); res != (ingest.Result{Failed: 1}) {
+		t.Fatalf("failing run = %+v, want one item failed", res)
+	}
+	if g := generation(t, root, FeedVuls); g != gen {
+		t.Errorf("CURRENT names %s after a failed fetch, want %s", g, gen)
+	}
+	rec, ok := feedRecord(t, root, FeedVuls)
+	if !ok || !strings.Contains(rec.LastError, "fetch") || !strings.Contains(rec.LastError, "connection refused") {
+		t.Errorf("record = %+v, %v; want a lastError naming the fetch and its error", rec, ok)
+	}
+	if left := tempFiles(t, root, FeedVuls); len(left) > 0 {
+		t.Errorf("build files left: %v", left)
+	}
+}
+
+// Spec cpe-source, "An empty CPE fetch fails before writing" (design D2;
+// TestFetchStepEmptyFails, TestLoadEmptyFetchKeepsRows): a fetch that
+// yields no CPE string fails with errNoCPEs, leaves no build file and keeps
+// the published generation, over earlier data and on a first load. A feed
+// holding only deprecated CPEs is not empty.
+func TestLoadFileEmptyFetchFails(t *testing.T) {
+	root := t.TempDir()
+	publishFeed(t, root, FeedVuls, parityFeed(FeedVuls))
+	gen := generation(t, root, FeedVuls)
 
 	for name, cpes := range map[string]models.FetchedCPEs{
 		"nothing":           {},
 		"entries without":   {CPEs: []models.FetchedCPE{{Title: "a"}}, Deprecated: []models.FetchedCPE{{Title: "b"}}},
 		"empty collections": {CPEs: []models.FetchedCPE{}, Deprecated: []models.FetchedCPE{}},
 	} {
-		inserted = false
-		n, err := fetchStep(func() (models.FetchedCPEs, error) { return cpes, nil }, models.NVD)(&stepDB{insert: ins})
-		if err == nil || !strings.Contains(err.Error(), "no CPEs fetched") || n != 0 || inserted {
-			t.Errorf("%s: step = %d, %v, inserted %v; want 0, an error saying no CPEs fetched, no insert", name, n, err, inserted)
-		}
+		t.Run(name, func(t *testing.T) {
+			for _, feed := range []string{FeedVuls, FeedNVD} {
+				err := loadFeedFile(t, root, feed, cpes)
+				if !errors.Is(err, errNoCPEs) || !strings.Contains(err.Error(), "no CPEs fetched") {
+					t.Errorf("%s: error = %v, want errNoCPEs", feed, err)
+				}
+				if left := tempFiles(t, root, feed); len(left) > 0 {
+					t.Errorf("%s: build files left: %v", feed, left)
+				}
+			}
+			if g := generation(t, root, FeedVuls); g != gen {
+				t.Errorf("vuls CURRENT names %s, want %s", g, gen)
+			}
+			if g := generation(t, root, FeedNVD); g != "" {
+				t.Errorf("nvd published %s on an empty first load", g)
+			}
+		})
 	}
 
-	inserted = false
-	deprecated := models.FetchedCPEs{Deprecated: []models.FetchedCPE{{Title: "b", CPEs: []string{"z"}}}}
-	n, err := fetchStep(func() (models.FetchedCPEs, error) { return deprecated, nil }, models.NVD)(&stepDB{insert: ins})
-	if err != nil || n != 1 || !inserted {
-		t.Errorf("deprecated only: step = %d, %v, inserted %v; want 1, nil, inserted", n, err, inserted)
+	deprecated := models.FetchedCPEs{Deprecated: []models.FetchedCPE{{Title: "Go 1.4", CPEs: []string{"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"}}}}
+	if m := publishFeed(t, root, FeedNVD, deprecated); m.Records != 1 {
+		t.Errorf("deprecated only: %d records, want 1", m.Records)
+	}
+}
+
+// Spec cpe-source, "A short CPE insert is reported" (design D3, CR-035), at
+// conversion: nvd and vuls need every fetched CPE converted, jvn at least
+// one. A short vuls conversion fails before publish and keeps the earlier
+// generation; jvn with one of two passes.
+func TestLoadFileShortConvertFails(t *testing.T) {
+	upstreamSettings(t)
+	root := t.TempDir()
+	publishFeed(t, root, FeedVuls, parityFeed(FeedVuls))
+	gen := generation(t, root, FeedVuls)
+
+	withConvert(t, func(c []models.FetchedCPE, ft models.FetchType, dep bool) []models.CategorizedCpe {
+		rows := models.ConvertToModels(c, ft, dep)
+		return rows[:len(rows)-1]
+	})
+	two := currentCPEs(
+		parityEntry{"Go 1.3rc1", "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*"},
+		parityEntry{"Go 1.4", "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"},
+	)
+	err := loadFeedFile(t, root, FeedVuls, two)
+	var short *shortConvertError
+	if !errors.As(err, &short) || !strings.Contains(err.Error(), "only part of the fetched CPEs converted: 1 of 2 CPEs") {
+		t.Fatalf("vuls error = %v, want a shortConvertError of 1 of 2", err)
+	}
+	if g := generation(t, root, FeedVuls); g != gen {
+		t.Errorf("vuls CURRENT names %s, want %s", g, gen)
+	}
+	if left := tempFiles(t, root, FeedVuls); len(left) > 0 {
+		t.Errorf("build files left: %v", left)
+	}
+
+	jvnTwo := currentCPEs(parityEntry{"Go 1.3", "cpe:/a:golang:go:1.3"}, parityEntry{"Go 1.4", "cpe:/a:golang:go:1.4"})
+	if m := publishFeed(t, root, FeedJVN, jvnTwo); m.Records != 1 {
+		t.Errorf("jvn published %d records, want 1", m.Records)
+	}
+
+	withConvert(t, func([]models.FetchedCPE, models.FetchType, bool) []models.CategorizedCpe { return nil })
+	if err := loadFeedFile(t, root, FeedJVN, jvnTwo); !errors.As(err, &short) || !strings.Contains(err.Error(), "0 of 2 CPEs") {
+		t.Errorf("jvn converting nothing: error = %v, want a shortConvertError of 0 of 2", err)
+	}
+}
+
+// Review focus 5: a NUL byte or invalid UTF-8 in a stored text column would
+// break keySep (order.go) and impossibleValue (api.go), so it fails the row,
+// naming the column. Valid non-ASCII text passes.
+func TestCheckStorable(t *testing.T) {
+	ok := sqlitedb.InsertCpeParams{Vendor: "v", Product: "p", CpeUri: "cpe:/a:v:p", CpeFs: "cpe:2.3:a:v:p:*:*:*:*:*:*:*:*", Title: "t"}
+	columns := []struct {
+		name string
+		set  func(*sqlitedb.InsertCpeParams, string)
+	}{
+		{"vendor", func(r *sqlitedb.InsertCpeParams, v string) { r.Vendor = v }},
+		{"product", func(r *sqlitedb.InsertCpeParams, v string) { r.Product = v }},
+		{"cpe_uri", func(r *sqlitedb.InsertCpeParams, v string) { r.CpeUri = v }},
+		{"cpe_fs", func(r *sqlitedb.InsertCpeParams, v string) { r.CpeFs = v }},
+		{"title", func(r *sqlitedb.InsertCpeParams, v string) { r.Title = v }},
+	}
+	for _, c := range columns {
+		for _, bad := range []struct{ kind, value string }{{"NUL", "a\x00b"}, {"invalid UTF-8", "a\xffb"}} {
+			t.Run(c.name+" "+bad.kind, func(t *testing.T) {
+				row := ok
+				c.set(&row, bad.value)
+				err := checkStorable(row)
+				if err == nil || !strings.Contains(err.Error(), c.name) {
+					t.Errorf("checkStorable(%s %q) = %v, want an error naming %s", c.name, bad.value, err, c.name)
+				}
+			})
+		}
+	}
+	row := ok
+	row.Title = "日本語 製品"
+	if err := checkStorable(row); err != nil {
+		t.Errorf("checkStorable(title 日本語 製品) = %v, want nil", err)
+	}
+}
+
+// Review focus 5 end to end: a title holding a NUL byte (titles pass through
+// ConvertToModels unchanged) fails the item before publish. The earlier
+// generation stays, and the item reads unavailable with an error naming the
+// column and the feed.
+func TestLoadFileRejectsUnstorableValue(t *testing.T) {
+	root := t.TempDir()
+	if res := runFeed(t, root, FeedVuls, cloneStep(parityFeed(FeedVuls))); res != (ingest.Result{Succeeded: 1}) {
+		t.Fatalf("first run = %+v", res)
+	}
+	gen := generation(t, root, FeedVuls)
+
+	bad := currentCPEs(parityEntry{"a\x00b", "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"})
+	if res := runFeed(t, root, FeedVuls, cloneStep(bad)); res != (ingest.Result{Failed: 1}) {
+		t.Fatalf("reload = %+v, want one item failed", res)
+	}
+	if g := generation(t, root, FeedVuls); g != gen {
+		t.Errorf("CURRENT names %s, want the earlier %s", g, gen)
+	}
+	rec, ok := feedRecord(t, root, FeedVuls)
+	if !ok || !strings.Contains(rec.LastError, "title") || !strings.Contains(rec.LastError, "vuls") {
+		t.Fatalf("record = %+v, %v; want an error naming title and vuls", rec, ok)
+	}
+	item := status.Item{Source: Name, Feed: FeedVuls, Enabled: true}
+	if st := status.Derive(t.Context(), item, &rec, time.Hour, time.Now()); st != status.Unavailable {
+		t.Errorf("status = %s, want %s", st, status.Unavailable)
+	}
+}
+
+// Cancelling stops the load at the next chunk: nothing after the chunk in
+// progress is converted, the build is discarded and CURRENT is unchanged.
+func TestLoadFileCancelledBetweenChunks(t *testing.T) {
+	root := t.TempDir()
+	three := currentCPEs(
+		parityEntry{"Go 1.3rc1", "cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*"},
+		parityEntry{"Go 1.4", "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"},
+		parityEntry{"Go 1.5", "cpe:2.3:a:golang:go:1.5:*:*:*:*:*:*:*"},
+	)
+	publishFeed(t, root, FeedVuls, three)
+	gen := generation(t, root, FeedVuls)
+
+	withConvertChunk(t, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	withConvert(t, func(c []models.FetchedCPE, ft models.FetchType, dep bool) []models.CategorizedCpe {
+		calls++
+		if calls == 1 {
+			cancel()
+		}
+		return models.ConvertToModels(c, ft, dep)
+	})
+	src := NewSource(allCPEFeeds, WithFetchSteps(map[string]FetchStep{FeedVuls: cloneStep(three)}))
+	if err := loadFileWith(ctx, t, root, src, FeedVuls); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	if calls != 1 {
+		t.Errorf("%d chunks converted, want 1 of 3", calls)
+	}
+	if g := generation(t, root, FeedVuls); g != gen {
+		t.Errorf("CURRENT names %s, want %s", g, gen)
+	}
+	if left := tempFiles(t, root, FeedVuls); len(left) > 0 {
+		t.Errorf("build files left: %v", left)
+	}
+}
+
+// fetchedTotal counts the CPE strings of both lists.
+func fetchedTotal(cpes models.FetchedCPEs) int {
+	n := 0
+	for _, l := range [][]models.FetchedCPE{cpes.CPEs, cpes.Deprecated} {
+		for _, c := range l {
+			n += len(c.CPEs)
+		}
+	}
+	return n
+}
+
+// bound-ingest-memory D3, applied to NVD: every entry convertChunks read is
+// zeroed once its chunk is written, so the fetched strings can be collected
+// while the load goes on. It converts every fetched CPE, and marks
+// deprecated only the rows of the Deprecated list.
+func TestConvertChunksDropsFetched(t *testing.T) {
+	upstreamSettings(t)
+	withConvertChunk(t, 7)
+	cpes := parityFeed(FeedNVD)
+	current, deprecated := cpes.CPEs, cpes.Deprecated
+	fetched := fetchedTotal(cpes)
+
+	var rows []models.CategorizedCpe
+	converted, err := convertChunks(context.Background(), &cpes, models.NVD, func(c []models.CategorizedCpe) error {
+		rows = append(rows, c...)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if converted != fetched || len(rows) != fetched {
+		t.Errorf("converted %d, yielded %d rows; want the %d fetched", converted, len(rows), fetched)
+	}
+	for i, list := range [][]models.FetchedCPE{current, deprecated} {
+		for j, e := range list {
+			if !reflect.DeepEqual(e, models.FetchedCPE{}) {
+				t.Errorf("list %d entry %d = %+v after convertChunks, want the zero FetchedCPE", i, j, e)
+			}
+		}
+	}
+	var gotDeprecated, wantDeprecated []string
+	for _, r := range rows {
+		if r.Deprecated {
+			gotDeprecated = append(gotDeprecated, r.Title)
+		}
+	}
+	for _, e := range parityFeed(FeedNVD).Deprecated {
+		wantDeprecated = append(wantDeprecated, e.Title)
+	}
+	slices.Sort(gotDeprecated)
+	slices.Sort(wantDeprecated)
+	if !slices.Equal(gotDeprecated, wantDeprecated) {
+		t.Errorf("deprecated rows %v, want the Deprecated list's %v", gotDeprecated, wantDeprecated)
+	}
+}
+
+// go-cpe's insert loop order, at convertChunk entries a chunk: every chunk
+// of CPEs before any chunk of Deprecated, each list cut 5000, 5000, ...,
+// then the rest.
+func TestConvertChunksOrder(t *testing.T) {
+	entries := func(n int) []models.FetchedCPE {
+		out := make([]models.FetchedCPE, n)
+		for i := range out {
+			out[i] = models.FetchedCPE{Title: fmt.Sprint(i), CPEs: []string{"x"}}
+		}
+		return out
+	}
+	type call struct {
+		n          int
+		deprecated bool
+	}
+	var calls, yields []call
+	withConvert(t, func(c []models.FetchedCPE, ft models.FetchType, dep bool) []models.CategorizedCpe {
+		calls = append(calls, call{len(c), dep})
+		out := make([]models.CategorizedCpe, len(c))
+		for i, e := range c {
+			out[i] = models.CategorizedCpe{FetchType: ft, Title: e.Title, Deprecated: dep}
+		}
+		return out
+	})
+	cpes := models.FetchedCPEs{CPEs: entries(12345), Deprecated: entries(5001)}
+	converted, err := convertChunks(context.Background(), &cpes, models.Vuls, func(c []models.CategorizedCpe) error {
+		yields = append(yields, call{len(c), c[0].Deprecated})
+		return nil
+	})
+	if err != nil || converted != 12345+5001 {
+		t.Fatalf("convertChunks = %d, %v; want %d, nil", converted, err, 12345+5001)
+	}
+	want := []call{{5000, false}, {5000, false}, {2345, false}, {5000, true}, {1, true}}
+	if !slices.Equal(calls, want) || !slices.Equal(yields, want) {
+		t.Errorf("converts %v, yields %v; want %v each", calls, yields, want)
+	}
+}
+
+// A cancel inside chunk 1's yield stops convertChunks before chunk 2, and a
+// failing yield stops it with the yield's error.
+func TestConvertChunksCancelled(t *testing.T) {
+	withConvertChunk(t, 1)
+	withConvert(t, func(c []models.FetchedCPE, ft models.FetchType, dep bool) []models.CategorizedCpe {
+		return make([]models.CategorizedCpe, len(c))
+	})
+	three := func() models.FetchedCPEs {
+		return models.FetchedCPEs{CPEs: []models.FetchedCPE{{CPEs: []string{"a"}}, {CPEs: []string{"b"}}, {CPEs: []string{"c"}}}}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	yields := 0
+	cpes := three()
+	_, err := convertChunks(ctx, &cpes, models.Vuls, func([]models.CategorizedCpe) error {
+		yields++
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || yields != 1 {
+		t.Errorf("cancelled in chunk 1: %v after %d yields, want context.Canceled after 1", err, yields)
+	}
+
+	boom := errors.New("disk full")
+	cpes = three()
+	n, err := convertChunks(context.Background(), &cpes, models.Vuls, func([]models.CategorizedCpe) error { return boom })
+	if !errors.Is(err, boom) || n != 0 {
+		t.Errorf("failing yield: %d, %v; want 0, the yield's error", n, err)
+	}
+	if cpes.CPEs[0].CPEs == nil {
+		t.Error("a chunk whose yield failed was zeroed")
 	}
 }

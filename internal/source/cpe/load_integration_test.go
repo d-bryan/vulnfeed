@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 	"github.com/vulsio/go-cpe-dictionary/models"
 
@@ -31,7 +32,9 @@ func loadDB(t *testing.T) (pg *dbtest.Postgres, sourceDSN string) {
 	if err := ingest.SetUpstreamSettings(""); err != nil {
 		t.Fatal(err)
 	}
-	NewSource(defaultCPE).ApplyUpstreamSettings()
+	// The PostgreSQL load records it in fetch_meta; ApplyUpstreamSettings no
+	// longer sets it, since the SQLite load has no fetch_meta.
+	cpeconfig.Revision = upstreamVersion()
 	sourceDSN, err := db.SourceDSN(pg.IngestDSN, schema)
 	if err != nil {
 		t.Fatal(err)
@@ -63,11 +66,10 @@ func fixtureStep(fetchType models.FetchType, rows ...fx) LoadStep {
 	return func(drv cpedb.DB) (int, error) { return len(rows), drv.InsertCpes(fetchType, cpes) }
 }
 
-// load runs one feed of a source whose steps are replaced.
+// load runs the PostgreSQL load of one feed with its step replaced.
 func load(t *testing.T, sourceDSN, feed string, step LoadStep) error {
 	t.Helper()
-	src := NewSource(defaultCPE, WithLoadSteps(map[string]LoadStep{feed: step}))
-	return src.Load(context.Background(), sourceDSN, ingest.Item{Feed: feed})
+	return loadPostgres(context.Background(), sourceDSN, feed, step)
 }
 
 // mustLoad is load that fails the test on error.

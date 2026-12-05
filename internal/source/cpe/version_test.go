@@ -4,8 +4,6 @@ import (
 	"os"
 	"regexp"
 	"testing"
-
-	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 )
 
 // requiredVersion reads the go-cpe-dictionary requirement from the module's
@@ -31,16 +29,5 @@ func TestUpstreamVersion(t *testing.T) {
 	}
 	if got := upstreamVersion(); got != want {
 		t.Errorf("upstreamVersion() = %q, want %q", got, want)
-	}
-}
-
-func TestSetUpstreamRevision(t *testing.T) {
-	old := cpeconfig.Revision
-	t.Cleanup(func() { cpeconfig.Revision = old })
-	cpeconfig.Revision = ""
-
-	setUpstreamRevision()
-	if cpeconfig.Revision != upstreamVersion() {
-		t.Errorf("config.Revision = %q, want %q", cpeconfig.Revision, upstreamVersion())
 	}
 }

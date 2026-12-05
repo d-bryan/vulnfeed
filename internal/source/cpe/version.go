@@ -1,5 +1,6 @@
-// Package cpe is the CPE source module: it loads the CPE feeds through the
-// embedded go-cpe-dictionary into the cpe schema, and serves them through
+// Package cpe is the CPE source module: it fetches the CPE feeds with the
+// embedded go-cpe-dictionary into one SQLite generation per feed under
+// storage.dir (owned-sqlite-storage phase 3), and serves them through
 // listCpeVendorProducts, listCpes and searchCpes (spec cpe-source;
 // add-cpe-module design D1).
 //
@@ -9,8 +10,6 @@ package cpe
 
 import (
 	"github.com/d-bryan/vulnfeed/internal/buildinfo"
-
-	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 )
 
 // upstreamModule is the module path of the embedded upstream (CON-003).
@@ -21,13 +20,4 @@ const upstreamModule = "github.com/vulsio/go-cpe-dictionary"
 // shared build-info lookup (lift-shared-module-code design D1).
 func upstreamVersion() string {
 	return buildinfo.ModuleVersion(upstreamModule)
-}
-
-// setUpstreamRevision sets go-cpe-dictionary's config.Revision, which its
-// GetFetchMeta and UpsertFetchMeta write into fetch_meta (db/rdb.go at
-// v0.10.0). Embedded builds leave it empty otherwise. Only ingest calls it,
-// through Source.ApplyUpstreamSettings (spec ingest-runs, "Source upstream
-// settings are set by ingest only").
-func setUpstreamRevision() {
-	cpeconfig.Revision = upstreamVersion()
 }
