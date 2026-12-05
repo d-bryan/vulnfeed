@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -63,8 +64,40 @@ var portRenames = map[string]string{
 // third-party licences (untrack-spikes-generate-licences D3).
 var copiedFromGoCVE = []string{"fetch.go", "match.go", "rules.go"}
 
-// Every portHashes sum equals upstream's declaration at the pinned version.
+// portHashKeys is the set portHashes must hold, written out so that
+// deleting an entry, and with it a check, fails TestPortMatchesUpstream.
+var portHashKeys = []string{
+	"db/db.go:filterCveDetailByCpeURI",
+	"db/db.go:isCpeURIAlsoDefinedInVerifiedDataSource",
+	"db/db.go:isSamePartVendorProduct",
+	"db/db.go:isSuperORSubset",
+	"db/db.go:makeVersionConstraint",
+	"db/db.go:match",
+	"db/db.go:matchPANOSVer",
+	"db/db.go:matchRpmVer",
+	"db/db.go:matchSemver",
+	"db/rdb.go:RDBDriver.Get",
+	"db/rdb.go:RDBDriver.GetAdvisoriesCisco",
+	"db/rdb.go:RDBDriver.GetAdvisoriesEuvd",
+	"db/rdb.go:RDBDriver.GetAdvisoriesFortinet",
+	"db/rdb.go:RDBDriver.GetAdvisoriesPaloalto",
+	"db/rdb.go:RDBDriver.GetByCpeURI",
+	"db/rdb.go:RDBDriver.GetCveIDs",
+	"db/rdb.go:RDBDriver.InsertJvn",
+	"db/rdb.go:RDBDriver.InsertMitre",
+	"db/rdb.go:RDBDriver.InsertNvd",
+	"db/rdb.go:RDBDriver.getCveIDsByPartVendorProduct",
+	"db/rdb.go:insertJvn",
+	"db/rdb.go:insertMitre",
+	"db/rdb.go:insertNvd",
+}
+
+// Every portHashes sum equals upstream's declaration at the pinned version,
+// and portHashes holds exactly portHashKeys.
 func TestPortMatchesUpstream(t *testing.T) {
+	if got := slices.Sorted(maps.Keys(portHashes)); !slices.Equal(got, portHashKeys) {
+		t.Errorf("portHashes keys = %v, want %v", got, portHashKeys)
+	}
 	hashes, _ := scanHTTPPaths(t, upstreamSourceDir(t))
 	for name, want := range portHashes {
 		got, ok := hashes[name]
