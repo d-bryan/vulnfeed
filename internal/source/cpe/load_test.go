@@ -109,16 +109,23 @@ func publishFeed(t *testing.T, root, feed string, cpes models.FetchedCPEs) store
 func runFeed(t *testing.T, root, feed string, step FetchStep) ingest.Result {
 	t.Helper()
 	upstreamSettings(t)
-	src := NewSource(allCPEFeeds, WithFetchSteps(map[string]FetchStep{feed: step}))
-	items, err := ingest.Select(src, ingest.Selection{Feed: feed})
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := ingest.Run(context.Background(), src, items, ingest.Options{StorageDir: root, CodeVersion: "test", Logger: discard})
+	res, err := ingestFeed(root, feed, step)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return res
+}
+
+// ingestFeed is runFeed's ingest run, with upstream settings already set.
+// It returns its error rather than failing a test, so it can run off the
+// test goroutine (withinTimeout).
+func ingestFeed(root, feed string, step FetchStep) (ingest.Result, error) {
+	src := NewSource(allCPEFeeds, WithFetchSteps(map[string]FetchStep{feed: step}))
+	items, err := ingest.Select(src, ingest.Selection{Feed: feed})
+	if err != nil {
+		return ingest.Result{}, err
+	}
+	return ingest.Run(context.Background(), src, items, ingest.Options{StorageDir: root, CodeVersion: "test", Logger: discard})
 }
 
 // generation is the file CURRENT names for feed, or "" when nothing is
@@ -582,16 +589,50 @@ func TestCheckConvertible(t *testing.T) {
 	}
 }
 
+// shorten keeps an error message's repeat of a fetched value to shortenAt
+// bytes, cutting at a rune boundary; a prefix with no rune start (invalid
+// UTF-8, which checkStorable refuses) is cut at shortenAt rather than
+// dropped.
+func TestShorten(t *testing.T) {
+	tests := []struct {
+		name, in, want string
+	}{
+		{"short", "abc", "abc"},
+		{"at the limit", strings.Repeat("v", shortenAt), strings.Repeat("v", shortenAt)},
+		{"over the limit", strings.Repeat("v", shortenAt+1), strings.Repeat("v", shortenAt) + "…"},
+		{"rune across the cut", strings.Repeat("v", shortenAt-1) + "é" + "v", strings.Repeat("v", shortenAt-1) + "…"},
+		{"no rune start", strings.Repeat("\x80", shortenAt+10), strings.Repeat("\x80", shortenAt) + "…"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := shorten(tt.in); got != tt.want {
+				t.Errorf("shorten(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
 // withinTimeout runs f and fails the test if it does not return within d:
 // a load that reaches upstream's converter with an entry holding no CPE
-// string never returns.
-func withinTimeout[T any](t *testing.T, d time.Duration, f func() T) T {
+// string never returns. f runs off the test goroutine, so it must not call
+// t.Fatal; its error is reported here instead.
+func withinTimeout[T any](t *testing.T, d time.Duration, f func() (T, error)) T {
 	t.Helper()
-	done := make(chan T, 1)
-	go func() { done <- f() }()
+	type result struct {
+		v   T
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		v, err := f()
+		done <- result{v, err}
+	}()
 	select {
-	case v := <-done:
-		return v
+	case r := <-done:
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		return r.v
 	case <-time.After(d):
 		t.Fatalf("still running after %s", d)
 		var zero T
@@ -625,7 +666,8 @@ func TestLoadFileRejectsEntryWithoutOneCPE(t *testing.T) {
 
 			bad := parityFeed(FeedVuls)
 			bad.CPEs = append(bad.CPEs, tc.entry)
-			res := withinTimeout(t, 30*time.Second, func() ingest.Result { return runFeed(t, root, FeedVuls, cloneStep(bad)) })
+			upstreamSettings(t)
+			res := withinTimeout(t, 30*time.Second, func() (ingest.Result, error) { return ingestFeed(root, FeedVuls, cloneStep(bad)) })
 			if res != (ingest.Result{Failed: 1}) {
 				t.Fatalf("run = %+v, want one item failed", res)
 			}

@@ -165,14 +165,14 @@ func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.Fetche
 		for i := range chunk {
 			row := insertParams(&chunk[i])
 			if err := checkStorable(row); err != nil {
-				return fmt.Errorf("CPE %q: %w", row.CpeFs, err)
+				return fmt.Errorf("CPE %q: %w", shorten(row.CpeFs), err)
 			}
 			tq, err := bt.Row(ctx)
 			if err != nil {
 				return err
 			}
 			if err := tq.InsertCpe(ctx, row); err != nil {
-				return fmt.Errorf("insert %q: %w", row.CpeFs, err)
+				return fmt.Errorf("insert %q: %w", shorten(row.CpeFs), err)
 			}
 			rows++
 		}

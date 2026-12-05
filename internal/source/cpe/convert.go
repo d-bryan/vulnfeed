@@ -102,7 +102,8 @@ func checkConvertible(cpes *models.FetchedCPEs, fetchType models.FetchType) erro
 const shortenAt = 120
 
 // shorten cuts s to at most shortenAt bytes, at a rune boundary, marking
-// the cut.
+// the cut. A prefix with no rune start at all (invalid UTF-8) is cut at
+// shortenAt, so the message still shows the bytes rather than only the mark.
 func shorten(s string) string {
 	if len(s) <= shortenAt {
 		return s
@@ -110,6 +111,9 @@ func shorten(s string) string {
 	i := shortenAt
 	for i > 0 && !utf8.RuneStart(s[i]) {
 		i--
+	}
+	if i == 0 {
+		i = shortenAt
 	}
 	return s[:i] + "…"
 }

@@ -32,29 +32,49 @@ func TestMalformedParameters(t *testing.T) {
 	publishParity(t, root, parityFeedOrder...)
 	h := cpeHandler(t, newTestStore(t, root, allCPEFeeds))
 
+	// anyStatus accepts any 4xx problem+json or a 200.
+	const anyStatus = 0
 	type request struct {
 		path      string
 		wantEmpty bool // a 200 must hold no item
+		status    int  // the status the row must answer, or anyStatus
 	}
 	var reqs []request
 	for _, v := range malformedValues {
 		p, q := pathValue(v), url.QueryEscape(v)
 		reqs = append(reqs,
-			request{"/v1/cpes/" + p + "/x", true},
-			request{"/v1/cpes/linux/" + p, true},
-			request{"/v1/cpes/" + p + "/" + p, true},
-			request{"/v1/cpes/search?title=" + q, false},
-			request{"/v1/cpes/search?title=" + q + "&limit=1", false},
-			request{"/v1/cpes/vendor-products?cursor=" + q, false},
-			request{"/v1/cpes/linux/linux_kernel?cursor=" + q, false},
-			request{"/v1/cpes/" + p + "/x?cursor=" + q, true},
-			request{"/v1/cpes/search?title=go&limit=" + q, false},
-			request{"/v1/cpes/vendor-products?limit=" + q, false},
+			request{"/v1/cpes/" + p + "/x", true, anyStatus},
+			request{"/v1/cpes/linux/" + p, true, anyStatus},
+			request{"/v1/cpes/" + p + "/" + p, true, anyStatus},
+			request{"/v1/cpes/search?title=" + q, false, anyStatus},
+			request{"/v1/cpes/search?title=" + q + "&limit=1", false, anyStatus},
+			request{"/v1/cpes/vendor-products?cursor=" + q, false, anyStatus},
+			request{"/v1/cpes/linux/linux_kernel?cursor=" + q, false, anyStatus},
+			request{"/v1/cpes/" + p + "/x?cursor=" + q, true, anyStatus},
+			request{"/v1/cpes/search?title=go&limit=" + q, false, anyStatus},
+			request{"/v1/cpes/vendor-products?limit=" + q, false, anyStatus},
 		)
+	}
+	// title's maxLength:"128" boundary. Huma counts characters, not bytes,
+	// so 128 two-byte characters pass.
+	for _, b := range []struct {
+		title  string
+		status int
+	}{
+		{strings.Repeat("v", 128), http.StatusOK},
+		{strings.Repeat("v", 129), http.StatusUnprocessableEntity},
+		{strings.Repeat("é", 128), http.StatusOK},
+		{strings.Repeat("é", 129), http.StatusUnprocessableEntity},
+	} {
+		reqs = append(reqs, request{"/v1/cpes/search?title=" + url.QueryEscape(b.title), false, b.status})
 	}
 	for _, r := range reqs {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, r.path, nil))
+		if r.status != anyStatus && rec.Code != r.status {
+			t.Errorf("GET %s = %d %s, want %d", r.path, rec.Code, rec.Body, r.status)
+			continue
+		}
 		switch {
 		case rec.Code >= 400 && rec.Code < 500:
 			if !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") {
