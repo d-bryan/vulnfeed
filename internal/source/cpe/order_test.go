@@ -10,7 +10,7 @@ import (
 
 // Spec cpe-source, "List CPE vendor/product pairs": byte order by vendor,
 // then product; each pair once. Deprecated-only pairs come from the read
-// (TestReadsMatchUpstream holds them).
+// (TestReadsMatchRecorded holds them).
 func TestPairOrder(t *testing.T) {
 	got := buildPairs([]pairRow{
 		{"linux", "linux_kernel"},

@@ -1,7 +1,9 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -372,6 +374,42 @@ func TestPublishPathWithURICharacters(t *testing.T) {
 	}
 	if m.Generation != b.Generation {
 		t.Errorf("Current generation = %q, want %q", m.Generation, b.Generation)
+	}
+}
+
+// serve opens generations with fileURI's mode=ro&immutable=1 and relies on
+// SQLite itself refusing writes: a driver that dropped the URI query would
+// open the file read-write. The root holds URI characters, so the escaping
+// is exercised too.
+func TestReadOnlyOpenRefusesWrites(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "a#b?c%d")
+	b := publishOne(t, root)
+	path := filepath.Join(ItemDir(root, "msrc", "msrc"), b.Generation)
+	before, err := os.ReadFile(path) //nolint:gosec // G304: a path under the test's temp dir
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open(Driver, fileURI(path, "mode=ro&immutable=1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }() // read-only: a close error loses nothing
+	ctx := context.Background()
+	var n int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM t").Scan(&n); err != nil {
+		t.Fatalf("read on a read-only open: %v", err)
+	}
+	for _, stmt := range []string{"INSERT INTO t VALUES (1)", "CREATE TABLE u (x INTEGER)"} {
+		if _, err := db.ExecContext(ctx, stmt); err == nil {
+			t.Errorf("Exec(%q) on a read-only open = nil error, want a refusal", stmt)
+		}
+	}
+	after, err := os.ReadFile(path) //nolint:gosec // G304: a path under the test's temp dir
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Error("generation file changed under a read-only open")
 	}
 }
 

@@ -29,7 +29,8 @@ type titleCpe struct {
 // in each query's SQL order, so the first row of a repeated (uri,
 // deprecated) is the first feed's smallest formatted string, the one
 // sortUnique and flatten keep (Global constraints, Order).
-// TestReadsMatchUpstream holds the results equal to upstream's own reads.
+// TestReadsMatchRecorded holds the results equal to upstream's own reads,
+// as recorded from go-cpe's SQLite driver.
 
 // pairs returns the distinct vendor/product pairs of each feed, current or
 // deprecated. Unsorted.
