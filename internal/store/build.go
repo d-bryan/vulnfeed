@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,13 @@ const (
 
 // syncDir is a seam so a test can see when Publish syncs the directory.
 var syncDir = durable.SyncDir
+
+// generationNow and generationRand are seams so a test can publish two
+// generations in one second whose names sort backwards.
+var (
+	generationNow            = time.Now
+	generationRand io.Reader = rand.Reader
+)
 
 // ErrNotPublished is returned when an item has no CURRENT file, so no
 // generation has been published.
@@ -55,7 +63,7 @@ func NewBuild(ctx context.Context, root, source, item string) (*Build, error) {
 	if err := removeStaleTemps(dir); err != nil {
 		return nil, err
 	}
-	gen, err := newGeneration(time.Now(), rand.Reader)
+	gen, err := newGeneration(generationNow(), generationRand)
 	if err != nil {
 		return nil, err
 	}

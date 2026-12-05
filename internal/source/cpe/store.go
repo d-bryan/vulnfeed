@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -103,13 +104,17 @@ func (v *view) empty() bool { return len(v.handles) == 0 }
 
 // stamp names the generations the view reads, the list cache's stamp
 // (spec section 5, "List caches"). Each generation name is quoted, so no
-// name can run into the next whatever it holds.
+// name can run into the next whatever it holds. Its Order holds each enabled
+// feed's install number, at the feed's index in Store.feeds, 0 for a feed
+// with nothing published: what olderStamp orders views by.
 func (v *view) stamp() cache.Stamp {
 	parts := make([]string, len(v.handles))
+	order := make([]uint64, len(v.s.feeds))
 	for i, h := range v.handles {
 		parts[i] = v.feeds[i] + "=" + strconv.Quote(h.Meta.Generation)
+		order[slices.Index(v.s.feeds, v.feeds[i])] = h.Installed
 	}
-	return cache.Stamp{Gen: strings.Join(parts, ";")}
+	return cache.Stamp{Gen: strings.Join(parts, ";"), Order: order}
 }
 
 // release gives back every handle of the view.

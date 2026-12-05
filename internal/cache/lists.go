@@ -25,10 +25,16 @@ import (
 // stamps are equal when every part is. A file-backed module (cpe) sets Gen
 // instead: the generation names of the files a request read, so a
 // republished file is a new stamp.
+//
+// Order orders stamps without naming them: only Config.Older reads it, and
+// it takes no part in Equal. cpe sets one install number per enabled feed
+// (store.Handle.Installed, 0 for a feed with nothing published), because
+// generation names do not sort in publish order.
 type Stamp struct {
-	At  time.Time
-	Seq int64
-	Gen string
+	At    time.Time
+	Seq   int64
+	Gen   string
+	Order []uint64
 }
 
 // Equal reports whether s and o name the same state of the data.
@@ -49,6 +55,13 @@ type Config struct {
 	LRUMax int
 	// Label names the module in the build log, such as "CVE".
 	Label string
+	// Older, when set, reports whether a stamp the cache has not seen is
+	// older than the one its entries belong to. Such a stamp neither resets
+	// the cache nor is kept: its value is built for the caller alone. It
+	// must answer true for stamps it cannot order (newer on one feed, older
+	// on another), so only a stamp at least as new on every feed moves the
+	// cache. nil (cve) keeps the order-free rule: every unseen stamp resets.
+	Older func(at, built Stamp) bool
 }
 
 // Lists is serve's in-memory cache of the sorted sets a module's list
@@ -110,16 +123,20 @@ var errNoStamp = errors.New("list cache has no stamp function; use GetAt")
 // opened). built is the stamp the returned value was built under.
 //
 // built can differ from at: a caller holding a stamp the cache has already
-// replaced is answered from the current entry (see lookupStamped), which belongs to
-// a newer generation. A caller that combines the value with other data it
-// read under at must compare built with at and, on a mismatch, drop the value
-// and compute it uncached, so one response never mixes generations.
+// replaced is answered from the current entry (see lookupStamped), which
+// belongs to a newer generation. A caller that combines the value with other
+// data it read under at must compare built with at and, on a mismatch, drop
+// the value and compute it uncached, so one response never mixes
+// generations. A caller holding an unseen stamp that Config.Older places
+// behind the cache's gets a value built for it alone, at its own stamp: it
+// is never kept and never resets the cache.
 func (l *Lists) GetAt(ctx context.Context, at Stamp, key string, build func(context.Context) (any, int, error)) (v any, built Stamp, err error) {
-	if v, b, ok := l.lookupStamped(at, key); ok {
+	if v, b, ok, _ := l.lookupStamped(at, key); ok {
 		return v, b, nil
 	}
 	r, err, _ := l.group.Do(key+"@"+at.At.Format(time.RFC3339Nano)+"#"+strconv.FormatInt(at.Seq, 10)+"#"+at.Gen, func() (any, error) {
-		if v, b, ok := l.lookupStamped(at, key); ok {
+		v, b, ok, behind := l.lookupStamped(at, key)
+		if ok {
 			return stamped{v, b}, nil
 		}
 		start := time.Now()
@@ -128,7 +145,9 @@ func (l *Lists) GetAt(ctx context.Context, at Stamp, key string, build func(cont
 			return nil, err
 		}
 		l.cfg.Logger.InfoContext(ctx, "built a "+l.cfg.Label+" list", "entry", key, "count", n, "duration", time.Since(start))
-		l.keep(at, key, v)
+		if !behind {
+			l.keep(at, key, v)
+		}
 		return stamped{v, at}, nil
 	})
 	if err != nil {
@@ -144,29 +163,38 @@ type stamped struct {
 	at Stamp
 }
 
-// lookup is lookupStamped without the stamp.
-func (l *Lists) lookup(at Stamp, key string) (any, bool) {
-	v, _, ok := l.lookupStamped(at, key)
-	return v, ok
-}
-
 // lookupStamped returns the entry for key under Stamp at, and the stamp the
-// entries belong to (at itself unless at was replaced). A stamp the cache has
-// not seen drops every entry first. A stamp the cache has already replaced
-// belongs to a request that read it before a newer build: it is answered
-// from the current entries and never resets them, so the cache only moves
-// forward. "Replaced" is the test, not "smaller", so neither a clock that
-// steps back nor a falling sequence number can freeze the cache
-// (fix-api-data-edge-cases D4). The current entry is at least as new as one
-// the request would build, since both come after the load that replaced its
-// stamp.
-func (l *Lists) lookupStamped(at Stamp, key string) (any, Stamp, bool) {
+// entries belong to (at itself unless at is behind them). behind reports
+// that at is not the entries' stamp and must not reset them, so a value
+// built for it must not be kept.
+//
+// A stamp the cache has already replaced belongs to a request that read it
+// before a newer build: it is answered from the current entries and never
+// resets them, so the cache only moves forward. Without Config.Older,
+// "replaced" is the only test, not "smaller", so neither a clock that steps
+// back nor a falling sequence number can freeze the cache
+// (fix-api-data-edge-cases D4); every other unseen stamp drops every entry
+// first. The current entry is at least as new as one the request would
+// build, since both come after the load that replaced its stamp.
+//
+// With Config.Older, an unseen stamp it places behind the entries' (one
+// read before the cache's stamp, but never looked up until now, such as
+// the tuple a view takes between two feeds' publishes in one ingest cpe
+// run) is behind too, with no entry: deciding it here, under mu, leaves no
+// window for a reset between the check and the lookup. Resetting to it
+// would push the newer stamp into the replaced list, and every request on
+// the newer stamp would then be answered from the older entries until the
+// next ingest.
+func (l *Lists) lookupStamped(at Stamp, key string) (v any, built Stamp, ok, behind bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !l.seen || !at.Equal(l.built) {
 		if l.seen && l.replaced(at) {
-			v, ok := l.current(key)
-			return v, l.built, ok
+			v, ok = l.current(key)
+			return v, l.built, ok, true
+		}
+		if l.seen && l.cfg.Older != nil && l.cfg.Older(at, l.built) {
+			return nil, l.built, false, true
 		}
 		if l.seen {
 			l.old = append(l.old, l.built)
@@ -179,8 +207,8 @@ func (l *Lists) lookupStamped(at Stamp, key string) (any, Stamp, bool) {
 		l.order.Init()
 		l.built, l.seen = at, true
 	}
-	v, ok := l.current(key)
-	return v, l.built, ok
+	v, ok = l.current(key)
+	return v, l.built, ok, false
 }
 
 // replaced reports whether the cache has moved past at. Callers hold mu.

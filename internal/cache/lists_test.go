@@ -180,7 +180,7 @@ func TestListsOlderStampNotKept(t *testing.T) {
 	build := func(context.Context) (any, int, error) {
 		n.Add(1)
 		s.set(t0.Add(time.Minute)) // a load lands while the entry builds
-		_, _ = l.lookup(Stamp{At: t0.Add(time.Minute)}, "other")
+		_, _, _, _ = l.lookupStamped(Stamp{At: t0.Add(time.Minute)}, "other")
 		return "old", 1, nil
 	}
 	if v, err := l.Get(ctx, "ids", build); err != nil || v != "old" {
@@ -491,5 +491,135 @@ func TestListsGetWithoutStampFunc(t *testing.T) {
 	v, err := l.Get(context.Background(), "k", counter(&n, "v"))
 	if err == nil || v != nil || n.Load() != 0 {
 		t.Errorf("Get = %v, %v after %d builds; want an error and no build", v, err, n.Load())
+	}
+}
+
+// olderByOrder is the comparator a file-backed module passes as
+// Config.Older: at is older when any of its install numbers is below
+// built's, and a missing number counts as 0, the oldest.
+func olderByOrder(at, built Stamp) bool {
+	for i, b := range built.Order {
+		var a uint64
+		if i < len(at.Order) {
+			a = at.Order[i]
+		}
+		if a < b {
+			return true
+		}
+	}
+	return false
+}
+
+// newOrderedLists is a GetAt cache that orders stamps with olderByOrder.
+func newOrderedLists() *Lists {
+	return NewLists(Config{Logger: slog.New(slog.DiscardHandler), LRUPrefix: testPrefix, LRUMax: 8, Label: "TEST", Older: olderByOrder})
+}
+
+// ordered is a stamp named gen with one install number per feed.
+func ordered(gen string, order ...uint64) Stamp { return Stamp{Gen: gen, Order: order} }
+
+// Phase 3 final review, finding 1 (a, d): a request holding a tuple the
+// cache never saw, older than the one it holds (the intermediate tuple of
+// one ingest cpe run), is built for uncached at its own stamp. The cache
+// keeps the newer tuple's entries, and later requests on it are answered
+// from them with no build.
+func TestListsUnseenOlderStampDoesNotReset(t *testing.T) {
+	l := newOrderedLists()
+	ctx := context.Background()
+	var n atomic.Int64
+	t1, t2, mid := ordered("t1", 1, 1), ordered("t2", 2, 2), ordered("mid", 2, 1)
+	_, _, _ = l.GetAt(ctx, t1, "k", counter(&n, "from-t1"))
+	_, _, _ = l.GetAt(ctx, t1, testPrefix+"p", counter(&n, "p-t1"))
+	_, _, _ = l.GetAt(ctx, t2, "k", counter(&n, "from-t2"))
+	_, _, _ = l.GetAt(ctx, t2, testPrefix+"p", counter(&n, "p-t2"))
+
+	v, built, err := l.GetAt(ctx, mid, "k", counter(&n, "from-mid"))
+	if err != nil || v != "from-mid" || !built.Equal(mid) || n.Load() != 5 {
+		t.Fatalf("GetAt(mid) = %v at %v, %v after %d builds; want a build of from-mid at mid, 5 builds", v, built, err, n.Load())
+	}
+	for range 3 {
+		if v, built, err := l.GetAt(ctx, t2, "k", counter(&n, "rebuilt")); err != nil || v != "from-t2" || !built.Equal(t2) {
+			t.Errorf("GetAt(t2) after mid = %v at %v, %v; want t2's cached entry", v, built, err)
+		}
+		if v, built, _ := l.GetAt(ctx, t2, testPrefix+"p", counter(&n, "rebuilt")); v != "p-t2" || !built.Equal(t2) {
+			t.Errorf("GetAt(t2, LRU key) after mid = %v at %v; want t2's cached entry", v, built)
+		}
+	}
+	if n.Load() != 5 {
+		t.Errorf("builds after mid = %d, want 5: t2's entries were dropped", n.Load())
+	}
+	// mid's build was not kept: it builds again, and t2 still holds.
+	if v, _, _ := l.GetAt(ctx, mid, "k", counter(&n, "mid-again")); v != "mid-again" || n.Load() != 6 {
+		t.Errorf("second GetAt(mid) = %v after %d builds, want a fresh build", v, n.Load())
+	}
+	if v, _, _ := l.GetAt(ctx, t2, "k", counter(&n, "rebuilt")); v != "from-t2" || n.Load() != 6 {
+		t.Errorf("GetAt(t2) after the second mid = %v after %d builds, want t2's entry", v, n.Load())
+	}
+}
+
+// Finding 1 (b): a tuple newer on one feed and older on another is
+// incomparable. It counts as older: built uncached, no reset.
+func TestListsIncomparableStampDoesNotReset(t *testing.T) {
+	l := newOrderedLists()
+	ctx := context.Background()
+	var n atomic.Int64
+	t2, x := ordered("t2", 2, 2), ordered("x", 3, 1)
+	_, _, _ = l.GetAt(ctx, t2, "k", counter(&n, "from-t2"))
+	if v, built, _ := l.GetAt(ctx, x, "k", counter(&n, "from-x")); v != "from-x" || !built.Equal(x) {
+		t.Fatalf("GetAt(x) = %v at %v, want from-x built at x", v, built)
+	}
+	if v, built, _ := l.GetAt(ctx, t2, "k", counter(&n, "rebuilt")); v != "from-t2" || !built.Equal(t2) || n.Load() != 2 {
+		t.Errorf("GetAt(t2) after x = %v at %v after %d builds; want t2's entry, 2 builds", v, built, n.Load())
+	}
+	// A tuple missing a feed counts that feed as oldest.
+	short := ordered("short", 9)
+	if v, _, _ := l.GetAt(ctx, short, "k", counter(&n, "from-short")); v != "from-short" {
+		t.Fatalf("GetAt(short) = %v, want from-short", v)
+	}
+	if v, _, _ := l.GetAt(ctx, t2, "k", counter(&n, "rebuilt")); v != "from-t2" || n.Load() != 3 {
+		t.Errorf("GetAt(t2) after a tuple missing a feed = %v after %d builds; want t2's entry", v, n.Load())
+	}
+}
+
+// Finding 1 (c): a tuple newer on one feed and equal on the others, or
+// newer on all, resets the cache; the tuple it replaced is then answered
+// from the newer entries, as before.
+func TestListsNewerStampResets(t *testing.T) {
+	l := newOrderedLists()
+	ctx := context.Background()
+	var n atomic.Int64
+	t2, t3, t4 := ordered("t2", 2, 2), ordered("t3", 3, 2), ordered("t4", 4, 4)
+	_, _, _ = l.GetAt(ctx, t2, "k", counter(&n, "from-t2"))
+	if v, built, _ := l.GetAt(ctx, t3, "k", counter(&n, "from-t3")); v != "from-t3" || !built.Equal(t3) || n.Load() != 2 {
+		t.Fatalf("GetAt(t3) = %v at %v after %d builds, want a rebuild at t3", v, built, n.Load())
+	}
+	if v, _, _ := l.GetAt(ctx, t4, "k", counter(&n, "from-t4")); v != "from-t4" || n.Load() != 3 {
+		t.Fatalf("GetAt(t4) = %v after %d builds, want a rebuild", v, n.Load())
+	}
+	if v, built, _ := l.GetAt(ctx, t4, "k", counter(&n, "rebuilt")); v != "from-t4" || !built.Equal(t4) || n.Load() != 3 {
+		t.Errorf("second GetAt(t4) = %v at %v after %d builds, want t4's cached entry", v, built, n.Load())
+	}
+	if v, built, _ := l.GetAt(ctx, t2, "k", counter(&n, "late")); v != "from-t4" || !built.Equal(t4) {
+		t.Errorf("GetAt(t2) after t4 = %v at %v, want t4's entry (replaced rule)", v, built)
+	}
+}
+
+// Without Config.Older (cve), an unseen stamp resets the cache whatever
+// its Order says: the rule stays clock- and order-independent.
+func TestListsWithoutOlderResetsOnUnseen(t *testing.T) {
+	l := newGenLists()
+	ctx := context.Background()
+	var n atomic.Int64
+	_, _, _ = l.GetAt(ctx, ordered("t2", 2, 2), "k", counter(&n, "from-t2"))
+	_, _, _ = l.GetAt(ctx, ordered("mid", 2, 1), "k", counter(&n, "from-mid"))
+	if v, _, _ := l.GetAt(ctx, ordered("mid", 2, 1), "k", counter(&n, "again")); v != "from-mid" || n.Load() != 2 {
+		t.Errorf("GetAt(mid) again = %v after %d builds, want mid's kept entry", v, n.Load())
+	}
+}
+
+// Order does not take part in Equal: it orders stamps, Gen names them.
+func TestListsStampOrderNotInEqual(t *testing.T) {
+	if !ordered("g", 1).Equal(ordered("g", 2)) {
+		t.Error("stamps with one Gen and different Order are not Equal")
 	}
 }

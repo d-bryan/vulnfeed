@@ -62,6 +62,12 @@ func (e *SchemaError) Error() string {
 type Handle[Q any] struct {
 	Q    Q
 	Meta Meta
+	// Installed numbers the generation in the order this Reader installed
+	// it, from 1. The Reader installs only what CURRENT names, under its
+	// lock, so a higher number is a later publish; generation names are no
+	// such order, since two publishes in one second sort by their random
+	// suffix. The numbers belong to this Reader alone.
+	Installed uint64
 
 	r    *Reader[Q]
 	g    *openGeneration[Q]
@@ -77,12 +83,13 @@ func (h *Handle[Q]) Release() {
 // openGeneration is one generation opened read-only. refs is guarded by the
 // owning Reader's mutex.
 type openGeneration[Q any] struct {
-	name   string
-	db     *sql.DB
-	q      Q
-	meta   Meta
-	refs   int
-	closed bool
+	name      string
+	db        *sql.DB
+	q         Q
+	meta      Meta
+	installed uint64 // set once, under the Reader's mutex, before any handle sees it
+	refs      int
+	closed    bool
 }
 
 // Reader serves reads of one item's current generation. It follows CURRENT:
@@ -96,9 +103,10 @@ type Reader[Q any] struct {
 
 	opening singleflight.Group
 
-	mu     sync.Mutex // guards the fields below and every generation's refs and closed
-	open   *openGeneration[Q]
-	closed bool
+	mu       sync.Mutex // guards the fields below and every generation's refs and closed
+	open     *openGeneration[Q]
+	closed   bool
+	installs uint64 // generations installed so far; the last one's Handle.Installed
 	// failed remembers the last deterministic open failure, so a generation that
 	// cannot be opened is not reopened by every request while CURRENT names it.
 	failed struct {
@@ -135,7 +143,7 @@ func (r *Reader[Q]) Acquire(ctx context.Context) (*Handle[Q], error) {
 		g, err := r.acquireNamed(ctx, name)
 		switch {
 		case err == nil:
-			return &Handle[Q]{Q: g.q, Meta: g.meta, r: r, g: g}, nil
+			return &Handle[Q]{Q: g.q, Meta: g.meta, Installed: g.installed, r: r, g: g}, nil
 		case errors.Is(err, errSuperseded):
 			continue
 		case errors.Is(err, os.ErrNotExist) && !retried:
@@ -277,6 +285,8 @@ func (r *Reader[Q]) openAndInstall(ctx context.Context, name string) (*openGener
 		return nil, errSuperseded
 	}
 	old := r.open
+	r.installs++
+	g.installed = r.installs
 	r.open = g
 	r.failed.name, r.failed.err = "", nil
 	g.refs = 1

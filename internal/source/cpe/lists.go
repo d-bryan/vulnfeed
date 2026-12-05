@@ -30,7 +30,33 @@ func pairKey(vendor, product string) string { return pairPrefix + vendor + "\x00
 // feed is a new stamp and no list outlives the files it was read from (spec
 // section 5, "List caches").
 func newLists(logger *slog.Logger) *cache.Lists {
-	return cache.NewLists(cache.Config{Logger: logger, LRUPrefix: pairPrefix, LRUMax: pairListsMax, Label: "CPE"})
+	return cache.NewLists(cache.Config{Logger: logger, LRUPrefix: pairPrefix, LRUMax: pairListsMax, Label: "CPE", Older: olderStamp})
+}
+
+// olderStamp is the list cache's order on view stamps (cache.Config.Older):
+// at is behind built unless it is at least as new on every feed, by each
+// feed's install number (store.Handle.Installed). A tuple older on one feed
+// and newer on another is behind too: only a tuple that has caught up on
+// every feed moves the cache, so it moves forward only. Install numbers,
+// not generation names, give the order, since two publishes of one feed in
+// one second have names that sort by their random suffix.
+//
+// A feed with nothing published has 0, the oldest. The cost: should a
+// published feed's CURRENT go away (ingest never removes one; an operator
+// deleting the item directory would), every later view is behind the
+// cache, and each list is built uncached on every request until the feed is
+// published again or serve restarts.
+func olderStamp(at, built cache.Stamp) bool {
+	for i, b := range built.Order {
+		var a uint64
+		if i < len(at.Order) {
+			a = at.Order[i]
+		}
+		if a < b {
+			return true
+		}
+	}
+	return false
 }
 
 // ListPairs returns, in pairOrder, every vendor/product pair with a CPE in
@@ -50,8 +76,9 @@ func (s *Store) ListPairs(ctx context.Context) ([]CpeVendorProduct, error) {
 	if v.empty() {
 		return nil, nil
 	}
-	// The cache may answer a view it has moved past from a newer generation's
-	// entry: the response is still one generation's, the newer one.
+	// The cache answers a view whose stamp it has replaced from the current,
+	// newer entry, and builds for an unseen older view uncached: either way
+	// the response is one generation tuple's.
 	out, _, err := s.lists.GetAt(ctx, v.stamp(), pairsKey, func(ctx context.Context) (any, int, error) {
 		rows, err := v.pairs(ctx)
 		if err != nil {

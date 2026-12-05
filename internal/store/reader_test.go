@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -92,6 +93,51 @@ func TestAcquireFollowsCurrent(t *testing.T) {
 	}
 	if h1.Meta.Generation == h2.Meta.Generation {
 		t.Errorf("both handles name generation %s", h1.Meta.Generation)
+	}
+}
+
+// Phase 3 final review, finding 1 (e): two publishes in one second whose
+// names sort the wrong way round. Handle.Installed follows the order the
+// Reader installed them in, which is CURRENT's order, not the names'; a
+// handle on the open generation repeats its number.
+func TestHandleInstalledFollowsInstallOrder(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	r := dbReader(root, 1)
+	t.Cleanup(func() { _ = r.Close() })
+	oldNow, oldRand := generationNow, generationRand
+	t.Cleanup(func() { generationNow, generationRand = oldNow, oldRand })
+	second := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	generationNow = func() time.Time { return second }
+	generationRand = bytes.NewReader([]byte{0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0})
+
+	first := publishValue(t, root, "a", 1)
+	h1, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h1.Release()
+	again, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.Release()
+	next := publishValue(t, root, "b", 1)
+	if next >= first {
+		t.Fatalf("setup: generation names %s then %s do not sort backwards", first, next)
+	}
+	h2, err := r.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h2.Release()
+
+	if h1.Installed == 0 || again.Installed != h1.Installed {
+		t.Errorf("Installed = %d, then %d on the same generation; want one non-zero number", h1.Installed, again.Installed)
+	}
+	if h2.Installed <= h1.Installed {
+		t.Errorf("Installed of %s (published second) = %d, of %s = %d; want the later install higher",
+			next, h2.Installed, first, h1.Installed)
 	}
 }
 

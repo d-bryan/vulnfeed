@@ -295,6 +295,86 @@ func TestListsFollowGeneration(t *testing.T) {
 	}
 }
 
+// Phase 3 final review, finding 1: one ingest cpe run publishes nvd, then
+// vuls. A request whose view was taken between the two holds a tuple
+// (nvd new, vuls old) the cache never saw, and asks only after the full new
+// tuple was built. It gets a value built for it alone; the cache stays on
+// the new tuple, so later requests get its lists, with no rebuild.
+func TestListsIgnoreIntermediateView(t *testing.T) {
+	root := t.TempDir()
+	publishParity(t, root, FeedNVD, FeedVuls)
+	logs := &syncBuffer{}
+	s := NewStore(root, allCPEFeeds, slog.New(slog.NewJSONHandler(logs, nil)))
+	t.Cleanup(s.Close)
+	pairBuilds := func() int { return strings.Count(logs.String(), `"entry":"`+pairPrefix) }
+
+	pairs, err := s.ListPairs(t.Context())
+	if err != nil || len(pairs) == 0 {
+		t.Fatalf("ListPairs = %v, %v", pairs, err)
+	}
+	p := pairs[0]
+	if _, err := s.ListEntries(t.Context(), p.Vendor, p.Product); err != nil {
+		t.Fatal(err)
+	}
+
+	publishParity(t, root, FeedNVD)
+	mid, err := s.acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mid.release()
+	publishParity(t, root, FeedVuls)
+	if pairs, err = s.ListPairs(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListEntries(t.Context(), p.Vendor, p.Product); err != nil {
+		t.Fatal(err)
+	}
+	if builds(logs, pairsKey) != 2 || pairBuilds() != 2 {
+		t.Fatalf("builds over two tuples: pairs %d, pair lists %d; want 2 each", builds(logs, pairsKey), pairBuilds())
+	}
+
+	marker := []CpeVendorProduct{{Vendor: "from-the-intermediate-view"}}
+	v, built, err := s.lists.GetAt(t.Context(), mid.stamp(), pairsKey, func(context.Context) (any, int, error) {
+		return marker, 1, nil
+	})
+	if err != nil || !slices.Equal(v.([]CpeVendorProduct), marker) || !built.Equal(mid.stamp()) {
+		t.Fatalf("GetAt on the intermediate view = %v at %v, %v; want its own build", v, built, err)
+	}
+
+	for range 3 {
+		got, err := s.ListPairs(t.Context())
+		if err != nil || !slices.Equal(got, pairs) {
+			t.Errorf("ListPairs after the intermediate view = %v, %v; want the new tuple's pairs", got, err)
+		}
+		if _, err := s.ListEntries(t.Context(), p.Vendor, p.Product); err != nil {
+			t.Error(err)
+		}
+	}
+	if n := builds(logs, pairsKey); n != 3 {
+		t.Errorf("pairs built %d times, want 3: two tuples and the intermediate view's own", n)
+	}
+	if n := pairBuilds(); n != 2 {
+		t.Errorf("pair lists built %d times, want 2: the new tuple's list was not kept", n)
+	}
+}
+
+// Each feed's install number sits at its index in the enabled feeds, and a
+// feed with nothing published has 0.
+func TestViewStampOrder(t *testing.T) {
+	root := t.TempDir()
+	publishParity(t, root, FeedVuls)
+	s := newTestStore(t, root, allCPEFeeds)
+	v, err := s.acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer v.release()
+	if got, want := v.stamp().Order, []uint64{0, 1, 0}; !slices.Equal(got, want) {
+		t.Errorf("stamp Order = %v, want %v", got, want)
+	}
+}
+
 // retitled is the vuls parity feed with "Vuls Only Tool"'s CPE under
 // another title.
 func retitled() models.FetchedCPEs {
