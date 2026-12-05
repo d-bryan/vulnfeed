@@ -62,7 +62,7 @@ You need Podman or Docker with Compose, and network access for the downloads. Th
    podman compose -f deploy/compose.yaml down
    ```
 
-`make up` does step 1 (the images and the API) and `make sync` loads every enabled source from its feeds (`ingest all`); `make down` stops the stack. A full CVE ingest downloads about 3 GB and takes about [[T13a: full ingest cve time, minutes]]; [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary without compose.
+`make up` does step 1 (the images and the API) and `make sync` loads every enabled source from its feeds (`ingest all`); `make down` stops the stack. A full CVE ingest downloads about 3 GB and takes about 8 minutes (476 s, measured 2026-12-05); [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary without compose.
 
 **Upgrading from a release that kept data in PostgreSQL:** stop the old stack first with the new checkout's `make down` (or `podman compose -f deploy/compose.yaml down --remove-orphans`), which also removes the old `postgres` container, `vulnfeed-db`; a plain `down` or `make up` leaves it running. The data is not migrated. Each source answers empty (or 404) until `ingest <source>` loads it again, and settings that still name the database (`database.*`, `VULNFEED_DATABASE_*`) are refused at start. [`deploy/README.md`](deploy/README.md#upgrading-from-postgresql) has the steps.
 

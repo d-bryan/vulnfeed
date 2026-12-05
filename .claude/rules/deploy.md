@@ -43,7 +43,7 @@ The image build stage runs `make licences`. Both images carry the result under `
 
 - Without `GOMEMLIMIT`, a full `ingest all` was killed at 10.4 GiB on 12 GiB; with it, the run peaks at 7.65 GiB.
 - Two drops keep it there: the SUSE build drops each parsed file's raw XML, and every OVAL load drops each root once stored. Keep both (`bound-ingest-memory` D1 to D3).
-- `ingest cve` is bounded the same way: `nvd` and `mitre` convert and write one year at a time, each record is zeroed once emitted, and the writer holds at most `insertBatch` records. A full `ingest cve` peaks at [[T13a: full ingest cve peak anon and memory.peak]] against the 8 GiB `GOMEMLIMIT`.
+- `ingest cve` is bounded the same way: `nvd` and `mitre` convert and write one year at a time, each record is zeroed once emitted, and the writer holds at most `insertBatch` records. A full `ingest cve` peaks at 1.16 GiB `anon` (12.11 GiB `memory.peak`, page cache included) against the 8 GiB `GOMEMLIMIT`, and `ingest all` at 5.70 GiB `anon` during SLES 15 (2026-12-05, `tests/README.md`).
 - Check the capabilities on the running container: `EffectiveCaps` and `BoundingCaps` empty, or `CapEff` and `CapBnd` zero in `ingest`. Never check `HostConfig.CapDrop`, which Podman fills with its default list.
 
 ## `examples/`

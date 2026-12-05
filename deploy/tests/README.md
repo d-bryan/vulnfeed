@@ -11,8 +11,8 @@ time, memory and disk that takes. It never shares anything with
 | Compose files | `deploy/compose.yaml` plus the override `deploy/tests/compose.yaml`, so every service setting, the container hardening included, is the deployment's |
 | Images | `localhost/vulnfeed:test` and `localhost/vulnfeed-ingest:test`, built from the repository's `Dockerfile` (base images pinned by digest there) |
 | API | `127.0.0.1:18080` only (`VULNFEED_TEST_PORT` changes the port; 8080 is refused) |
-| Data | the volumes `vulnfeed-test_pgdata` and `vulnfeed-test_vfdata`, removed at the end |
-| Passwords | new throwaway `test-only-…` values for every run, in a temporary env file |
+| Data | the volume `vulnfeed-test_vfdata` (`storage.dir`), removed at the end |
+| Settings | no passwords: the deployment needs none. Only `compare.sh` writes throwaway `test-only-…` passwords, for an old ref's PostgreSQL, in a temporary env file |
 
 **It reaches the real network.** The ingests download the upstream feeds
 (GHCR artifacts, vendor files, GitHub), as `vulnfeed ingest` does in
@@ -38,9 +38,9 @@ The script:
 2. builds the two `:test` images and starts `serve` only;
 3. runs each ingest with `compose run --rm`, sampling the container's cgroup
    `memory.peak` and its `/tmp` use every 5 s (`--interval` changes it);
-4. prints, per run, the exit code, the time, the peak memory and `/tmp`, one
-   line per item (loaded with its duration, or failed with its error) and a
-   warning if any archive entry was refused as an insecure file path;
+4. prints, per run, the exit code, the time, the peak `memory.peak` and
+   `anon`, and the peak `/tmp`, one line per item (loaded with its duration,
+   or failed with its error) and a warning if any archive entry was refused as an insecure file path;
 5. prints the size under `storage.dir` of every source loaded (`cve`, `cpe`,
    `oval`, `msrc`), in all and per item (feed, release, or `msrc`), with `du`
    of the `vfdata` volume through a read-only container of the ingest image,
@@ -88,8 +88,8 @@ the same 8 vCPUs with 16 GiB, with `ingest`'s soft memory limit
 
 Before the limit, a full `ingest all` was killed for memory at 10.4 GiB on a
 12 GiB machine: Go let the heap grow toward twice its live data. With it,
-`ingest all` stays under the 8 GiB limit, which fits 12 GiB beside
-PostgreSQL. `VULNFEED_INGEST_GOMEMLIMIT` changes it (`deploy/README.md`).
+`ingest all` stays under the 8 GiB limit, which then fit 12 GiB beside
+PostgreSQL (phase 4 has no database; its figures are below). `VULNFEED_INGEST_GOMEMLIMIT` changes it (`deploy/README.md`).
 
 Measured on 2026-12-05 (owned-sqlite-storage phase 2, `oval` on
 `storage.dir`), on a Podman machine with 8 vCPUs and 14.9 GiB, with the
@@ -139,7 +139,8 @@ status record or `GET /v1/sources`: the owner deferred a status field on
 departs from default A, since a load that failed
 before now succeeds without that row. The run above predates the decision,
 so a full `ingest cpe` measurement and a `compare.sh` with `nvd` on the
-build that skips are still to be taken. A
+build that skips were still to be taken; phase 4's runs (below) took them:
+`nvd` loads 2,124,047 rows with `skipped_unstorable` 1. A
 count over the whole feed, with go-cpe's fetcher and converter outside the
 container, found that one row and no other. The peak `anon` covers the
 fetch and the first chunks only; the goroutine-leak reading (the earlier
@@ -223,7 +224,7 @@ time (`deploy/tests/latency.sh`, nearest-rank percentiles of curl's
 | `storage.dir` in all | under 12.1 GB (12,071 MiB on PostgreSQL) | 11,986 MiB | pass, by 0.7 % |
 | `getCve` p95, all feeds loaded | at most 10 ms | 2,000 IDs sampled (seed 5) from the 439,178 of `listCveIds`: p50 2.37 ms, p95 3.57 ms the first time; p50 1.44 ms, p95 2.09 ms repeated; every answer 200 | pass |
 | `listOvalByPackage` p95 | at most 10 ms | 2,000 (release, package) pairs sampled (seed 5) from 8,915, across all 18 releases (from the `listOvalByCve` answers for 2,000 (release, CVE) pairs of the first 200 advisory pages of each release, and Alpine's secdb package names): p50 1.81 ms, p95 7.57 ms the first time; p50 1.83 ms, p95 7.51 ms repeated; every answer 200 | pass |
-| `serve` peak memory after the latency runs and one build of every list | under 195 MB (156 MB plus 25 %) | **missed**: 294 MB on a fresh `serve` with the CVE lists and the latency runs, 737 MB with the CPE lists too; 3,370 MB cgroup `memory.peak` (1,651 MB process peak) on the stack's own `serve` (below) | **miss; the owner decides** |
+| `serve` peak memory after the latency runs and one build of every list | under 195 MB (156 MB plus 25 %) | **MISS, accepted by the owner** (2026-12-05): 294 MB on a fresh `serve` with the CVE lists and the latency runs, 737 MB with the CPE lists too; 3,370 MB cgroup `memory.peak` (1,651 MB process peak) on the stack's own `serve` (below). The baseline-equivalent set fits: 179.7 MB `podman stats`, 192.3 MB `memory.peak` | **MISS, accepted by the owner** |
 | `/readyz`, 28 items enabled (`jvn` off for `cve` and `cpe`) | none (recorded) | p50 0.91 ms, p95 1.25 ms over 200 | |
 | `/v1/sources`, 28 items enabled | none (recorded) | p50 4.35 ms, p95 4.73 ms over 200 | |
 | `/readyz`, all 30 items (a second `serve` with `VULNFEED_SOURCES_CVE_JVN=true` and `VULNFEED_SOURCES_CPE_JVN=true`, both never loaded) | none (recorded) | p50 0.88 ms, p95 1.06 ms over 200 | |
@@ -263,11 +264,21 @@ The brief's one retry, the Reader's `_pragma=cache_size(-N)` lowered, could
 not be run: the Reader's URI is fixed in code (`mode=ro&immutable=1`,
 `internal/store/reader.go`) and no setting or environment variable reaches
 it, and this measurement changes no Go code. The `serve` memory target is
-missed and is a decision for the owner, not a pass.
+missed. **The owner accepted it as measured on 2026-12-05:** "accept this
+speed and the cache as it is; if it becomes a performance issue later, come
+back to it." The baseline-equivalent set (the CVE ID list, the four
+advisory lists and the seven CPE lists) is 179.7 MB `podman stats`,
+192.3 MB `memory.peak`, which fits. There is no crash risk: `serve` has no
+`mem_limit`, and its `GOMEMLIMIT` is a soft 1GiB. The specified follow-up,
+for a deployment with a hard memory limit or a performance problem, is an
+explicit smaller `cache_size` on the Reader's read-only open
+(`internal/store/reader.go`), then this measurement again (the spec's
+follow-ups after phase 4).
 
 The machine needs room for the largest of these at once: an ingest
-container's peak memory beside PostgreSQL, and the database plus the largest
-unpacked artifact on disk.
+container's peak memory beside `serve`, and `storage.dir` (with a second
+generation of the item being reloaded) plus the largest unpacked artifact on
+disk.
 
 ## Comparisons: `compare.sh`
 

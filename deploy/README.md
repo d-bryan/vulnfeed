@@ -46,10 +46,11 @@ there. Upgrading from a release that kept data in PostgreSQL? See
    reloads it whole: a feed that fails to load keeps its previous load and
    shows as `unavailable`. A full `ingest cve` downloads about 2.7 GB from
    GHCR plus the CVE Program's `cvelistV5` archive (about 210 MB), so it
-   needs network access and takes a while: [[T13a: full ingest cve time]]
-   on [[T13a: machine of the run]], peaking at [[T13a: full ingest cve peak anon and memory.peak]]
-   in the ingest container and leaving [[T13a: storage.dir size of cve]]
-   under `storage.dir` (measured [[T13a: date of the run]]). Give the Podman
+   needs network access and takes a while: 476 s (7 min 56 s) on a Podman
+   machine with 8 vCPUs and 14.9 GiB, peaking at 1.16 GiB of anonymous memory
+   in the ingest container (12.11 GiB cgroup `memory.peak`, which also counts
+   the page cache of what it unpacks and writes) and leaving 8.1 GiB
+   (8,248 MiB) under `storage.dir` (measured 2026-12-05). Give the Podman
    machine enough memory and disk (`podman machine set --memory`). Records,
    CPE rows and advisory pairs outside the API's forms (an ID that is not a
    CVE ID, such as EUVD's other aliases, or a CPE part other than `a`, `o`
@@ -227,7 +228,8 @@ make down    # stop; the data volume is kept
   images, which recreates the API container; the data volume is kept.
 - `make sync` loads every source, feed and release the settings file and
   `deploy/.env` enable, from their upstream feeds. The first full sync takes
-  [[T13a: full ingest all time and machine]] and downloads more than 3 GB
+  1,158 s (19 min 18 s) on the same 8-vCPU, 14.9 GiB machine (2026-12-05)
+  and downloads more than 3 GB
   (step 3 has the figures per source). `SYNC` narrows it: `make sync
   SYNC=msrc`, or `make sync SYNC="oval --family alpine"`.
 - When some items fail (`ingest` exit 3), `make sync` prints a warning and
@@ -301,9 +303,19 @@ measured about 170 to 180 MB of live heap). The container's memory, as
 `podman stats` shows it, peaks at about 0.5 to 0.65 GB while a `searchCpes`
 scores the titles, because the garbage that scoring creates is returned to
 the system late (measured 2026-11-27 after a full `ingest cpe`, with the 128
-largest pair lists built). That is expected with the default limit. With
-every source loaded, after [[T13a: latency runs and list builds of the serve memory run]],
-the container's `memory.peak` was [[T13a: serve memory.peak]].
+largest pair lists built). That is expected with the default limit.
+
+With every source loaded (2026-12-05, `deploy/tests/README.md`), a fresh
+`serve` held 294 MB after the CVE lists and 2,000 `getCve` and 2,000
+`listOvalByPackage` requests, and 737 MB with every CPE list too. A
+long-running `serve`'s cgroup `memory.peak` reached 3,370 MB, about 2.5 GB of
+it page cache of the SQLite files it read (reclaimable; process peak
+1,651 MB). Against the 195 MB target (the earlier 156 MB CVE-lists figure
+plus 25%) that is a MISS, accepted by the owner as measured on 2026-12-05. The set
+the 156 MB figure measured (the CVE ID list, the four advisory lists and
+seven CPE lists) takes 179.7 MB (`podman stats`), 192.3 MB `memory.peak`.
+`serve` has no hard memory limit and `GOMEMLIMIT` is soft, so this is not a
+crash risk.
 
 ## Without compose
 
