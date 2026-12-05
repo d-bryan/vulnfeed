@@ -53,7 +53,7 @@ var sourceModules = []sourceModule{
 	{
 		name: "cpe",
 		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
-			return cpe.Mount(cfg.Database.ServeDSN, cfg.Sources.CPE, logger)
+			return cpe.Mount(cfg.Storage.Dir, cfg.Sources.CPE, logger)
 		},
 		spec: func(logger *slog.Logger) api.Module { return cpe.Register(nil, logger) },
 	},

@@ -7,10 +7,11 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/api"
 )
 
-// keySep joins the parts of a cursor key. PostgreSQL text cannot hold
-// \x00, so it never appears in a value, and the byte order of a key equals
-// the order of its parts (design D6). Sorting happens in Go, by key, so the
-// order does not depend on the database's collation.
+// keySep joins the parts of a cursor key. The load refuses a value holding
+// \x00 (checkStorable, load.go), so it never appears in a value, and the
+// byte order of a key equals the order of its parts (design D6). Sorting
+// happens in Go, by key, so the order does not depend on the database's
+// collation.
 const keySep = "\x00"
 
 // pairOrder pages vendor/product pairs: by vendor, then product, in byte

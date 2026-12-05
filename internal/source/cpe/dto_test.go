@@ -53,7 +53,7 @@ func TestGoldenSearch(t *testing.T) {
 var (
 	coverageMapped = []string{"CpeURI", "CpeFS", "Deprecated", "Title", "Vendor", "Product"}
 	coverageUsed   = map[string]string{
-		"FetchType": "masks disabled feeds (design D9); which feed listed a CPE is not exposed (FR-006)",
+		"FetchType": "picks how the load unbinds a CPE string; not stored, since each feed has its own file and serve opens only the enabled feeds' (BR-002); which feed listed a CPE is not exposed (FR-006)",
 	}
 	coverageOmitted = map[string]string{
 		"ID":              "GORM primary key",

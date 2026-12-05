@@ -228,3 +228,31 @@ func TestRankTitlesCancelled(t *testing.T) {
 		}
 	})
 }
+
+// Global constraints, Order: a (title, uri, deprecated) repeated in the
+// rows keeps the first row's formatted string, in either input order. The
+// rows come in feed order, then the smallest formatted string, so the first
+// is the one the order rule fixes. There are enough rows that the sort is
+// not an insertion sort, which would be stable by accident.
+func TestFlattenDuplicateKeyIsFixed(t *testing.T) {
+	for _, firstFS := range []string{"a", "z"} {
+		otherFS := map[string]string{"a": "z", "z": "a"}[firstFS]
+		var rows []titleCpe
+		for i := range 40 {
+			uri := fmt.Sprintf("cpe:/a:dup:x:%02d", 39-i)
+			rows = append(rows,
+				titleCpe{title: "Dup", cpeRow: cpeRow{uri: uri, fs: firstFS}},
+				titleCpe{title: "Dup", cpeRow: cpeRow{uri: uri, fs: otherFS}},
+			)
+		}
+		got := flatten([]scored{{title: "Dup", score: 1}}, rows, 50)
+		if len(got) != 40 {
+			t.Fatalf("first %s: %d matches, want 40 (one per key)", firstFS, len(got))
+		}
+		for _, m := range got {
+			if m.FormattedString != firstFS {
+				t.Errorf("first %s: %s kept %q, want the first row's", firstFS, m.URI, m.FormattedString)
+			}
+		}
+	}
+}

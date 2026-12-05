@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -187,5 +191,276 @@ func TestIngestCpeNeedsNoDatabase(t *testing.T) {
 	}
 	if m := cpeGeneration(t, dir, "nvd"); m != (store.Meta{}) {
 		t.Errorf("nvd published %+v on a vuls-only run", m)
+	}
+}
+
+// cpeServe points storage.dir at a new empty directory and both DSNs at a
+// database that does not answer: the CPE operations read only storage.dir.
+// It returns storage.dir.
+func cpeServe(t *testing.T) string {
+	t.Helper()
+	dir := cpeStorage(t)
+	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", secretServeDSN)
+	return dir
+}
+
+// loadCpeFixtures ingests the nvd and vuls fixtures through the CLI.
+func loadCpeFixtures(t *testing.T) {
+	t.Helper()
+	withCpeSteps(t, map[string]cpe.FetchStep{
+		"nvd":  cpeStep(cpeNvdFixture...),
+		"vuls": cpeStep(cpeVulsFixture...),
+	})
+	if code, _, stderr := runCLI(t, "ingest", "cpe"); code != 0 {
+		t.Fatalf("ingest cpe: exit %d; stderr:\n%s", code, stderr)
+	}
+}
+
+// walk follows nextCursor from the first page of path at limit (0 for the
+// default) and returns every item.
+func walk[T any](t *testing.T, h http.Handler, path string, limit int) []T {
+	t.Helper()
+	var all []T
+	cursor := ""
+	for range 1000 {
+		q := url.Values{}
+		if limit > 0 {
+			q.Set("limit", strconv.Itoa(limit))
+		}
+		if cursor != "" {
+			q.Set("cursor", cursor)
+		}
+		p := getJSON[api.Page[T]](t, h, path+"?"+q.Encode())
+		all = append(all, p.Items...)
+		if p.NextCursor == "" {
+			return all
+		}
+		cursor = p.NextCursor
+	}
+	t.Fatalf("walk of %s did not end", path)
+	return nil
+}
+
+func pairNames(pairs []cpe.CpeVendorProduct) []string {
+	out := make([]string, len(pairs))
+	for i, p := range pairs {
+		out[i] = p.Vendor + "/" + p.Product
+	}
+	return out
+}
+
+// Spec cpe-source: the three operations end to end, as the spec's examples
+// give them, served from the generations `ingest cpe` published with
+// PostgreSQL unreachable; "CPE lists page with cursors": scenario "Cursor
+// walk" (TEST-012).
+func TestServeCpeOperations(t *testing.T) {
+	cpeServe(t)
+	loadCpeFixtures(t)
+	h := serveHandler(t)
+
+	wantPairs := []string{"golang/go", "linux/linux_kernel", "vulsio/only_tool"}
+	for _, limit := range []int{1, 0} {
+		if got := pairNames(walk[cpe.CpeVendorProduct](t, h, "/v1/cpes/vendor-products", limit)); !slices.Equal(got, wantPairs) {
+			t.Errorf("pair walk at limit %d = %v, want %v", limit, got, wantPairs)
+		}
+	}
+
+	wantEntries := []cpe.CpeEntry{
+		{URI: "cpe:/a:golang:go:1.3:rc1:~~~~amd64~", FormattedString: goFS},
+		{URI: "cpe:/a:golang:go:1.4", FormattedString: goFS2},
+		{URI: "cpe:/a:golang:go:1.4", FormattedString: goFS2, Deprecated: true},
+	}
+	for _, limit := range []int{1, 0} {
+		if got := walk[cpe.CpeEntry](t, h, "/v1/cpes/golang/go", limit); !slices.Equal(got, wantEntries) {
+			t.Errorf("golang/go walk at limit %d = %+v, want %+v", limit, got, wantEntries)
+		}
+	}
+	if got := walk[cpe.CpeEntry](t, h, "/v1/cpes/linux/linux%25", 0); len(got) != 0 {
+		t.Errorf("linux/linux%% = %+v, want no items (wildcards literal)", got)
+	}
+
+	res := getJSON[cpe.CpeSearchResult](t, h, "/v1/cpes/search?title=Go%20Programming%20Language%20amd64%20go1.3rc1&limit=1")
+	if len(res.Matches) != 1 || res.Matches[0].Title != "Go Programming Language amd64 go1.3rc1" ||
+		res.Matches[0].Score != 1 || res.Matches[0].FormattedString != goFS || !strings.HasPrefix(res.Matches[0].URI, "cpe:/a:golang:go") {
+		t.Errorf("exact search = %+v, want that title with score 1 and its CPE", res.Matches)
+	}
+	res = getJSON[cpe.CpeSearchResult](t, h, "/v1/cpes/search?title=go&limit=3")
+	if len(res.Matches) > 3 {
+		t.Errorf("limit=3 gave %d matches", len(res.Matches))
+	}
+	res = getJSON[cpe.CpeSearchResult](t, h, "/v1/cpes/search?title=Go%201.4&limit=2")
+	if len(res.Matches) != 2 || res.Matches[0].Title != "Go 1.4" || res.Matches[0].Deprecated || !res.Matches[1].Deprecated {
+		t.Errorf("Go 1.4 search = %+v, want its current then its deprecated CPE", res.Matches)
+	}
+}
+
+// Spec cpe-source, "Disabled CPE feeds look empty": scenario "Disabled feed
+// with old rows" (TEST-014). vuls's generation stays published, unread.
+func TestServeCpeDisabledFeedWithOldFile(t *testing.T) {
+	dir := cpeServe(t)
+	loadCpeFixtures(t)
+	if m := cpeGeneration(t, dir, "vuls"); m.Records == 0 {
+		t.Fatalf("vuls published %+v", m)
+	}
+	t.Setenv("VULNFEED_SOURCES_CPE_VULS", "false")
+	h := serveHandler(t)
+
+	if got := pairNames(walk[cpe.CpeVendorProduct](t, h, "/v1/cpes/vendor-products", 0)); slices.Contains(got, "vulsio/only_tool") {
+		t.Errorf("pairs = %v, want none from vuls", got)
+	}
+	want := []cpe.CpeEntry{{URI: "cpe:/a:golang:go:1.4", FormattedString: goFS2, Deprecated: true}}
+	if got := walk[cpe.CpeEntry](t, h, "/v1/cpes/golang/go", 0); !slices.Equal(got, want) {
+		t.Errorf("golang/go = %+v, want only nvd's %+v", got, want)
+	}
+	for _, title := range []string{"Vuls%20Only%20Tool", "Go%20Programming%20Language%20amd64%20go1.3rc1"} {
+		for _, m := range getJSON[cpe.CpeSearchResult](t, h, "/v1/cpes/search?title="+title).Matches {
+			if m.Title == "Vuls Only Tool" || m.Title == "Go Programming Language amd64 go1.3rc1" || (m.Title == "Go 1.4" && !m.Deprecated) {
+				t.Errorf("search %s matched %+v, which only vuls has", title, m)
+			}
+		}
+	}
+}
+
+// Spec cpe-source, "Disabled CPE feeds look empty": scenario "All feeds
+// disabled".
+func TestServeCpeAllFeedsDisabled(t *testing.T) {
+	cpeServe(t)
+	loadCpeFixtures(t)
+	for _, f := range []string{"NVD", "VULS", "JVN"} {
+		t.Setenv("VULNFEED_SOURCES_CPE_"+f, "false")
+	}
+	h := serveHandler(t)
+	if got := walk[cpe.CpeVendorProduct](t, h, "/v1/cpes/vendor-products", 0); len(got) != 0 {
+		t.Errorf("pairs = %v, want none", got)
+	}
+	if got := walk[cpe.CpeEntry](t, h, "/v1/cpes/golang/go", 0); len(got) != 0 {
+		t.Errorf("golang/go = %v, want none", got)
+	}
+	if got := getJSON[cpe.CpeSearchResult](t, h, "/v1/cpes/search?title=Go%201.4"); len(got.Matches) != 0 {
+		t.Errorf("search = %v, want no matches", got)
+	}
+}
+
+// Spec cpe-source, "CPE operations before the first load": scenario "Never
+// loaded".
+func TestServeCpeNeverLoaded(t *testing.T) {
+	cpeServe(t)
+	h := serveHandler(t)
+	if got := walk[cpe.CpeVendorProduct](t, h, "/v1/cpes/vendor-products", 0); len(got) != 0 {
+		t.Errorf("pairs = %v, want none", got)
+	}
+	if got := walk[cpe.CpeEntry](t, h, "/v1/cpes/golang/go", 0); len(got) != 0 {
+		t.Errorf("golang/go = %v, want none", got)
+	}
+	if got := getJSON[cpe.CpeSearchResult](t, h, "/v1/cpes/search?title=go"); len(got.Matches) != 0 {
+		t.Errorf("search = %v, want no matches", got)
+	}
+	st := cpeFileStatus(t)
+	for _, f := range []string{"nvd", "vuls"} {
+		if st[f].Status != status.NeverLoaded {
+			t.Errorf("cpe/%s status = %v, want never-loaded", f, st[f].Status)
+		}
+	}
+	if st["jvn"].Status != status.Disabled {
+		t.Errorf("cpe/jvn status = %v, want disabled", st["jvn"].Status)
+	}
+}
+
+// Spec cpe-source, "CPE lists page with cursors": scenario "New pair after
+// a load". The same serve handler shows a pair a later ingest added.
+func TestServeCpeFollowsLoad(t *testing.T) {
+	cpeServe(t)
+	loadCpeFixtures(t)
+	h := serveHandler(t)
+	if got := pairNames(walk[cpe.CpeVendorProduct](t, h, "/v1/cpes/vendor-products", 0)); slices.Contains(got, "acme/gadget") {
+		t.Fatalf("pairs before the reload = %v", got)
+	}
+
+	withCpeSteps(t, map[string]cpe.FetchStep{
+		"vuls": cpeStep(append(slices.Clone(cpeVulsFixture),
+			cpeRow{title: "Acme Gadget 2.0", cpe: "cpe:2.3:a:acme:gadget:2.0:*:*:*:*:*:*:*"})...),
+	})
+	if code, _, stderr := runCLI(t, "ingest", "cpe", "--feed", "vuls"); code != 0 {
+		t.Fatalf("reload: exit %d; stderr:\n%s", code, stderr)
+	}
+	if got := pairNames(walk[cpe.CpeVendorProduct](t, h, "/v1/cpes/vendor-products", 0)); !slices.Contains(got, "acme/gadget") {
+		t.Errorf("pairs after the reload = %v, want acme/gadget", got)
+	}
+	if got := getJSON[cpe.CpeSearchResult](t, h, "/v1/cpes/search?title=Acme%20Gadget%202.0&limit=1"); len(got.Matches) != 1 || got.Matches[0].Score != 1 {
+		t.Errorf("search after the reload = %+v, want the new title", got)
+	}
+}
+
+// publishCpeSchema publishes an empty generation of feed recording schema
+// as its data schema version, as a build of another vulnfeed would.
+func publishCpeSchema(t *testing.T, dir, feed string, schema int) {
+	t.Helper()
+	b, err := store.NewBuild(t.Context(), dir, cpe.Name, feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish(t.Context(), store.Meta{Module: cpe.Name, Item: feed, SchemaVersion: schema}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Spec section 5, "Schema version not this binary's" (review focus 2; this
+// replaces TestServeCpeDatabaseDown): with vuls's generation of another
+// schema version, every CPE operation answers 503 problem+json with the
+// fixed text, naming no path, host, role or password.
+func TestServeCpeUnreadableGeneration(t *testing.T) {
+	dir := cpeServe(t)
+	loadCpeFixtures(t)
+	publishCpeSchema(t, dir, "vuls", cpe.NewSource(config.CPESource{}).SchemaVersion()+1)
+	h := serveHandler(t)
+	for _, path := range []string{"/v1/cpes/vendor-products", "/v1/cpes/golang/go", "/v1/cpes/search?title=go"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1"+path, nil))
+		if rec.Code != http.StatusServiceUnavailable || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") ||
+			!strings.Contains(rec.Body.String(), `"detail":"the CPE database is unavailable"`) {
+			t.Errorf("%s: status %d, body %s; want 503 problem+json with the fixed text", path, rec.Code, rec.Body)
+		}
+		for _, s := range []string{dir, ".sqlite", "127.0.0.1", "vulnfeed_serve", "s3cret"} {
+			if strings.Contains(rec.Body.String(), s) {
+				t.Errorf("%s: body names %q: %s", path, s, rec.Body)
+			}
+		}
+	}
+}
+
+// Review focus 1 and 2, end to end through serve's readiness (phase 3
+// ruling F10): with nothing published (a fresh deployment, or an upgrade
+// from phase 2 whose CPE data is still in PostgreSQL) /readyz answers 200;
+// an enabled feed's generation of another schema version makes it 503; the
+// same file under a disabled feed changes nothing.
+func TestServeReadyzFollowsCpeGeneration(t *testing.T) {
+	newer := cpe.NewSource(config.CPESource{}).SchemaVersion() + 1
+	defaults := config.CPESource{NVD: true, Vuls: true}
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, dir string)
+		feeds config.CPESource
+		want  int
+	}{
+		{"never loaded", func(*testing.T, string) {}, defaults, http.StatusOK},
+		{"upgrade from phase 2", func(t *testing.T, dir string) {
+			// Other modules' files are there; cpe has none yet.
+			publishFake(t, dir, "debian-12", 1)
+		}, defaults, http.StatusOK},
+		{"enabled feed, another schema", func(t *testing.T, dir string) { publishCpeSchema(t, dir, "vuls", newer) }, defaults, http.StatusServiceUnavailable},
+		{"disabled feed, another schema", func(t *testing.T, dir string) { publishCpeSchema(t, dir, "jvn", newer) }, defaults, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			tc.setup(t, dir)
+			m, err := cpe.Mount(dir, tc.feeds, slog.New(slog.DiscardHandler))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(m.Close)
+			if code := readyzCode(t, newReadiness(dbUp, dir, []func(context.Context) error{m.Ready})); code != tc.want {
+				t.Errorf("GET /readyz = %d, want %d", code, tc.want)
+			}
+		})
 	}
 }

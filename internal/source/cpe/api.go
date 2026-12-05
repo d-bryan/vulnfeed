@@ -34,10 +34,10 @@ type listCpeVendorProductsOutput struct {
 	Body api.Page[CpeVendorProduct]
 }
 
-// vendor and product have the stored columns' width, varchar(255) in
-// go-cpe-dictionary v0.10.0. Huma counts characters, as PostgreSQL does, and
-// answers 422 before the handler runs (spec cpe-source, "Pair path value
-// limits"; harden-serve-http design D4).
+// vendor and product keep the width of go-cpe-dictionary v0.10.0's
+// varchar(255) columns, so the contract does not change. Huma counts
+// characters, as PostgreSQL did, and answers 422 before the handler runs
+// (spec cpe-source, "Pair path value limits"; harden-serve-http design D4).
 type listCpesInput struct {
 	Vendor  string `path:"vendor" maxLength:"255" example:"golang" doc:"The vendor, exactly as listCpeVendorProducts returns it."`
 	Product string `path:"product" maxLength:"255" example:"go" doc:"The product, exactly as listCpeVendorProducts returns it. Matched literally: % and _ are not wildcards."`
@@ -61,7 +61,8 @@ type searchCpesOutput struct {
 }
 
 // impossibleValue reports whether v can match no stored value: it holds a
-// NUL or is not valid UTF-8 (spec cpe-source, "Pair path value limits").
+// NUL or is not valid UTF-8, which the load refuses before it publishes
+// (checkStorable, load.go; spec cpe-source, "Pair path value limits").
 func impossibleValue(v string) bool {
 	return strings.IndexByte(v, 0) >= 0 || !utf8.ValidString(v)
 }
@@ -72,10 +73,7 @@ func impossibleValue(v string) bool {
 // CPU-second worst case stays at most 2 deep. 2 s is about two maximal
 // searches' time; Retry-After 1 s is shorter than one. 503, not 429: the
 // bound is global, not per client (RFC 9110 15.6.4, RFC 6585 4).
-//
-// The bound sits on top of the module's capped serve pool (db.PoolConns, 4
-// connections shared by every operation): a search holds its slot through
-// its reads, so at most 2 of those 4 connections are ever held by searches.
+// A search holds its slot through its reads.
 const (
 	searchSlots = 2
 	searchWait  = 2 * time.Second
@@ -159,9 +157,8 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 				return nil, api.Unavailable(ErrUnavailable)
 			}
 			// No stored CPE holds a NUL or a byte sequence that is not UTF-8
-			// (PostgreSQL text cannot, and ingest stores decoded JSON
-			// strings), and PostgreSQL would refuse such a parameter with an
-			// error. The empty page is the true answer, with no read.
+			// (the load refuses both, checkStorable), so the empty page is the
+			// true answer, with no read.
 			var entries []CpeEntry
 			if !impossibleValue(in.Vendor) && !impossibleValue(in.Product) {
 				var err error

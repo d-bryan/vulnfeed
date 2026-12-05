@@ -21,6 +21,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/internal/source/cpe"
 	"github.com/d-bryan/vulnfeed/internal/source/oval"
 	"github.com/d-bryan/vulnfeed/internal/status"
 	"github.com/d-bryan/vulnfeed/internal/store"
@@ -524,5 +525,82 @@ func TestStatusEndpointOvalItems(t *testing.T) {
 	}
 	if state, lastError := debian12(); state != "ok" || lastError != "" {
 		t.Errorf("after a publish in oval/debian-12: %s %q, want ok", state, lastError)
+	}
+}
+
+// Review focus 1 of owned-sqlite-storage phase 3: cpe is a FileSource, so
+// after an upgrade from phase 2 a cpe feed with a record from the
+// PostgreSQL days and nothing published reads unavailable with the
+// moved-source text, and ok once its generation is published under
+// storage.dir. jvn, disabled, stays disabled.
+func TestStatusEndpointCpeItems(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Storage.Dir = t.TempDir()
+	cfg.Sources.CPE = config.CPESource{NVD: true, Vuls: true}
+	at := time.Now().UTC().Add(-time.Minute)
+	dbRecords := []status.Record{
+		{Source: "cpe", Feed: "vuls", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.10.0"},
+		{Source: "cpe", Feed: "jvn", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.10.0"},
+	}
+	e := statusEndpoint(cfg, nil, nil)
+	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return dbRecords, nil })
+	a, err := api.New(status.Register(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type item struct{ Status, LastError string }
+	cpeItems := func() map[string]item {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /v1/sources = %d %s, want 200", rec.Code, rec.Body)
+		}
+		var body struct {
+			Items []struct {
+				Source    string `json:"source"`
+				Feed      string `json:"feed"`
+				Status    string `json:"status"`
+				LastError string `json:"lastError"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]item{}
+		for _, it := range body.Items {
+			if it.Source == "cpe" {
+				out[it.Feed] = item{it.Status, it.LastError}
+			}
+		}
+		return out
+	}
+
+	got := cpeItems()
+	if want := (item{"unavailable", "the data now lives in storage.dir; run vulnfeed ingest cpe"}); got["vuls"] != want {
+		t.Errorf("cpe/vuls before a publish = %+v, want %+v", got["vuls"], want)
+	}
+	if got["nvd"].Status != "never-loaded" || got["jvn"].Status != "disabled" {
+		t.Errorf("cpe/nvd %+v, cpe/jvn %+v; want never-loaded and disabled", got["nvd"], got["jvn"])
+	}
+
+	src := cpe.NewSource(cfg.Sources.CPE)
+	it := ingest.Item{Feed: "vuls", Enabled: true}
+	b, err := store.NewBuild(t.Context(), cfg.Storage.Dir, src.Name(), src.StoreItem(it))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish(t.Context(), store.Meta{Module: src.Name(), Item: src.StoreItem(it), SchemaVersion: src.SchemaVersion()}); err != nil {
+		t.Fatal(err)
+	}
+	got = cpeItems()
+	if want := (item{"ok", ""}); got["vuls"] != want {
+		t.Errorf("cpe/vuls after a publish in cpe/vuls = %+v, want %+v", got["vuls"], want)
+	}
+	if got["jvn"].Status != "disabled" {
+		t.Errorf("cpe/jvn = %+v, want disabled", got["jvn"])
 	}
 }

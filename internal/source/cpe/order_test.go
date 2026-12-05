@@ -54,8 +54,8 @@ func TestEntryOrder(t *testing.T) {
 	}
 }
 
-// Design D6: cursor keys join their parts with \x00, which PostgreSQL text
-// cannot hold, so key order is tuple order; Valid rejects any other shape.
+// Design D6: cursor keys join their parts with \x00, which no stored value
+// holds, so key order is tuple order; Valid rejects any other shape.
 func TestCursorKeys(t *testing.T) {
 	if k := pairOrder.Key(CpeVendorProduct{"golang", "go"}); k != "golang\x00go" {
 		t.Errorf("pair key = %q", k)
