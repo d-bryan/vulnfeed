@@ -5,6 +5,7 @@ CLAUDE.local.md
 bin/
 deploy/.env
 deploy/.e2e-config.yaml
+deploy/.e2e-export/
 deploy/tests/.env
 # Generated licence files (make licences) and release archives (make release-snapshot).
 build/

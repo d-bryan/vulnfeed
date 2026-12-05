@@ -34,8 +34,10 @@ services:
       # One settings file for serve and ingest (deploy/config.yaml unless
       # VULNFEED_CONFIG_FILE names another). Environment variables win.
       - ${VULNFEED_CONFIG_FILE:-./config.yaml}:/etc/vulnfeed/config.yaml:ro
-      # What ingest published, read-only: serve writes nothing.
-      - vfdata:/var/lib/vulnfeed:ro
+      # What ingest published, read-only: serve writes nothing. VULNFEED_DATA,
+      # set to an absolute path, binds that host directory instead of the
+      # vfdata volume (make export fills one).
+      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed:ro
     environment:
       # Where ingest publishes and serve reads (storage.dir).
       VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
@@ -91,8 +93,9 @@ services:
     volumes:
       - ${VULNFEED_CONFIG_FILE:-./config.yaml}:/etc/vulnfeed/config.yaml:ro
       # storage.dir: the only service that writes it. A fresh volume copies
-      # the image's /var/lib/vulnfeed, owned by UID 65532.
-      - vfdata:/var/lib/vulnfeed
+      # the image's /var/lib/vulnfeed, owned by UID 65532. VULNFEED_DATA, set
+      # to an absolute path, binds that host directory instead (make export).
+      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed
     environment:
       VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
       # Empty means no explicit proxy.

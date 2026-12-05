@@ -42,6 +42,10 @@ created=()
 docdir=$(mktemp -d)
 # Inventories and a jq-less PATH for the examples checks (add-examples).
 exdir=$(mktemp -d)
+# An empty VULNFEED_DATA directory for the ingest-export checks. It lives under
+# deploy/ (git-ignored) for the same reason as the settings file: the Podman
+# machine cannot bind-mount the host's temp directory.
+exportdir=$PWD/deploy/.e2e-export
 cleanup() {
 	# The created containers first: one that mounts vfdata keeps `down -v`
 	# from removing the volume.
@@ -50,7 +54,7 @@ cleanup() {
 	fi
 	compose --profile ingest down -v >/dev/null 2>&1 || true
 	rm -f "$envfile" "$cfgfile"
-	rm -rf "$docdir" "$exdir"
+	rm -rf "$docdir" "$exdir" "$exportdir"
 }
 trap cleanup EXIT
 
@@ -84,6 +88,20 @@ check() { # check <name> <command...>
 		failures=$((failures + 1))
 	fi
 }
+
+# ingest-export: one variable, VULNFEED_DATA, names the source of both data
+# mounts. Unset, it is the vfdata volume as before; set to an absolute path,
+# both services bind that directory, serve's still read-only.
+data_mounts() {
+	compose --profile ingest config --format json |
+		jq -c '[.services.vulnfeed.volumes[], .services.ingest.volumes[]] | map(select(.target == "/var/lib/vulnfeed")) | map({type, source, read_only})'
+}
+mounts=$(data_mounts) || true
+check "with VULNFEED_DATA unset, both data mounts are the vfdata volume (${mounts})" \
+	test "$mounts" = '[{"type":"volume","source":"vfdata","read_only":true},{"type":"volume","source":"vfdata","read_only":null}]'
+mounts=$(VULNFEED_DATA="$exportdir" data_mounts) || true
+check "VULNFEED_DATA=$exportdir binds that directory in both services (${mounts})" \
+	test "$mounts" = "[{\"type\":\"bind\",\"source\":\"$exportdir\",\"read_only\":true},{\"type\":\"bind\",\"source\":\"$exportdir\",\"read_only\":null}]"
 
 echo "e2e: starting with $COMPOSE (project $PROJECT)"
 compose up --build --wait --quiet-pull >/dev/null
@@ -557,6 +575,20 @@ check "serve mounts /var/lib/vulnfeed read-only" \
 serve_id=$(compose ps -q vulnfeed)
 check "serve container holds no ingest credentials" \
 	bash -c "! $ENGINE inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $serve_id | grep -q INGEST"
+
+# ingest-export, review focus 5: serve recreated on an empty VULNFEED_DATA
+# directory starts and reads every item as never-loaded, as on a fresh volume.
+# vfdata holds loaded data by now, so never-loaded also shows the bind took
+# effect. This runs last because it replaces the serve container.
+mkdir -p "$exportdir"
+chmod 755 "$exportdir"
+set +e
+VULNFEED_DATA="$exportdir" compose up -d --wait vulnfeed >/dev/null 2>&1
+export_up=$?
+set -e
+check "serve starts on an empty VULNFEED_DATA directory" test "$export_up" = 0
+check "GET /v1/sources on an empty VULNFEED_DATA directory is 200 with no item loaded" \
+	bash -c "curl -sf '$base/v1/sources' | jq -e '(.items | length > 0) and all(.items[]; .status == \"never-loaded\" or .status == \"disabled\")' >/dev/null"
 
 if [ "$failures" -gt 0 ]; then
 	echo "e2e: $failures check(s) failed" >&2
