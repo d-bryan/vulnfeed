@@ -245,6 +245,65 @@ make down    # stop; the data volume is kept
   ([Upgrading from PostgreSQL](#upgrading-from-postgresql)).
 - `ENGINE=docker` uses Docker for every target.
 
+### Export to a host directory
+
+`make export` runs the same `ingest` as `make sync`, through the ingest image,
+but writes into a directory on the host instead of the `vfdata` volume. The
+result is a complete `storage.dir` tree (each item's generations and
+`CURRENT`, plus `status/`). It needs no running stack.
+
+```sh
+make export                                  # ingest all into ./data
+make export SYNC=msrc DEST=/srv/vulnfeed     # one source, another directory
+```
+
+- `DEST` defaults to `./data`, the binary's default `storage.dir` (git-ignored).
+  It must not contain spaces; `make export` refuses one. A relative `DEST` is
+  made absolute.
+- `SYNC` and the exit codes work as for `make sync`: a partial run (exit 3)
+  warns and succeeds, and the failed items keep any earlier generation in
+  `DEST`.
+- Running it again into the same directory is incremental: an unchanged
+  `msrc` load is skipped, and old generations are collected as in any ingest.
+
+Use the export in either of two ways:
+
+- **A host `serve`:** `bin/vulnfeed serve` (or `go run ./cmd/vulnfeed serve`)
+  from the repository root reads `./data` by default; for another `DEST`, set
+  `VULNFEED_STORAGE_DIR` or `storage.dir` ([Without compose](#without-compose)).
+- **The compose stack:** `VULNFEED_DATA=/abs/path make up`, or set
+  `VULNFEED_DATA` in `deploy/.env`. Both services then bind that directory in
+  place of the `vfdata` volume, the API's still read-only. Unset, the stack
+  uses `vfdata` as before.
+
+`VULNFEED_DATA` must be an absolute path: compose resolves a relative one
+against `deploy/`, so `./data` would bind `deploy/data`. Run `make export`
+before `make up`: Podman refuses a missing bind directory, and Docker creates
+it itself, owned by root under a rootful daemon (UNVERIFIED). An empty directory serves every item as `never-loaded`,
+like a fresh volume.
+
+The directory must be on local disk (see the top of this file). Don't run a
+host `vulnfeed ingest` and `make export` into the same directory at once: on
+macOS the container's file lock and a host process's lock may not see each
+other across the Podman machine's share (UNVERIFIED). On macOS the directory
+must also be under a path the Podman machine shares, such as your home
+directory; `/tmp` is not shared (checked with Podman 6.2.1 on `applehv`,
+2026-12-05).
+
+The image writes as UID 65532. Whether the host user can read and delete what
+it writes depends on the engine:
+
+- **Podman on macOS:** works as is. The files show as owned by your user and
+  you can remove them without root (checked with Podman 6.2.1, 2026-12-05).
+- **Rootless Podman on Linux:** UNVERIFIED. UID 65532 maps to a subordinate
+  UID, so the files may need `podman unshare rm -rf` to delete, and the
+  container may not be able to write a directory owned by your user. The
+  likely fix is `--userns=keep-id:uid=65532,gid=65532` (or the `:U` mount
+  option).
+- **Docker:** UNVERIFIED. The files are owned by UID 65532 on the host; the
+  likely fix is running ingest with `--user "$(id -u):$(id -g)"`.
+- **SELinux hosts:** UNVERIFIED. A bind mount likely needs the `:z` option.
+
 ### Where the API is published
 
 The API is published on `127.0.0.1:8080` only. `VULNFEED_PUBLISH_ADDR` and

@@ -23,8 +23,11 @@ BASE ?= master
 REVISION ?= api/openapi-3.0.yaml
 COMPOSE = $(ENGINE) compose -f deploy/compose.yaml
 SYNC ?= all
+# DEST: the host directory `make export` fills (the host binary's default
+# storage.dir, git-ignored).
+DEST ?= ./data
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync down clean clean-image
+.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync export down clean clean-image
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -142,17 +145,24 @@ full-ingest: ## full-ingest: full real ingests on the vulnfeed-test project, the
 up: image ## up: build the images and start the stack (no data is loaded; see sync)
 	$(COMPOSE) up -d --wait
 
-# SYNC: what `make sync` loads: `all` (default) or one source such as `msrc`.
-# ingest exits 3 when some items loaded and others failed: they keep their
-# old data and show as unavailable (ADR-006), so sync warns and succeeds;
-# any other failure fails it (add-make-up-sync O1).
+# SYNC: what `make sync` and `make export` load: `all` (default) or one source
+# such as `msrc`. ingest exits 3 when some items loaded and others failed: they
+# keep their old data and show as unavailable (ADR-006), so both warn and
+# succeed; any other failure fails them (add-make-up-sync O1). INGEST_EXIT is
+# that handling, run after `code=$$?`, shared so the two cannot drift.
+INGEST_EXIT = case $$code in 0) ;; 3) echo "warning: ingest $(SYNC) was partial (exit 3): some items failed and keep their old data; see GET /v1/sources or examples/check-sources.sh" >&2 ;; *) exit $$code ;; esac
+
 sync: ## sync: full synchronization from the feeds into the running stack (SYNC=all); a partial sync warns
-	@$(COMPOSE) run --rm ingest $(SYNC); code=$$?; \
-	case $$code in \
-	0) ;; \
-	3) echo "warning: ingest $(SYNC) was partial (exit 3): some items failed and keep their old data; see GET /v1/sources or examples/check-sources.sh" >&2 ;; \
-	*) exit $$code ;; \
-	esac
+	@$(COMPOSE) run --rm ingest $(SYNC); code=$$?; $(INGEST_EXIT)
+
+# export runs the same ingest with VULNFEED_DATA set, so compose binds DEST in
+# place of the vfdata volume (ingest-export E2). It needs no running stack.
+# abspath because compose resolves a relative bind source against deploy/; a
+# space would split DEST into two words, so it is refused.
+export: ## export: ingest $(SYNC) into the host directory DEST (default ./data) through the ingest image; a partial run warns
+	@case '$(DEST)' in *' '*) echo "DEST must not contain spaces" >&2; exit 2 ;; esac
+	@mkdir -p '$(DEST)'
+	@VULNFEED_DATA='$(abspath $(DEST))' $(COMPOSE) run --rm ingest $(SYNC); code=$$?; $(INGEST_EXIT)
 
 # --remove-orphans: a stack started before phase 4 still runs the removed
 # postgres service (vulnfeed-db, restart: unless-stopped), which plain down
