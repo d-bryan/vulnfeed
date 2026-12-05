@@ -98,15 +98,16 @@ func (s *Store) resolve(family, release string) (target, error) {
 	if len(configured) == 0 {
 		return target{}, &NotConfiguredError{fmt.Sprintf("%s has no configured release (%s)", f.name, f.switchKey())}
 	}
-	t := target{gfam: f.goval, osVersion: normalizeRelease(f.goval, release)}
+	// osVersion is computed only after a match: normalizeRelease assumes a
+	// well-formed release (Amazon's takes the first field, which a blank
+	// request value lacks), and a configured release or a SUSE service pack
+	// of one always is.
 	if slices.Contains(configured, release) {
-		t.item = storeItem(f.name, release)
-		return t, nil
+		return target{gfam: f.goval, item: storeItem(f.name, release), osVersion: normalizeRelease(f.goval, release)}, nil
 	}
 	if f.servicePacks {
 		if i := slices.IndexFunc(configured, func(base string) bool { return isServicePackOf(release, base) }); i >= 0 {
-			t.item = storeItem(f.name, configured[i])
-			return t, nil
+			return target{gfam: f.goval, item: storeItem(f.name, configured[i]), osVersion: normalizeRelease(f.goval, release)}, nil
 		}
 	}
 	return target{}, &NotConfiguredError{fmt.Sprintf("release %q of %s is not configured; configured: %s", release, f.name, strings.Join(configured, ", "))}

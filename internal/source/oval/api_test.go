@@ -144,6 +144,34 @@ func TestOvalNotConfigured(t *testing.T) {
 	}
 }
 
+// A release that is blank, very long or full of dots is not configured, on
+// every operation: a 404, and the handler does not panic (a blank Amazon
+// release once did, in the release normalization that ran before the
+// configured check).
+func TestOvalOddReleasesNotConfigured(t *testing.T) {
+	a := ovalAPI(t, newFakeReader())
+	releases := map[string]string{
+		"space":    "%20",
+		"tab":      "%09",
+		"dots":     "1.2.3.4.5",
+		"long":     strings.Repeat("9", 300),
+		"longdots": "15." + strings.Repeat("9.", 150),
+	}
+	for _, family := range []string{"amazon", "debian", "suse-enterprise-server", "opensuse-leap"} {
+		for name, rel := range releases {
+			for _, op := range []string{"packages/x", "cves/CVE-2024-6387", "advisories"} {
+				path := "/v1/oval/" + family + "/" + rel + "/" + op
+				t.Run(family+"/"+name+"/"+op, func(t *testing.T) {
+					rec := get(t, a, path)
+					if rec.Code != http.StatusNotFound || !isProblem(rec) {
+						t.Errorf("GET %.120s = %d %.200s, want 404 problem+json", path, rec.Code, rec.Body)
+					}
+				})
+			}
+		}
+	}
+}
+
 // Input checks answer 422 before any read: a malformed cveId (spec
 // "Malformed CVE ID"), an empty or 257-character package name, and limit 26
 // (spec "Limit too large").

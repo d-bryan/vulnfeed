@@ -146,6 +146,17 @@ func TestResolve(t *testing.T) {
 		{defaultOVAL, "opensuse-leap", "16.0.1", target{}, "not configured"},
 		{defaultOVAL, "opensuse-leap", "16", target{}, "not configured"},
 		{defaultOVAL, "redhat", "9.1", target{}, "not configured"}, // service packs are SUSE's only
+		// A release is refused before it is normalized: normalizeRelease takes the
+		// first field of an Amazon release, which a blank one does not have.
+		{defaultOVAL, "amazon", " ", target{}, "not configured"},
+		{defaultOVAL, "amazon", "\t", target{}, "not configured"},
+		{defaultOVAL, "amazon", "", target{}, "not configured"},
+		{defaultOVAL, "debian", " ", target{}, "not configured"},
+		{defaultOVAL, "amazon", "1.2.3.4.5", target{}, "not configured"},
+		{defaultOVAL, "suse-enterprise-server", "1.2.3.4.5", target{}, "not configured"},
+		{defaultOVAL, "amazon", strings.Repeat("9", 300), target{}, "not configured"},
+		{defaultOVAL, "suse-enterprise-server", strings.Repeat("9", 300), target{}, "not configured"},
+		{defaultOVAL, "suse-enterprise-server", "15." + strings.Repeat("9.", 150), target{}, "not configured"},
 		{emptied, "fedora", "45", target{}, "fedora has no configured release"},
 		{defaultOVAL, "suse.linux.enterprise.server", "15", target{}, "is not an OVAL family"}, // goval's name is not ours
 	} {
