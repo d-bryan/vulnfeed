@@ -6,6 +6,13 @@ import (
 	"fmt"
 )
 
+// DefaultBatch is the rows per build transaction that the module loads use
+// (msrc, oval, cpe): large enough that commits cost little, small enough
+// that one transaction holds a bounded set of dirty pages. Each module keeps
+// its own variable, initialised from it, so a test can cross a batch boundary
+// with a small fixture.
+const DefaultBatch = 5000
+
 // Batcher spreads a build's inserts over transactions of at most size rows.
 // One transaction per row is slow even with the journal off; one for a whole
 // item would hold every dirty page of a large feed at once. Q is what a row

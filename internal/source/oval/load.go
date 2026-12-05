@@ -23,7 +23,7 @@ import (
 
 // insertBatch bounds the rows of one build transaction (store.Batcher). It
 // is a variable so a test can cross a batch boundary with a small fixture.
-var insertBatch = 5000
+var insertBatch = store.DefaultBatch
 
 // loadSummaryMsg is the message of the line each load logs with its counts.
 const loadSummaryMsg = "oval definitions stored"

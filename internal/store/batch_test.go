@@ -111,3 +111,11 @@ func TestBatcherCancelled(t *testing.T) {
 		t.Errorf("Row on a cancelled context = %v, want context.Canceled", err)
 	}
 }
+
+// The batch size the msrc, oval and cpe loads share (owned-sqlite-storage
+// phase 3, carried from phase 2): 5,000 rows per build transaction.
+func TestDefaultBatch(t *testing.T) {
+	if DefaultBatch != 5000 {
+		t.Errorf("DefaultBatch = %d, want 5000", DefaultBatch)
+	}
+}
