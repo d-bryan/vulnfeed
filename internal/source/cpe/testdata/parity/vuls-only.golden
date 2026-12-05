@@ -1,0 +1,74 @@
+/v1/cpes/vendor-products	200	{"items":[{"vendor":"acme","product":"multi\\-tool"},{"vendor":"golang","product":"go"},{"vendor":"vulsio","product":"only_tool"},{"vendor":"vulsio","product":"twin"}]}
+/v1/cpes/vendor-products?limit=1	200	{"items":[{"vendor":"acme","product":"multi\\-tool"}],"nextCursor":"YWNtZQBtdWx0aVwtdG9vbA"}
+/v1/cpes/vendor-products?cursor=YWNtZQBtdWx0aVwtdG9vbA&limit=1	200	{"items":[{"vendor":"golang","product":"go"}],"nextCursor":"Z29sYW5nAGdv"}
+/v1/cpes/vendor-products?cursor=Z29sYW5nAGdv&limit=1	200	{"items":[{"vendor":"vulsio","product":"only_tool"}],"nextCursor":"dnVsc2lvAG9ubHlfdG9vbA"}
+/v1/cpes/vendor-products?cursor=dnVsc2lvAG9ubHlfdG9vbA&limit=1	200	{"items":[{"vendor":"vulsio","product":"twin"}]}
+/v1/cpes/vendor-products?limit=2	200	{"items":[{"vendor":"acme","product":"multi\\-tool"},{"vendor":"golang","product":"go"}],"nextCursor":"Z29sYW5nAGdv"}
+/v1/cpes/vendor-products?cursor=Z29sYW5nAGdv&limit=2	200	{"items":[{"vendor":"vulsio","product":"only_tool"},{"vendor":"vulsio","product":"twin"}]}
+/v1/cpes/vendor-products?limit=0	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected number >= 1","location":"query.limit","value":0}]}
+/v1/cpes/vendor-products?limit=51	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected number <= 50","location":"query.limit","value":51}]}
+/v1/cpes/vendor-products?cursor=!!	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"not a cursor this operation returned","location":"query.cursor","value":"!!"}]}
+/v1/cpes/vendor-products?cursor=AAAA	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"not a cursor this operation returned","location":"query.cursor","value":"AAAA"}]}
+/v1/cpes/acme/multi%5C-tool	200	{"items":[{"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/acme/multi%5C-tool?limit=1	200	{"items":[{"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/blank/space	200	{"items":null}
+/v1/cpes/blank/space?limit=1	200	{"items":null}
+/v1/cpes/both_co/both	200	{"items":null}
+/v1/cpes/both_co/both?limit=1	200	{"items":null}
+/v1/cpes/dot%5C.dot/x%5C.%5C.y	200	{"items":null}
+/v1/cpes/dot%5C.dot/x%5C.%5C.y?limit=1	200	{"items":null}
+/v1/cpes/golang/go	200	{"items":[{"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false},{"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/golang/go?limit=1	200	{"items":[{"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false}],"nextCursor":"Y3BlOi9hOmdvbGFuZzpnbzoxLjM6cmMxOn5-fn5hbWQ2NH4AMA"}
+/v1/cpes/golang/go?cursor=Y3BlOi9hOmdvbGFuZzpnbzoxLjM6cmMxOn5-fn5hbWQ2NH4AMA&limit=1	200	{"items":[{"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/linux/linux_kernel	200	{"items":null}
+/v1/cpes/linux/linux_kernel?limit=1	200	{"items":null}
+/v1/cpes/nihon/seihin	200	{"items":null}
+/v1/cpes/nihon/seihin?limit=1	200	{"items":null}
+/v1/cpes/old_co/legacy	200	{"items":null}
+/v1/cpes/old_co/legacy?limit=1	200	{"items":null}
+/v1/cpes/untitled/thing	200	{"items":null}
+/v1/cpes/untitled/thing?limit=1	200	{"items":null}
+/v1/cpes/vulsio/only_tool	200	{"items":[{"uri":"cpe:/a:vulsio:only_tool:1.0","formattedString":"cpe:2.3:a:vulsio:only_tool:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/vulsio/only_tool?limit=1	200	{"items":[{"uri":"cpe:/a:vulsio:only_tool:1.0","formattedString":"cpe:2.3:a:vulsio:only_tool:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/vulsio/twin	200	{"items":[{"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/vulsio/twin?limit=1	200	{"items":[{"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/linux/linux%25	200	{"items":null}
+/v1/cpes/linux/linux_kerne_	200	{"items":null}
+/v1/cpes/nosuch/pair	200	{"items":null}
+/v1/cpes/a%00b/x	200	{"items":null}
+/v1/cpes/%FF/x	200	{"items":null}
+/v1/cpes/vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv/x	200	{"items":null}
+/v1/cpes/vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv/x	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected length <= 255","location":"path.vendor","value":"vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"}]}
+/v1/cpes/linux/ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp	200	{"items":null}
+/v1/cpes/linux/linux_kernel?cursor=!!	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"not a cursor this operation returned","location":"query.cursor","value":"!!"}]}
+/v1/cpes/.../...	200	{"items":null}
+/v1/cpes/a..b/c.d.e	200	{"items":null}
+/v1/cpes/%2E%2E/%2E	200	{"items":null}
+/v1/cpes/dot.dot/x..y	200	{"items":null}
+/v1/cpes/search?title=+++&limit=1	200	{"matches":[{"title":"Acme Multi Tool 2.0","score":0.5906433,"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Acme+Multi+Tool+1.0&limit=1	200	{"matches":[{"title":"Acme Multi Tool 2.0","score":0.96491224,"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Acme+Multi+Tool+2.0&limit=1	200	{"matches":[{"title":"Acme Multi Tool 2.0","score":1,"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Both+2.0&limit=1	200	{"matches":[{"title":"Go 1.4","score":0.625,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Both+2.0+Deprecated&limit=1	200	{"matches":[{"title":"Go 1.4","score":0.55263156,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Dot+Dot+X..Y+1.0&limit=1	200	{"matches":[{"title":"Go 1.4","score":0.5625,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Go+1.4&limit=1	200	{"matches":[{"title":"Go 1.4","score":1,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Go+Programming+Language+amd64+go1.3rc1&limit=1	200	{"matches":[{"title":"Go Programming Language amd64 go1.3rc1","score":1,"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false}]}
+/v1/cpes/search?title=Linux+Kernel&limit=1	200	{"matches":[{"title":"Twin Tool","score":0.5925926,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Linux+%E3%82%AB%E3%83%BC%E3%83%8D%E3%83%AB+6.1&limit=1	200	{"matches":[{"title":"Twin Tool Alias","score":0.51746035,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Old+Co+Legacy+1.0&limit=1	200	{"matches":[{"title":"Acme Multi Tool 2.0","score":0.568047,"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Twin+Tool&limit=1	200	{"matches":[{"title":"Twin Tool","score":1,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Twin+Tool+Alias&limit=1	200	{"matches":[{"title":"Twin Tool Alias","score":1,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=Vuls+Only+Tool&limit=1	200	{"matches":[{"title":"Vuls Only Tool","score":1,"uri":"cpe:/a:vulsio:only_tool:1.0","formattedString":"cpe:2.3:a:vulsio:only_tool:1.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=%E6%97%A5%E6%9C%AC%E8%AA%9E+%E8%A3%BD%E5%93%81&limit=1	200	{"matches":[{"title":"Go 1.4","score":0.44444445,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=go&limit=3	200	{"matches":[{"title":"Go 1.4","score":0.5555556,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false},{"title":"Twin Tool Alias","score":0.5222222,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Go Programming Language amd64 go1.3rc1","score":0.51754385,"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false}]}
+/v1/cpes/search?title=Go%201.4&limit=2	200	{"matches":[{"title":"Go 1.4","score":1,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false},{"title":"Go Programming Language amd64 go1.3rc1","score":0.52631575,"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false}]}
+/v1/cpes/search?title=linux%20kernel	200	{"matches":[{"title":"Twin Tool","score":0.5925926,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Twin Tool Alias","score":0.53333336,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Acme Multi Tool 2.0","score":0.49415207,"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Vuls Only Tool","score":0.45793653,"uri":"cpe:/a:vulsio:only_tool:1.0","formattedString":"cpe:2.3:a:vulsio:only_tool:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Go Programming Language amd64 go1.3rc1","score":0.4225146,"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false},{"title":"Go 1.4","score":0.41666666,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search?title=%E6%97%A5%E6%9C%AC	200	{"matches":null}
+/v1/cpes/search?title=zzzzqqqq	200	{"matches":null}
+/v1/cpes/search?title=%20	200	{"matches":[{"title":"Go 1.4","score":0.72222215,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false},{"title":"Vuls Only Tool","score":0.6904762,"uri":"cpe:/a:vulsio:only_tool:1.0","formattedString":"cpe:2.3:a:vulsio:only_tool:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Twin Tool Alias","score":0.68888885,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Acme Multi Tool 2.0","score":0.68421054,"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Go Programming Language amd64 go1.3rc1","score":0.6754386,"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false}]}
+/v1/cpes/search?title=Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kerne	200	{"matches":[{"title":"Twin Tool","score":0.49189815,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Twin Tool Alias","score":0.45949903,"uri":"cpe:/a:vulsio:twin:1.0","formattedString":"cpe:2.3:a:vulsio:twin:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Vuls Only Tool","score":0.39918151,"uri":"cpe:/a:vulsio:only_tool:1.0","formattedString":"cpe:2.3:a:vulsio:only_tool:1.0:*:*:*:*:*:*:*","deprecated":false},{"title":"Go 1.4","score":0.39149305,"uri":"cpe:/a:golang:go:1.4","formattedString":"cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*","deprecated":false},{"title":"Go Programming Language amd64 go1.3rc1","score":0.35301748,"uri":"cpe:/a:golang:go:1.3:rc1:~~~~amd64~","formattedString":"cpe:2.3:a:golang:go:1.3:rc1:*:*:*:*:amd64:*","deprecated":false},{"title":"Acme Multi Tool 2.0","score":0.34868422,"uri":"cpe:/a:acme:multi-tool:2.0","formattedString":"cpe:2.3:a:acme:multi-tool:2.0:*:*:*:*:*:*:*","deprecated":false}]}
+/v1/cpes/search	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"required query parameter is missing","location":"query.title","value":""}]}
+/v1/cpes/search?title=	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"required query parameter is missing","location":"query.title","value":""}]}
+/v1/cpes/search?title=Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel+Linux+Kernel	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected length <= 128","location":"query.title","value":"Linux Kernel Linux Kernel Linux Kernel Linux Kernel Linux Kernel Linux Kernel Linux Kernel Linux Kernel Linux Kernel Linux Kernel"}]}
+/v1/cpes/search?title=go&limit=0	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected number >= 1","location":"query.limit","value":0}]}
+/v1/cpes/search?title=go&limit=51	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected number <= 50","location":"query.limit","value":51}]}
