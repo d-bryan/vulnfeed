@@ -74,8 +74,9 @@
 #  - Settings. A settings file sets sources.cpe to the default feeds (nvd
 #    and vuls on, jvn off). go-cpe's feeds cannot be pinned (nvd fetches two
 #    GHCR tags by name, vuls fetches the master branch), so the two ingests
-#    run back to back. Right before each ingest the script records the two
-#    GHCR manifest digests and vuls.json's SHA-256 (<side>-feeds.txt), so a
+#    run back to back. Right before and right after each ingest the script
+#    records and prints the two GHCR manifest digests and vuls.json's
+#    SHA-256 (<side>-feeds-before.txt, <side>-feeds-after.txt), so a
 #    difference can be checked against the feed before it counts
 #    (deploy/tests/README.md).
 #  - Request list, made once from the old side after its ingest: the walk of
@@ -96,8 +97,12 @@
 #    others loaded) does not end the run, since a feed can hold data neither
 #    build can store; what loaded is compared, and the outcome (the exit code
 #    and each cpe feed's status in GET /v1/sources) counts as one more
-#    request, so a feed that fails on one side only is a difference. Any
-#    other non-zero exit ends the run.
+#    request, so a feed that fails on one side only is a difference, and so
+#    is a /v1/sources answer that cannot be read on either side. Any other
+#    non-zero exit ends the run. The last line names the feeds compared
+#    (ok on both sides) and those that failed on both. An old side that
+#    lists no vendor/product pair ends the run with exit 1: nothing would
+#    be compared.
 #  - On a difference it keeps the same evidence as oval, with the feed
 #    records.
 #
@@ -612,6 +617,12 @@ cpe_list() {
 		LC_ALL=C sort -u >"$work/pair-pool"
 	sample "$SAMPLE" <"$work/pair-pool" >"$work/pair-sample"
 	echo "compare: $(wc -l <"$work/pair-sample" | tr -d ' ') (vendor, product) pairs sampled of $(wc -l <"$work/pair-pool" | tr -d ' ')"
+	# With no pair, every CPE request would answer empty on both sides and
+	# the run would pass without comparing any CPE.
+	if [ ! -s "$work/pair-sample" ]; then
+		echo "compare: the old side lists no vendor/product pair; nothing to compare" >&2
+		return 1
+	fi
 	while IFS= read -r pair; do
 		printf 'ent\t%s\n' "$(jq -r --arg l "$CPE_PAGE" '"/v1/cpes/\(.[0] | @uri)/\(.[1] | @uri)?limit=\($l)"' <<<"$pair")"
 	done <"$work/pair-sample" >>"$work/requests"
@@ -630,9 +641,30 @@ cpe_list() {
 # each. The error texts and times are left out: they differ between builds
 # by design.
 cpe_outcome() {
+	local feeds
 	echo "ingest exit $2"
-	jq -r '.items[]? | select(.source == "cpe") | "\(.feed) \(.status)"' "$work/$1-sources.json" 2>/dev/null ||
-		echo "no /v1/sources answer"
+	feeds=$(jq -r '.items[] | select(.source == "cpe") | "\(.feed) \(.status)"' "$work/$1-sources.json" 2>/dev/null) || feeds=
+	if [ -n "$feeds" ]; then
+		printf '%s\n' "$feeds"
+	else
+		# Named by side, so an unreadable answer never equals the other
+		# side's, even when both are unreadable.
+		echo "no readable cpe status in /v1/sources on the $1 side"
+	fi
+}
+
+# cpe_feed_summary: the feeds that loaded on both sides (status ok in both
+# outcomes), and those that failed on both (unavailable in both), for the
+# last line, such as "vuls (nvd failed on both sides)".
+cpe_feed_summary() {
+	local ok failed
+	ok=$(awk 'NF == 2 && $2 == "ok" { n[$1]++ } END { for (k in n) if (n[k] == 2) print k }' \
+		"$out_old/outcome" "$out_new/outcome" 2>/dev/null | LC_ALL=C sort | paste -sd ' ' -)
+	failed=$(awk 'NF == 2 && $2 == "unavailable" { n[$1]++ } END { for (k in n) if (n[k] == 2) print k }' \
+		"$out_old/outcome" "$out_new/outcome" 2>/dev/null | LC_ALL=C sort | paste -sd ' ' -)
+	printf '%s' "${ok:-none}"
+	[ -n "$failed" ] && printf ' (%s failed on both sides)' "$failed"
+	printf '\n'
 }
 
 # replay <dir>: every request of the list, request i into <dir>/req-i.
@@ -661,7 +693,9 @@ run_side() {
 	side_compose "$side" up --wait --quiet-pull postgres vulnfeed >"$work/$side-up.log" 2>&1 ||
 		{ tail -20 "$work/$side-up.log" >&2; return 1; }
 	if [ "$MODE" = cpe ]; then
-		cpe_feeds "$work/$side-feeds.txt"
+		cpe_feeds "$work/$side-feeds-before.txt"
+		echo "compare: [$side] feeds before the ingest:"
+		sed 's/^/  /' "$work/$side-feeds-before.txt"
 	fi
 	echo "compare: [$side] ingest $MODE ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
 	icode=0
@@ -682,6 +716,10 @@ run_side() {
 	fi
 	curl -s --max-time 30 -o "$work/$side-sources.json" "http://127.0.0.1:$PORT/v1/sources" || true
 	if [ "$MODE" = cpe ]; then
+		# Recorded again, so a feed that moved during the ingest shows too.
+		cpe_feeds "$work/$side-feeds-after.txt"
+		echo "compare: [$side] feeds after the ingest:"
+		sed 's/^/  /' "$work/$side-feeds-after.txt"
 		cpe_outcome "$side" "$icode" >"$dir/outcome"
 	fi
 	echo "compare: [$side] requesting"
@@ -807,7 +845,7 @@ if [ "$differ" -gt 0 ]; then
 	else
 		cp "$work/requests" "$work/differing" "$keep/"
 		cp "$work"/*-ingest.log "$work"/*-sources.json "$keep/" 2>/dev/null || true
-		cp "$work"/*-feeds.txt "$keep/" 2>/dev/null || true
+		cp "$work"/*-feeds-*.txt "$keep/" 2>/dev/null || true
 		echo "compare: differing requests (status old / new, one per page):" >&2
 		while IFS=$'\t' read -r name path; do
 			echo "  $name $path: $(tr '\n' ' ' <"$out_old/$name.status" 2>/dev/null)/ $(tr '\n' ' ' <"$out_new/$name.status" 2>/dev/null)" >&2
@@ -819,7 +857,7 @@ fi
 if [ "$MODE" = msrc ]; then
 	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, MSRC commit $commit)"
 elif [ "$MODE" = cpe ]; then
-	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, CPE feeds nvd vuls)"
+	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, CPE feeds compared: $(cpe_feed_summary))"
 else
 	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, OVAL releases $(tr '\t\n' '/ ' <"$work/oval-targets" | sed 's/ $//'))"
 fi

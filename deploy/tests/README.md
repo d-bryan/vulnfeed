@@ -124,10 +124,17 @@ of 2,123,952: `cpe:2.3:a:hucommerce:magyar_kiegészítések_woocommerce_webáruh
 go-cpe escapes a non-ASCII WFN value byte by byte, so its converted product,
 title and formatted string are not valid UTF-8, which the load refuses
 (`the product is not valid UTF-8`). The pre-phase-3 build fails the same
-feed on the same data, as PostgreSQL refuses the row (`invalid byte
-sequence for encoding "UTF8": 0xc3 0x5c`; `compare.sh`'s old-side ingests,
-below), so no deployment can load `nvd` CPEs until the feed or go-cpe
-changes. What to do is an owner decision (the spec's phase 3 notes). A
+feed on the same data and keeps its earlier rows, as PostgreSQL refuses the
+row (`invalid byte sequence for encoding "UTF8": 0xc3 0x5c`; `compare.sh`'s
+old-side ingests, below); this build keeps the earlier generation. So no
+deployment can load `nvd` CPEs until the feed or go-cpe changes. What to do
+is an open owner decision (the spec's phase 3 notes), and until then the
+item keeps failing. The recommended default is to skip and count such rows,
+with a warning and the count in the load log and the status, as oval's
+CVE-form check does; its cost if wrong is that a load that fails today
+would succeed, departing from default A. The other options are to repair
+the escaping (per character, not per byte; cost: stored values depart from
+upstream's) or to keep failing. A
 count over the whole feed, with go-cpe's fetcher and converter outside the
 container, found that one row and no other. The peak `anon` covers the
 fetch and the first chunks only; the goroutine-leak reading (the earlier
@@ -269,8 +276,9 @@ count, and the triage of every difference.
 1. as `msrc`, it extracts and builds both trees;
 2. a settings file sets `sources.cpe` to the default feeds, `nvd` and
    `vuls` on and `jvn` off, for both builds;
-3. right before each side's `ingest cpe`, it records the feeds in
-   `<side>-feeds.txt`: the time, the manifest digests of the two GHCR tags
+3. right before and right after each side's `ingest cpe`, it records and
+   prints the feeds (`<side>-feeds-before.txt`, `<side>-feeds-after.txt`):
+   the time, the manifest digests of the two GHCR tags
    go-cpe's `nvd` fetcher reads (`vuls-data-db:vuls-data-raw-nvd-api-cpe`
    and `…-cpematch`) and the SHA-256 of `annotation/vuls.json` on `master`,
    which the `vuls` fetcher reads;
@@ -291,20 +299,25 @@ count, and the triage of every difference.
    follows `nextCursor` and is kept as all its pages;
 6. it counts the requests whose status or body differ, byte for byte, with
    no canonicalization: no CPE array has unspecified order. The last line is
-   `compare: <d> of <n> requests differ (...)`.
+   `compare: <d> of <n> requests differ (...)`, ending with the feeds
+   compared (ok on both sides) and those that failed on both, such as
+   `CPE feeds compared: vuls (nvd failed on both sides)`. An old side that
+   lists no vendor/product pair ends the run with exit 1, since nothing
+   would be compared.
 
 An `ingest cpe` that exits 3 (a feed failed, the others loaded) does not end
 the run: a feed can hold data that neither build can store. What loaded is
 compared, and one more request compares the outcome, the exit code and each
 cpe feed's status in `GET /v1/sources`, so a feed that fails on one side only
-is a difference. The failed feed's error is printed for each side. Any other
+is a difference, and so is a `/v1/sources` answer that cannot be read on
+either side. The failed feed's error is printed for each side. Any other
 non-zero exit ends the run.
 
 go-cpe's feeds cannot be pinned (`nvd` fetches GHCR tags by name, `vuls`
 the `master` branch), so the two ingests run back to back and a feed can
 move between them. On any difference the script keeps the same evidence as
-`oval`, plus both `<side>-feeds.txt`. **Before counting a difference, check
-it against the feed:** a digest or SHA-256 that differs between the two
+`oval`, plus the four feed records. **Before counting a difference, check
+it against the feed:** a digest or SHA-256 that differs between the
 records means the feed moved, and the difference is recorded as such if the
 moved feed explains it (for example, a pair or entry only one side holds);
 any other difference is a behaviour change and stops the phase for the
@@ -319,4 +332,5 @@ deploy/tests/compare.sh 64b8220 cpe
 
 | Date | Old ref | New | Feeds | Requests | Requests that differ |
 |---|---|---|---|---|---|
-| 2026-12-05 (ingests at 2026-12-05T03:24Z, old, and 03:30Z, new; a first run at 02:55Z stopped when the old ingest exited 3, which led to the partial-ingest rule above) | `64b8220` | working tree on `9880b6f` (phase 3 Go code) | `nvd` and `vuls` | 6: the `vuls` walk (1 page, 1 pair, `golang`/`go`), its `listCpes` walk, 1 search, the 2 bad requests and the outcome | 0. Thin: `nvd` failed on both sides on the same CPE (old: PostgreSQL `invalid byte sequence for encoding "UTF8": 0xc3 0x5c`; new: `the product is not valid UTF-8`, `hucommerce`), so only `vuls`, one pair, was compared; the outcome (exit 3, `nvd` unavailable, `vuls` ok, `jvn` disabled) matched. No triage needed. A comparison with `nvd` waits for the owner's decision on that row (spec, phase 3 notes) |
+| 2026-12-05 (ingests at 2026-12-05T03:24Z, old, and 03:30Z, new; a first run at 02:55Z stopped when the old ingest exited 3, which led to the partial-ingest rule above) | `64b8220` | working tree on `9880b6f` (phase 3 Go code) | `nvd` and `vuls` | 6: the `vuls` walk (1 page, 1 pair, `golang`/`go`), its `listCpes` walk, 1 search, the 2 bad requests and the outcome | 0. Thin: `nvd` failed on both sides on the same CPE (old: PostgreSQL `invalid byte sequence for encoding "UTF8": 0xc3 0x5c`; new: `the product is not valid UTF-8`, `hucommerce`), so only `vuls`, one pair, was compared; the outcome (exit 3, `nvd` unavailable, `vuls` ok, `jvn` disabled) matched. No triage needed. A comparison with `nvd` waits for the owner's open decision on that row (recommended default: skip and count such rows; spec, phase 3 notes) |
+| 2026-12-05 (ingests at 03:45Z, old, and 03:51Z, new), re-run after the feed records and the last line were added | `64b8220` | working tree on `ac71c49` | `nvd` and `vuls` | 6, as above | 0; last line `CPE feeds compared: vuls (nvd failed on both sides)`. Feed records before and after both ingests all equal: `vuls-data-raw-nvd-api-cpe` `sha256:35abe3ef…a839`, `…-cpematch` `sha256:e927e22f…caae`, `vuls.json` `7cdda09b…c27c` |
