@@ -146,6 +146,9 @@ func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.Fetche
 	}
 	// Counted before convertChunks zeroes the entries it reads.
 	fetched := fetchedCount(cpes)
+	if err := checkParseable(cpes, fetchType); err != nil {
+		return 0, fmt.Errorf("cpe feed %s: %w", feed, err)
+	}
 
 	q, err := sqlitedb.Prepare(ctx, db)
 	if err != nil {

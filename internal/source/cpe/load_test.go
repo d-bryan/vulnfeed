@@ -494,12 +494,11 @@ func TestLoadFileShortConvertFails(t *testing.T) {
 // cannot unbind.
 const unparseable = "unparseable"
 
-// convertParseable stands in for upstream's converter on chunks holding
-// unparseable entries: it converts the others and drops those, as upstream
-// drops a nil result. The real converter cannot be called on them in a
-// test: on an unbind error it sends a second result after the nil one,
-// which can land after it has closed its channel and panic the process
-// ("send on closed channel" on a worker goroutine).
+// convertParseable stands in for a converter that drops the entries marked
+// unparseable, as upstream drops a nil result. Their strings do parse, so
+// checkParseable lets them through: with that check in front, upstream's
+// converter returns no row only through this seam, but the empty-chunk rule
+// stays as upstream's gorm rule (and in case the check ever misses one).
 func convertParseable(c []models.FetchedCPE, ft models.FetchType, dep bool) []models.CategorizedCpe {
 	var ok []models.FetchedCPE
 	for _, e := range c {
@@ -511,6 +510,98 @@ func convertParseable(c []models.FetchedCPE, ft models.FetchType, dep bool) []mo
 		return nil
 	}
 	return models.ConvertToModels(ok, ft, dep)
+}
+
+// Each fetch type's strings are unbound by the parser upstream's converter
+// uses for it: formatted strings for nvd and vuls, 2.2 URIs for jvn, in
+// both lists. The first that fails is named, truncated, with the parser's
+// error, also truncated (it repeats the string).
+func TestCheckParseable(t *testing.T) {
+	long := "cpe:2.3:a:" + strings.Repeat("x", 5000)
+	for _, tc := range []struct {
+		name      string
+		fetchType models.FetchType
+		cpes      models.FetchedCPEs
+		bad       string // "" when the check passes
+	}{
+		{"nvd formatted strings", models.NVD, parityFeed(FeedNVD), ""},
+		{"vuls formatted strings", models.Vuls, parityFeed(FeedVuls), ""},
+		{"jvn URIs", models.JVN, parityFeed(FeedJVN), ""},
+		{"vuls missing components", models.Vuls, currentCPEs(parityEntry{"t", "cpe:2.3:a:golang"}), "cpe:2.3:a:golang"},
+		{"vuls URI form", models.Vuls, currentCPEs(parityEntry{"t", "cpe:/a:golang:go:1.3"}), "cpe:/a:golang:go:1.3"},
+		{"jvn formatted string", models.JVN, currentCPEs(parityEntry{"t", "cpe:2.3:a:golang:go:1.3:*:*:*:*:*:*:*"}), "cpe:2.3:a:golang:go:1.3"},
+		{"jvn not a CPE", models.JVN, currentCPEs(parityEntry{"t", "not a uri"}), "not a uri"},
+		{"deprecated list", models.NVD, models.FetchedCPEs{
+			CPEs:       parityFeed(FeedNVD).CPEs,
+			Deprecated: currentCPEs(parityEntry{"t", "cpe:2.3:a:bad"}).CPEs,
+		}, "cpe:2.3:a:bad"},
+		{"long string", models.Vuls, currentCPEs(parityEntry{"t", long}), "cpe:2.3:a:xxx"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkParseable(&tc.cpes, tc.fetchType)
+			if tc.bad == "" {
+				if err != nil {
+					t.Errorf("checkParseable = %v, want nil", err)
+				}
+				return
+			}
+			if !errors.Is(err, errUnparseable) || !strings.Contains(err.Error(), tc.bad) {
+				t.Fatalf("checkParseable = %v, want errUnparseable naming %q", err, tc.bad)
+			}
+			if n := len(err.Error()); n > 400 {
+				t.Errorf("error is %d bytes, want the string and the parser's error truncated: %.200s", n, err)
+			}
+		})
+	}
+}
+
+// Controller ruling on Task 4 (owner default A, ADR-006): a string that
+// upstream's converter cannot unbind would panic the whole process inside
+// it (send on closed channel on a worker goroutine). It is refused before
+// any conversion, through the real converter path, as an ordinary item
+// failure: the earlier generation stays, the item reads unavailable with an
+// error naming the feed and the string, and the test process lives on. A
+// reload of parseable strings then publishes the converter's rows.
+func TestLoadFileRejectsUnparseableCPE(t *testing.T) {
+	for _, tc := range []struct{ feed, bad string }{
+		{FeedVuls, "cpe:2.3:a:golang:go"},
+		{FeedJVN, "cpe:/a:golang:go:1.3:x:y:z:extra"},
+	} {
+		t.Run(tc.feed, func(t *testing.T) {
+			root := t.TempDir()
+			if res := runFeed(t, root, tc.feed, cloneStep(parityFeed(tc.feed))); res != (ingest.Result{Succeeded: 1}) {
+				t.Fatalf("first run = %+v", res)
+			}
+			gen := generation(t, root, tc.feed)
+
+			bad := parityFeed(tc.feed)
+			bad.CPEs = append(bad.CPEs, models.FetchedCPE{Title: "Bad", CPEs: []string{tc.bad}})
+			if res := runFeed(t, root, tc.feed, cloneStep(bad)); res != (ingest.Result{Failed: 1}) {
+				t.Fatalf("run with an unparseable CPE = %+v, want one item failed", res)
+			}
+			if g := generation(t, root, tc.feed); g != gen {
+				t.Errorf("CURRENT names %s, want the earlier %s", g, gen)
+			}
+			if left := tempFiles(t, root, tc.feed); len(left) > 0 {
+				t.Errorf("build files left: %v", left)
+			}
+			rec, ok := feedRecord(t, root, tc.feed)
+			if !ok || !strings.Contains(rec.LastError, "cpe feed "+tc.feed) || !strings.Contains(rec.LastError, tc.bad) {
+				t.Fatalf("record = %+v, %v; want an error naming %s and %q", rec, ok, tc.feed, tc.bad)
+			}
+			item := status.Item{Source: Name, Feed: tc.feed, Enabled: true}
+			if st := status.Derive(t.Context(), item, &rec, time.Hour, time.Now()); st != status.Unavailable {
+				t.Errorf("status = %s, want %s", st, status.Unavailable)
+			}
+
+			if res := runFeed(t, root, tc.feed, cloneStep(parityFeed(tc.feed))); res != (ingest.Result{Succeeded: 1}) {
+				t.Fatalf("parseable reload = %+v", res)
+			}
+			if got, want := storedRows(t, root, tc.feed), convertedRows(t, tc.feed, parityFeed(tc.feed)); !slices.Equal(got, want) {
+				t.Errorf("stored rows after the parseable reload:\n got %v\nwant %v", got, want)
+			}
+		})
+	}
 }
 
 // Controller ruling on Task 4 (owner default A): upstream's

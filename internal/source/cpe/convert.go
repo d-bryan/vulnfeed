@@ -9,19 +9,23 @@ package cpe
 // generation has no old rows; yield in place of tx.Create, so the caller
 // writes the rows; each chunk's fetched entries are zeroed once written, so
 // the fetched strings can be collected while the load goes on
-// (bound-ingest-memory D3); and ctx is checked between chunks. A chunk that
-// converts to no rows fails the load, as gorm's ErrEmptySlice fails
-// upstream's tx.Create; since a chunk here is larger than upstream's, a run
-// of unconvertible entries shorter than a chunk no longer fails it alone.
-// TestConvertMatchesUpstream holds both upstream functions to their
-// pinned source.
+// (bound-ingest-memory D3); ctx is checked between chunks; and every CPE
+// string is first unbound with the converter's own parser (checkParseable),
+// so one it cannot parse fails the load as an ordinary error instead of
+// panicking the process inside the converter. A chunk that converts to no
+// rows still fails the load, as gorm's ErrEmptySlice fails upstream's
+// tx.Create. TestConvertMatchesUpstream holds both upstream functions to
+// their pinned source.
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"unicode/utf8"
 
+	"github.com/knqyf263/go-cpe/common"
+	"github.com/knqyf263/go-cpe/naming"
 	"github.com/vulsio/go-cpe-dictionary/models"
 )
 
@@ -36,6 +40,61 @@ var convertHashes = map[string]string{
 
 // errEmptyChunk fails a load whose chunk converted to no rows.
 var errEmptyChunk = errors.New("converted to no rows")
+
+// errUnparseable fails a load holding a CPE string upstream's converter
+// cannot unbind.
+var errUnparseable = errors.New("cannot be parsed")
+
+// unbinder returns the parser upstream's converter unbinds fetchType's
+// strings with: naming.UnbindURI for jvn's 2.2 URIs, naming.UnbindFS for
+// the others' formatted strings (models/models.go:89-91 at v0.10.0, called
+// at :98; held by ConvertToModels' sum in convertHashes). The functions are
+// the same ones, from the same pinned knqyf263/go-cpe.
+func unbinder(fetchType models.FetchType) func(string) (common.WellFormedName, error) {
+	if fetchType == models.JVN {
+		return naming.UnbindURI
+	}
+	return naming.UnbindFS
+}
+
+// checkParseable unbinds every CPE string of both lists of cpes as
+// upstream's converter would, and fails on the first that does not parse,
+// naming it. It runs before any conversion because the converter cannot
+// survive one: on an unbind error its worker sends a nil result and then a
+// second one (models/models.go:98-102, no continue), which can arrive after
+// the collector has returned and closed the channel, a "send on closed
+// channel" panic on a worker goroutine that ends the process. Refused here,
+// such a load fails as an ordinary item (owner default A; ADR-006). Both the
+// string and the parser's error, which repeats it, are shortened.
+func checkParseable(cpes *models.FetchedCPEs, fetchType models.FetchType) error {
+	unbind := unbinder(fetchType)
+	for _, list := range [][]models.FetchedCPE{cpes.CPEs, cpes.Deprecated} {
+		for _, e := range list {
+			for _, c := range e.CPEs {
+				if _, err := unbind(c); err != nil {
+					return fmt.Errorf("CPE %q %w: %s", shorten(c), errUnparseable, shorten(err.Error()))
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// shortenAt is the most bytes of a fetched value an error message repeats.
+const shortenAt = 120
+
+// shorten cuts s to at most shortenAt bytes, at a rune boundary, marking
+// the cut.
+func shorten(s string) string {
+	if len(s) <= shortenAt {
+		return s
+	}
+	i := shortenAt
+	for i > 0 && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return s[:i] + "…"
+}
 
 // convert is upstream's converter; a test seam.
 var convert = models.ConvertToModels
