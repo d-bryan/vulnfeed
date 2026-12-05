@@ -201,3 +201,16 @@ git commit -m "feat(make): add make export to ingest into a host directory"
 
 - `docs/architecture/06-ARCHITECTURE.md`, deployment section: add `make export` and `VULNFEED_DATA`. The spec lists it; the owner applies it.
 - Verifying ownership on rootless Linux Podman and on Docker, if no such host is at hand.
+- `deploy/.env.example`: the commented `VULNFEED_DATA` entry (Task 1 Step 3). The owner's permission settings deny reading that file, so it was not changed during execution.
+
+## Execution record (2026-12-05)
+
+Executed inline on `feat/ingest-export`, cut from `spec/ingest-export` after the owner rebased it onto `staging` 6b60467. Where execution departed from the steps above:
+
+- **Task 1, the e2e export directory** is `deploy/.e2e-export` (git-ignored), not `mktemp -d`. `deploy/e2e.sh` keeps compose inputs under `deploy/` because the Podman machine does not share every host temp path. Measured on Podman 6.2.1 (`applehv`): `/tmp` is not shared, `/var/folders` is.
+- **Task 1 Step 5** runs as the last e2e check, not mid-script with a restore. It replaces the serve container, and nothing after it depends on the bind.
+- **Task 1 Step 3, `deploy/.env.example`:** not changed (above).
+- **Task 2 Step 2:** `make -n sync` prints the shared `INGEST_EXIT` case on one line. The command and its cases are unchanged.
+- **Task 2 Step 4:** `make image` was skipped, because `make e2e` had just built both images from the same tree. Step 6's `make up` rebuilt them anyway.
+- **Ownership on macOS Podman** (Steps 4 and 8): UID 65532 writes into the bind directory, the files show as the host user's (0644, dirs 0755), and the host user removes them without root. Rootless Linux Podman, Docker and SELinux stay `UNVERIFIED` in `deploy/README.md`.
+- **Measured:** `make export SYNC=msrc` took 5.5 s into an empty directory. The rerun skipped the unchanged load in 169 ms, and `CURRENT` kept the same generation.
