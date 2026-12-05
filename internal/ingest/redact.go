@@ -28,10 +28,10 @@ var location = []struct {
 	{regexp.MustCompile(`(dbpath: ).*?(, err: |$)`), "${1}" + redacted + "${2}"},
 	// A URL DSN: its authority and path; the query, such as search_path, stays.
 	{regexp.MustCompile(`(?i)\b(postgres(?:ql)?://)[^\s?,]*`), "${1}" + redacted},
-	// Keyword values, also pgconn's "failed to connect to `user=… database=…`".
+	// Keyword values, also the PostgreSQL driver's "failed to connect to `user=… database=…`".
 	{regexp.MustCompile("(?i)\\b(host|hostaddr|port|dbname|database|user)\\s*=\\s*('(?:[^'\\\\]|\\\\.)*'|[^\\s`]+)"), "${1}=" + redacted},
-	// pgconn's per-address prefix: "<addr>:<port> (<host>): " (pgx v5.13.0
-	// pgconn/errors.go).
+	// The PostgreSQL driver's per-address prefix: "<addr>:<port> (<host>): "
+	// (pgx v5.13.0, its connection-error type).
 	{regexp.MustCompile(`(?:\[[0-9A-Fa-f:.]+\]|[^\s()\[\]]+):\d+ \([^()\s]*\): `), redacted + ": "},
 	// Go's net errors: "dial tcp <addr>: " and "lookup <host>[ on <addr>]: ".
 	{regexp.MustCompile(`(dial (?:tcp[46]?|udp[46]?|unix) )\S+?(:\s|$)`), "${1}" + redacted + "${2}"},

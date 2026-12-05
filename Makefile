@@ -23,16 +23,6 @@ BASE ?= master
 REVISION ?= api/openapi-3.0.yaml
 COMPOSE = $(ENGINE) compose -f deploy/compose.yaml
 SYNC ?= all
-# Integration tests need a container engine. With Podman and no DOCKER_HOST,
-# point testcontainers at the Podman machine's socket and disable Ryuk, which
-# fails on rootless Podman (CLAUDE.md). CI uses Docker and needs neither.
-PODMAN_SOCKET = $(shell podman machine inspect "$$(podman machine list --format '{{.Name}}' | head -n1 | tr -d '*')" --format '{{.ConnectionInfo.PodmanSocket.Path}}' 2>/dev/null)
-ifeq ($(DOCKER_HOST),)
-ifneq ($(PODMAN_SOCKET),)
-INTEGRATION_ENV := DOCKER_HOST=unix://$(PODMAN_SOCKET) TESTCONTAINERS_RYUK_DISABLED=true
-endif
-endif
-
 .DEFAULT_GOAL := help
 .PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync down clean clean-image
 
@@ -46,8 +36,8 @@ build: ## build: compile the single binary to bin/vulnfeed (NFR-004)
 test: ## test: run every unit test with the race detector
 	go test -race ./...
 
-test-integration: ## test-integration: unit and integration tests against PostgreSQL (testcontainers)
-	$(INTEGRATION_ENV) go test -race -tags integration -timeout 15m ./...
+test-integration: ## test-integration: unit tests plus those behind the integration build tag
+	go test -race -tags integration -timeout 15m ./...
 
 lint: ## lint: golangci-lint at the version pinned in tools/golangci-lint/go.mod
 	$(GOLANGCI_LINT) run
