@@ -14,13 +14,12 @@
 #
 # It builds its own images (localhost/vulnfeed:test,
 # localhost/vulnfeed-ingest:test) from the repository's Dockerfile, starts
-# PostgreSQL and serve under the project vulnfeed-test with throwaway
-# passwords, publishes the API on 127.0.0.1:${VULNFEED_TEST_PORT:-18080}
-# only, runs each ingest while sampling its container's peak memory and /tmp
-# use, prints each item's outcome, the PostgreSQL schema sizes, the sizes of
-# oval, msrc and cpe under storage.dir (du of the vfdata volume) and GET
-# /v1/sources, and removes the project with its volume (down -v) and its two
-# images unless --keep is given.
+# serve under the project vulnfeed-test, publishes the API on
+# 127.0.0.1:${VULNFEED_TEST_PORT:-18080} only, runs each ingest while
+# sampling its container's peak memory and /tmp use, prints each item's
+# outcome, the size of every source under storage.dir, in all and per item
+# (du of the vfdata volume), and GET /v1/sources, and removes the project
+# with its volume (down -v) and its two images unless --keep is given.
 #
 # It reaches the real network: the ingests fetch the upstream feeds. It
 # never names the projects vulnfeed, vulnfeed-local or vulnfeed-e2e, or
@@ -96,9 +95,9 @@ if [ "$DOWN" = 1 ]; then
 	exit 0
 fi
 
-# A stack left by --keep has other passwords; never start over it.
+# A stack left by --keep holds its own data and settings; never start over it.
 if [ -n "$($ENGINE ps -a -q --filter "label=com.docker.compose.project=$PROJECT")" ] ||
-	$ENGINE volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then
+	$ENGINE volume inspect "${PROJECT}_vfdata" >/dev/null 2>&1; then
 	echo "full-ingest: project $PROJECT already exists; remove it first with deploy/tests/full-ingest.sh --down" >&2
 	exit 1
 fi
@@ -124,11 +123,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Test-only passwords, new for every run.
 {
-	echo "POSTGRES_PASSWORD=test-only-$(openssl rand -hex 16)"
-	echo "VULNFEED_INGEST_PASSWORD=test-only-$(openssl rand -hex 16)"
-	echo "VULNFEED_SERVE_PASSWORD=test-only-$(openssl rand -hex 16)"
 	echo "VULNFEED_TEST_PORT=$PORT"
 	# The settings file, relative to deploy/: deploy/config.yaml (defaults)
 	# unless VULNFEED_CONFIG_FILE names another.
@@ -139,7 +134,7 @@ echo "full-ingest: building localhost/vulnfeed:test and localhost/vulnfeed-inges
 compose build vulnfeed >"$results/build.log" 2>&1
 compose --profile ingest build ingest >>"$results/build.log" 2>&1
 echo "full-ingest: starting project $PROJECT (API on 127.0.0.1:$PORT)"
-compose up --wait --quiet-pull postgres vulnfeed >"$results/up.log" 2>&1
+compose up --wait --quiet-pull vulnfeed >"$results/up.log" 2>&1
 
 # sample <container> <file>: one line per INTERVAL while the container runs:
 # seconds since start, cgroup memory.peak in bytes, the cgroup's current
@@ -200,15 +195,6 @@ for args in "$@"; do
 	fi
 done
 
-# msrc, oval and cpe store their data as SQLite generations under storage.dir,
-# not in PostgreSQL, so they have no schema to size.
-echo "full-ingest: schema sizes (PostgreSQL; msrc, oval and cpe are not in it)"
-compose exec -T postgres psql --no-psqlrc -U postgres -d vulnfeed -At -F ' ' -c \
-	"SELECT n.nspname, pg_size_pretty(sum(pg_total_relation_size(c.oid))::bigint)
-	 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-	 WHERE n.nspname IN ('cve', 'meta') AND c.relkind IN ('r', 'm')
-	 GROUP BY n.nspname ORDER BY n.nspname" 2>/dev/null | sed 's/^/  /' || true
-
 # The vfdata volume is read through a container of the ingest image (it has a
 # shell; serve's has none), read-only and removed at once, so that `down -v`
 # can still remove the volume. A generation's size is its whole item: the
@@ -218,8 +204,8 @@ echo "full-ingest: storage.dir sizes (the vfdata volume)"
 $ENGINE run --rm --network none -v "${PROJECT}_vfdata:/var/lib/vulnfeed:ro" --entrypoint sh \
 	localhost/vulnfeed-ingest:test -c '
 		cd /var/lib/vulnfeed 2>/dev/null || exit 0
-		for d in oval msrc cpe; do [ -d "$d" ] && du -sh "$d"; done
-		for s in oval cpe; do [ -d "$s" ] && for d in "$s"/*/; do du -sh "${d%/}"; done; done
+		for s in cve cpe oval msrc; do [ -d "$s" ] && du -sh "$s"; done
+		for s in cve cpe oval msrc; do [ -d "$s" ] && for d in "$s"/*/; do [ -d "$d" ] && du -sh "${d%/}"; done; done
 		true' 2>/dev/null | sed 's/^/  /' || true
 
 echo "full-ingest: GET /v1/sources"

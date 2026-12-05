@@ -5,10 +5,10 @@
 #   podman compose -p vulnfeed-test -f deploy/compose.yaml \
 #     -f deploy/tests/compose.yaml --env-file <test env file> ...
 #
-# deploy/tests/full-ingest.sh does this, with throwaway passwords. Every
-# service setting, the container hardening included, comes from
-# deploy/compose.yaml; only what keeps this project apart from vulnfeed-local
-# and vulnfeed-e2e is set here. Its volumes are vulnfeed-test_pgdata and vulnfeed-test_vfdata.
+# deploy/tests/full-ingest.sh does this. Every service setting, the container
+# hardening included, comes from deploy/compose.yaml; only what keeps this
+# project apart from vulnfeed-local and vulnfeed-e2e is set here. Its volume
+# is vulnfeed-test_vfdata.
 name: vulnfeed-test
 
 services:

@@ -6,8 +6,8 @@
 # anywhere; uses `podman compose` when available, else `docker compose`
 # (override with COMPOSE="docker compose").
 #
-# It uses its own compose project (vulnfeed-e2e) and throwaway passwords,
-# refuses to start if port 8080 is taken, and always removes what it created.
+# It uses its own compose project (vulnfeed-e2e), refuses to start if port
+# 8080 is taken, and always removes what it created.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -55,12 +55,7 @@ cleanup() {
 trap cleanup EXIT
 
 umask 077
-{
-	echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
-	echo "VULNFEED_INGEST_PASSWORD=$(openssl rand -hex 16)"
-	echo "VULNFEED_SERVE_PASSWORD=$(openssl rand -hex 16)"
-	echo "VULNFEED_CONFIG_FILE=./$cfgname"
-} >"$envfile"
+echo "VULNFEED_CONFIG_FILE=./$cfgname" >"$envfile"
 # Readable by the images' non-root users. server.listen here must lose to the
 # environment's 0.0.0.0:8080, or the API would not answer on the published
 # port.
@@ -171,19 +166,14 @@ check "GET /v1/sources on a fresh deployment is 200 with no item loaded" \
 # file": scenario "Environment still wins" (the file sets 127.0.0.1:9090).
 check "GET /healthz on 127.0.0.1 is 200 (the environment's listen address wins over the file)" \
 	test "$(curl -s -o /dev/null -w '%{http_code}' "$base/healthz")" = 200
-check "GET /readyz on 127.0.0.1 is 200 once PostgreSQL answers" test "$ready" = 1
+check "GET /readyz on 127.0.0.1 is 200 once serve reads storage.dir" test "$ready" = 1
 # Spec api-contract, "Requests for unknown host names are refused": scenario
 # "Every listen address is checked". Inside the container serve listens on
 # 0.0.0.0, so this proves the check runs there (harden-serve-http O1 c).
 check "a request with an unlisted Host is refused with 421" \
 	test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: attacker.example' "$base/healthz")" = 421
 
-# TEST-018: no host port for PostgreSQL; the API refused on the host's own
-# network address.
-# `compose port` prints ":0" (exit 0) for a port with no host mapping.
-pg_port=$(compose port postgres 5432 2>/dev/null || true)
-check "PostgreSQL has no host port (compose port: '${pg_port}')" \
-	bash -c "[ -z '$pg_port' ] || [ '${pg_port##*:}' = 0 ]"
+# TEST-018: the API refused on the host's own network address.
 addr=$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)
 if [ -n "$addr" ]; then
 	check "API refused on host address $addr:$PORT" \
@@ -202,8 +192,10 @@ check "the ingest container's GOMEMLIMIT defaults to 8GiB" test "$ingest_memlimi
 
 # TEST-017, CVE part (add-cve-module design D13): ingest runs as its own
 # one-shot service and loads the smallest CVE feed (Palo Alto, about 2 MB on
-# GHCR, so this needs the network); serve then reads it back. The CVE ID
-# comes from the loaded rows, never from a hard-coded upstream record.
+# GHCR, so this needs the network); serve then reads it back. CVE data is a
+# SQLite generation per feed in vfdata (owned-sqlite-storage phase 4), so the
+# CVE ID comes from the API's answer for the loaded feed, never from a
+# hard-coded upstream record.
 set +e
 ingest_out=$(compose run --rm ingest cve --feed paloalto 2>&1)
 ingest_code=$?
@@ -232,11 +224,29 @@ vfdata_file_exists() {
 	created+=("$id")
 	$ENGINE cp "$id:/var/lib/vulnfeed/$1" "$docdir/vfdata-probe" && [ -s "$docdir/vfdata-probe" ]
 }
-cve_id=$(compose exec -T postgres psql -U postgres -d vulnfeed -tAc \
-	"SELECT cve_id FROM cve.paloaltos WHERE cve_id ~ '^CVE-[0-9]{4}-[0-9]{4,}$' ORDER BY cve_id LIMIT 1" \
-	2>/dev/null | tr -d '[:space:]' || true)
-check "cve.paloaltos holds a CVE ID ('${cve_id}')" \
+check "ingest published /var/lib/vulnfeed/cve/paloalto/CURRENT into the vfdata volume" \
+	vfdata_file_exists cve/paloalto/CURRENT
+# The first CVE of the first paloalto advisory (advisories without a CVE are
+# not listed), cross-checked below against the ID walk and getCve.
+cve_id=$(curl -sf "$base/v1/cves/advisories/paloalto" | jq -r '.items[0].cveIds[0] // empty' || true)
+check "GET /v1/cves/advisories/paloalto gives a CVE ID ('${cve_id}')" \
 	bash -c "[[ '$cve_id' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]]"
+# cve_ids_walk <file>: every ID listCveIds lists, one per line, following
+# nextCursor. The page cap only stops a cursor that never ends.
+cve_ids_walk() {
+	local page cursor='' pages=0
+	: >"$1"
+	while [ "$pages" -lt 10000 ]; do
+		pages=$((pages + 1))
+		page=$(curl -sf "$base/v1/cves/ids?limit=50${cursor:+&cursor=$cursor}") || return 1
+		jq -r '.items[]' <<<"$page" >>"$1" || return 1
+		cursor=$(jq -r '.nextCursor // empty | @uri' <<<"$page") || return 1
+		[ -n "$cursor" ] || return 0
+	done
+	return 1
+}
+cve_id_listed() { cve_ids_walk "$docdir/cve-ids" && [ -n "$cve_id" ] && grep -qxF "$cve_id" "$docdir/cve-ids"; }
+check "GET /v1/cves/ids, walked with nextCursor, lists $cve_id" cve_id_listed
 unknown=CVE-2099-0000001
 check "GET /v1/cves/$cve_id is 200 with paloalto records" \
 	bash -c "curl -sf '$base/v1/cves/$cve_id' | jq -e '.cveId == \"$cve_id\" and (.paloalto | length > 0)' >/dev/null"
@@ -298,10 +308,6 @@ if [ "$vuls_code" = 0 ]; then
 fi
 check "vuls.json gives a vendor, product and title ('${vendor}' '${product}' '${title}')" \
 	bash -c "[ -n \"\$1\" ] && [ -n \"\$2\" ] && [ -n \"\$3\" ]" _ "$vendor" "$product" "$title"
-# psql_one stays for the examples' inputs below: cve is still in PostgreSQL.
-psql_one() {
-	compose exec -T postgres psql -U postgres -d vulnfeed -tAc "$1" 2>/dev/null || true
-}
 enc() { jq -rn --arg v "$1" '$v | @uri'; }
 check "GET /v1/cpes/vendor-products holds $vendor/$product" \
 	bash -c "curl -sf '$base/v1/cpes/vendor-products' | jq -e --arg v \"\$1\" --arg p \"\$2\" \
@@ -452,8 +458,9 @@ ex() { # ex <want exit> <ERE the output must hold, or ''> <script> [args...]
 	fi
 }
 ere() { sed 's/[][\.*^$+?(){}|/]/\\&/g' <<<"$1"; }
-ex_cpe=$(psql_one "SELECT p.uri FROM cve.paloalto_products p JOIN cve.paloaltos a ON p.paloalto_id = a.id
-	WHERE a.cve_id = '$cve_id' AND p.uri LIKE 'cpe:/%' ORDER BY p.uri LIMIT 1" | tr -d '[:space:]')
+# The first CPE 2.2 URI among the paloalto records getCve answers for cve_id.
+ex_cpe=$(curl -sf "$base/v1/cves/$cve_id" |
+	jq -r 'first(.paloalto[]?.affected[]?.uri | select(type == "string" and startswith("cpe:/"))) // empty' || true)
 # A CVE with a numbered fixing KB that something supersedes, that KB, and a
 # successor of it, from the two files at the loaded commit. The only read of
 # the upstream record shape (D6). Candidates are tried until one has a

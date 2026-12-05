@@ -4,12 +4,19 @@
 #   deploy/tests/compare.sh <old-git-ref> msrc
 #   deploy/tests/compare.sh <old-git-ref> oval
 #   deploy/tests/compare.sh <old-git-ref> cpe
+#   deploy/tests/compare.sh <old-git-ref> cve
 #
-# Confirms that the build in the working tree answers the MSRC, OVAL or CPE
-# operations byte for byte as the build at <old-git-ref> does, on real data.
-# Environment: COMPARE_SAMPLE (default 2000) sets how many IDs of each kind
-# are requested; VULNFEED_TEST_PORT (default 18080); for oval,
-# COMPARE_OVAL_RELEASES (below); for cpe, COMPARE_SEARCH (below).
+# Confirms that the build in the working tree answers the MSRC, OVAL, CPE or
+# CVE operations byte for byte as the build at <old-git-ref> does, on real
+# data. Environment: COMPARE_SAMPLE (default 2000) sets how many IDs of each
+# kind are requested; VULNFEED_TEST_PORT (default 18080); for oval,
+# COMPARE_OVAL_RELEASES (below); for cpe, COMPARE_SEARCH (below); for cve,
+# COMPARE_CPE (below).
+#
+# Each side runs from its own deploy/compose.yaml, and starts PostgreSQL only
+# when that file defines a postgres service (compose config --services): an
+# old ref from before owned-sqlite-storage phase 4 has one, the working tree
+# none.
 #
 # msrc mode, in order, on the vulnfeed-test compose project:
 #
@@ -30,11 +37,12 @@
 #     commit gives the same sample on every awk and every machine.
 #  4. For each build in turn (old, then new): builds its images (tags
 #     localhost/vulnfeed:cmp-old and cmp-new, and the ingest pair), starts
-#     PostgreSQL and serve, runs `ingest msrc`, requests getMsrcVulnerability
-#     for the sampled CVE IDs and getKbSupersedence for the sampled KB IDs,
-#     writes each response's status and body to a file, and runs `down -v`.
-#     Each build runs from its own deploy/compose.yaml, so the old one keeps
-#     the old PostgreSQL path and the new one the storage.dir path.
+#     serve (with PostgreSQL, if its compose file has it), runs `ingest
+#     msrc`, requests getMsrcVulnerability for the sampled CVE IDs and
+#     getKbSupersedence for the sampled KB IDs, writes each response's status
+#     and body to a file, and runs `down -v`. Each build runs from its own
+#     deploy/compose.yaml, so an old one keeps its PostgreSQL path and the new
+#     one the storage.dir path.
 #  5. Compares the two directories and prints how many requests differ.
 #
 # oval mode: steps 1, 4 and 5 as above, with `ingest oval`, and:
@@ -106,20 +114,54 @@
 #  - On a difference it keeps the same evidence as oval, with the feed
 #    records.
 #
+# cve mode: steps 1, 4 and 5 as above, with `ingest cve`, and:
+#
+#  - Settings. A settings file sets sources.cve to the default feeds (jvn
+#    off). The GHCR and GitHub feeds cannot be pinned, so the two ingests run
+#    back to back. Right before its ingest each side records and prints the
+#    manifest digests of the five GHCR feeds (nvd, vulncheck, euvd, cisco,
+#    paloalto), and the head commits of the two GitHub branches (mitre,
+#    fortinet) the other feeds download (<side>-feeds.txt), so a difference
+#    can be checked against the feed before it counts (deploy/tests/README.md).
+#  - Request list, made once from the old side after its ingest: the full
+#    listCveIds walk at limit=50, compared as one list of pages;
+#    COMPARE_SAMPLE IDs sampled from it by the same sampler, seed 5, each a
+#    getCve, and getCvesBatch over them in chunks of 50 (POST); COMPARE_CPE
+#    (default 200) CPE 2.2 URIs sampled from the distinct cpe:/ URIs of those
+#    getCve answers (the uri of every affected or cpes entry, or the entry
+#    itself when it is a string), each as given and without its version
+#    (cpe:/<part>:<vendor>:<product>), as listCveIds?cpe= walked at limit=50
+#    and listCvesByCpe walked at limit=25 (its maximum); every
+#    listCveAdvisories walk for euvd, fortinet, paloalto and cisco at
+#    limit=25; getCve of CVE-2099-0000001 and listCveIds?cursor=!! (422).
+#  - Replay, as cpe: one request at a time, a paged request following
+#    nextCursor and kept as all its pages.
+#  - Comparison. Status and body compare byte for byte. A body that differs
+#    is compared again after a jq canonicalization that sorts, by tojson,
+#    each feed array of every CVE detail and every array nested inside one,
+#    as parityEqual does (internal/source/cve/parity_requests_test.go).
+#  - A partly failed ingest is handled as in cpe mode: exit 3 does not end
+#    the run, what loaded is compared, and the outcome (the exit code and
+#    each cve feed's status) is one more request.
+#  - On a difference it keeps the same evidence as oval, with the feed
+#    records.
+#
 # Exit 0 only when no request differs. Exit 1 for a difference or any failure,
 # 2 for a bad argument.
 #
 # It reaches the real network: for msrc, GitHub's API and
 # raw.githubusercontent.com, and the ingests fetch the real MSRC files; for
 # oval, secdb.alpinelinux.org and every configured release's feeds; for cpe,
-# ghcr.io and raw.githubusercontent.com, and the ingests' feeds. It names
-# only the project vulnfeed-test, its volumes and its own two image pairs;
-# never vulnfeed, vulnfeed-local or vulnfeed-e2e. Like full-ingest.sh, it
-# refuses to start if the project, either of its volumes
-# (vulnfeed-test_pgdata, vulnfeed-test_vfdata) or its port exists.
-# deploy/compose.yaml pins its container names (container_name), so it also
-# refuses while any container of those names exists, such as the
-# vulnfeed-local stack's vulnfeed-db: it never starts beside another stack,
+# ghcr.io and raw.githubusercontent.com, and the ingests' feeds; for cve,
+# ghcr.io and api.github.com, and the ingests' feeds. It names only the
+# project vulnfeed-test, its volumes and its own two image pairs; never
+# vulnfeed, vulnfeed-local or vulnfeed-e2e. Like full-ingest.sh, it refuses
+# to start if the project, either of its volumes (vulnfeed-test_vfdata, and
+# vulnfeed-test_pgdata, which an old ref's PostgreSQL creates) or its port
+# exists. deploy/compose.yaml pins its container names (container_name), so
+# it also refuses while any container of those names exists, such as the
+# vulnfeed-local stack's vulnfeed-serve (or an old ref's vulnfeed-db): it
+# never starts beside another stack,
 # and never takes one down. It checks the old ref's compose file the same
 # way, and both again before each side starts. It uses `podman compose` when
 # available, else `docker compose` (override with COMPOSE="docker compose").
@@ -146,6 +188,19 @@ CPE_PAGE=50
 CPE_GHCR_REPO=vulsio/vuls-data-db
 CPE_GHCR_TAGS="vuls-data-raw-nvd-api-cpe vuls-data-raw-nvd-api-cpematch"
 CPE_VULS_URL=https://raw.githubusercontent.com/vulsio/go-cpe-dictionary/master/annotation/vuls.json
+CVE_CPE=${COMPARE_CPE:-200}
+CVE_GHCR_REPO=vulsio/vuls-data-db
+# What go-cve-dictionary's fetchers download at v0.16.2: the GHCR tags of
+# ghcr.io/vulsio/vuls-data-db (fetcher.FetchFromGHCR: nvd, vulncheck, euvd,
+# cisco, paloalto), and the GitHub branches mitre and fortinet fetch.
+CVE_GHCR_TAGS="vuls-data-raw-nvd-api-cve vuls-data-raw-vulncheck-nist-nvd2 vuls-data-raw-enisa-euvd-list vuls-data-raw-cisco-json vuls-data-raw-paloalto-json"
+CVE_GITHUB_HEADS="CVEProject/cvelistV5:main vulsio/vuls-data-raw-fortinet:main"
+# listCveIds' largest page (api.IDPageSize); listCveAdvisories' and
+# listCvesByCpe's (api.ObjectPageSize); getCvesBatch's most IDs.
+CVE_ID_PAGE=50
+CVE_OBJ_PAGE=25
+CVE_BATCH=50
+CVE_ADV_FEEDS="euvd fortinet paloalto cisco"
 
 usage() {
 	sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -163,13 +218,13 @@ fi
 OLD_REF=$1
 MODE=$2
 case "$MODE" in
-msrc | oval | cpe) ;;
+msrc | oval | cpe | cve) ;;
 *)
-	echo "compare: unsupported source '$MODE' (msrc, oval or cpe)" >&2
+	echo "compare: unsupported source '$MODE' (msrc, oval, cpe or cve)" >&2
 	exit 2
 	;;
 esac
-for v in PORT SAMPLE SEARCH; do
+for v in PORT SAMPLE SEARCH CVE_CPE; do
 	case "${!v}" in
 	'' | *[!0-9]*)
 		echo "compare: $v must be a number" >&2
@@ -330,12 +385,35 @@ side_compose() {
 }
 
 echo "compare: extracting $OLD_REF ($OLD_SHA) into ${old_tree#"$repo_root"/}"
-# The old compose bind-mounts deploy/initdb and deploy/sql into PostgreSQL,
-# whose entrypoint reads them as the postgres user, so the tree must not
-# inherit this script's umask 077.
+# An old ref's compose bind-mounts deploy/initdb and deploy/sql into
+# PostgreSQL, whose entrypoint reads them as the postgres user, so the tree
+# must not inherit this script's umask 077.
 (umask 022 && git archive --format=tar "$OLD_SHA" | tar -x -C "$old_tree")
 chmod -R u=rwX,go=rX "$old_tree"
 check_names "$old_tree/deploy/compose.yaml" || exit 1
+
+# side_services <compose file>: the services `up` starts for that side, one
+# per line: postgres when the file defines it (an old ref from before
+# owned-sqlite-storage phase 4), then vulnfeed. --no-interpolate, because an
+# old file requires its passwords before the env file exists. A file that
+# cannot be read, or has no vulnfeed service, is refused rather than run
+# without its database.
+side_services() {
+	local list
+	list=$($COMPOSE -f "$1" config --no-interpolate --services 2>"$work/services.err") ||
+		{ echo "compare: compose cannot read $1:" >&2; tail -5 "$work/services.err" >&2; return 1; }
+	if ! grep -qx vulnfeed <<<"$list"; then
+		echo "compare: $1 defines no vulnfeed service; refusing" >&2
+		return 1
+	fi
+	if grep -qx postgres <<<"$list"; then
+		echo postgres
+	fi
+	echo vulnfeed
+}
+old_services=$(side_services "$old_tree/deploy/compose.yaml") || exit 1
+new_services=$(side_services "$repo_root/deploy/compose.yaml") || exit 1
+echo "compare: services started: old $(paste -sd ' ' - <<<"$old_services"), new $(paste -sd ' ' - <<<"$new_services")"
 
 # The settings file both builds read (readable by the images' users).
 commit=
@@ -366,6 +444,22 @@ sources:
   cpe:
     nvd: true
     vuls: true
+    jvn: false
+EOF
+	umask 077
+elif [ "$MODE" = cve ]; then
+	# The default feeds, written out so both builds read the same.
+	umask 022
+	cat >"$work/config.yaml" <<EOF
+sources:
+  cve:
+    nvd: true
+    vulncheck: true
+    euvd: true
+    cisco: true
+    paloalto: true
+    mitre: true
+    fortinet: true
     jvn: false
 EOF
 	umask 077
@@ -402,9 +496,13 @@ else
 	echo "compare: OVAL releases $(tr '\t\n' '/ ' <"$work/oval-targets")"
 fi
 {
-	echo "POSTGRES_PASSWORD=test-only-$(openssl rand -hex 16)"
-	echo "VULNFEED_INGEST_PASSWORD=test-only-$(openssl rand -hex 16)"
-	echo "VULNFEED_SERVE_PASSWORD=test-only-$(openssl rand -hex 16)"
+	# An old ref with PostgreSQL refuses to start without its three
+	# passwords; the working tree's compose file reads none.
+	if grep -qx postgres <<<"$old_services"$'\n'"$new_services"; then
+		echo "POSTGRES_PASSWORD=test-only-$(openssl rand -hex 16)"
+		echo "VULNFEED_INGEST_PASSWORD=test-only-$(openssl rand -hex 16)"
+		echo "VULNFEED_SERVE_PASSWORD=test-only-$(openssl rand -hex 16)"
+	fi
 	echo "VULNFEED_CONFIG_FILE=$work/config.yaml"
 } >"$envfile"
 
@@ -516,6 +614,18 @@ fetch_pages() {
 			return 0
 		fi
 	done
+}
+
+# post_json <file prefix> <path> <json>: one POST of the JSON body, its
+# status and body written as fetch_pages writes a one-page request.
+post_json() {
+	local code
+	: >"$work/page"
+	code=$(curl -s --max-time 60 -o "$work/page" -w '%{http_code}' -H 'Content-Type: application/json' \
+		--data-binary "$3" "http://127.0.0.1:$PORT$2" || true)
+	printf '%s\n' "${code:-000}" >"$1.status"
+	cat "$work/page" >"$1.body"
+	printf '\n' >>"$1.body"
 }
 
 # oval_expand <family> <release>: the releases a request for this release
@@ -636,27 +746,115 @@ cpe_list() {
 	echo "compare: $(wc -l <"$work/requests" | tr -d ' ') requests in the list"
 }
 
-# cpe_outcome <side> <ingest exit code>: the ingest's exit code and each cpe
-# feed's status in the side's GET /v1/sources, one "<feed> <status>" line
-# each. The error texts and times are left out: they differ between builds
-# by design.
-cpe_outcome() {
+# cve_feeds <file>: the feed records (see the header), one "<what> <value>"
+# line each; a value that cannot be read is "unknown". Best effort: a
+# failure here never fails the run.
+cve_feeds() {
+	local out=$1 tok tag digest head repo branch sha
+	{
+		echo "time $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+		tok=$(curl -sf --max-time 30 "https://ghcr.io/token?scope=repository:$CVE_GHCR_REPO:pull" |
+			jq -r '.token // empty' 2>/dev/null || true)
+		for tag in $CVE_GHCR_TAGS; do
+			digest=
+			if [ -n "$tok" ]; then
+				digest=$(curl -sfI --max-time 30 -H "Authorization: Bearer $tok" \
+					-H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+					"https://ghcr.io/v2/$CVE_GHCR_REPO/manifests/$tag" |
+					tr -d '\r' | awk -F': ' 'tolower($1) == "docker-content-digest" { print $2 }' || true)
+			fi
+			echo "ghcr.io/$CVE_GHCR_REPO:$tag ${digest:-unknown}"
+		done
+		for head in $CVE_GITHUB_HEADS; do
+			repo=${head%%:*}
+			branch=${head#*:}
+			sha=$(curl -sf --max-time 30 -H 'Accept: application/vnd.github.sha' \
+				"https://api.github.com/repos/$repo/commits/$branch" || true)
+			[[ $sha =~ ^[0-9a-f]{40}$ ]] || sha=
+			echo "github.com/$repo@$branch ${sha:-unknown}"
+		done
+	} >"$out"
+}
+
+# The CPE 2.2 URIs of a CVE detail's records: the uri of every affected or
+# cpes entry at any depth (mitre nests cpes in affected), or the entry itself
+# when it is a string.
+cve_uris='.. | objects | (.affected, .cpes) | select(type == "array") | .[]
+	| (if type == "object" then .uri else . end)
+	| select(type == "string" and startswith("cpe:/"))'
+
+# cve_list: writes the request list, one "<kind>\t<path>" line per request,
+# or "batch\t<path>\t<JSON body>" for a POST (kinds ids, cve, batch, cpeids,
+# bycpe, adv and bad), from the old side's answers (see the header).
+cve_list() {
+	local probe=$work/probe id ids uri bare u enc feed
+	: >"$work/requests"
+	printf 'ids\t/v1/cves/ids?limit=%s\n' "$CVE_ID_PAGE" >>"$work/requests"
+	fetch_pages "$probe" "/v1/cves/ids?limit=$CVE_ID_PAGE"
+	echo "compare: the CVE ID walk took $(wc -l <"$probe.status" | tr -d ' ') pages"
+	{ jq -r '.items[]?' "$probe.body" 2>/dev/null || true; } | in_form cve >"$work/id-pool"
+	sample "$SAMPLE" <"$work/id-pool" >"$work/id-sample"
+	echo "compare: $(wc -l <"$work/id-sample" | tr -d ' ') CVE IDs sampled of $(wc -l <"$work/id-pool" | tr -d ' ')"
+	# With no ID, every CVE request would answer empty on both sides and the
+	# run would pass without comparing any CVE.
+	if [ ! -s "$work/id-sample" ]; then
+		echo "compare: the old side lists no CVE ID; nothing to compare" >&2
+		return 1
+	fi
+	: >"$work/cpe-pool"
+	while IFS= read -r id; do
+		printf 'cve\t/v1/cves/%s\n' "$id" >>"$work/requests"
+		fetch_pages "$probe" "/v1/cves/$id"
+		{ jq -r "$cve_uris" "$probe.body" 2>/dev/null || true; } >>"$work/cpe-pool"
+	done <"$work/id-sample"
+	# The IDs are in the API's form, so they need no JSON escaping.
+	awk -v n="$CVE_BATCH" '{ ids = ids (ids == "" ? "" : ",") "\"" $0 "\"" }
+		NR % n == 0 { print ids; ids = "" } END { if (ids != "") print ids }' "$work/id-sample" |
+		while IFS= read -r ids; do
+			printf 'batch\t/v1/cves/batch\t{"cveIds":[%s]}\n' "$ids"
+		done >>"$work/requests"
+	LC_ALL=C sort -u "$work/cpe-pool" | sample "$CVE_CPE" >"$work/cpe-sample"
+	echo "compare: $(wc -l <"$work/cpe-sample" | tr -d ' ') CPE URIs sampled of $(LC_ALL=C sort -u "$work/cpe-pool" | wc -l | tr -d ' ')"
+	while IFS= read -r uri; do
+		# cpe:/<part>:<vendor>:<product>; colons inside a 2.2 value are
+		# percent-encoded, so the fields split on ":".
+		bare=$(cut -d: -f1-4 <<<"$uri")
+		printf '%s\n' "$uri" "$bare" | awk '!seen[$0]++' | while IFS= read -r u; do
+			enc=$(jq -rn --arg v "$u" '$v | @uri')
+			printf 'cpeids\t/v1/cves/ids?cpe=%s&limit=%s\n' "$enc" "$CVE_ID_PAGE"
+			printf 'bycpe\t/v1/cves/by-cpe?cpe=%s&limit=%s\n' "$enc" "$CVE_OBJ_PAGE"
+		done
+	done <"$work/cpe-sample" >>"$work/requests"
+	for feed in $CVE_ADV_FEEDS; do
+		printf 'adv\t/v1/cves/advisories/%s?limit=%s\n' "$feed" "$CVE_OBJ_PAGE"
+	done >>"$work/requests"
+	printf 'bad\t/v1/cves/CVE-2099-0000001\n' >>"$work/requests"
+	printf 'bad\t/v1/cves/ids?cursor=!!\n' >>"$work/requests"
+	rm -f "$probe.status" "$probe.body" "$work/id-pool" "$work/cpe-pool"
+	echo "compare: $(wc -l <"$work/requests" | tr -d ' ') requests in the list"
+}
+
+# feed_outcome <side> <ingest exit code>: the ingest's exit code and each
+# feed's status of the mode's source (cpe or cve) in the side's GET
+# /v1/sources, one "<feed> <status>" line each. The error texts and times
+# are left out: they differ between builds by design.
+feed_outcome() {
 	local feeds
 	echo "ingest exit $2"
-	feeds=$(jq -r '.items[] | select(.source == "cpe") | "\(.feed) \(.status)"' "$work/$1-sources.json" 2>/dev/null) || feeds=
+	feeds=$(jq -r --arg s "$MODE" '.items[] | select(.source == $s) | "\(.feed) \(.status)"' "$work/$1-sources.json" 2>/dev/null) || feeds=
 	if [ -n "$feeds" ]; then
 		printf '%s\n' "$feeds"
 	else
 		# Named by side, so an unreadable answer never equals the other
 		# side's, even when both are unreadable.
-		echo "no readable cpe status in /v1/sources on the $1 side"
+		echo "no readable $MODE status in /v1/sources on the $1 side"
 	fi
 }
 
-# cpe_feed_summary: the feeds that loaded on both sides (status ok in both
+# feed_summary: the feeds that loaded on both sides (status ok in both
 # outcomes), and those that failed on both (unavailable in both), for the
 # last line, such as "vuls (nvd failed on both sides)".
-cpe_feed_summary() {
+feed_summary() {
 	local ok failed
 	ok=$(awk 'NF == 2 && $2 == "ok" { n[$1]++ } END { for (k in n) if (n[k] == 2) print k }' \
 		"$out_old/outcome" "$out_new/outcome" 2>/dev/null | LC_ALL=C sort | paste -sd ' ' -)
@@ -669,17 +867,21 @@ cpe_feed_summary() {
 
 # replay <dir>: every request of the list, request i into <dir>/req-i.
 replay() {
-	local i=0 kind path
-	while IFS=$'\t' read -r kind path; do
+	local i=0 kind path body
+	while IFS=$'\t' read -r kind path body; do
 		i=$((i + 1))
-		fetch_pages "$1/req-$i" "$path"
+		if [ "$kind" = batch ]; then
+			post_json "$1/req-$i" "$path" "$body"
+		else
+			fetch_pages "$1/req-$i" "$path"
+		fi
 	done <"$work/requests"
 }
 
 # run_side <old|new> <out dir>
 run_side() {
-	local side=$1 dir=$2 tag=cmp-$1 i id enc code icode tree=$repo_root first
-	[ "$side" = old ] && tree=$old_tree
+	local side=$1 dir=$2 tag=cmp-$1 i id enc code icode tree=$repo_root first services=$new_services
+	[ "$side" = old ] && tree=$old_tree && services=$old_services
 	# Checked again right before anything starts, since the earlier check
 	# was minutes ago (builds, downloads).
 	check_names "$tree/deploy/compose.yaml" || return 1
@@ -690,21 +892,26 @@ run_side() {
 	side_compose "$side" --profile ingest build ingest >>"$work/$side-build.log" 2>&1 ||
 		{ tail -20 "$work/$side-build.log" >&2; return 1; }
 	echo "compare: [$side] starting project $PROJECT (API on 127.0.0.1:$PORT)"
-	side_compose "$side" up --wait --quiet-pull postgres vulnfeed >"$work/$side-up.log" 2>&1 ||
+	# shellcheck disable=SC2086 # one service per line, split on purpose
+	side_compose "$side" up --wait --quiet-pull $services >"$work/$side-up.log" 2>&1 ||
 		{ tail -20 "$work/$side-up.log" >&2; return 1; }
 	if [ "$MODE" = cpe ]; then
 		cpe_feeds "$work/$side-feeds-before.txt"
 		echo "compare: [$side] feeds before the ingest:"
 		sed 's/^/  /' "$work/$side-feeds-before.txt"
+	elif [ "$MODE" = cve ]; then
+		cve_feeds "$work/$side-feeds.txt"
+		echo "compare: [$side] feeds before the ingest:"
+		sed 's/^/  /' "$work/$side-feeds.txt"
 	fi
 	echo "compare: [$side] ingest $MODE ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
 	icode=0
 	side_compose "$side" run --rm ingest "$MODE" >"$work/$side-ingest.log" 2>&1 || icode=$?
-	# A cpe feed can fail on both sides alike (exit 3, partly loaded), for
-	# data no build of either side can store; what did load is still
-	# compared, and the outcome per feed is compared as one more request
-	# (cpe_outcome). Any other failure ends the run.
-	if [ "$icode" != 0 ] && ! { [ "$MODE" = cpe ] && [ "$icode" = 3 ]; }; then
+	# A cpe or cve feed can fail on both sides alike (exit 3, partly
+	# loaded), for data no build of either side can store; what did load is
+	# still compared, and the outcome per feed is compared as one more
+	# request (feed_outcome). Any other failure ends the run.
+	if [ "$icode" != 0 ] && ! { { [ "$MODE" = cpe ] || [ "$MODE" = cve ]; } && [ "$icode" = 3 ]; }; then
 		echo "compare: [$side] ingest $MODE failed; last lines:" >&2
 		tail -20 "$work/$side-ingest.log" >&2
 		return 1
@@ -720,7 +927,9 @@ run_side() {
 		cpe_feeds "$work/$side-feeds-after.txt"
 		echo "compare: [$side] feeds after the ingest:"
 		sed 's/^/  /' "$work/$side-feeds-after.txt"
-		cpe_outcome "$side" "$icode" >"$dir/outcome"
+		feed_outcome "$side" "$icode" >"$dir/outcome"
+	elif [ "$MODE" = cve ]; then
+		feed_outcome "$side" "$icode" >"$dir/outcome"
 	fi
 	echo "compare: [$side] requesting"
 	if [ "$MODE" = msrc ]; then
@@ -741,6 +950,8 @@ run_side() {
 		if [ "$side" = old ]; then
 			if [ "$MODE" = cpe ]; then
 				cpe_list || return 1
+			elif [ "$MODE" = cve ]; then
+				cve_list || return 1
 			else
 				oval_list || return 1
 			fi
@@ -776,11 +987,22 @@ def defn: srt("affectedPackages") | srt("references")
 def defs(k): if (.[k] | type) == "array" then .[k] |= map(if type == "object" then defn else . end) else . end;
 if type == "object" then defs("items") | defs("definitions") else . end'
 
-# same_canonical <old body> <new body>: both bodies equal after canon.
+# Each feed array of every CVE detail (an object of cveId and the eight feed
+# keys, in that order), and every array nested inside one, sorted by their
+# JSON (parityEqual in internal/source/cve/parity_requests_test.go). Every
+# other array, such as items, cves and cveIds, and the key order count.
+canon_cve='def deep: if type == "array" then map(deep) | sort_by(tojson)
+	elif type == "object" then map_values(deep) else . end;
+def feeds: ["nvd", "vulncheck", "euvd", "cisco", "paloalto", "mitre", "fortinet", "jvn"];
+walk(if type == "object" and keys_unsorted == ["cveId"] + feeds
+	then reduce feeds[] as $k (.; .[$k] |= deep) else . end)'
+
+# same_canonical <jq filter> <old body> <new body>: both bodies equal after
+# the filter.
 same_canonical() {
 	local a b
-	a=$(jq -c "$canon" "$1" 2>/dev/null) || return 1
-	b=$(jq -c "$canon" "$2" 2>/dev/null) || return 1
+	a=$(jq -c "$1" "$2" 2>/dev/null) || return 1
+	b=$(jq -c "$1" "$3" 2>/dev/null) || return 1
 	[ "$a" = "$b" ]
 }
 
@@ -805,7 +1027,7 @@ if [ "$MODE" = msrc ]; then
 else
 	# Every request of the list on both sides; a missing file differs.
 	i=0
-	while IFS=$'\t' read -r kind path; do
+	while IFS=$'\t' read -r kind path _; do
 		i=$((i + 1))
 		total=$((total + 1))
 		name=req-$i
@@ -814,7 +1036,9 @@ else
 			same=0
 		elif ! cmp -s "$out_old/$name.body" "$out_new/$name.body"; then
 			same=0
-			if [ "$MODE" = oval ] && [ "$kind" != adv ] && same_canonical "$out_old/$name.body" "$out_new/$name.body"; then
+			if [ "$MODE" = oval ] && [ "$kind" != adv ] && same_canonical "$canon" "$out_old/$name.body" "$out_new/$name.body"; then
+				same=1
+			elif [ "$MODE" = cve ] && same_canonical "$canon_cve" "$out_old/$name.body" "$out_new/$name.body"; then
 				same=1
 			fi
 		fi
@@ -823,7 +1047,7 @@ else
 			printf '%s\t%s\n' "$name" "$path" >>"$work/differing"
 		fi
 	done <"$work/requests"
-	if [ "$MODE" = cpe ]; then
+	if [ "$MODE" = cpe ] || [ "$MODE" = cve ]; then
 		total=$((total + 1))
 		if ! cmp -s "$out_old/outcome" "$out_new/outcome"; then
 			differ=$((differ + 1))
@@ -845,7 +1069,7 @@ if [ "$differ" -gt 0 ]; then
 	else
 		cp "$work/requests" "$work/differing" "$keep/"
 		cp "$work"/*-ingest.log "$work"/*-sources.json "$keep/" 2>/dev/null || true
-		cp "$work"/*-feeds-*.txt "$keep/" 2>/dev/null || true
+		cp "$work"/*-feeds*.txt "$keep/" 2>/dev/null || true
 		echo "compare: differing requests (status old / new, one per page):" >&2
 		while IFS=$'\t' read -r name path; do
 			echo "  $name $path: $(tr '\n' ' ' <"$out_old/$name.status" 2>/dev/null)/ $(tr '\n' ' ' <"$out_new/$name.status" 2>/dev/null)" >&2
@@ -857,7 +1081,9 @@ fi
 if [ "$MODE" = msrc ]; then
 	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, MSRC commit $commit)"
 elif [ "$MODE" = cpe ]; then
-	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, CPE feeds compared: $(cpe_feed_summary))"
+	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, CPE feeds compared: $(feed_summary))"
+elif [ "$MODE" = cve ]; then
+	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, CVE feeds compared: $(feed_summary))"
 else
 	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, OVAL releases $(tr '\t\n' '/ ' <"$work/oval-targets" | sed 's/ $//'))"
 fi

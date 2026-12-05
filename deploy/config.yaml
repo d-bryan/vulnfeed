@@ -6,8 +6,8 @@
 # Every setting below is commented out, so this file changes nothing: each
 # shows its default. Uncomment a line to change it.
 #
-# - Environment variables win over this file. Compose sets the connection
-#   strings and serve's listen address itself, from deploy/.env.
+# - Environment variables win over this file. Compose sets storage.dir and
+#   serve's listen address itself.
 # - Keep credentials out of this file: both containers read it.
 # - serve reads it when it starts. After a change, recreate it:
 #     podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed

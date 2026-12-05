@@ -137,9 +137,8 @@ e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TES
 full-ingest: ## full-ingest: full real ingests on the vulnfeed-test project, then down -v (deploy/tests/README.md)
 	deploy/tests/full-ingest.sh $(SOURCES)
 
-# up builds the images (image), starts PostgreSQL and serve, and returns once
-# PostgreSQL is healthy and serve is running. It loads no data: run
-# `make sync` for that (add-make-up-sync O3).
+# up builds the images (image), starts serve, and returns once it is running.
+# It loads no data: run `make sync` for that (add-make-up-sync O3).
 up: image ## up: build the images and start the stack (no data is loaded; see sync)
 	$(COMPOSE) up -d --wait
 
@@ -158,7 +157,7 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 down: ## down: stop the stack; the data volume is kept
 	$(COMPOSE) down
 
-clean: ## clean: stop the stack and delete its data volumes (pgdata with the roles, vfdata with the published sources) and bin/
+clean: ## clean: stop the stack and delete its data volume (vfdata, every published source) and bin/
 	$(COMPOSE) down -v
 	rm -rf bin
 
