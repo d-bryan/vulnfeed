@@ -382,3 +382,114 @@ func TestListsLogBuild(t *testing.T) {
 		t.Error("log has no duration")
 	}
 }
+
+// newGenLists is a cache for a file-backed module: no StampFunc, the caller
+// passes the stamp it derived from the generations it read.
+func newGenLists() *Lists {
+	return NewLists(Config{Logger: slog.New(slog.DiscardHandler), LRUPrefix: testPrefix, LRUMax: 8, Label: "TEST"})
+}
+
+func TestListsGetAtUsesGivenStamp(t *testing.T) {
+	l := newGenLists()
+	ctx := context.Background()
+	var n atomic.Int64
+	a, b := Stamp{Gen: "a"}, Stamp{Gen: "b"}
+
+	for range 2 {
+		v, built, err := l.GetAt(ctx, a, "k", counter(&n, "from-a"))
+		if err != nil || v != "from-a" || !built.Equal(a) {
+			t.Fatalf("GetAt(a) = %v, %v, %v; want from-a built at a", v, built, err)
+		}
+	}
+	if n.Load() != 1 {
+		t.Fatalf("builds under a = %d, want 1", n.Load())
+	}
+
+	v, built, _ := l.GetAt(ctx, b, "k", counter(&n, "from-b"))
+	if v != "from-b" || !built.Equal(b) || n.Load() != 2 {
+		t.Fatalf("GetAt(b) = %v at %v after %d builds, want a rebuild at b", v, built, n.Load())
+	}
+
+	// F2: a late caller still holding a is handed b's entry (the replaced
+	// rule), and the returned stamp says so, so the caller can see the value
+	// is not a's and must not mix it with data it read under a.
+	v, built, err := l.GetAt(ctx, a, "k", counter(&n, "late"))
+	if err != nil || v != "from-b" || n.Load() != 2 {
+		t.Fatalf("late GetAt(a) = %v, %v after %d builds; want b's entry, no build", v, err, n.Load())
+	}
+	if built.Equal(a) || !built.Equal(b) {
+		t.Errorf("late GetAt(a) reports stamp %v, want b: the entry was not built at a", built)
+	}
+}
+
+// A value built for a caller whose stamp the cache has replaced is returned
+// at that caller's stamp, and is not kept for anyone else.
+func TestListsGetAtReportsBuildStamp(t *testing.T) {
+	l := newGenLists()
+	ctx := context.Background()
+	var n atomic.Int64
+	a, b := Stamp{Gen: "a"}, Stamp{Gen: "b"}
+
+	_, _, _ = l.GetAt(ctx, a, "x", counter(&n, "x-a"))
+	_, _, _ = l.GetAt(ctx, b, "x", counter(&n, "x-b"))
+	// b has no "y": the late a caller builds it, at a.
+	v, built, _ := l.GetAt(ctx, a, "y", counter(&n, "y-a"))
+	if v != "y-a" || !built.Equal(a) {
+		t.Errorf("late GetAt(a, y) = %v at %v, want y-a at a", v, built)
+	}
+	v, built, _ = l.GetAt(ctx, b, "y", counter(&n, "y-b"))
+	if v != "y-b" || !built.Equal(b) {
+		t.Errorf("GetAt(b, y) = %v at %v, want a fresh y-b at b", v, built)
+	}
+}
+
+func TestListsStampGen(t *testing.T) {
+	x := Stamp{At: t0, Gen: "x"}
+	if x.Equal(Stamp{At: t0, Gen: "y"}) {
+		t.Error("stamps with different Gen are Equal")
+	}
+	if !x.Equal(Stamp{At: t0, Gen: "x"}) {
+		t.Error("stamps with the same At and Gen are not Equal")
+	}
+	if x.Equal(Stamp{At: t0}) {
+		t.Error("a stamp with a Gen equals one without")
+	}
+
+	// The singleflight key includes Gen: concurrent builds for two
+	// generations are separate builds, not one shared result.
+	l := newGenLists()
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		var builds atomic.Int64
+		build := func(v string) func(context.Context) (any, int, error) {
+			return func(context.Context) (any, int, error) {
+				builds.Add(1)
+				<-release
+				return v, 1, nil
+			}
+		}
+		got := make(chan any, 2)
+		for _, g := range []string{"x", "y"} {
+			go func() {
+				v, _, _ := l.GetAt(context.Background(), Stamp{At: t0, Gen: g}, "k", build("from-"+g))
+				got <- v
+			}()
+		}
+		synctest.Wait()
+		close(release)
+		<-got
+		<-got
+		if builds.Load() != 2 {
+			t.Errorf("builds = %d, want 2: Gen is not in the singleflight key", builds.Load())
+		}
+	})
+}
+
+func TestListsGetWithoutStampFunc(t *testing.T) {
+	l := NewLists(Config{Logger: slog.New(slog.DiscardHandler), Label: "TEST"})
+	var n atomic.Int64
+	v, err := l.Get(context.Background(), "k", counter(&n, "v"))
+	if err == nil || v != nil || n.Load() != 0 {
+		t.Errorf("Get = %v, %v after %d builds; want an error and no build", v, err, n.Load())
+	}
+}

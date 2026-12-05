@@ -1,11 +1,14 @@
 // Package cache holds the stamp-scoped list cache the cve and cpe modules
 // share (ADR-005; lift-shared-module-code design D4). It imports no
-// upstream package and no source module.
+// upstream package and no source module. A module stamps its entries either
+// from a StampFunc (Get; cve, and cpe until it moves to files) or from the
+// generation names it read (GetAt; file-backed modules).
 package cache
 
 import (
 	"container/list"
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -19,14 +22,17 @@ import (
 // source's fetch_meta.LastFetchedAt, plus a sequence number for a module
 // whose data can change without a new fetch time (the cpe module's
 // MAX(categorized_cpes.id), fix-api-data-edge-cases D4). Two stamps are
-// equal when both parts are.
+// equal when every part is. A file-backed module (cpe) sets Gen instead: the
+// generation names of the files a request read, so a republished file is a
+// new stamp.
 type Stamp struct {
 	At  time.Time
 	Seq int64
+	Gen string
 }
 
 // Equal reports whether s and o name the same state of the data.
-func (s Stamp) Equal(o Stamp) bool { return s.At.Equal(o.At) && s.Seq == o.Seq }
+func (s Stamp) Equal(o Stamp) bool { return s.At.Equal(o.At) && s.Seq == o.Seq && s.Gen == o.Gen }
 
 // StampFunc reads a source's current Stamp. migrated is false while no feed
 // has ever loaded, so the schema has no tables.
@@ -80,8 +86,12 @@ func NewLists(cfg Config) *Lists {
 // has none. A never-migrated schema gives nil and builds nothing; a stamp
 // error (the module's unavailable sentinel included) is returned as it is.
 // build runs without the request's cancellation, because requests waiting on
-// the same build share its result.
+// the same build share its result. A cache made without Config.Stamp, for use
+// through GetAt only, returns errNoStamp.
 func (l *Lists) Get(ctx context.Context, key string, build func(context.Context) (any, int, error)) (any, error) {
+	if l.cfg.Stamp == nil {
+		return nil, errNoStamp
+	}
 	at, migrated, err := l.cfg.Stamp(ctx)
 	if err != nil {
 		return nil, err
@@ -89,12 +99,28 @@ func (l *Lists) Get(ctx context.Context, key string, build func(context.Context)
 	if !migrated {
 		return nil, nil
 	}
-	if v, ok := l.lookup(at, key); ok {
-		return v, nil
+	v, _, err := l.GetAt(ctx, at, key, build)
+	return v, err
+}
+
+var errNoStamp = errors.New("list cache has no stamp function; use GetAt")
+
+// GetAt is Get with the stamp supplied by the caller, who already knows the
+// data is loaded (a file-backed module takes it from the generations it
+// opened). built is the stamp the returned value was built under.
+//
+// built can differ from at: a caller holding a stamp the cache has already
+// replaced is answered from the current entry (see lookupStamped), which belongs to
+// a newer generation. A caller that combines the value with other data it
+// read under at must compare built with at and, on a mismatch, drop the value
+// and compute it uncached, so one response never mixes generations.
+func (l *Lists) GetAt(ctx context.Context, at Stamp, key string, build func(context.Context) (any, int, error)) (v any, built Stamp, err error) {
+	if v, b, ok := l.lookupStamped(at, key); ok {
+		return v, b, nil
 	}
-	v, err, _ := l.group.Do(key+"@"+at.At.Format(time.RFC3339Nano)+"#"+strconv.FormatInt(at.Seq, 10), func() (any, error) {
-		if v, ok := l.lookup(at, key); ok {
-			return v, nil
+	r, err, _ := l.group.Do(key+"@"+at.At.Format(time.RFC3339Nano)+"#"+strconv.FormatInt(at.Seq, 10)+"#"+at.Gen, func() (any, error) {
+		if v, b, ok := l.lookupStamped(at, key); ok {
+			return stamped{v, b}, nil
 		}
 		start := time.Now()
 		v, n, err := build(context.WithoutCancel(ctx))
@@ -103,12 +129,29 @@ func (l *Lists) Get(ctx context.Context, key string, build func(context.Context)
 		}
 		l.cfg.Logger.InfoContext(ctx, "built a "+l.cfg.Label+" list", "entry", key, "count", n, "duration", time.Since(start))
 		l.keep(at, key, v)
-		return v, nil
+		return stamped{v, at}, nil
 	})
-	return v, err
+	if err != nil {
+		return nil, Stamp{}, err
+	}
+	s := r.(stamped)
+	return s.v, s.at, nil
 }
 
-// lookup returns the entry for key under Stamp at. A stamp the cache has
+// stamped is a value with the stamp it was built under.
+type stamped struct {
+	v  any
+	at Stamp
+}
+
+// lookup is lookupStamped without the stamp.
+func (l *Lists) lookup(at Stamp, key string) (any, bool) {
+	v, _, ok := l.lookupStamped(at, key)
+	return v, ok
+}
+
+// lookupStamped returns the entry for key under Stamp at, and the stamp the
+// entries belong to (at itself unless at was replaced). A stamp the cache has
 // not seen drops every entry first. A stamp the cache has already replaced
 // belongs to a request that read it before a newer build: it is answered
 // from the current entries and never resets them, so the cache only moves
@@ -117,12 +160,13 @@ func (l *Lists) Get(ctx context.Context, key string, build func(context.Context)
 // (fix-api-data-edge-cases D4). The current entry is at least as new as one
 // the request would build, since both come after the load that replaced its
 // stamp.
-func (l *Lists) lookup(at Stamp, key string) (any, bool) {
+func (l *Lists) lookupStamped(at Stamp, key string) (any, Stamp, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !l.seen || !at.Equal(l.built) {
 		if l.seen && l.replaced(at) {
-			return l.current(key)
+			v, ok := l.current(key)
+			return v, l.built, ok
 		}
 		if l.seen {
 			l.old = append(l.old, l.built)
@@ -135,7 +179,8 @@ func (l *Lists) lookup(at Stamp, key string) (any, bool) {
 		l.order.Init()
 		l.built, l.seen = at, true
 	}
-	return l.current(key)
+	v, ok := l.current(key)
+	return v, l.built, ok
 }
 
 // replaced reports whether the cache has moved past at. Callers hold mu.
