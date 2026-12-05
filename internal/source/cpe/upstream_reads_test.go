@@ -1,8 +1,9 @@
 package cpe
 
 import (
-	"database/sql"
+	"encoding/json"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,20 +12,18 @@ import (
 	"github.com/hbollon/go-edlib"
 	cpedb "github.com/vulsio/go-cpe-dictionary/db"
 	"github.com/vulsio/go-cpe-dictionary/models"
-
-	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// The oracle for the CPE reads, which replaces the PostgreSQL-backed
-// TestReadsMatchUpstream: the parity feeds, inserted with go-cpe's own
-// InsertCpes into go-cpe's own SQLite driver and published through LoadFile
-// into our generations, answer every pair, every pair's CPEs and every
-// title's CPEs the same through our Store as through go-cpe's
-// GetVendorProducts, GetCpesByVendorProduct and GetSimilarCpesByTitle. It
-// runs for each feed alone, so no feed's rows go unchecked, and for every
-// feed together. go-cpe's db package is linked into this test binary only;
-// `go list -deps ./internal/source/cpe` shows none. Phase 4 drops go-cpe's
-// database drivers, and these comparisons then become recorded goldens.
+// The live half of the CPE read oracle: the parity feeds, inserted with
+// go-cpe's own InsertCpes into go-cpe's own SQLite driver, answer through
+// go-cpe's GetVendorProducts, GetCpesByVendorProduct and
+// GetSimilarCpesByTitle. TestRecordUpstreamReads records those answers into
+// testdata/upstream/reads.golden, which recorded_reads_test.go replays
+// against our Store; TestReadsMatchUpstream compares our Store with go-cpe's
+// driver directly. go-cpe's db package is linked into this test binary only;
+// `go list -deps ./internal/source/cpe` shows none. Only this file uses
+// go-cpe's drivers, and it goes when they leave the test binaries: the
+// recording then keeps the oracle.
 
 // upstreamCPEs inserts the parity fixture of each feed into go-cpe's own
 // SQLite driver and returns it.
@@ -66,37 +65,90 @@ func upstreamTitles(t *testing.T, feeds []string) []string {
 	return slices.Sorted(maps.Keys(titles))
 }
 
-// likeOnlyItself fails t unless every pair's vendor and product, used as
-// SQLite LIKE patterns the way go-cpe's GetCpesByVendorProduct uses them
-// (no escape character, `_` and `%` wildcards, ASCII case folded), match
-// that pair alone: only then is go-cpe's LIKE read an exact read the oracle
-// can compare with our =.
-func likeOnlyItself(t *testing.T, pairs []models.VendorProduct) {
+// sortedPairs is go-cpe's pairs as ours, sorted by vendor, then product.
+func sortedPairs(vps []models.VendorProduct) []CpeVendorProduct {
+	out := make([]CpeVendorProduct, len(vps))
+	for i, vp := range vps {
+		out[i] = CpeVendorProduct(vp)
+	}
+	slices.SortFunc(out, func(a, b CpeVendorProduct) int {
+		return strings.Compare(a.Vendor+"\x00"+a.Product, b.Vendor+"\x00"+b.Product)
+	})
+	return out
+}
+
+// goldenLine is one recorded answer as a golden line. A field holding a tab
+// or a newline would make the golden ambiguous, so it fails t.
+func goldenLine(t *testing.T, feeds, op, key string, answer any) string {
 	t.Helper()
-	db, err := sql.Open(store.Driver, ":memory:")
+	if strings.ContainsAny(feeds+op+key, "\t\n") {
+		t.Fatalf("%s %s %q: a field the golden cannot hold", feeds, op, key)
+	}
+	b, err := json.Marshal(answer)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = db.Close() }() // in memory: nothing to lose
-	like := func(value, pattern string) bool {
-		var ok bool
-		if err := db.QueryRowContext(t.Context(), "SELECT ? LIKE ?", value, pattern).Scan(&ok); err != nil {
+	return strings.Join([]string{feeds, op, key, string(b)}, "\t")
+}
+
+// goldenPairKey is a pair as a golden key. The replay splits it at the first
+// "/", so a vendor holding one fails t.
+func goldenPairKey(t *testing.T, p CpeVendorProduct) string {
+	t.Helper()
+	if strings.Contains(p.Vendor, "/") {
+		t.Fatalf("vendor %q holds the golden's pair separator", p.Vendor)
+	}
+	return p.Vendor + "/" + p.Product
+}
+
+// With VULNFEED_RECORD_UPSTREAM=1 it rewrites reads.golden with go-cpe's
+// answers for every case: its pairs, every pair's CPEs, and its best match
+// for every title its converter makes; otherwise it skips.
+func TestRecordUpstreamReads(t *testing.T) {
+	if os.Getenv("VULNFEED_RECORD_UPSTREAM") != "1" {
+		t.Skip("set VULNFEED_RECORD_UPSTREAM=1 to re-record " + readsGolden)
+	}
+	var lines []string
+	for _, feeds := range readCases {
+		name := strings.Join(feeds, "+")
+		lite := upstreamCPEs(t, feeds)
+		cur, dep, err := lite.GetVendorProducts()
+		if err != nil {
 			t.Fatal(err)
 		}
-		return ok
-	}
-	for _, p := range pairs {
-		for _, o := range pairs {
-			if o != p && like(o.Vendor, p.Vendor) && like(o.Product, p.Product) {
-				t.Fatalf("%s/%s, as a LIKE pattern, also matches %s/%s: go-cpe's read is not exact", p.Vendor, p.Product, o.Vendor, o.Product)
+		pairs := recordedSplit[CpeVendorProduct]{Current: sortedPairs(cur), Deprecated: sortedPairs(dep)}
+		lines = append(lines, goldenLine(t, name, opPairs, noKey, pairs))
+		for _, p := range slices.Compact(sortedPairs(slices.Concat(cur, dep))) {
+			cur, dep, err := lite.GetCpesByVendorProduct(p.Vendor, p.Product)
+			if err != nil {
+				t.Fatal(err)
 			}
+			split := recordedSplit[string]{Current: slices.Sorted(slices.Values(cur)), Deprecated: slices.Sorted(slices.Values(dep))}
+			lines = append(lines, goldenLine(t, name, opEntries, goldenPairKey(t, p), split))
+		}
+		for _, title := range upstreamTitles(t, feeds) {
+			ranks, err := lite.GetSimilarCpesByTitle(title, 1, edlib.Jaro)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := make([]recordedRank, len(ranks))
+			for i, r := range ranks {
+				rec[i] = recordedRank{Title: r.Title, CPEs: slices.Sorted(slices.Values(r.CPEs))}
+			}
+			lines = append(lines, goldenLine(t, name, opTitle, title, rec))
 		}
 	}
+	if err := os.MkdirAll(filepath.Dir(readsGolden), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(readsGolden, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("recorded %d requests to %s", len(lines), readsGolden)
 }
 
 func TestReadsMatchUpstream(t *testing.T) {
-	cases := [][]string{{FeedNVD}, {FeedVuls}, {FeedJVN}, parityFeedOrder}
-	for _, feeds := range cases {
+	for _, feeds := range readCases {
 		t.Run(strings.Join(feeds, "+"), func(t *testing.T) {
 			lite := upstreamCPEs(t, feeds)
 			root := t.TempDir()
@@ -111,10 +163,10 @@ func TestReadsMatchUpstream(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := map[CpeVendorProduct]bool{}
-			var upstreamPairs []models.VendorProduct
+			var upstreamPairs []CpeVendorProduct
 			for _, vp := range slices.Concat(cur, dep) {
 				if !want[CpeVendorProduct(vp)] {
-					upstreamPairs = append(upstreamPairs, vp)
+					upstreamPairs = append(upstreamPairs, CpeVendorProduct(vp))
 				}
 				want[CpeVendorProduct(vp)] = true
 			}
@@ -194,11 +246,4 @@ func TestReadsMatchUpstream(t *testing.T) {
 			t.Logf("compared %d pairs, %d CPEs of pairs and %d titles", len(pairs), entries, len(titles))
 		})
 	}
-}
-
-// sortedSet sorts and deduplicates a copy of v.
-func sortedSet(v []string) []string {
-	out := slices.Clone(v)
-	slices.Sort(out)
-	return slices.Compact(out)
 }
