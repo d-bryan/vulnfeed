@@ -29,42 +29,6 @@ func get1(ctx context.Context, l *cache.Lists, key string, build func(context.Co
 	_, _, _ = l.GetAt(ctx, g1, key, build)
 }
 
-// Phase 3 final review, finding 1: the order the list cache moves in. A
-// tuple is behind unless it is at least as new on every feed; a feed with
-// nothing published counts as oldest. Generation names play no part, so two
-// publishes in one second order by install, however their names sort.
-func TestOlderStamp(t *testing.T) {
-	st := func(gen string, order ...uint64) cache.Stamp { return cache.Stamp{Gen: gen, Order: order} }
-	tests := []struct {
-		name      string
-		at, built cache.Stamp
-		want      bool
-	}{
-		{"older on every feed", st("a", 1, 1, 1), st("b", 2, 2, 2), true},
-		{"older on one feed", st("a", 2, 1, 0), st("b", 2, 2, 0), true},
-		{"incomparable", st("a", 3, 1, 0), st("b", 2, 2, 0), true},
-		{"unpublished in at, published in built", st("a", 2, 0, 0), st("b", 2, 1, 0), true},
-		{"newer on one feed", st("a", 2, 3, 0), st("b", 2, 2, 0), false},
-		{"newer on every feed", st("a", 3, 3, 3), st("b", 2, 2, 2), false},
-		{"published in at, unpublished in built", st("a", 2, 2, 1), st("b", 2, 2, 0), false},
-		{
-			"same second, names sorting backwards",
-			st(`nvd="20261205T120000Z-00000000.sqlite"`, 2), st(`nvd="20261205T120000Z-ffffffff.sqlite"`, 1), false,
-		},
-		{
-			"same second, names sorting forwards",
-			st(`nvd="20261205T120000Z-ffffffff.sqlite"`, 1), st(`nvd="20261205T120000Z-00000000.sqlite"`, 2), true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := olderStamp(tt.at, tt.built); got != tt.want {
-				t.Errorf("olderStamp(%v, %v) = %v, want %v", tt.at.Order, tt.built.Order, got, tt.want)
-			}
-		})
-	}
-}
-
 // Design D6: per-pair lists are bounded at pairListsMax (128); the least
 // recently used one goes first. Fixed entries are never evicted.
 func TestPairListsLRU(t *testing.T) {

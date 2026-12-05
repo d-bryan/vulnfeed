@@ -494,29 +494,53 @@ func TestListsGetWithoutStampFunc(t *testing.T) {
 	}
 }
 
-// olderByOrder is the comparator a file-backed module passes as
-// Config.Older: at is older when any of its install numbers is below
-// built's, and a missing number counts as 0, the oldest.
-func olderByOrder(at, built Stamp) bool {
-	for i, b := range built.Order {
-		var a uint64
-		if i < len(at.Order) {
-			a = at.Order[i]
-		}
-		if a < b {
-			return true
-		}
-	}
-	return false
-}
-
-// newOrderedLists is a GetAt cache that orders stamps with olderByOrder.
+// newOrderedLists is a GetAt cache that orders stamps with OlderByOrder.
 func newOrderedLists() *Lists {
-	return NewLists(Config{Logger: slog.New(slog.DiscardHandler), LRUPrefix: testPrefix, LRUMax: 8, Label: "TEST", Older: olderByOrder})
+	return NewLists(Config{Logger: slog.New(slog.DiscardHandler), LRUPrefix: testPrefix, LRUMax: 8, Label: "TEST", Older: OlderByOrder})
 }
 
 // ordered is a stamp named gen with one install number per feed.
 func ordered(gen string, order ...uint64) Stamp { return Stamp{Gen: gen, Order: order} }
+
+// Phase 3 final review, finding 1 (phase 4 review, Important 1: one copy,
+// shared by cve and cpe): the order the list cache moves in. A tuple is
+// behind unless it is at least as new on every feed; a feed with nothing
+// published, or a number missing, counts as oldest. Generation names play
+// no part, so two publishes in one second order by install, however their
+// names sort.
+func TestOlderByOrder(t *testing.T) {
+	tests := []struct {
+		name      string
+		at, built Stamp
+		want      bool
+	}{
+		{"older on every feed", ordered("a", 1, 1, 1), ordered("b", 2, 2, 2), true},
+		{"older on one feed", ordered("a", 2, 1, 0), ordered("b", 2, 2, 0), true},
+		{"incomparable", ordered("a", 3, 1, 0), ordered("b", 2, 2, 0), true},
+		{"unpublished in at, published in built", ordered("a", 2, 0, 0), ordered("b", 2, 1, 0), true},
+		{"shorter at, built published beyond it", ordered("a", 2), ordered("b", 2, 1), true},
+		{"equal", ordered("a", 2, 2, 0), ordered("b", 2, 2, 0), false},
+		{"newer on one feed", ordered("a", 2, 3, 0), ordered("b", 2, 2, 0), false},
+		{"newer on every feed", ordered("a", 3, 3, 3), ordered("b", 2, 2, 2), false},
+		{"published in at, unpublished in built", ordered("a", 2, 2, 1), ordered("b", 2, 2, 0), false},
+		{"no order in built", ordered("a", 1), Stamp{Gen: "b"}, false},
+		{
+			"same second, names sorting backwards",
+			ordered(`nvd="20261205T120000Z-00000000.sqlite"`, 2), ordered(`nvd="20261205T120000Z-ffffffff.sqlite"`, 1), false,
+		},
+		{
+			"same second, names sorting forwards",
+			ordered(`nvd="20261205T120000Z-ffffffff.sqlite"`, 1), ordered(`nvd="20261205T120000Z-00000000.sqlite"`, 2), true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := OlderByOrder(tt.at, tt.built); got != tt.want {
+				t.Errorf("OlderByOrder(%v, %v) = %v, want %v", tt.at.Order, tt.built.Order, got, tt.want)
+			}
+		})
+	}
+}
 
 // Phase 3 final review, finding 1 (a, d): a request holding a tuple the
 // cache never saw, older than the one it holds (the intermediate tuple of

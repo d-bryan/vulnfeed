@@ -125,7 +125,7 @@ func (v *view) handle(feed string) (*store.Handle[*sqlitedb.Queries], bool) {
 // (spec section 5, "List caches"). Each generation name is quoted, so no
 // name can run into the next whatever it holds. Its Order holds each enabled
 // feed's install number, at the feed's index in Store.feeds, 0 for a feed
-// with nothing published: what olderStamp orders views by.
+// with nothing published: what cache.OlderByOrder orders views by.
 func (v *view) stamp() cache.Stamp {
 	parts := make([]string, len(v.handles))
 	order := make([]uint64, len(v.s.feeds))

@@ -1,8 +1,8 @@
 // Package cache holds the stamp-scoped list cache the cve and cpe modules
 // share (ADR-005; lift-shared-module-code design D4). It imports no
 // upstream package and no source module. A module stamps its entries either
-// from a StampFunc (Get; cve) or from the generation names it read (GetAt;
-// file-backed modules, cpe).
+// from a StampFunc (Get) or from the generation names it read (GetAt;
+// the file-backed modules, cve and cpe).
 package cache
 
 import (
@@ -22,12 +22,12 @@ import (
 // source's fetch_meta.LastFetchedAt, plus a sequence number for a module
 // whose data can change without a new fetch time (fix-api-data-edge-cases
 // D4; cpe used MAX(categorized_cpes.id) while it was on PostgreSQL). Two
-// stamps are equal when every part is. A file-backed module (cpe) sets Gen
+// stamps are equal when every part is. A file-backed module (cve, cpe) sets Gen
 // instead: the generation names of the files a request read, so a
 // republished file is a new stamp.
 //
 // Order orders stamps without naming them: only Config.Older reads it, and
-// it takes no part in Equal. cpe sets one install number per enabled feed
+// it takes no part in Equal. cve and cpe set one install number per enabled feed
 // (store.Handle.Installed, 0 for a feed with nothing published), because
 // generation names do not sort in publish order.
 type Stamp struct {
@@ -39,6 +39,36 @@ type Stamp struct {
 
 // Equal reports whether s and o name the same state of the data.
 func (s Stamp) Equal(o Stamp) bool { return s.At.Equal(o.At) && s.Seq == o.Seq && s.Gen == o.Gen }
+
+// OlderByOrder is the Config.Older a file-backed module passes (cve, cpe):
+// at is behind built unless it is at least as new on every feed, by each
+// feed's install number in Stamp.Order (store.Handle.Installed, at the
+// feed's index among the module's enabled feeds). Generation order comes
+// from Handle.Installed, not from generation names, since two publishes of
+// one feed in one second have names that sort by their random suffix; so a
+// list built on an older view never replaces a newer one.
+//
+// A tuple older on one feed and newer on another is behind too: an ingest
+// run publishes its feeds one after another, and a view taken between two
+// of them must not reset the cache. Only a tuple that has caught up on
+// every feed moves it, so it moves forward only. A number missing from at
+// counts as 0, the oldest, as does a feed with nothing published. The
+// cost: should a published feed's CURRENT go away (ingest never removes
+// one; an operator deleting the item directory would), every later view is
+// behind the cache, and each list is built uncached on every request until
+// the feed is published again or serve restarts.
+func OlderByOrder(at, built Stamp) bool {
+	for i, b := range built.Order {
+		var a uint64
+		if i < len(at.Order) {
+			a = at.Order[i]
+		}
+		if a < b {
+			return true
+		}
+	}
+	return false
+}
 
 // StampFunc reads a source's current Stamp. migrated is false while no feed
 // has ever loaded, so the schema has no tables.
@@ -60,7 +90,8 @@ type Config struct {
 	// the cache nor is kept: its value is built for the caller alone. It
 	// must answer true for stamps it cannot order (newer on one feed, older
 	// on another), so only a stamp at least as new on every feed moves the
-	// cache. nil (cve) keeps the order-free rule: every unseen stamp resets.
+	// cache; OlderByOrder is that order for a file-backed module. nil keeps
+	// the order-free rule: every unseen stamp resets.
 	Older func(at, built Stamp) bool
 }
 

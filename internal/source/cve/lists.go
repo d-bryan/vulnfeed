@@ -31,35 +31,11 @@ func cpeKey(uri string) string { return cpePrefix + uri }
 // so a republished feed is a new stamp and no list outlives the files it
 // was read from (spec section 5, "List caches").
 func newLists(logger *slog.Logger) *cache.Lists {
-	return cache.NewLists(cache.Config{Logger: logger, LRUPrefix: cpePrefix, LRUMax: cpeListsMax, Label: "CVE", Older: olderStamp})
-}
-
-// olderStamp is the list cache's order on view stamps (cache.Config.Older):
-// at is behind built unless it is at least as new on every feed, by each
-// feed's install number (store.Handle.Installed). A tuple older on one feed
-// and newer on another is behind too: only a tuple that has caught up on
-// every feed moves the cache, so it moves forward only. ingest cve publishes
-// its eight feeds one after another, so a view taken between two of them is
-// such an intermediate tuple. Install numbers, not generation names, give
-// the order, since two publishes of one feed in one second have names that
-// sort by their random suffix.
-//
-// A feed with nothing published has 0, the oldest. The cost: should a
-// published feed's CURRENT go away (ingest never removes one; an operator
-// deleting the item directory would), every later view is behind the
-// cache, and each list is built uncached on every request until the feed is
-// published again or serve restarts.
-func olderStamp(at, built cache.Stamp) bool {
-	for i, b := range built.Order {
-		var a uint64
-		if i < len(at.Order) {
-			a = at.Order[i]
-		}
-		if a < b {
-			return true
-		}
-	}
-	return false
+	// The view stamps order by install number (cache.OlderByOrder): ingest
+	// cve publishes its eight feeds one after another, and a view taken
+	// between two of them never resets the cache
+	// (TestListsIgnoreIntermediateView).
+	return cache.NewLists(cache.Config{Logger: logger, LRUPrefix: cpePrefix, LRUMax: cpeListsMax, Label: "CVE", Older: cache.OlderByOrder})
 }
 
 // ListIDs returns, in numeric order, the IDs of every CVE an enabled feed
