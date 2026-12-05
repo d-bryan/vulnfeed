@@ -13,7 +13,6 @@ import (
 
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
 // cveTables returns the cve schema's tables and each one's row count, read
@@ -61,7 +60,7 @@ func serveStore(t *testing.T, pg *dbtest.Postgres) *Store {
 func TestServeReadsReadOnly(t *testing.T) {
 	pg, sourceDSN := loadDB(t)
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
-	if err := NewSource(defaultCVE).Load(context.Background(), sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(context.Background(), sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 	before := cveTables(t, pg)
@@ -110,7 +109,7 @@ func TestNeverLoadedIsUnknown(t *testing.T) {
 func TestStoreUnavailableAfterOutage(t *testing.T) {
 	pg, sourceDSN := loadDB(t)
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
-	if err := NewSource(defaultCVE).Load(context.Background(), sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(context.Background(), sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 	s := serveStore(t, pg)
@@ -140,7 +139,7 @@ func TestStoreUnavailableAfterOutage(t *testing.T) {
 func TestStoreCveRecoversAfterOutage(t *testing.T) {
 	pg, sourceDSN := loadDB(t)
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
-	if err := NewSource(defaultCVE).Load(context.Background(), sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(context.Background(), sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 	dsn, fw := dbtest.ViaForwarder(t, pg.ServeDSN)

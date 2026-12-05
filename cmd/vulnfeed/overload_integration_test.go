@@ -17,7 +17,6 @@ import (
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
-	"github.com/d-bryan/vulnfeed/internal/source/cve"
 )
 
 // serveRoleLimit is the serve role's CONNECTION LIMIT in deploy/sql/roles.sql.
@@ -144,95 +143,4 @@ func TestServeTooManyConnectionsIs503(t *testing.T) {
 	for _, r := range overloadedRequests {
 		check503(t, pg, do(t, h, r.method, r.path, r.body), logs, r.source, r.method+" "+r.path)
 	}
-}
-
-// lockSchema takes ACCESS EXCLUSIVE locks on every table of schema in a
-// superuser transaction held until the test ends, so any read of them waits.
-func lockSchema(t *testing.T, pg *dbtest.Postgres, schema string) {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, pg.SuperuserDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_ = tx.Rollback(ctx)
-		_ = conn.Close(ctx)
-	})
-	var tables []string
-	rows, err := tx.Query(ctx, `SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = $1`, schema)
-	if err == nil {
-		tables, err = pgx.CollectRows(rows, pgx.RowTo[string])
-	}
-	if err != nil || len(tables) == 0 {
-		t.Fatalf("list the %s tables: %v (%d)", schema, err, len(tables))
-	}
-	if _, err := tx.Exec(ctx, "LOCK TABLE "+strings.Join(tables, ", ")+" IN ACCESS EXCLUSIVE MODE"); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// lowerServeStatementTimeout sets the serve role's statement_timeout for new
-// sessions to timeout, and puts the roles.sql value back when the test ends.
-func lowerServeStatementTimeout(t *testing.T, pg *dbtest.Postgres, timeout string) {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, pg.SuperuserDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(ctx) }()
-	if _, err := conn.Exec(ctx, "ALTER ROLE "+dbtest.ServeRole+" SET statement_timeout = '"+timeout+"'"); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		c, err := pgx.Connect(ctx, pg.SuperuserDSN)
-		if err != nil {
-			return
-		}
-		defer func() { _ = c.Close(ctx) }()
-		_, _ = c.Exec(ctx, "ALTER ROLE "+dbtest.ServeRole+" SET statement_timeout = '60s'")
-	})
-}
-
-// statementTimeoutHandler loads nothing itself: the caller has loaded its
-// source. It lowers the serve role's statement_timeout, locks schema so every
-// read outlasts it (a fixture read alone finishes well under any timeout a
-// test can rely on), and builds serve's handler, whose sessions start after
-// the change.
-func statementTimeoutHandler(t *testing.T, pg *dbtest.Postgres, schema string) (http.Handler, *syncBuffer) {
-	t.Helper()
-	lowerServeStatementTimeout(t, pg, "300ms")
-	lockSchema(t, pg, schema)
-	cfg, err := config.Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	logs := newSyncBuffer()
-	h, closeDB, err := newServeHandler(t.Context(), cfg, newLogger(logs))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(closeDB)
-	return h, logs
-}
-
-// Spec cve-source, "CVE endpoints answer 503 while the database is
-// overloaded": scenario "Statement timeout". A CVE list build cancelled at
-// the serve role's statement_timeout (57014) answers 503.
-func TestServeCveStatementTimeoutIs503(t *testing.T) {
-	pg, _ := preparedDB(t)
-	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", pg.IngestDSN)
-	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", pg.ServeDSN)
-	enableCveFeeds(t, "cisco")
-	withCveSteps(t, map[string]cve.LoadStep{"cisco": ciscoStep(ciscoAdv("CVE-2024-0001"))})
-	if code, _, stderr := runCLI(t, "ingest", "cve"); code != 0 {
-		t.Fatalf("ingest cve: exit %d; stderr:\n%s", code, stderr)
-	}
-	h, logs := statementTimeoutHandler(t, pg, "cve")
-	check503(t, pg, do(t, h, http.MethodGet, "/v1/cves/ids", ""), logs, "cve", "listCveIds")
 }

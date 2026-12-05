@@ -15,7 +15,6 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/cveid"
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
 const widgetCpe = "cpe:/a:acme:widget"
@@ -158,7 +157,7 @@ func TestCursorAcrossReload(t *testing.T) {
 	sourceDSN := fortinetReload(t, pg)
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(
 		fortinetAdv("CVE-2099-0001", "one"), fortinetAdv("CVE-2099-0050", "new"))})
-	if err := NewSource(defaultCVE).Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 

@@ -15,7 +15,6 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/cveid"
 	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
 // superExec runs statements in the cve schema as the superuser. Only
@@ -42,7 +41,7 @@ func loadEveryFeed(t *testing.T) *dbtest.Postgres {
 	t.Helper()
 	pg, sourceDSN := loadDB(t)
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
-	if err := NewSource(defaultCVE).Load(context.Background(), sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(context.Background(), sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 	superExec(t, pg,

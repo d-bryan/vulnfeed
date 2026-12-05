@@ -14,13 +14,43 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/db"
+	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc/msrctest"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
+
+// preparedDB starts PostgreSQL, prepares it and returns it with an ingest
+// pool. It also gives the test a storage.dir of its own.
+func preparedDB(t *testing.T) (*dbtest.Postgres, *pgxpool.Pool) {
+	t.Helper()
+	useStorageDir(t)
+	pg := dbtest.Start(t)
+	ctx := context.Background()
+	if err := db.Prepare(ctx, pg.IngestDSN, dbtest.ServeRole); err != nil {
+		t.Fatal(err)
+	}
+	p, err := pgxpool.New(ctx, pg.IngestDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	return pg, p
+}
+
+// serveDB starts and prepares PostgreSQL and points both roles at it.
+func serveDB(t *testing.T) {
+	t.Helper()
+	pg, _ := preparedDB(t)
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", pg.IngestDSN)
+	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", pg.ServeDSN)
+}
 
 // Two commits of a fake windows-vuln-feed (hand-built fixtures).
 const (

@@ -1,10 +1,7 @@
 package cve
 
 import (
-	"context"
 	"time"
-
-	cvedb "github.com/vulsio/go-cve-dictionary/db"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
@@ -13,8 +10,9 @@ import (
 // Name is the source argument and the source column of its status records.
 const Name = "cve"
 
-// schema is the PostgreSQL schema go-cve-dictionary migrates and loads into
-// (ADR-002).
+// schema is the PostgreSQL schema serve still reads until its reads move to
+// storage.dir (owned-sqlite-storage phase 4 Task 6). ingest no longer
+// writes it.
 const schema = "cve"
 
 // The CVE feeds, in the fixed order ingest loads them and /v1/sources lists
@@ -30,23 +28,20 @@ const (
 	FeedJVN       = "jvn"
 )
 
-// Source is the cve source for ingest (ingest.Source).
+// Source is the cve source for ingest: an ingest.FileSource with one item,
+// and one SQLite generation, per feed.
 type Source struct {
 	cfg config.CVESource
 	// steps replaces the default step of the feeds it names.
-	steps map[string]LoadStep
+	steps map[string]FetchStep
 }
-
-// LoadStep fetches one feed and inserts it through upstream's driver, as
-// the default steps in load.go do.
-type LoadStep = func(drv cvedb.DB) error
 
 // Option configures a Source.
 type Option func(*Source)
 
-// WithLoadSteps replaces the load step of each feed it names. Tests use it
+// WithFetchSteps replaces the fetch step of each feed it names. Tests use it
 // to load fixtures without the network; ingest never passes it.
-func WithLoadSteps(steps map[string]LoadStep) Option {
+func WithFetchSteps(steps map[string]FetchStep) Option {
 	return func(s *Source) { s.steps = steps }
 }
 
@@ -61,9 +56,6 @@ func NewSource(cfg config.CVESource, opts ...Option) *Source {
 
 // Name implements ingest.Source.
 func (s *Source) Name() string { return Name }
-
-// Schema implements ingest.DBSource.
-func (s *Source) Schema() string { return schema }
 
 // Items implements ingest.Source: one item per feed, enabled by its
 // sources.cve switch.
@@ -95,15 +87,7 @@ func (s *Source) StaleAfter() time.Duration { return s.cfg.StaleAfter }
 // UpstreamVersion implements ingest.Source.
 func (s *Source) UpstreamVersion() string { return upstreamVersion() }
 
-// ApplyUpstreamSettings implements ingest.Source: it sets go-cve's
-// config.Revision, which fetch_meta records (design D2).
-func (s *Source) ApplyUpstreamSettings() { setUpstreamRevision() }
-
-// Load implements ingest.DBSource: it loads one feed through sourceDSN, the
-// ingest role's DSN with search_path set to the cve schema.
-func (s *Source) Load(ctx context.Context, sourceDSN string, it ingest.Item) error {
-	if step, ok := s.steps[it.Feed]; ok {
-		return loadWith(ctx, sourceDSN, it.Feed, step)
-	}
-	return loadFeed(ctx, sourceDSN, it.Feed)
-}
+// ApplyUpstreamSettings implements ingest.Source. It sets nothing: go-cve
+// reads config.Revision only in its db package and its version command,
+// and the file load uses neither.
+func (s *Source) ApplyUpstreamSettings() {}

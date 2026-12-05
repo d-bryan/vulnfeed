@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
 	"github.com/d-bryan/vulnfeed/internal/db"
@@ -22,24 +21,6 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 	"github.com/d-bryan/vulnfeed/internal/status"
 )
-
-// preparedDB starts PostgreSQL, prepares it and returns it with an ingest
-// pool. It also gives the test a storage.dir of its own.
-func preparedDB(t *testing.T) (*dbtest.Postgres, *pgxpool.Pool) {
-	t.Helper()
-	useStorageDir(t)
-	pg := dbtest.Start(t)
-	ctx := context.Background()
-	if err := db.Prepare(ctx, pg.IngestDSN, dbtest.ServeRole); err != nil {
-		t.Fatal(err)
-	}
-	p, err := pgxpool.New(ctx, pg.IngestDSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(p.Close)
-	return pg, p
-}
 
 // listSources calls GET /v1/sources on serve's handler for cfg.
 func listSources(t *testing.T, cfg config.Config) (int, []map[string]any) {

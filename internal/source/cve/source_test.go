@@ -8,7 +8,6 @@ import (
 	cveconfig "github.com/vulsio/go-cve-dictionary/config"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
@@ -73,14 +72,11 @@ func TestItemsEnabled(t *testing.T) {
 	}
 }
 
-// The source's identity: name and schema (ADR-002).
+// The source's identity: its name, and a source ingest accepts.
 func TestSourceIdentity(t *testing.T) {
 	s := NewSource(defaultCVE)
-	if s.Name() != "cve" || s.Schema() != "cve" {
-		t.Errorf("name %q, schema %q; want cve, cve", s.Name(), s.Schema())
-	}
-	if !slices.Contains(db.SourceSchemas, s.Schema()) {
-		t.Errorf("schema %q is not a source schema", s.Schema())
+	if s.Name() != "cve" {
+		t.Errorf("name %q, want cve", s.Name())
 	}
 	if err := ingest.CheckSources([]ingest.Source{s}); err != nil {
 		t.Error(err)
@@ -103,16 +99,16 @@ func TestStaleAfter(t *testing.T) {
 	}
 }
 
-// Spec ingest-runs, "Source upstream settings are set by ingest only":
-// scenario "CVE revision in place before the first item".
-func TestApplyUpstreamSettings(t *testing.T) {
+// go-cve reads config.Revision only in its db package and its version
+// command, which the file load uses neither of, so the source leaves it
+// alone (ruling F1; as cpe's).
+func TestApplyUpstreamSettingsSetsNothing(t *testing.T) {
 	old := cveconfig.Revision
 	t.Cleanup(func() { cveconfig.Revision = old })
-	cveconfig.Revision = ""
+	cveconfig.Revision = "x"
 
-	s := NewSource(defaultCVE)
-	s.ApplyUpstreamSettings()
-	if cveconfig.Revision != s.UpstreamVersion() || cveconfig.Revision == "" {
-		t.Errorf("config.Revision = %q, want %q", cveconfig.Revision, s.UpstreamVersion())
+	NewSource(defaultCVE).ApplyUpstreamSettings()
+	if cveconfig.Revision != "x" {
+		t.Errorf("config.Revision = %q after ApplyUpstreamSettings, want it untouched (x)", cveconfig.Revision)
 	}
 }

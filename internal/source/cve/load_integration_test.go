@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	cveconfig "github.com/vulsio/go-cve-dictionary/config"
 	cvedb "github.com/vulsio/go-cve-dictionary/db"
 	"github.com/vulsio/go-cve-dictionary/models"
 
@@ -20,7 +21,7 @@ import (
 )
 
 // loadDB starts PostgreSQL, prepares it as ingest does (schemas, grants),
-// sets the upstream globals and the cve revision, and returns the ingest
+// sets the upstream globals and go-cve's config.Revision, and returns the ingest
 // role's cve DSN.
 func loadDB(t *testing.T) (pg *dbtest.Postgres, sourceDSN string) {
 	t.Helper()
@@ -31,7 +32,11 @@ func loadDB(t *testing.T) (pg *dbtest.Postgres, sourceDSN string) {
 	if err := ingest.SetUpstreamSettings(""); err != nil {
 		t.Fatal(err)
 	}
-	NewSource(defaultCVE).ApplyUpstreamSettings()
+	// loadPostgres leaves config.Revision to its caller; ingest's
+	// ApplyUpstreamSettings no longer sets it.
+	old := cveconfig.Revision
+	t.Cleanup(func() { cveconfig.Revision = old })
+	cveconfig.Revision = upstreamVersion()
 	sourceDSN, err := db.SourceDSN(pg.IngestDSN, schema)
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +112,7 @@ func TestLoadMigratesAndStampsFetchMeta(t *testing.T) {
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
 
 	before := time.Now()
-	if err := NewSource(defaultCVE).Load(context.Background(), sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(context.Background(), sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 	drv := readDriver(t, sourceDSN)
@@ -130,7 +135,6 @@ func TestLoadMigratesAndStampsFetchMeta(t *testing.T) {
 // "Reload".
 func TestLoadReplacesOnlyItsFeed(t *testing.T) {
 	_, sourceDSN := loadDB(t)
-	src := NewSource(defaultCVE)
 	ctx := context.Background()
 
 	withSteps(t, map[string]feedStep{
@@ -138,13 +142,13 @@ func TestLoadReplacesOnlyItsFeed(t *testing.T) {
 		FeedPaloAlto: paloaltoStep(models.Paloalto{AdvisoryID: "PAN-SA-2099-0001", CveID: "CVE-2099-0101", Title: "pan"}),
 	})
 	for _, f := range []string{FeedFortinet, FeedPaloAlto} {
-		if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: f}); err != nil {
+		if err := loadFeed(ctx, sourceDSN, f); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0003", "three"))})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 
@@ -166,11 +170,10 @@ func TestLoadReplacesOnlyItsFeed(t *testing.T) {
 // upstream's own insert transaction: the title overflows varchar(255).
 func TestLoadFailureKeepsRows(t *testing.T) {
 	_, sourceDSN := loadDB(t)
-	src := NewSource(defaultCVE)
 	ctx := context.Background()
 
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,12 +183,12 @@ func TestLoadFailureKeepsRows(t *testing.T) {
 	}
 
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0002", strings.Repeat("x", 300)))})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err == nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err == nil {
 		t.Fatal("load with an oversized title succeeded")
 	}
 
 	withSteps(t, map[string]feedStep{FeedFortinet: func(cvedb.DB) error { return errors.New("download failed") }})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err == nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err == nil {
 		t.Fatal("load with a failing step succeeded")
 	}
 
@@ -220,17 +223,16 @@ func TestLoadEmptyFetchKeepsRows(t *testing.T) {
 	t.Run("empty advisory stream over earlier rows", func(t *testing.T) {
 		_, sourceDSN := loadDB(t)
 		ctx := context.Background()
-		src := NewSource(defaultCVE)
 		withSteps(t, map[string]feedStep{FeedPaloAlto: paloaltoStep(
 			models.Paloalto{AdvisoryID: "PAN-SA-2099-0001", CveID: "CVE-2099-0101", Title: "pan"})})
-		if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedPaloAlto}); err != nil {
+		if err := loadFeed(ctx, sourceDSN, FeedPaloAlto); err != nil {
 			t.Fatal(err)
 		}
 
 		withSteps(t, map[string]feedStep{FeedPaloAlto: func(drv cvedb.DB) error {
 			return paloaltoInsert(drv, noRecords[models.Paloalto]())
 		}})
-		err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedPaloAlto})
+		err := loadFeed(ctx, sourceDSN, FeedPaloAlto)
 		if err == nil || !strings.Contains(err.Error(), "no paloalto records fetched") {
 			t.Fatalf("error = %v, want one saying no paloalto records were fetched", err)
 		}
@@ -241,16 +243,15 @@ func TestLoadEmptyFetchKeepsRows(t *testing.T) {
 	t.Run("empty advisory list over earlier rows", func(t *testing.T) {
 		_, sourceDSN := loadDB(t)
 		ctx := context.Background()
-		src := NewSource(defaultCVE)
 		withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
-		if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+		if err := loadFeed(ctx, sourceDSN, FeedFortinet); err != nil {
 			t.Fatal(err)
 		}
 
 		withSteps(t, map[string]feedStep{FeedFortinet: func(drv cvedb.DB) error {
 			return fortinetInsert(drv, []models.Fortinet{})
 		}})
-		err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet})
+		err := loadFeed(ctx, sourceDSN, FeedFortinet)
 		if err == nil || !strings.Contains(err.Error(), "no fortinet records fetched") {
 			t.Fatalf("error = %v, want one saying no fortinet records were fetched", err)
 		}
@@ -264,7 +265,7 @@ func TestLoadEmptyFetchKeepsRows(t *testing.T) {
 		withSteps(t, map[string]feedStep{FeedCisco: func(drv cvedb.DB) error {
 			return ciscoInsert(drv, noRecords[models.Cisco]())
 		}})
-		err := NewSource(defaultCVE).Load(ctx, sourceDSN, ingest.Item{Feed: FeedCisco})
+		err := loadFeed(ctx, sourceDSN, FeedCisco)
 		if err == nil || !strings.Contains(err.Error(), "no cisco records fetched") {
 			t.Fatalf("error = %v, want one saying no cisco records were fetched", err)
 		}
@@ -277,7 +278,7 @@ func TestLoadEmptyFetchKeepsRows(t *testing.T) {
 			FeedEUVD:      func(drv cvedb.DB) error { return euvdInsert(drv, noRecords[models.Euvd]()) },
 		})
 		for _, feed := range []string{FeedVulnCheck, FeedEUVD} {
-			err := NewSource(defaultCVE).Load(ctx, sourceDSN, ingest.Item{Feed: feed})
+			err := loadFeed(ctx, sourceDSN, feed)
 			if err == nil || !strings.Contains(err.Error(), "no "+feed+" records fetched") {
 				t.Errorf("%s: error = %v, want one saying no records were fetched", feed, err)
 			}
@@ -293,9 +294,8 @@ func TestLoadEmptyFetchKeepsRows(t *testing.T) {
 func TestLoadEmptyAfterInsertFails(t *testing.T) {
 	_, sourceDSN := loadDB(t)
 	ctx := context.Background()
-	src := NewSource(defaultCVE)
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(fortinetAdv("CVE-2099-0001", "one"))})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 
@@ -305,7 +305,7 @@ func TestLoadEmptyAfterInsertFails(t *testing.T) {
 	}
 
 	withSteps(t, map[string]feedStep{FeedFortinet: func(drv cvedb.DB) error { return drv.InsertFortinet(nil) }})
-	err = src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet})
+	err = loadFeed(ctx, sourceDSN, FeedFortinet)
 	if err == nil || !strings.Contains(err.Error(), "fortinet holds no records after the load") {
 		t.Fatalf("error = %v, want one saying fortinet holds no records after the load", err)
 	}
@@ -330,10 +330,9 @@ func TestLoadEmptyAfterInsertFails(t *testing.T) {
 func TestListsFollowEmptiedFeed(t *testing.T) {
 	pg, sourceDSN := loadDB(t)
 	ctx := context.Background()
-	src := NewSource(defaultCVE)
 	withSteps(t, map[string]feedStep{FeedFortinet: fortinetStep(
 		fortinetAdv("CVE-2099-0001", "one"), fortinetAdv("CVE-2099-0002", "two"))})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err != nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err != nil {
 		t.Fatal(err)
 	}
 
@@ -344,7 +343,7 @@ func TestListsFollowEmptiedFeed(t *testing.T) {
 	}
 
 	withSteps(t, map[string]feedStep{FeedFortinet: func(drv cvedb.DB) error { return drv.InsertFortinet(nil) }})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedFortinet}); err == nil {
+	if err := loadFeed(ctx, sourceDSN, FeedFortinet); err == nil {
 		t.Fatal("a load that emptied the feed succeeded")
 	}
 	got, err = store.ListIDs(ctx, "")
@@ -365,7 +364,6 @@ func TestListsFollowEmptiedFeed(t *testing.T) {
 func TestLoadIteratorErrorKeepsRows(t *testing.T) {
 	_, sourceDSN := loadDB(t)
 	ctx := context.Background()
-	src := NewSource(defaultCVE)
 	when := time.Date(2099, 1, 2, 0, 0, 0, 0, time.UTC)
 	record := func(id string) models.Euvd {
 		return models.Euvd{
@@ -380,7 +378,7 @@ func TestLoadIteratorErrorKeepsRows(t *testing.T) {
 	withSteps(t, map[string]feedStep{FeedEUVD: step(func(yield func(models.Euvd, error) bool) {
 		yield(record("EUVD-2099-0001"), nil)
 	})})
-	if err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedEUVD}); err != nil {
+	if err := loadFeed(ctx, sourceDSN, FeedEUVD); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(t, readDriver(t, sourceDSN).CountEuvd); n != 1 {
@@ -393,7 +391,7 @@ func TestLoadIteratorErrorKeepsRows(t *testing.T) {
 			yield(models.Euvd{}, broken)
 		}
 	})})
-	err := src.Load(ctx, sourceDSN, ingest.Item{Feed: FeedEUVD})
+	err := loadFeed(ctx, sourceDSN, FeedEUVD)
 	if !errors.Is(err, broken) {
 		t.Fatalf("error = %v, want the stream's error", err)
 	}

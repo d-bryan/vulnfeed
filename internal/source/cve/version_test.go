@@ -4,8 +4,6 @@ import (
 	"os"
 	"regexp"
 	"testing"
-
-	cveconfig "github.com/vulsio/go-cve-dictionary/config"
 )
 
 // requiredVersion reads the go-cve-dictionary requirement from the module's
@@ -31,16 +29,5 @@ func TestUpstreamVersion(t *testing.T) {
 	}
 	if got := upstreamVersion(); got != want {
 		t.Errorf("upstreamVersion() = %q, want %q", got, want)
-	}
-}
-
-func TestSetUpstreamRevision(t *testing.T) {
-	old := cveconfig.Revision
-	t.Cleanup(func() { cveconfig.Revision = old })
-	cveconfig.Revision = ""
-
-	setUpstreamRevision()
-	if cveconfig.Revision != upstreamVersion() {
-		t.Errorf("config.Revision = %q, want %q", cveconfig.Revision, upstreamVersion())
 	}
 }

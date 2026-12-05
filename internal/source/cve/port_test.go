@@ -61,7 +61,7 @@ var portRenames = map[string]string{
 // License 2.0). Each keeps the upstream's notice and says what changed
 // (§4(b), (c)); go-cve's licence ships with the binary's generated
 // third-party licences (untrack-spikes-generate-licences D3).
-var copiedFromGoCVE = []string{"fetch.go", "match.go"}
+var copiedFromGoCVE = []string{"fetch.go", "match.go", "rules.go"}
 
 // Every portHashes sum equals upstream's declaration at the pinned version.
 func TestPortMatchesUpstream(t *testing.T) {
