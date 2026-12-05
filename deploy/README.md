@@ -138,7 +138,12 @@ type `docker compose`.
    kept CPE data in PostgreSQL, every CPE operation answers empty until
    `ingest cpe` runs, and `GET /v1/sources` shows each feed loaded before as
    `unavailable`, asking for that run; the old `cpe` schema is left in
-   place, unread. Then:
+   place, unread. Because `nvd` cannot load, an upgraded deployment loses
+   the NVD CPEs it served from PostgreSQL (where the failed `nvd` load
+   kept its earlier rows) and keeps only `vuls` (and `jvn` where
+   enabled), until the feed or go-cpe changes. This version must not
+   reach `master` before the owner's decision on that row (the design
+   spec's phase 3 notes; recommended default: skip and count it). Then:
 
    ```sh
    curl 'http://127.0.0.1:8080/v1/cpes/vendor-products?limit=5'
