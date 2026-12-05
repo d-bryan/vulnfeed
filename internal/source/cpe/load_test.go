@@ -496,7 +496,7 @@ const unparseable = "unparseable"
 
 // convertParseable stands in for a converter that drops the entries marked
 // unparseable, as upstream drops a nil result. Their strings do parse, so
-// checkParseable lets them through: with that check in front, upstream's
+// checkConvertible lets them through: with that check in front, upstream's
 // converter returns no row only through this seam, but the empty-chunk rule
 // stays as upstream's gorm rule (and in case the check ever misses one).
 func convertParseable(c []models.FetchedCPE, ft models.FetchType, dep bool) []models.CategorizedCpe {
@@ -512,44 +512,145 @@ func convertParseable(c []models.FetchedCPE, ft models.FetchType, dep bool) []mo
 	return models.ConvertToModels(ok, ft, dep)
 }
 
-// Each fetch type's strings are unbound by the parser upstream's converter
-// uses for it: formatted strings for nvd and vuls, 2.2 URIs for jvn, in
-// both lists. The first that fails is named, truncated, with the parser's
-// error, also truncated (it repeats the string).
-func TestCheckParseable(t *testing.T) {
+// entries is a fetch result holding one current entry per CPE list given,
+// all titled title.
+func entries(title string, lists ...[]string) models.FetchedCPEs {
+	var out models.FetchedCPEs
+	for _, l := range lists {
+		out.CPEs = append(out.CPEs, models.FetchedCPE{Title: title, CPEs: l})
+	}
+	return out
+}
+
+// Before any conversion, every entry must hold exactly one CPE string, and
+// each string must unbind by the parser upstream's converter uses for its
+// fetch type: formatted strings for nvd and vuls, 2.2 URIs for jvn, in both
+// lists. The first entry or string that fails is named, truncated, as is
+// the parser's error (it repeats the string).
+func TestCheckConvertible(t *testing.T) {
 	long := "cpe:2.3:a:" + strings.Repeat("x", 5000)
+	const go13, go14 = "cpe:2.3:a:golang:go:1.3:*:*:*:*:*:*:*", "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"
 	for _, tc := range []struct {
 		name      string
 		fetchType models.FetchType
 		cpes      models.FetchedCPEs
-		bad       string // "" when the check passes
+		want      error    // nil when the check passes
+		names     []string // what the error must contain
 	}{
-		{"nvd formatted strings", models.NVD, parityFeed(FeedNVD), ""},
-		{"vuls formatted strings", models.Vuls, parityFeed(FeedVuls), ""},
-		{"jvn URIs", models.JVN, parityFeed(FeedJVN), ""},
-		{"vuls missing components", models.Vuls, currentCPEs(parityEntry{"t", "cpe:2.3:a:golang"}), "cpe:2.3:a:golang"},
-		{"vuls URI form", models.Vuls, currentCPEs(parityEntry{"t", "cpe:/a:golang:go:1.3"}), "cpe:/a:golang:go:1.3"},
-		{"jvn formatted string", models.JVN, currentCPEs(parityEntry{"t", "cpe:2.3:a:golang:go:1.3:*:*:*:*:*:*:*"}), "cpe:2.3:a:golang:go:1.3"},
-		{"jvn not a CPE", models.JVN, currentCPEs(parityEntry{"t", "not a uri"}), "not a uri"},
+		{"nvd formatted strings", models.NVD, parityFeed(FeedNVD), nil, nil},
+		{"vuls formatted strings", models.Vuls, parityFeed(FeedVuls), nil, nil},
+		{"jvn URIs", models.JVN, parityFeed(FeedJVN), nil, nil},
+		{"vuls missing components", models.Vuls, currentCPEs(parityEntry{"t", "cpe:2.3:a:golang"}), errUnparseable, []string{"cpe:2.3:a:golang"}},
+		{"vuls URI form", models.Vuls, currentCPEs(parityEntry{"t", "cpe:/a:golang:go:1.3"}), errUnparseable, []string{"cpe:/a:golang:go:1.3"}},
+		{"jvn formatted string", models.JVN, currentCPEs(parityEntry{"t", go13}), errUnparseable, []string{"cpe:2.3:a:golang:go:1.3"}},
+		{"jvn not a CPE", models.JVN, currentCPEs(parityEntry{"t", "not a uri"}), errUnparseable, []string{"not a uri"}},
 		{"deprecated list", models.NVD, models.FetchedCPEs{
 			CPEs:       parityFeed(FeedNVD).CPEs,
 			Deprecated: currentCPEs(parityEntry{"t", "cpe:2.3:a:bad"}).CPEs,
-		}, "cpe:2.3:a:bad"},
-		{"long string", models.Vuls, currentCPEs(parityEntry{"t", long}), "cpe:2.3:a:xxx"},
+		}, errUnparseable, []string{"cpe:2.3:a:bad"}},
+		{"long string", models.Vuls, currentCPEs(parityEntry{"t", long}), errUnparseable, []string{"cpe:2.3:a:xxx", "…"}},
+		{"vuls two strings", models.Vuls, entries("Two Tool", []string{go13, go14}), errNotOneCPE, []string{`"Two Tool"`, "2 CPE strings"}},
+		{"nvd no string", models.NVD, entries("Empty Tool", nil), errNotOneCPE, []string{`"Empty Tool"`, "0 CPE strings"}},
+		{"jvn two strings", models.JVN, entries("Two", []string{"cpe:/a:a:b:1", "cpe:/a:a:b:2"}), errNotOneCPE, []string{"2 CPE strings"}},
+		{"deprecated without a string", models.NVD, models.FetchedCPEs{
+			CPEs:       parityFeed(FeedNVD).CPEs,
+			Deprecated: []models.FetchedCPE{{Title: "Gone"}},
+		}, errNotOneCPE, []string{`"Gone"`, "0 CPE strings"}},
+		{"long title", models.Vuls, entries(strings.Repeat("t", 5000), []string{go13, go14}), errNotOneCPE, []string{"ttt…"}},
+		{"shape before parse", models.Vuls, entries("Both", []string{"bad", "worse"}), errNotOneCPE, []string{`"Both"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := checkParseable(&tc.cpes, tc.fetchType)
-			if tc.bad == "" {
+			err := checkConvertible(&tc.cpes, tc.fetchType)
+			if tc.want == nil {
 				if err != nil {
-					t.Errorf("checkParseable = %v, want nil", err)
+					t.Errorf("checkConvertible = %v, want nil", err)
 				}
 				return
 			}
-			if !errors.Is(err, errUnparseable) || !strings.Contains(err.Error(), tc.bad) {
-				t.Fatalf("checkParseable = %v, want errUnparseable naming %q", err, tc.bad)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("checkConvertible = %v, want %v", err, tc.want)
+			}
+			for _, s := range tc.names {
+				if !strings.Contains(err.Error(), s) {
+					t.Errorf("checkConvertible = %v, want it to name %q", err, s)
+				}
 			}
 			if n := len(err.Error()); n > 400 {
-				t.Errorf("error is %d bytes, want the string and the parser's error truncated: %.200s", n, err)
+				t.Errorf("error is %d bytes, want values and the parser's error truncated: %.200s", n, err)
+			}
+		})
+	}
+}
+
+// withinTimeout runs f and fails the test if it does not return within d:
+// a load that reaches upstream's converter with an entry holding no CPE
+// string never returns.
+func withinTimeout[T any](t *testing.T, d time.Duration, f func() T) T {
+	t.Helper()
+	done := make(chan T, 1)
+	go func() { done <- f() }()
+	select {
+	case v := <-done:
+		return v
+	case <-time.After(d):
+		t.Fatalf("still running after %s", d)
+		var zero T
+		return zero
+	}
+}
+
+// Controller ruling on Task 4 (owner default A, ADR-006): upstream's
+// converter panics the process on an entry with two CPE strings (send on
+// closed channel) and never returns on one with none, so such an entry is
+// refused before any conversion, in every feed, as an ordinary item failure
+// naming the feed, the title and the count. The earlier generation stays,
+// the item reads unavailable, and the parity feed reloads afterwards.
+func TestLoadFileRejectsEntryWithoutOneCPE(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry models.FetchedCPE
+		names []string
+	}{
+		{"two strings", models.FetchedCPE{Title: "Two Tool", CPEs: []string{
+			"cpe:2.3:a:vulsio:two:1.0:*:*:*:*:*:*:*", "cpe:2.3:a:vulsio:two:2.0:*:*:*:*:*:*:*",
+		}}, []string{"cpe feed vuls", `"Two Tool"`, "2 CPE strings"}},
+		{"no string", models.FetchedCPE{Title: "Empty Tool"}, []string{"cpe feed vuls", `"Empty Tool"`, "0 CPE strings"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if res := runFeed(t, root, FeedVuls, cloneStep(parityFeed(FeedVuls))); res != (ingest.Result{Succeeded: 1}) {
+				t.Fatalf("first run = %+v", res)
+			}
+			gen := generation(t, root, FeedVuls)
+
+			bad := parityFeed(FeedVuls)
+			bad.CPEs = append(bad.CPEs, tc.entry)
+			res := withinTimeout(t, 30*time.Second, func() ingest.Result { return runFeed(t, root, FeedVuls, cloneStep(bad)) })
+			if res != (ingest.Result{Failed: 1}) {
+				t.Fatalf("run = %+v, want one item failed", res)
+			}
+			if g := generation(t, root, FeedVuls); g != gen {
+				t.Errorf("CURRENT names %s, want the earlier %s", g, gen)
+			}
+			if left := tempFiles(t, root, FeedVuls); len(left) > 0 {
+				t.Errorf("build files left: %v", left)
+			}
+			rec, ok := feedRecord(t, root, FeedVuls)
+			for _, s := range tc.names {
+				if !ok || !strings.Contains(rec.LastError, s) {
+					t.Errorf("record = %+v, %v; want an error naming %q", rec, ok, s)
+				}
+			}
+			item := status.Item{Source: Name, Feed: FeedVuls, Enabled: true}
+			if st := status.Derive(t.Context(), item, &rec, time.Hour, time.Now()); st != status.Unavailable {
+				t.Errorf("status = %s, want %s", st, status.Unavailable)
+			}
+
+			if res := runFeed(t, root, FeedVuls, cloneStep(parityFeed(FeedVuls))); res != (ingest.Result{Succeeded: 1}) {
+				t.Fatalf("parity reload = %+v", res)
+			}
+			if got, want := storedRows(t, root, FeedVuls), convertedRows(t, FeedVuls, parityFeed(FeedVuls)); !slices.Equal(got, want) {
+				t.Errorf("stored rows after the parity reload:\n got %v\nwant %v", got, want)
 			}
 		})
 	}

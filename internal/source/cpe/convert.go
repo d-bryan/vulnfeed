@@ -9,10 +9,10 @@ package cpe
 // generation has no old rows; yield in place of tx.Create, so the caller
 // writes the rows; each chunk's fetched entries are zeroed once written, so
 // the fetched strings can be collected while the load goes on
-// (bound-ingest-memory D3); ctx is checked between chunks; and every CPE
-// string is first unbound with the converter's own parser (checkParseable),
-// so one it cannot parse fails the load as an ordinary error instead of
-// panicking the process inside the converter. A chunk that converts to no
+// (bound-ingest-memory D3); ctx is checked between chunks; and every entry
+// is first checked to hold exactly one CPE string that the converter's own
+// parser unbinds (checkConvertible), so an entry the converter would crash
+// or hang on fails the load as an ordinary error instead. A chunk that converts to no
 // rows still fails the load, as gorm's ErrEmptySlice fails upstream's
 // tx.Create. TestConvertMatchesUpstream holds both upstream functions to
 // their pinned source.
@@ -57,19 +57,37 @@ func unbinder(fetchType models.FetchType) func(string) (common.WellFormedName, e
 	return naming.UnbindFS
 }
 
-// checkParseable unbinds every CPE string of both lists of cpes as
-// upstream's converter would, and fails on the first that does not parse,
-// naming it. It runs before any conversion because the converter cannot
-// survive one: on an unbind error its worker sends a nil result and then a
-// second one (models/models.go:98-102, no continue), which can arrive after
-// the collector has returned and closed the channel, a "send on closed
-// channel" panic on a worker goroutine that ends the process. Refused here,
-// such a load fails as an ordinary item (owner default A; ADR-006). Both the
-// string and the parser's error, which repeats it, are shortened.
-func checkParseable(cpes *models.FetchedCPEs, fetchType models.FetchType) error {
+// errNotOneCPE fails a load holding an entry without exactly one CPE string.
+var errNotOneCPE = errors.New("does not hold exactly one CPE string")
+
+// checkConvertible fails, before any conversion, on the first entry of
+// either list of cpes that upstream's converter cannot survive, naming it:
+//
+//   - an entry without exactly one CPE string. The converter's collector
+//     reads one result per entry (models/models.go:124-130) while a worker
+//     sends one per string (:97-120): with two, the extra send can arrive
+//     after the collector has returned and closed the channel; with none,
+//     the collector waits forever.
+//   - a string the converter's parser cannot unbind. Its worker then sends
+//     a nil result and a second one (:98-102, no continue), the same late
+//     send.
+//
+// A late send is a "send on closed channel" panic on a worker goroutine,
+// which ends the process; a missing one hangs it. Either happens on today's
+// PostgreSQL path too (same converter), so no such load succeeds today.
+// Refused here, it fails as an ordinary item and other items and sources go
+// on (owner default A; ADR-006 skip-and-flag). The rule applies to every
+// feed, though at v0.10.0 nvd and jvn build one entry per string
+// (fetcher/nvd/nvd.go:52-63, fetcher/jvn/jvn.go:59-64) and only vuls groups
+// strings by title (fetcher/vuls/vuls.go:25-37). Titles, strings and the
+// parser's error, which repeats the string, are shortened.
+func checkConvertible(cpes *models.FetchedCPEs, fetchType models.FetchType) error {
 	unbind := unbinder(fetchType)
 	for _, list := range [][]models.FetchedCPE{cpes.CPEs, cpes.Deprecated} {
 		for _, e := range list {
+			if len(e.CPEs) != 1 {
+				return fmt.Errorf("entry %q %w: it holds %d CPE strings", shorten(e.Title), errNotOneCPE, len(e.CPEs))
+			}
 			for _, c := range e.CPEs {
 				if _, err := unbind(c); err != nil {
 					return fmt.Errorf("CPE %q %w: %s", shorten(c), errUnparseable, shorten(err.Error()))

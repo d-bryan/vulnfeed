@@ -60,10 +60,13 @@ var insertBatch = store.DefaultBatch
 var errNoCPEs = errors.New("no CPEs fetched")
 
 // shortConvertError is the count guard's failure: upstream's converter
-// returned fewer rows than the fetch held CPE strings. It drops a CPE it
-// cannot unbind, and reads one result per entry, so an entry with several
-// CPEs keeps only one (owner default A: such a load fails as it did on
-// PostgreSQL). The build is discarded, so the published generation stays.
+// returned fewer rows than the fetch held CPE strings. With checkConvertible
+// in front, every entry holds one string that unbinds, and upstream's
+// converter returns one row for each, so the guard fails only if a go-cpe
+// change breaks that. The entries it used to catch, several strings in one
+// entry or one that does not unbind, are refused before conversion, since
+// the converter crashes on them (owner default A). The build is discarded,
+// so the published generation stays.
 type shortConvertError struct {
 	converted, fetched int
 }
@@ -146,7 +149,7 @@ func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.Fetche
 	}
 	// Counted before convertChunks zeroes the entries it reads.
 	fetched := fetchedCount(cpes)
-	if err := checkParseable(cpes, fetchType); err != nil {
+	if err := checkConvertible(cpes, fetchType); err != nil {
 		return 0, fmt.Errorf("cpe feed %s: %w", feed, err)
 	}
 
