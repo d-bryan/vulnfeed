@@ -133,8 +133,10 @@ now skips a row whose converted values hold a NUL byte or are not valid
 UTF-8, logs one warning with the count and up to three examples, and puts
 the count in its `cpe rows stored` summary line (`skipped_unstorable`), as
 oval's CVE-form check does; every other row loads, and an item whose every
-row is skipped still fails. The count is in the log only: the status record
-has no field for it. This departs from default A, since a load that failed
+row is skipped still fails. The count goes to the load log only, not to the
+status record or `GET /v1/sources`: the owner deferred a status field on
+2026-12-05, to a follow-up change covering every source's skip counts. This
+departs from default A, since a load that failed
 before now succeeds without that row. The run above predates the decision,
 so a full `ingest cpe` measurement and a `compare.sh` with `nvd` on the
 build that skips are still to be taken. A

@@ -131,19 +131,19 @@ type `docker compose`.
    GitHub. Neither can be pinned to a revision. Like `oval`, each feed is
    stored as a SQLite file under `storage.dir` (`cpe/<feed>/`), not in
    PostgreSQL, and every run reloads it whole: a feed that fails to load
-   keeps its previous load and shows as `unavailable`. On 2026-12-05 `nvd`
-   cannot load at all: one NVD CPE with non-ASCII letters converts to a
-   value that is not valid UTF-8, which the load refuses, as the PostgreSQL
-   build did (`deploy/tests/README.md`). After upgrading from a version that
-   kept CPE data in PostgreSQL, every CPE operation answers empty until
-   `ingest cpe` runs, and `GET /v1/sources` shows each feed loaded before as
-   `unavailable`, asking for that run; the old `cpe` schema is left in
-   place, unread. Because `nvd` cannot load, an upgraded deployment loses
-   the NVD CPEs it served from PostgreSQL (where the failed `nvd` load
-   kept its earlier rows) and keeps only `vuls` (and `jvn` where
-   enabled), until the feed or go-cpe changes. This version must not
-   reach `master` before the owner's decision on that row (the design
-   spec's phase 3 notes; recommended default: skip and count it). Then:
+   keeps its previous load and shows as `unavailable`. A converted CPE
+   that holds a NUL byte or is not valid UTF-8 is skipped, not stored: on
+   2026-12-05 one NVD CPE with non-ASCII letters converts that way, which
+   failed the whole `nvd` feed in the PostgreSQL build. `nvd` now loads
+   without it. Each load that skips a row logs one warning with the count
+   and up to three examples, and its `cpe rows stored` line carries
+   `skipped_unstorable`; the count is in the log only, not in
+   `GET /v1/sources` (owner decision 2026-12-05; the design spec's phase 3
+   notes, `deploy/tests/README.md`). A feed whose every row is skipped
+   fails. After upgrading from a version that kept CPE data in PostgreSQL,
+   every CPE operation answers empty until `ingest cpe` runs, and
+   `GET /v1/sources` shows each feed loaded before as `unavailable`, asking
+   for that run; the old `cpe` schema is left in place, unread. Then:
 
    ```sh
    curl 'http://127.0.0.1:8080/v1/cpes/vendor-products?limit=5'
