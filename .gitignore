@@ -52,3 +52,6 @@ go.work.sum
 
 # sql schemas
 vulnfeed-db-schema.sql
+
+# misc
+vulnfeed-model-proposal/
