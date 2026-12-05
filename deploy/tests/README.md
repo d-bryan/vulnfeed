@@ -40,9 +40,12 @@ The script:
 4. prints, per run, the exit code, the time, the peak memory and `/tmp`, one
    line per item (loaded with its duration, or failed with its error) and a
    warning if any archive entry was refused as an insecure file path;
-5. prints each PostgreSQL schema's size and `GET /v1/sources`. `msrc` is a
-   file under `storage.dir`, so it has no schema size; `/v1/sources` shows
-   its commit and state;
+5. prints each PostgreSQL schema's size, the size of `oval` (in all and per
+   release) and `msrc` under `storage.dir` (`du` of the `vfdata` volume,
+   through a read-only container of the ingest image), and
+   `GET /v1/sources`. `oval` and `msrc` are SQLite files, so they have no
+   schema size; an item's size includes the previous generation, which is
+   if any, kept for readers still on it;
 6. removes the project with its volume (`down -v`) and its two `:test`
    images, unless `--keep`; the build cache stays.
 
@@ -88,16 +91,39 @@ Before the limit, a full `ingest all` was killed for memory at 10.4 GiB on a
 `ingest all` stays under the 8 GiB limit, which fits 12 GiB beside
 PostgreSQL. `VULNFEED_INGEST_GOMEMLIMIT` changes it (`deploy/README.md`).
 
+Measured on 2026-12-05 (owned-sqlite-storage phase 2, `oval` on
+`storage.dir`), on a Podman machine with 8 vCPUs and 14.9 GiB, with the
+default 18 releases and `GOMEMLIMIT=8GiB` (`make full-ingest SOURCES=oval`):
+
+| Run | Time | Peak `anon` | Peak `memory.peak` | Peak `/tmp` | `storage.dir` afterwards |
+|---|---|---|---|---|---|
+| `ingest oval` (18 releases) | about 5 min (301 s) | 4.98 GiB, during SLES 15 | 6.75 GiB | 0 | 3.2 GB (`oval`; SLES 15 1.1 GB, SLES 12 372 MB, each Debian 308 MB, Ubuntu 22.04 305 MB and 24.04 254 MB, Red Hat 9 166 MB, the other twelve 1.7 to 107 MB) |
+
+Every item loaded. `memory.peak` is higher than `anon` because it also
+counts the page cache of the SQLite files ingest writes; the process stays
+under the 8 GiB limit. The capture of the published source records, which
+the SUSE and Oracle builds now also hold while they run, left the peak
+about where it was on PostgreSQL (4.9 GiB). Each item's size is one
+generation, as this was its first load; after a reload the previous
+generation stays beside the new one, for readers still on it, so plan for
+up to twice these sizes.
+
 The machine needs room for the largest of these at once: an ingest
 container's peak memory beside PostgreSQL, and the database plus the largest
 unpacked artifact on disk.
 
 ## Comparisons: `compare.sh`
 
-`deploy/tests/compare.sh <old-git-ref> msrc` checks that the working tree
-answers the MSRC operations byte for byte as an older build does, on real
-data. It runs on the same `vulnfeed-test` project, sequentially, and never
-touches the working tree or the branch:
+`deploy/tests/compare.sh <old-git-ref> msrc|oval` checks that the working
+tree answers one source's operations byte for byte as an older build does,
+on real data. It runs on the same `vulnfeed-test` project, sequentially, and
+never touches the working tree or the branch. The old ref is the commit
+before the source moved (for `oval`, `d10a3f3`, local `staging` before
+owned-sqlite-storage phase 2), never a branch that already holds the move.
+Both modes need the owner's `vulnfeed-local` stack down, because
+`deploy/compose.yaml` pins its container names.
+
+### `msrc`
 
 1. it extracts `<old-git-ref>` with `git archive` into a directory under
    `build/` and builds that tree's images as `:cmp-old`, and the working
@@ -119,14 +145,65 @@ It reaches the real network (GitHub's API and raw files, and the ingests).
 `COMPARE_SAMPLE` changes the sample size, for a quick trial.
 
 ```sh
-deploy/tests/compare.sh staging msrc
+deploy/tests/compare.sh 960d501 msrc
 ```
 
 | Date | Old ref | New | MSRC commit | CVE IDs | KB IDs | Requests that differ |
 |---|---|---|---|---|---|---|
-| pending the owner's run | `staging` | `owned-sqlite-storage` working tree | | 2,000 | 2,000 | |
+| 2026-12-04 | `960d501` | local `staging` with phase 1, from a worktree (commit not recorded) | `d51f68b63d527efff30c8b9e55873ee3e25d7841` | 2,000 | 2,000 | 0 of 4,000 |
 
-The first row is pending: it needs a machine where the `vulnfeed-test`
-project can start, and is added by the owner after the run. Add one row per
-run, with the date, both refs as commits, the pinned MSRC commit and the
-count.
+### `oval`
+
+1. as `msrc`, it extracts and builds both trees;
+2. a settings file pins `sources.oval` to one release per family, from
+   `COMPARE_OVAL_RELEASES` (default `debian=12 ubuntu=24.04 alpine=3.24
+   redhat=9 oracle=9 amazon=2023 fedora=45 suse.suse-enterprise-server=15
+   suse.opensuse-leap=16.0`); a family it leaves out is off;
+3. the old build starts and runs `ingest oval`. From its answers the script
+   writes the request list once:
+   - `listOvalAdvisories` for each release, every page (`limit=25`, the
+     largest page the API allows);
+   - 2,000 (release, CVE) pairs, sampled with the same seeded generator from
+     the CVE IDs of those pages and, for Alpine, which names no advisories,
+     from Alpine's two secdb files;
+   - 2,000 (release, package) pairs, sampled from the package names
+     (`affectedPackages[].name`) of the old build's `listOvalByCve` answers
+     for those CVEs;
+   - for a dotless SLES release such as `15`, each request is also made for
+     `15.1` to `15.7`. A service pack with no root answers empty on both
+     sides;
+4. it replays the list on the old build, runs `down -v`, then starts the new
+   build, runs `ingest oval` and replays the same list. A package or
+   advisories request follows `nextCursor` and is kept as all its pages;
+5. it counts the requests whose status or body differ. A package or CVE body
+   that differs is compared again after a `jq` canonicalization that sorts,
+   by their JSON, the arrays inside a definition whose order is unspecified
+   today (`affectedPackages`, `references`, and the advisory's `cves`,
+   `bugzillas`, `affectedResolutions` with their `components`, and
+   `affectedCpes`), as the parity tests do. The last line is
+   `compare: <d> of <n> requests differ (...)`.
+
+OVAL feeds cannot be pinned to a revision, so the two ingests run back to
+back and a feed can move between them. On any difference the script lists
+every differing request and keeps both sides' responses, the request list,
+both ingest logs (with each ingest's start time) and each side's
+`GET /v1/sources` in a directory it names. **Before counting a difference,
+check it against the feed:** compare the feed file's own timestamp (its
+`Last-Modified`, or the generation date inside it) with the two ingest
+times. A difference explained by a feed change between the two ingests is
+recorded as such in the table; any other difference is a behaviour change
+and stops the phase for the owner.
+
+It reaches the real network (Alpine's secdb, and every configured release's
+feeds through the ingests).
+
+```sh
+deploy/tests/compare.sh d10a3f3 oval
+```
+
+| Date | Old ref | New | Releases | Requests | Requests that differ |
+|---|---|---|---|---|---|
+| 2026-12-05 (ingests at 2026-12-04T23:36Z, old, and 2026-12-05T00:20Z, new) | `d10a3f3` | `7d36e6c` working tree (Go code as `84b8aec`) | the default `COMPARE_OVAL_RELEASES` | 12,892: 16 advisory lists (SLES 15 and 15.1 to 15.7 included), then CVE and package requests from 2,000 (release, CVE) pairs of 109,884 and 2,000 (release, package) pairs of 6,028 | 0; no triage needed |
+
+Add one row per run, with the date, both refs as commits, the releases, the
+count, and the triage of every difference.
