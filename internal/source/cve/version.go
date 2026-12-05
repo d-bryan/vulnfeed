@@ -1,7 +1,8 @@
 // Package cve is the CVE source module: it fetches the CVE feeds with the
 // embedded go-cve-dictionary into one SQLite generation per feed under
-// storage.dir (owned-sqlite-storage phase 4), and serves them through
-// getCve and getCvesBatch (spec cve-source; add-cve-module design D1).
+// storage.dir (owned-sqlite-storage phase 4), and serves those generations,
+// read-only, through getCve, getCvesBatch and the list operations (spec
+// cve-source; add-cve-module design D1). No PostgreSQL is read or written.
 //
 // Upstream types never leave this package: the API sees only the DTOs in
 // dto.go (ADR-003).

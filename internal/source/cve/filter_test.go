@@ -16,9 +16,9 @@ import (
 )
 
 // filterGolden holds go-cve v0.16.2's filterCveDetailByCpeURI answers over
-// the inputs of filterLines, recorded from the linknamed filter while it
-// existed (phase 4 Task 6). It keeps the per-detection-method comparison
-// TestFilterMatchesLinkname made once the linkname is gone.
+// the inputs of filterLines, recorded twice, byte-identical, from the
+// linknamed filter before phase 4 Task 6 removed it. It keeps the
+// per-detection-method comparison TestFilterMatchesLinkname made.
 var filterGolden = filepath.Join("testdata", "filter.golden")
 
 // filterFeeds names the six feeds the filter decides, in the order it
@@ -185,19 +185,4 @@ func TestFilterGolden(t *testing.T) {
 	if len(methods) != 16 {
 		t.Errorf("the single-row details reach detection methods %v, want all 16", slices.Sorted(maps.Keys(methods)))
 	}
-}
-
-// The golden is what the linknamed upstream filter answers over the inputs
-// of filterLines. With VULNFEED_RECORD_FILTER=<path> it writes them there.
-// Deleted with the linknames; the golden keeps their answers.
-func TestFilterGoldenMatchesLinkname(t *testing.T) {
-	got := filterLines(t, filterByCpe)
-	if path := os.Getenv("VULNFEED_RECORD_FILTER"); path != "" {
-		if err := os.WriteFile(path, []byte(strings.Join(got, "\n")+"\n"), 0o600); err != nil { //nolint:gosec // G703: a path the person recording names
-			t.Fatal(err)
-		}
-		t.Logf("recorded %d lines to %s", len(got), path)
-		return
-	}
-	diffLines(t, got, readFilterGolden(t), "filter.golden")
 }

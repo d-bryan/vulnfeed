@@ -22,6 +22,7 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
 	"github.com/d-bryan/vulnfeed/internal/source/cpe"
+	"github.com/d-bryan/vulnfeed/internal/source/cve"
 	"github.com/d-bryan/vulnfeed/internal/source/oval"
 	"github.com/d-bryan/vulnfeed/internal/status"
 	"github.com/d-bryan/vulnfeed/internal/store"
@@ -602,5 +603,81 @@ func TestStatusEndpointCpeItems(t *testing.T) {
 	}
 	if got["jvn"].Status != "disabled" {
 		t.Errorf("cpe/jvn = %+v, want disabled", got["jvn"])
+	}
+}
+
+// Review focus 1 of owned-sqlite-storage phase 4: cve is a FileSource, so
+// after an upgrade from phase 3 a cve feed with a record from the
+// PostgreSQL days and nothing published reads unavailable with the
+// moved-source text, and ok once its generation is published under
+// storage.dir. jvn, disabled by default, stays disabled.
+func TestStatusEndpointCveItems(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Storage.Dir = t.TempDir()
+	at := time.Now().UTC().Add(-time.Minute)
+	dbRecords := []status.Record{
+		{Source: "cve", Feed: "paloalto", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.16.2"},
+		{Source: "cve", Feed: "jvn", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.16.2"},
+	}
+	e := statusEndpoint(cfg, nil, nil)
+	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return dbRecords, nil })
+	a, err := api.New(status.Register(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type item struct{ Status, LastError string }
+	cveItems := func() map[string]item {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		a.Handler().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/sources", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /v1/sources = %d %s, want 200", rec.Code, rec.Body)
+		}
+		var body struct {
+			Items []struct {
+				Source    string `json:"source"`
+				Feed      string `json:"feed"`
+				Status    string `json:"status"`
+				LastError string `json:"lastError"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]item{}
+		for _, it := range body.Items {
+			if it.Source == "cve" {
+				out[it.Feed] = item{it.Status, it.LastError}
+			}
+		}
+		return out
+	}
+
+	got := cveItems()
+	if want := (item{"unavailable", "the data now lives in storage.dir; run vulnfeed ingest cve"}); got["paloalto"] != want {
+		t.Errorf("cve/paloalto before a publish = %+v, want %+v", got["paloalto"], want)
+	}
+	if got["cisco"].Status != "never-loaded" || got["jvn"].Status != "disabled" {
+		t.Errorf("cve/cisco %+v, cve/jvn %+v; want never-loaded and disabled", got["cisco"], got["jvn"])
+	}
+
+	src := cve.NewSource(cfg.Sources.CVE)
+	it := ingest.Item{Feed: "paloalto", Enabled: true}
+	b, err := store.NewBuild(t.Context(), cfg.Storage.Dir, src.Name(), src.StoreItem(it))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish(t.Context(), store.Meta{Module: src.Name(), Item: src.StoreItem(it), SchemaVersion: src.SchemaVersion()}); err != nil {
+		t.Fatal(err)
+	}
+	got = cveItems()
+	if want := (item{"ok", ""}); got["paloalto"] != want {
+		t.Errorf("cve/paloalto after a publish in cve/paloalto = %+v, want %+v", got["paloalto"], want)
+	}
+	if got["jvn"].Status != "disabled" {
+		t.Errorf("cve/jvn = %+v, want disabled", got["jvn"])
 	}
 }

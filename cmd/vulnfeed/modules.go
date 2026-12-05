@@ -46,7 +46,7 @@ var sourceModules = []sourceModule{
 	{
 		name: "cve",
 		mount: func(cfg config.Config, logger *slog.Logger) (api.Mount, error) {
-			return cve.Mount(cfg.Database.ServeDSN, cfg.Sources.CVE, logger)
+			return cve.Mount(cfg.Storage.Dir, cfg.Sources.CVE, logger)
 		},
 		spec: func(logger *slog.Logger) api.Module { return cve.Register(nil, logger) },
 	},

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -202,5 +204,223 @@ func TestIngestCveNeedsNoDatabase(t *testing.T) {
 	}
 	if m := cveGeneration(t, dir, "cisco"); m != (store.Meta{}) {
 		t.Errorf("cisco published %+v on a paloalto-only run", m)
+	}
+}
+
+// cveServe points storage.dir at a new empty directory and both DSNs at a
+// database that does not answer: the CVE operations read only storage.dir.
+// It returns storage.dir.
+func cveServe(t *testing.T) string {
+	t.Helper()
+	dir := cveStorage(t)
+	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", secretServeDSN)
+	return dir
+}
+
+func ciscoAdv(cveID string) models.Cisco {
+	return models.Cisco{AdvisoryID: "cisco-sa-" + cveID, CveID: cveID, Title: "Cisco " + cveID}
+}
+
+// serveCve sends one request to h.
+func serveCve(t *testing.T, h http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, "http://127.0.0.1"+path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+// Spec cve-source, "Disabled CVE feeds look empty": scenarios "Disabled
+// feed with old rows" and "Only in a disabled feed" (TEST-014), served from
+// the generations `ingest cve` published with PostgreSQL unreachable.
+// cisco's generation stays published, unread.
+func TestServeCveDisabledFeedWithOldFile(t *testing.T) {
+	dir := cveServe(t)
+	enableCveFeeds(t, "cisco", "paloalto")
+	withCveSteps(t, map[string]cve.FetchStep{
+		"cisco":    cveStep(ciscoAdv("CVE-2024-0001"), ciscoAdv("CVE-2024-0009")),
+		"paloalto": cveStep(paloaltoAdv("CVE-2024-0001")),
+	})
+	if code, _, stderr := runCLI(t, "ingest", "cve"); code != 0 {
+		t.Fatalf("ingest: exit %d; stderr:\n%s", code, stderr)
+	}
+	if m := cveGeneration(t, dir, "cisco"); m.Records != 2 {
+		t.Fatalf("cisco published %+v", m)
+	}
+
+	enableCveFeeds(t, "paloalto") // cisco now disabled; its file remains
+	h := serveHandler(t)
+	rec := serveCve(t, h, http.MethodGet, "/v1/cves/CVE-2024-0001", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
+	}
+	var d struct {
+		Cisco    []any `json:"cisco"`
+		Paloalto []any `json:"paloalto"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Cisco) != 0 || len(d.Paloalto) != 1 {
+		t.Errorf("cisco %d, paloalto %d records; want 0 and 1", len(d.Cisco), len(d.Paloalto))
+	}
+	if rec := serveCve(t, h, http.MethodGet, "/v1/cves/CVE-2024-0009", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("cisco-only CVE with cisco disabled: status %d, want 404", rec.Code)
+	}
+	rec = serveCve(t, h, http.MethodPost, "/v1/cves/batch", `{"cveIds":["CVE-2024-0009","CVE-2024-0001"]}`)
+	var b struct {
+		Cves []struct {
+			CveID string `json:"cveId"`
+		} `json:"cves"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil || len(b.Cves) != 1 || b.Cves[0].CveID != "CVE-2024-0001" {
+		t.Errorf("batch = %s (%v); want only CVE-2024-0001", rec.Body, err)
+	}
+	if rec := serveCve(t, h, http.MethodGet, "/v1/cves/advisories/cisco", ""); rec.Code != http.StatusOK || rec.Body.String() != "{\"items\":null}\n" {
+		t.Errorf("cisco advisories with cisco disabled = %d %s, want an empty page", rec.Code, rec.Body)
+	}
+}
+
+// Spec cve-source, "CVE endpoints before the first load": scenario "Never
+// loaded".
+func TestServeCveNeverLoaded(t *testing.T) {
+	cveServe(t)
+	enableCveFeeds(t, "cisco", "paloalto")
+	h := serveHandler(t)
+	if rec := serveCve(t, h, http.MethodGet, "/v1/cves/CVE-2024-3400", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("getCve: status %d, want 404; body %s", rec.Code, rec.Body)
+	}
+	rec := serveCve(t, h, http.MethodPost, "/v1/cves/batch", `{"cveIds":["CVE-2024-3400"]}`)
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "CVE-2024-3400") {
+		t.Errorf("batch: status %d, body %s; want 200 with no CVEs", rec.Code, rec.Body)
+	}
+	st := cveFileStatus(t)
+	for _, f := range []string{"cisco", "paloalto"} {
+		if st[f].Status != status.NeverLoaded {
+			t.Errorf("cve/%s status = %v, want never-loaded", f, st[f].Status)
+		}
+	}
+	if st["jvn"].Status != status.Disabled {
+		t.Errorf("cve/jvn status = %v, want disabled", st["jvn"].Status)
+	}
+}
+
+// cveListPaths are a request to each CVE list operation.
+var cveListPaths = []string{
+	"/v1/cves/ids",
+	"/v1/cves/ids?cpe=" + url.QueryEscape("cpe:/a:paloaltonetworks:pan-os"),
+	"/v1/cves/by-cpe?cpe=" + url.QueryEscape("cpe:/a:paloaltonetworks:pan-os"),
+	"/v1/cves/advisories/cisco",
+}
+
+// Spec cve-source, "CVE endpoints before the first load": scenario "Never
+// loaded, paged".
+func TestServeCveListsNeverLoaded(t *testing.T) {
+	cveServe(t)
+	enableCveFeeds(t, "nvd", "cisco")
+	h := serveHandler(t)
+	for _, path := range cveListPaths {
+		rec := serveCve(t, h, http.MethodGet, path, "")
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status %d, body %s; want 200", path, rec.Code, rec.Body)
+			continue
+		}
+		var page struct {
+			Items      []json.RawMessage `json:"items"`
+			NextCursor *string           `json:"nextCursor"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || len(page.Items) != 0 || page.NextCursor != nil {
+			t.Errorf("%s: body %s; want no items and no nextCursor", path, rec.Body)
+		}
+	}
+}
+
+// publishCveSchema publishes an empty generation of feed recording schema
+// as its data schema version, as a build of another vulnfeed would.
+func publishCveSchema(t *testing.T, dir, feed string, schema int) {
+	t.Helper()
+	b, err := store.NewBuild(t.Context(), dir, cve.Name, feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish(t.Context(), store.Meta{Module: cve.Name, Item: feed, SchemaVersion: schema}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Spec section 5, "Schema version not this binary's" (this replaces
+// TestServeCveListsDatabaseDown): with cisco's generation of another
+// schema version, every CVE operation answers 503 problem+json with the
+// fixed text, naming no path, host, role or password.
+func TestServeCveUnreadableGeneration(t *testing.T) {
+	dir := cveServe(t)
+	enableCveFeeds(t, "cisco", "paloalto")
+	withCveSteps(t, map[string]cve.FetchStep{"paloalto": cveStep(paloaltoAdv("CVE-2024-0002"))})
+	if code, _, stderr := runCLI(t, "ingest", "cve", "--feed", "paloalto"); code != 0 {
+		t.Fatalf("ingest: exit %d; stderr:\n%s", code, stderr)
+	}
+	publishCveSchema(t, dir, "cisco", cve.NewSource(config.CVESource{}).SchemaVersion()+1)
+	h := serveHandler(t)
+	reqs := [][2]string{
+		{http.MethodGet, "/v1/cves/CVE-2024-0002"},
+		{http.MethodPost, "/v1/cves/batch"},
+	}
+	for _, p := range cveListPaths {
+		reqs = append(reqs, [2]string{http.MethodGet, p})
+	}
+	for _, r := range reqs {
+		body := ""
+		if r[0] == http.MethodPost {
+			body = `{"cveIds":["CVE-2024-0002"]}`
+		}
+		rec := serveCve(t, h, r[0], r[1], body)
+		if rec.Code != http.StatusServiceUnavailable || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") ||
+			!strings.Contains(rec.Body.String(), `"detail":"the CVE database is unavailable"`) {
+			t.Errorf("%s %s: status %d, body %s; want 503 problem+json with the fixed text", r[0], r[1], rec.Code, rec.Body)
+		}
+		for _, s := range []string{dir, ".sqlite", "127.0.0.1", "vulnfeed_serve", "s3cret"} {
+			if strings.Contains(rec.Body.String(), s) {
+				t.Errorf("%s %s: body names %q: %s", r[0], r[1], s, rec.Body)
+			}
+		}
+	}
+}
+
+// Review focus 1 and 2, end to end through serve's readiness: with nothing
+// published (a fresh deployment, or an upgrade from phase 3 whose CVE data
+// is still in PostgreSQL) /readyz answers 200; an enabled feed's
+// generation of another schema version makes it 503; the same file under a
+// disabled feed changes nothing.
+func TestServeReadyzFollowsCveGeneration(t *testing.T) {
+	newer := cve.NewSource(config.CVESource{}).SchemaVersion() + 1
+	defaults := config.CVESource{NVD: true, VulnCheck: true, EUVD: true, Cisco: true, PaloAlto: true, Mitre: true, Fortinet: true}
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, dir string)
+		want  int
+	}{
+		{"never loaded", func(*testing.T, string) {}, http.StatusOK},
+		{"upgrade from phase 3", func(t *testing.T, dir string) {
+			// Other modules' files are there; cve has none yet.
+			publishFake(t, dir, "debian-12", 1)
+		}, http.StatusOK},
+		{"enabled feed, another schema", func(t *testing.T, dir string) { publishCveSchema(t, dir, "cisco", newer) }, http.StatusServiceUnavailable},
+		{"disabled feed, another schema", func(t *testing.T, dir string) { publishCveSchema(t, dir, "jvn", newer) }, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			tc.setup(t, dir)
+			m, err := cve.Mount(dir, defaults, slog.New(slog.DiscardHandler))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(m.Close)
+			if code := readyzCode(t, newReadiness(dbUp, dir, []func(context.Context) error{m.Ready})); code != tc.want {
+				t.Errorf("GET /readyz = %d, want %d", code, tc.want)
+			}
+		})
 	}
 }

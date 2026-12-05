@@ -1,6 +1,7 @@
 package cve
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/vulsio/go-cve-dictionary/models"
@@ -98,3 +99,6 @@ var (
 )
 
 func ptr[T any](v T) *T { return &v }
+
+// slogDiscard is a logger that drops every line.
+func slogDiscard() *slog.Logger { return slog.New(slog.DiscardHandler) }

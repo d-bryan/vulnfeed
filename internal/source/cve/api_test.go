@@ -54,9 +54,14 @@ func (f fakeReader) ListAdvisories(context.Context, string) ([]AdvisoryCves, err
 	return nil, f.err
 }
 
-// CpeDetails reads nothing; cpeReader (list_cpe_test.go) gives details.
-func (f fakeReader) CpeDetails(context.Context, string, []string) ([]CveDetail, error) {
-	return nil, f.err
+// CpePage pages no ID and reads nothing; cpeReader (list_cpe_test.go)
+// gives details.
+func (f fakeReader) CpePage(_ context.Context, _ string, pick func([]string) (api.Page[string], error)) (api.Page[CveDetail], error) {
+	if f.err != nil {
+		return api.Page[CveDetail]{}, f.err
+	}
+	p, err := pick(nil)
+	return api.Page[CveDetail]{NextCursor: p.NextCursor}, err
 }
 
 func cveAPI(t *testing.T, r Reader) *api.API {

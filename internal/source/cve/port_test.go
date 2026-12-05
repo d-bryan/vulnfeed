@@ -44,7 +44,9 @@ var portHashes = map[string]string{
 	"db/rdb.go:RDBDriver.InsertMitre": "f1fd4d7f159ceb61b232f8e9b6c7638b2115c61fbace7494f00e07eff83c07c9",
 	"db/rdb.go:RDBDriver.InsertNvd":   "b5c0199e8d30304864595e354b7a77f8272c784664fc9671e765fc50eb631c72",
 	// Copied by the parity recorder's gormInsert (phase 4 ruling F9), so
-	// the parity goldens hold the rows upstream writes.
+	// the parity goldens hold the rows upstream writes. The recorder went
+	// with the PostgreSQL path; a change here means the goldens may no
+	// longer show what upstream would store.
 	"db/rdb.go:insertNvd":   "8993ab0f0e88e3479dfb2845a347fe07bcf3210dfddc6dd38b0e9ddcd607e01a",
 	"db/rdb.go:insertJvn":   "663acf61acd55c909e8be32120bd8e727eaeaa376b6cbf5865a7f14a0dc527a7",
 	"db/rdb.go:insertMitre": "f067d72c58abd04f7f9902a23cfd3971965a44507a225bcc86819cfac5238a4c",

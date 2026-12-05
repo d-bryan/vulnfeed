@@ -17,9 +17,11 @@ type Reader interface {
 	// ListIDs returns the sorted CVE IDs of listCveIds, matching cpe when
 	// it is set (list_api.go).
 	ListIDs(ctx context.Context, cpe string) ([]string, error)
-	// CpeDetails returns the details of ids keeping only the records that
-	// match cpe, for listCvesByCpe.
-	CpeDetails(ctx context.Context, cpe string, ids []string) ([]CveDetail, error)
+	// CpePage returns one page of listCvesByCpe: pick chooses the page from
+	// the sorted IDs matching cpe, and the page holds their details, each
+	// keeping only the records that match cpe. The IDs and the details are
+	// read from the same data; a pick error is returned unchanged.
+	CpePage(ctx context.Context, cpe string, pick func(ids []string) (api.Page[string], error)) (api.Page[CveDetail], error)
 	// ListAdvisories returns the sorted advisories of an advisory feed, for
 	// listCveAdvisories; a disabled feed has none.
 	ListAdvisories(ctx context.Context, feed string) ([]AdvisoryCves, error)

@@ -8,12 +8,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/d-bryan/vulnfeed/internal/api"
 )
 
 const widget = "cpe:/a:acme:widget"
 
-// cpeReader lists byCpe[cpe] and answers CpeDetails with one NVD record
-// per ID, remembering the IDs it was asked for.
+// cpeReader lists byCpe[cpe] and answers CpePage with one NVD record per
+// picked ID, remembering the IDs it was asked for.
 type cpeReader struct {
 	fakeReader
 	byCpe map[string][]string
@@ -27,7 +29,12 @@ func (f cpeReader) ListIDs(_ context.Context, cpe string) ([]string, error) {
 	return f.byCpe[cpe], nil
 }
 
-func (f cpeReader) CpeDetails(_ context.Context, cpe string, ids []string) ([]CveDetail, error) {
+func (f cpeReader) CpePage(_ context.Context, cpe string, pick func([]string) (api.Page[string], error)) (api.Page[CveDetail], error) {
+	page, err := pick(f.byCpe[cpe])
+	if err != nil {
+		return api.Page[CveDetail]{}, err
+	}
+	ids := page.Items
 	if f.asked != nil {
 		*f.asked = append(*f.asked, slices.Clone(ids))
 	}
@@ -35,7 +42,7 @@ func (f cpeReader) CpeDetails(_ context.Context, cpe string, ids []string) ([]Cv
 	for i, id := range ids {
 		out[i] = CveDetail{CveID: id, Nvd: []NvdRecord{{CveID: id}}}
 	}
-	return out, nil
+	return api.Page[CveDetail]{Items: out, NextCursor: page.NextCursor}, nil
 }
 
 // Spec cve-source, "List CVE IDs by CPE": scenario "Not a CPE URI"; "List

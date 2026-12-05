@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -276,21 +275,6 @@ func TestMatchGrid(t *testing.T) {
 	}
 }
 
-// The golden is what the linknamed upstream functions answer over the grid.
-// With VULNFEED_RECORD_MATCH=1 it rewrites the golden from them. Deleted in
-// Task 6 with the linknames; the golden keeps their answers.
-func TestMatchGridMatchesLinkname(t *testing.T) {
-	got := matchLines(t, matchRow, samePVP)
-	if os.Getenv("VULNFEED_RECORD_MATCH") == "1" {
-		if err := os.WriteFile(matchGolden, []byte(strings.Join(got, "\n")+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		t.Logf("recorded %d lines to %s", len(got), matchGolden)
-		return
-	}
-	diffLines(t, got, readMatchGolden(t), "match.golden")
-}
-
 // matchDetails returns the fixtures as upstream CveDetails, one per CVE ID,
 // sorted by it: every feed's records under the CVE ID they carry.
 func matchDetails(t *testing.T) []models.CveDetail {
@@ -343,66 +327,6 @@ func matchDetails(t *testing.T) []models.CveDetail {
 	return out
 }
 
-// For every fixture detail and every request of the grid, the port's filter
-// leaves the detail the linknamed upstream filter leaves. Deleted in Task 6
-// with the linknames.
-func TestFilterMatchesLinkname(t *testing.T) {
-	cases, _ := matchGrid(t)
-	var uris []string
-	for _, c := range cases {
-		uris = append(uris, c.uri)
-	}
-	slices.Sort(uris)
-	uris = slices.Compact(uris)
-
-	kept, emptied := 0, 0
-	for _, d := range matchDetails(t) {
-		for _, uri := range uris {
-			got, want := parityCopy(d), parityCopy(d)
-			if err := filterByCpeURI(uri, &got); err != nil {
-				t.Fatalf("filterByCpeURI(%s, %s): %v", uri, d.CveID, err)
-			}
-			if err := filterByCpe(uri, &want); err != nil {
-				t.Fatalf("filterByCpe(%s, %s): %v", uri, d.CveID, err)
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("%s filtered by %s:\n got  %+v\n want %+v", d.CveID, uri, got, want)
-			}
-			if len(want.Nvds)+len(want.Vulnchecks)+len(want.Fortinets)+len(want.Paloaltos)+len(want.Ciscos)+len(want.Jvns) > 0 {
-				kept++
-			} else {
-				emptied++
-			}
-		}
-	}
-	if kept == 0 || emptied == 0 {
-		t.Errorf("the filter kept records %d times and emptied a detail %d times; want some of each", kept, emptied)
-	}
-
-	// The fixtures do not reach every feed's every detection method, so
-	// each grid case also runs as a detail of one feed holding only its row.
-	methods := map[string]bool{}
-	for _, c := range cases {
-		for _, d := range matchRowDetails(c.row) {
-			got, want := parityCopy(d), parityCopy(d)
-			_ = filterByCpeURI(c.uri, &got)
-			_ = filterByCpe(c.uri, &want)
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("row %s %s filtered by %s:\n got  %+v\n want %+v", c.row.URI, matchBounds(c.row), c.uri, got, want)
-			}
-			for _, m := range matchDetectionMethods(want) {
-				methods[m] = true
-			}
-		}
-	}
-	if len(methods) != 16 {
-		t.Errorf("the grid reaches detection methods %v, want all 16", slices.Sorted(maps.Keys(methods)))
-	}
-	if err := filterByCpeURI("cpe:/a:acme:gadget", nil); err != nil {
-		t.Errorf("filterByCpeURI on nil = %v, want nil", err)
-	}
-}
-
 // matchRowDetails returns one detail per CPE-bearing feed, each holding a
 // single record whose only CPE is row.
 func matchRowDetails(row models.CpeBase) []models.CveDetail {
@@ -415,29 +339,4 @@ func matchRowDetails(row models.CpeBase) []models.CveDetail {
 		{CveID: id, Ciscos: []models.Cisco{{CveID: id, Affected: []models.CiscoProduct{{CpeBase: row}}}}},
 		{CveID: id, Jvns: []models.Jvn{{CveID: id, Cpes: []models.JvnCpe{{CpeBase: row}}}}},
 	}
-}
-
-// matchDetectionMethods lists the detection methods a filtered detail's
-// records carry.
-func matchDetectionMethods(d models.CveDetail) []string {
-	var out []string
-	for _, r := range d.Nvds {
-		out = append(out, r.DetectionMethod)
-	}
-	for _, r := range d.Vulnchecks {
-		out = append(out, r.DetectionMethod)
-	}
-	for _, r := range d.Fortinets {
-		out = append(out, r.DetectionMethod)
-	}
-	for _, r := range d.Paloaltos {
-		out = append(out, r.DetectionMethod)
-	}
-	for _, r := range d.Ciscos {
-		out = append(out, r.DetectionMethod)
-	}
-	for _, r := range d.Jvns {
-		out = append(out, r.DetectionMethod)
-	}
-	return out
 }

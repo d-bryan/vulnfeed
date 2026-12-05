@@ -10,11 +10,6 @@ import (
 // Name is the source argument and the source column of its status records.
 const Name = "cve"
 
-// schema is the PostgreSQL schema serve still reads until its reads move to
-// storage.dir (owned-sqlite-storage phase 4 Task 6). ingest no longer
-// writes it.
-const schema = "cve"
-
 // The CVE feeds, in the fixed order ingest loads them and /v1/sources lists
 // them (spec cve-source, "CVE feeds").
 const (

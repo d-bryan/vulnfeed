@@ -146,12 +146,15 @@ func TestListCveAdvisoriesUnknownFeeds(t *testing.T) {
 }
 
 // Spec cve-source, "List advisory mappings": scenario "Disabled feed". The
-// store answers without reading: the fake driver has no GetFetchMeta.
+// store answers nil without reading: cisco's generation, of a schema this
+// build cannot read, would fail any read.
 func TestListAdvisoriesDisabledFeed(t *testing.T) {
+	root := t.TempDir()
+	publishSchema(t, root, FeedCisco, storeSchemaVersion+1)
 	feeds := defaultCVE
 	feeds.Cisco = false
-	got, err := storeWith(&fakeDB{}, feeds).ListAdvisories(context.Background(), FeedCisco)
-	if err != nil || len(got) != 0 {
-		t.Fatalf("ListAdvisories(cisco disabled) = %v, %v; want none, no error", got, err)
+	got, err := newTestStore(t, root, feeds).ListAdvisories(context.Background(), FeedCisco)
+	if err != nil || got != nil {
+		t.Fatalf("ListAdvisories(cisco disabled) = %#v, %v; want nil, no error", got, err)
 	}
 }

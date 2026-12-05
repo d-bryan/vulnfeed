@@ -87,19 +87,15 @@ func registerLists(a huma.API, r Reader, logger *slog.Logger) {
 		if r == nil {
 			return nil, api.Unavailable(ErrUnavailable)
 		}
-		ids, err := r.ListIDs(ctx, in.Cpe)
+		// Paginate's 422 for a bad cursor comes back unchanged, and
+		// ReadError passes an API error as it is.
+		page, err := r.CpePage(ctx, in.Cpe, func(ids []string) (api.Page[string], error) {
+			return api.Paginate(ids, cveOrder, in.Cursor, in.Limit)
+		})
 		if err != nil {
 			return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CVE")
 		}
-		page, err := api.Paginate(ids, cveOrder, in.Cursor, in.Limit)
-		if err != nil {
-			return nil, err
-		}
-		details, err := r.CpeDetails(ctx, in.Cpe, page.Items)
-		if err != nil {
-			return nil, api.ReadError(ctx, logger, err, ErrUnavailable, "CVE")
-		}
-		return &listCvesByCpeOutput{Body: api.Page[CveDetail]{Items: details, NextCursor: page.NextCursor}}, nil
+		return &listCvesByCpeOutput{Body: page}, nil
 	})
 
 	huma.Register(a, huma.Operation{

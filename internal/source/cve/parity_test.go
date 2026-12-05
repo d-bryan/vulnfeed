@@ -15,6 +15,50 @@ import (
 	"github.com/vulsio/go-cve-dictionary/models"
 )
 
+// TestParity is the storage-move check of owned-sqlite-storage phase 4
+// (spec section 6, Verification): for each scenario, the feeds it loaded
+// are published through LoadFile into a fresh storage.dir, and every line
+// of its golden, recorded from the PostgreSQL path, answers the same status
+// and the same body through the full API. Bodies compare byte for byte,
+// or with parityEqual where today's arrays have no specified order; how
+// many needed it is logged.
+func TestParity(t *testing.T) {
+	replayed, recorded, exact := 0, 0, 0
+	for _, sc := range parityScenarios {
+		recorded += len(readParityGolden(t, sc.Name))
+		t.Run(sc.Name, func(t *testing.T) {
+			root := t.TempDir()
+			publishParity(t, root, sc.Loaded...)
+			h := cveHandler(t, newTestStore(t, root, sc.Feeds))
+			for _, l := range readParityGolden(t, sc.Name) {
+				replayed++
+				status, body := parityDo(t, h, l.Request)
+				if bytes.Equal(body, l.Body) {
+					exact++
+				} else {
+					t.Logf("equal only as multisets: %s", l.Request)
+				}
+				if status != l.Status || !parityEqual(body, l.Body) {
+					t.Errorf("%s:\n got %d %s\nwant %d %s", l.Request, status, parityClip(body), l.Status, parityClip(l.Body))
+				}
+			}
+		})
+	}
+	if replayed != recorded || replayed == 0 {
+		t.Errorf("replayed %d requests, the goldens hold %d lines; want every line replayed", replayed, recorded)
+	}
+	t.Logf("replayed %d of %d recorded lines; %d bodies equal byte for byte, %d equal as multisets", replayed, recorded, exact, replayed-exact)
+}
+
+// parityClip shortens a body for a failure message.
+func parityClip(b []byte) string {
+	const most = 800
+	if len(b) <= most {
+		return string(b)
+	}
+	return string(b[:most]) + "..."
+}
+
 // The recorded goldens are exactly one file per scenario. In each, the
 // lines are the seeds in order, each followed by the further pages of its
 // walk, every one carrying the previous page's nextCursor. A scenario with
