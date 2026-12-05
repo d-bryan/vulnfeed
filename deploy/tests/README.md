@@ -176,18 +176,109 @@ not be loaded for this: its fetch from jvndb.jvn.jp timed out after 13.5 min
 printed no PostgreSQL schema sizes: it left no `cve` or `meta` schema to
 size.
 
+Measured on 2026-12-05 (owned-sqlite-storage phase 4: every source on
+`storage.dir`, no PostgreSQL, `modernc.org/sqlite`; working tree on
+`9ffca13`), on the same Podman machine (8 vCPUs, 14.9 GiB), with the
+default feeds and releases and `GOMEMLIMIT=8GiB` (`make full-ingest
+SOURCES=cve`, then `deploy/tests/full-ingest.sh --keep all`, TEST-019):
+
+| Run | Time | Peak `anon` | Peak `memory.peak` | Peak `/tmp` | `storage.dir` afterwards |
+|---|---|---|---|---|---|
+| `ingest cve` (7 feeds; `jvn` off) | 476 s (7 min 56 s): `nvd` 2 min 4 s, `vulncheck` 3 min 11 s, `euvd` 1 min 12 s, `mitre` 1 min 21 s, the other three under 7 s each | 1.16 GiB | 12.11 GiB | 10.41 GiB | 8.1 GiB (`cve`) |
+| `ingest all` (cve, cpe, 18 OVAL releases, msrc) | 1,158 s (19 min 18 s): `cve` about 478 s, `cpe` 369 s (`nvd` 6 min 9 s), `oval` 307 s (SLES 15 47 s, Debian 13 50 s), `msrc` 4 s | 5.70 GiB, during SLES 15 (`cve` 1.08 GiB, `cpe` 1.23 GiB) | 12.41 GiB | 10.41 GiB | 11.7 GiB in all (below) |
+
+Every enabled item loaded in both runs. `ingest all`'s `cpe nvd` stored
+2,124,047 rows and logged `skipped_unstorable` 1, the `hucommerce` CPE
+(the owner's skip and count); `vuls` stored 506 rows, none skipped.
+`memory.peak` is near the machine's size because it counts the page cache
+of what ingest unpacks under `/tmp` and writes as SQLite files; the process
+itself (`anon`) peaks at 5.70 GiB, against 7.65 GiB on PostgreSQL
+(2026-11-28), and `cpe` at 1.23 GiB against 4.36 GiB.
+
+`storage.dir` after `ingest all`, `du -sk` of the volume (one generation per
+item, as each was a first load; after a reload the previous generation stays
+beside the new one for readers still on it, so plan for up to twice these):
+
+| Source | Size | Per item |
+|---|---|---|
+| `cve` | 8,446,304 KiB (8.1 GiB) | `nvd` 3.0 GiB, `vulncheck` 2.8 GiB, `mitre` 1.7 GiB, `euvd` 439 MiB, `cisco` 175 MiB, `fortinet` 5.5 MiB, `paloalto` 2.8 MiB |
+| `oval` | 3,182,032 KiB (3.0 GiB) | SLES 15 1.1 GiB, Debian 13 445 MiB, SLES 12 372 MiB, Ubuntu 22.04 305 MiB and 24.04 254 MiB, Red Hat 9 168 MiB, openSUSE Leap 16.0 107 MiB, the other eleven 1.7 to 97 MiB |
+| `cpe` | 534,552 KiB (522 MiB) | `nvd` 522 MiB, `vuls` 136 KiB |
+| `msrc` | 110,828 KiB (108 MiB) | |
+| in all (with `status/`) | 12,273,736 KiB: 11,986 MiB, 11.7 GiB | |
+
+On PostgreSQL the four schemas held 12,071 MiB (2026-11-28: `cve` 7,289,
+`cpe` 914, `oval` 3,788, `msrc` 80, as `pg_size_pretty` prints them, in
+MiB), so the files take 85 MiB (0.7 %) less in all: `cve` more (8,248 MiB
+against 7,289), `cpe` and `oval` less.
+
+TEST-019 on the kept `ingest all` stack, from the host, one request at a
+time (`deploy/tests/latency.sh`, nearest-rank percentiles of curl's
+`time_total`):
+
+| Measure | Target | Result | |
+|---|---|---|---|
+| `ingest cve` | under 11 min (half of 22) | 476 s (7 min 56 s) standalone; about 478 s inside `ingest all` | pass |
+| `ingest cve` peak `anon` | under the 8 GiB `GOMEMLIMIT` | 1.16 GiB (`memory.peak` 12.11 GiB with the page cache) | pass |
+| `storage.dir` in all | under 12.1 GB (12,071 MiB on PostgreSQL) | 11,986 MiB | pass, by 0.7 % |
+| `getCve` p95, all feeds loaded | at most 10 ms | 2,000 IDs sampled (seed 5) from the 439,178 of `listCveIds`: p50 2.37 ms, p95 3.57 ms the first time; p50 1.44 ms, p95 2.09 ms repeated; every answer 200 | pass |
+| `listOvalByPackage` p95 | at most 10 ms | 2,000 (release, package) pairs sampled (seed 5) from 8,915, across all 18 releases (from the `listOvalByCve` answers for 2,000 (release, CVE) pairs of the first 200 advisory pages of each release, and Alpine's secdb package names): p50 1.81 ms, p95 7.57 ms the first time; p50 1.83 ms, p95 7.51 ms repeated; every answer 200 | pass |
+| `serve` peak memory after the latency runs and one build of every list | under 195 MB (156 MB plus 25 %) | **missed**: 294 MB on a fresh `serve` with the CVE lists and the latency runs, 737 MB with the CPE lists too; 3,370 MB cgroup `memory.peak` (1,651 MB process peak) on the stack's own `serve` (below) | **miss; the owner decides** |
+| `/readyz`, 28 items enabled (`jvn` off for `cve` and `cpe`) | none (recorded) | p50 0.91 ms, p95 1.25 ms over 200 | |
+| `/v1/sources`, 28 items enabled | none (recorded) | p50 4.35 ms, p95 4.73 ms over 200 | |
+| `/readyz`, all 30 items (a second `serve` with `VULNFEED_SOURCES_CVE_JVN=true` and `VULNFEED_SOURCES_CPE_JVN=true`, both never loaded) | none (recorded) | p50 0.88 ms, p95 1.06 ms over 200 | |
+| `/v1/sources`, all 30 items | none (recorded) | p50 4.38 ms, p95 4.93 ms over 200 | |
+
+`serve` memory, read from the container's cgroup (`memory.peak`,
+`memory.current` and `memory.stat` through `podman machine ssh`) and the
+process's `/proc/<pid>/status` (`VmHWM`, `RssAnon`):
+
+- **The stack's own `serve`**, after a full `listCveIds` walk (8,779 pages),
+  the OVAL request-list walks (up to 200 advisory pages per release and
+  2,000 `listOvalByCve`), both latency runs twice, every CVE list, seven
+  CPE-matching lists, the CPE vendor/product, title and seven pair lists,
+  and the readiness runs: cgroup `memory.peak` 3,370 MB, of which about
+  2,480 MB is page cache of the SQLite files `serve` read (`file`,
+  reclaimable); `anon` 966 MB after the walks, 350 MB after the latency
+  runs, 434 MB after the CVE lists, 868 MB after the CPE lists; process
+  `VmHWM` 1,651 MB. On PostgreSQL the files' pages were the database's, so
+  this cache is new in `serve`'s cgroup.
+- **A fresh `serve`** (`compose run` in the same project, on 18081, the same
+  volume), in the order of the 155.8 MB figure (`speed-up-cpe-matching`:
+  the seven CPE lists, then the ID list and the four advisory lists, read
+  with `podman stats`): 179.7 MB `podman stats`, 192.3 MB `memory.peak`,
+  so that set alone is within 195 MB. Then 2,000 `getCve`: 206.1 MB peak;
+  then 2,000 `listOvalByPackage`: 294.0 MB peak (`anon` 274.9 MB); then the
+  CPE vendor/product, title and three pair lists: 736.7 MB peak (`anon`
+  586.1 MB). Its `file` stays at 12.5 MB only because the stack's `serve`
+  had already been charged for the files' pages.
+- **The same fresh run with `GOMEMLIMIT=192MiB`** (environment, this run
+  only): 188.8 MB after the CVE lists, 279.7 MB after the OVAL latency run
+  and 412.7 MB after the CPE lists. The OVAL run's growth (about 70 MB) is
+  not Go garbage, which fits SQLite's per-connection page caches (default
+  2 MiB, 4 connections per open generation, 18 OVAL releases) outside Go's
+  limit; that reading is UNVERIFIED (no heap profile was taken).
+
+The brief's one retry, the Reader's `_pragma=cache_size(-N)` lowered, could
+not be run: the Reader's URI is fixed in code (`mode=ro&immutable=1`,
+`internal/store/reader.go`) and no setting or environment variable reaches
+it, and this measurement changes no Go code. The `serve` memory target is
+missed and is a decision for the owner, not a pass.
+
 The machine needs room for the largest of these at once: an ingest
 container's peak memory beside PostgreSQL, and the database plus the largest
 unpacked artifact on disk.
 
 ## Comparisons: `compare.sh`
 
-`deploy/tests/compare.sh <old-git-ref> msrc|oval|cpe` checks that the working
+`deploy/tests/compare.sh <old-git-ref> msrc|oval|cpe|cve` checks that the working
 tree answers one source's operations byte for byte as an older build does,
 on real data. It runs on the same `vulnfeed-test` project, sequentially, and
 never touches the working tree or the branch. The old ref is the commit
 before the source moved (for `oval`, `d10a3f3`, local `staging` before
-owned-sqlite-storage phase 2; for `cpe`, `64b8220`, before phase 3), never a branch that already holds the move.
+owned-sqlite-storage phase 2; for `cpe`, `64b8220`, before phase 3; for
+`cve`, `dc6c406`, local `staging` before phase 4, which is also the old ref
+that re-checks `msrc`, `oval` and `cpe` across phase 4's driver switch), never a branch that already holds the move.
 Every mode needs the owner's `vulnfeed-local` stack down, because
 `deploy/compose.yaml` pins its container names.
 
@@ -219,6 +310,7 @@ deploy/tests/compare.sh 960d501 msrc
 | Date | Old ref | New | MSRC commit | CVE IDs | KB IDs | Requests that differ |
 |---|---|---|---|---|---|---|
 | 2026-12-04 | `960d501` | local `staging` with phase 1, from a worktree (commit not recorded) | `d51f68b63d527efff30c8b9e55873ee3e25d7841` | 2,000 | 2,000 | 0 of 4,000 |
+| 2026-12-05 (ingests at 10:42Z, old, and 10:43Z, new) | `dc6c406` | working tree on `9ffca13` (phase 4: no PostgreSQL, `modernc.org/sqlite`) | `816692a6978a0136c954091c1f371bf8d7be1055` | 2,000 | 2,000 | 0 of 4,000 |
 
 ### `oval`
 
@@ -272,6 +364,7 @@ deploy/tests/compare.sh d10a3f3 oval
 | Date | Old ref | New | Releases | Requests | Requests that differ |
 |---|---|---|---|---|---|
 | 2026-12-05 (ingests at 2026-12-04T23:36Z, old, and 2026-12-05T00:20Z, new) | `d10a3f3` | `7d36e6c` working tree (Go code as `84b8aec`) | the default `COMPARE_OVAL_RELEASES` | 12,892: 16 advisory lists (SLES 15 and 15.1 to 15.7 included), then CVE and package requests from 2,000 (release, CVE) pairs of 109,884 and 2,000 (release, package) pairs of 6,028 | 0; no triage needed |
+| 2026-12-05 (ingests at 10:44Z, old, and 11:11Z, new) | `dc6c406` | working tree on `9ffca13` (phase 4: `modernc.org/sqlite`) | the default `COMPARE_OVAL_RELEASES` | 12,157: 16 advisory lists, then CVE and package requests from 2,000 (release, CVE) pairs of 110,379 and 2,000 (release, package) pairs of 5,559 | 0; no triage needed |
 
 Add one row per run, with the date, both refs as commits, the releases, the
 count, and the triage of every difference.
@@ -339,3 +432,29 @@ deploy/tests/compare.sh 64b8220 cpe
 |---|---|---|---|---|---|
 | 2026-12-05 (ingests at 2026-12-05T03:24Z, old, and 03:30Z, new; a first run at 02:55Z stopped when the old ingest exited 3, which led to the partial-ingest rule above) | `64b8220` | working tree on `9880b6f` (phase 3 Go code) | `nvd` and `vuls` | 6: the `vuls` walk (1 page, 1 pair, `golang`/`go`), its `listCpes` walk, 1 search, the 2 bad requests and the outcome | 0. Thin: `nvd` failed on both sides on the same CPE (old: PostgreSQL `invalid byte sequence for encoding "UTF8": 0xc3 0x5c`; new: `the product is not valid UTF-8`, `hucommerce`), so only `vuls`, one pair, was compared; the outcome (exit 3, `nvd` unavailable, `vuls` ok, `jvn` disabled) matched. No triage needed. A comparison with `nvd` waits for the owner's open decision on that row (recommended default: skip and count such rows; spec, phase 3 notes) |
 | 2026-12-05 (ingests at 03:45Z, old, and 03:51Z, new), re-run after the feed records and the last line were added | `64b8220` | working tree on `ac71c49` | `nvd` and `vuls` | 6, as above | 0; last line `CPE feeds compared: vuls (nvd failed on both sides)`. Feed records before and after both ingests all equal: `vuls-data-raw-nvd-api-cpe` `sha256:35abe3ef…a839`, `…-cpematch` `sha256:e927e22f…caae`, `vuls.json` `7cdda09b…c27c` |
+| 2026-12-05 (ingests at 11:35Z, old, and 11:41Z, new), with `nvd` after the owner's skip-and-count decision | `dc6c406` | working tree on `9ffca13` (phase 4) | `nvd` and `vuls` | 6: the old side's `vuls` walk (1 page, 1 pair, `golang`/`go`), its `listCpes` walk, 1 search, the 2 bad requests and the outcome | 4, the expected, owner-decided departure (skip and count, 2026-12-05), not counted. `nvd` failed on the old side only (exit 3, `the product is not valid UTF-8`, the `hucommerce` CPE) and loaded on the new (exit 0, 2,124,047 rows, `skipped_unstorable` 1, that CPE), so the outcome differs (old `nvd unavailable`, new `nvd ok`; `vuls` ok and `jvn` disabled on both), and the three requests that read `nvd`'s rows on the new side differ: the vendor/product walk (1 pair old, 205,289 new), the `golang`/`go` walk (506 entries old, 895 new) and its search (the new side ranks NVD's titles first). Both walks hold every old entry. The 2 bad requests matched. Feed records before and after both ingests all equal: `vuls-data-raw-nvd-api-cpe` `sha256:e7e361c1…83a5`, `…-cpematch` `sha256:493a6c4b…5878`, `vuls.json` `7cdda09b…c27c`. Last line `CPE feeds compared: vuls` |
+
+### `cve`
+
+As `cpe`, with `ingest cve` and the seven default feeds (`jvn` off); the
+script's header has the request list. Right before each side's ingest it
+records the five GHCR manifest digests (`nvd`, `vulncheck`, `euvd`, `cisco`,
+`paloalto`) and the head commits of `CVEProject/cvelistV5` (`mitre`) and
+`vulsio/vuls-data-raw-fortinet` (`fortinet`) in `<side>-feeds.txt`. go-cve's
+`mitre` fetcher downloads `main` of cvelistV5 as a tarball, and cvelistV5
+moves every few minutes, so the two sides usually load different `mitre`
+data. **Before counting a difference, check it against the feed:** a
+difference in a CVE whose file (`cves/<year>/<n>xxx/<id>.json`) a cvelistV5
+commit between the two recorded heads touched is `mitre` drift (the GitHub
+compare endpoint lists the commits, and each commit lists its files; never
+clone the repository); a difference on a GHCR feed whose digest differs
+between the records is that feed's drift unless shown otherwise. Any other
+difference is a behaviour change and stops the phase for the owner.
+
+```sh
+deploy/tests/compare.sh dc6c406 cve
+```
+
+| Date | Old ref | New | Feeds | Requests | Requests that differ |
+|---|---|---|---|---|---|
+| 2026-12-05 (ingests at 07:06Z, old, 23 min 21 s, and 08:51Z, new, 8 min 20 s) | `dc6c406` (cve on PostgreSQL) | working tree on `9ffca13` (phase 4) | the seven default feeds, `ok` on both sides | 2,816: the `listCveIds` walk (8,779 pages, 438,937 IDs on the old side), 2,000 `getCve` sampled from it, 40 `getCvesBatch` of 50, 768 `listCveIds?cpe=` and `listCvesByCpe` walks for 200 CPE URIs sampled of 10,931 (each also without its version), the 4 advisory walks, the 2 bad requests and the outcome | 1, `mitre` drift, not counted: the `listCveIds` walk, in which the new side lists 25 IDs more (438,962), every old ID included and none removed. All 25 (`CVE-2026-…`) are among the 32 CVE files that the 9 cvelistV5 commits between the recorded heads touched, `e6a64bb5` (old, 07:06Z) to `e043afa8` (new, 08:51Z). The `paloalto` digest moved too (`sha256:7504196c…089e` to `sha256:7b65a0f6…06a9`), with no `paloalto` request differing; the other four digests and the fortinet head (`d16c8d77`) were equal. Every other request matched, the outcome (exit 0, seven feeds `ok`, `jvn` disabled) included. Last line `CVE feeds compared: cisco euvd fortinet mitre nvd paloalto vulncheck` |
