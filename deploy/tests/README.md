@@ -121,20 +121,23 @@ which is `make full-ingest SOURCES=cpe` with the stack kept afterwards):
 have no comparable figure yet.** `nvd` fetched in full (about 5 min 15 s,
 the two GHCR artifacts), then failed about 30 s into conversion on one CPE
 of 2,123,952: `cpe:2.3:a:hucommerce:magyar_kiegészítések_woocommerce_webáruházakhoz:…`.
-go-cpe escapes a non-ASCII WFN value byte by byte, so its converted product,
-title and formatted string are not valid UTF-8, which the load refuses
+go-cpe escapes a non-ASCII WFN value byte by byte, so its converted product
+and formatted string are not valid UTF-8 (its title and URI are; earlier
+text here said the title too), which the build measured here refused
 (`the product is not valid UTF-8`). The pre-phase-3 build fails the same
 feed on the same data and keeps its earlier rows, as PostgreSQL refuses the
 row (`invalid byte sequence for encoding "UTF8": 0xc3 0x5c`; `compare.sh`'s
-old-side ingests, below); this build keeps the earlier generation. So no
-deployment can load `nvd` CPEs until the feed or go-cpe changes. What to do
-is an open owner decision (the spec's phase 3 notes), and until then the
-item keeps failing. The recommended default is to skip and count such rows,
-with a warning and the count in the load log and the status, as oval's
-CVE-form check does; its cost if wrong is that a load that fails today
-would succeed, departing from default A. The other options are to repair
-the escaping (per character, not per byte; cost: stored values depart from
-upstream's) or to keep failing. A
+old-side ingests, below); the build measured here kept the earlier
+generation. **Decided by the owner on 2026-12-05: skip and count.** The load
+now skips a row whose converted values hold a NUL byte or are not valid
+UTF-8, logs one warning with the count and up to three examples, and puts
+the count in its `cpe rows stored` summary line (`skipped_unstorable`), as
+oval's CVE-form check does; every other row loads, and an item whose every
+row is skipped still fails. The count is in the log only: the status record
+has no field for it. This departs from default A, since a load that failed
+before now succeeds without that row. The run above predates the decision,
+so a full `ingest cpe` measurement and a `compare.sh` with `nvd` on the
+build that skips are still to be taken. A
 count over the whole feed, with go-cpe's fetcher and converter outside the
 container, found that one row and no other. The peak `anon` covers the
 fetch and the first chunks only; the goroutine-leak reading (the earlier

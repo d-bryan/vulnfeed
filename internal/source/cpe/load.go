@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"unicode/utf8"
 
@@ -58,6 +59,15 @@ var insertBatch = store.DefaultBatch
 // CPE string fails before anything is written, so the feed keeps its
 // published generation.
 var errNoCPEs = errors.New("no CPEs fetched")
+
+// errNoStorableCPEs is the empty-load failure after skipping (owner
+// decision 2026-12-05): every converted row was refused by checkStorable,
+// so the load would publish an empty generation. It fails instead, as an
+// empty fetch does, and the feed keeps its published generation.
+var errNoStorableCPEs = errors.New("no storable CPEs")
+
+// loadSummaryMsg is the message of the line each load logs with its counts.
+const loadSummaryMsg = "cpe rows stored"
 
 // shortConvertError is the count guard's failure: upstream's converter
 // returned fewer rows than the fetch held CPE strings. With checkConvertible
@@ -137,11 +147,13 @@ func fetchedCount(cpes *models.FetchedCPEs) int {
 
 // writeFeed converts cpes as feed and writes every row into db, whose table
 // schemaSQL created, in transactions of at most insertBatch rows. It returns
-// the rows written. A row that checkStorable refuses fails the feed, and so
-// does the count guard after the last chunk: nvd and vuls need every fetched
-// CPE converted, jvn at least one. Each chunk's fetched entries are dropped
-// once written (convertChunks). The first error stops it; the caller
-// discards the build.
+// the rows written. A row that checkStorable refuses is skipped and counted
+// (owner decision 2026-12-05, skip and count). After the last chunk the
+// count guard runs over the converted rows, skipped ones included: nvd and
+// vuls need every fetched CPE converted, jvn at least one. A load that
+// skips every row fails (errNoStorableCPEs). Each chunk's fetched entries
+// are dropped once written (convertChunks). The first error stops it; the
+// caller discards the build.
 func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.FetchedCPEs) (rows int64, err error) {
 	fetchType, ok := fetchTypes[feed]
 	if !ok {
@@ -161,11 +173,13 @@ func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.Fetche
 	bt := store.NewBatcher(db, insertBatch, q.WithTx)
 	defer bt.Rollback()
 
+	var skipped skipTally
 	converted, err := convertChunks(ctx, cpes, fetchType, func(chunk []models.CategorizedCpe) error {
 		for i := range chunk {
 			row := insertParams(&chunk[i])
 			if err := checkStorable(row); err != nil {
-				return fmt.Errorf("CPE %q: %w", shorten(row.CpeFs), err)
+				skipped.add(row, err)
+				continue
 			}
 			tq, err := bt.Row(ctx)
 			if err != nil {
@@ -187,8 +201,39 @@ func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.Fetche
 	if converted == 0 || (exactCount[fetchType] && converted != fetched) {
 		return 0, fmt.Errorf("cpe feed %s: %w", feed, &shortConvertError{converted: converted, fetched: fetched})
 	}
+	if rows == 0 {
+		return 0, fmt.Errorf("cpe feed %s: %w: %d skipped, such as %s", feed, errNoStorableCPEs, skipped.count, skipped.sample())
+	}
+	// Logged only once every guard has passed, so a load they fail never
+	// shows a line that reads as stored rows.
+	if skipped.count > 0 {
+		slog.Default().Warn("cpe rows that cannot be stored were skipped", "source", Name, "feed", feed,
+			"skipped_unstorable", skipped.count, "examples", skipped.sample())
+	}
+	slog.Default().Info(loadSummaryMsg, "source", Name, "feed", feed, "rows", rows, "skipped_unstorable", skipped.count)
 	return rows, nil
 }
+
+// skipExamples bounds the skipped rows a load names, so a feed with many
+// never floods the log or the status record.
+const skipExamples = 3
+
+// skipTally counts the rows checkStorable refused and keeps the first few,
+// each as its formatted string and the reason. %q keeps a sample valid
+// UTF-8 whatever bytes the row holds.
+type skipTally struct {
+	count    int64
+	examples []string
+}
+
+func (s *skipTally) add(row sqlitedb.InsertCpeParams, err error) {
+	s.count++
+	if len(s.examples) < skipExamples {
+		s.examples = append(s.examples, fmt.Sprintf("%q (%v)", shorten(row.CpeFs), err))
+	}
+}
+
+func (s *skipTally) sample() string { return strings.Join(s.examples, " | ") }
 
 // insertParams is c as a cpe row: the columns the reads use.
 func insertParams(c *models.CategorizedCpe) sqlitedb.InsertCpeParams {
@@ -205,9 +250,10 @@ func insertParams(c *models.CategorizedCpe) sqlitedb.InsertCpeParams {
 // column, naming the column. PostgreSQL refused such a value; SQLite would
 // store it, but the cursor keys join columns with a NUL separator (keySep,
 // order.go), and impossibleValue (api.go) answers a path value holding
-// either as matching nothing without a read, so the item fails as it did
-// (Review focus 5). Other PostgreSQL limits, such as
-// go-cpe's varchar(255), are not reproduced (phase 2 ruling A).
+// either as matching nothing without a read (Review focus 5), so such a row
+// must never be stored. writeFeed skips and counts it (owner decision
+// 2026-12-05); PostgreSQL failed the item instead. Other PostgreSQL limits,
+// such as go-cpe's varchar(255), are not reproduced (phase 2 ruling A).
 func checkStorable(row sqlitedb.InsertCpeParams) error {
 	for _, c := range [...]struct{ name, value string }{
 		{"vendor", row.Vendor},

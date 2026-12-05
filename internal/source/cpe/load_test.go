@@ -1,6 +1,7 @@
 package cpe
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"database/sql"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/vulsio/go-cpe-dictionary/fetcher/jvn"
 	"github.com/vulsio/go-cpe-dictionary/fetcher/nvd"
@@ -833,32 +835,175 @@ func TestCheckStorable(t *testing.T) {
 	}
 }
 
-// Review focus 5 end to end: a title holding a NUL byte (titles pass through
-// ConvertToModels unchanged) fails the item before publish. The earlier
-// generation stays, and the item reads unavailable with an error naming the
-// column and the feed.
-func TestLoadFileRejectsUnstorableValue(t *testing.T) {
+// hucommerce is the one NVD CPE of 2,123,952 on 2026-12-05 whose product is
+// not ASCII. go-cpe's UnbindFS escapes it byte by byte, so the converted
+// product and formatted string are not valid UTF-8; its title and URI are.
+var hucommerce = parityEntry{
+	"HuCommerce Magyar kiegészítések WooCommerce webáruházakhoz 2024.6.3 for WordPress",
+	"cpe:2.3:a:hucommerce:magyar_kiegészítések_woocommerce_webáruházakhoz:2024.6.3:*:*:*:*:wordpress:*:*",
+}
+
+// hucommerceProduct is the product go-cpe converts hucommerce to: each byte
+// of a non-ASCII letter escaped on its own.
+const hucommerceProduct = `magyar_kieg\` + "\xc3" + `\` + "\xa9" + `sz\` + "\xc3" + `\` + "\xad" + `t\` + "\xc3" + `\` + "\xa9" +
+	`sek_woocommerce_web\` + "\xc3" + `\` + "\xa1" + `ruh\` + "\xc3" + `\` + "\xa1" + `zakhoz`
+
+// unstorable holds one entry for each way a converted row can fail
+// checkStorable: hucommerce through go-cpe's real conversion, and a title
+// with invalid UTF-8 or a NUL byte (titles pass through ConvertToModels
+// unchanged).
+var unstorable = []parityEntry{
+	hucommerce,
+	{"Bad \xff Title 1.0", "cpe:2.3:a:bad_title:utf8:1.0:*:*:*:*:*:*:*"},
+	{"Nul \x00 Title 1.0", "cpe:2.3:a:nul_title:nul:1.0:*:*:*:*:*:*:*"},
+}
+
+// The fixture converts as go-cpe converts the real entry: only the product
+// and the formatted string are invalid UTF-8.
+func TestHucommerceConvertsUnstorable(t *testing.T) {
+	rows := convertedRows(t, FeedNVD, currentCPEs(hucommerce))
+	if len(rows) != 1 {
+		t.Fatalf("converted %d rows, want 1", len(rows))
+	}
+	r := rows[0]
+	if r.product != hucommerceProduct {
+		t.Errorf("product = %q, want %q", r.product, hucommerceProduct)
+	}
+	if utf8.ValidString(r.product) || utf8.ValidString(r.fs) {
+		t.Errorf("product %q and formatted string %q, want both invalid UTF-8", r.product, r.fs)
+	}
+	if !utf8.ValidString(r.title) || !utf8.ValidString(r.uri) {
+		t.Errorf("title %q and URI %q, want both valid UTF-8", r.title, r.uri)
+	}
+	err := checkStorable(sqlitedb.InsertCpeParams{Vendor: r.vendor, Product: r.product, CpeUri: r.uri, CpeFs: r.fs, Title: r.title})
+	if err == nil || !strings.Contains(err.Error(), "product") {
+		t.Errorf("checkStorable = %v, want an error naming the product", err)
+	}
+}
+
+// Owner decision 2026-12-05 (skip and count): a converted row that
+// checkStorable refuses is skipped, not stored, and counted; the item
+// publishes with every other row. The skipped rows reach no read: no pair,
+// no pair's CPEs, no title search. The load logs one warning with a sample
+// and the count in its summary line.
+func TestLoadFileSkipsUnstorableRows(t *testing.T) {
+	logs := captureLog(t)
 	root := t.TempDir()
-	if res := runFeed(t, root, FeedVuls, cloneStep(parityFeed(FeedVuls))); res != (ingest.Result{Succeeded: 1}) {
+	good := parityFeed(FeedNVD)
+	feed := good
+	feed.CPEs = append(slices.Clone(good.CPEs), currentCPEs(unstorable...).CPEs...)
+
+	if res := runFeed(t, root, FeedNVD, cloneStep(feed)); res != (ingest.Result{Succeeded: 1}) {
+		t.Fatalf("run = %+v, want one item succeeded", res)
+	}
+	want := convertedRows(t, FeedNVD, good)
+	if got := storedRows(t, root, FeedNVD); !slices.Equal(got, want) {
+		t.Errorf("stored %d rows, want the %d storable rows", len(got), len(want))
+	}
+	m, err := store.Current(t.Context(), root, Name, storeItem(FeedNVD))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Records != int64(len(want)) {
+		t.Errorf("meta records = %d, want %d", m.Records, len(want))
+	}
+	rec, ok := feedRecord(t, root, FeedNVD)
+	if !ok || rec.LastError != "" {
+		t.Fatalf("record = %+v, %v; want a success", rec, ok)
+	}
+
+	var warned, summary bool
+	for line := range strings.SplitSeq(logs.String(), "\n") {
+		switch {
+		case strings.Contains(line, `"level":"WARN"`) && strings.Contains(line, `"skipped_unstorable":3`) &&
+			strings.Contains(line, `"feed":"nvd"`) && strings.Contains(line, "hucommerce"):
+			warned = true
+		case strings.Contains(line, `"level":"INFO"`) && strings.Contains(line, loadSummaryMsg) &&
+			strings.Contains(line, `"skipped_unstorable":3`) && strings.Contains(line, fmt.Sprintf(`"rows":%d`, len(want))):
+			summary = true
+		}
+	}
+	if !warned || !summary {
+		t.Errorf("warning %v, summary %v; want a WARN line with a sample and an INFO line counting 3 skipped:\n%s", warned, summary, logs)
+	}
+
+	s := newTestStore(t, root, allCPEFeeds)
+	pairs, err := s.ListPairs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pairs {
+		if p.Vendor == "hucommerce" || p.Vendor == "bad_title" || p.Vendor == "nul_title" {
+			t.Errorf("pair %+v of a skipped row is listed", p)
+		}
+	}
+	if !slices.Contains(pairs, CpeVendorProduct{Vendor: "linux", Product: "linux_kernel"}) {
+		t.Errorf("pairs %v lack linux/linux_kernel", pairs)
+	}
+	for _, p := range [][2]string{{"hucommerce", hucommerceProduct}, {"bad_title", "utf8"}, {"nul_title", "nul"}} {
+		got, err := s.ListEntries(t.Context(), p[0], p[1])
+		if err != nil || len(got) != 0 {
+			t.Errorf("ListEntries(%q, %q) = %v, %v; want none", p[0], p[1], got, err)
+		}
+	}
+	for _, q := range []string{hucommerce.title, "Bad Title 1.0", "Nul Title 1.0"} {
+		got, err := s.Search(t.Context(), q, 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range got {
+			if strings.Contains(m.URI, "hucommerce") || strings.Contains(m.URI, "bad_title") || strings.Contains(m.URI, "nul_title") {
+				t.Errorf("Search(%q) returned skipped row %+v", q, m)
+			}
+		}
+	}
+}
+
+// Owner decision 2026-12-05: skipping never publishes an empty generation.
+// A load whose every converted row is skipped fails by the empty-load rule
+// (guard-empty-loads D2): nothing is published, the earlier generation
+// stays, and the item reads unavailable with an error naming the feed and
+// the count.
+func TestLoadFileOnlyUnstorableFails(t *testing.T) {
+	root := t.TempDir()
+	if res := runFeed(t, root, FeedNVD, cloneStep(parityFeed(FeedNVD))); res != (ingest.Result{Succeeded: 1}) {
 		t.Fatalf("first run = %+v", res)
 	}
-	gen := generation(t, root, FeedVuls)
+	gen := generation(t, root, FeedNVD)
 
-	bad := currentCPEs(parityEntry{"a\x00b", "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"})
-	if res := runFeed(t, root, FeedVuls, cloneStep(bad)); res != (ingest.Result{Failed: 1}) {
+	if res := runFeed(t, root, FeedNVD, cloneStep(currentCPEs(unstorable...))); res != (ingest.Result{Failed: 1}) {
 		t.Fatalf("reload = %+v, want one item failed", res)
 	}
-	if g := generation(t, root, FeedVuls); g != gen {
+	if g := generation(t, root, FeedNVD); g != gen {
 		t.Errorf("CURRENT names %s, want the earlier %s", g, gen)
 	}
-	rec, ok := feedRecord(t, root, FeedVuls)
-	if !ok || !strings.Contains(rec.LastError, "title") || !strings.Contains(rec.LastError, "vuls") {
-		t.Fatalf("record = %+v, %v; want an error naming title and vuls", rec, ok)
+	if left := tempFiles(t, root, FeedNVD); len(left) > 0 {
+		t.Errorf("build files left: %v", left)
 	}
-	item := status.Item{Source: Name, Feed: FeedVuls, Enabled: true}
+	rec, ok := feedRecord(t, root, FeedNVD)
+	if !ok || !strings.Contains(rec.LastError, "cpe feed nvd") || !strings.Contains(rec.LastError, "3 skipped") {
+		t.Fatalf("record = %+v, %v; want an error naming nvd and 3 skipped", rec, ok)
+	}
+	item := status.Item{Source: Name, Feed: FeedNVD, Enabled: true}
 	if st := status.Derive(t.Context(), item, &rec, time.Hour, time.Now()); st != status.Unavailable {
 		t.Errorf("status = %s, want %s", st, status.Unavailable)
 	}
+
+	err := loadFeedFile(t, t.TempDir(), FeedVuls, currentCPEs(parityEntry{"a\x00b", "cpe:2.3:a:golang:go:1.4:*:*:*:*:*:*:*"}))
+	if !errors.Is(err, errNoStorableCPEs) {
+		t.Errorf("error = %v, want errNoStorableCPEs", err)
+	}
+}
+
+// captureLog sends slog.Default's lines to the returned buffer, as JSON,
+// until the test ends.
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	saved := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(saved) })
+	return &buf
 }
 
 // Cancelling stops the load at the next chunk: nothing after the chunk in

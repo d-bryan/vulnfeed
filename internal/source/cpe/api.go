@@ -61,8 +61,8 @@ type searchCpesOutput struct {
 }
 
 // impossibleValue reports whether v can match no stored value: it holds a
-// NUL or is not valid UTF-8, which the load refuses before it publishes
-// (checkStorable, load.go; spec cpe-source, "Pair path value limits").
+// NUL or is not valid UTF-8, which the load never stores: it skips such a
+// row (checkStorable, load.go; spec cpe-source, "Pair path value limits").
 func impossibleValue(v string) bool {
 	return strings.IndexByte(v, 0) >= 0 || !utf8.ValidString(v)
 }
@@ -157,7 +157,7 @@ func Register(r Reader, logger *slog.Logger) api.Module {
 				return nil, api.Unavailable(ErrUnavailable)
 			}
 			// No stored CPE holds a NUL or a byte sequence that is not UTF-8
-			// (the load refuses both, checkStorable), so the empty page is the
+			// (the load skips a row with either, checkStorable), so the empty page is the
 			// true answer, with no read.
 			var entries []CpeEntry
 			if !impossibleValue(in.Vendor) && !impossibleValue(in.Product) {
