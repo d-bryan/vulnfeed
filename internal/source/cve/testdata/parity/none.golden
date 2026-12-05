@@ -1,0 +1,149 @@
+GET /v1/cves/CVE-2023-99999	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2023-99999"}
+GET /v1/cves/CVE-2024-3400	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2024-3400"}
+GET /v1/cves/CVE-2025-10001	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10001"}
+GET /v1/cves/CVE-2025-10006	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10006"}
+GET /v1/cves/CVE-2025-10009	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10009"}
+GET /v1/cves/CVE-2025-10010	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10010"}
+GET /v1/cves/CVE-2025-10011	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10011"}
+GET /v1/cves/CVE-2025-10012	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10012"}
+GET /v1/cves/CVE-2025-10013	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10013"}
+GET /v1/cves/CVE-2025-10014	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10014"}
+GET /v1/cves/CVE-2025-10015	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10015"}
+GET /v1/cves/CVE-2025-10005	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10005"}
+GET /v1/cves/CVE-2024-20353	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2024-20353"}
+GET /v1/cves/CVE-2024-20359	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2024-20359"}
+GET /v1/cves/CVE-2025-10004	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10004"}
+GET /v1/cves/CVE-2025-10008	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10008"}
+GET /v1/cves/CVE-2025-10003	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10003"}
+GET /v1/cves/CVE-2025-10020	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10020"}
+GET /v1/cves/CVE-2023-46805	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2023-46805"}
+GET /v1/cves/CVE-2023-99998	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2023-99998"}
+GET /v1/cves/CVE-2024-21762	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2024-21762"}
+GET /v1/cves/CVE-2025-10002	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10002"}
+GET /v1/cves/CVE-2025-10007	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2025-10007"}
+GET /v1/cves/CVE-2099-0000001	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2099-0000001"}
+GET /v1/cves/cve-2024-1	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected string to match pattern ^CVE-\\d{4}-\\d{4,}$","location":"path.cveId","value":"cve-2024-1"}]}
+GET /v1/cves/CVE-2024-123	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected string to match pattern ^CVE-\\d{4}-\\d{4,}$","location":"path.cveId","value":"CVE-2024-123"}]}
+GET /v1/cves/%20	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected string to match pattern ^CVE-\\d{4}-\\d{4,}$","location":"path.cveId","value":" "}]}
+GET /v1/cves/CVE-2024-111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111	404	{"title":"Not Found","status":404,"detail":"no enabled CVE feed has CVE-2024-111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"}
+POST /v1/cves/batch {"cveIds":["CVE-2023-99999","CVE-2024-3400","CVE-2025-10001","CVE-2025-10006","CVE-2025-10009","CVE-2025-10010","CVE-2025-10011","CVE-2025-10012","CVE-2025-10013","CVE-2025-10014","CVE-2025-10015","CVE-2025-10005","CVE-2024-20353","CVE-2024-20359","CVE-2025-10004","CVE-2025-10008","CVE-2025-10003","CVE-2025-10020","CVE-2023-46805","CVE-2023-99998","CVE-2024-21762","CVE-2025-10002","CVE-2025-10007"]}	200	{"cves":null}
+POST /v1/cves/batch {"cveIds":["CVE-2023-99999","CVE-2099-0000001","CVE-2023-99999","CVE-2025-10007","CVE-2025-10007","CVE-2099-0000002"]}	200	{"cves":null}
+POST /v1/cves/batch {"cveIds":["CVE-2099-0000001","CVE-2099-0000002","CVE-2099-0000003","CVE-2099-0000004","CVE-2099-0000005","CVE-2099-0000006","CVE-2099-0000007","CVE-2099-0000008","CVE-2099-0000009","CVE-2099-0000010","CVE-2099-0000011","CVE-2099-0000012","CVE-2099-0000013","CVE-2099-0000014","CVE-2099-0000015","CVE-2099-0000016","CVE-2099-0000017","CVE-2099-0000018","CVE-2099-0000019","CVE-2099-0000020","CVE-2099-0000021","CVE-2099-0000022","CVE-2099-0000023","CVE-2099-0000024","CVE-2099-0000025","CVE-2099-0000026","CVE-2099-0000027","CVE-2099-0000028","CVE-2099-0000029","CVE-2099-0000030","CVE-2099-0000031","CVE-2099-0000032","CVE-2099-0000033","CVE-2099-0000034","CVE-2099-0000035","CVE-2099-0000036","CVE-2099-0000037","CVE-2099-0000038","CVE-2099-0000039","CVE-2099-0000040","CVE-2099-0000041","CVE-2099-0000042","CVE-2099-0000043","CVE-2099-0000044","CVE-2099-0000045","CVE-2099-0000046","CVE-2099-0000047","CVE-2099-0000048","CVE-2099-0000049","CVE-2099-0000050","CVE-2099-0000051"]}	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected array length <= 50","location":"body.cveIds","value":["CVE-2099-0000001","CVE-2099-0000002","CVE-2099-0000003","CVE-2099-0000004","CVE-2099-0000005","CVE-2099-0000006","CVE-2099-0000007","CVE-2099-0000008","CVE-2099-0000009","CVE-2099-0000010","CVE-2099-0000011","CVE-2099-0000012","CVE-2099-0000013","CVE-2099-0000014","CVE-2099-0000015","CVE-2099-0000016","CVE-2099-0000017","CVE-2099-0000018","CVE-2099-0000019","CVE-2099-0000020","CVE-2099-0000021","CVE-2099-0000022","CVE-2099-0000023","CVE-2099-0000024","CVE-2099-0000025","CVE-2099-0000026","CVE-2099-0000027","CVE-2099-0000028","CVE-2099-0000029","CVE-2099-0000030","CVE-2099-0000031","CVE-2099-0000032","CVE-2099-0000033","CVE-2099-0000034","CVE-2099-0000035","CVE-2099-0000036","CVE-2099-0000037","CVE-2099-0000038","CVE-2099-0000039","CVE-2099-0000040","CVE-2099-0000041","CVE-2099-0000042","CVE-2099-0000043","CVE-2099-0000044","CVE-2099-0000045","CVE-2099-0000046","CVE-2099-0000047","CVE-2099-0000048","CVE-2099-0000049","CVE-2099-0000050","CVE-2099-0000051"]}]}
+POST /v1/cves/batch {"cveIds":[]}	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected array length >= 1","location":"body.cveIds","value":[]}]}
+GET /v1/cves/ids	200	{"items":[]}
+GET /v1/cves/ids?limit=1	200	{"items":[]}
+GET /v1/cves/ids?limit=2	200	{"items":[]}
+GET /v1/cves/ids?cursor=%21%21	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"not a cursor this operation returned","location":"query.cursor","value":"!!"}]}
+GET /v1/cves/ids?limit=0	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected number >= 1","location":"query.limit","value":0}]}
+GET /v1/cves/ids?limit=51	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected number <= 50","location":"query.limit","value":51}]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Agadget&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A1.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A2.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A2.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A2.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A3.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A3.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Agadget%3A3.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Amulti-tool&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Amulti-tool&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Amulti-tool	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Amulti-tool%3A1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Amulti-tool%3A1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Amulti-tool%3A1.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Aother&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Aother&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Aother	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Aother%3A1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Aother%3A1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Aother%3A1.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-1.el8_5&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-1.el8_5&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-1.el8_5	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-2.el8_5&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-2.el8_5&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-2.el8_5	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-4.el8_5&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-4.el8_5&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Arpmtool%3A1.2.3-4.el8_5	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fh%3Apaloaltonetworks%3Apa-220&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fh%3Apaloaltonetworks%3Apa-220&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fh%3Apaloaltonetworks%3Apa-220	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fh%3Apaloaltonetworks%3Apa-220%3A-&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fh%3Apaloaltonetworks%3Apa-220%3A-&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fh%3Apaloaltonetworks%3Apa-220%3A-	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Afortinet%3Afortios&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Afortinet%3Afortios&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Afortinet%3Afortios	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Afortinet%3Afortios%3A7.4.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Afortinet%3Afortios%3A7.4.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Afortinet%3Afortios%3A7.4.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Afortinet%3Afortios%3A7.4.2&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Afortinet%3Afortios%3A7.4.2&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Afortinet%3Afortios%3A7.4.2	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.0%3A-&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.0%3A-&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.0%3A-	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.1&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.1&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.1	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.9&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.9&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.9	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.9-h1&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.9-h1&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A10.2.9-h1	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.0.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.0.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.0.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.0.4&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.0.4&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.0.4	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.0&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.0	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.1&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.1&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.1	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.2-h3&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.2-h3&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.2-h3	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.2%3Ah3&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.2%3Ah3&limit=1	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fo%3Apaloaltonetworks%3Apan-os%3A11.1.2%3Ah3	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2F%3Aacme%3Agadget	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected a CPE 2.2 URI, such as cpe:/a:vendor:product","location":"query.cpe","value":"cpe:/:acme:gadget"}]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2F%3Aacme%3Agadget	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected a CPE 2.2 URI, such as cpe:/a:vendor:product","location":"query.cpe","value":"cpe:/:acme:gadget"}]}
+GET /v1/cves/ids?cpe=cpe%3A2.3%3Aa%3Aacme%3Agadget%3A1.0%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected a CPE 2.2 URI, such as cpe:/a:vendor:product","location":"query.cpe","value":"cpe:2.3:a:acme:gadget:1.0:*:*:*:*:*:*:*"}]}
+GET /v1/cves/by-cpe?cpe=cpe%3A2.3%3Aa%3Aacme%3Agadget%3A1.0%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A%3A%2A	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected a CPE 2.2 URI, such as cpe:/a:vendor:product","location":"query.cpe","value":"cpe:2.3:a:acme:gadget:1.0:*:*:*:*:*:*:*"}]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa	200	{"items":[]}
+GET /v1/cves/ids?cpe=+	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected a CPE 2.2 URI, such as cpe:/a:vendor:product","location":"query.cpe","value":" "}]}
+GET /v1/cves/by-cpe?cpe=+	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"expected a CPE 2.2 URI, such as cpe:/a:vendor:product","location":"query.cpe","value":" "}]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3Aacme%3Apppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3Aacme%3Apppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp	200	{"items":[]}
+GET /v1/cves/ids?cpe=cpe%3A%2Fa%3A...%3A...	200	{"items":[]}
+GET /v1/cves/by-cpe?cpe=cpe%3A%2Fa%3A...%3A...	200	{"items":[]}
+GET /v1/cves/advisories/euvd	200	{"items":null}
+GET /v1/cves/advisories/euvd?limit=1	200	{"items":null}
+GET /v1/cves/advisories/fortinet	200	{"items":null}
+GET /v1/cves/advisories/fortinet?limit=1	200	{"items":null}
+GET /v1/cves/advisories/paloalto	200	{"items":null}
+GET /v1/cves/advisories/paloalto?limit=1	200	{"items":null}
+GET /v1/cves/advisories/cisco	200	{"items":null}
+GET /v1/cves/advisories/cisco?limit=1	200	{"items":null}
+GET /v1/cves/advisories/jvn	404	{"title":"Not Found","status":404,"detail":"jvn is not an advisory feed; use euvd, fortinet, paloalto or cisco"}
+GET /v1/cves/advisories/nvd	404	{"title":"Not Found","status":404,"detail":"nvd is not an advisory feed; use euvd, fortinet, paloalto or cisco"}
+GET /v1/cves/advisories/nosuch	404	{"title":"Not Found","status":404,"detail":"nosuch is not an advisory feed; use euvd, fortinet, paloalto or cisco"}
+GET /v1/cves/advisories/cisco?cursor=%21%21	422	{"title":"Unprocessable Entity","status":422,"detail":"validation failed","errors":[{"message":"not a cursor this operation returned","location":"query.cursor","value":"!!"}]}
