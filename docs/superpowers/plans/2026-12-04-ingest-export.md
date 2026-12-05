@@ -214,3 +214,7 @@ Executed inline on `feat/ingest-export`, cut from `spec/ingest-export` after the
 - **Task 2 Step 4:** `make image` was skipped, because `make e2e` had just built both images from the same tree. Step 6's `make up` rebuilt them anyway.
 - **Ownership on macOS Podman** (Steps 4 and 8): UID 65532 writes into the bind directory, the files show as the host user's (0644, dirs 0755), and the host user removes them without root. Rootless Linux Podman, Docker and SELinux stay `UNVERIFIED` in `deploy/README.md`.
 - **Measured:** `make export SYNC=msrc` took 5.5 s into an empty directory. The rerun skipped the unchanged load in 169 ms, and `CURRENT` kept the same generation.
+- **Final review fixes:**
+  - each test harness (`e2e.sh`, `tests/full-ingest.sh`, `tests/compare.sh`) unsets `VULNFEED_DATA`, so a value exported in the shell can no longer redirect its data;
+  - `make export` refuses a `DEST` starting with `~`, which zsh leaves unexpanded.
+- **Linux is not supported yet (owner decision pending).** On rootful Podman 6.2.1 (Fedora CoreOS, SELinux enforcing), UID 65532 cannot write a `DEST` the host user owns (`Permission denied`). The same run as the host UID works with `:z` and leaves files the host user owns. `deploy/README.md` says so.
