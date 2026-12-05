@@ -25,7 +25,7 @@ func TestSourceDSN(t *testing.T) {
 		"host=db.example port=6543 user=vulnfeed_ingest password=pw dbname=vulnfeed sslmode=disable application_name=vf",
 	} {
 		t.Run(base[:8], func(t *testing.T) {
-			got, err := SourceDSN(base, "cpe")
+			got, err := SourceDSN(base, "cve")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -34,8 +34,8 @@ func TestSourceDSN(t *testing.T) {
 				t.Fatalf("SourceDSN output does not parse: %v", err)
 			}
 			cc := cfg.ConnConfig
-			if cc.RuntimeParams["search_path"] != "cpe" {
-				t.Errorf("search_path = %q, want cpe", cc.RuntimeParams["search_path"])
+			if cc.RuntimeParams["search_path"] != "cve" {
+				t.Errorf("search_path = %q, want cve", cc.RuntimeParams["search_path"])
 			}
 			if cc.Host != "db.example" || cc.Port != 6543 || cc.User != "vulnfeed_ingest" ||
 				cc.Password != "pw" || cc.Database != "vulnfeed" || cc.RuntimeParams["application_name"] != "vf" {

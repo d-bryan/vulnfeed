@@ -71,8 +71,8 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
   - The lazy handles every source store uses (`lazy.go`), with `ReadFailure` and `OpenCause`:
     - `LazyDriver[D]`, opened through singleflight, with every read through `Do`, at most `DriverCalls` at a time;
     - `LazyPool`, capped by `PoolConfig` at `PoolConns`.
-    - Together `serve` holds at most 2 x `DriverCalls` + 3 x `PoolConns` = 2 x 8 + 3 x 4 = 28 connections (the `cve` and `cpe` drivers and pools, and serve's own pool), under the serve role's `CONNECTION LIMIT 50` (unchanged). `msrc` and `oval` hold none.
-    - `SourceSchemas` lists the schemas of the sources still on PostgreSQL (`cve`, `cpe`); `Prepare` creates those and `meta`, never `msrc` or `oval`, and leaves an existing `msrc` or `oval` schema alone (`TestPrepareLeavesMsrcSchemaAlone`, `TestPrepareLeavesOvalSchemaAlone`).
+    - Together `serve` holds at most 1 x `DriverCalls` + 2 x `PoolConns` = 1 x 8 + 2 x 4 = 16 connections (the `cve` driver and pool, and serve's own pool), under the serve role's `CONNECTION LIMIT 50` (unchanged). `msrc`, `oval` and `cpe` hold none.
+    - `SourceSchemas` lists the schemas of the source still on PostgreSQL (`cve`); `Prepare` creates it and `meta`, never `msrc`, `oval` or `cpe`, and leaves an existing `msrc`, `oval` or `cpe` schema alone (`TestPrepareLeavesMsrcSchemaAlone`, `TestPrepareLeavesOvalSchemaAlone`, `TestPrepareLeavesCpeSchemaAlone`).
   - `dbtest/`: the testcontainers harness, with `SampleServeConnections` for connection bounds, and `Forwarder` (`StartForwarder`, `ViaForwarder`, `Cut`, `Restore`; `forwarder.go`), a TCP relay that takes the database away and back on the same port.
 
 ## Upstream globals: what `SetUpstreamSettings` sets

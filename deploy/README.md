@@ -161,8 +161,8 @@ type `docker compose`.
      `podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed`.
      `ingest` reads it on every run.
 
-   Before loading, `ingest` creates the schemas `cve`, `cpe`
-   and `meta` and the status table `meta.source_status`, and grants
+   Before loading, `ingest` creates the schemas `cve` and
+   `meta` and the status table `meta.source_status`, and grants
    `vulnfeed_serve` read access. It loads one item at a time; an item that
    fails is logged, flagged `unavailable` and skipped, and its old data is
    kept. A second `ingest` of a source that is already being ingested exits
@@ -298,7 +298,7 @@ ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;
 ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';
 ```
 
-`serve` holds at most 28 connections itself, so the limit only matters if
+`serve` holds at most 16 connections itself, so the limit only matters if
 something goes wrong. It keeps the rest of PostgreSQL's connections for
 `ingest` and administrators. A serve statement that runs past 60 seconds is
 cancelled and its request answers 503; the slowest normal read takes about

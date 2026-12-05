@@ -18,10 +18,10 @@ import (
 )
 
 // SourceSchemas are the PostgreSQL schemas of the sources that still store
-// their data there, in a fixed order. msrc and oval keep their data under
+// their data there, in a fixed order. msrc, oval and cpe keep their data under
 // storage.dir and have no schema; a database that already holds one keeps it,
 // and nothing reads or drops it.
-var SourceSchemas = []string{"cve", "cpe"}
+var SourceSchemas = []string{"cve"}
 
 // StatusSchema holds the service's own status table (add-local-deployment
 // design D3).

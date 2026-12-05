@@ -61,7 +61,7 @@ func TestPrepareCreatesSchemas(t *testing.T) {
 	prepare(t, pg)
 
 	owners := schemaOwners(t, pg)
-	for _, s := range []string{"cve", "cpe", "meta"} {
+	for _, s := range []string{"cve", "meta"} {
 		if owners[s] != dbtest.IngestRole {
 			t.Errorf("schema %s owner = %q, want %s", s, owners[s], dbtest.IngestRole)
 		}
@@ -140,6 +140,39 @@ func TestPrepareLeavesOvalSchemaAlone(t *testing.T) {
 	}
 }
 
+// cpe stores its data under storage.dir too, so Prepare neither creates a cpe
+// schema nor touches one an older deployment left behind (owned-sqlite-storage
+// phase 3). The fresh-database half fails while SourceSchemas still lists cpe.
+func TestPrepareLeavesCpeSchemaAlone(t *testing.T) {
+	pg := dbtest.Start(t)
+	ctx := context.Background()
+	admin := connect(t, pg.SuperuserDSN)
+	exists := func() bool {
+		var n int
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM pg_namespace WHERE nspname = 'cpe'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n > 0
+	}
+
+	prepare(t, pg)
+	if exists() {
+		t.Fatal("Prepare created a cpe schema, want none")
+	}
+	if !slices.Equal(db.SourceSchemas, []string{"cve"}) {
+		t.Errorf("SourceSchemas = %v, want [cve]", db.SourceSchemas)
+	}
+
+	if _, err := admin.Exec(ctx, `CREATE SCHEMA cpe; CREATE TABLE cpe.old (x int); INSERT INTO cpe.old VALUES (7)`); err != nil {
+		t.Fatal(err)
+	}
+	prepare(t, pg)
+	var x int
+	if err := admin.QueryRow(ctx, `SELECT x FROM cpe.old`).Scan(&x); err != nil || x != 7 {
+		t.Errorf("cpe.old after Prepare: x = %d, err = %v, want 7", x, err)
+	}
+}
+
 // privileges returns what Prepare sets, read as the superuser: each
 // schema's owner and ACL, the default privileges, and the status table's
 // ACL, one line each in a fixed order.
@@ -191,8 +224,8 @@ func TestPrepareIdempotent(t *testing.T) {
 			tables++
 		}
 	}
-	if schemas != 3 || defaults != 2 || tables != 1 {
-		t.Fatalf("after the first Prepare: %d schemas, %d default privileges, %d readable status tables; want 3, 2, 1:\n%s",
+	if schemas != 2 || defaults != 2 || tables != 1 {
+		t.Fatalf("after the first Prepare: %d schemas, %d default privileges, %d readable status tables; want 2, 2, 1:\n%s",
 			schemas, defaults, tables, strings.Join(before, "\n"))
 	}
 	prepare(t, pg)
@@ -275,7 +308,7 @@ func TestSourceSchemaIsolation(t *testing.T) {
 	prepare(t, pg)
 	ctx := context.Background()
 
-	if _, err := connect(t, sourceDSN(t, pg.IngestDSN, "cpe")).Exec(ctx, `CREATE TABLE iso (id int)`); err != nil {
+	if _, err := connect(t, sourceDSN(t, pg.IngestDSN, "cve")).Exec(ctx, `CREATE TABLE iso (id int)`); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := connect(t, pg.SuperuserDSN).Query(ctx,
@@ -292,8 +325,8 @@ func TestSourceSchemaIsolation(t *testing.T) {
 		}
 		schemas = append(schemas, s)
 	}
-	if !slices.Equal(schemas, []string{"cpe"}) {
-		t.Errorf("table iso is in %v, want [cpe]", schemas)
+	if !slices.Equal(schemas, []string{"cve"}) {
+		t.Errorf("table iso is in %v, want [cve]", schemas)
 	}
 }
 

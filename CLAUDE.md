@@ -127,7 +127,7 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 
 **Upstream drivers in `serve`:**
 
-- These apply to `cve` and `cpe`, the modules still on PostgreSQL. `msrc` and `oval` read their own SQLite files and link no upstream driver.
+- These apply to `cve`, the one module still on PostgreSQL. `msrc`, `oval` and `cpe` read their own SQLite files and link no upstream driver.
 - `serve` runs as a read-only role, so it calls only `OpenDB()`, never `NewDB()` or `MigrateDB()`.
 - Upstream's only exported constructor migrates, so each driver comes from the upstream's unexported `db.newDB`, through `//go:linkname` inside the module that owns it. `TestNewDBName` asserts `newDB("postgres").Name() == "postgres"`.
 - A linkname binds by symbol name only: a rename upstream fails the link, but a changed signature still links. `TestLinknameSignatures` in each linking module therefore compares every linkname's types with the pinned upstream source.
@@ -147,8 +147,8 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 **`serve`'s PostgreSQL use is bounded.** These numbers must change together:
 
 - Every upstream driver call goes through `LazyDriver.Do`, at most 8 at a time per store (`db.DriverCalls`). A store read never calls the driver's `Get` directly, and no `fn` passed to `Do` calls `Do`.
-- Every `serve` pgx pool (the `cve` and `cpe` modules' `LazyPool`, and the serve pool) is capped at 4 (`db.PoolConns`, via `db.PoolConfig`). `msrc` and `oval` read files under `storage.dir` and hold no PostgreSQL connection.
-- Together that is 2 × 8 + 3 × 4 = 28 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`.
+- Every `serve` pgx pool (the `cve` module's `LazyPool`, and the serve pool) is capped at 4 (`db.PoolConns`, via `db.PoolConfig`). `msrc`, `oval` and `cpe` read files under `storage.dir` and hold no PostgreSQL connection.
+- Together that is 1 × 8 + 2 × 4 = 16 connections, under the serve role's `CONNECTION LIMIT 50` in `deploy/sql/roles.sql`.
 - A serve or per-source DSN without `connect_timeout` gets 5 s (`db.ServeDSN`, `db.SourceDSN`).
 - Overload (SQLSTATE class 53, or 57014 from the role's 60 s `statement_timeout`) answers 503. A request whose client left answers 499.
 
