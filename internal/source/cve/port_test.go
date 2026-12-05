@@ -43,6 +43,13 @@ var portHashes = map[string]string{
 	"db/rdb.go:RDBDriver.InsertJvn":   "a865ba4ae757830a3383921789fca7e85a06a597fead136e806a5f90f7c58021",
 	"db/rdb.go:RDBDriver.InsertMitre": "f1fd4d7f159ceb61b232f8e9b6c7638b2115c61fbace7494f00e07eff83c07c9",
 	"db/rdb.go:RDBDriver.InsertNvd":   "b5c0199e8d30304864595e354b7a77f8272c784664fc9671e765fc50eb631c72",
+	// The record loops seqStep and fortinetAll restate: each keeps every
+	// record, and the four iterators stop at the first error they yield.
+	"db/rdb.go:RDBDriver.InsertCisco":     "a1b970fcdbeec68f56e2ce8bb96273c06936f37184fabf4006d7ae143b9e9e8a",
+	"db/rdb.go:RDBDriver.InsertEuvd":      "1330806d35271ba6ce88cad79db4ff56d148f2495bd3dc21a37a16203afcd299",
+	"db/rdb.go:RDBDriver.InsertFortinet":  "ba60c29436975ae34032c96a4b77fb352ac49131d0ec87b15ec51b3f5bca3cfd",
+	"db/rdb.go:RDBDriver.InsertPaloalto":  "a040dafaa8a3f7aef31f8a8ab051b64ba90ea7467908b61fccbd6909b835176a",
+	"db/rdb.go:RDBDriver.InsertVulncheck": "8067824198075ef230c740ed73dbe77999e6d1f2b38fba44856ac7572216fefc",
 	// Copied by the parity recorder's gormInsert (phase 4 ruling F9), so
 	// the parity goldens hold the rows upstream writes. The recorder went
 	// with the PostgreSQL path; a change here means the goldens may no
@@ -85,9 +92,14 @@ var portHashKeys = []string{
 	"db/rdb.go:RDBDriver.GetAdvisoriesPaloalto",
 	"db/rdb.go:RDBDriver.GetByCpeURI",
 	"db/rdb.go:RDBDriver.GetCveIDs",
+	"db/rdb.go:RDBDriver.InsertCisco",
+	"db/rdb.go:RDBDriver.InsertEuvd",
+	"db/rdb.go:RDBDriver.InsertFortinet",
 	"db/rdb.go:RDBDriver.InsertJvn",
 	"db/rdb.go:RDBDriver.InsertMitre",
 	"db/rdb.go:RDBDriver.InsertNvd",
+	"db/rdb.go:RDBDriver.InsertPaloalto",
+	"db/rdb.go:RDBDriver.InsertVulncheck",
 	"db/rdb.go:RDBDriver.getCveIDsByPartVendorProduct",
 	"db/rdb.go:insertJvn",
 	"db/rdb.go:insertMitre",

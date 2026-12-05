@@ -215,7 +215,7 @@ func writeFeed(ctx context.Context, db *sql.DB, feed string, cpes *models.Fetche
 }
 
 // skipExamples bounds the skipped rows a load names, so a feed with many
-// never floods the log or the status record.
+// never floods the log.
 const skipExamples = 3
 
 // skipTally counts the rows checkStorable refused and keeps the first few,

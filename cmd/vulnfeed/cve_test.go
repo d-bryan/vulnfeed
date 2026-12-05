@@ -83,7 +83,7 @@ func paloaltoAdv(cveID string) models.Paloalto {
 
 // cveFileStatus returns each cve entry of GET /v1/sources by feed, as serve
 // derives it from the status files and the published generations in
-// storage.dir; the PostgreSQL half of the list is left empty.
+// storage.dir.
 func cveFileStatus(t *testing.T) map[string]status.SourceStatus {
 	t.Helper()
 	cfg, err := config.Load("")
@@ -129,8 +129,7 @@ func cveGeneration(t *testing.T, dir, feed string) store.Meta {
 
 // Spec cve-source, "A CVE feed load replaces that feed's data": scenario
 // "Unreachable feed" (TEST-011, CVE case). A run where cisco fails exits 3,
-// publishes paloalto and flags cisco unavailable with nothing published,
-// all without PostgreSQL.
+// publishes paloalto and flags cisco unavailable with nothing published.
 func TestIngestCveFeedFailsExit3(t *testing.T) {
 	dir := cveStorage(t)
 	enableCveFeeds(t, "cisco", "paloalto")
@@ -226,7 +225,7 @@ func serveCve(t *testing.T, h http.Handler, method, path, body string) *httptest
 
 // Spec cve-source, "Disabled CVE feeds look empty": scenarios "Disabled
 // feed with old rows" and "Only in a disabled feed" (TEST-014), served from
-// the generations `ingest cve` published with PostgreSQL unreachable.
+// the generations `ingest cve` published.
 // cisco's generation stays published, unread.
 func TestServeCveDisabledFeedWithOldFile(t *testing.T) {
 	dir := cveServe(t)
@@ -381,8 +380,8 @@ func TestServeCveUnreadableGeneration(t *testing.T) {
 }
 
 // Review focus 1 and 2, end to end through serve's readiness: with nothing
-// published (a fresh deployment, or an upgrade from phase 3 whose CVE data
-// is still in PostgreSQL) /readyz answers 200; an enabled feed's
+// published (a fresh deployment, or an upgrade from phase 3, whose CVE data
+// is not migrated) /readyz answers 200; an enabled feed's
 // generation of another schema version makes it 503; the same file under a
 // disabled feed changes nothing.
 func TestServeReadyzFollowsCveGeneration(t *testing.T) {

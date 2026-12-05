@@ -13,7 +13,11 @@ package cve
 // emitted, so the converted years are not all held at once
 // (bound-ingest-memory D3); and ctx is checked before each step's first fetch, between years and
 // between records.
-// TestPortMatchesUpstream holds the three loops to their pinned source.
+// seqStep and fortinetAll restate the record loops of
+// RDBDriver.InsertVulncheck, InsertEuvd, InsertCisco, InsertPaloalto and
+// InsertFortinet: every record is kept, and the first error one of the
+// four iterators yields fails the step.
+// TestPortMatchesUpstream holds these eight loops to their pinned source.
 //
 // Ruling F13: upstream's nvd.Convert and mitre.Convert run convertToModel
 // on worker goroutines and give up after ten minutes, closing the channels

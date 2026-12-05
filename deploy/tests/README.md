@@ -32,20 +32,20 @@ deploy/tests/full-ingest.sh --down            # remove a kept stack and its volu
 
 The script:
 
-1. refuses to start if the project or its volume already exists (a kept stack
-   has other passwords; remove it with `--down`) or if the port is taken;
-2. builds the two `:test` images and starts PostgreSQL and `serve`;
+1. refuses to start if the project or its `vulnfeed-test_vfdata` volume
+   already exists (a kept stack holds its own data and settings; remove it
+   with `--down`) or if the port is taken;
+2. builds the two `:test` images and starts `serve` only;
 3. runs each ingest with `compose run --rm`, sampling the container's cgroup
    `memory.peak` and its `/tmp` use every 5 s (`--interval` changes it);
 4. prints, per run, the exit code, the time, the peak memory and `/tmp`, one
    line per item (loaded with its duration, or failed with its error) and a
    warning if any archive entry was refused as an insecure file path;
-5. prints each PostgreSQL schema's size (`cve` and `meta`), the size of
-   `oval` and `cpe` (in all and per release or feed) and `msrc` under
-   `storage.dir` (`du` of the `vfdata` volume, through a read-only container
-   of the ingest image), and `GET /v1/sources`. `oval`, `msrc` and `cpe` are
-   SQLite files, so they have no schema size; an item's size includes the
-   previous generation, if any, kept for readers still on it;
+5. prints the size under `storage.dir` of every source loaded (`cve`, `cpe`,
+   `oval`, `msrc`), in all and per item (feed, release, or `msrc`), with `du`
+   of the `vfdata` volume through a read-only container of the ingest image,
+   then `GET /v1/sources`. An item's size includes the previous generation,
+   if any, kept for readers still on it;
 6. removes the project with its volume (`down -v`) and its two `:test`
    images, unless `--keep`; the build cache stays.
 

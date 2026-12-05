@@ -1,17 +1,13 @@
 package cve
 
 import (
-	"maps"
 	"slices"
 	"testing"
 
-	"github.com/knqyf263/go-cpe/common"
-	"github.com/knqyf263/go-cpe/naming"
 	"github.com/vulsio/go-cve-dictionary/fetcher"
 	"github.com/vulsio/go-cve-dictionary/models"
 
 	"github.com/d-bryan/vulnfeed/internal/cveid"
-	"github.com/d-bryan/vulnfeed/internal/source/cve/sqlitedb"
 )
 
 // parityStores publishes each parity scenario that loads a feed into its
@@ -51,62 +47,35 @@ func gridURIs(t *testing.T) []string {
 	return slices.Compact(out)
 }
 
-// candidates is upstream's getCveIDsByPartVendorProduct at v0.16.2 over
-// the view: the CVEs with a CPE row of an enabled CPE-bearing feed stored
-// under uri's part, vendor and product, in cveid order.
-func candidates(t *testing.T, v *view, uri string) []string {
-	t.Helper()
-	wfn, err := naming.UnbindURI(uri)
-	if err != nil {
-		t.Fatal(err)
-	}
-	key := sqlitedb.ListCpeRowsParams{
-		Part:    wfn.GetString(common.AttributePart),
-		Vendor:  wfn.GetString(common.AttributeVendor),
-		Product: wfn.GetString(common.AttributeProduct),
-	}
-	seen := map[string]bool{}
-	for _, f := range cpeFeeds {
-		h, ok := v.handle(f.feed)
-		if !ok {
-			continue
-		}
-		rows, err := h.Q.ListCpeRows(t.Context(), key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, r := range rows {
-			seen[r.CveID] = true
-		}
-	}
-	out := slices.Collect(maps.Keys(seen))
-	cveid.Sort(out)
-	return out
-}
-
 // Speed-up-cpe-matching design D4, ported onto files (was
 // TestCpeRowsMatchPerCVEPath): for every scenario and every grid URI, the
 // list built from the CPE rows, decided row by row, equals the per-CVE
-// reference, upstream's GetByCpeURI at v0.16.2: each candidate CVE's whole
-// detail filtered by filterByCpeURI, kept when a CPE-bearing feed still has
-// a record, in cveid order.
+// reference: every stored CVE's whole detail, normalised by upstreamShaped,
+// filtered by filterByCpeURI, and kept when a CPE-bearing feed still has a
+// record, in cveid order. That is upstream's GetByCpeURI at v0.16.2 without
+// its candidate step, so the reference does not share cpeIDs' derivation
+// of the part, vendor and product key: a CVE the rows miss under the key
+// but whose CPEs match the URI fails the test.
 //
-// The candidates are upstream's (candidates), not every stored CVE: Task
-// 1's fixture rows are deliberately not upstream-shaped (some store pan-os
-// unescaped while the request's key is pan\-os), so a CVE with no row
-// under the key can still match by URI in the filter, and upstream's
-// GetByCpeURI does not list it either.
+// upstreamShaped is what makes every stored CVE a sound reference: Task 1's
+// fixture rows are deliberately not all upstream-shaped (some store pan-os
+// unescaped while the request's key is pan\-os), and such a row matches by
+// URI in the filter although upstream would never store it under that key.
 func TestCpePathMatchesPerCVEPath(t *testing.T) {
 	uris := gridURIs(t)
 	nonEmpty, dropped := 0, 0
 	parityStores(t, func(t *testing.T, _ *Store, v *view) {
+		stored, err := v.ids(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, uri := range uris {
 			got, err := v.cpeIDs(t.Context(), uri)
 			if err != nil {
 				t.Fatalf("cpeIDs(%s): %v", uri, err)
 			}
 			want := []string{}
-			for _, id := range candidates(t, v, uri) {
+			for _, id := range stored {
 				d, found, err := v.detail(t.Context(), id)
 				if err != nil || !found {
 					t.Fatalf("detail(%s) = found %v, %v", id, found, err)

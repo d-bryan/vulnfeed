@@ -108,7 +108,7 @@ func oracleStep(t *testing.T) oval.FetchStep {
 
 // ovalStatus returns each oval entry of GET /v1/sources by family/release,
 // as serve derives it from the status files and the published generations
-// in storage.dir; the PostgreSQL half of the list is left empty.
+// in storage.dir.
 func ovalStatus(t *testing.T) map[string]status.SourceStatus {
 	t.Helper()
 	cfg, err := config.Load("")
@@ -157,7 +157,7 @@ func ovalGeneration(t *testing.T, dir, family, rel string) store.Meta {
 // gate); "OVAL loads record the upstream version": scenario "Version
 // recorded". After a first load of every alpine and debian item, a run
 // where debian/12 answers 404 exits 3, flags debian/12 unavailable with its
-// published generation kept, and loads the rest. No PostgreSQL is needed.
+// published generation kept, and loads the rest.
 func TestIngestOvalReleaseFailsExit3(t *testing.T) {
 	dir := ovalStorage(t)
 	keep := []string{"debian", "alpine"}

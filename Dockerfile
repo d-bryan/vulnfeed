@@ -15,7 +15,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-# Static binary: the PostgreSQL path needs no cgo.
+# Static binary: modernc.org/sqlite is pure Go, so no cgo is needed.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/vulnfeed ./cmd/vulnfeed
 # The licence files of every module linked into the binary, generated from
 # the module graph by the pinned go-licenses (untrack-spikes-generate-licences

@@ -3,9 +3,9 @@
 # (TEST-006), the committed sqlc output, go mod tidy -diff, and the secret
 # scan of the whole git history.
 # CI (.github/workflows/ci.yml) runs lint, the unit tests, the spec diff, the
-# breaking-change check, the sqlc check and the secret scan, and nothing that
-# needs a database: run `make test-integration` and `make e2e` by hand
-# (simplify-ci-release).
+# breaking-change check, the sqlc check and the secret scan, but neither the
+# tests behind the integration tag nor the compose deployment: run
+# `make test-integration` and `make e2e` by hand (simplify-ci-release).
 ENGINE ?= podman
 GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move
@@ -154,11 +154,15 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 	*) exit $$code ;; \
 	esac
 
+# --remove-orphans: a stack started before phase 4 still runs the removed
+# postgres service (vulnfeed-db, restart: unless-stopped), which plain down
+# leaves running, holding its volume and the project network. It removes only
+# containers labelled with this file's project, vulnfeed-local.
 down: ## down: stop the stack; the data volume is kept
-	$(COMPOSE) down
+	$(COMPOSE) down --remove-orphans
 
 clean: ## clean: stop the stack and delete its data volume (vfdata, every published source) and bin/
-	$(COMPOSE) down -v
+	$(COMPOSE) down -v --remove-orphans
 	rm -rf bin
 
 # --force also removes any container that uses the images, so `make up` on a

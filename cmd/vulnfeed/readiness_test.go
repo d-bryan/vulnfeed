@@ -75,6 +75,23 @@ func TestReadyMountNotReady(t *testing.T) {
 	}
 }
 
+// O5: /readyz runs every mount's check, not just the first, so a later mount
+// that cannot read its data holds serve back behind an earlier ready one.
+func TestReadyEveryMountChecked(t *testing.T) {
+	dir := t.TempDir()
+	notReady := errors.New("no data")
+	mounts := []func(context.Context) error{
+		func(context.Context) error { return nil },
+		func(context.Context) error { return notReady },
+	}
+	if code := readyzCode(t, newReadiness(dir, mounts)); code != http.StatusServiceUnavailable {
+		t.Errorf("GET /readyz with the second of two mounts not ready = %d, want 503", code)
+	}
+	if err := newReadiness(dir, mounts).Ping(t.Context()); !errors.Is(err, notReady) {
+		t.Errorf("Ping with the second of two mounts not ready = %v, want %v", err, notReady)
+	}
+}
+
 // serve's readiness asks nothing of a database: a missing storage.dir is
 // ready, a storage.dir it cannot stat is not and says so, and a mount's own
 // error is returned as is.

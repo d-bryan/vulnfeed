@@ -237,6 +237,10 @@ make down    # stop; the data volume is kept
   `Error N` (the table in step 3).
 - `make clean` also deletes the data volume (`vfdata`), with every loaded
   source, and `bin/`.
+- `make down` and `make clean` pass `--remove-orphans`, so they also remove
+  the `vulnfeed-local` containers of services no longer in
+  `deploy/compose.yaml`, such as an older release's `postgres`
+  ([Upgrading from PostgreSQL](#upgrading-from-postgresql)).
 - `ENGINE=docker` uses Docker for every target.
 
 ### Where the API is published
@@ -332,7 +336,17 @@ Releases before this one kept `cve` (and, earlier, `cpe`, `oval` and `msrc`)
 in PostgreSQL. That data is not migrated: each source is loaded again from its
 feeds.
 
-1. Remove the database settings: the `database` block of your settings file
+1. Under compose, stop the old stack first, from the new release's checkout:
+   `make down`, or `podman compose -f deploy/compose.yaml down --remove-orphans`
+   (or `docker compose`). The old file's `postgres` service is not in the new
+   one, so its container, `vulnfeed-db` (`restart: unless-stopped`), is an
+   orphan of the `vulnfeed-local` project: `make up` only warns about it and
+   leaves it running, and so does a `down` without `--remove-orphans`, which
+   also leaves the project network behind, since `vulnfeed-db` is still
+   attached to it. `--remove-orphans` removes the container before the
+   network, so the same command works whether the old or the new release is
+   running, and after an earlier plain `down`.
+2. Remove the database settings: the `database` block of your settings file
    and every `VULNFEED_DATABASE_*` variable (`VULNFEED_DATABASE_INGEST_DSN`,
    `VULNFEED_DATABASE_SERVE_DSN`, `VULNFEED_DATABASE_SERVE_ROLE`). While one
    is set, `serve` and `ingest` exit 2 with
@@ -340,15 +354,18 @@ feeds.
    The passwords in an old `deploy/.env` (`POSTGRES_PASSWORD`,
    `VULNFEED_INGEST_PASSWORD`, `VULNFEED_SERVE_PASSWORD`) are no longer read
    and can go.
-2. Start the new release and run `ingest` for each source (`make sync`, or
+3. Start the new release and run `ingest` for each source (`make sync`, or
    `ingest <source>`). Until a source has loaded, its operations answer empty
    or 404. In `GET /v1/sources`, an item whose last load this deployment
-   recorded in its status files reads `unavailable` with
-   `the data now lives in storage.dir; run vulnfeed ingest <source>`; an
-   item recorded only in PostgreSQL's `meta.source_status` reads
-   `never-loaded`.
-3. The old database is left as it was; nothing reads or drops it. Under
+   recorded in its status files reads `unavailable`: with
+   `the data now lives in storage.dir; run vulnfeed ingest <source>` when
+   that run succeeded, or with that run's own error, kept until the item's
+   next ingest, when it failed. An item recorded only in PostgreSQL's
+   `meta.source_status` reads `never-loaded`.
+4. The old database is left as it was; nothing reads or drops it. Under
    compose, the `postgres` service and its `vulnfeed-local_pgdata` volume are
    no longer in `deploy/compose.yaml`, so `make clean` does not delete the
-   volume: remove it yourself once you no longer need it
+   volume with docker compose (podman-compose's `down -v` removes every
+   volume labelled with the project, which can include it). Remove it
+   yourself once you no longer need it, after step 1 has removed `vulnfeed-db`
    (`podman volume rm vulnfeed-local_pgdata`, or `docker volume rm`).

@@ -96,7 +96,7 @@ var (
 
 // cpeFileStatus returns each cpe entry of GET /v1/sources by feed, as serve
 // derives it from the status files and the published generations in
-// storage.dir; the PostgreSQL half of the list is left empty.
+// storage.dir.
 func cpeFileStatus(t *testing.T) map[string]status.SourceStatus {
 	t.Helper()
 	cfg, err := config.Load("")
@@ -143,8 +143,7 @@ func cpeGeneration(t *testing.T, dir, feed string) store.Meta {
 // Spec cpe-source, "A CPE feed load replaces that feed's data": scenario
 // "Unreachable feed" (TEST-011, CPE case); "CPE loads record the upstream
 // version": scenario "Version recorded". A run where vuls fails exits 3,
-// publishes nvd and flags vuls unavailable with nothing published, all
-// without PostgreSQL.
+// publishes nvd and flags vuls unavailable with nothing published.
 func TestIngestCpeFeedFailsExit3(t *testing.T) {
 	dir := cpeStorage(t)
 	withCpeSteps(t, map[string]cpe.FetchStep{
@@ -241,9 +240,8 @@ func pairNames(pairs []cpe.CpeVendorProduct) []string {
 }
 
 // Spec cpe-source: the three operations end to end, as the spec's examples
-// give them, served from the generations `ingest cpe` published with
-// PostgreSQL unreachable; "CPE lists page with cursors": scenario "Cursor
-// walk" (TEST-012).
+// give them, served from the generations `ingest cpe` published; "CPE
+// lists page with cursors": scenario "Cursor walk" (TEST-012).
 func TestServeCpeOperations(t *testing.T) {
 	cpeServe(t)
 	loadCpeFixtures(t)
@@ -421,7 +419,7 @@ func TestServeCpeUnreadableGeneration(t *testing.T) {
 
 // Review focus 1 and 2, end to end through serve's readiness (phase 3
 // ruling F10): with nothing published (a fresh deployment, or an upgrade
-// from phase 2 whose CPE data is still in PostgreSQL) /readyz answers 200;
+// from phase 2, whose CPE data is not migrated) /readyz answers 200;
 // an enabled feed's generation of another schema version makes it 503; the
 // same file under a disabled feed changes nothing.
 func TestServeReadyzFollowsCpeGeneration(t *testing.T) {
