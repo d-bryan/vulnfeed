@@ -215,16 +215,24 @@ func TestNonLoopbackWarning(t *testing.T) {
 	}
 }
 
-// Spec service-config, "Database connection settings": an invalid connection
-// string is a usage error and never shows the password.
-func TestServeInvalidDatabaseDSN(t *testing.T) {
-	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", "postgres://u:s3cret@[bad")
-	code, _, stderr := runCLI(t, "serve")
-	if code != 2 || !strings.Contains(stderr, "database.serve_dsn") {
-		t.Fatalf("exit code = %d, want 2 naming database.serve_dsn; stderr:\n%s", code, stderr)
-	}
-	if strings.Contains(stderr, "s3cret") {
-		t.Errorf("stderr leaks the password:\n%s", stderr)
+// owned-sqlite-storage phase 4, owner decision D1 A: a database setting
+// left in the environment is refused with a usage error that names it and
+// storage.dir, by serve and by ingest, and never shows the value.
+func TestRefusesDatabaseSettings(t *testing.T) {
+	const want = "database.serve_dsn: PostgreSQL is no longer used; vulnfeed keeps all data in storage.dir. " +
+		"Remove the database settings and run vulnfeed ingest for each source"
+	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", "postgres://u:s3cret@127.0.0.1:1/vulnfeed")
+	// An invalid listen address, checked after the refusal, keeps serve from
+	// starting should the refusal ever go.
+	t.Setenv("VULNFEED_SERVER_LISTEN", "not-an-address")
+	for _, args := range [][]string{{"serve"}, {"ingest", "all"}} {
+		code, _, stderr := runCLI(t, args...)
+		if code != 2 || !strings.Contains(stderr, want) {
+			t.Errorf("%v: exit code = %d, want 2 with %q; stderr:\n%s", args, code, want, stderr)
+		}
+		if strings.Contains(stderr, "s3cret") {
+			t.Errorf("%v: stderr leaks the password:\n%s", args, stderr)
+		}
 	}
 }
 

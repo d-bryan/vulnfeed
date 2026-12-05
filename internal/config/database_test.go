@@ -5,107 +5,94 @@ import (
 	"testing"
 )
 
-// clearDatabaseEnv makes the database settings fall back to their defaults
-// (viper ignores an empty value).
+// databaseVars are the environment variables that set the PostgreSQL
+// settings vulnfeed no longer has.
+var databaseVars = []string{"VULNFEED_DATABASE_INGEST_DSN", "VULNFEED_DATABASE_SERVE_DSN", "VULNFEED_DATABASE_SERVE_ROLE"}
+
+// clearDatabaseEnv leaves every database variable empty, which Load treats
+// as unset, as it does every other VULNFEED_* variable.
 func clearDatabaseEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"VULNFEED_DATABASE_INGEST_DSN", "VULNFEED_DATABASE_SERVE_DSN", "VULNFEED_DATABASE_SERVE_ROLE"} {
+	for _, k := range databaseVars {
 		t.Setenv(k, "")
 	}
 }
 
-// Spec service-config, "Database connection settings": defaults.
-func TestDatabaseDefaults(t *testing.T) {
-	clearDatabaseEnv(t)
-	cfg, err := Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := cfg.Database.IngestDSN, "postgres://vulnfeed_ingest@127.0.0.1:5432/vulnfeed"; got != want {
-		t.Errorf("database.ingest_dsn = %q, want %q", got, want)
-	}
-	if got, want := cfg.Database.ServeDSN, "postgres://vulnfeed_serve@127.0.0.1:5432/vulnfeed"; got != want {
-		t.Errorf("database.serve_dsn = %q, want %q", got, want)
-	}
-	if got, want := cfg.Database.ServeRole, "vulnfeed_serve"; got != want {
-		t.Errorf("database.serve_role = %q, want %q", got, want)
-	}
+// refusal is the error Load returns for a leftover PostgreSQL setting key.
+func refusal(key string) string {
+	return key + ": PostgreSQL is no longer used; vulnfeed keeps all data in storage.dir. " +
+		"Remove the database settings and run vulnfeed ingest for each source"
 }
 
-// Spec service-config: environment names.
-func TestDatabaseEnvNames(t *testing.T) {
-	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", "postgres://a@db:5432/vulnfeed")
-	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", "host=db user=b dbname=vulnfeed")
-	t.Setenv("VULNFEED_DATABASE_SERVE_ROLE", "reader")
-	cfg, err := Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.Database.IngestDSN != "postgres://a@db:5432/vulnfeed" ||
-		cfg.Database.ServeDSN != "host=db user=b dbname=vulnfeed" ||
-		cfg.Database.ServeRole != "reader" {
-		t.Errorf("database = %+v", cfg.Database)
-	}
-}
-
-// Spec service-config: invalid connection string; the password never leaks.
-func TestInvalidDSN(t *testing.T) {
-	clearDatabaseEnv(t)
-	for _, dsn := range []string{"postgres://[bad", "postgres://u:s3cret@[bad", "host=x port=notaport password=s3cret"} {
-		t.Run(dsn, func(t *testing.T) {
-			t.Setenv("VULNFEED_DATABASE_SERVE_DSN", dsn)
-			_, err := Load("")
-			if err == nil || !strings.Contains(err.Error(), "database.serve_dsn") {
-				t.Fatalf("error = %v, want one naming database.serve_dsn", err)
+// Review focus 1 (owned-sqlite-storage phase 4, owner decision D1 A): a
+// database setting left in the config file or the environment fails Load
+// with one fixed text that names the first offending key, in sorted order,
+// and storage.dir, and never repeats the value, which may hold a password.
+func TestLoadRefusesDatabaseSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		file string
+		env  map[string]string
+		key  string
+	}{
+		{name: "file serve_dsn", file: "database:\n  serve_dsn: postgres://u:s3cret@db/vulnfeed\n", key: "database.serve_dsn"}, //nolint:gosec // G101: a fake password the test checks never leaks
+		{name: "file ingest_dsn", file: "database:\n  ingest_dsn: postgres://u:s3cret@db/vulnfeed\n", key: "database.ingest_dsn"},
+		{name: "file unknown key", file: "database:\n  foo: bar\n", key: "database.foo"},
+		{name: "file sorted first", file: "database:\n  serve_role: r\n  ingest_dsn: s3cret\n", key: "database.ingest_dsn"},
+		{name: "file empty block", file: "database: {}\n", key: "database"},
+		{name: "file scalar", file: "database: s3cret\n", key: "database"},
+		{name: "file upper case", file: "Database:\n  Serve_DSN: s3cret\n", key: "database.serve_dsn"},
+		{name: "env serve_dsn", env: map[string]string{"VULNFEED_DATABASE_SERVE_DSN": "postgres://u:s3cret@db/vulnfeed"}, key: "database.serve_dsn"}, //nolint:gosec // G101: as above
+		{name: "env ingest_dsn", env: map[string]string{"VULNFEED_DATABASE_INGEST_DSN": "s3cret"}, key: "database.ingest_dsn"},
+		{name: "env serve_role", env: map[string]string{"VULNFEED_DATABASE_SERVE_ROLE": "s3cret"}, key: "database.serve_role"},
+		{
+			name: "env and file sorted together",
+			file: "database:\n  serve_role: s3cret\n",
+			env:  map[string]string{"VULNFEED_DATABASE_INGEST_DSN": "s3cret"},
+			key:  "database.ingest_dsn",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearDatabaseEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			path := ""
+			if tc.file != "" {
+				path = writeFile(t, tc.file)
+			}
+			_, err := Load(path)
+			if err == nil {
+				t.Fatalf("Load = nil error, want %q", refusal(tc.key))
+			}
+			if got, want := err.Error(), refusal(tc.key); got != want {
+				t.Errorf("Load error = %q, want %q", got, want)
 			}
 			if strings.Contains(err.Error(), "s3cret") {
-				t.Errorf("error leaks the password: %v", err)
+				t.Errorf("Load error repeats the value: %v", err)
 			}
 		})
 	}
 }
 
-// Spec service-config: search_path is set by vulnfeed only.
-func TestDSNWithSearchPathRejected(t *testing.T) {
+// With no database setting, and the database variables empty, Load succeeds.
+func TestLoadWithoutDatabaseSettings(t *testing.T) {
 	clearDatabaseEnv(t)
-	for _, dsn := range []string{
-		"postgres://u@h:5432/vulnfeed?search_path=public",
-		"host=h user=u dbname=vulnfeed search_path=public",
-	} {
-		t.Run(dsn, func(t *testing.T) {
-			t.Setenv("VULNFEED_DATABASE_INGEST_DSN", dsn)
-			_, err := Load("")
-			if err == nil || !strings.Contains(err.Error(), "database.ingest_dsn") || !strings.Contains(err.Error(), "search_path") {
-				t.Fatalf("error = %v, want one naming database.ingest_dsn and search_path", err)
-			}
-		})
+	if _, err := Load(writeFile(t, "server:\n  listen: 127.0.0.1:9090\n")); err != nil {
+		t.Errorf("Load = %v, want no error", err)
 	}
 }
 
-// Spec service-config, "Serve role setting".
-func TestServeRoleValidation(t *testing.T) {
+// Load("") needs no PostgreSQL setting: the Config has no database field,
+// and storage.dir has its default.
+func TestLoadHasNoDatabaseDefaults(t *testing.T) {
 	clearDatabaseEnv(t)
-	for _, tt := range []struct {
-		role string
-		ok   bool
-	}{
-		{"vulnfeed_serve", true},
-		{"_r1", true},
-		{"serve; drop", false},
-		{"Serve", false},
-		{"1serve", false},
-		{strings.Repeat("a", 63), true},
-		{strings.Repeat("a", 64), false},
-	} {
-		t.Run(tt.role, func(t *testing.T) {
-			t.Setenv("VULNFEED_DATABASE_SERVE_ROLE", tt.role)
-			_, err := Load("")
-			if tt.ok && err != nil {
-				t.Errorf("unexpected error: %v", err)
-			}
-			if !tt.ok && (err == nil || !strings.Contains(err.Error(), "database.serve_role")) {
-				t.Errorf("error = %v, want one naming database.serve_role", err)
-			}
-		})
+	t.Setenv("VULNFEED_STORAGE_DIR", "")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load(\"\") = %v, want no error", err)
+	}
+	if cfg.Storage.Dir != DefaultStorageDir {
+		t.Errorf("storage.dir = %q, want %q", cfg.Storage.Dir, DefaultStorageDir)
 	}
 }

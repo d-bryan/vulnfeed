@@ -54,7 +54,7 @@ func TestServeSIGTERMExitsZero(t *testing.T) {
 	cmd := exec.Command(bin, "serve") //nolint:gosec // G204: the binary this test just built
 	cmd.Env = append(os.Environ(),
 		"VULNFEED_SERVER_LISTEN="+addr,
-		"VULNFEED_DATABASE_SERVE_DSN=postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed?connect_timeout=1",
+		"VULNFEED_STORAGE_DIR="+t.TempDir(),
 	)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

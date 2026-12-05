@@ -620,11 +620,11 @@ func TestLoadFileTempFilesRemoved(t *testing.T) {
 	empty()
 }
 
-// The source is a file source only: ingest refuses one that is both kinds.
+// The source is a file source, which ingest accepts.
 func TestFileSourceIdentity(t *testing.T) {
 	s := NewSource(defaultMSRC, "")
-	if _, ok := any(s).(ingest.DBSource); ok {
-		t.Error("*Source is an ingest.DBSource, want a file source only")
+	if err := ingest.CheckSources([]ingest.Source{s}); err != nil {
+		t.Error(err)
 	}
 	it := s.Items()[0]
 	if s.StoreItem(it) != "msrc" || s.SchemaVersion() != storeSchemaVersion {

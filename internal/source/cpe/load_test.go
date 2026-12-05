@@ -309,15 +309,12 @@ func TestEveryItemHasAStep(t *testing.T) {
 }
 
 // The file source identity (global constraints, "Item names"): each feed is
-// its own item file, and ingest refuses a source that is both kinds.
+// its own item file, and ingest accepts it.
 func TestFileSourceIdentity(t *testing.T) {
 	var src ingest.Source = NewSource(defaultCPE)
 	fs, ok := src.(ingest.FileSource)
 	if !ok {
 		t.Fatal("*Source is not an ingest.FileSource")
-	}
-	if _, ok := src.(ingest.DBSource); ok {
-		t.Error("*Source is an ingest.DBSource, want a file source only")
 	}
 	if err := ingest.CheckSources([]ingest.Source{src}); err != nil {
 		t.Error(err)

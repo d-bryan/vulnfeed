@@ -12,21 +12,21 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/viper"
 )
 
 // Config holds every vulnfeed setting.
 type Config struct {
-	Server   Server   `mapstructure:"server"`
-	Database Database `mapstructure:"database"`
-	Ingest   Ingest   `mapstructure:"ingest"`
-	Storage  Storage  `mapstructure:"storage"`
+	Server  Server  `mapstructure:"server"`
+	Ingest  Ingest  `mapstructure:"ingest"`
+	Storage Storage `mapstructure:"storage"`
 	// StaleAfter is the global stale threshold: an item whose last success
 	// is older is reported stale (NFR-008; add-ingest-framework design D5).
 	// Default 168h. A source may set its own.
@@ -201,23 +201,9 @@ type Server struct {
 	AllowedHosts []string `mapstructure:"allowed_hosts"`
 }
 
-// Database holds the PostgreSQL settings (ADR-002; add-local-deployment
-// design D4). Each command connects with its own role.
-type Database struct {
-	// IngestDSN is the connection string ingest uses, as the migrating role.
-	IngestDSN string `mapstructure:"ingest_dsn"`
-	// ServeDSN is the connection string serve uses, as the read-only role.
-	ServeDSN string `mapstructure:"serve_dsn"`
-	// ServeRole is the role ingest grants read access to.
-	ServeRole string `mapstructure:"serve_role"`
-}
-
 // Defaults.
 const (
-	DefaultListen    = "127.0.0.1:8080"
-	DefaultIngestDSN = "postgres://vulnfeed_ingest@127.0.0.1:5432/vulnfeed"
-	DefaultServeDSN  = "postgres://vulnfeed_serve@127.0.0.1:5432/vulnfeed"
-	DefaultServeRole = "vulnfeed_serve"
+	DefaultListen = "127.0.0.1:8080"
 	// DefaultStorageDir is the default storage.dir: relative to the working
 	// directory, so a local run needs no setting.
 	DefaultStorageDir = "./data"
@@ -251,8 +237,18 @@ const hostLabel = `[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?`
 // hostName is a DNS host name: labels separated by dots.
 var hostName = regexp.MustCompile(`^` + hostLabel + `(\.` + hostLabel + `)*$`)
 
-// roleName is a lower-case PostgreSQL identifier of at most 63 bytes.
-var roleName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
+// databaseKey is the top-level key of the PostgreSQL settings vulnfeed no
+// longer has (owned-sqlite-storage phase 4).
+const databaseKey = "database"
+
+// databaseEnv maps each environment variable that set a PostgreSQL setting
+// to its key. AutomaticEnv reads only keys viper knows, so these would
+// otherwise be ignored without a word (owner decision D1 A).
+var databaseEnv = map[string]string{
+	"VULNFEED_DATABASE_INGEST_DSN": "database.ingest_dsn",
+	"VULNFEED_DATABASE_SERVE_DSN":  "database.serve_dsn",
+	"VULNFEED_DATABASE_SERVE_ROLE": "database.serve_role",
+}
 
 // envPrefix prefixes every environment variable: server.listen is
 // VULNFEED_SERVER_LISTEN. Dots and hyphens both become underscores, so
@@ -267,9 +263,6 @@ func Load(path string) (Config, error) {
 	v := viper.New()
 	v.SetDefault("server.listen", DefaultListen)
 	v.SetDefault(allowedHostsKey, []string{})
-	v.SetDefault("database.ingest_dsn", DefaultIngestDSN)
-	v.SetDefault("database.serve_dsn", DefaultServeDSN)
-	v.SetDefault("database.serve_role", DefaultServeRole)
 	v.SetDefault("stale_after", DefaultStaleAfter)
 	v.SetDefault("ingest.http_proxy", "")
 	v.SetDefault("storage.dir", DefaultStorageDir)
@@ -299,6 +292,12 @@ func Load(path string) (Config, error) {
 		if err := v.ReadInConfig(); err != nil {
 			return Config{}, fmt.Errorf("read config file %s: %w", path, err)
 		}
+	}
+	// With no database default or binding, every database key AllKeys
+	// lists comes from the file. InConfig also catches a "database:" block
+	// with no key in it, which AllKeys leaves out.
+	if err := refuseDatabase(v.AllKeys(), v.InConfig(databaseKey)); err != nil {
+		return Config{}, err
 	}
 
 	// Checked before decoding, so the errors are ours: the decoder's
@@ -351,19 +350,41 @@ func Load(path string) (Config, error) {
 	if err := validateListen(cfg.Server.Listen); err != nil {
 		return Config{}, fmt.Errorf("server.listen %q: %w", cfg.Server.Listen, err)
 	}
-	if err := validateDSN(cfg.Database.IngestDSN); err != nil {
-		return Config{}, fmt.Errorf("database.ingest_dsn: %w", err)
-	}
-	if err := validateDSN(cfg.Database.ServeDSN); err != nil {
-		return Config{}, fmt.Errorf("database.serve_dsn: %w", err)
-	}
 	if cfg.Storage.Dir == "" {
 		return Config{}, errors.New("storage.dir: must not be empty")
 	}
-	if !roleName.MatchString(cfg.Database.ServeRole) {
-		return Config{}, fmt.Errorf("database.serve_role %q: want a lower-case PostgreSQL identifier ([a-z_][a-z0-9_]*, at most 63 characters)", cfg.Database.ServeRole)
-	}
 	return cfg, nil
+}
+
+// refuseDatabase fails on any PostgreSQL setting left in the config file or
+// the environment (owned-sqlite-storage phase 4, owner decision D1 A), so an
+// operator who upgrades learns where the data went instead of the settings
+// being ignored. It names the first offending key in sorted order and never
+// the value, which may hold a password. An empty variable counts as unset,
+// as it does for every other VULNFEED_* variable (viper's AllowEmptyEnv is
+// off). fileKeys are the keys viper knows; inConfig reports whether the
+// file has a top-level database key.
+func refuseDatabase(fileKeys []string, inConfig bool) error {
+	var keys []string
+	for _, k := range fileKeys {
+		if strings.HasPrefix(k, databaseKey+".") {
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 && inConfig {
+		keys = append(keys, databaseKey)
+	}
+	for env, key := range databaseEnv {
+		if os.Getenv(env) != "" {
+			keys = append(keys, key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	slices.Sort(keys)
+	return fmt.Errorf("%s: PostgreSQL is no longer used; vulnfeed keeps all data in storage.dir. "+
+		"Remove the database settings and run vulnfeed ingest for each source", keys[0])
 }
 
 // staleAfterKey is a source's own stale threshold setting.
@@ -491,21 +512,6 @@ func releaseList(raw any, refused map[string]string) ([]string, error) {
 		out = append(out, r)
 	}
 	return out, nil
-}
-
-// validateDSN accepts a PostgreSQL connection string (URL or keyword form)
-// that does not set search_path: vulnfeed sets it per source (ADR-002). The
-// returned error never contains the connection string, which may hold a
-// password.
-func validateDSN(dsn string) error {
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		return errors.New("not a valid PostgreSQL connection string (URL or keyword form)")
-	}
-	if _, ok := cfg.ConnConfig.RuntimeParams["search_path"]; ok {
-		return errors.New("must not set search_path; vulnfeed sets it for each source")
-	}
-	return nil
 }
 
 // validateStaleAfter accepts a Go duration greater than zero (design D11).

@@ -360,12 +360,9 @@ func definitionCount(roots []models.Root) int64 {
 	return n
 }
 
-// The file source identity: ingest refuses a source that is both kinds.
+// The file source identity: ingest accepts the source.
 func TestFileSourceIdentity(t *testing.T) {
 	src := NewSource(defaultOVAL)
-	if _, ok := any(src).(ingest.DBSource); ok {
-		t.Error("*Source is an ingest.DBSource, want a file source only")
-	}
 	if err := ingest.CheckSources([]ingest.Source{src}); err != nil {
 		t.Error(err)
 	}

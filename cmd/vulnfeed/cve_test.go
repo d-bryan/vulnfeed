@@ -39,14 +39,12 @@ func enableCveFeeds(t *testing.T, on ...string) {
 	}
 }
 
-// cveStorage points storage.dir at a new empty directory and the ingest DSN
-// at a database that does not answer: `ingest cve` loads into storage.dir
-// and must never need PostgreSQL. It returns storage.dir.
+// cveStorage points storage.dir at a new empty directory: `ingest cve`
+// loads into it. It returns storage.dir.
 func cveStorage(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("VULNFEED_STORAGE_DIR", dir)
-	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
 	return dir
 }
 
@@ -144,9 +142,6 @@ func TestIngestCveFeedFailsExit3(t *testing.T) {
 	if code != 3 {
 		t.Fatalf("exit %d, want 3; stderr:\n%s", code, stderr)
 	}
-	if strings.Contains(stderr, "preparing database") {
-		t.Errorf("ingest cve prepared the database:\n%s", stderr)
-	}
 
 	if m := cveGeneration(t, dir, "paloalto"); m.Records != 2 || m.Module != cve.Name {
 		t.Errorf("paloalto published %+v, want 2 cve records", m)
@@ -189,14 +184,14 @@ func TestIngestCveBusyExit1(t *testing.T) {
 	}
 }
 
-// `ingest cve` is a file source run: with the ingest DSN unreachable, one
-// feed loads, publishes and exits 0.
+// `ingest cve` is a file source run with no database settings: one feed
+// loads, publishes and exits 0.
 func TestIngestCveNeedsNoDatabase(t *testing.T) {
 	dir := cveStorage(t)
 	withCveSteps(t, map[string]cve.FetchStep{"paloalto": cveStep(paloaltoAdv("CVE-2024-0002"))})
 	code, _, stderr := runCLI(t, "ingest", "cve", "--feed", "paloalto")
-	if code != 0 || strings.Contains(stderr, "preparing database") {
-		t.Fatalf("exit %d, want 0 without preparing the database; stderr:\n%s", code, stderr)
+	if code != 0 {
+		t.Fatalf("exit %d, want 0; stderr:\n%s", code, stderr)
 	}
 	if m := cveGeneration(t, dir, "paloalto"); m.Records != 1 || m.Module != cve.Name {
 		t.Errorf("paloalto published %+v, want 1 cve record", m)
@@ -206,14 +201,11 @@ func TestIngestCveNeedsNoDatabase(t *testing.T) {
 	}
 }
 
-// cveServe points storage.dir at a new empty directory and both DSNs at a
-// database that does not answer: the CVE operations read only storage.dir.
-// It returns storage.dir.
+// cveServe points storage.dir at a new empty directory: the CVE
+// operations read only storage.dir. It returns storage.dir.
 func cveServe(t *testing.T) string {
 	t.Helper()
-	dir := cveStorage(t)
-	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", secretServeDSN)
-	return dir
+	return cveStorage(t)
 }
 
 func ciscoAdv(cveID string) models.Cisco {

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
-	"github.com/d-bryan/vulnfeed/internal/status"
 )
 
 // listSources calls GET /v1/sources on serve's handler for cfg.
@@ -45,13 +45,15 @@ func listSourcesLogged(t *testing.T, cfg config.Config, logger *slog.Logger) (in
 }
 
 // Spec source-status, "List sources endpoint": scenario "Configured items
-// listed", read by serve from the status file ingest wrote.
+// listed", read by serve from the status file and the generation ingest
+// wrote.
 func TestServeListSources(t *testing.T) {
 	dir := t.TempDir()
-	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a", "b")))
-	files := status.Files{Dir: filepath.Join(dir, "status")}
-	if err := files.RecordSuccess(status.Key{Source: "fake", Feed: "a"}, time.Now().Add(-time.Hour), "fake-v1"); err != nil {
-		t.Fatal(err)
+	f := ingesttest.NewFileFake(ingesttest.Feeds("a", "b"))
+	withSources(t, f)
+	res, err := ingest.Run(t.Context(), f, f.Items()[:1], ingest.Options{StorageDir: dir, Logger: slog.New(slog.DiscardHandler)})
+	if err != nil || res != (ingest.Result{Succeeded: 1}) {
+		t.Fatalf("ingest a = %+v, %v; want 1 succeeded", res, err)
 	}
 
 	code, items := listSources(t, config.Config{Storage: config.Storage{Dir: dir}, StaleAfter: 168 * time.Hour})
@@ -68,7 +70,7 @@ func TestServeListSources(t *testing.T) {
 // deployment". With no status directory in storage.dir, or no storage.dir
 // at all, GET /v1/sources is 200 with every item never-loaded.
 func TestServeListSourcesFreshDeployment(t *testing.T) {
-	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a", "b")))
+	withSources(t, ingesttest.NewFileFake(ingesttest.Feeds("a", "b")))
 	for name, dir := range map[string]string{
 		"empty storage.dir":   t.TempDir(),
 		"missing storage.dir": filepath.Join(t.TempDir(), "absent"),
@@ -92,12 +94,12 @@ func TestServeListSourcesFreshDeployment(t *testing.T) {
 // file.
 func TestServeListSourcesReadRefused(t *testing.T) {
 	dir := t.TempDir()
-	withSources(t, ingesttest.New("fake", ingesttest.Feeds("a")))
+	withSources(t, ingesttest.NewFileFake(ingesttest.Feeds("a")))
 	statusDir := filepath.Join(dir, "status")
 	if err := os.Mkdir(statusDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(statusDir, "fake.json"), []byte("{"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(statusDir, ingesttest.FileName+".json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -113,12 +115,12 @@ func TestServeListSourcesReadRefused(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("GET /v1/sources = %d %s, want 503", rec.Code, rec.Body)
 	}
-	for _, leak := range []string{dir, "fake.json"} {
+	for _, leak := range []string{dir, ingesttest.FileName + ".json"} {
 		if strings.Contains(rec.Body.String(), leak) {
 			t.Errorf("body names %q: %s", leak, rec.Body)
 		}
 	}
-	if out := logs.String(); !strings.Contains(out, `"level":"ERROR"`) || !strings.Contains(out, "fake.json") {
-		t.Errorf("log = %q, want an ERROR line naming fake.json", out)
+	if out := logs.String(); !strings.Contains(out, `"level":"ERROR"`) || !strings.Contains(out, ingesttest.FileName+".json") {
+		t.Errorf("log = %q, want an ERROR line naming %s.json", out, ingesttest.FileName)
 	}
 }

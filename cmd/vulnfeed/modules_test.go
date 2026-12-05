@@ -27,26 +27,23 @@ import (
 
 // A source whose data lives in storage.dir gets a Published check on every
 // item, so a status record without published data reads unavailable with the
-// moved-source message. A source on PostgreSQL gets none.
+// moved-source message.
 func TestStatusEndpointPublishedWiring(t *testing.T) {
 	file := ingesttest.NewFileFake([]ingest.Item{{Feed: "main", Enabled: true}})
-	withSources(t, ingesttest.New("fakedb", []ingest.Item{{Feed: "a", Enabled: true}}), file)
+	withSources(t, file)
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg.Storage.Dir = t.TempDir()
 	e := statusEndpoint(cfg, nil)
-	if len(e.Items) != 2 {
-		t.Fatalf("items = %+v, want 2", e.Items)
+	if len(e.Items) != 1 {
+		t.Fatalf("items = %+v, want 1", e.Items)
 	}
-	if e.Items[0].Published != nil {
-		t.Error("a DBSource item has a Published check")
-	}
-	if e.Items[1].Published == nil {
+	if e.Items[0].Published == nil {
 		t.Fatal("a FileSource item has no Published check")
 	}
-	if ok, err := e.Items[1].Published(t.Context()); err != nil || ok {
+	if ok, err := e.Items[0].Published(t.Context()); err != nil || ok {
 		t.Errorf("Published before any publish = %v, %v; want false, nil", ok, err)
 	}
 

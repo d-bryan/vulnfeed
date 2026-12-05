@@ -23,14 +23,12 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// cpeStorage points storage.dir at a new empty directory and the ingest DSN
-// at a database that does not answer: `ingest cpe` loads into storage.dir
-// and must never need PostgreSQL. It returns storage.dir.
+// cpeStorage points storage.dir at a new empty directory: `ingest cpe`
+// loads into it. It returns storage.dir.
 func cpeStorage(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("VULNFEED_STORAGE_DIR", dir)
-	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
 	return dir
 }
 
@@ -157,9 +155,6 @@ func TestIngestCpeFeedFailsExit3(t *testing.T) {
 	if code != 3 {
 		t.Fatalf("exit %d, want 3; stderr:\n%s", code, stderr)
 	}
-	if strings.Contains(stderr, "preparing database") {
-		t.Errorf("ingest cpe prepared the database:\n%s", stderr)
-	}
 
 	if m := cpeGeneration(t, dir, "nvd"); m.Records != int64(len(cpeNvdFixture)) {
 		t.Errorf("nvd published %+v, want %d records", m, len(cpeNvdFixture))
@@ -176,14 +171,14 @@ func TestIngestCpeFeedFailsExit3(t *testing.T) {
 	}
 }
 
-// `ingest cpe` is a file source run: with the ingest DSN unreachable, one
-// feed loads, publishes and exits 0.
+// `ingest cpe` is a file source run with no database settings: one feed
+// loads, publishes and exits 0.
 func TestIngestCpeNeedsNoDatabase(t *testing.T) {
 	dir := cpeStorage(t)
 	withCpeSteps(t, map[string]cpe.FetchStep{"vuls": cpeStep(cpeVulsFixture...)})
 	code, _, stderr := runCLI(t, "ingest", "cpe", "--feed", "vuls")
-	if code != 0 || strings.Contains(stderr, "preparing database") {
-		t.Fatalf("exit %d, want 0 without preparing the database; stderr:\n%s", code, stderr)
+	if code != 0 {
+		t.Fatalf("exit %d, want 0; stderr:\n%s", code, stderr)
 	}
 	if m := cpeGeneration(t, dir, "vuls"); m.Records != int64(len(cpeVulsFixture)) || m.Module != cpe.Name {
 		t.Errorf("vuls published %+v, want %d cpe records", m, len(cpeVulsFixture))
@@ -193,14 +188,11 @@ func TestIngestCpeNeedsNoDatabase(t *testing.T) {
 	}
 }
 
-// cpeServe points storage.dir at a new empty directory and both DSNs at a
-// database that does not answer: the CPE operations read only storage.dir.
-// It returns storage.dir.
+// cpeServe points storage.dir at a new empty directory: the CPE
+// operations read only storage.dir. It returns storage.dir.
 func cpeServe(t *testing.T) string {
 	t.Helper()
-	dir := cpeStorage(t)
-	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", secretServeDSN)
-	return dir
+	return cpeStorage(t)
 }
 
 // loadCpeFixtures ingests the nvd and vuls fixtures through the CLI.

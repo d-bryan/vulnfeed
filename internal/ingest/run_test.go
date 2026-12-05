@@ -23,12 +23,12 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
-// testIngestDSN is an ingest connection string for redaction: no test
+// testDSN is a connection string with credentials, for redaction: no test
 // connects to it.
 const (
-	testDBPassword = "pw-s3cret"                                                                        //nolint:gosec // G101: a fake password the tests check never leaks
-	testIngestDSN  = "postgres://vulnfeed_ingest:" + testDBPassword + "@db.internal:5432/vulnfeed_data" //nolint:gosec // G101: as above
-	testCode       = "v9.9.9-test"
+	testPassword = "pw-s3cret"                                                                      //nolint:gosec // G101: a fake password the tests check never leaks
+	testDSN      = "postgres://vulnfeed_ingest:" + testPassword + "@db.internal:5432/vulnfeed_data" //nolint:gosec // G101: as above
+	testCode     = "v9.9.9-test"
 )
 
 // env is a storage root, a clock and a log buffer.
@@ -49,7 +49,6 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) opts() ingest.Options {
 	return ingest.Options{
-		IngestDSN:   testIngestDSN,
 		StorageDir:  e.dir,
 		CodeVersion: testCode,
 		Logger:      slog.New(slog.NewJSONHandler(e.logs, nil)),
@@ -408,7 +407,7 @@ func TestRunRedactsSecrets(t *testing.T) {
 	o := e.opts()
 	o.HTTPProxy = "http://user:secret@proxy.internal:3128"
 	f := ingesttest.NewFileFake(ingesttest.Feeds("a"))
-	f.Fail("a", errors.New("dial "+testIngestDSN+" via http://user:secret@proxy.internal:3128 (password "+testDBPassword+")"))
+	f.Fail("a", errors.New("dial "+testDSN+" via http://user:secret@proxy.internal:3128 (password="+testPassword+")"))
 	e.run(t, f, o)
 
 	stored := e.records(t)["a"].LastError
@@ -416,7 +415,7 @@ func TestRunRedactsSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{"secret", testDBPassword} {
+	for _, secret := range []string{"secret", testPassword} {
 		if strings.Contains(string(raw), secret) {
 			t.Errorf("status file contains a secret: %s", raw)
 		}
@@ -432,11 +431,12 @@ func TestRunRedactsSecrets(t *testing.T) {
 // Spec source-status, "Recorded errors name no database location":
 // scenario "Connection string in a failure" (CR-023; design D6, owner
 // decision O1). The stored error loses the host, port, database and role
-// of the ingest connection; the ERROR log line keeps the host.
+// of a connection string an upstream error carries; the ERROR log line
+// keeps the host.
 func TestRunRecordsNoLocation(t *testing.T) {
 	e := newEnv(t)
 	f := ingesttest.NewFileFake(ingesttest.Feeds("a"))
-	f.Fail("a", fmt.Errorf("Failed to open DB. dbtype: postgres, dbpath: %s?search_path=msrc, err: migration failed", testIngestDSN)) //nolint:staticcheck // upstream's capitalised text, copied
+	f.Fail("a", fmt.Errorf("Failed to open DB. dbtype: postgres, dbpath: %s?search_path=msrc, err: migration failed", testDSN)) //nolint:staticcheck // upstream's capitalised text, copied
 	e.run(t, f, e.opts())
 
 	stored := e.records(t)["a"].LastError
@@ -661,52 +661,4 @@ func TestRunLabelsUnnamedItem(t *testing.T) {
 		}
 	}
 	e.current(t, "msrc")
-}
-
-// dbStub is a DBSource whose loads connect nowhere: they only note the DSN
-// they were given.
-type dbStub struct {
-	items []ingest.Item
-	dsns  []string
-	fail  error
-}
-
-func (d *dbStub) Name() string              { return "cve" }
-func (d *dbStub) Schema() string            { return "cve" }
-func (d *dbStub) Items() []ingest.Item      { return d.items }
-func (d *dbStub) StaleAfter() time.Duration { return 0 }
-func (d *dbStub) UpstreamVersion() string   { return "fake-v1" }
-func (d *dbStub) ApplyUpstreamSettings()    {}
-func (d *dbStub) Load(_ context.Context, dsn string, _ ingest.Item) error {
-	d.dsns = append(d.dsns, dsn)
-	return d.fail
-}
-
-// A DBSource item loads through the source's search_path DSN, and its
-// outcome is recorded in the status files like any other: the lock and the
-// status move to storage.dir for every source.
-func TestRunDBSourceRecordsInFiles(t *testing.T) {
-	e := newEnv(t)
-	src := &dbStub{items: ingesttest.Feeds("nvd", "jvn")}
-	if res := e.run(t, src, e.opts()); res != (ingest.Result{Succeeded: 2}) {
-		t.Fatalf("result = %+v, want 2 succeeded", res)
-	}
-	if len(src.dsns) != 2 || !strings.Contains(src.dsns[0], "search_path=cve") {
-		t.Errorf("Load DSNs = %q, want the cve search_path", src.dsns)
-	}
-	recs := e.records(t)
-	if r := recs["nvd"]; r.Source != "cve" || !r.LastSuccessAt.Equal(e.now) || r.UpstreamVersion != "fake-v1" {
-		t.Errorf("record nvd = %+v", r)
-	}
-
-	src.fail = errors.New("dbpath: " + testIngestDSN + ", err: boom")
-	if res := e.run(t, src, e.opts()); res != (ingest.Result{Failed: 2}) {
-		t.Fatalf("result = %+v, want 2 failed", res)
-	}
-	if r := e.records(t)["jvn"]; !strings.Contains(r.LastError, "boom") || strings.Contains(r.LastError, "db.internal") {
-		t.Errorf("record jvn = %+v, want the redacted error", r)
-	}
-	if _, err := store.Current(context.Background(), e.dir, "cve", "nvd"); !errors.Is(err, store.ErrNotPublished) {
-		t.Errorf("a DBSource item was published to storage.dir: Current error = %v, want ErrNotPublished", err)
-	}
 }

@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
@@ -41,8 +40,8 @@ func (it Item) String() string {
 }
 
 // Source is what a source module provides to ingest (design D12). Every
-// source also implements exactly one of DBSource and FileSource, which says
-// where its data goes.
+// source also implements FileSource: all data lives in storage.dir
+// (owned-sqlite-storage).
 type Source interface {
 	// Name is the source argument, such as "cve". Never "all".
 	Name() string
@@ -64,20 +63,6 @@ type Source interface {
 	ApplyUpstreamSettings()
 }
 
-// DBSource is a Source whose upstream library loads into PostgreSQL.
-type DBSource interface {
-	Source
-	// Schema is the PostgreSQL schema the source loads into, one of
-	// db.SourceSchemas.
-	Schema() string
-	// Load fetches and loads one item through sourceDSN, whose search_path
-	// is the source's schema. A returned error is the item's failure, and
-	// so is a panic on the calling goroutine, which Run recovers. A panic
-	// on a goroutine that Load or its upstream library starts ends the
-	// process (harden-ingest-runs design D3).
-	Load(ctx context.Context, sourceDSN string, it Item) error
-}
-
 // FileSource is a Source whose data lives in storage.dir. Each load fills a
 // new SQLite generation of one item, and Run publishes it only when the load
 // succeeds, so a failed load leaves the published generation in place.
@@ -91,8 +76,11 @@ type FileSource interface {
 	SchemaVersion() int
 	// LoadFile fetches one item and writes it through b.DB. It returns the
 	// meta fields only the source knows, such as the upstream version and
-	// the record count; Run sets the rest before it publishes. Errors and
-	// panics are the item's failure, as for DBSource.Load.
+	// the record count; Run sets the rest before it publishes. A returned
+	// error is the item's failure, and so is a panic on the calling
+	// goroutine, which Run recovers. A panic on a goroutine that LoadFile or
+	// its upstream library starts ends the process (harden-ingest-runs
+	// design D3).
 	LoadFile(ctx context.Context, b *store.Build, it Item) (store.Meta, error)
 }
 
@@ -115,13 +103,11 @@ type LoadedVersioner interface {
 }
 
 // CheckSources rejects a source list that ingest cannot run: an empty,
-// reserved or duplicate name, a source that is not exactly one of DBSource
-// and FileSource, or a DBSource schema that is not a source schema.
+// reserved or duplicate name, or a source that is not a FileSource.
 func CheckSources(srcs []Source) error {
 	seen := map[string]bool{}
 	for _, s := range srcs {
 		name := s.Name()
-		ds, isDB := s.(DBSource)
 		_, isFile := s.(FileSource)
 		switch {
 		case name == "":
@@ -130,10 +116,8 @@ func CheckSources(srcs []Source) error {
 			return fmt.Errorf("source name %q is reserved", All)
 		case seen[name]:
 			return fmt.Errorf("source %q is registered twice", name)
-		case isDB == isFile:
-			return fmt.Errorf("source %q must be exactly one of a database source and a file source", name)
-		case isDB && !slices.Contains(db.SourceSchemas, ds.Schema()):
-			return fmt.Errorf("source %q uses schema %q, want one of %s", name, ds.Schema(), strings.Join(db.SourceSchemas, ", "))
+		case !isFile:
+			return fmt.Errorf("source %q is not a file source; every source keeps its data in storage.dir", name)
 		}
 		seen[name] = true
 	}

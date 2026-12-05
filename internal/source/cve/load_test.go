@@ -425,8 +425,8 @@ func TestFileSourceIdentity(t *testing.T) {
 	if _, ok := src.(ingest.FileSource); !ok {
 		t.Error("the cve source is not an ingest.FileSource")
 	}
-	if _, ok := src.(ingest.DBSource); ok {
-		t.Error("the cve source is still an ingest.DBSource")
+	if err := ingest.CheckSources([]ingest.Source{src}); err != nil {
+		t.Error(err)
 	}
 }
 

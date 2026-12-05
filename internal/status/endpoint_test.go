@@ -191,17 +191,25 @@ func TestListSourcesOrderAndStates(t *testing.T) {
 	}
 }
 
-// Spec source-status, "Status needs the database": a read error, or no
-// reader at all (spec), gives 503 problem+json without connection details,
-// and a read error is logged with its cause (fix-api-data-edge-cases D3).
+// Spec source-status, "Status needs the database", now the status files: a
+// read error, or no reader at all (spec), gives 503 problem+json that names
+// what failed without a path or connection details, and a read error is
+// logged with its cause (fix-api-data-edge-cases D3).
 func TestListSourcesReadError(t *testing.T) {
 	const cause = "dial tcp 10.0.0.9:5432 user=vulnfeed_serve password=s3cret: refused"
-	for name, list := range map[string]func(context.Context) ([]status.Record, error){
-		"read error": func(context.Context) ([]status.Record, error) {
-			return nil, errors.New(cause)
+	for name, tc := range map[string]struct {
+		list   func(context.Context) ([]status.Record, error)
+		detail string
+	}{
+		"read error": {
+			list: func(context.Context) ([]status.Record, error) {
+				return nil, errors.New(cause)
+			},
+			detail: "source status is unavailable: the status files in storage.dir cannot be read",
 		},
-		"no reader": nil,
+		"no reader": {detail: "source status is unavailable: storage.dir is not configured"},
 	} {
+		list := tc.list
 		t.Run(name, func(t *testing.T) {
 			var logs bytes.Buffer
 			e := endpoint([]status.Item{{Source: "s", Feed: "a", Enabled: true}}, list)
@@ -212,6 +220,10 @@ func TestListSourcesReadError(t *testing.T) {
 			}
 			if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/problem+json") {
 				t.Errorf("content type = %q", ct)
+			}
+			var problem struct{ Detail string }
+			if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil || problem.Detail != tc.detail {
+				t.Errorf("detail = %q (%v), want %q", problem.Detail, err, tc.detail)
 			}
 			for _, leak := range []string{"10.0.0.9", "vulnfeed_serve", "s3cret"} {
 				if strings.Contains(rec.Body.String(), leak) {

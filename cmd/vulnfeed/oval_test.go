@@ -25,14 +25,12 @@ import (
 // ovalSamples is the oval module's sample feed directory.
 const ovalSamples = "../../internal/source/oval/testdata/feeds"
 
-// ovalStorage points storage.dir at a new empty directory and the ingest
-// DSN at a database that does not answer: `ingest oval` loads into
-// storage.dir and must never need PostgreSQL. It returns storage.dir.
+// ovalStorage points storage.dir at a new empty directory: `ingest oval`
+// loads into it. It returns storage.dir.
 func ovalStorage(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("VULNFEED_STORAGE_DIR", dir)
-	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
 	return dir
 }
 
@@ -178,9 +176,6 @@ func TestIngestOvalReleaseFailsExit3(t *testing.T) {
 	code, _, stderr := runCLI(t, "ingest", "oval")
 	if code != 3 {
 		t.Fatalf("second run: exit %d, want 3; stderr:\n%s", code, stderr)
-	}
-	if strings.Contains(stderr, "preparing database") {
-		t.Errorf("ingest oval prepared the database:\n%s", stderr)
 	}
 
 	if m := ovalGeneration(t, dir, "debian", "12"); m.Generation != debian12.Generation {

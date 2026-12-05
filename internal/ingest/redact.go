@@ -4,8 +4,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const redacted = "REDACTED"
@@ -18,7 +16,9 @@ var (
 	kvPassword = regexp.MustCompile(`(?i)(\bpassword\s*=\s*)('(?:[^'\\]|\\.)*'|\S+)`)
 )
 
-// The shapes in which an error can name where the database is (design D6).
+// The shapes in which an error can name where a host, a database or a file
+// is (design D6). PostgreSQL is gone, but an upstream or Go's net package
+// still gives these shapes, so every pattern stays.
 var location = []struct {
 	re   *regexp.Regexp
 	repl string
@@ -42,53 +42,21 @@ var location = []struct {
 // D6, owner decision O1):
 //
 //   - forLog removes credentials, for log lines (spec ingest-runs,
-//     "Recorded errors carry no secrets"). Logs keep the database host,
-//     port, database and role, so an operator can tell where ingest
-//     connected (spec database-setup).
-//   - forRecord also removes where the database is: the ingest connection's
-//     host, port, database and role, in every form a connection string or
-//     connection error carries them, for the error stored as lastError,
-//     which /v1/sources serves without authentication (spec source-status,
-//     "Recorded errors name no database location"). The proxy's host is not
-//     the database's location and stays.
-func newRedactors(ingestDSN, httpProxy string) (forLog, forRecord func(string) string) {
-	forLog = newRedactor(ingestDSN, httpProxy)
-	values := locationValues(ingestDSN)
+//     "Recorded errors carry no secrets"). Logs keep hosts, ports and
+//     paths, so an operator can tell what failed.
+//   - forRecord also removes every shape in location, for the error stored
+//     as lastError, which /v1/sources serves without authentication (spec
+//     source-status, "Recorded errors name no database location"). The
+//     proxy's host stays.
+func newRedactors(httpProxy string) (forLog, forRecord func(string) string) {
+	forLog = newRedactor(httpProxy)
 	return forLog, func(s string) string {
 		s = forLog(s)
 		for _, l := range location {
 			s = l.re.ReplaceAllString(s, l.repl)
 		}
-		for _, v := range values {
-			s = v.ReplaceAllString(s, "${1}"+redacted+"${2}")
-		}
 		return s
 	}
-}
-
-// locationValues matches, by value, the hosts, database and role of
-// ingestDSN wherever they stand alone in a message. Unix socket directories
-// (hosts that start with "/", which pgconn also adds as defaults) are left
-// out, so file paths in messages stay readable.
-func locationValues(ingestDSN string) []*regexp.Regexp {
-	cfg, err := pgconn.ParseConfig(ingestDSN)
-	if err != nil {
-		return nil
-	}
-	vals := []string{cfg.User, cfg.Database, cfg.Host}
-	for _, f := range cfg.Fallbacks {
-		vals = append(vals, f.Host)
-	}
-	var out []*regexp.Regexp
-	seen := map[string]bool{}
-	for _, v := range vals {
-		if v == "" || strings.HasPrefix(v, "/") || seen[v] {
-			continue
-		}
-		seen[v] = true
-		out = append(out, regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_-])`+regexp.QuoteMeta(v)+`($|[^A-Za-z0-9_-])`))
-	}
-	return out
 }
 
 // newRedactor returns a function that removes credentials from an error
@@ -98,10 +66,10 @@ func locationValues(ingestDSN string) []*regexp.Regexp {
 //
 //   - by structure: the userinfo of every URL, and every keyword-form
 //     password= value, whatever their content;
-//   - by value: the database password and the proxy's credentials, in their
-//     raw, percent-encoded and as-written forms, matched case-insensitively
-//     (percent-escapes may be upper or lower case).
-func newRedactor(ingestDSN, httpProxy string) func(string) string {
+//   - by value: the proxy's credentials, in their raw, percent-encoded and
+//     as-written forms, matched case-insensitively (percent-escapes may be
+//     upper or lower case).
+func newRedactor(httpProxy string) func(string) string {
 	var secrets []string
 	addPassword := func(p string) {
 		if p == "" {
@@ -109,9 +77,6 @@ func newRedactor(ingestDSN, httpProxy string) func(string) string {
 		}
 		userinfo := strings.TrimPrefix(url.UserPassword("x", p).String(), "x:")
 		secrets = append(secrets, p, url.QueryEscape(p), url.PathEscape(p), userinfo)
-	}
-	if cfg, err := pgconn.ParseConfig(ingestDSN); err == nil {
-		addPassword(cfg.Password)
 	}
 	if raw := rawUserinfo(httpProxy); raw != "" {
 		secrets = append(secrets, raw)

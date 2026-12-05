@@ -9,19 +9,14 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/status"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
 
 // Options configures a run.
 type Options struct {
-	// IngestDSN is the ingest role's connection string, without search_path.
-	// Only DBSource items connect through it; every run redacts it from
-	// recorded errors.
-	IngestDSN string
-	// StorageDir is storage.dir: it holds every source's lock and status
-	// records, and the generations of FileSource items.
+	// StorageDir is storage.dir: it holds every source's lock, status
+	// records and generations.
 	StorageDir string
 	// CodeVersion is this binary's version, recorded in each published
 	// generation.
@@ -60,10 +55,9 @@ func (r Result) Add(o Result) Result {
 // flock on an open file, so a killed run releases it with its process.
 //
 // A failed item is logged, recorded with its error and skipped, and the
-// data it had stays served: a DBSource's upstream replaces an item's rows
-// in its own transaction (design D13), and a FileSource's build is
-// discarded unpublished. Each outcome is recorded in
-// <storage.dir>/status/<source>.json after the load returns.
+// data it had stays served: its build is discarded unpublished. Each
+// outcome is recorded in <storage.dir>/status/<source>.json after the load
+// returns.
 //
 // A panic inside a load, on the goroutine Run calls it from, is that item's
 // failure: it is recorded as "load panicked: <value>" and logged with its
@@ -85,19 +79,11 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 		log.Info("nothing to ingest")
 		return Result{}, nil
 	}
-	r := runner{src: src, o: o, log: log}
-	switch s := src.(type) {
-	case FileSource:
-		r.file = s
-	case DBSource:
-		dsn, err := db.SourceDSN(o.IngestDSN, s.Schema())
-		if err != nil {
-			return Result{Stopped: 1}, err
-		}
-		r.db, r.sourceDSN = s, dsn
-	default:
-		return Result{Stopped: 1}, fmt.Errorf("source %s is neither a database nor a file source", src.Name())
+	fs, ok := src.(FileSource)
+	if !ok {
+		return Result{Stopped: 1}, fmt.Errorf("source %s is not a file source", src.Name())
 	}
+	r := runner{src: src, file: fs, o: o, log: log}
 
 	// The lock is taken first, so a fresh deployment's storage.dir is
 	// created here, and one that cannot be is reported once, naming it.
@@ -117,9 +103,9 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 	}()
 
 	files := status.Files{Dir: filepath.Join(o.StorageDir, "status")}
-	// Logs keep the database location; the recorded error, which
-	// /v1/sources serves, does not (design D6).
-	redact, redactRecorded := newRedactors(o.IngestDSN, o.HTTPProxy)
+	// Logs keep hosts and paths; the recorded error, which /v1/sources
+	// serves, does not (design D6).
+	redact, redactRecorded := newRedactors(o.HTTPProxy)
 	lv, reportsLoaded := src.(LoadedVersioner)
 	var res Result
 	for _, it := range items {
@@ -168,14 +154,12 @@ func Run(ctx context.Context, src Source, items []Item, o Options) (Result, erro
 	return res, nil
 }
 
-// runner loads the items of one source: exactly one of db and file is set.
+// runner loads the items of one source.
 type runner struct {
-	src       Source
-	db        DBSource
-	sourceDSN string
-	file      FileSource
-	o         Options
-	log       *slog.Logger
+	src  Source
+	file FileSource
+	o    Options
+	log  *slog.Logger
 }
 
 // panicError is a panic recovered from a load, with the stack of the
@@ -198,9 +182,6 @@ func (r runner) load(ctx context.Context, it Item, label string) (unchanged bool
 			unchanged, err = false, &panicError{value: v, stack: debug.Stack()}
 		}
 	}()
-	if r.file == nil {
-		return false, r.db.Load(ctx, r.sourceDSN, it)
-	}
 	err = r.loadFile(ctx, it, label)
 	if errors.Is(err, ErrUnchanged) {
 		return true, nil

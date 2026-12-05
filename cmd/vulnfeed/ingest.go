@@ -3,12 +3,10 @@ package main
 import (
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 )
 
@@ -19,9 +17,8 @@ type target struct {
 }
 
 // newIngestCmd builds `vulnfeed ingest <source|all>` (spec service-cli,
-// spec ingest-runs): it validates the source and selection, prepares the
-// database as the ingest role (spec database-setup) when a planned source
-// loads into it, then runs each source under storage.dir.
+// spec ingest-runs): it validates the source and selection, then runs each
+// source under storage.dir.
 func newIngestCmd(logger *slog.Logger) *cobra.Command {
 	var sel ingest.Selection
 	cmd := &cobra.Command{
@@ -42,7 +39,7 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 				return err
 			}
 
-			// Once, before preparation and before any item loads (design D7),
+			// Once, before any item loads (design D7),
 			// together with each planned source's own upstream settings
 			// (add-cve-module design D2).
 			if err := ingest.SetUpstreamSettings(cfg.Ingest.HTTPProxy); err != nil {
@@ -53,20 +50,12 @@ func newIngestCmd(logger *slog.Logger) *cobra.Command {
 			}
 			logUpstreamSettings(logger, cfg.Ingest.HTTPProxy)
 
-			// A run of file sources alone must not need PostgreSQL.
-			if slices.ContainsFunc(targets, func(t target) bool { _, ok := t.src.(ingest.DBSource); return ok }) {
-				logger.Info("preparing database", "database", db.Describe(cfg.Database.IngestDSN))
-				if err := db.Prepare(cmd.Context(), cfg.Database.IngestDSN, cfg.Database.ServeRole); err != nil {
-					return err
-				}
-			}
 			if len(targets) == 0 {
 				logger.Info("nothing to ingest: no source is known yet")
 				return nil
 			}
 
 			opts := ingest.Options{
-				IngestDSN:   cfg.Database.IngestDSN,
 				StorageDir:  cfg.Storage.Dir,
 				CodeVersion: codeVersion(),
 				HTTPProxy:   cfg.Ingest.HTTPProxy,
@@ -104,7 +93,7 @@ func logUpstreamSettings(logger *slog.Logger, httpProxy string) {
 }
 
 // plan resolves the source argument and selection into targets. Every
-// problem is a usage error (exit 2), found before any database work.
+// problem is a usage error (exit 2), found before storage.dir is touched.
 func plan(srcs []ingest.Source, arg string, sel ingest.Selection) ([]target, error) {
 	if err := ingest.CheckSources(srcs); err != nil {
 		return nil, fmt.Errorf("source modules are misconfigured: %w", err)

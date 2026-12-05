@@ -41,8 +41,8 @@ type Endpoint struct {
 	Items []Item
 	// StaleAfter is the global stale threshold (stale_after).
 	StaleAfter time.Duration
-	// List reads the stored records. Nil, as in `spec`, means nothing to
-	// read: the endpoint answers 503.
+	// List reads the stored records. Nil, as in `spec`, which has no
+	// storage.dir, means nothing to read: the endpoint answers 503.
 	List func(context.Context) ([]Record, error)
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
@@ -71,21 +71,20 @@ func Register(e Endpoint) func(huma.API) {
 			Errors: []int{http.StatusServiceUnavailable},
 		}, func(ctx context.Context, _ *struct{}) (*sourceListOutput, error) {
 			if e.List == nil {
-				return nil, huma.Error503ServiceUnavailable("source status is unavailable: no database configured")
+				return nil, huma.Error503ServiceUnavailable("source status is unavailable: storage.dir is not configured")
 			}
 			recs, err := e.List(ctx)
 			if err != nil {
 				// The error names files under storage.dir, so the body does
 				// not carry it; the log does, as the source modules' logs do.
-				// The 503 texts are unchanged from the PostgreSQL days. A
-				// cancelled request is not a fault: DEBUG only
+				// A cancelled request is not a fault: DEBUG only
 				// (fix-api-data-edge-cases D3).
 				if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 					logger.DebugContext(ctx, "the request was cancelled while reading source status", "error", err)
 				} else {
 					logger.ErrorContext(ctx, "reading source status failed", "error", err)
 				}
-				return nil, huma.Error503ServiceUnavailable("source status is unavailable: the database cannot be read")
+				return nil, huma.Error503ServiceUnavailable("source status is unavailable: the status files in storage.dir cannot be read")
 			}
 			now := time.Now()
 			if e.Now != nil {

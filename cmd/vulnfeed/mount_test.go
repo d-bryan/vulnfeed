@@ -55,8 +55,6 @@ func fakeSourceModules(t *testing.T, log *closeLog, failing string, failErr erro
 	}
 }
 
-const secretServeDSN = "postgres://vulnfeed_serve:s3cret@127.0.0.1:1/vulnfeed?connect_timeout=1" //nolint:gosec // G101: a fake password the tests check never leaks
-
 // lift-shared-module-code design D6: a module that fails to mount is a usage
 // error naming that module and its error; the modules mounted before it are
 // closed, in reverse.
