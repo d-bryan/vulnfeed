@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,22 +26,6 @@ import (
 	"github.com/vulsio/go-cve-dictionary/fetcher/vulncheck"
 	"github.com/vulsio/go-cve-dictionary/models"
 )
-
-// fetchHashes are the SHA-256 sums of the go-cve declarations fetch.go
-// restates, keyed as scanHTTPPaths keys them. On a go-cve bump
-// TestFetchMatchesUpstream fails when one changed: review the diff, carry it
-// into fetch.go, then update the sums. (Parallel wave ruling: these move into
-// port_test.go's portHashes once Task 3 lands.)
-var fetchHashes = map[string]string{
-	"db/rdb.go:RDBDriver.InsertJvn":   "a865ba4ae757830a3383921789fca7e85a06a597fead136e806a5f90f7c58021",
-	"db/rdb.go:RDBDriver.InsertMitre": "f1fd4d7f159ceb61b232f8e9b6c7638b2115c61fbace7494f00e07eff83c07c9",
-	"db/rdb.go:RDBDriver.InsertNvd":   "b5c0199e8d30304864595e354b7a77f8272c784664fc9671e765fc50eb631c72",
-}
-
-// fetchCopied lists the files of this package that copy go-cve-dictionary
-// code (Apache License 2.0); each keeps the upstream's notice and says what
-// changed (§4(b), (c)). It folds into copiedFromGoCVE once Task 3 lands.
-var fetchCopied = []string{"fetch.go"}
 
 // fetchFeeds is every cve feed, in source.go's order.
 var fetchFeeds = []string{FeedNVD, FeedVulnCheck, FeedEUVD, FeedCisco, FeedPaloAlto, FeedMitre, FeedFortinet, FeedJVN}
@@ -510,6 +493,83 @@ func TestStepsCancelled(t *testing.T) {
 	}
 }
 
+// feedSeam is the seam each feed's step reaches first.
+var feedSeam = map[string]string{
+	FeedNVD:       "nvdFetch",
+	FeedVulnCheck: "vulncheckFetch",
+	FeedEUVD:      "euvdFetch",
+	FeedCisco:     "ciscoFetch",
+	FeedPaloAlto:  "paloaltoFetch",
+	FeedMitre:     "mitreFetch",
+	FeedFortinet:  "fortinetFetch",
+	FeedJVN:       "jvnFetchConvert",
+}
+
+// recordSeams replaces every fetch seam with a fake that appends its name to
+// *called and returns err (nil: an empty, successful fetch).
+func recordSeams(t *testing.T, called *[]string, err error) {
+	t.Helper()
+	rec := func(name string) { *called = append(*called, name) }
+	fetchSwap(t, &nvdFetch, func() (string, error) { rec("nvdFetch"); return t.TempDir(), err })
+	fetchSwap(t, &mitreFetch, func() (string, error) { rec("mitreFetch"); return t.TempDir(), err })
+	fetchSwap(t, &jvnFetchConvert, func(map[string]map[string]models.Jvn, []string) error { rec("jvnFetchConvert"); return err })
+	fetchSwap(t, &vulncheckFetch, func([]string) (iter.Seq2[models.Vulncheck, error], error) {
+		rec("vulncheckFetch")
+		return fakeSeq(models.Vulncheck{}, nil), err
+	})
+	fetchSwap(t, &euvdFetch, func([]string) (iter.Seq2[models.Euvd, error], error) {
+		rec("euvdFetch")
+		return fakeSeq(models.Euvd{}, nil), err
+	})
+	fetchSwap(t, &ciscoFetch, func() (iter.Seq2[models.Cisco, error], error) {
+		rec("ciscoFetch")
+		return fakeSeq(models.Cisco{}, nil), err
+	})
+	fetchSwap(t, &paloaltoFetch, func() (iter.Seq2[models.Paloalto, error], error) {
+		rec("paloaltoFetch")
+		return fakeSeq(models.Paloalto{}, nil), err
+	})
+	fetchSwap(t, &fortinetFetch, func() ([]models.Fortinet, error) { rec("fortinetFetch"); return nil, err })
+}
+
+// Each feed's default step calls its own upstream seam and no other, so
+// swapping two feeds' entries in defaultSteps fails here.
+func TestDefaultStepsMapFeedToSeam(t *testing.T) {
+	var called []string
+	recordSeams(t, &called, errors.New("stop"))
+	for _, feed := range fetchFeeds {
+		t.Run(feed, func(t *testing.T) {
+			called = nil
+			if err := defaultSteps[feed](t.Context(), collect(new([]fetched))); err == nil {
+				t.Error("step returned nil, want the seam's error")
+			}
+			if want := []string{feedSeam[feed]}; !slices.Equal(called, want) {
+				t.Errorf("step called %v, want %v", called, want)
+			}
+		})
+	}
+}
+
+// A step started with a cancelled context returns it before it downloads
+// anything: the upstream fetchers take no ctx, so only the step can stop.
+func TestStepsCancelledBeforeFetch(t *testing.T) {
+	var called []string
+	recordSeams(t, &called, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, feed := range fetchFeeds {
+		t.Run(feed, func(t *testing.T) {
+			called = nil
+			if err := defaultSteps[feed](ctx, collect(new([]fetched))); err != context.Canceled { //nolint:errorlint // the step must return ctx.Err() itself, as the other cancellation paths do
+				t.Errorf("err = %v, want context.Canceled unwrapped", err)
+			}
+			if len(called) != 0 {
+				t.Errorf("fetch seams called: %v, want none", called)
+			}
+		})
+	}
+}
+
 // Every feed has a default step, and every seam starts as the upstream
 // function it stands for (phase 3 F16), so a test swap cannot leak into
 // ingest unnoticed.
@@ -566,52 +626,5 @@ func TestStepsZeroEmitted(t *testing.T) {
 	}
 	if !reflect.DeepEqual(nvds, make([]models.Nvd, 2)) || !reflect.DeepEqual(advs, make([]models.Fortinet, 2)) {
 		t.Errorf("records still held after emit: %v, %v", nvds, advs)
-	}
-}
-
-// fetch.go restates go-cve's year and merge loops: on a go-cve bump this
-// fails when one changed. Review the diff, carry it into fetch.go, then
-// update fetchHashes.
-func TestFetchMatchesUpstream(t *testing.T) {
-	hashes, _ := scanHTTPPaths(t, upstreamSourceDir(t))
-	want := []string{"db/rdb.go:RDBDriver.InsertJvn", "db/rdb.go:RDBDriver.InsertMitre", "db/rdb.go:RDBDriver.InsertNvd"}
-	if got := slices.Sorted(maps.Keys(fetchHashes)); !slices.Equal(got, want) {
-		t.Errorf("fetchHashes keys = %v, want %v", got, want)
-	}
-	for name, sum := range fetchHashes {
-		got, ok := hashes[name]
-		switch {
-		case !ok:
-			t.Errorf("go-cve no longer declares %s; review the bump against fetch.go", name)
-		case got != sum:
-			t.Errorf("go-cve %s changed (sha256 %s, want %s); carry the change into fetch.go, then update fetchHashes", name, got, sum)
-		}
-	}
-}
-
-// Every file in fetchCopied carries go-cve's Apache-2.0 notice and names
-// the go-cve version go.mod pins, so a bump cannot leave it stale silently.
-func TestFetchCopiedCarriesNotice(t *testing.T) {
-	gomod, err := os.ReadFile(filepath.Join("..", "..", "..", "go.mod"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`github\.com/vulsio/go-cve-dictionary (v\S+)`).FindSubmatch(gomod)
-	if m == nil {
-		t.Fatal("go.mod does not require go-cve-dictionary")
-	}
-	for _, f := range fetchCopied {
-		src, err := os.ReadFile(f) //nolint:gosec // G304: a file name from this package's own directory
-		if err != nil {
-			t.Fatal(err)
-		}
-		header, _, _ := strings.Cut(string(src), "\nimport")
-		flat := strings.Join(strings.Fields(strings.ReplaceAll(header, "//", " ")), " ")
-		if !strings.Contains(flat, "go-cve-dictionary") || !strings.Contains(flat, "Apache License") {
-			t.Errorf("%s: header does not carry go-cve-dictionary's Apache License notice", f)
-		}
-		if !strings.Contains(flat, string(m[1])) {
-			t.Errorf("%s: header does not name go-cve %s, the version in go.mod; check the copy again", f, m[1])
-		}
 	}
 }

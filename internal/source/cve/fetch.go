@@ -11,8 +11,9 @@ package cve
 // gone); a JVN year's records are emitted in key order, not map order; each
 // NVD record carries its published file's bytes; each record is zeroed once
 // emitted, so the converted years are not all held at once
-// (bound-ingest-memory D3); and ctx is checked between years and records.
-// TestFetchMatchesUpstream holds the three loops to their pinned source.
+// (bound-ingest-memory D3); and ctx is checked before each step's first fetch, between years and
+// between records.
+// TestPortMatchesUpstream holds the three loops to their pinned source.
 //
 // Ruling F13: upstream's nvd.Convert and mitre.Convert run convertToModel
 // on worker goroutines and give up after ten minutes, closing the channels
@@ -106,6 +107,9 @@ func yearsFrom(first int) []string {
 // nvdYears is the loop of RDBDriver.InsertNvd. A Rejected item never
 // reaches emit: nvd.Convert drops it.
 func nvdYears(ctx context.Context, emit Emit) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	cvelog.Infof("Fetching CVE information from NVD.")
 	dir, err := nvdFetch()
 	if err != nil {
@@ -151,6 +155,9 @@ func emitNvdYear(ctx context.Context, emit Emit, yearDir string, cves []models.N
 
 // mitreYears is the loop of RDBDriver.InsertMitre.
 func mitreYears(ctx context.Context, emit Emit) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	cvelog.Infof("Fetching CVE information from MITRE.")
 	dir, err := mitreFetch()
 	if err != nil {
@@ -180,6 +187,9 @@ func mitreYears(ctx context.Context, emit Emit) error {
 // once that year is fetched. Entries the recent and modified feeds file
 // under a year outside 1998 to this year are never emitted, as upstream.
 func jvnYears(ctx context.Context, emit Emit) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	// {"year": {"JVNID#CVE-ID": Jvn}}
 	uniq := map[string]map[string]models.Jvn{}
 	cvelog.Infof("Fetching CVE information from JVN(recent, modified).")
@@ -210,6 +220,9 @@ func jvnYears(ctx context.Context, emit Emit) error {
 
 // fortinetAll emits each advisory fortinet.FetchConvert returns.
 func fortinetAll(ctx context.Context, emit Emit) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	advs, err := fortinetFetch()
 	if err != nil {
 		return fmt.Errorf("fetch: %w", err)
@@ -222,6 +235,9 @@ func fortinetAll(ctx context.Context, emit Emit) error {
 // its own cleanup (the upstream iterators remove their downloaded trees).
 func seqStep[T any](fetch func() (iter.Seq2[T, error], error)) FetchStep {
 	return func(ctx context.Context, emit Emit) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		seq, err := fetch()
 		if err != nil {
 			return fmt.Errorf("fetch: %w", err)

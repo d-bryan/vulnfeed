@@ -38,6 +38,10 @@ var portHashes = map[string]string{
 	"db/rdb.go:RDBDriver.GetAdvisoriesFortinet":        "df9a95299b6e98efc286b3d1e5642c53bc46a646a8f04671e08a80319ee064c5",
 	"db/rdb.go:RDBDriver.GetAdvisoriesPaloalto":        "4e98259a92d0163b20fbf4f33145387084eacfed544f72aafd1511cba4691fe0",
 	"db/rdb.go:RDBDriver.GetAdvisoriesCisco":           "5dee5f021c1b2abbf1d9b6850f6d0b202bd312c971332cc988a06a8160e15111",
+	// The fetch loops fetch.go restates.
+	"db/rdb.go:RDBDriver.InsertJvn":   "a865ba4ae757830a3383921789fca7e85a06a597fead136e806a5f90f7c58021",
+	"db/rdb.go:RDBDriver.InsertMitre": "f1fd4d7f159ceb61b232f8e9b6c7638b2115c61fbace7494f00e07eff83c07c9",
+	"db/rdb.go:RDBDriver.InsertNvd":   "b5c0199e8d30304864595e354b7a77f8272c784664fc9671e765fc50eb631c72",
 	// Copied by the parity recorder's gormInsert (phase 4 ruling F9), so
 	// the parity goldens hold the rows upstream writes.
 	"db/rdb.go:insertNvd":   "8993ab0f0e88e3479dfb2845a347fe07bcf3210dfddc6dd38b0e9ddcd607e01a",
@@ -57,7 +61,7 @@ var portRenames = map[string]string{
 // License 2.0). Each keeps the upstream's notice and says what changed
 // (§4(b), (c)); go-cve's licence ships with the binary's generated
 // third-party licences (untrack-spikes-generate-licences D3).
-var copiedFromGoCVE = []string{"match.go"}
+var copiedFromGoCVE = []string{"fetch.go", "match.go"}
 
 // Every portHashes sum equals upstream's declaration at the pinned version.
 func TestPortMatchesUpstream(t *testing.T) {
