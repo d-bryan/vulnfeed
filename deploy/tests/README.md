@@ -40,12 +40,12 @@ The script:
 4. prints, per run, the exit code, the time, the peak memory and `/tmp`, one
    line per item (loaded with its duration, or failed with its error) and a
    warning if any archive entry was refused as an insecure file path;
-5. prints each PostgreSQL schema's size, the size of `oval` (in all and per
-   release) and `msrc` under `storage.dir` (`du` of the `vfdata` volume,
-   through a read-only container of the ingest image), and
-   `GET /v1/sources`. `oval` and `msrc` are SQLite files, so they have no
-   schema size; an item's size includes the previous generation, which is
-   if any, kept for readers still on it;
+5. prints each PostgreSQL schema's size (`cve` and `meta`), the size of
+   `oval` and `cpe` (in all and per release or feed) and `msrc` under
+   `storage.dir` (`du` of the `vfdata` volume, through a read-only container
+   of the ingest image), and `GET /v1/sources`. `oval`, `msrc` and `cpe` are
+   SQLite files, so they have no schema size; an item's size includes the
+   previous generation, if any, kept for readers still on it;
 6. removes the project with its volume (`down -v`) and its two `:test`
    images, unless `--keep`; the build cache stays.
 
@@ -108,19 +108,75 @@ generation, as this was its first load; after a reload the previous
 generation stays beside the new one, for readers still on it, so plan for
 up to twice these sizes.
 
+Measured on 2026-12-05 (owned-sqlite-storage phase 3, `cpe` on
+`storage.dir`), on the same Podman machine (8 vCPUs, 14.9 GiB), with the
+default feeds and `GOMEMLIMIT=8GiB` (`deploy/tests/full-ingest.sh --keep cpe`,
+which is `make full-ingest SOURCES=cpe` with the stack kept afterwards):
+
+| Run | Time | Peak `anon` | Peak `memory.peak` | Peak `/tmp` | `storage.dir` afterwards |
+|---|---|---|---|---|---|
+| `ingest cpe` (`nvd`, `vuls`; `jvn` off) | 347 s, exit 3: `nvd` failed after 345 s, `vuls` loaded in 0.3 s | 0.93 GiB | 7.36 GiB | 8.71 GiB | 140 KB (`vuls` only) |
+
+**This is not a full load, and today's 6.5 min, 4.8 GiB and 0.9 GB (above)
+have no comparable figure yet.** `nvd` fetched in full (about 5 min 15 s,
+the two GHCR artifacts), then failed about 30 s into conversion on one CPE
+of 2,123,952: `cpe:2.3:a:hucommerce:magyar_kiegészítések_woocommerce_webáruházakhoz:…`.
+go-cpe escapes a non-ASCII WFN value byte by byte, so its converted product,
+title and formatted string are not valid UTF-8, which the load refuses
+(`the product is not valid UTF-8`). The pre-phase-3 build fails the same
+feed on the same data, as PostgreSQL refuses the row (`invalid byte
+sequence for encoding "UTF8": 0xc3 0x5c`; `compare.sh`'s old-side ingests,
+below), so no deployment can load `nvd` CPEs until the feed or go-cpe
+changes. What to do is an owner decision (the spec's phase 3 notes). A
+count over the whole feed, with go-cpe's fetcher and converter outside the
+container, found that one row and no other. The peak `anon` covers the
+fetch and the first chunks only; the goroutine-leak reading (the earlier
+4.8 GiB peak coming from upstream's 25-entry `ConvertToModels` calls) is
+neither borne out nor refuted by this run, and stays UNVERIFIED.
+
+An off-tree experiment, not this build: a scratch copy of the phase 3 code
+in which that one refusal skips the row instead of failing the item, run
+on the host (macOS, 18 threads, `GOMEMLIMIT=8GiB`) as `vulnfeed ingest cpe
+--feed nvd`. It loaded the other 2,123,951 rows and published in 707 s
+(11 min 47 s, most of it the two GHCR fetches over the host's network), at a
+maximum resident set of 1.27 GiB (`/usr/bin/time -l`), into one 522 MiB
+generation (`cpe/nvd`), against 0.9 GB in PostgreSQL before. Host RSS is not
+the container's cgroup `anon`, so this is an indication only: the full load
+stays far under the 8 GiB limit and under the earlier 4.8 GiB process peak,
+which fits the goroutine-leak reading but does not prove it (no heap or
+goroutine profile was taken).
+
+Readiness cost, measured on the same kept stack (`vuls` published, `nvd`
+never published, every other source never loaded), 500 sequential requests
+each from the host:
+
+| Configuration | `/readyz` median / p95 | `/v1/sources` median / p95 |
+|---|---|---|
+| `nvd` and `vuls` enabled, `jvn` off | 0.90 / 1.05 ms | 1.54 / 1.91 ms |
+| all three enabled (a second `serve` with `VULNFEED_SOURCES_CPE_JVN=true`) | 0.94 / 1.16 ms | 1.54 / 1.88 ms |
+
+Both open each configured item's `CURRENT` (and a published generation's
+`meta`) on every request; with cpe's feeds added the cost stays about 1 ms
+and 1.5 ms, and the third feed adds no measurable time. `jvn` itself could
+not be loaded for this: its fetch from jvndb.jvn.jp timed out after 13.5 min
+(`Timeout Fetching JVN`), so `jvn` was measured never published. `GET
+/healthz` took 0.58 ms median on the same stack. This `SOURCES=cpe` run
+printed no PostgreSQL schema sizes: it left no `cve` or `meta` schema to
+size.
+
 The machine needs room for the largest of these at once: an ingest
 container's peak memory beside PostgreSQL, and the database plus the largest
 unpacked artifact on disk.
 
 ## Comparisons: `compare.sh`
 
-`deploy/tests/compare.sh <old-git-ref> msrc|oval` checks that the working
+`deploy/tests/compare.sh <old-git-ref> msrc|oval|cpe` checks that the working
 tree answers one source's operations byte for byte as an older build does,
 on real data. It runs on the same `vulnfeed-test` project, sequentially, and
 never touches the working tree or the branch. The old ref is the commit
 before the source moved (for `oval`, `d10a3f3`, local `staging` before
-owned-sqlite-storage phase 2), never a branch that already holds the move.
-Both modes need the owner's `vulnfeed-local` stack down, because
+owned-sqlite-storage phase 2; for `cpe`, `64b8220`, before phase 3), never a branch that already holds the move.
+Every mode needs the owner's `vulnfeed-local` stack down, because
 `deploy/compose.yaml` pins its container names.
 
 ### `msrc`
@@ -207,3 +263,60 @@ deploy/tests/compare.sh d10a3f3 oval
 
 Add one row per run, with the date, both refs as commits, the releases, the
 count, and the triage of every difference.
+
+### `cpe`
+
+1. as `msrc`, it extracts and builds both trees;
+2. a settings file sets `sources.cpe` to the default feeds, `nvd` and
+   `vuls` on and `jvn` off, for both builds;
+3. right before each side's `ingest cpe`, it records the feeds in
+   `<side>-feeds.txt`: the time, the manifest digests of the two GHCR tags
+   go-cpe's `nvd` fetcher reads (`vuls-data-db:vuls-data-raw-nvd-api-cpe`
+   and `…-cpematch`) and the SHA-256 of `annotation/vuls.json` on `master`,
+   which the `vuls` fetcher reads;
+4. the old build starts and runs `ingest cpe`. From its answers the script
+   writes the request list once:
+   - the walk of `listCpeVendorProducts` at `limit=50`, the largest page;
+   - `COMPARE_SAMPLE` (2,000) (vendor, product) pairs sampled with the same
+     seeded generator from the distinct pairs of that walk, each a walk of
+     `listCpes` at `limit=50`;
+   - `COMPARE_SEARCH` (200) `searchCpes` requests at `limit=50`, whose
+     title is `"<vendor> <product>"` of the first sampled pairs with the WFN
+     backslashes removed (a title over 128 characters is 422 on both sides);
+   - `/v1/cpes/nosuch/pair` (an empty page) and
+     `/v1/cpes/vendor-products?cursor=!!` (422);
+5. it replays the list on the old build, runs `down -v`, then starts the new
+   build, runs `ingest cpe` and replays the same list, one request at a
+   time, so the two-slot search gate never answers busy. A paged request
+   follows `nextCursor` and is kept as all its pages;
+6. it counts the requests whose status or body differ, byte for byte, with
+   no canonicalization: no CPE array has unspecified order. The last line is
+   `compare: <d> of <n> requests differ (...)`.
+
+An `ingest cpe` that exits 3 (a feed failed, the others loaded) does not end
+the run: a feed can hold data that neither build can store. What loaded is
+compared, and one more request compares the outcome, the exit code and each
+cpe feed's status in `GET /v1/sources`, so a feed that fails on one side only
+is a difference. The failed feed's error is printed for each side. Any other
+non-zero exit ends the run.
+
+go-cpe's feeds cannot be pinned (`nvd` fetches GHCR tags by name, `vuls`
+the `master` branch), so the two ingests run back to back and a feed can
+move between them. On any difference the script keeps the same evidence as
+`oval`, plus both `<side>-feeds.txt`. **Before counting a difference, check
+it against the feed:** a digest or SHA-256 that differs between the two
+records means the feed moved, and the difference is recorded as such if the
+moved feed explains it (for example, a pair or entry only one side holds);
+any other difference is a behaviour change and stops the phase for the
+owner.
+
+It reaches the real network (ghcr.io, raw.githubusercontent.com, and the
+ingests' feeds).
+
+```sh
+deploy/tests/compare.sh 64b8220 cpe
+```
+
+| Date | Old ref | New | Feeds | Requests | Requests that differ |
+|---|---|---|---|---|---|
+| 2026-12-05 (ingests at 2026-12-05T03:24Z, old, and 03:30Z, new; a first run at 02:55Z stopped when the old ingest exited 3, which led to the partial-ingest rule above) | `64b8220` | working tree on `9880b6f` (phase 3 Go code) | `nvd` and `vuls` | 6: the `vuls` walk (1 page, 1 pair, `golang`/`go`), its `listCpes` walk, 1 search, the 2 bad requests and the outcome | 0. Thin: `nvd` failed on both sides on the same CPE (old: PostgreSQL `invalid byte sequence for encoding "UTF8": 0xc3 0x5c`; new: `the product is not valid UTF-8`, `hucommerce`), so only `vuls`, one pair, was compared; the outcome (exit 3, `nvd` unavailable, `vuls` ok, `jvn` disabled) matched. No triage needed. A comparison with `nvd` waits for the owner's decision on that row (spec, phase 3 notes) |

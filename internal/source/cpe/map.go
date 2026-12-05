@@ -1,6 +1,6 @@
 package cpe
 
-// mapPair maps a pair read from categorized_cpes (design D10).
+// mapPair maps a pair read from a feed's cpe table (design D10).
 func mapPair(p pairRow) CpeVendorProduct {
 	return CpeVendorProduct{Vendor: p.vendor, Product: p.product}
 }

@@ -262,8 +262,13 @@ check "compose run --rm ingest cve --feed cisco exits 2 naming sources.cve.cisco
 
 # TEST-017, CPE part (add-cpe-module design D14): the vuls feed is one small
 # JSON file from GitHub (no GHCR), loaded by the one-shot ingest service;
-# serve reads it back through all three CPE operations. Vendor, product and
-# title come from the loaded rows.
+# serve reads it back through all three CPE operations. CPE data is a SQLite
+# generation per feed in vfdata (owned-sqlite-storage phase 3), so vendor,
+# product and title come from the feed itself: annotation/vuls.json on the
+# master branch, the URL go-cpe's fetcher/vuls fetches at v0.10.0. The entry
+# is the first with a title whose first CPE's vendor and product (formatted
+# string fields 4 and 5) are plain [a-z0-9_]: for such values the formatted
+# string's field equals the stored WFN value, so no unescaping is needed.
 set +e
 cpe_out=$(compose run --rm ingest cpe --feed vuls 2>&1)
 cpe_code=$?
@@ -273,15 +278,30 @@ if [ "$cpe_code" != 0 ]; then
 	echo "e2e: ingest output (last 20 lines):" >&2
 	printf '%s\n' "$cpe_out" | tail -20 >&2
 fi
+check "ingest published /var/lib/vulnfeed/cpe/vuls/CURRENT into the vfdata volume" \
+	vfdata_file_exists cpe/vuls/CURRENT
+vuls_feed=$docdir/vuls.json
+vendor=
+product=
+title=
+set +e
+curl -sf --max-time 120 -o "$vuls_feed" https://raw.githubusercontent.com/vulsio/go-cpe-dictionary/master/annotation/vuls.json
+vuls_code=$?
+set -e
+check "download of go-cpe-dictionary's annotation/vuls.json succeeds" test "$vuls_code" = 0
+if [ "$vuls_code" = 0 ]; then
+	vuls_pick=$(jq -r 'first(.[] | select((.title // "") != "" and ((.cpes // []) | length) > 0)
+		| (.cpes[0] | split(":")) as $f
+		| select(($f[3] // "" | test("^[a-z0-9_]+$")) and ($f[4] // "" | test("^[a-z0-9_]+$")))
+		| [$f[3], $f[4], .title] | @tsv)' "$vuls_feed" 2>/dev/null || true)
+	IFS=$'\t' read -r vendor product title <<<"$vuls_pick" || true
+fi
+check "vuls.json gives a vendor, product and title ('${vendor}' '${product}' '${title}')" \
+	bash -c "[ -n \"\$1\" ] && [ -n \"\$2\" ] && [ -n \"\$3\" ]" _ "$vendor" "$product" "$title"
+# psql_one stays for the examples' inputs below: cve is still in PostgreSQL.
 psql_one() {
 	compose exec -T postgres psql -U postgres -d vulnfeed -tAc "$1" 2>/dev/null || true
 }
-cpe_id=$(psql_one "SELECT id FROM cpe.categorized_cpes WHERE fetch_type = 'vls' AND title <> '' ORDER BY id LIMIT 1" | tr -d '[:space:]')
-vendor=$(psql_one "SELECT vendor FROM cpe.categorized_cpes WHERE id = ${cpe_id:-0}")
-product=$(psql_one "SELECT product FROM cpe.categorized_cpes WHERE id = ${cpe_id:-0}")
-title=$(psql_one "SELECT title FROM cpe.categorized_cpes WHERE id = ${cpe_id:-0}")
-check "cpe.categorized_cpes holds a vuls CPE ('${vendor}' '${product}' '${title}')" \
-	bash -c "[ -n \"\$1\" ] && [ -n \"\$2\" ] && [ -n \"\$3\" ]" _ "$vendor" "$product" "$title"
 enc() { jq -rn --arg v "$1" '$v | @uri'; }
 check "GET /v1/cpes/vendor-products holds $vendor/$product" \
 	bash -c "curl -sf '$base/v1/cpes/vendor-products' | jq -e --arg v \"\$1\" --arg p \"\$2\" \

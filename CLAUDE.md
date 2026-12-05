@@ -2,7 +2,7 @@
 
 ## What this is
 
-`vulnfeed` is a greenfield rewrite that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. `cve` and `cpe` are each stored in their own PostgreSQL schema; `msrc` and `oval` are stored as SQLite generations under `storage.dir`, one per load (owned-sqlite-storage, phases 1 and 2; the others follow). All four are served through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
+`vulnfeed` is a greenfield rewrite that will replace `../vulnerability-feed`. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. `cve` is stored in its own PostgreSQL schema; `msrc`, `oval` and `cpe` are stored as SQLite generations under `storage.dir`, one per load (owned-sqlite-storage, phases 1 to 3; `cve` follows). All four are served through one Huma v2 REST API. `../vulnerability-feed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
 
 The old repo is a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, its own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
 
@@ -20,7 +20,7 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `internal/status/` | Status records (`status/<source>.json` in `storage.dir`, `meta.source_status` for items without a file) and `GET /v1/sources` |
 | `internal/{buildinfo,cache,cveid,linkcheck}/` | Code the modules share: upstream version, list cache, CVE ID order, linkname test helpers |
 | `internal/config/`, `internal/archtest/` | Our configuration (private `viper.New()`); the TEST-010 module-boundary check |
-| `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations. `msrc` and `oval` are on `storage.dir`: each writes a SQLite generation through `ingest.FileSource` (`load.go`, `sql/schema.sql`, sqlc queries in `sqlitedb/`) and reads it through `store.Reader` (`store.go`); neither has a PostgreSQL schema, tables or migrations |
+| `internal/source/{cve,cpe,oval,msrc}/` | One source module per upstream: ingest source, read driver or store, DTOs and mappers, API operations. `msrc`, `oval` and `cpe` are on `storage.dir`: each writes a SQLite generation through `ingest.FileSource` (`load.go`, `sql/schema.sql`, sqlc queries in `sqlitedb/`) and reads it through `store.Reader` (`store.go`); none has a PostgreSQL schema, tables or migrations |
 | `internal/{store,durable}/` | `storage.dir`: generations, `CURRENT`, the per-source file lock, and the write-fsync-rename sequence the status files share |
 | `api/` | Generated `openapi.yaml` and `openapi-3.0.yaml` |
 | `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `sql/roles.sql`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
@@ -137,7 +137,7 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 
 - Our own configuration uses a private `viper.New()`.
 - forbidigo bans every package-level `viper.*` identifier (`^viper\.\w+$`, except `viper.New`) outside `internal/ingest/upstream.go`, whose `SetUpstreamSettings` sets them all: the viper keys, `http.DefaultTransport` and the git environment.
-- Each module's `ApplyUpstreamSettings()` sets its upstream's `config.Revision`.
+- `cve`'s and `oval`'s `ApplyUpstreamSettings()` set their upstream's `config.Revision`; `msrc`'s and `cpe`'s do nothing.
 - Two values break things silently if changed: `http-proxy` must stay empty (the proxy goes on the default transport instead), and `threads` must be set (unset, go-cpe deadlocks).
 - `TestServeLeavesUpstreamSettingsUnset` guards all of this.
 - Values and reasons: `.claude/rules/core.md`.

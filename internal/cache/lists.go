@@ -1,8 +1,8 @@
 // Package cache holds the stamp-scoped list cache the cve and cpe modules
 // share (ADR-005; lift-shared-module-code design D4). It imports no
 // upstream package and no source module. A module stamps its entries either
-// from a StampFunc (Get; cve, and cpe until it moves to files) or from the
-// generation names it read (GetAt; file-backed modules).
+// from a StampFunc (Get; cve) or from the generation names it read (GetAt;
+// file-backed modules, cpe).
 package cache
 
 import (
@@ -20,11 +20,11 @@ import (
 
 // Stamp says which state of a source's data a cache entry belongs to: the
 // source's fetch_meta.LastFetchedAt, plus a sequence number for a module
-// whose data can change without a new fetch time (the cpe module's
-// MAX(categorized_cpes.id), fix-api-data-edge-cases D4). Two stamps are
-// equal when every part is. A file-backed module (cpe) sets Gen instead: the
-// generation names of the files a request read, so a republished file is a
-// new stamp.
+// whose data can change without a new fetch time (fix-api-data-edge-cases
+// D4; cpe used MAX(categorized_cpes.id) while it was on PostgreSQL). Two
+// stamps are equal when every part is. A file-backed module (cpe) sets Gen
+// instead: the generation names of the files a request read, so a
+// republished file is a new stamp.
 type Stamp struct {
 	At  time.Time
 	Seq int64

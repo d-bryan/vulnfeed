@@ -3,12 +3,13 @@
 #
 #   deploy/tests/compare.sh <old-git-ref> msrc
 #   deploy/tests/compare.sh <old-git-ref> oval
+#   deploy/tests/compare.sh <old-git-ref> cpe
 #
-# Confirms that the build in the working tree answers the MSRC or the OVAL
+# Confirms that the build in the working tree answers the MSRC, OVAL or CPE
 # operations byte for byte as the build at <old-git-ref> does, on real data.
 # Environment: COMPARE_SAMPLE (default 2000) sets how many IDs of each kind
 # are requested; VULNFEED_TEST_PORT (default 18080); for oval,
-# COMPARE_OVAL_RELEASES (below).
+# COMPARE_OVAL_RELEASES (below); for cpe, COMPARE_SEARCH (below).
 #
 # msrc mode, in order, on the vulnfeed-test compose project:
 #
@@ -68,12 +69,45 @@
 #    directories, the request list, the ingest logs and each side's
 #    GET /v1/sources.
 #
+# cpe mode: steps 1, 4 and 5 as above, with `ingest cpe`, and:
+#
+#  - Settings. A settings file sets sources.cpe to the default feeds (nvd
+#    and vuls on, jvn off). go-cpe's feeds cannot be pinned (nvd fetches two
+#    GHCR tags by name, vuls fetches the master branch), so the two ingests
+#    run back to back. Right before each ingest the script records the two
+#    GHCR manifest digests and vuls.json's SHA-256 (<side>-feeds.txt), so a
+#    difference can be checked against the feed before it counts
+#    (deploy/tests/README.md).
+#  - Request list, made once from the old side after its ingest: the walk of
+#    listCpeVendorProducts (limit=50, the maximum); COMPARE_SAMPLE (vendor,
+#    product) pairs, chosen by the same sampler, seed 5, from the distinct
+#    pairs of that walk, each a listCpes walk at limit=50; COMPARE_SEARCH
+#    (default 200) searchCpes requests at limit=50, whose title is
+#    "<vendor> <product>" with WFN backslashes removed, from the first
+#    sampled pairs; /v1/cpes/nosuch/pair and
+#    /v1/cpes/vendor-products?cursor=!! (422).
+#  - Replay. The list is replayed on each side, one request at a time, so
+#    the two-slot search gate never answers busy. A paged request follows
+#    nextCursor and keeps every page's status and body, in order, as one
+#    request.
+#  - Comparison. Status and body compare byte for byte, with no
+#    canonicalization: no CPE array has unspecified order.
+#  - A partly failed ingest. An `ingest cpe` that exits 3 (a feed failed, the
+#    others loaded) does not end the run, since a feed can hold data neither
+#    build can store; what loaded is compared, and the outcome (the exit code
+#    and each cpe feed's status in GET /v1/sources) counts as one more
+#    request, so a feed that fails on one side only is a difference. Any
+#    other non-zero exit ends the run.
+#  - On a difference it keeps the same evidence as oval, with the feed
+#    records.
+#
 # Exit 0 only when no request differs. Exit 1 for a difference or any failure,
 # 2 for a bad argument.
 #
 # It reaches the real network: for msrc, GitHub's API and
 # raw.githubusercontent.com, and the ingests fetch the real MSRC files; for
-# oval, secdb.alpinelinux.org and every configured release's feeds. It names
+# oval, secdb.alpinelinux.org and every configured release's feeds; for cpe,
+# ghcr.io and raw.githubusercontent.com, and the ingests' feeds. It names
 # only the project vulnfeed-test, its volumes and its own two image pairs;
 # never vulnfeed, vulnfeed-local or vulnfeed-e2e. Like full-ingest.sh, it
 # refuses to start if the project, either of its volumes
@@ -91,6 +125,7 @@ cd "$(dirname "$0")/../.."
 PROJECT=vulnfeed-test
 PORT=${VULNFEED_TEST_PORT:-18080}
 SAMPLE=${COMPARE_SAMPLE:-2000}
+SEARCH=${COMPARE_SEARCH:-200}
 SEED=5
 REPO=vulsio/windows-vuln-feed
 OVAL_RELEASES=${COMPARE_OVAL_RELEASES:-debian=12 ubuntu=24.04 alpine=3.24 redhat=9 oracle=9 amazon=2023 fedora=45 suse.suse-enterprise-server=15 suse.opensuse-leap=16.0}
@@ -98,6 +133,14 @@ OVAL_RELEASES=${COMPARE_OVAL_RELEASES:-debian=12 ubuntu=24.04 alpine=3.24 redhat
 OVAL_KEYS="debian ubuntu alpine redhat oracle amazon fedora suse.suse-enterprise-server suse.opensuse-leap"
 # listOvalAdvisories' largest page (api.ObjectPageSize).
 OVAL_PAGE=25
+# listCpeVendorProducts' and listCpes' largest page (api.IDPageSize), and
+# searchCpes' largest limit.
+CPE_PAGE=50
+# What go-cpe's nvd and vuls fetchers download at v0.10.0 (fetcher/nvd,
+# fetcher/vuls), for the feed records.
+CPE_GHCR_REPO=vulsio/vuls-data-db
+CPE_GHCR_TAGS="vuls-data-raw-nvd-api-cpe vuls-data-raw-nvd-api-cpematch"
+CPE_VULS_URL=https://raw.githubusercontent.com/vulsio/go-cpe-dictionary/master/annotation/vuls.json
 
 usage() {
 	sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -115,13 +158,13 @@ fi
 OLD_REF=$1
 MODE=$2
 case "$MODE" in
-msrc | oval) ;;
+msrc | oval | cpe) ;;
 *)
-	echo "compare: unsupported source '$MODE' (msrc or oval)" >&2
+	echo "compare: unsupported source '$MODE' (msrc, oval or cpe)" >&2
 	exit 2
 	;;
 esac
-for v in PORT SAMPLE; do
+for v in PORT SAMPLE SEARCH; do
 	case "${!v}" in
 	'' | *[!0-9]*)
 		echo "compare: $v must be a number" >&2
@@ -308,6 +351,17 @@ if [ "$MODE" = msrc ]; then
 sources:
   msrc:
     ref: $commit
+EOF
+	umask 077
+elif [ "$MODE" = cpe ]; then
+	# The default feeds, written out so both builds read the same.
+	umask 022
+	cat >"$work/config.yaml" <<EOF
+sources:
+  cpe:
+    nvd: true
+    vuls: true
+    jvn: false
 EOF
 	umask 077
 else
@@ -520,8 +574,69 @@ oval_list() {
 	echo "compare: $(wc -l <"$work/requests" | tr -d ' ') requests in the list"
 }
 
-# oval_replay <dir>: every request of the list, request i into <dir>/req-i.
-oval_replay() {
+# cpe_feeds <file>: the feed records (see the header), one "<what> <value>"
+# line each; a value that cannot be read is "unknown". Best effort: a
+# failure here never fails the run.
+cpe_feeds() {
+	local out=$1 tok tag digest sum
+	{
+		echo "time $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+		tok=$(curl -sf --max-time 30 "https://ghcr.io/token?scope=repository:$CPE_GHCR_REPO:pull" |
+			jq -r '.token // empty' 2>/dev/null || true)
+		for tag in $CPE_GHCR_TAGS; do
+			digest=
+			if [ -n "$tok" ]; then
+				digest=$(curl -sfI --max-time 30 -H "Authorization: Bearer $tok" \
+					-H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+					"https://ghcr.io/v2/$CPE_GHCR_REPO/manifests/$tag" |
+					tr -d '\r' | awk -F': ' 'tolower($1) == "docker-content-digest" { print $2 }' || true)
+			fi
+			echo "ghcr.io/$CPE_GHCR_REPO:$tag ${digest:-unknown}"
+		done
+		sum=$(curl -sf --max-time 120 "$CPE_VULS_URL" | openssl dgst -sha256 -r 2>/dev/null | cut -d' ' -f1 || true)
+		echo "vuls.json sha256 ${sum:-unknown}"
+	} >"$out"
+}
+
+# cpe_list: writes the request list, one "<kind>\t<path>" line per request
+# (kind pairs, ent, search or bad), from the old side's answers (see the
+# header). A pair travels as a JSON array line, because WFN values hold
+# backslashes that a tab-separated line would escape.
+cpe_list() {
+	local probe=$work/probe pair
+	: >"$work/requests"
+	printf 'pairs\t/v1/cpes/vendor-products?limit=%s\n' "$CPE_PAGE" >>"$work/requests"
+	fetch_pages "$probe" "/v1/cpes/vendor-products?limit=$CPE_PAGE"
+	echo "compare: the vendor/product walk took $(wc -l <"$probe.status" | tr -d ' ') pages"
+	{ jq -c '.items[]? | [.vendor, .product]' "$probe.body" 2>/dev/null || true; } |
+		LC_ALL=C sort -u >"$work/pair-pool"
+	sample "$SAMPLE" <"$work/pair-pool" >"$work/pair-sample"
+	echo "compare: $(wc -l <"$work/pair-sample" | tr -d ' ') (vendor, product) pairs sampled of $(wc -l <"$work/pair-pool" | tr -d ' ')"
+	while IFS= read -r pair; do
+		printf 'ent\t%s\n' "$(jq -r --arg l "$CPE_PAGE" '"/v1/cpes/\(.[0] | @uri)/\(.[1] | @uri)?limit=\($l)"' <<<"$pair")"
+	done <"$work/pair-sample" >>"$work/requests"
+	awk -v n="$SEARCH" 'NR <= n' "$work/pair-sample" | while IFS= read -r pair; do
+		printf 'search\t%s\n' "$(jq -r --arg l "$CPE_PAGE" \
+			'"/v1/cpes/search?title=\("\(.[0]) \(.[1])" | gsub("\\\\"; "") | @uri)&limit=\($l)"' <<<"$pair")"
+	done >>"$work/requests"
+	printf 'bad\t/v1/cpes/nosuch/pair\n' >>"$work/requests"
+	printf 'bad\t/v1/cpes/vendor-products?cursor=!!\n' >>"$work/requests"
+	rm -f "$probe.status" "$probe.body" "$work/pair-pool"
+	echo "compare: $(wc -l <"$work/requests" | tr -d ' ') requests in the list"
+}
+
+# cpe_outcome <side> <ingest exit code>: the ingest's exit code and each cpe
+# feed's status in the side's GET /v1/sources, one "<feed> <status>" line
+# each. The error texts and times are left out: they differ between builds
+# by design.
+cpe_outcome() {
+	echo "ingest exit $2"
+	jq -r '.items[]? | select(.source == "cpe") | "\(.feed) \(.status)"' "$work/$1-sources.json" 2>/dev/null ||
+		echo "no /v1/sources answer"
+}
+
+# replay <dir>: every request of the list, request i into <dir>/req-i.
+replay() {
 	local i=0 kind path
 	while IFS=$'\t' read -r kind path; do
 		i=$((i + 1))
@@ -531,7 +646,7 @@ oval_replay() {
 
 # run_side <old|new> <out dir>
 run_side() {
-	local side=$1 dir=$2 tag=cmp-$1 i id enc code tree=$repo_root first
+	local side=$1 dir=$2 tag=cmp-$1 i id enc code icode tree=$repo_root first
 	[ "$side" = old ] && tree=$old_tree
 	# Checked again right before anything starts, since the earlier check
 	# was minutes ago (builds, downloads).
@@ -545,13 +660,30 @@ run_side() {
 	echo "compare: [$side] starting project $PROJECT (API on 127.0.0.1:$PORT)"
 	side_compose "$side" up --wait --quiet-pull postgres vulnfeed >"$work/$side-up.log" 2>&1 ||
 		{ tail -20 "$work/$side-up.log" >&2; return 1; }
+	if [ "$MODE" = cpe ]; then
+		cpe_feeds "$work/$side-feeds.txt"
+	fi
 	echo "compare: [$side] ingest $MODE ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
-	if ! side_compose "$side" run --rm ingest "$MODE" >"$work/$side-ingest.log" 2>&1; then
+	icode=0
+	side_compose "$side" run --rm ingest "$MODE" >"$work/$side-ingest.log" 2>&1 || icode=$?
+	# A cpe feed can fail on both sides alike (exit 3, partly loaded), for
+	# data no build of either side can store; what did load is still
+	# compared, and the outcome per feed is compared as one more request
+	# (cpe_outcome). Any other failure ends the run.
+	if [ "$icode" != 0 ] && ! { [ "$MODE" = cpe ] && [ "$icode" = 3 ]; }; then
 		echo "compare: [$side] ingest $MODE failed; last lines:" >&2
 		tail -20 "$work/$side-ingest.log" >&2
 		return 1
 	fi
+	if [ "$icode" = 3 ]; then
+		echo "compare: [$side] ingest $MODE partly failed (exit 3); comparing what loaded:" >&2
+		{ jq -rR 'fromjson? | select((.msg // "") | test("^item failed")) | "  \(.item): \((.error // "")[0:300])"' \
+			"$work/$side-ingest.log" || true; } >&2
+	fi
 	curl -s --max-time 30 -o "$work/$side-sources.json" "http://127.0.0.1:$PORT/v1/sources" || true
+	if [ "$MODE" = cpe ]; then
+		cpe_outcome "$side" "$icode" >"$dir/outcome"
+	fi
 	echo "compare: [$side] requesting"
 	if [ "$MODE" = msrc ]; then
 		i=0
@@ -569,9 +701,13 @@ run_side() {
 		first=$dir/cve-1.status
 	else
 		if [ "$side" = old ]; then
-			oval_list || return 1
+			if [ "$MODE" = cpe ]; then
+				cpe_list || return 1
+			else
+				oval_list || return 1
+			fi
 		fi
-		oval_replay "$dir"
+		replay "$dir"
 		first=$dir/req-1.status
 	fi
 	# A run that answered nothing at all (serve down) is a failure of the
@@ -640,7 +776,7 @@ else
 			same=0
 		elif ! cmp -s "$out_old/$name.body" "$out_new/$name.body"; then
 			same=0
-			if [ "$kind" != adv ] && same_canonical "$out_old/$name.body" "$out_new/$name.body"; then
+			if [ "$MODE" = oval ] && [ "$kind" != adv ] && same_canonical "$out_old/$name.body" "$out_new/$name.body"; then
 				same=1
 			fi
 		fi
@@ -649,6 +785,13 @@ else
 			printf '%s\t%s\n' "$name" "$path" >>"$work/differing"
 		fi
 	done <"$work/requests"
+	if [ "$MODE" = cpe ]; then
+		total=$((total + 1))
+		if ! cmp -s "$out_old/outcome" "$out_new/outcome"; then
+			differ=$((differ + 1))
+			printf 'outcome\tthe ingest exit code and each feed'"'"'s status\n' >>"$work/differing"
+		fi
+	fi
 fi
 
 if [ "$differ" -gt 0 ]; then
@@ -664,6 +807,7 @@ if [ "$differ" -gt 0 ]; then
 	else
 		cp "$work/requests" "$work/differing" "$keep/"
 		cp "$work"/*-ingest.log "$work"/*-sources.json "$keep/" 2>/dev/null || true
+		cp "$work"/*-feeds.txt "$keep/" 2>/dev/null || true
 		echo "compare: differing requests (status old / new, one per page):" >&2
 		while IFS=$'\t' read -r name path; do
 			echo "  $name $path: $(tr '\n' ' ' <"$out_old/$name.status" 2>/dev/null)/ $(tr '\n' ' ' <"$out_new/$name.status" 2>/dev/null)" >&2
@@ -674,6 +818,8 @@ if [ "$differ" -gt 0 ]; then
 fi
 if [ "$MODE" = msrc ]; then
 	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, MSRC commit $commit)"
+elif [ "$MODE" = cpe ]; then
+	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, CPE feeds nvd vuls)"
 else
 	echo "compare: $differ of $total requests differ (old $OLD_REF $OLD_SHA, new working tree, OVAL releases $(tr '\t\n' '/ ' <"$work/oval-targets" | sed 's/ $//'))"
 fi

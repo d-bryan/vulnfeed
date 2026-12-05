@@ -38,6 +38,7 @@ type `docker compose`.
    ```sh
    podman compose -f deploy/compose.yaml run --rm ingest cve                   # every enabled CVE feed
    podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto   # one feed (about 2 MB)
+   podman compose -f deploy/compose.yaml run --rm ingest cpe --feed vuls       # one CPE feed (one small file)
    podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --release 3.24   # one OVAL release
    podman compose -f deploy/compose.yaml run --rm ingest msrc                  # Microsoft data (about 11 MB)
    podman compose -f deploy/compose.yaml run --rm ingest all
@@ -123,6 +124,27 @@ type `docker compose`.
      empty environment variable counts as unset, so the environment cannot
      empty a list; `VULNFEED_SOURCES_OVAL_UBUNTU=24.04` (comma-separated
      for several) can replace one.
+
+   `cpe` has one item per enabled feed: `nvd` and `vuls`, and `jvn`, which
+   is off by default. `nvd` downloads two GHCR artifacts and unpacks about
+   8.7 GiB into the container's `/tmp`; `vuls` is one small JSON file from
+   GitHub. Neither can be pinned to a revision. Like `oval`, each feed is
+   stored as a SQLite file under `storage.dir` (`cpe/<feed>/`), not in
+   PostgreSQL, and every run reloads it whole: a feed that fails to load
+   keeps its previous load and shows as `unavailable`. On 2026-12-05 `nvd`
+   cannot load at all: one NVD CPE with non-ASCII letters converts to a
+   value that is not valid UTF-8, which the load refuses, as the PostgreSQL
+   build did (`deploy/tests/README.md`). After upgrading from a version that
+   kept CPE data in PostgreSQL, every CPE operation answers empty until
+   `ingest cpe` runs, and `GET /v1/sources` shows each feed loaded before as
+   `unavailable`, asking for that run; the old `cpe` schema is left in
+   place, unread. Then:
+
+   ```sh
+   curl 'http://127.0.0.1:8080/v1/cpes/vendor-products?limit=5'
+   curl http://127.0.0.1:8080/v1/cpes/golang/go
+   curl 'http://127.0.0.1:8080/v1/cpes/search?title=Go%20Programming%20Language&limit=3'
+   ```
 
    `--feed`, or `--family` and `--release`, narrow one source to matching
    items. `ingest` is a separate one-shot service (compose profile

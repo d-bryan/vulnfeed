@@ -18,7 +18,7 @@
 # passwords, publishes the API on 127.0.0.1:${VULNFEED_TEST_PORT:-18080}
 # only, runs each ingest while sampling its container's peak memory and /tmp
 # use, prints each item's outcome, the PostgreSQL schema sizes, the sizes of
-# oval and msrc under storage.dir (du of the vfdata volume) and GET
+# oval, msrc and cpe under storage.dir (du of the vfdata volume) and GET
 # /v1/sources, and removes the project with its volume (down -v) and its two
 # images unless --keep is given.
 #
@@ -200,13 +200,13 @@ for args in "$@"; do
 	fi
 done
 
-# msrc and oval store their data as SQLite generations under storage.dir, not
-# in PostgreSQL, so they have no schema to size.
-echo "full-ingest: schema sizes (PostgreSQL; msrc and oval are not in it)"
+# msrc, oval and cpe store their data as SQLite generations under storage.dir,
+# not in PostgreSQL, so they have no schema to size.
+echo "full-ingest: schema sizes (PostgreSQL; msrc, oval and cpe are not in it)"
 compose exec -T postgres psql --no-psqlrc -U postgres -d vulnfeed -At -F ' ' -c \
 	"SELECT n.nspname, pg_size_pretty(sum(pg_total_relation_size(c.oid))::bigint)
 	 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-	 WHERE n.nspname IN ('cve', 'cpe', 'meta') AND c.relkind IN ('r', 'm')
+	 WHERE n.nspname IN ('cve', 'meta') AND c.relkind IN ('r', 'm')
 	 GROUP BY n.nspname ORDER BY n.nspname" 2>/dev/null | sed 's/^/  /' || true
 
 # The vfdata volume is read through a container of the ingest image (it has a
@@ -218,8 +218,8 @@ echo "full-ingest: storage.dir sizes (the vfdata volume)"
 $ENGINE run --rm --network none -v "${PROJECT}_vfdata:/var/lib/vulnfeed:ro" --entrypoint sh \
 	localhost/vulnfeed-ingest:test -c '
 		cd /var/lib/vulnfeed 2>/dev/null || exit 0
-		for d in oval msrc; do [ -d "$d" ] && du -sh "$d"; done
-		[ -d oval ] && for d in oval/*/; do du -sh "${d%/}"; done
+		for d in oval msrc cpe; do [ -d "$d" ] && du -sh "$d"; done
+		for s in oval cpe; do [ -d "$s" ] && for d in "$s"/*/; do du -sh "${d%/}"; done; done
 		true' 2>/dev/null | sed 's/^/  /' || true
 
 echo "full-ingest: GET /v1/sources"

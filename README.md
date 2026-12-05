@@ -1,6 +1,6 @@
 # vulnfeed
 
-vulnfeed collects public vulnerability data from four sources, into PostgreSQL (`cve`, `cpe`) and files under `storage.dir` (`oval`, `msrc`), and serves it through one REST API. It is a single Go binary that embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
+vulnfeed collects public vulnerability data from four sources, into PostgreSQL (`cve`) and files under `storage.dir` (`cpe`, `oval`, `msrc`), and serves it through one REST API. It is a single Go binary that embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
 
 - **CVE**: NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN, through [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary).
 - **CPE**: the NVD, vuls and JVN CPE dictionaries, with vendor/product listing and title search, through [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary).
@@ -12,8 +12,8 @@ vulnfeed collects public vulnerability data from four sources, into PostgreSQL (
 ```mermaid
 flowchart LR
     up["Upstream feeds<br/>(GHCR, vendor sites, GitHub)"] --> ingest["vulnfeed ingest<br/>one-shot, ingest role"]
-    ingest --> pg[("PostgreSQL 18<br/>schemas cve, cpe, meta")]
-    ingest --> files[("storage.dir<br/>oval, msrc")]
+    ingest --> pg[("PostgreSQL 18<br/>schemas cve, meta")]
+    ingest --> files[("storage.dir<br/>cpe, oval, msrc")]
     pg --> serve["vulnfeed serve<br/>read-only role"]
     files --> serve
     serve --> clients["HTTP clients"]
@@ -23,7 +23,7 @@ flowchart LR
 
 The binary has four commands:
 
-- `ingest` downloads and loads one source, or all of them. `cve` and `cpe` each live in their own PostgreSQL schema; `oval` and `msrc` are SQLite files under `storage.dir`, one per configured release for `oval`. A feed that fails is logged, marked `unavailable` and skipped, and its previous data is kept. Data changes only when `ingest` runs; nothing refreshes on a timer.
+- `ingest` downloads and loads one source, or all of them. `cve` lives in its own PostgreSQL schema; `cpe`, `oval` and `msrc` are SQLite files under `storage.dir`, one per feed for `cpe` and one per configured release for `oval`. A feed that fails is logged, marked `unavailable` and skipped, and its previous data is kept. Data changes only when `ingest` runs; nothing refreshes on a timer.
 - `serve` answers the API. It connects as a read-only database role, opens `storage.dir` read-only, and never migrates or writes.
 - `spec` writes the OpenAPI documents (3.1 and 3.0.3) that the API is generated from. The committed files in [`api/`](api/) are the contract; client SDKs are generated from the 3.0.3 file.
 - `version` prints, as one JSON line, the build's version and commit (stamped by Go from git) and the versions of the four embedded dictionaries.
