@@ -1,39 +1,35 @@
 # Running vulnfeed locally
 
-Two ways to run it (NFR-004): compose, which brings its own PostgreSQL, or the
-`vulnfeed` binary against a PostgreSQL 18 you already have. Commands below run
-from the repository root. Podman users type `podman compose`; Docker users
-type `docker compose`.
+Two ways to run it (NFR-004): compose, or the `vulnfeed` binary on its own.
+Neither needs a database server: all data is SQLite files under one
+directory, `storage.dir`, which `ingest` writes and `serve` reads. Commands
+below run from the repository root. Podman users type `podman compose`;
+Docker users type `docker compose`.
+
+`storage.dir` (compose: the `vfdata` volume) must be on local disk, not a
+network filesystem: the ingest lock and SQLite's file locking are unreliable
+there. Upgrading from a release that kept data in PostgreSQL? See
+[Upgrading from PostgreSQL](#upgrading-from-postgresql).
 
 ## With compose
 
-1. Set the passwords. Compose refuses to start while one is missing.
-
-   ```sh
-   cp deploy/.env.example deploy/.env
-   # edit deploy/.env: POSTGRES_PASSWORD, VULNFEED_INGEST_PASSWORD, VULNFEED_SERVE_PASSWORD
-   ```
-
-   The passwords go into connection URLs, so use letters, digits, `-` and `_`
-   only (for example `openssl rand -hex 24`).
-
-2. Start PostgreSQL and the API:
+1. Start the API. Every setting has a default, so no `deploy/.env` is needed;
+   copy `deploy/.env.example` to `deploy/.env` only to change one (the
+   publish address and port, `stale_after`, the memory limits, the proxy or
+   the settings file).
 
    ```sh
    podman compose -f deploy/compose.yaml up --build -d
    ```
 
-   On the first start, PostgreSQL creates the database `vulnfeed` and the
-   roles `vulnfeed_ingest` and `vulnfeed_serve` (`deploy/sql/roles.sql`).
-
-3. Check it:
+2. Check it:
 
    ```sh
    curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
-   curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once PostgreSQL answers
+   curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once serve reads storage.dir
    ```
 
-4. Load data. The `cve`, `cpe`, `oval` and `msrc` sources are available:
+3. Load data. The `cve`, `cpe`, `oval` and `msrc` sources are available:
 
    ```sh
    podman compose -f deploy/compose.yaml run --rm ingest cve                   # every enabled CVE feed
@@ -45,13 +41,20 @@ type `docker compose`.
    ```
 
    The CVE feeds are `nvd`, `vulncheck`, `euvd`, `cisco`, `paloalto`,
-   `mitre`, `fortinet` and `jvn` (`jvn` is off by default). A full
-   `ingest cve` downloads about 2.7 GB from GHCR plus the CVE Program's
-   `cvelistV5` archive (about 210 MB), so it needs network access and takes a
-   while: about 21 minutes on an 8-vCPU Podman machine, peaking at about
-   6.3 GiB of memory in the ingest container and leaving about 7.1 GiB in
-   PostgreSQL (measured 2026-11-25). Give the Podman machine enough memory
-   and disk (`podman machine set --memory`). Then:
+   `mitre`, `fortinet` and `jvn` (`jvn` is off by default). Each feed is
+   stored as a SQLite file under `storage.dir` (`cve/<feed>/`), and every run
+   reloads it whole: a feed that fails to load keeps its previous load and
+   shows as `unavailable`. A full `ingest cve` downloads about 2.7 GB from
+   GHCR plus the CVE Program's `cvelistV5` archive (about 210 MB), so it
+   needs network access and takes a while: [[T13a: full ingest cve time]]
+   on [[T13a: machine of the run]], peaking at [[T13a: full ingest cve peak anon and memory.peak]]
+   in the ingest container and leaving [[T13a: storage.dir size of cve]]
+   under `storage.dir` (measured [[T13a: date of the run]]). Give the Podman
+   machine enough memory and disk (`podman machine set --memory`). Records,
+   CPE rows and advisory pairs outside the API's forms (an ID that is not a
+   CVE ID, such as EUVD's other aliases, or a CPE part other than `a`, `o`
+   and `h`) are skipped and counted in the log (`skipped records and CPE
+   rows outside the API's forms`), never served. Then:
 
    ```sh
    curl http://127.0.0.1:8080/v1/cves/CVE-2024-3400
@@ -61,9 +64,7 @@ type `docker compose`.
 
    `msrc` is one item, the whole feed, so `--feed`, `--family` and
    `--release` do not apply to it. It stores its data as a SQLite file under
-   `storage.dir`, not in PostgreSQL. `storage.dir` (compose: the `vfdata`
-   volume) must be on local disk, not a network filesystem: the ingest lock
-   and SQLite's file locking are unreliable there. It downloads windows-vuln-feed's two
+   `storage.dir` (`msrc/msrc/`). It downloads windows-vuln-feed's two
    published files (about 11 MB gzipped) from `raw.githubusercontent.com`,
    at the commit that `sources.msrc.ref` (default `main`) names when the run
    starts. One anonymous `api.github.com` call resolves that commit; GitHub
@@ -89,20 +90,17 @@ type `docker compose`.
    them. Each release downloads its vendor's own feed: Oracle's is one file
    of about 288 MB for every release, and SLES 15's peaks near 5 GiB of
    memory while it loads on its own (near 7.7 GiB inside `ingest all`, under
-   `ingest`'s 8 GiB soft limit). Like `msrc`, each release is stored as a
-   SQLite file under `storage.dir` (`oval/<family>-<release>/`), not in
-   PostgreSQL, and every run reloads it. A release is replaced whole: if any
+   `ingest`'s 8 GiB soft limit). Each release is stored as a SQLite file
+   under `storage.dir` (`oval/<family>-<release>/`), and every run reloads
+   it. A release is replaced whole: if any
    part of it fails to load, such as one SLES service pack, the release
    keeps its whole previous load and shows as `unavailable`. A release only
    `sources.oval` lists is served; any other answers 404, even if its file
    remains from an earlier configuration. A configured SLES release such as
    `15` also serves its service packs (`15.7`); a service pack you also list
-   on its own (`15.3`) answers from its own file. After upgrading from a
-   version that kept OVAL in PostgreSQL, every OVAL lookup answers empty
-   until `ingest oval` runs, and `GET /v1/sources` shows each release loaded
-   before as `unavailable`, asking for that run; the old `oval` schema is
-   left in place, unread. Package lookups and advisory lists come 25 at a
-   time; follow `nextCursor` for the rest. Then:
+   on its own (`15.3`) answers from its own file. Package lookups and
+   advisory lists come 25 at a time; follow `nextCursor` for the rest.
+   Then:
 
    ```sh
    curl http://127.0.0.1:8080/v1/oval/alpine/3.24/packages/openssl
@@ -128,9 +126,9 @@ type `docker compose`.
    `cpe` has one item per enabled feed: `nvd` and `vuls`, and `jvn`, which
    is off by default. `nvd` downloads two GHCR artifacts and unpacks about
    8.7 GiB into the container's `/tmp`; `vuls` is one small JSON file from
-   GitHub. Neither can be pinned to a revision. Like `oval`, each feed is
-   stored as a SQLite file under `storage.dir` (`cpe/<feed>/`), not in
-   PostgreSQL, and every run reloads it whole: a feed that fails to load
+   GitHub. Neither can be pinned to a revision. Each feed is stored as a
+   SQLite file under `storage.dir` (`cpe/<feed>/`), and every run reloads it
+   whole: a feed that fails to load
    keeps its previous load and shows as `unavailable`. A converted CPE
    that holds a NUL byte or is not valid UTF-8 is skipped, not stored: on
    2026-12-05 one NVD CPE with non-ASCII letters converts that way, which
@@ -140,10 +138,7 @@ type `docker compose`.
    `skipped_unstorable`; the count is in the log only, not in
    `GET /v1/sources` (owner decision 2026-12-05; the design spec's phase 3
    notes, `deploy/tests/README.md`). A feed whose every row is skipped
-   fails. After upgrading from a version that kept CPE data in PostgreSQL,
-   every CPE operation answers empty until `ingest cpe` runs, and
-   `GET /v1/sources` shows each feed loaded before as `unavailable`, asking
-   for that run; the old `cpe` schema is left in place, unread. Then:
+   fails. Then:
 
    ```sh
    curl 'http://127.0.0.1:8080/v1/cpes/vendor-products?limit=5'
@@ -153,8 +148,8 @@ type `docker compose`.
 
    `--feed`, or `--family` and `--release`, narrow one source to matching
    items. `ingest` is a separate one-shot service (compose profile
-   `ingest`), the only one given the `vulnfeed_ingest` credentials; the
-   long-running API holds only the read-only role's.
+   `ingest`), the only one that mounts `storage.dir` read-write; the
+   long-running API mounts it read-only and opens every file read-only.
 
    The two services use two images built from the same `Dockerfile`. The
    API runs `localhost/vulnfeed:local`, a distroless image with the binary
@@ -180,20 +175,23 @@ type `docker compose`.
        jvn: true
    ```
 
-   - Environment variables win over the file. Compose sets the connection
-     strings and the listen address inside the container from `deploy/.env`,
-     so the file cannot change them.
+   - Environment variables win over the file. Compose sets `storage.dir`
+     and the listen address inside the container, so the file cannot change
+     them.
+   - A `database` block, from a release that used PostgreSQL, is refused:
+     `serve` and `ingest` exit 2 naming the key.
    - Keep credentials out of the file: both containers read it.
    - `serve` reads it when it starts. After a change, recreate it:
      `podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed`.
      `ingest` reads it on every run.
 
-   Before loading, `ingest` creates the schemas `cve` and
-   `meta` and the status table `meta.source_status`, and grants
-   `vulnfeed_serve` read access. It loads one item at a time; an item that
-   fails is logged, flagged `unavailable` and skipped, and its old data is
-   kept. A second `ingest` of a source that is already being ingested exits
-   at once. Exit codes:
+   `ingest` loads one item at a time into a new file, which it publishes
+   only once the item has loaded completely; `serve` switches to it on the
+   next request. An item that fails is logged, flagged `unavailable` and
+   skipped, and its old data is kept. Each outcome goes to
+   `status/<source>.json` under `storage.dir`, which `GET /v1/sources`
+   reads. A second `ingest` of a source that is already being ingested
+   exits at once (a file lock, `<source>/.lock`). Exit codes:
 
    | Code | Meaning |
    | --- | --- |
@@ -208,8 +206,8 @@ type `docker compose`.
    7 days) shows as `stale`. `VULNFEED_INGEST_HTTP_PROXY` sets a proxy for
    ingest's downloads. Both can go in `deploy/.env`.
 
-5. Stop it. Data stays in the `vulnfeed-local_pgdata` and
-   `vulnfeed-local_vfdata` volumes; add `-v` to delete them.
+4. Stop it. Data stays in the `vulnfeed-local_vfdata` volume; add `-v` to
+   delete it.
 
    ```sh
    podman compose -f deploy/compose.yaml down
@@ -217,10 +215,10 @@ type `docker compose`.
 
 ### With make
 
-The `Makefile` wraps the steps above for the same `vulnfeed-local` project. It still needs `deploy/.env` (step 1).
+The `Makefile` wraps the steps above for the same `vulnfeed-local` project.
 
 ```sh
-make up      # build both images, start PostgreSQL and the API, wait until PostgreSQL is healthy
+make up      # build both images, start the API, and return once it is running
 make sync    # full synchronization from the feeds: compose run --rm ingest all
 make down    # stop; the data volume is kept
 ```
@@ -229,19 +227,16 @@ make down    # stop; the data volume is kept
   images, which recreates the API container; the data volume is kept.
 - `make sync` loads every source, feed and release the settings file and
   `deploy/.env` enable, from their upstream feeds. The first full sync takes
-  about 35 minutes on an 8-vCPU Podman machine and downloads more than 3 GB
-  (step 4 has the figures per source). `SYNC` narrows it: `make sync
+  [[T13a: full ingest all time and machine]] and downloads more than 3 GB
+  (step 3 has the figures per source). `SYNC` narrows it: `make sync
   SYNC=msrc`, or `make sync SYNC="oval --family alpine"`.
 - When some items fail (`ingest` exit 3), `make sync` prints a warning and
   still succeeds: those items keep their previous data and show as
   `unavailable` in `GET /v1/sources` (or run `examples/check-sources.sh`).
   Any other failure fails `make sync`; make prints the `ingest` exit code as
-  `Error N` (the table in step 4).
-- `make clean` also deletes the data volumes (`pgdata` and `vfdata`), with
-  every loaded source and the roles, and `bin/`. That is also the way out when the volume's
-  roles were created with passwords that are no longer in `deploy/.env`
-  (`make sync` then fails with "password authentication failed"); putting
-  the old passwords back keeps the data instead.
+  `Error N` (the table in step 3).
+- `make clean` also deletes the data volume (`vfdata`), with every loaded
+  source, and `bin/`.
 - `ENGINE=docker` uses Docker for every target.
 
 ### Where the API is published
@@ -251,7 +246,7 @@ The API is published on `127.0.0.1:8080` only. `VULNFEED_PUBLISH_ADDR` and
 
 **The API has no authentication.** Publishing it on `0.0.0.0` or a network
 address makes it readable by anyone who can reach that address; `serve` logs
-a warning when that happens. PostgreSQL is never published to the host.
+a warning when that happens.
 
 `serve` also checks the `Host` header of every request, on every address, and
 answers 421 to a name that is not `localhost`, an IP address or listed in
@@ -275,8 +270,7 @@ mounted read-only as well. `ingest` keeps a writable root filesystem, because
 it unpacks several GiB of feed data under `/tmp`. `ingest` also has no hard
 memory limit: its measured peaks are 4.8 to 6.7 GiB, a limit near them would
 end a run with an out-of-memory kill instead of flagging the item, and the
-Podman machine's own memory is the bound (see above). The `postgres` service
-is the official image, unchanged by these settings.
+Podman machine's own memory is the bound (see above).
 
 `ingest` does set Go's soft memory limit, `GOMEMLIMIT`, to `8GiB`. Without it
 Go lets the heap grow toward twice its live data between collections: a full
@@ -303,120 +297,58 @@ measured about 170 to 180 MB of live heap). The container's memory, as
 `podman stats` shows it, peaks at about 0.5 to 0.65 GB while a `searchCpes`
 scores the titles, because the garbage that scoring creates is returned to
 the system late (measured 2026-11-27 after a full `ingest cpe`, with the 128
-largest pair lists built). That is expected with the default limit.
+largest pair lists built). That is expected with the default limit. With
+every source loaded, after [[T13a: latency runs and list builds of the serve memory run]],
+the container's `memory.peak` was [[T13a: serve memory.peak]].
 
-### If the first start fails
+## Without compose
 
-The role script runs only on an empty data volume. If it failed (for example
-because a password was wrong), fix `deploy/.env` and start again from an
-empty volume:
-
-```sh
-podman compose -f deploy/compose.yaml down -v
-podman compose -f deploy/compose.yaml up --build -d
-```
-
-### Serve's connection limit and statement timeout
-
-`deploy/sql/roles.sql` gives `vulnfeed_serve` two limits:
-
-```sql
-ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;
-ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';
-```
-
-`serve` holds at most 16 connections itself, so the limit only matters if
-something goes wrong. It keeps the rest of PostgreSQL's connections for
-`ingest` and administrators. A serve statement that runs past 60 seconds is
-cancelled and its request answers 503; the slowest normal read takes about
-2 seconds.
-
-The init script runs once, on an empty volume. A volume created before these
-limits were added, or roles you created by hand on your own PostgreSQL,
-need the two statements once, run as a superuser. Each one is safe to run
-again:
-
-```sh
-podman compose -f deploy/compose.yaml exec postgres psql -U postgres -d vulnfeed \
-  -c "ALTER ROLE vulnfeed_serve CONNECTION LIMIT 50;" \
-  -c "ALTER ROLE vulnfeed_serve SET statement_timeout = '60s';"
-```
-
-On your own PostgreSQL, run the same two `-c` statements with
-`psql --dbname vulnfeed`, or run the role script again (it applies them and
-is safe to run again). Both take effect for new sessions, so restart
-`serve` afterwards.
-
-To undo them:
-
-```sh
-podman compose -f deploy/compose.yaml exec postgres psql -U postgres -d vulnfeed \
-  -c "ALTER ROLE vulnfeed_serve CONNECTION LIMIT -1;" \
-  -c "ALTER ROLE vulnfeed_serve RESET statement_timeout;"
-```
-
-Two `serve` processes using the same role share the limit. If a restart
-overlaps the old process, the new one can answer 503 until the old one exits.
-
-## With your own PostgreSQL 18
-
-1. As a superuser, create the database and the roles. The role script reads
-   both passwords from the environment, so they never appear in a command
-   line (`ps`, shell history):
-
-   ```sh
-   createdb vulnfeed
-   printf 'ingest role password: '; read -rs VULNFEED_INGEST_PASSWORD; echo
-   printf 'serve role password: '; read -rs VULNFEED_SERVE_PASSWORD; echo
-   export VULNFEED_INGEST_PASSWORD VULNFEED_SERVE_PASSWORD
-   psql --dbname vulnfeed -f deploy/sql/roles.sql
-   ```
-
-   - `psql` must be version 15 or later (the script uses `\getenv`), and both
-     passwords must be non-empty; PostgreSQL treats an empty password as
-     none, and the script cannot check for it without sending it. It stops
-     with a message naming the variable if one is not set.
-   - Running it again is safe. A role that exists keeps its password and is
-     not altered, and no password is sent for it; a missing role is created.
-     Every run applies the grants, `default_transaction_read_only = on`
-     and serve's connection limit and statement timeout, so it also brings
-     older roles up to date (see
-     [Serve's connection limit and statement timeout](#serves-connection-limit-and-statement-timeout)).
-     To change a password, use `psql`'s `\password vulnfeed_serve`, which
-     never sends the clear text.
-   - The script's own session turns off statement logging
-     (`log_statement`, `log_min_error_statement`, `log_min_duration_statement`,
-     `log_min_duration_sample` and `log_transaction_sample_rate`), so the
-     first run's `CREATE ROLE ... PASSWORD` stays out of the server log
-     whatever the server's logging is set to. It does not cover
-     `pg_stat_statements`, if you have installed it: that extension may record
-     the statement.
-
-2. Build and point the binary at it, one connection string per role
-   (`internal/config`; a config file works too, see `--config`):
+1. Build the binary and load data. `ingest` writes under `storage.dir`,
+   `./data` by default; `VULNFEED_STORAGE_DIR` or `storage.dir` in a settings
+   file (`--config`) moves it:
 
    ```sh
    make build
-   export VULNFEED_DATABASE_SERVE_DSN='postgres://vulnfeed_serve:…@127.0.0.1:5432/vulnfeed'
-   export VULNFEED_DATABASE_INGEST_DSN='postgres://vulnfeed_ingest:…@127.0.0.1:5432/vulnfeed'
+   export VULNFEED_STORAGE_DIR=/var/lib/vulnfeed   # optional; default ./data
+   bin/vulnfeed ingest cve --feed paloalto
+   ```
+
+2. Serve it, on `127.0.0.1:8080` by default:
+
+   ```sh
    bin/vulnfeed serve
    ```
 
-   The defaults are those strings without passwords; libpq's `PGPASSWORD`
-   and `~/.pgpass` also work. `vulnfeed` sets `search_path` for each source
-   itself, so the strings must not set it.
+`serve` only reads `storage.dir`: it may run as another user with read access
+only, or over a read-only mount, since every file is opened read-only and
+immutable. `ingest` creates the directories 0755 and the files 0644 for that
+reason. A second `ingest` of a source that is already running exits at once.
+The binary sets no memory limit of its own: set `GOMEMLIMIT` in `ingest`'s
+environment, as compose does (`8GiB`).
 
-   For a database on another host, add `sslmode=verify-full` to both strings,
-   and `sslrootcert=/path/to/ca.pem` when the server certificate's CA is not
-   in the system store:
+## Upgrading from PostgreSQL
 
-   ```sh
-   export VULNFEED_DATABASE_SERVE_DSN='postgres://vulnfeed_serve:…@db.example:5432/vulnfeed?sslmode=verify-full&sslrootcert=/etc/ssl/db-ca.pem'
-   ```
+Releases before this one kept `cve` (and, earlier, `cpe`, `oval` and `msrc`)
+in PostgreSQL. That data is not migrated: each source is loaded again from its
+feeds.
 
-   The defaults leave `sslmode` unset, which pgx treats as `prefer`: TLS if
-   the server offers it, plain text otherwise, and no check of the
-   certificate. Only `verify-full` also checks that the certificate is
-   valid and names the host, which is what stops a machine in the middle.
-   `vulnfeed` keeps both parameters when it adds `search_path`. Setting up TLS
-   on the server is not part of this project (OOS-006).
+1. Remove the database settings: the `database` block of your settings file
+   and every `VULNFEED_DATABASE_*` variable (`VULNFEED_DATABASE_INGEST_DSN`,
+   `VULNFEED_DATABASE_SERVE_DSN`, `VULNFEED_DATABASE_SERVE_ROLE`). While one
+   is set, `serve` and `ingest` exit 2 with
+   `<key>: PostgreSQL is no longer used; vulnfeed keeps all data in storage.dir. Remove the database settings and run vulnfeed ingest for each source`.
+   The passwords in an old `deploy/.env` (`POSTGRES_PASSWORD`,
+   `VULNFEED_INGEST_PASSWORD`, `VULNFEED_SERVE_PASSWORD`) are no longer read
+   and can go.
+2. Start the new release and run `ingest` for each source (`make sync`, or
+   `ingest <source>`). Until a source has loaded, its operations answer empty
+   or 404. In `GET /v1/sources`, an item whose last load this deployment
+   recorded in its status files reads `unavailable` with
+   `the data now lives in storage.dir; run vulnfeed ingest <source>`; an
+   item recorded only in PostgreSQL's `meta.source_status` reads
+   `never-loaded`.
+3. The old database is left as it was; nothing reads or drops it. Under
+   compose, the `postgres` service and its `vulnfeed-local_pgdata` volume are
+   no longer in `deploy/compose.yaml`, so `make clean` does not delete the
+   volume: remove it yourself once you no longer need it
+   (`podman volume rm vulnfeed-local_pgdata`, or `docker volume rm`).

@@ -33,6 +33,8 @@ It reads no goval table and writes none. What it takes from goval:
 - Red Hat's two skip rules in `models/redhat`'s `ConvertToModel`, restated for the source records (`sources.go`, `TestCaptureSourcesCoverBuild`).
 - It ports two pieces beyond command glue, because goval as pinned cannot read a vendor's current feed: `fetcher/fedora` (Fedora retired Modular) and the `models/ubuntu` converter.
 
+**The read oracle** is recorded. `testdata/upstream/reads.golden` (776 requests) holds goval's own `GetByPackName` and `GetByCveID` answers over every fixture root, mapped by our mapper, as goval's SQLite driver gave them. `TestPackageReadsMatchRecorded` and `TestCveReadsMatchRecorded` (`recorded_reads_test.go`) replay every request against our store, comparing the unspecified-order arrays as multisets, and fail when the fixtures make a request the golden lacks. No test links goval's `db` package: it pulls in a second `sqlite` driver beside `modernc.org/sqlite`, which panics.
+
 A load fails before any write when one root repeats a definition ID, which keeps the package cursor's key unique within a root (`TestUniqueDefinitionIDs`, `TestLoadFileRepeatedDefinitionIDFails`).
 
 ## On a goval bump
@@ -42,9 +44,11 @@ Check:
 - `TestReadRulesMatchUpstream` and `TestReleaseRulesMatchUpstream`, which hash the goval code `rules.go` restates;
 - `TestFedoraPortMatchesUpstream` and `TestUbuntuPortMatchesUpstream`, which hash the upstream code each port copies; `TestCopiedFilesCarryNotice`;
 - `TestParity`: a goval model or converter change shows there, with `TestOvalFieldCoverage`;
-- `TestPackageReadsMatchUpstream` and `TestCveReadsMatchUpstream`, which compare every fixture package and CVE read with goval's own `GetByPackName` and `GetByCveID` on goval's SQLite driver (the test binary links goval's `db` package; the `serve` binary does not). Phase 4's switch to `modernc.org/sqlite` makes goval's `db` package unlinkable beside it, so these two must become recorded goldens before that switch;
+- `TestPackageReadsMatchRecorded` and `TestCveReadsMatchRecorded`, after re-recording `testdata/upstream/reads.golden` at the new goval (below), and whenever the fixtures change;
 - `TestBuildDeterministic` and `TestCaptureSourcesCoverBuild`;
 - `TestHTTPPathsMatchUpstream`, which hashes `fetchFileWithUA` and lists every HTTP client site (`harden-ingest-fetch` D8);
 - the TEST-009 build goldens, which also show whether Canonical changed its phrasing again.
+
+**Re-recording `reads.golden`.** The recorder needs goval's `db` package, so it cannot run in this tree. Use a throwaway worktree at `ab8406a`, the last commit with the recorder (`upstream_reads_test.go`, on glebarez's driver): bump goval there, bring over any fixture change, run `VULNFEED_RECORD_UPSTREAM=1 go test ./internal/source/oval/ -run '^TestRecordUpstreamReads$'`, and copy `internal/source/oval/testdata/upstream/reads.golden` back. A throwaway module that links goval's `db` and copies that recorder works too. goval's preloads return the unspecified-order arrays in a different order on each run, so the recorder canonicalises each answer (`canonicalDefinitions`) before writing it: record twice and check the two files are identical before committing.
 
 Sources: `add-oval-module` D4, D7, D9, D10, D14, D15; owned-sqlite-storage spec sections 3, 5 and 6.

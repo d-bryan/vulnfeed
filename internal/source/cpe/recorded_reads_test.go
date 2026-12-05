@@ -17,13 +17,14 @@ import (
 // testdata/upstream/reads.golden holds go-cpe-dictionary's own
 // GetVendorProducts, GetCpesByVendorProduct (per pair) and
 // GetSimilarCpesByTitle (per title, at n 1 with edlib.Jaro) answers over the
-// parity feeds, as go-cpe's SQLite driver gave them when
-// TestRecordUpstreamReads last ran, for each feed alone, so no feed's rows go
-// unchecked, and for every feed together. Our Store must answer every pair,
+// parity feeds, as go-cpe's SQLite driver gave them to the recorder
+// (TestRecordUpstreamReads, last in commit ab8406a), for each feed alone, so
+// no feed's rows go unchecked, and for every feed together. Our Store must answer every pair,
 // every pair's CPEs and every title's CPEs the same. The recording keeps the
-// oracle once go-cpe's database drivers leave the test binaries; it changes
-// only on a go-cpe bump, which must re-record it with go-cpe's driver.
-// Nothing in this file uses go-cpe's db package.
+// oracle now that go-cpe's db package cannot link beside modernc.org/sqlite;
+// it changes only on a go-cpe bump or a fixture change, re-recorded outside
+// this tree as .claude/rules/upstream-cpe.md ("Re-recording reads.golden")
+// says. Nothing in this file uses go-cpe's db package.
 
 // readsGolden is the recording, one line per request:
 // <feeds>\t<op>\t<key>\t<answer as JSON>, where feeds joins the case's feeds

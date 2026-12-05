@@ -1,6 +1,6 @@
 # vulnfeed
 
-vulnfeed collects public vulnerability data from four sources, into PostgreSQL (`cve`) and files under `storage.dir` (`cpe`, `oval`, `msrc`), and serves it through one REST API. It is a single Go binary that embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
+vulnfeed collects public vulnerability data from four sources, into SQLite files under one data directory (`storage.dir`), and serves it through one REST API. It is a single Go binary that embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
 
 - **CVE**: NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN, through [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary).
 - **CPE**: the NVD, vuls and JVN CPE dictionaries, with vendor/product listing and title search, through [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary).
@@ -11,11 +11,9 @@ vulnfeed collects public vulnerability data from four sources, into PostgreSQL (
 
 ```mermaid
 flowchart LR
-    up["Upstream feeds<br/>(GHCR, vendor sites, GitHub)"] --> ingest["vulnfeed ingest<br/>one-shot, ingest role"]
-    ingest --> pg[("PostgreSQL 18<br/>schemas cve, meta")]
-    ingest --> files[("storage.dir<br/>cpe, oval, msrc")]
-    pg --> serve["vulnfeed serve<br/>read-only role"]
-    files --> serve
+    up["Upstream feeds<br/>(GHCR, vendor sites, GitHub)"] --> ingest["vulnfeed ingest<br/>one-shot, the only writer"]
+    ingest --> files[("storage.dir<br/>SQLite files: cve, cpe, oval, msrc")]
+    files --> serve["vulnfeed serve<br/>read-only"]
     serve --> clients["HTTP clients"]
     spec["vulnfeed spec"] --> oas["api/openapi.yaml<br/>api/openapi-3.0.yaml"]
     oas --> sdks["Generated SDKs<br/>(separate repository)"]
@@ -23,8 +21,8 @@ flowchart LR
 
 The binary has four commands:
 
-- `ingest` downloads and loads one source, or all of them. `cve` lives in its own PostgreSQL schema; `cpe`, `oval` and `msrc` are SQLite files under `storage.dir`, one per feed for `cpe` and one per configured release for `oval`. A feed that fails is logged, marked `unavailable` and skipped, and its previous data is kept. Data changes only when `ingest` runs; nothing refreshes on a timer.
-- `serve` answers the API. It connects as a read-only database role, opens `storage.dir` read-only, and never migrates or writes.
+- `ingest` downloads and loads one source, or all of them. Each feed (`cve`, `cpe`), configured release (`oval`) or source (`msrc`) is its own SQLite file under `storage.dir`, replaced whole by each load, so a reader never sees half a load. A feed that fails is logged, marked `unavailable` and skipped, and its previous data is kept. Data changes only when `ingest` runs; nothing refreshes on a timer.
+- `serve` answers the API. It opens `storage.dir` read-only, needs no database server, and never writes.
 - `spec` writes the OpenAPI documents (3.1 and 3.0.3) that the API is generated from. The committed files in [`api/`](api/) are the contract; client SDKs are generated from the 3.0.3 file.
 - `version` prints, as one JSON line, the build's version and commit (stamped by Go from git) and the versions of the four embedded dictionaries.
 
@@ -34,31 +32,21 @@ The long lists (CVE IDs, CPEs, advisories, OVAL package matches) are cursor-pagi
 
 You need Podman or Docker with Compose, and network access for the downloads. The commands run from the repository root; Docker users type `docker compose` where these say `podman compose`.
 
-1. Create `deploy/.env` with the three database passwords (`deploy/.env.example` lists every other setting):
-
-   ```sh
-   cat > deploy/.env <<EOF
-   POSTGRES_PASSWORD=$(openssl rand -hex 24)
-   VULNFEED_INGEST_PASSWORD=$(openssl rand -hex 24)
-   VULNFEED_SERVE_PASSWORD=$(openssl rand -hex 24)
-   EOF
-   ```
-
-2. Build the images and start PostgreSQL and the API on `127.0.0.1:8080`:
+1. Build the images and start the API on `127.0.0.1:8080` (every setting has a default; `deploy/.env.example` lists the ones you can change):
 
    ```sh
    podman compose -f deploy/compose.yaml up --build -d
    curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
    ```
 
-3. Load two small items, one CVE feed (Palo Alto, about 2 MB) and one OVAL release (Alpine 3.24):
+2. Load two small items, one CVE feed (Palo Alto, about 2 MB) and one OVAL release (Alpine 3.24):
 
    ```sh
    podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto
    podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --release 3.24
    ```
 
-4. Query them:
+3. Query them:
 
    ```sh
    curl http://127.0.0.1:8080/v1/sources
@@ -68,13 +56,15 @@ You need Podman or Docker with Compose, and network access for the downloads. Th
    curl http://127.0.0.1:8080/v1/oval/alpine/3.24/packages/openssl
    ```
 
-5. Stop it. The data stays in a volume; add `-v` to delete it.
+4. Stop it. The data stays in a volume; add `-v` to delete it.
 
    ```sh
    podman compose -f deploy/compose.yaml down
    ```
 
-With `deploy/.env` in place, `make up` does steps 2 and 3's start (images, PostgreSQL, the API) and `make sync` loads every enabled source from its feeds (`ingest all`); `make down` stops the stack. `ingest all` loads everything. A full CVE ingest downloads about 3 GB and takes about 20 minutes; [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary against your own PostgreSQL.
+`make up` does step 1 (the images and the API) and `make sync` loads every enabled source from its feeds (`ingest all`); `make down` stops the stack. A full CVE ingest downloads about 3 GB and takes about [[T13a: full ingest cve time, minutes]]; [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary without compose.
+
+**Upgrading from a release that kept data in PostgreSQL:** the data is not migrated. Each source answers empty (or 404) until `ingest <source>` loads it again, and settings that still name the database (`database.*`, `VULNFEED_DATABASE_*`) are refused at start. [`deploy/README.md`](deploy/README.md#upgrading-from-postgresql) has the steps.
 
 ## API
 
@@ -104,7 +94,7 @@ The full contract, with parameters, page sizes and response types, is [`api/open
 
 - **The API has no authentication.** It is meant for one machine or a trusted network. `serve` listens on `127.0.0.1` by default and compose publishes it on `127.0.0.1` only; both are settings, changed only on purpose ([ADR-008](docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md)).
 - `serve` answers 421 to any `Host` header that is not `localhost`, an IP address or a name listed in `server.allowed_hosts`, so a web page cannot reach it through a DNS name it controls.
-- `serve` uses a read-only database role with a connection limit and a statement timeout; only `ingest` holds write credentials.
+- `serve` mounts `storage.dir` read-only and opens every data file read-only and immutable; only `ingest` writes.
 - Both containers run as a non-root user with every Linux capability dropped and `no-new-privileges`. The API image is distroless, with no shell, and its root filesystem is read-only.
 - Upstream data is treated as untrusted input: a download that stalls fails its feed instead of hanging, archive entries must stay inside their target directory, the MSRC files are size-capped and checked record by record, and the `git` that the upstream fetchers run ignores system and global configuration, with hooks and fsmonitor turned off.
 
@@ -115,7 +105,7 @@ Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned in 
 ```sh
 make build              # bin/vulnfeed
 make test               # unit tests with the race detector
-make test-integration   # adds the PostgreSQL tests (testcontainers; needs Podman or Docker)
+make test-integration   # the unit tests with the integration build tag
 make lint               # golangci-lint
 make spec               # regenerate api/
 make check              # lint, tests, a stale api/, go mod tidy, the history secret scan

@@ -21,14 +21,16 @@ import (
 // The exhaustive oracle for the package and CVE reads, replayed from a
 // recording: testdata/upstream/reads.golden holds goval-dictionary's own
 // GetByPackName and GetByCveID answers over every fixture root of every
-// family, mapped by our DTO mapper, as goval's SQLite driver gave them when
-// TestRecordUpstreamReads last ran. Our Store must answer every package
-// (with and without each arch the root carries, every page walked at limit 1
-// and at the default) and every CVE the same. Only the six arrays whose order
+// family, mapped by our DTO mapper, as goval's SQLite driver gave them to
+// the recorder (TestRecordUpstreamReads, last in commit ab8406a). Our Store
+// must answer every package (with and without each arch the root carries,
+// every page walked at limit 1 and at the default) and every CVE the same. Only the six arrays whose order
 // goval leaves unspecified compare as multisets (parityEqual). The recording
-// keeps the oracle once goval's database drivers leave the test binaries; it
-// changes only on a goval bump, which must re-record it with goval's driver.
-// Nothing in this file uses goval's db package.
+// keeps the oracle now that goval's db package cannot link beside
+// modernc.org/sqlite; it changes only on a goval bump or a fixture change,
+// re-recorded outside this tree as .claude/rules/upstream-oval.md
+// ("Re-recording reads.golden") says. Nothing in this file uses goval's db
+// package.
 
 // readsGolden is the recording, one line per request: the request key (see
 // readRequest.key), a tab, and goval's answer as a JSON []OvalDefinition.
@@ -52,7 +54,8 @@ type upstreamRoot struct {
 
 // fixtureRoots loads every parityLoads release into our published
 // generations and returns our store, every root our store reaches through
-// its own item, and every built root, which the recorder inserts into goval.
+// its own item, and every built root, which the recorder (outside this tree)
+// inserts into goval.
 func fixtureRoots(t *testing.T) (*Store, []upstreamRoot, []*models.Root) {
 	t.Helper()
 	s := NewStore(publishParity(t), parityOVAL, slog.New(slog.DiscardHandler))
@@ -111,7 +114,7 @@ func newUpstreamRoot(family string, r *models.Root) upstreamRoot {
 // readRequest is one read the oracle compares.
 type readRequest struct {
 	family, release string
-	gfam            string // goval's family string, for the recorder
+	gfam            string // goval's family string, for the recorder outside this tree
 	op              string // opPackage or opCve
 	key             string // the package name or the CVE ID
 	arch            string // "" for none
