@@ -337,8 +337,7 @@ func TestLoadFilePublishesFeed(t *testing.T) {
 	if err := openFeed(t, root, FeedNVD).QueryRowContext(context.Background(), `SELECT count(*) FROM cpe`).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
-	f := parityFeed(FeedNVD)
-	if fetched := int64(len(f.CPEs) + len(f.Deprecated)); rows != fetched {
+	if fetched := int64(fetchedTotal(parityFeed(FeedNVD))); rows != fetched {
 		t.Errorf("%d rows stored, want the %d fetched", rows, fetched)
 	}
 	if m.Module != "cpe" || m.Item != "nvd" || m.SchemaVersion != storeSchemaVersion ||
@@ -489,10 +488,80 @@ func TestLoadFileShortConvertFails(t *testing.T) {
 	if m := publishFeed(t, root, FeedJVN, jvnTwo); m.Records != 1 {
 		t.Errorf("jvn published %d records, want 1", m.Records)
 	}
+}
 
-	withConvert(t, func([]models.FetchedCPE, models.FetchType, bool) []models.CategorizedCpe { return nil })
-	if err := loadFeedFile(t, root, FeedJVN, jvnTwo); !errors.As(err, &short) || !strings.Contains(err.Error(), "0 of 2 CPEs") {
-		t.Errorf("jvn converting nothing: error = %v, want a shortConvertError of 0 of 2", err)
+// unparseable marks a fixture entry whose CPE string upstream's converter
+// cannot unbind.
+const unparseable = "unparseable"
+
+// convertParseable stands in for upstream's converter on chunks holding
+// unparseable entries: it converts the others and drops those, as upstream
+// drops a nil result. The real converter cannot be called on them in a
+// test: on an unbind error it sends a second result after the nil one,
+// which can land after it has closed its channel and panic the process
+// ("send on closed channel" on a worker goroutine).
+func convertParseable(c []models.FetchedCPE, ft models.FetchType, dep bool) []models.CategorizedCpe {
+	var ok []models.FetchedCPE
+	for _, e := range c {
+		if e.Title != unparseable {
+			ok = append(ok, e)
+		}
+	}
+	if len(ok) == 0 {
+		return nil
+	}
+	return models.ConvertToModels(ok, ft, dep)
+}
+
+// Controller ruling on Task 4 (owner default A): upstream's
+// tx.Create(ConvertToModels(chunk)) fails the whole load when a chunk
+// converts to no rows (gorm v1.25.7 ErrEmptySlice), so the port fails the
+// item too, naming the feed and the chunk: nothing is published, the
+// earlier generation stays and the item reads unavailable. A chunk where
+// some entries convert still loads.
+func TestLoadFileEmptyChunkFails(t *testing.T) {
+	root := t.TempDir()
+	if res := runFeed(t, root, FeedJVN, cloneStep(parityFeed(FeedJVN))); res != (ingest.Result{Succeeded: 1}) {
+		t.Fatalf("first run = %+v", res)
+	}
+	gen := generation(t, root, FeedJVN)
+	withConvert(t, convertParseable)
+
+	allBad := currentCPEs(parityEntry{unparseable, "cpe:/a:bad"}, parityEntry{unparseable, "cpe:/a:worse"})
+	if res := runFeed(t, root, FeedJVN, cloneStep(allBad)); res != (ingest.Result{Failed: 1}) {
+		t.Fatalf("run with an unparseable chunk = %+v, want one item failed", res)
+	}
+	if g := generation(t, root, FeedJVN); g != gen {
+		t.Errorf("CURRENT names %s, want the earlier %s", g, gen)
+	}
+	if left := tempFiles(t, root, FeedJVN); len(left) > 0 {
+		t.Errorf("build files left: %v", left)
+	}
+	rec, ok := feedRecord(t, root, FeedJVN)
+	if !ok || !strings.Contains(rec.LastError, "cpe feed jvn") || !strings.Contains(rec.LastError, "chunk 1 of the current CPEs") {
+		t.Fatalf("record = %+v, %v; want an error naming jvn and chunk 1", rec, ok)
+	}
+	item := status.Item{Source: Name, Feed: FeedJVN, Enabled: true}
+	if st := status.Derive(t.Context(), item, &rec, time.Hour, time.Now()); st != status.Unavailable {
+		t.Errorf("status = %s, want %s", st, status.Unavailable)
+	}
+
+	// The chunk is named by its place in its list.
+	defaultChunk := convertChunk
+	withConvertChunk(t, 1)
+	secondBad := models.FetchedCPEs{
+		CPEs:       currentCPEs(parityEntry{"Go 1.3", "cpe:/a:golang:go:1.3"}).CPEs,
+		Deprecated: currentCPEs(parityEntry{"Go 1.4", "cpe:/a:golang:go:1.4"}, parityEntry{unparseable, "cpe:/a:bad"}).CPEs,
+	}
+	err := loadFeedFile(t, root, FeedJVN, secondBad)
+	if !errors.Is(err, errEmptyChunk) || !strings.Contains(err.Error(), "chunk 2 of the deprecated CPEs") {
+		t.Errorf("error = %v, want errEmptyChunk naming chunk 2 of the deprecated CPEs", err)
+	}
+	withConvertChunk(t, defaultChunk) // back to one chunk per list below
+
+	mixed := currentCPEs(parityEntry{unparseable, "cpe:/a:bad"}, parityEntry{"Go 1.3", "cpe:/a:golang:go:1.3"})
+	if m := publishFeed(t, root, FeedJVN, mixed); m.Records != 1 {
+		t.Errorf("mixed chunk published %d records, want 1", m.Records)
 	}
 }
 

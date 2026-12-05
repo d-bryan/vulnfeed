@@ -9,12 +9,17 @@ package cpe
 // generation has no old rows; yield in place of tx.Create, so the caller
 // writes the rows; each chunk's fetched entries are zeroed once written, so
 // the fetched strings can be collected while the load goes on
-// (bound-ingest-memory D3); and ctx is checked between chunks.
+// (bound-ingest-memory D3); and ctx is checked between chunks. A chunk that
+// converts to no rows fails the load, as gorm's ErrEmptySlice fails
+// upstream's tx.Create; since a chunk here is larger than upstream's, a run
+// of unconvertible entries shorter than a chunk no longer fails it alone.
 // TestConvertMatchesUpstream holds both upstream functions to their
 // pinned source.
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/vulsio/go-cpe-dictionary/models"
@@ -28,6 +33,9 @@ var convertHashes = map[string]string{
 	"db/rdb.go:RDBDriver.deleteAndInsertCpes": "37d20f01a2d4a1d70c5ca238d0f03ac7c066c2a33eadab2ccda288e19e18142e",
 	"models/models.go:ConvertToModels":        "73a1702750856022203229c54511a6a7513bebb093bfb1729e1899193a839922",
 }
+
+// errEmptyChunk fails a load whose chunk converted to no rows.
+var errEmptyChunk = errors.New("converted to no rows")
 
 // convert is upstream's converter; a test seam.
 var convert = models.ConvertToModels
@@ -44,7 +52,8 @@ var convertChunk = 5000
 // chunks of convertChunk entries, and passes each chunk's rows to yield,
 // which writes them. Once yield returns nil, the chunk's entries are set to
 // the zero FetchedCPE. It returns the rows converted. ctx is checked before
-// each chunk; the first error stops it.
+// each chunk; a chunk that converts to no rows fails with errEmptyChunk,
+// naming its place in its list; the first error stops it.
 func convertChunks(ctx context.Context, cpes *models.FetchedCPEs, fetchType models.FetchType, yield func([]models.CategorizedCpe) error) (converted int, err error) {
 	for _, in := range []struct {
 		cpes       []models.FetchedCPE
@@ -59,11 +68,23 @@ func convertChunks(ctx context.Context, cpes *models.FetchedCPEs, fetchType mode
 			deprecated: true,
 		},
 	} {
+		list := "current"
+		if in.deprecated {
+			list = "deprecated"
+		}
+		n := 0
 		for chunk := range slices.Chunk(in.cpes, convertChunk) {
+			n++
 			if err := ctx.Err(); err != nil {
 				return converted, err
 			}
 			rows := convert(chunk, fetchType, in.deprecated)
+			// Upstream's tx.Create fails on an empty slice (gorm v1.25.7
+			// ErrEmptySlice, callbacks/create.go), which fails the whole
+			// load; so does this (owner default A).
+			if len(rows) == 0 {
+				return converted, fmt.Errorf("chunk %d of the %s CPEs (%d entries): %w", n, list, len(chunk), errEmptyChunk)
+			}
 			if err := yield(rows); err != nil {
 				return converted, err
 			}
