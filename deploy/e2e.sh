@@ -318,13 +318,18 @@ check "ingest published /var/lib/vulnfeed/oval/alpine-3.24/CURRENT into the vfda
 alpine_secdb=$docdir/alpine-3.24-main.yaml
 oval_pkg=
 oval_cve=
-if curl -sf --max-time 120 -o "$alpine_secdb" https://secdb.alpinelinux.org/v3.24/main.yaml; then
+set +e
+curl -sf --max-time 120 -o "$alpine_secdb" https://secdb.alpinelinux.org/v3.24/main.yaml
+secdb_code=$?
+set -e
+check "download of https://secdb.alpinelinux.org/v3.24/main.yaml succeeds" test "$secdb_code" = 0
+if [ "$secdb_code" = 0 ]; then
 	oval_pkg=$(awk '/^packages:/ { p = 1; next }
 		p && $1 == "name:" { name = $2; next }
 		p && name != "" && $1 == "-" && $2 ~ /^CVE-/ { print name; exit }' "$alpine_secdb")
 	oval_cve=$(awk '$1 == "-" && $2 ~ /^CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9]*$/ { print $2; exit }' "$alpine_secdb")
 fi
-check "Alpine's secdb v3.24/main.yaml gives a package ('${oval_pkg}') and a CVE ('${oval_cve}')" \
+check "Alpine's downloaded secdb gives a package ('${oval_pkg}') and a CVE ('${oval_cve}')" \
 	bash -c "[ -n '$oval_pkg' ] && [[ '$oval_cve' =~ ^CVE-[0-9]{4}-[0-9]{4,}\$ ]]"
 check "GET /v1/oval/alpine/3.24/packages/$oval_pkg is 200 with a page of definitions" \
 	bash -c "curl -sf \"$base/v1/oval/alpine/3.24/packages/\$1\" | jq -e '.items | length > 0' >/dev/null" \

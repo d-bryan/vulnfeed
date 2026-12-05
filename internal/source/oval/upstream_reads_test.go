@@ -180,6 +180,7 @@ func sameDefinitions(t *testing.T, op string, got, want []OvalDefinition) (bool,
 func TestPackageReadsMatchUpstream(t *testing.T) {
 	lite, s, roots := upstreamFixture(t)
 	compared := map[string]int{}
+	nonEmpty := map[string]int{}
 	for _, r := range roots {
 		for _, name := range r.names {
 			for _, arch := range append([]string{""}, r.arches...) {
@@ -188,6 +189,9 @@ func TestPackageReadsMatchUpstream(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := upstreamDefinitions(defs)
+				if len(want) > 0 {
+					nonEmpty[r.family]++
+				}
 				for _, limit := range []int{1, api.ObjectPageSize} {
 					got := walkPages(t, s, r.family, r.release, name, arch, limit)
 					if ok, g, w := sameDefinitions(t, "listOvalByPackage", got, want); !ok {
@@ -202,8 +206,13 @@ func TestPackageReadsMatchUpstream(t *testing.T) {
 		if compared[families[i].name] == 0 {
 			t.Errorf("no package of %s was compared", families[i].name)
 		}
+		// Two empty answers agree, so a family where goval finds nothing
+		// would pass without checking a single definition.
+		if nonEmpty[families[i].name] == 0 {
+			t.Errorf("goval answered every package read of %s with no definitions", families[i].name)
+		}
 	}
-	t.Logf("compared %v package reads per family", compared)
+	t.Logf("compared %v package reads per family, %v with definitions", compared, nonEmpty)
 }
 
 // Every CVE of every fixture root, with no arch and with each arch the
