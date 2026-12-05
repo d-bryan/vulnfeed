@@ -138,7 +138,7 @@ func (q *Queries) ListTitleCpes(ctx context.Context, title string) ([]ListTitleC
 }
 
 const listTitles = `-- name: ListTitles :many
-SELECT DISTINCT title FROM cpe WHERE title <> ''
+SELECT DISTINCT title FROM cpe WHERE title > ''
 `
 
 func (q *Queries) ListTitles(ctx context.Context) ([]string, error) {

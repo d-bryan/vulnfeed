@@ -8,7 +8,7 @@ SELECT DISTINCT vendor, product FROM cpe;
 SELECT DISTINCT cpe_uri, cpe_fs, deprecated FROM cpe WHERE vendor = ? AND product = ? ORDER BY cpe_uri, deprecated, cpe_fs;
 
 -- name: ListTitles :many
-SELECT DISTINCT title FROM cpe WHERE title <> '';
+SELECT DISTINCT title FROM cpe WHERE title > '';
 
 -- name: ListTitleCpes :many
 SELECT DISTINCT cpe_uri, cpe_fs, deprecated FROM cpe WHERE title = ? ORDER BY cpe_uri, deprecated, cpe_fs;

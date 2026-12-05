@@ -171,9 +171,10 @@ func queryText(t *testing.T, name string) string {
 // A read must be an index search or a covering-index walk, never a table
 // scan: serve reads run with four connections, so a scan would show up as
 // latency on every request. A temp b-tree for DISTINCT means the index does
-// not cover the query (spec, Verification: Query plans). The fixture is three
-// feeds' worth of rows, shaped like the real data: many CPEs per pair, and
-// many titles shared by several CPEs.
+// not cover the query (spec, Verification: Query plans). Only ListPairs may
+// walk an index: it has no filter, so it reads every pair. The fixture is
+// three feeds' worth of rows, shaped like the real data: 200 pairs with many
+// CPEs each, and about 375 distinct non-empty titles shared by several CPEs.
 func TestQueryPlans(t *testing.T) {
 	ctx, q, b := newSchemaDB(t)
 	for f := range 3 {
@@ -200,13 +201,15 @@ func TestQueryPlans(t *testing.T) {
 
 	for _, tc := range []struct {
 		name     string
-		search   bool // an index search, else a covering-index walk
 		wantArgs int
+		want     string // the prefix a plan line must have
+		walkOK   bool   // a SCAN of cpe is allowed
+		noTemp   bool   // no temp b-tree for DISTINCT
 	}{
-		{"ListEntries", true, 2},
-		{"ListTitleCpes", true, 1},
-		{"ListPairs", false, 0},
-		{"ListTitles", false, 0},
+		{"ListEntries", 2, "SEARCH cpe USING INDEX", false, false},
+		{"ListTitleCpes", 1, "SEARCH cpe USING INDEX", false, false},
+		{"ListPairs", 0, "SCAN cpe USING COVERING INDEX", true, true},
+		{"ListTitles", 0, "SEARCH cpe USING COVERING INDEX", false, true},
 	} {
 		text := queryText(t, tc.name)
 		if n := strings.Count(text, "?"); n != tc.wantArgs {
@@ -239,26 +242,20 @@ func TestQueryPlans(t *testing.T) {
 		if len(details) == 0 {
 			t.Errorf("%s: no plan lines", tc.name)
 		}
-		var sawSearch, sawCovering bool
+		var saw bool
 		for _, d := range details {
-			if strings.HasPrefix(d, "SEARCH cpe USING INDEX") {
-				sawSearch = true
+			if strings.HasPrefix(d, tc.want) {
+				saw = true
 			}
-			if strings.Contains(d, "USING COVERING INDEX") {
-				sawCovering = true
-			}
-			if tc.search && strings.HasPrefix(d, "SCAN cpe") {
+			if !tc.walkOK && strings.HasPrefix(d, "SCAN cpe") {
 				t.Errorf("%s plan line %q, want no SCAN of cpe", tc.name, d)
 			}
-			if !tc.search && strings.Contains(d, "USE TEMP B-TREE FOR DISTINCT") {
+			if tc.noTemp && strings.Contains(d, "USE TEMP B-TREE FOR DISTINCT") {
 				t.Errorf("%s plan line %q, want no temp b-tree for DISTINCT", tc.name, d)
 			}
 		}
-		if tc.search && !sawSearch {
-			t.Errorf("%s plan %v, want a line starting SEARCH cpe USING INDEX", tc.name, details)
-		}
-		if !tc.search && !sawCovering {
-			t.Errorf("%s plan %v, want USING COVERING INDEX", tc.name, details)
+		if !saw {
+			t.Errorf("%s plan %v, want a line starting %q", tc.name, details, tc.want)
 		}
 	}
 }
