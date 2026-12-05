@@ -158,9 +158,11 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 # export runs the same ingest with VULNFEED_DATA set, so compose binds DEST in
 # place of the vfdata volume (ingest-export E2). It needs no running stack.
 # abspath because compose resolves a relative bind source against deploy/; a
-# space would split DEST into two words, so it is refused.
+# space would split DEST into two words, so it is refused. zsh leaves ~ in
+# DEST=~/x unexpanded, which would make a directory literally named ~ here.
 export: ## export: ingest $(SYNC) into the host directory DEST (default ./data) through the ingest image; a partial run warns
 	@case '$(DEST)' in *' '*) echo "DEST must not contain spaces" >&2; exit 2 ;; esac
+	@case '$(DEST)' in '~'*) echo "DEST must not start with ~ (your shell did not expand it): use \$$HOME or an absolute path" >&2; exit 2 ;; esac
 	@mkdir -p '$(DEST)'
 	@VULNFEED_DATA='$(abspath $(DEST))' $(COMPOSE) run --rm ingest $(SYNC); code=$$?; $(INGEST_EXIT)
 

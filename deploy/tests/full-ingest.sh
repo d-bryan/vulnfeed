@@ -27,6 +27,10 @@
 # compose` (override with COMPOSE="docker compose").
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Each project here uses its own vfdata volume: a VULNFEED_DATA exported in
+# the shell (make export, deploy/README.md) would bind that directory instead
+# and load this run's data into it. compose lets the shell override --env-file.
+unset VULNFEED_DATA
 
 PROJECT=vulnfeed-test
 PORT=${VULNFEED_TEST_PORT:-18080}

@@ -258,8 +258,9 @@ make export SYNC=msrc DEST=/srv/vulnfeed     # one source, another directory
 ```
 
 - `DEST` defaults to `./data`, the binary's default `storage.dir` (git-ignored).
-  It must not contain spaces; `make export` refuses one. A relative `DEST` is
-  made absolute.
+  It must not contain spaces or start with `~` (zsh leaves `DEST=~/x`
+  unexpanded); `make export` refuses both. Use `$HOME/x` instead. A relative
+  `DEST` is made absolute.
 - `SYNC` and the exit codes work as for `make sync`: a partial run (exit 3)
   warns and succeeds, and the failed items keep any earlier generation in
   `DEST`.
@@ -290,19 +291,19 @@ must also be under a path the Podman machine shares, such as your home
 directory; `/tmp` is not shared (checked with Podman 6.2.1 on `applehv`,
 2026-12-05).
 
-The image writes as UID 65532. Whether the host user can read and delete what
-it writes depends on the engine:
+The image writes as UID 65532, into a directory `make export` creates as your
+user. Whether that works depends on the engine:
 
-- **Podman on macOS:** works as is. The files show as owned by your user and
-  you can remove them without root (checked with Podman 6.2.1, 2026-12-05).
-- **Rootless Podman on Linux:** UNVERIFIED. UID 65532 maps to a subordinate
-  UID, so the files may need `podman unshare rm -rf` to delete, and the
-  container may not be able to write a directory owned by your user. The
-  likely fix is `--userns=keep-id:uid=65532,gid=65532` (or the `:U` mount
-  option).
-- **Docker:** UNVERIFIED. The files are owned by UID 65532 on the host; the
-  likely fix is running ingest with `--user "$(id -u):$(id -g)"`.
-- **SELinux hosts:** UNVERIFIED. A bind mount likely needs the `:z` option.
+- **Podman on macOS:** works. The files show as owned by your user and you
+  can remove them without root (checked with Podman 6.2.1, 2026-12-05).
+- **Linux, rootful engine: does not work yet.** UID 65532 cannot write a
+  directory your user owns with mode 0755, so `ingest` fails with
+  `Permission denied`. Measured with rootful Podman 6.2.1 on Fedora CoreOS,
+  SELinux enforcing, 2026-12-05. On that host the same run as your own UID
+  worked only with the `:z` mount option, and left files you own. Docker is
+  expected to behave the same (UNVERIFIED).
+- **Rootless Podman on Linux:** UNVERIFIED, and expected to fail the same
+  way, since UID 65532 maps to a subordinate UID.
 
 ### Where the API is published
 
