@@ -105,8 +105,7 @@ func cpeFileStatus(t *testing.T) map[string]status.SourceStatus {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := statusEndpoint(cfg, nil, nil)
-	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return nil, nil })
+	e := statusEndpoint(cfg, nil)
 	a, err := api.New(status.Register(e))
 	if err != nil {
 		t.Fatal(err)
@@ -458,7 +457,7 @@ func TestServeReadyzFollowsCpeGeneration(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(m.Close)
-			if code := readyzCode(t, newReadiness(dbUp, dir, []func(context.Context) error{m.Ready})); code != tc.want {
+			if code := readyzCode(t, newReadiness(dir, []func(context.Context) error{m.Ready})); code != tc.want {
 				t.Errorf("GET /readyz = %d, want %d", code, tc.want)
 			}
 		})

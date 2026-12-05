@@ -97,6 +97,19 @@ func TestReadyStatusSchema(t *testing.T) {
 	}
 }
 
+// owned-sqlite-storage O5: with PostgreSQL gone, /readyz describes what it
+// checks now.
+func TestReadyDescription(t *testing.T) {
+	const want = "Returns 200 when storage.dir is readable and the published data of every enabled source item is in a schema this build reads, 503 otherwise."
+	a := newTestAPI(t, Readiness(nil))
+	for version, doc := range docs(t, a) {
+		get := doc["paths"].(map[string]any)["/readyz"].(map[string]any)["get"].(map[string]any)
+		if got := get["description"]; got != want {
+			t.Errorf("%s: /readyz description = %q, want %q", version, got, want)
+		}
+	}
+}
+
 func TestReadyzRejectsPost(t *testing.T) {
 	a := newTestAPI(t, Readiness(nil))
 	assertProblem(t, do(t, a, http.MethodPost, "/readyz"), http.StatusMethodNotAllowed)

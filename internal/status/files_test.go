@@ -28,7 +28,7 @@ func sameRecords(a, b []status.Record) bool {
 	return slices.EqualFunc(a, b, func(x, y status.Record) bool {
 		return x.Source == y.Source && x.Feed == y.Feed && x.Release == y.Release &&
 			x.LastAttemptAt.Equal(y.LastAttemptAt) && x.LastSuccessAt.Equal(y.LastSuccessAt) &&
-			x.LastError == y.LastError && x.UpstreamVersion == y.UpstreamVersion && x.InFile == y.InFile
+			x.LastError == y.LastError && x.UpstreamVersion == y.UpstreamVersion
 	})
 }
 
@@ -70,7 +70,7 @@ func TestFilesRecordSuccessThenFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT1, LastError: "boom", UpstreamVersion: "a", InFile: true}}
+	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT1, LastError: "boom", UpstreamVersion: "a"}}
 	if !sameRecords(got, want) {
 		t.Errorf("List = %+v, want %+v", got, want)
 	}
@@ -80,7 +80,7 @@ func TestFilesRecordSuccessThenFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ = f.List()
-	want = []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "b", InFile: true}}
+	want = []status.Record{{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "b"}}
 	if !sameRecords(got, want) {
 		t.Errorf("List after success = %+v, want %+v", got, want)
 	}
@@ -95,7 +95,7 @@ func TestFilesFailureBeforeAnySuccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT1, LastError: "unknown error", InFile: true}}
+	want := []status.Record{{Source: "msrc", LastAttemptAt: fileT1, LastError: "unknown error"}}
 	if !sameRecords(got, want) {
 		t.Errorf("List = %+v, want %+v", got, want)
 	}
@@ -163,8 +163,8 @@ func TestFilesMatchesWholeKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []status.Record{
-		{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "v", InFile: true},
-		{Source: "other", LastAttemptAt: fileT1, LastError: "x", UpstreamVersion: "keep", InFile: true},
+		{Source: "msrc", LastAttemptAt: fileT2, LastSuccessAt: fileT2, UpstreamVersion: "v"},
+		{Source: "other", LastAttemptAt: fileT1, LastError: "x", UpstreamVersion: "keep"},
 	}
 	if !sameRecords(got, want) {
 		t.Errorf("List = %+v, want %+v", got, want)
@@ -261,29 +261,6 @@ func TestFilesLeavesNoTempFile(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Name() != "cve.json" {
 		t.Errorf("directory = %v, want only cve.json", entries)
-	}
-}
-
-func TestMerge(t *testing.T) {
-	file := []status.Record{{Source: "msrc", LastError: "from file", InFile: true}, {Source: "oval", Feed: "debian", Release: "13", LastError: "file", InFile: true}}
-	db := []status.Record{
-		{Source: "oval", Feed: "debian", Release: "13", LastError: "db"},
-		{Source: "oval", Feed: "debian", Release: "12", LastError: "db only"},
-		{Source: "cve", LastError: "db only"},
-		{Source: "msrc", LastError: "from db"},
-	}
-	got := status.Merge(file, db)
-	want := []status.Record{
-		{Source: "cve", LastError: "db only"},
-		{Source: "msrc", LastError: "from file", InFile: true},
-		{Source: "oval", Feed: "debian", Release: "12", LastError: "db only"},
-		{Source: "oval", Feed: "debian", Release: "13", LastError: "file", InFile: true},
-	}
-	if !sameRecords(got, want) {
-		t.Errorf("Merge = %+v, want %+v", got, want)
-	}
-	if got := status.Merge(nil, nil); len(got) != 0 {
-		t.Errorf("Merge(nil, nil) = %v", got)
 	}
 }
 

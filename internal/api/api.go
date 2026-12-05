@@ -19,9 +19,10 @@ const (
 	// Title is the contract's info.title.
 	Title = "vulnfeed"
 	// Version is the contract's info.version: semver, bumped by hand with
-	// the regenerated spec (ADR-004). It stays 0.1.0 until the v0.1.0 tag
-	// (design D6).
-	Version = "0.1.0"
+	// the regenerated spec (ADR-004). 0.1.1 is the patch bump that carries
+	// the /readyz description owned-sqlite-storage O5 allows: below 1.0.0,
+	// oasdiff reads a minor bump as a major one.
+	Version = "0.1.1"
 	// DefaultServerURL is the one servers entry in the contract: the default
 	// listen address (ADR-008), whatever address serve is configured with.
 	DefaultServerURL = "http://127.0.0.1:8080"

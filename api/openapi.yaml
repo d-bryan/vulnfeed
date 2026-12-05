@@ -1788,7 +1788,7 @@ components:
       type: object
 info:
   title: vulnfeed
-  version: 0.1.0
+  version: 0.1.1
 openapi: 3.1.0
 paths:
   /healthz:
@@ -1813,7 +1813,7 @@ paths:
         - meta
   /readyz:
     get:
-      description: Returns 200 when the database answers on serve's read-only connection, 503 otherwise.
+      description: Returns 200 when storage.dir is readable and the published data of every enabled source item is in a schema this build reads, 503 otherwise.
       operationId: ready
       responses:
         "200":

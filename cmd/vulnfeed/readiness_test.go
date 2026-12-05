@@ -9,16 +9,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
 )
-
-// pingFunc adapts a function to api.Pinger.
-type pingFunc func(context.Context) error
-
-func (f pingFunc) Ping(ctx context.Context) error { return f(ctx) }
 
 // readyzCode answers GET /readyz from p, as serve's handler does.
 func readyzCode(t *testing.T, p api.Pinger) int {
@@ -32,17 +28,15 @@ func readyzCode(t *testing.T, p api.Pinger) int {
 	return rec.Code
 }
 
-var dbUp = pingFunc(func(context.Context) error { return nil })
-
 // Review focus 1, serve half: a fresh deployment has no storage.dir yet, and
 // serve is ready anyway.
 func TestReadyStorageDirMissing(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "absent")
-	if code := readyzCode(t, newReadiness(dbUp, dir, nil)); code != http.StatusOK {
+	if code := readyzCode(t, newReadiness(dir, nil)); code != http.StatusOK {
 		t.Errorf("GET /readyz with storage.dir missing = %d, want 200", code)
 	}
 	// An unset storage.dir (tests build a Config by hand) is not an error.
-	if code := readyzCode(t, newReadiness(dbUp, "", nil)); code != http.StatusOK {
+	if code := readyzCode(t, newReadiness("", nil)); code != http.StatusOK {
 		t.Errorf("GET /readyz with storage.dir unset = %d, want 200", code)
 	}
 }
@@ -62,7 +56,7 @@ func TestReadyStorageDirUnreadable(t *testing.T) {
 	}
 	// A directory needs its execute bit, so the TempDir cleanup can remove it.
 	t.Cleanup(func() { _ = os.Chmod(parent, 0o700) }) //nolint:gosec // G302: a directory, not a data file
-	if code := readyzCode(t, newReadiness(dbUp, filepath.Join(parent, "data"), nil)); code != http.StatusServiceUnavailable {
+	if code := readyzCode(t, newReadiness(filepath.Join(parent, "data"), nil)); code != http.StatusServiceUnavailable {
 		t.Errorf("GET /readyz with storage.dir unreadable = %d, want 503", code)
 	}
 }
@@ -72,34 +66,48 @@ func TestReadyStorageDirUnreadable(t *testing.T) {
 func TestReadyMountNotReady(t *testing.T) {
 	dir := t.TempDir()
 	notReady := func(context.Context) error { return errors.New("no data") }
-	if code := readyzCode(t, newReadiness(dbUp, dir, []func(context.Context) error{notReady})); code != http.StatusServiceUnavailable {
+	if code := readyzCode(t, newReadiness(dir, []func(context.Context) error{notReady})); code != http.StatusServiceUnavailable {
 		t.Errorf("GET /readyz with a mount not ready = %d, want 503", code)
 	}
 	ready := func(context.Context) error { return nil }
-	if code := readyzCode(t, newReadiness(dbUp, dir, []func(context.Context) error{ready})); code != http.StatusOK {
+	if code := readyzCode(t, newReadiness(dir, []func(context.Context) error{ready})); code != http.StatusOK {
 		t.Errorf("GET /readyz with every mount ready = %d, want 200", code)
 	}
 }
 
-// The database is checked first: with it down, serve is not ready whatever
-// the directory holds.
-func TestReadyDatabaseDown(t *testing.T) {
-	down := pingFunc(func(context.Context) error { return errors.New("down") })
-	if code := readyzCode(t, newReadiness(down, t.TempDir(), nil)); code != http.StatusServiceUnavailable {
-		t.Errorf("GET /readyz with the database down = %d, want 503", code)
+// serve's readiness asks nothing of a database: a missing storage.dir is
+// ready, a storage.dir it cannot stat is not and says so, and a mount's own
+// error is returned as is.
+func TestReadinessNeedsNoDatabase(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "absent")
+	if err := newReadiness(missing, nil).Ping(t.Context()); err != nil {
+		t.Errorf("Ping with storage.dir missing = %v, want nil", err)
+	}
+
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := newReadiness(filepath.Join(file, "data"), nil).Ping(t.Context()); err == nil || !strings.Contains(err.Error(), "storage.dir") {
+		t.Errorf("Ping with storage.dir under a regular file = %v, want an error naming storage.dir", err)
+	}
+
+	notReady := errors.New("no data")
+	mounts := []func(context.Context) error{func(context.Context) error { return notReady }}
+	if err := newReadiness(t.TempDir(), mounts).Ping(t.Context()); !errors.Is(err, notReady) {
+		t.Errorf("Ping with a mount not ready = %v, want %v", err, notReady)
 	}
 }
 
-// Spec service-health, "Readiness endpoint": serve starts before the database.
-func TestServeStartsWithDatabaseDown(t *testing.T) {
-	cfg := config.Config{Database: config.Database{
-		ServeDSN: "postgres://vulnfeed_serve@127.0.0.1:1/vulnfeed?connect_timeout=1",
-	}}
-	h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+// Spec service-health, "Readiness endpoint": serve builds its handler with no
+// database settings at all, and on an empty storage.dir it is live and ready.
+func TestServeStartsWithoutDatabase(t *testing.T) {
+	cfg := config.Config{Storage: config.Storage{Dir: t.TempDir()}}
+	h, closeAll, err := newServeHandler(cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
-		t.Fatalf("newServeHandler with the database down: %v", err)
+		t.Fatalf("newServeHandler with no database settings: %v", err)
 	}
-	defer closeDB()
+	defer closeAll()
 	url, cancel, done := startServe(t, h, io.Discard)
 	defer func() {
 		cancel()
@@ -111,7 +119,7 @@ func TestServeStartsWithDatabaseDown(t *testing.T) {
 	if code, body := get(t, url+"/healthz"); code != http.StatusOK {
 		t.Errorf("GET /healthz = %d %s, want 200", code, body)
 	}
-	if code, body := get(t, url+"/readyz"); code != http.StatusServiceUnavailable {
-		t.Errorf("GET /readyz = %d %s, want 503", code, body)
+	if code, body := get(t, url+"/readyz"); code != http.StatusOK {
+		t.Errorf("GET /readyz on an empty storage.dir = %d %s, want 200", code, body)
 	}
 }

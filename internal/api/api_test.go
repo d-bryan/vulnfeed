@@ -58,8 +58,8 @@ func TestInfoVersionSemver(t *testing.T) {
 	if !semver.MatchString(v) {
 		t.Errorf("info.version %q is not semver", v)
 	}
-	if v != "0.1.0" {
-		t.Errorf("info.version = %q, want 0.1.0 (design D6)", v)
+	if v != "0.1.1" {
+		t.Errorf("info.version = %q, want 0.1.1 (owned-sqlite-storage O5)", v)
 	}
 }
 

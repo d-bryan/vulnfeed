@@ -355,7 +355,7 @@ func TestDeriveMovedSource(t *testing.T) {
 // first ingest of msrc does not tell the operator to run that same ingest.
 func TestListUnpublishedLastError(t *testing.T) {
 	const moved = "the data now lives in storage.dir; run vulnfeed ingest msrc"
-	ownError := status.Record{Source: "msrc", LastAttemptAt: now, LastError: "fetch: 429", InFile: true}
+	ownError := status.Record{Source: "msrc", LastAttemptAt: now, LastError: "fetch: 429"}
 	for _, tc := range []struct {
 		name      string
 		rec       status.Record
@@ -365,22 +365,12 @@ func TestListUnpublishedLastError(t *testing.T) {
 	}{
 		{
 			name: "file record with an error keeps it",
-			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastError: "fetch: 429 Too Many Requests", InFile: true},
+			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastError: "fetch: 429 Too Many Requests"},
 			want: "fetch: 429 Too Many Requests",
 		},
 		{
 			name: "file record of a success",
-			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now, InFile: true},
-			want: moved,
-		},
-		{
-			name: "database record of a success",
 			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now},
-			want: moved,
-		},
-		{
-			name: "database record with an error",
-			rec:  status.Record{Source: "msrc", LastAttemptAt: now, LastError: "old PostgreSQL load failed"},
 			want: moved,
 		},
 		{
@@ -422,7 +412,7 @@ func TestListUnpublishedLastError(t *testing.T) {
 // not logged as a fault; the state is unavailable even after a success.
 func TestListPublishedPublicError(t *testing.T) {
 	const text = "msrc: data schema version 1, this vulnfeed reads 2: run vulnfeed ingest"
-	rec := status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now, InFile: true}
+	rec := status.Record{Source: "msrc", LastAttemptAt: now, LastSuccessAt: now}
 	item := publishedItem("msrc", func() (bool, error) {
 		return false, &status.PublicError{Err: errors.New(text)}
 	})

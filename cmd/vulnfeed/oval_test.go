@@ -117,8 +117,7 @@ func ovalStatus(t *testing.T) map[string]status.SourceStatus {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := statusEndpoint(cfg, nil, nil)
-	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return nil, nil })
+	e := statusEndpoint(cfg, nil)
 	a, err := api.New(status.Register(e))
 	if err != nil {
 		t.Fatal(err)

@@ -1,5 +1,3 @@
-//go:build integration
-
 package main
 
 import (
@@ -14,13 +12,66 @@ import (
 	"time"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
+	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc"
+	"github.com/d-bryan/vulnfeed/internal/source/msrc/msrctest"
 	"github.com/d-bryan/vulnfeed/internal/store"
+)
+
+// Two commits of a fake windows-vuln-feed (hand-built fixtures).
+const (
+	msrcShaA  = "eaf98924d2a791efbf172a16fdf88bf20919e413"
+	msrcShaB  = "7ae8c4106cc0a1b2c3d4e5f60718293a4b5c6d7e"
+	msrcVulns = `[{"CVEID":"CVE-2099-0001","Title":"One","Products":[{"Name":"Windows","KBs":[{"Article":"5000001"}]}]}]`
+	msrcSup   = `[{"KBID":"4000001","Supersededby":{"KBIDs":["4000002"]}}]`
 )
 
 // msrcPaths calls both MSRC operations for IDs the fixtures hold.
 var msrcPaths = []string{"/v1/msrc/vulnerabilities/CVE-2099-0001", "/v1/msrc/kbs/4000001/supersedence"}
+
+// msrcStorage points storage.dir at a new empty directory and the ingest DSN
+// at a database that does not answer: `ingest msrc` loads into storage.dir
+// and serve reads only it.
+func msrcStorage(t *testing.T) {
+	t.Helper()
+	t.Setenv("VULNFEED_STORAGE_DIR", t.TempDir())
+	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", unreachableIngestDSN)
+}
+
+// withMsrc makes the binary know extra sources and then msrc, reading from
+// up; it returns the upstream with commit A on main.
+func withMsrc(t *testing.T, extra ...ingest.Source) *msrctest.Upstream {
+	t.Helper()
+	up := msrctest.New(t)
+	up.Publish(t, "main", msrcShaA, msrcVulns, msrcSup)
+	saved := newSources
+	newSources = func(cfg config.Config) []ingest.Source {
+		return append(append([]ingest.Source{}, extra...),
+			msrc.NewSource(cfg.Sources.MSRC, cfg.Ingest.HTTPProxy, msrc.WithBaseURLs(up.URL, up.URL)))
+	}
+	t.Cleanup(func() { newSources = saved })
+	return up
+}
+
+// msrcStatus returns the msrc entry of GET /v1/sources.
+func msrcStatus(t *testing.T) map[string]any {
+	t.Helper()
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, items := listSources(t, cfg)
+	if code != http.StatusOK {
+		t.Fatalf("/v1/sources status = %d", code)
+	}
+	for _, it := range items {
+		if it["source"] == "msrc" {
+			return it
+		}
+	}
+	t.Fatal("no msrc entry in /v1/sources")
+	return nil
+}
 
 // serveGet calls h as a client would.
 func serveGet(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
@@ -65,7 +116,7 @@ func storageState(t *testing.T) string {
 // vulnerability": scenario "Known CVE"; "Get KB supersedence": scenario
 // "Superseded KB".
 func TestServeMsrcReadsReadOnly(t *testing.T) {
-	serveDB(t)
+	msrcStorage(t)
 	withMsrc(t)
 	if code, _, stderr := runCLI(t, "ingest", "msrc"); code != 0 {
 		t.Fatalf("ingest msrc: exit %d; stderr:\n%s", code, stderr)
@@ -86,6 +137,9 @@ func TestServeMsrcReadsReadOnly(t *testing.T) {
 			t.Errorf("%s: status %d, want 404", path, rec.Code)
 		}
 	}
+	if st := msrcStatus(t); st["status"] != "ok" || st["upstreamVersion"] != msrcShaA {
+		t.Errorf("msrc status = %v, want ok at %s", st, msrcShaA)
+	}
 	if after := storageState(t); after != before {
 		t.Errorf("serve changed storage.dir:\n%s\n->\n%s", before, after)
 	}
@@ -95,7 +149,7 @@ func TestServeMsrcReadsReadOnly(t *testing.T) {
 // loaded"; and "Serve reads MSRC data without writing": scenario "Empty
 // schema", now an empty storage.dir that serve leaves empty.
 func TestServeMsrcNeverLoaded(t *testing.T) {
-	serveDB(t)
+	msrcStorage(t)
 	withMsrc(t)
 	before := storageState(t)
 	h := serveHandler(t)
@@ -105,18 +159,18 @@ func TestServeMsrcNeverLoaded(t *testing.T) {
 			t.Errorf("%s: status %d, body %s; want 404 problem+json", path, rec.Code, rec.Body)
 		}
 	}
-	if after := storageState(t); after != before {
-		t.Errorf("serve changed storage.dir:\n%s\n->\n%s", before, after)
-	}
 	if st := msrcStatus(t); st["status"] != "never-loaded" {
 		t.Errorf("msrc status = %v, want never-loaded", st["status"])
+	}
+	if after := storageState(t); after != before {
+		t.Errorf("serve changed storage.dir:\n%s\n->\n%s", before, after)
 	}
 }
 
 // Spec msrc-source, "Disabled MSRC source looks empty": scenario "Disabled
-// with old rows" (TEST-014, MSRC case).
-func TestServeMsrcDisabledWithOldRows(t *testing.T) {
-	serveDB(t)
+// with old rows" (TEST-014, MSRC case), now a published generation.
+func TestServeMsrcDisabledWithOldFile(t *testing.T) {
+	msrcStorage(t)
 	withMsrc(t)
 	if code, _, stderr := runCLI(t, "ingest", "msrc"); code != 0 {
 		t.Fatalf("ingest msrc: exit %d; stderr:\n%s", code, stderr)
@@ -136,10 +190,9 @@ func TestServeMsrcDisabledWithOldRows(t *testing.T) {
 // msrc's Mount.Ready reaches serve's /readyz through newServeHandler: a
 // generation this binary cannot read holds serve back, and an empty
 // storage.dir is ready (review focus 1). A disabled msrc never holds serve
-// back, whatever its generation holds (BR-002). The database is up in every
-// case, so msrc alone decides.
+// back, whatever its generation holds (BR-002). No database is configured,
+// so msrc alone decides.
 func TestServeReadyzFollowsMsrcGeneration(t *testing.T) {
-	pg := dbtest.Start(t)
 	wrongSchema := func(t *testing.T, dir string) {
 		t.Helper()
 		b, err := store.NewBuild(t.Context(), dir, "msrc", "msrc")
@@ -150,24 +203,24 @@ func TestServeReadyzFollowsMsrcGeneration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, tc := range map[string]struct {
+	for _, tc := range []struct {
+		name    string
 		enabled bool
 		prepare func(t *testing.T, dir string)
 		want    int
 	}{
-		"empty storage.dir":              {true, func(*testing.T, string) {}, http.StatusOK},
-		"wrong schema version":           {true, wrongSchema, http.StatusServiceUnavailable},
-		"disabled, wrong schema version": {false, wrongSchema, http.StatusOK},
+		{"empty storage.dir", true, func(*testing.T, string) {}, http.StatusOK},
+		{"wrong schema version", true, wrongSchema, http.StatusServiceUnavailable},
+		{"disabled, wrong schema version", false, wrongSchema, http.StatusOK},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			tc.prepare(t, dir)
 			cfg := config.Config{
-				Database: config.Database{ServeDSN: pg.ServeDSN},
-				Storage:  config.Storage{Dir: dir},
-				Sources:  config.Sources{MSRC: config.MSRCSource{Enabled: tc.enabled}},
+				Storage: config.Storage{Dir: dir},
+				Sources: config.Sources{MSRC: config.MSRCSource{Enabled: tc.enabled}},
 			}
-			h, closeAll, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+			h, closeAll, err := newServeHandler(cfg, slog.New(slog.DiscardHandler))
 			if err != nil {
 				t.Fatal(err)
 			}

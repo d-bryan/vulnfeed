@@ -2,12 +2,9 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,7 +36,7 @@ func TestStatusEndpointPublishedWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Storage.Dir = t.TempDir()
-	e := statusEndpoint(cfg, nil, nil)
+	e := statusEndpoint(cfg, nil)
 	if len(e.Items) != 2 {
 		t.Fatalf("items = %+v, want 2", e.Items)
 	}
@@ -53,13 +50,11 @@ func TestStatusEndpointPublishedWiring(t *testing.T) {
 		t.Errorf("Published before any publish = %v, %v; want false, nil", ok, err)
 	}
 
-	// ingest recorded a success in status/, but nothing is published. The
-	// database half of the list is left empty: no pool is needed here.
+	// ingest recorded a success in status/, but nothing is published.
 	files := status.Files{Dir: filepath.Join(cfg.Storage.Dir, "status")}
 	if err := files.RecordSuccess(status.Key{Source: ingesttest.FileName, Feed: "main"}, time.Now().UTC(), "v"); err != nil {
 		t.Fatal(err)
 	}
-	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return nil, nil })
 	a, err := api.New(status.Register(e))
 	if err != nil {
 		t.Fatal(err)
@@ -160,8 +155,7 @@ func TestStatusEndpointReadable(t *testing.T) {
 			before := treeOf(t, cfg.Storage.Dir)
 
 			var logs bytes.Buffer
-			e := statusEndpoint(cfg, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
-			e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return nil, nil })
+			e := statusEndpoint(cfg, slog.New(slog.NewJSONHandler(&logs, nil)))
 			a, err := api.New(status.Register(e))
 			if err != nil {
 				t.Fatal(err)
@@ -254,7 +248,7 @@ func TestSourcesListsCveFeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	var feeds []string
-	for _, it := range statusEndpoint(cfg, nil, nil).Items {
+	for _, it := range statusEndpoint(cfg, nil).Items {
 		if it.Source != "cve" {
 			continue
 		}
@@ -281,7 +275,7 @@ func TestSourcesListsCpeFeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sources, cpeFeeds []string
-	for _, it := range statusEndpoint(cfg, nil, nil).Items {
+	for _, it := range statusEndpoint(cfg, nil).Items {
 		if len(sources) == 0 || sources[len(sources)-1] != it.Source {
 			sources = append(sources, it.Source)
 		}
@@ -308,7 +302,7 @@ func TestSourcesListsMsrc(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := statusEndpoint(cfg, nil, nil).Items
+	items := statusEndpoint(cfg, nil).Items
 	var msrcItems []status.Item
 	for _, it := range items {
 		if it.Source == "msrc" {
@@ -331,7 +325,7 @@ func TestSourcesListsOvalReleases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := statusEndpoint(cfg, nil, nil).Items
+	items := statusEndpoint(cfg, nil).Items
 	var got []string
 	first, last := -1, -1
 	for i, it := range items {
@@ -374,7 +368,7 @@ func TestSourcesStaleAfterPerSource(t *testing.T) {
 	cfg.Sources.MSRC.StaleAfter = 4 * time.Hour
 	want := map[string]time.Duration{"cve": time.Hour, "cpe": 2 * time.Hour, "oval": 3 * time.Hour, "msrc": 4 * time.Hour}
 
-	e := statusEndpoint(cfg, nil, nil)
+	e := statusEndpoint(cfg, nil)
 	if e.StaleAfter != cfg.StaleAfter {
 		t.Errorf("endpoint stale_after = %v, want the global %v", e.StaleAfter, cfg.StaleAfter)
 	}
@@ -389,43 +383,6 @@ func TestSourcesStaleAfterPerSource(t *testing.T) {
 		if seen[s] == 0 {
 			t.Errorf("no %s item", s)
 		}
-	}
-}
-
-// /v1/sources reads the status files that ingest writes and the status table
-// that earlier runs left: a record in either is reported, and where both
-// hold a key, the file record wins.
-func TestStatusEndpointMergesFiles(t *testing.T) {
-	dir := t.TempDir()
-	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	files := status.Files{Dir: filepath.Join(dir, "status")}
-	if err := files.RecordSuccess(status.Key{Source: "cve", Feed: "nvd"}, at, "from-file"); err != nil {
-		t.Fatal(err)
-	}
-	if err := files.RecordSuccess(status.Key{Source: "msrc"}, at, "file-only"); err != nil {
-		t.Fatal(err)
-	}
-	fromDB := []status.Record{
-		{Source: "cve", Feed: "nvd", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "from-db"},
-		{Source: "cpe", Feed: "vuls", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "db-only"},
-	}
-	list := mergedStatus(dir, func(context.Context) ([]status.Record, error) { return fromDB, nil })
-	recs, err := list(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := map[string]string{}
-	for _, r := range recs {
-		got[r.Source+"/"+r.Feed] = r.UpstreamVersion
-	}
-	want := map[string]string{"cve/nvd": "from-file", "msrc/": "file-only", "cpe/vuls": "db-only"}
-	if !maps.Equal(got, want) {
-		t.Errorf("merged versions = %v, want %v", got, want)
-	}
-
-	dbErr := errors.New("db down")
-	if _, err := mergedStatus(dir, func(context.Context) ([]status.Record, error) { return nil, dbErr })(t.Context()); !errors.Is(err, dbErr) {
-		t.Errorf("list with the database failing = %v, want its error", err)
 	}
 }
 
@@ -445,8 +402,7 @@ func TestStatusEndpointCorruptFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	// No pool: the files are read first, and their failure ends the list.
-	e := statusEndpoint(cfg, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
+	e := statusEndpoint(cfg, slog.New(slog.NewJSONHandler(&logs, nil)))
 	a, err := api.New(status.Register(e))
 	if err != nil {
 		t.Fatal(err)
@@ -464,10 +420,22 @@ func TestStatusEndpointCorruptFile(t *testing.T) {
 	}
 }
 
+// recordSuccesses writes a success at at for each key into the status files
+// under root, as a run from before the source moved to storage.dir left it.
+func recordSuccesses(t *testing.T, root string, at time.Time, keys ...status.Key) {
+	t.Helper()
+	files := status.Files{Dir: filepath.Join(root, "status")}
+	for _, k := range keys {
+		if err := files.RecordSuccess(k, at, "before-the-move"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // Review focus 5 of owned-sqlite-storage phase 2: oval is a FileSource, so
-// an oval item with a record from the PostgreSQL days and nothing published
-// reads unavailable with the moved-source text, and ok once its generation
-// is published under storage.dir.
+// an oval item with a status file record from before the move and nothing
+// published reads unavailable with the moved-source text, and ok once its
+// generation is published under storage.dir.
 func TestStatusEndpointOvalItems(t *testing.T) {
 	cfg, err := config.Load("")
 	if err != nil {
@@ -476,9 +444,8 @@ func TestStatusEndpointOvalItems(t *testing.T) {
 	cfg.Storage.Dir = t.TempDir()
 	cfg.Sources.OVAL = config.OVALSource{Debian: []string{"12"}}
 	at := time.Now().UTC().Add(-time.Minute)
-	dbRecord := status.Record{Source: "oval", Feed: "debian", Release: "12", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.15.3"}
-	e := statusEndpoint(cfg, nil, nil)
-	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return []status.Record{dbRecord}, nil })
+	recordSuccesses(t, cfg.Storage.Dir, at, status.Key{Source: "oval", Feed: "debian", Release: "12"})
+	e := statusEndpoint(cfg, nil)
 	a, err := api.New(status.Register(e))
 	if err != nil {
 		t.Fatal(err)
@@ -530,8 +497,8 @@ func TestStatusEndpointOvalItems(t *testing.T) {
 }
 
 // Review focus 1 of owned-sqlite-storage phase 3: cpe is a FileSource, so
-// after an upgrade from phase 2 a cpe feed with a record from the
-// PostgreSQL days and nothing published reads unavailable with the
+// after an upgrade from phase 2 a cpe feed with a status file record
+// from before the move and nothing published reads unavailable with the
 // moved-source text, and ok once its generation is published under
 // storage.dir. jvn, disabled, stays disabled.
 func TestStatusEndpointCpeItems(t *testing.T) {
@@ -542,12 +509,8 @@ func TestStatusEndpointCpeItems(t *testing.T) {
 	cfg.Storage.Dir = t.TempDir()
 	cfg.Sources.CPE = config.CPESource{NVD: true, Vuls: true}
 	at := time.Now().UTC().Add(-time.Minute)
-	dbRecords := []status.Record{
-		{Source: "cpe", Feed: "vuls", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.10.0"},
-		{Source: "cpe", Feed: "jvn", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.10.0"},
-	}
-	e := statusEndpoint(cfg, nil, nil)
-	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return dbRecords, nil })
+	recordSuccesses(t, cfg.Storage.Dir, at, status.Key{Source: "cpe", Feed: "vuls"}, status.Key{Source: "cpe", Feed: "jvn"})
+	e := statusEndpoint(cfg, nil)
 	a, err := api.New(status.Register(e))
 	if err != nil {
 		t.Fatal(err)
@@ -607,8 +570,8 @@ func TestStatusEndpointCpeItems(t *testing.T) {
 }
 
 // Review focus 1 of owned-sqlite-storage phase 4: cve is a FileSource, so
-// after an upgrade from phase 3 a cve feed with a record from the
-// PostgreSQL days and nothing published reads unavailable with the
+// after an upgrade from phase 3 a cve feed with a status file record
+// from before the move and nothing published reads unavailable with the
 // moved-source text, and ok once its generation is published under
 // storage.dir. jvn, disabled by default, stays disabled.
 func TestStatusEndpointCveItems(t *testing.T) {
@@ -618,12 +581,8 @@ func TestStatusEndpointCveItems(t *testing.T) {
 	}
 	cfg.Storage.Dir = t.TempDir()
 	at := time.Now().UTC().Add(-time.Minute)
-	dbRecords := []status.Record{
-		{Source: "cve", Feed: "paloalto", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.16.2"},
-		{Source: "cve", Feed: "jvn", LastAttemptAt: at, LastSuccessAt: at, UpstreamVersion: "v0.16.2"},
-	}
-	e := statusEndpoint(cfg, nil, nil)
-	e.List = mergedStatus(cfg.Storage.Dir, func(context.Context) ([]status.Record, error) { return dbRecords, nil })
+	recordSuccesses(t, cfg.Storage.Dir, at, status.Key{Source: "cve", Feed: "paloalto"}, status.Key{Source: "cve", Feed: "jvn"})
+	e := statusEndpoint(cfg, nil)
 	a, err := api.New(status.Register(e))
 	if err != nil {
 		t.Fatal(err)

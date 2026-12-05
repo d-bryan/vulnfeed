@@ -12,12 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
 	"github.com/d-bryan/vulnfeed/internal/api"
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 )
 
 const (
@@ -89,11 +87,11 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			h, closeDB, err := newServeHandler(cmd.Context(), cfg, logger)
+			h, closeAll, err := newServeHandler(cfg, logger)
 			if err != nil {
 				return err
 			}
-			defer closeDB()
+			defer closeAll()
 			// Bind before logging anything, so a busy port fails cleanly.
 			ln, err := listen(cmd.Context(), "tcp", cfg.Server.Listen)
 			if err != nil {
@@ -105,51 +103,22 @@ func newServeCmd(logger *slog.Logger) *cobra.Command {
 			signals := make(chan os.Signal, 2)
 			signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 			defer signal.Stop(signals)
-			logger.Info("database", "connection", db.Describe(cfg.Database.ServeDSN))
 			return serve(cmd.Context(), signals, ln, h, logger)
 		},
 	}
 }
 
-// newServePool creates serve's own read-only pgx pool, behind /readyz and
-// /v1/sources, from serve_dsn with the default connect_timeout (db.ServeDSN,
-// bound-serve-database-access design D2) and capped at db.PoolConns (design
-// D5). An invalid serve_dsn is a usage error that never repeats it.
-func newServePool(ctx context.Context, serveDSN string) (*pgxpool.Pool, error) {
-	dsn, err := db.ServeDSN(serveDSN)
-	if err != nil {
-		return nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
-	}
-	poolCfg, err := db.PoolConfig(dsn)
-	if err != nil {
-		return nil, usage(errors.New("database.serve_dsn: not a valid PostgreSQL connection string"))
-	}
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
-	if err != nil {
-		return nil, fmt.Errorf("open serve pool for %s: %w", db.Describe(serveDSN), err)
-	}
-	return pool, nil
-}
-
-// newServeHandler opens serve's read-only pool and builds the API around it.
-// The pool connects in the background (pgxpool.NewWithConfig returns no
-// connection error), so serve starts while PostgreSQL is still down and
-// /readyz reports 503 until it answers. Each source module is mounted in
-// sourceModules order: its store opens its database handles on the first
-// request that needs them, for the same reason (add-cve-module design D4),
-// and reads its sources.* snapshot as it is now. A module that fails to
-// mount is a usage error naming it; the modules mounted before it are closed
-// in reverse (lift-shared-module-code design D6). The returned func closes
-// every module in reverse, then the pool.
-func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
-	// The pool is created first: it connects lazily, and an invalid
-	// serve_dsn is a usage error before any module mounts.
-	pool, err := newServePool(ctx, cfg.Database.ServeDSN)
-	if err != nil {
-		return nil, nil, err
-	}
+// newServeHandler builds the API over storage.dir. serve opens no database:
+// every source module reads its own generations under storage.dir. Each
+// source module is mounted in sourceModules order: its store opens its
+// files on the first request that needs them, so serve starts before
+// anything is published, and reads its sources.* snapshot as it is now. A
+// module that fails to mount is a usage error naming it; the modules
+// mounted before it are closed in reverse (lift-shared-module-code design
+// D6). The returned func closes every module in reverse.
+func newServeHandler(cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
 	var closers []func()
-	closeMounts := func() {
+	closeAll := func() {
 		for i := len(closers) - 1; i >= 0; i-- {
 			closers[i]()
 		}
@@ -159,10 +128,8 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 	for _, m := range sourceModules {
 		mt, err := m.mount(cfg, logger)
 		if err != nil {
-			closeMounts()
-			pool.Close()
-			// SourceDSN's errors never repeat the DSN (internal/db/dsn.go).
-			return nil, nil, usage(fmt.Errorf("database.serve_dsn (%s): %w", m.name, err))
+			closeAll()
+			return nil, nil, usage(fmt.Errorf("source module %s: %w", m.name, err))
 		}
 		closers = append(closers, mt.Close)
 		mounted = append(mounted, mt.Module)
@@ -170,13 +137,9 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 			mountReady = append(mountReady, mt.Ready)
 		}
 	}
-	closeAll := func() {
-		closeMounts()
-		pool.Close()
-	}
 	a, err := api.New(modules(moduleDeps{
-		Ready:   newReadiness(pool, cfg.Storage.Dir, mountReady),
-		Sources: statusEndpoint(cfg, pool, logger),
+		Ready:   newReadiness(cfg.Storage.Dir, mountReady),
+		Sources: statusEndpoint(cfg, logger),
 		Mounted: mounted,
 		Logger:  logger,
 	})...)
@@ -190,10 +153,9 @@ func newServeHandler(ctx context.Context, cfg config.Config, logger *slog.Logger
 	return api.CheckHost(a.Handler(), cfg.Server.AllowedHosts, logger), closeAll, nil
 }
 
-// readiness is what /readyz asks of serve: the database, then storage.dir,
-// then each mounted module's own check.
+// readiness is what /readyz asks of serve: storage.dir, then each mounted
+// module's own check.
 type readiness struct {
-	db     api.Pinger
 	dir    string
 	mounts []func(context.Context) error
 }
@@ -203,16 +165,13 @@ type readiness struct {
 // lookups answer as empty rather than failing (review focus 1). Any other
 // error from the directory, such as a permission failure, means serve cannot
 // read what ingest published, so it is not ready.
-func newReadiness(db api.Pinger, dir string, mounts []func(context.Context) error) api.Pinger {
-	return readiness{db: db, dir: dir, mounts: mounts}
+func newReadiness(dir string, mounts []func(context.Context) error) api.Pinger {
+	return readiness{dir: dir, mounts: mounts}
 }
 
 // Ping implements api.Pinger. The caller's error never reaches the response
 // body (api.Readiness answers a fixed message), so these may name paths.
 func (r readiness) Ping(ctx context.Context) error {
-	if err := r.db.Ping(ctx); err != nil {
-		return err
-	}
 	if _, err := os.Stat(r.dir); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("storage.dir: %w", err)
 	}
@@ -267,8 +226,8 @@ func serve(ctx context.Context, signals <-chan os.Signal, ln net.Listener, h htt
 	case err := <-shutdownDone:
 		if errors.Is(err, context.DeadlineExceeded) {
 			// In-flight requests did not finish within the budget: close
-			// their connections, which cancels their contexts. closeDB runs
-			// after this, never under a running handler.
+			// their connections, which cancels their contexts. The modules
+			// close after this, never under a running handler.
 			logger.Warn("shutdown ran out of time; closing the remaining connections",
 				"timeout", limits.shutdown.String())
 			_ = srv.Close()

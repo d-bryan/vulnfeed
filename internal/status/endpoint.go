@@ -41,8 +41,8 @@ type Endpoint struct {
 	Items []Item
 	// StaleAfter is the global stale threshold (stale_after).
 	StaleAfter time.Duration
-	// List reads the stored records. Nil, as in `spec`, means no database:
-	// the endpoint answers 503.
+	// List reads the stored records. Nil, as in `spec`, means nothing to
+	// read: the endpoint answers 503.
 	List func(context.Context) ([]Record, error)
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
@@ -75,10 +75,11 @@ func Register(e Endpoint) func(huma.API) {
 			}
 			recs, err := e.List(ctx)
 			if err != nil {
-				// The error can name hosts and roles, so the body does not
-				// carry it; the log does, as the source modules' logs do
-				// (pgx messages never hold a password). A cancelled request
-				// is not a fault: DEBUG only (fix-api-data-edge-cases D3).
+				// The error names files under storage.dir, so the body does
+				// not carry it; the log does, as the source modules' logs do.
+				// The 503 texts are unchanged from the PostgreSQL days. A
+				// cancelled request is not a fault: DEBUG only
+				// (fix-api-data-edge-cases D3).
 				if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 					logger.DebugContext(ctx, "the request was cancelled while reading source status", "error", err)
 				} else {
@@ -100,8 +101,10 @@ func Register(e Endpoint) func(huma.API) {
 // is in the serve log.
 const publishedUnreadable = "the published data cannot be read; see the serve log"
 
-// movedText is the lastError of an item whose record says nothing of the
-// missing data: the source moved to storage.dir and was not ingested since.
+// movedText is the lastError of an item whose status file records a success
+// and no error while nothing is published: a run from before the source
+// moved to storage.dir wrote that record, and the source was not ingested
+// since.
 func movedText(source string) string {
 	return "the data now lives in storage.dir; run vulnfeed ingest " + source
 }
@@ -161,7 +164,7 @@ func publishedError(ctx context.Context, logger *slog.Logger, it Item, rec *Reco
 	var public *PublicError
 	isPublic := errors.As(err, &public)
 	switch {
-	case rec.InFile && rec.LastError != "":
+	case rec.LastError != "":
 		// ingest recorded this failure itself, so it already knows where the
 		// data lives: a moved-data hint, a schema text or an unreadable
 		// notice would hide the reason the run failed.

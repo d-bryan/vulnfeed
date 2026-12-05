@@ -2,9 +2,10 @@
 // state of every configured source, feed and release (spec source-status;
 // add-ingest-framework design D4).
 //
-// The table stores outcomes only. States are derived when read, from the
-// stored outcome, the configuration and the clock, so nothing writes to the
-// database when a threshold passes (spec ingest-runs, "Only ingest writes").
+// The status files in <storage.dir>/status store outcomes only. States are
+// derived when read, from the stored outcome, the configuration and the
+// clock, so nothing is written when a threshold passes (spec ingest-runs,
+// "Only ingest writes").
 package status
 
 import (
@@ -68,11 +69,24 @@ type Record struct {
 	// the upstream library version otherwise (add-msrc-module O6). Empty if
 	// unknown.
 	UpstreamVersion string
-	// InFile is true for a record read from a status file in storage.dir and
-	// false for one from meta.source_status. Only a run from before a source
-	// moved to storage.dir wrote the latter, so /v1/sources tells a moved
-	// source from a failed load by it. It is not stored.
-	InFile bool
+}
+
+// Key identifies one item's record. Feed and Release are empty where they do
+// not apply.
+type Key struct {
+	Source, Feed, Release string
+}
+
+// String names the item for logs and errors: source, then feed and release
+// where they apply.
+func (k Key) String() string {
+	s := k.Source
+	for _, part := range []string{k.Feed, k.Release} {
+		if part != "" {
+			s += "/" + part
+		}
+	}
+	return s
 }
 
 // Derive returns item's state from its stored record (nil when it has none),

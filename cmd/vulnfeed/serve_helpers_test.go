@@ -11,18 +11,18 @@ import (
 )
 
 // serveHandler builds serve's handler for the configuration in the
-// environment, as the read-only serve role.
+// environment.
 func serveHandler(t *testing.T) http.Handler {
 	t.Helper()
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	h, closeAll, err := newServeHandler(cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(closeDB)
+	t.Cleanup(closeAll)
 	return h
 }
 

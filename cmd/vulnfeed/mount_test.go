@@ -58,25 +58,20 @@ func fakeSourceModules(t *testing.T, log *closeLog, failing string, failErr erro
 const secretServeDSN = "postgres://vulnfeed_serve:s3cret@127.0.0.1:1/vulnfeed?connect_timeout=1" //nolint:gosec // G101: a fake password the tests check never leaks
 
 // lift-shared-module-code design D6: a module that fails to mount is a usage
-// error naming that module and its error, never the DSN; the modules
-// mounted before it are closed, in reverse.
+// error naming that module and its error; the modules mounted before it are
+// closed, in reverse.
 func TestServeHandlerMountFailure(t *testing.T) {
 	log := &closeLog{}
-	fakeSourceModules(t, log, "third", errors.New("connection string already sets search_path"),
+	fakeSourceModules(t, log, "third", errors.New("cannot mount"),
 		"first", "second", "third", "fourth")
-	cfg := config.Config{Database: config.Database{ServeDSN: secretServeDSN}}
 
-	_, _, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	_, _, err := newServeHandler(config.Config{}, slog.New(slog.DiscardHandler))
 	var ue *usageError
 	if !errors.As(err, &ue) {
 		t.Fatalf("err = %v, want a usage error", err)
 	}
-	msg := err.Error()
-	if !strings.Contains(msg, "database.serve_dsn (third)") || !strings.Contains(msg, "already sets search_path") {
-		t.Errorf("err = %q, want it to name database.serve_dsn, the module and its error", msg)
-	}
-	if strings.Contains(msg, "s3cret") || strings.Contains(msg, "127.0.0.1") {
-		t.Errorf("err = %q leaks the DSN", msg)
+	if msg := err.Error(); !strings.Contains(msg, "source module third") || !strings.Contains(msg, "cannot mount") {
+		t.Errorf("err = %q, want it to name the module and its error", msg)
 	}
 	if got, want := log.got(), []string{"second", "first"}; !slices.Equal(got, want) {
 		t.Errorf("closed %v, want %v", got, want)
@@ -87,16 +82,15 @@ func TestServeHandlerMountFailure(t *testing.T) {
 func TestServeHandlerClosesInReverse(t *testing.T) {
 	log := &closeLog{}
 	fakeSourceModules(t, log, "", nil, "first", "second", "third", "fourth")
-	cfg := config.Config{Database: config.Database{ServeDSN: secretServeDSN}}
 
-	_, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	_, closeAll, err := newServeHandler(config.Config{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := log.got(); len(got) != 0 {
-		t.Fatalf("closed %v before closeDB", got)
+		t.Fatalf("closed %v before closeAll", got)
 	}
-	closeDB()
+	closeAll()
 	if got, want := log.got(), []string{"fourth", "third", "second", "first"}; !slices.Equal(got, want) {
 		t.Errorf("closed %v, want %v", got, want)
 	}

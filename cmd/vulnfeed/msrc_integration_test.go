@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,7 +20,6 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/db/dbtest"
 	"github.com/d-bryan/vulnfeed/internal/ingest"
 	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
-	"github.com/d-bryan/vulnfeed/internal/source/msrc"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc/msrctest"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
@@ -50,49 +48,6 @@ func serveDB(t *testing.T) {
 	pg, _ := preparedDB(t)
 	t.Setenv("VULNFEED_DATABASE_INGEST_DSN", pg.IngestDSN)
 	t.Setenv("VULNFEED_DATABASE_SERVE_DSN", pg.ServeDSN)
-}
-
-// Two commits of a fake windows-vuln-feed (hand-built fixtures).
-const (
-	msrcShaA  = "eaf98924d2a791efbf172a16fdf88bf20919e413"
-	msrcShaB  = "7ae8c4106cc0a1b2c3d4e5f60718293a4b5c6d7e"
-	msrcVulns = `[{"CVEID":"CVE-2099-0001","Title":"One","Products":[{"Name":"Windows","KBs":[{"Article":"5000001"}]}]}]`
-	msrcSup   = `[{"KBID":"4000001","Supersededby":{"KBIDs":["4000002"]}}]`
-)
-
-// withMsrc makes the binary know extra sources and then msrc, reading from
-// up; it returns the upstream with commit A on main.
-func withMsrc(t *testing.T, extra ...ingest.Source) *msrctest.Upstream {
-	t.Helper()
-	up := msrctest.New(t)
-	up.Publish(t, "main", msrcShaA, msrcVulns, msrcSup)
-	saved := newSources
-	newSources = func(cfg config.Config) []ingest.Source {
-		return append(append([]ingest.Source{}, extra...),
-			msrc.NewSource(cfg.Sources.MSRC, cfg.Ingest.HTTPProxy, msrc.WithBaseURLs(up.URL, up.URL)))
-	}
-	t.Cleanup(func() { newSources = saved })
-	return up
-}
-
-// msrcStatus returns the msrc entry of GET /v1/sources.
-func msrcStatus(t *testing.T) map[string]any {
-	t.Helper()
-	cfg, err := config.Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	code, items := listSources(t, cfg)
-	if code != http.StatusOK {
-		t.Fatalf("/v1/sources status = %d", code)
-	}
-	for _, it := range items {
-		if it["source"] == "msrc" {
-			return it
-		}
-	}
-	t.Fatal("no msrc entry in /v1/sources")
-	return nil
 }
 
 // msrcCVEs lists the CVE IDs of the published generation in storage.dir,

@@ -15,8 +15,8 @@ import (
 	"github.com/d-bryan/vulnfeed/internal/durable"
 )
 
-// Files keeps the status records of sources whose data lives in storage.dir,
-// one JSON file per source. Dir is <storage.dir>/status.
+// Files keeps the status records of every source, one JSON file per source.
+// Dir is <storage.dir>/status.
 //
 // The caller holds the source's lock while it records, so a read-modify-write
 // of one file never races another writer. A reader (serve) may list at any
@@ -43,7 +43,6 @@ func (r fileRecord) record() Record {
 		LastAttemptAt:   r.LastAttemptAt.UTC(),
 		LastError:       r.LastError,
 		UpstreamVersion: r.UpstreamVersion,
-		InFile:          true,
 	}
 	if r.LastSuccessAt != nil {
 		out.LastSuccessAt = r.LastSuccessAt.UTC()
@@ -65,8 +64,9 @@ func newFileRecord(r Record) fileRecord {
 	return out
 }
 
-// RecordSuccess records a successful load finished at at, as the PostgreSQL
-// RecordSuccess does: both times, the version, and no error.
+// RecordSuccess records a successful load finished at at: both times, the
+// version, and no error (spec source-status, "Ingest records each item's
+// outcome").
 func (f Files) RecordSuccess(k Key, at time.Time, version string) error {
 	return f.update(k, func(r *Record) {
 		r.LastAttemptAt = at
@@ -77,8 +77,9 @@ func (f Files) RecordSuccess(k Key, at time.Time, version string) error {
 }
 
 // RecordFailure records a failed load finished at at with errText, keeping
-// the last success time and the version, as the PostgreSQL RecordFailure
-// does: the earlier data is still what is served. errText must already be
+// the last success time and the version: the earlier data is still what is
+// served, so the version stays that of the data served, for every source
+// (harden-ingest-runs design D8, owner decision O2). errText must already be
 // free of secrets.
 func (f Files) RecordFailure(k Key, at time.Time, errText string) error {
 	if errText == "" {
@@ -145,25 +146,6 @@ func (f Files) List() ([]Record, error) {
 	}
 	sortRecords(out)
 	return out, nil
-}
-
-// Merge returns every file record, plus each db record whose key has no file
-// record, sorted by source, feed and release. A source's file record wins
-// because once a source moves, ingest stops writing its PostgreSQL record.
-func Merge(files, db []Record) []Record {
-	have := make(map[Key]bool, len(files))
-	out := make([]Record, 0, len(files)+len(db))
-	for _, r := range files {
-		have[Key{r.Source, r.Feed, r.Release}] = true
-		out = append(out, r)
-	}
-	for _, r := range db {
-		if !have[Key{r.Source, r.Feed, r.Release}] {
-			out = append(out, r)
-		}
-	}
-	sortRecords(out)
-	return out
 }
 
 func sortRecords(recs []Record) {

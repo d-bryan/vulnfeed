@@ -45,11 +45,11 @@ func TestServeSettingsHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, closeDB, err := newServeHandler(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	_, closeAll, err := newServeHandler(cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	closeDB()
+	closeAll()
 	printRevision("serve")
 	printTransport("serve")
 	printGitEnv("serve")

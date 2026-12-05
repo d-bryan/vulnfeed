@@ -75,9 +75,9 @@ var sourceModules = []sourceModule{
 
 // moduleDeps is what the modules read through (add-cve-module design D12).
 // serve fills every field; spec passes the zero value, which registers the
-// same operations without a database.
+// same operations with nothing to read.
 type moduleDeps struct {
-	// Ready answers /readyz: serve's read-only pool.
+	// Ready answers /readyz: serve's readiness over storage.dir.
 	Ready api.Pinger
 	// Sources answers /v1/sources.
 	Sources status.Endpoint
@@ -107,11 +107,10 @@ func modules(d moduleDeps) []api.Module {
 }
 
 // statusEndpoint builds GET /v1/sources for serve: every configured item of
-// every known source, read from the status files in storage.dir and the
-// status table through d, the read-only pool (spec source-status; design
-// D10). logger receives the cause of a failed read (fix-api-data-edge-cases
-// D3).
-func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.Endpoint {
+// every known source, read from the status files ingest writes in
+// <storage.dir>/status (spec source-status; design D10). logger receives the
+// cause of a failed read (fix-api-data-edge-cases D3).
+func statusEndpoint(cfg config.Config, logger *slog.Logger) status.Endpoint {
 	var items []status.Item
 	for _, src := range newSources(cfg) {
 		for _, it := range src.Items() {
@@ -129,12 +128,13 @@ func statusEndpoint(cfg config.Config, d status.DB, logger *slog.Logger) status.
 			items = append(items, item)
 		}
 	}
+	files := status.Files{Dir: filepath.Join(cfg.Storage.Dir, "status")}
 	return status.Endpoint{
 		Items:      items,
 		StaleAfter: cfg.StaleAfter,
-		List: mergedStatus(cfg.Storage.Dir, func(ctx context.Context) ([]status.Record, error) {
-			return status.List(ctx, d)
-		}),
+		// A corrupt file fails the whole list, which /v1/sources answers
+		// with 503: a partial list would show loaded items as never-loaded.
+		List:   func(context.Context) ([]status.Record, error) { return files.List() },
 		Logger: logger,
 	}
 }
@@ -158,26 +158,5 @@ func publishedCheck(root, source, item string, schema int) func(context.Context)
 		default:
 			return false, err
 		}
-	}
-}
-
-// mergedStatus lists the records in <storageDir>/status, where ingest records
-// every source, together with the PostgreSQL records that runs before the
-// move left; a file record wins for its key. Either read failing fails the
-// whole list, which /v1/sources answers with 503: a partial list would show
-// loaded items as never-loaded. The files are read first, so a corrupt one
-// is reported even when the database is fine.
-func mergedStatus(storageDir string, listDB func(context.Context) ([]status.Record, error)) func(context.Context) ([]status.Record, error) {
-	files := status.Files{Dir: filepath.Join(storageDir, "status")}
-	return func(ctx context.Context) ([]status.Record, error) {
-		fromFiles, err := files.List()
-		if err != nil {
-			return nil, err
-		}
-		fromDB, err := listDB(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return status.Merge(fromFiles, fromDB), nil
 	}
 }
