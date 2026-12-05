@@ -49,7 +49,7 @@ func (s *Store) PackagePage(ctx context.Context, family, release, name, arch, cu
 	// A cursor error is the client's (422), never the data's, so it leaves
 	// read through pageErr rather than read's error mapping.
 	var pageErr error
-	published, err := s.read(ctx, t, "definitions by package", func(q *sqlitedb.Queries, _ store.Meta) error {
+	published, err := s.read(ctx, t, func(q *sqlitedb.Queries, _ store.Meta) error {
 		ids, err := packageDefinitionIDs(ctx, q, t.osVersion, name, arch)
 		if err != nil {
 			return err
@@ -110,7 +110,7 @@ func (s *Store) ByCve(ctx context.Context, family, release, cveID, arch string) 
 		arch = ""
 	}
 	out := []OvalDefinition{}
-	_, err = s.read(ctx, t, "definitions by CVE", func(q *sqlitedb.Queries, _ store.Meta) error {
+	_, err = s.read(ctx, t, func(q *sqlitedb.Queries, _ store.Meta) error {
 		// The cve table's key holds each (release, CVE, definition) once.
 		ids, err := q.ListDefinitionIDsByCve(ctx, sqlitedb.ListDefinitionIDsByCveParams{OsVersion: t.osVersion, CveID: cveID})
 		if err != nil {
@@ -164,7 +164,7 @@ func (s *Store) Advisories(ctx context.Context, family, release string) ([]OvalA
 		return nil, err
 	}
 	var list []OvalAdvisoryCves
-	published, err := s.read(ctx, t, "advisories", func(q *sqlitedb.Queries, m store.Meta) error {
+	published, err := s.read(ctx, t, func(q *sqlitedb.Queries, m store.Meta) error {
 		var err error
 		// The build runs on this request's handle, held until get returns,
 		// so the list is the generation's that names it.

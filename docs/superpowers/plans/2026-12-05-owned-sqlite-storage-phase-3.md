@@ -612,5 +612,4 @@ Run `make check && make test-integration && make e2e && git diff --exit-code 64b
 Stop for the owner, who reviews and starts phase 4 (`cve`, then PostgreSQL removed). Phase 4 inherits:
 - `cache.Stamp.Gen` and `GetAt`, which `cve`'s lists can take over;
 - the goval and go-cpe oracle tests to convert into goldens before the driver switch;
-- the read-error mapping, now in three modules (`msrc` `lookup`, `oval` `read`, `cpe` `readFailure`). Lift it into `internal/store` or `internal/api` when `db.ReadFailure` goes;
 - `compare.sh` with a `cve` mode.

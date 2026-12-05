@@ -11,7 +11,6 @@ import (
 	vulnmodel "github.com/vulsio/windows-vuln-feed/pkg/vulnerability/model"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/source/msrc/sqlitedb"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
@@ -49,15 +48,11 @@ func NewStore(storageDir string, cfg config.MSRCSource, logger *slog.Logger) *St
 // lookup runs read on the current generation and releases it before
 // returning, so the caller maps the result without holding a generation a
 // publish may be replacing. found is false while nothing is published, as
-// for an empty source, and when the key has no row.
-//
-// Every other failure (a schema version this binary cannot read, a
-// generation deleted or damaged by hand) means the data cannot be read
-// until the next publish, so it is logged and becomes ErrUnavailable, a
-// 503, as an unreachable database did. A client that left keeps its context
-// error, which the API answers 499; the driver may report the interrupted
-// query in its own words, so the context is checked rather than err.
-func (s *Store) lookup(ctx context.Context, what, key string, read func(*sqlitedb.Queries) error) (bool, error) {
+// for an empty source, and when the key has no row. Every other failure is
+// mapped by store.ReadOutcome: a client that left keeps its context error
+// (499), and anything else is logged and becomes ErrUnavailable (503), as an
+// unreachable database did.
+func (s *Store) lookup(ctx context.Context, read func(*sqlitedb.Queries) error) (bool, error) {
 	if !s.enabled {
 		return false, nil
 	}
@@ -69,27 +64,18 @@ func (s *Store) lookup(ctx context.Context, what, key string, read func(*sqlited
 			return read(h.Q)
 		}()
 	}
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.Is(err, store.ErrNotPublished), errors.Is(err, sql.ErrNoRows):
+	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
-	case ctx.Err() != nil:
-		if !errors.Is(err, ctx.Err()) {
-			err = fmt.Errorf("%w: %w", ctx.Err(), err)
-		}
-	default:
-		s.logger.ErrorContext(ctx, "the msrc data cannot be read; MSRC requests answer 503 until the next ingest msrc", "error", err)
-		err = fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	return false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, Name, what+" "+key)
+	return store.ReadOutcome(ctx, s.logger, ErrUnavailable, err,
+		"the msrc data cannot be read; MSRC requests answer 503 until the next ingest msrc")
 }
 
 // Vulnerability returns the MSRC record of cveID, mapped at read time from
 // upstream's stored JSON (design D4).
 func (s *Store) Vulnerability(ctx context.Context, cveID string) (MsrcVulnerability, bool, error) {
 	var rec []byte
-	found, err := s.lookup(ctx, "MSRC vulnerability", cveID, func(q *sqlitedb.Queries) error {
+	found, err := s.lookup(ctx, func(q *sqlitedb.Queries) error {
 		var err error
 		rec, err = q.GetVulnerability(ctx, cveID)
 		return err
@@ -111,7 +97,7 @@ func (s *Store) Vulnerability(ctx context.Context, cveID string) (MsrcVulnerabil
 // Supersedence returns the KBs that supersede kbID.
 func (s *Store) Supersedence(ctx context.Context, kbID string) (KbSupersedence, bool, error) {
 	var by string
-	found, err := s.lookup(ctx, "KB supersedence", kbID, func(q *sqlitedb.Queries) error {
+	found, err := s.lookup(ctx, func(q *sqlitedb.Queries) error {
 		var err error
 		by, err = q.GetSupersedence(ctx, kbID)
 		return err

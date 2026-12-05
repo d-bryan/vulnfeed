@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/db"
 	"github.com/d-bryan/vulnfeed/internal/source/oval/sqlitedb"
 	"github.com/d-bryan/vulnfeed/internal/store"
 )
@@ -117,15 +116,11 @@ func (s *Store) resolve(family, release string) (target, error) {
 // returning, so the caller maps the result without holding a generation a
 // publish may be replacing. published is false, with no error, while the
 // item has no generation: the release then reads as empty, as a never-loaded
-// schema did.
-//
-// Every other failure (a schema version this binary cannot read, a
-// generation deleted or damaged by hand) means the item cannot be read until
-// its next publish, so it is logged and becomes ErrUnavailable, a 503. A
-// client that left keeps its context error, which the API answers 499; the
-// driver may report the interrupted query in its own words, so the context
-// is checked rather than err.
-func (s *Store) read(ctx context.Context, t target, what string, fn func(q *sqlitedb.Queries, m store.Meta) error) (published bool, err error) {
+// schema did. Every other failure is mapped by store.ReadOutcome: a client
+// that left keeps its context error (499), and anything else (a schema
+// version this binary cannot read, a generation deleted or damaged by hand)
+// is logged and becomes ErrUnavailable, a 503, until the item's next publish.
+func (s *Store) read(ctx context.Context, t target, fn func(q *sqlitedb.Queries, m store.Meta) error) (published bool, err error) {
 	h, err := s.readers[t.item].Acquire(ctx)
 	if err == nil {
 		// The deferred release also runs if fn panics.
@@ -134,21 +129,8 @@ func (s *Store) read(ctx context.Context, t target, what string, fn func(q *sqli
 			return fn(h.Q, h.Meta)
 		}()
 	}
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.Is(err, store.ErrNotPublished):
-		return false, nil
-	case ctx.Err() != nil:
-		if !errors.Is(err, ctx.Err()) {
-			err = fmt.Errorf("%w: %w", ctx.Err(), err)
-		}
-	default:
-		s.logger.ErrorContext(ctx, "the oval data cannot be read; its OVAL requests answer 503 until the next ingest oval",
-			"item", t.item, "error", err)
-		err = fmt.Errorf("%w: %w", ErrUnavailable, err)
-	}
-	return false, db.ReadFailure(ctx, s.logger, err, ErrUnavailable, Name, what)
+	return store.ReadOutcome(ctx, s.logger, ErrUnavailable, err,
+		"the oval data cannot be read; its OVAL requests answer 503 until the next ingest oval", "item", t.item)
 }
 
 // Ready reports why a configured item's published generation cannot be
