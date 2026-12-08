@@ -158,9 +158,11 @@ func Build(r run.Runner, o Options) error {
 		if err := os.RemoveAll(filepath.Join(abs, DataDir)); err != nil {
 			return cli.Fail(sub, DataDir, err.Error())
 		}
-		if err := os.Remove(filepath.Join(abs, Dir, Snapshot)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return cli.Fail(sub, Snapshot, err.Error())
-		}
+	}
+	// Without data directories a snapshot.json describes nothing (a v0.1.0
+	// checkout, or directories removed by hand); a failed build keeps none.
+	if err := os.Remove(filepath.Join(abs, Dir, Snapshot)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return cli.Fail(sub, Snapshot, err.Error())
 	}
 	// A build interrupted earlier may have left its work directory behind.
 	if err := os.RemoveAll(filepath.Join(abs, work)); err != nil {

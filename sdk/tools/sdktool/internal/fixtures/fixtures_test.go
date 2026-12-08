@@ -426,6 +426,18 @@ func TestUnavailableItemKeepsNothing(t *testing.T) {
 	cleanedUp(t, r)
 }
 
+// Scenario: Upstream download failed, after an earlier snapshot.json was left
+// without data directories (a v0.1.0 checkout, or directories removed by hand).
+func TestFailedBuildRemovesAStaleSnapshotRecord(t *testing.T) {
+	root := repo(t, nil)
+	write(t, root, Dir+"/"+Snapshot, `{"fixtures": "8773cc9f"}`+"\n")
+	sources := `{"items":[{"source":"oval","feed":"debian","release":"12","status":"unavailable"}]}`
+	if err := Build(goodRunner(t, root, "podman"), options(root, sources)); err == nil {
+		t.Fatal("Build passed with an unavailable item")
+	}
+	nothingKept(t, root)
+}
+
 // Review Focus 4: an ingest that fails part way keeps nothing.
 func TestFailedIngestKeepsNothing(t *testing.T) {
 	root := repo(t, nil)
