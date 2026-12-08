@@ -36,6 +36,11 @@ const (
 	Partial = "fixtures-partial.dump"
 	// Snapshot records the dumps' SHA-256 and the sources answer.
 	Snapshot = "snapshot.json"
+	// DataDir holds the snapshot's two storage.dir copies (ADR-0022).
+	DataDir = "test/fixtures/data"
+	// FullDir and PartialDir are the storage.dir of the full and the partial API instance.
+	FullDir    = "test/fixtures/data/full"
+	PartialDir = "test/fixtures/data/partial"
 
 	initWrapper = "test/postgres/init/10-roles.sh"
 	work        = "build/fixtures"
