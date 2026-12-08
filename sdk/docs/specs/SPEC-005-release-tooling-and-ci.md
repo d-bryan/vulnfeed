@@ -41,7 +41,6 @@ The values live only in `tools/versions.env`; this section says what each key pi
 | `OPENAPI_GENERATOR_IMAGE`, `OPENAPI_GENERATOR_DIGEST` | openapi-generator container (ADR-0004) | Makefile `generate` and `docs`; `sdktool render-config` and `compat` read the version from the image tag |
 | `OASDIFF_IMAGE`, `OASDIFF_DIGEST` | oasdiff container | Makefile `pin` and `bump-check` |
 | `ASCIIDOCTOR_IMAGE`, `ASCIIDOCTOR_DIGEST` | asciidoctor container, the AsciiDoc render check | Makefile `docs` |
-| `POSTGRES_IMAGE`, `POSTGRES_DIGEST` | PostgreSQL of the integration snapshot and stack (local only, ADR-0017) | Makefile `fixtures`; `test/compose.yaml`, `test/stack.sh` |
 | `MYPY_VERSION`, `TYPES_DATEUTIL_VERSION`, `PYTEST_VERSION`, `PYYAML_VERSION` | Python gate and test tools | Makefile `build-python` |
 
 The toolchain lines (`GO_VERSION` to `PYTHON_VERSION` above, except `MISE_VERSION`) equal `mise.toml`, and `PNPM_VERSION` equals the root `packageManager` (repocheck `TestVersionsEnvMatchesMise`, `TestPackageManagerMatchesPnpmVersion`); a change to one changes the others in the same commit. golangci-lint is pinned in `tools/golangci-lint/go.mod`, not here.

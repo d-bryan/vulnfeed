@@ -79,6 +79,19 @@ func TestNoToolingChangeWritesNoSection(t *testing.T) {
 	}
 }
 
+// A tool pinned by image and digest keys is one tool: removing it is one line.
+func TestRemovedImageToolIsListedOnce(t *testing.T) {
+	env := "GO_VERSION=1.27.4\n"
+	r := toolRepo(t, env, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	if err := ChangelogTooling(r); err != nil {
+		t.Fatal(err)
+	}
+	want := "# Changelog\n\n## Unreleased\n\n### Tooling\n\n- openapi-generator removed\n\n## 0.1.0 - 2026-12-01\n"
+	if got := read(t, r.Root); got != want {
+		t.Fatalf("CHANGELOG.md =\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestNoTagAndNoFileWritesNothing(t *testing.T) {
 	r := toolRepo(t, envOld, lockOld, "", "0.1.0", "")
 	if err := ChangelogTooling(r); err != nil {

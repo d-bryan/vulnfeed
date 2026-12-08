@@ -1,23 +1,25 @@
 # Dependencies
 
-Last reviewed: 2026-12-01 (after M6 and the drift review)
+Last reviewed: 2026-12-08 (vulnfeed v0.1.1: SQLite storage, ADR-0022)
 
-The server is `d-bryan/vulnfeed` (ADR-0015), taken as it publishes its API. Its first release, `v0.1.0`, has a GitHub release and serve and ingest images on `ghcr.io`.
+The server is `d-bryan/vulnfeed` (ADR-0015), taken as it publishes its API. Its releases (`v0.1.0`, and `v0.1.1`, which replaced PostgreSQL with SQLite files the server owns) have GitHub releases and serve and ingest images on `ghcr.io`. This repo is pinned to `v0.1.1`.
 
 ## Server prerequisites (blocking)
 
-None. Every milestone can run against `vulnfeed` `v0.1.0` as published. `make pin TAG=<tag> SERVER_REPO=../vulnfeed` pins an unreleased local tag for development only (ADR-0014).
+None. Everything runs against `vulnfeed` `v0.1.1` as published. `make pin TAG=<tag> SERVER_REPO=../vulnfeed` pins an unreleased local tag for development only (ADR-0014).
 
 ## Local prerequisites
 
 - **Toolchains:** `mise install` installs the versions pinned in `mise.toml` (Go, Temurin JDK, Maven, Node, Python).
 - **Registry login:** `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` are private (owner decision, 2026-11-30; making them public is not decided). `make pin` (image digests) and `make fixtures` (the ingest and serve images) need `podman login ghcr.io` with a token that can read the packages. CI runs neither command and needs no login.
+- **sqlite3:** `make fixtures FROM=<export dir>` reads each generation's `meta` row with the `sqlite3` command (ADR-0022). macOS ships it; on Debian and Ubuntu it is the package `sqlite3`. The pinned-ingest path and CI do not need it.
 
 ## Recommended server work (not blocking)
 
 Work in `d-bryan/vulnfeed` that would make this repo simpler or safer. None of it is needed for M0 to M6.
 
 - [ ] **Spec files as release assets:** attach `api/openapi.yaml` and `api/openapi-3.0.yaml` to each GitHub release and list them in `checksums.txt`. Until then `make pin` reads them from the tagged commit (SPEC-001 section 4.1).
+- [ ] **Release notes:** the `v0.1.1` GitHub release has an empty body, though it moved storage from PostgreSQL to SQLite, removed the role files this repo used to pin, and changed some HTTP behaviour without a contract change (NVD CPE rows that are not storable are skipped, some list orders are now fixed, an unreadable generation answers 503). Notes that name such changes would let this repo plan a re-pin without reading the server's history.
 - [ ] **Server CI adopts `spec/rules/.spectral.yaml`** from this repo, so a contract change that breaks a subset rule fails in the server's pull request instead of at pin time.
 - [ ] **`info.description` and `info.contact` in the spec:** without a description, openapi-generator 7.25.0 writes its placeholder ("No description provided") into the head of both API references and ignores the `appDescription` setting (M5 found this; M0 had expected the setting to work). A contact replaces the empty author line `make docs` now writes.
 - [ ] **Bounds on `CpeMatch.score`:** the description says "above 0 and at most 1", but the schema (`number`, `float`) has no `exclusiveMinimum`, `maximum` or example, so Prism's static mock fills it with `-3.4028236692e+38`, outside float32's range, and the Go SDK cannot decode it. Until then the `searchCpes` contract test asks Prism for a seeded dynamic body (`tests/README.md`).
@@ -57,7 +59,6 @@ All checked on 2026-11-30 against `vulnfeed` `v0.1.0`; details in `docs/m0-findi
 - [x] Spectral 6.17.1, oasdiff 1.41.0, asciidoctor 1.108.1 *(pinned in `tools/versions.env`, images by digest; SPEC-005 section 4.1)*
 - [x] superpowers Claude Code plugin 7.0.2 (`superpowers@claude-plugins-official`) *(the development workflow since ADR-0021, which replaced OpenSpec; enabled for the project in `.claude/settings.json`. Plugin settings cannot pin a version, so a new release reaches every machine without a change here; 7.0.2 is the version `CLAUDE.md` was written against)*
 - [x] Go 1.27.4 *(matches the server; pinned in `mise.toml`)*
-- [x] PostgreSQL 18.7 image (`postgres:18.7-trixie`, by digest) *(matches the server's runtime; used by the snapshot build and the integration stack)*
 
 ## Open decisions (owner)
 

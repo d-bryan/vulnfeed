@@ -136,10 +136,15 @@ func (r Repo) toolingLines() ([]string, error) {
 			lines = append(lines, fmt.Sprintf("%s %s to %s", name, display(kind, old), display(kind, now)))
 		}
 	}
+	// A tool pinned by an image and a digest key is one tool, removed once.
+	removed := map[string]bool{}
 	for _, key := range envKeys(oldEnv) {
 		if _, still := after[key]; !still {
 			name, _ := toolName(key)
-			lines = append(lines, name+" removed")
+			if !removed[name] {
+				removed[name] = true
+				lines = append(lines, name+" removed")
+			}
 		}
 	}
 	oldLock, err := r.atTag(tag, lock.Path)

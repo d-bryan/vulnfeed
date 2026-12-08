@@ -207,18 +207,21 @@ func withChangelog(path, tag, previous string, md []byte) ([]byte, error) {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	// oasdiff opens with its own "# API Changelog" title; the block has its own heading.
+	// oasdiff opens with its own "# API Changelog" title; the block has its own
+	// heading. Its section headings ("## Info") move down two levels to nest
+	// under "### API changes": a "## " line would read as a release heading.
 	var body []string
 	for _, line := range strings.Split(string(md), "\n") {
-		if strings.HasPrefix(line, "# ") {
+		switch {
+		case strings.HasPrefix(line, "# "):
 			continue
+		case strings.HasPrefix(line, "#"):
+			line = "##" + line
 		}
 		body = append(body, line)
 	}
-	block := fmt.Sprintf("\n### API changes (server %s, from %s)\n\n%s", tag, previous, strings.TrimLeft(strings.Join(body, "\n"), "\n"))
-	if !strings.HasSuffix(block, "\n") {
-		block += "\n"
-	}
+	changes := strings.Trim(strings.Join(body, "\n"), "\n")
+	block := fmt.Sprintf("\n### API changes (server %s, from %s)\n\n%s\n", tag, previous, changes)
 	const heading = "## Unreleased\n"
 	i := strings.Index(text, heading)
 	if i < 0 {

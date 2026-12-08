@@ -141,6 +141,28 @@ func TestSecondPinReportsBreakingChangesAndChangelog(t *testing.T) {
 	}
 }
 
+// oasdiff opens its sections with level-2 headings ("## Info"); under
+// "### API changes" they must nest, or the changelog reads them as releases.
+func TestPinNestsOasdiffHeadingsUnderApiChanges(t *testing.T) {
+	root, _ := accepted(t)
+	f := run.NewFake()
+	server(f, "v0.2.0", spec("0.2.0", ""))
+	registryImages(f, "0.2.0")
+	f.On(spectral, []byte("[]"), nil)
+	mount := "podman run --rm -v " + root + ":/repo:ro -w /repo " + oasdiff + " "
+	f.On(mount+"breaking spec/upstream/openapi.yaml build/pin/spec/upstream/openapi.yaml", []byte(""), nil)
+	f.On(mount+"changelog spec/upstream/openapi.yaml build/pin/spec/upstream/openapi.yaml --format markdown",
+		[]byte("# API Changelog 0.1.0 vs. 0.2.0\n\n## Info\n-  the API version changed from `0.1.0` to `0.2.0`\n\n\n\n\n\n"), nil)
+	if err := Run(f, source.Release(f, repo), opts(root, "v0.2.0"), &bytes.Buffer{}); err != nil {
+		t.Fatalf("Run = %v", err)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "CHANGELOG.md"))
+	want := "# Changelog\n\n## Unreleased\n\n### API changes (server v0.2.0, from v0.1.0)\n\n#### Info\n-  the API version changed from `0.1.0` to `0.2.0`\n"
+	if string(b) != want {
+		t.Fatalf("CHANGELOG.md =\n%q\nwant\n%q", b, want)
+	}
+}
+
 // A relative root (make pin runs with Root ".") is mounted into oasdiff as an absolute path.
 func TestOasdiffMountsTheAbsoluteRoot(t *testing.T) {
 	root, _ := accepted(t)

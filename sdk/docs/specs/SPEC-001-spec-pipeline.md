@@ -36,13 +36,6 @@ openapi:
 openapi30:
   path: spec/upstream/openapi-3.0.yaml
   sha256: "<64 hex>"
-roles:
-  script:
-    path: spec/upstream/roles/10-roles.sh
-    sha256: "<64 hex>"
-  sql:
-    path: spec/upstream/roles/roles.sql
-    sha256: "<64 hex>"
 images:
   serve:
     name: ghcr.io/d-bryan/vulnfeed
@@ -54,10 +47,10 @@ pinned_at: "2026-11-30"
 ```
 
 - `openapi` and `openapi30` are the server's `api/openapi.yaml` and `api/openapi-3.0.yaml` at the tagged commit, stored byte for byte under `spec/upstream/`.
-- `roles` holds the server's database role setup at the same commit, stored byte for byte under `spec/upstream/roles/`: `deploy/initdb/10-roles.sh`, a wrapper that needs `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` and runs `roles.sql` with `psql`, and `deploy/sql/roles.sql`, the role definitions, which grant on the database named by the `psql` variable `DBNAME`. The integration snapshot and stack use both (ADR-0017, SPEC-003 sections 4.4 and 4.4a), so neither needs the server repo after the pin, and a local pin needs no second read of `SERVER_REPO`.
+- The two spec files are the only server files a pin reads (ADR-0022). Until `vulnfeed` v0.1.1 the lock also held the server's PostgreSQL role files under `spec/upstream/roles/`; v0.1.1 has none, and an accepted pin removes a `spec/upstream/roles/` an earlier pin left.
 - `make pin` refuses a spec whose `info.version` differs from the tag without its `v`.
 - There is no fixture entry. Integration data is built by this repo (ADR-0017).
-- Tool versions and the PostgreSQL image digest are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1).
+- Tool versions are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1).
 
 Pin implementation notes:
 
@@ -83,13 +76,6 @@ openapi:
 openapi30:
   path: spec/upstream/openapi-3.0.yaml
   sha256: "<64 hex>"
-roles:
-  script:
-    path: spec/upstream/roles/10-roles.sh
-    sha256: "<64 hex>"
-  sql:
-    path: spec/upstream/roles/roles.sql
-    sha256: "<64 hex>"
 images:
   serve:
     name: localhost/vulnfeed:local
