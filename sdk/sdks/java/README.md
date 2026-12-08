@@ -2,7 +2,7 @@
 
 vulnfeed
 
-- API version: 0.1.0
+- API version: 0.1.1
 
 - Generator version: 7.25.0
 
