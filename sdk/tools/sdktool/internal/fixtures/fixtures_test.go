@@ -85,16 +85,12 @@ func repo(t *testing.T, edit func(*lock.Lock)) string {
 		Server:    lock.Server{Repo: "d-bryan/vulnfeed", Source: "release", Tag: "v0.1.0", Commit: "efc6"},
 		OpenAPI:   lock.File{Path: "spec/upstream/openapi.yaml"},
 		OpenAPI30: lock.File{Path: "spec/upstream/openapi-3.0.yaml"},
-		Roles: lock.Roles{
-			Script: lock.File{Path: "spec/upstream/roles/10-roles.sh"},
-			SQL:    lock.File{Path: "spec/upstream/roles/roles.sql"},
-		},
 		Images: &lock.Images{
 			Serve:  &lock.Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:dd9f"},
 			Ingest: &lock.Image{Name: "ghcr.io/d-bryan/vulnfeed-ingest", Digest: "sha256:3d6d"},
 		},
 	}
-	for _, f := range []*lock.File{&l.OpenAPI, &l.OpenAPI30, &l.Roles.Script, &l.Roles.SQL} {
+	for _, f := range []*lock.File{&l.OpenAPI, &l.OpenAPI30} {
 		body := "content of " + f.Path + "\n"
 		write(t, root, f.Path, body)
 		f.SHA256 = lock.Quoted(lock.SHA256([]byte(body)))
@@ -157,21 +153,6 @@ func TestExistingSnapshotIsKept(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(root, "test/fixtures/fixtures.dump")); string(b) != "old" {
 		t.Fatal("the existing dump changed")
-	}
-}
-
-// Scenario: Edited role file stops the build
-func TestEditedRoleFileStopsBeforeAnyContainer(t *testing.T) {
-	root := repo(t, nil)
-	write(t, root, "spec/upstream/roles/roles.sql", "edited\n")
-	r := goodRunner()
-	err := Build(r, options(root, sourcesOK))
-	want := lock.SHA256([]byte("edited\n"))
-	if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), lock.SHA256([]byte("content of spec/upstream/roles/roles.sql\n"))) {
-		t.Fatalf("Build = %v, want both hashes", err)
-	}
-	if len(r.calls) != 0 {
-		t.Fatalf("ran %v", r.calls)
 	}
 }
 

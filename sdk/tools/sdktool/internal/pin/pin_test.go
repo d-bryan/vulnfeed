@@ -30,10 +30,8 @@ func server(f *run.Fake, tag string, openapi []byte) {
 	f.On("gh release view "+tag+" -R "+repo+" --json tagName", []byte(`{}`), nil)
 	f.On("gh api repos/"+repo+"/commits/"+tag+" --jq .sha", []byte(commit+"\n"), nil)
 	files := map[string][]byte{
-		"api/openapi.yaml":          openapi,
-		"api/openapi-3.0.yaml":      []byte("openapi: 3.0.3\n"),
-		"deploy/initdb/10-roles.sh": []byte("#!/bin/sh\n"),
-		"deploy/sql/roles.sql":      []byte("-- roles\n"),
+		"api/openapi.yaml":     openapi,
+		"api/openapi-3.0.yaml": []byte("openapi: 3.0.3\n"),
 	}
 	for p, b := range files {
 		f.On("gh api -H Accept: application/vnd.github.raw repos/"+repo+"/contents/"+p+"?ref="+tag, b, nil)
@@ -93,7 +91,7 @@ func accepted(t *testing.T) (string, *run.Fake) {
 	return root, f
 }
 
-// Scenarios: Existing release tag; Accepted spec; Role files after a pin; First pin
+// Scenarios: Existing release tag; Accepted spec; First pin
 func TestAcceptedReleasePin(t *testing.T) {
 	root, _ := accepted(t)
 	l, err := lock.Read(filepath.Join(root, lock.Path))
@@ -105,9 +103,6 @@ func TestAcceptedReleasePin(t *testing.T) {
 	}
 	if l.Images == nil || string(l.Images.Serve.Digest) != "sha256:0.1.0" || string(l.Images.Ingest.Digest) != "sha256:0.1.0" {
 		t.Fatalf("lock images wrong: %+v", l.Images)
-	}
-	if got, _ := os.ReadFile(filepath.Join(root, "spec/upstream/roles/roles.sql")); string(got) != "-- roles\n" {
-		t.Fatalf("roles.sql = %q", got)
 	}
 	if err := lock.Verify(root); err != nil {
 		t.Fatalf("pinned files do not match the lock: %v", err)
@@ -163,9 +158,51 @@ func TestOasdiffMountsTheAbsoluteRoot(t *testing.T) {
 	}
 }
 
+// Scenario: Tag without role files (the fake server has none and refuses
+// any request it does not know)
+func TestPinReadsOnlySpecFiles(t *testing.T) {
+	root, _ := accepted(t)
+	b, err := os.ReadFile(filepath.Join(root, lock.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "roles") {
+		t.Fatalf("spec/spec.lock records role files:\n%s", b)
+	}
+}
+
+// Scenario: Role files of an earlier pin
+func TestPinRemovesEarlierRoleFiles(t *testing.T) {
+	root := t.TempDir()
+	old := filepath.Join(root, "spec/upstream/roles/roles.sql")
+	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte("-- roles\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := run.NewFake()
+	server(f, "v0.1.0", spec("0.1.0", ""))
+	registryImages(f, "0.1.0")
+	f.On(spectral, []byte("[]"), nil)
+	if err := Run(f, source.Release(f, repo), opts(root, "v0.1.0"), &bytes.Buffer{}); err != nil {
+		t.Fatalf("Run = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "spec/upstream/roles")); err == nil {
+		t.Fatal("spec/upstream/roles still exists after the pin")
+	}
+}
+
 // Scenarios: Spec version behind the tag
 func TestVersionMismatchChangesNothing(t *testing.T) {
 	root, _ := accepted(t)
+	// A refused pin removes nothing, not even an earlier pin's role files.
+	if err := os.MkdirAll(filepath.Join(root, "spec/upstream/roles"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "spec/upstream/roles/roles.sql"), []byte("-- roles\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	before := snapshot(t, root)
 	f := run.NewFake()
 	server(f, "v0.2.0", spec("0.1.0", ""))
@@ -230,19 +267,6 @@ func TestImageFailuresChangeNothing(t *testing.T) {
 	}
 }
 
-// Scenario: Role file missing at the tag
-func TestMissingRoleFileChangesNothing(t *testing.T) {
-	root := t.TempDir()
-	f := run.NewFake()
-	server(f, "v0.1.0", spec("0.1.0", ""))
-	f.On("gh api -H Accept: application/vnd.github.raw repos/"+repo+"/contents/deploy/sql/roles.sql?ref=v0.1.0", nil, errors.New("HTTP 404"))
-	err := Run(f, source.Release(f, repo), opts(root, "v0.1.0"), &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "deploy/sql/roles.sql") {
-		t.Fatalf("Run = %v", err)
-	}
-	unchanged(t, root, map[string]string{})
-}
-
 // Scenarios: Existing local tag; Accepted local spec; Both local images present; Local ingest image missing
 func TestLocalPin(t *testing.T) {
 	dir := t.TempDir()
@@ -252,8 +276,6 @@ func TestLocalPin(t *testing.T) {
 	}
 	write("api/openapi.yaml", spec("0.1.0", ""))
 	write("api/openapi-3.0.yaml", []byte("openapi: 3.0.3\n"))
-	write("deploy/initdb/10-roles.sh", []byte("#!/bin/sh\n"))
-	write("deploy/sql/roles.sql", []byte("-- roles\n"))
 	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "x"}, {"tag", "v0.1.0"}} {
 		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)

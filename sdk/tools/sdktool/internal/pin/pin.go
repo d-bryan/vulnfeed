@@ -30,14 +30,15 @@ const (
 	staging   = "build/pin"
 	breaking  = "build/breaking.txt"
 	changelog = "CHANGELOG.md"
+	// roles held the server's PostgreSQL role files until vulnfeed v0.1.1,
+	// which has none (ADR-0022); an accepted pin removes what an earlier one left.
+	roles = "spec/upstream/roles"
 )
 
 // pinned maps each server file to where it is kept in this repository.
 var pinned = []struct{ server, local string }{
 	{"api/openapi.yaml", "spec/upstream/openapi.yaml"},
 	{"api/openapi-3.0.yaml", "spec/upstream/openapi-3.0.yaml"},
-	{"deploy/initdb/10-roles.sh", "spec/upstream/roles/10-roles.sh"},
-	{"deploy/sql/roles.sql", "spec/upstream/roles/roles.sql"},
 }
 
 // Options configure one pin.
@@ -105,11 +106,7 @@ func Run(r run.Runner, src source.Source, o Options, stdout io.Writer) (err erro
 		Server:    lock.Server{Repo: repoName, Source: src.Kind(), Tag: o.Tag, Commit: lock.Quoted(commit)},
 		OpenAPI:   lockFile("spec/upstream/openapi.yaml", content, version),
 		OpenAPI30: lockFile("spec/upstream/openapi-3.0.yaml", content, ""),
-		Roles: lock.Roles{
-			Script: lockFile("spec/upstream/roles/10-roles.sh", content, ""),
-			SQL:    lockFile("spec/upstream/roles/roles.sql", content, ""),
-		},
-		PinnedAt: lock.Quoted(o.Today),
+		PinnedAt:  lock.Quoted(o.Today),
 	}
 	if src.Kind() == "release" {
 		serve, ingest, err := images.Release(r, o.Engine, version)
@@ -241,6 +238,9 @@ func commitStage(root string, breakingReport []byte) error {
 	}
 	if _, err := os.Stat(filepath.Join(stage, changelog)); err == nil {
 		moves = append(moves, changelog)
+	}
+	if err := os.RemoveAll(filepath.Join(root, roles)); err != nil {
+		return cli.Fail(sub, roles, err.Error())
 	}
 	moves = append(moves, lock.Path)
 	for _, rel := range moves {
