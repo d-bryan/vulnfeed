@@ -17,13 +17,14 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0011](0011-requirements-in-ears.md) | Write spec requirements in EARS | Superseded by ADR-0013 |
 | [0012](0012-openspec-for-requirements-and-changes.md) | OpenSpec holds the requirements of record and drives each change | Superseded by ADR-0013 |
 | [0013](0013-openspec-native-requirements.md) | OpenSpec native requirements, with the milestone plan written as changes | Superseded by ADR-0021 |
-| [0014](0014-local-pin-mode-for-development.md) | Local pin mode for development, amending ADR-0015 | Accepted |
+| [0014](0014-local-pin-mode-for-development.md) | Local pin mode for development, amending ADR-0015 | Accepted, amended by ADR-0022 |
 | [0015](0015-server-is-vulnfeed-taken-as-published.md) | The server is `d-bryan/vulnfeed`, taken as published | Accepted |
 | [0016](0016-generate-from-the-servers-openapi-3-0-document.md) | Generate from the server's published OpenAPI 3.0.3 document | Accepted |
-| [0017](0017-sdk-built-ingest-snapshot-and-local-integration-tests.md) | Integration data from an SDK-built ingest snapshot, integration tests run locally | Accepted |
+| [0017](0017-sdk-built-ingest-snapshot-and-local-integration-tests.md) | Integration data from an SDK-built ingest snapshot, integration tests run locally | Accepted, amended by ADR-0022 |
 | [0018](0018-prism-from-npm-pinned-by-lockfile.md) | Prism from npm, pinned by a lockfile, amending ADR-0008 | Accepted, amended by ADR-0020 |
 | [0019](0019-staging-branch-before-master.md) | Feature branches merge into `staging`; only `staging` is promoted to `master` | Accepted, amended by ADR-0021 |
 | [0020](0020-pnpm-instead-of-npm.md) | pnpm instead of npm: a root workspace for the generated TypeScript SDKs, standalone lockfiles elsewhere, amending ADR-0018 | Accepted, amended by ADR-0021 |
 | [0021](0021-superpowers-workflow-with-plain-requirement-docs.md) | The superpowers workflow, with requirements as plain documents in `docs/requirements/` | Accepted |
+| [0022](0022-sqlite-data-directory-snapshots.md) | Integration snapshot as SQLite data directories, from the pinned ingest image or a server export, amending ADR-0014 and ADR-0017 | Accepted |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.

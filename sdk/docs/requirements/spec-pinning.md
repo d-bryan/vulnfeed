@@ -21,17 +21,17 @@ When `SERVER_REPO` is not set, `make pin TAG=<tag>` SHALL require the GitHub rel
 - **THEN** it exits non-zero, names the tag and changes no committed file
 
 #### Scenario: Tag without a release
-- **GIVEN** the tag `v0.1.1` exists in `d-bryan/vulnfeed` but has no GitHub release
-- **WHEN** `make pin TAG=v0.1.1` is run
+- **GIVEN** the tag `v0.1.2` exists in `d-bryan/vulnfeed` but has no GitHub release
+- **WHEN** `make pin TAG=v0.1.2` is run
 - **THEN** it exits non-zero, prints that the tag has no release and changes no committed file
 
 ### Requirement: Pin records the release
-When the spec files of a release are accepted, `make pin` SHALL write `spec/spec.lock` with source `release`, the server tag, its commit SHA, the SHA-256 and path of both spec files, the spec's `info.version`, the SHA-256 of the role files copied to `spec/upstream/roles/`, and the digests of `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` for that tag.
+When the spec files of a release are accepted, `make pin` SHALL write `spec/spec.lock` with source `release`, the server tag, its commit SHA, the SHA-256 and path of both spec files, the spec's `info.version`, and the digests of `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` for that tag.
 
 #### Scenario: Accepted spec
 - **GIVEN** the spec for `v0.1.0` passes the subset rules
 - **WHEN** `make pin TAG=v0.1.0` finishes
-- **THEN** `spec/spec.lock` holds source `release`, the tag, the commit SHA, both spec hashes, the `info.version`, both role file hashes and both image digests
+- **THEN** `spec/spec.lock` holds source `release`, the tag, the commit SHA, both spec hashes, the `info.version` and both image digests
 - **AND** `spec/upstream/openapi.yaml` and `spec/upstream/openapi-3.0.yaml` are byte identical to the files at the tagged commit
 
 #### Scenario: Image missing for the tag
@@ -44,18 +44,18 @@ When the spec files of a release are accepted, `make pin` SHALL write `spec/spec
 - **WHEN** `make pin TAG=v0.1.0` is run
 - **THEN** it exits non-zero, names `ghcr.io`, prints `podman login ghcr.io` as the fix, and changes no committed file
 
-### Requirement: Pin copies the role files
-When a pin is accepted, `make pin` SHALL write the server's `deploy/initdb/10-roles.sh` and `deploy/sql/roles.sql` at the pinned commit, byte for byte, to `spec/upstream/roles/10-roles.sh` and `spec/upstream/roles/roles.sql`.
+### Requirement: Pin keeps only the spec files
+`make pin` SHALL read no server file other than `api/openapi.yaml` and `api/openapi-3.0.yaml`, and when a pin is accepted it SHALL remove `spec/upstream/roles/` if an earlier pin left it.
 
-#### Scenario: Role files after a pin
-- **GIVEN** the spec for `v0.1.0` is accepted
-- **WHEN** `make pin TAG=v0.1.0` finishes
-- **THEN** both files under `spec/upstream/roles/` are byte identical to the server's files at the tagged commit and match their hashes in `spec/spec.lock`
-
-#### Scenario: Role file missing at the tag
-- **GIVEN** the tagged commit has no `deploy/sql/roles.sql`
+#### Scenario: Tag without role files
+- **GIVEN** the tagged commit has no `deploy/initdb/10-roles.sh` and no `deploy/sql/roles.sql`
 - **WHEN** `make pin` is run for that tag
-- **THEN** it exits non-zero, names the missing file and changes no committed file
+- **THEN** the pin is accepted and `spec/spec.lock` has no `roles` entry
+
+#### Scenario: Role files of an earlier pin
+- **GIVEN** `spec/upstream/roles/` exists from an earlier pin
+- **WHEN** `make pin TAG=v0.1.1` is accepted
+- **THEN** `spec/upstream/roles/` no longer exists
 
 ### Requirement: Pin refuses a version mismatch
 If the `info.version` of `api/openapi.yaml` differs from the tag without its leading `v`, `make pin` SHALL exit non-zero, print both values and change no committed file.
@@ -72,7 +72,7 @@ If the `info.version` of `api/openapi.yaml` differs from the tag without its lea
 - **THEN** the version check passes
 
 ### Requirement: Local pin reads a local server checkout
-When `SERVER_REPO=<path>` is set, `make pin TAG=<tag>` SHALL read `api/openapi.yaml`, `api/openapi-3.0.yaml`, `deploy/initdb/10-roles.sh` and `deploy/sql/roles.sql` as committed at tag `<tag>` in the git repository at `<path>`, instead of reading a release, and then apply the same subset rules, version check and spec pipeline as a release pin.
+When `SERVER_REPO=<path>` is set, `make pin TAG=<tag>` SHALL read `api/openapi.yaml` and `api/openapi-3.0.yaml` as committed at tag `<tag>` in the git repository at `<path>`, instead of reading a release, and then apply the same subset rules, version check and spec pipeline as a release pin.
 
 #### Scenario: Existing local tag
 - **GIVEN** the git repository `../vulnfeed` has tag `v0.1.0`
@@ -96,12 +96,12 @@ When `SERVER_REPO=<path>` is set, `make pin TAG=<tag>` SHALL read `api/openapi.y
 - **THEN** it exits non-zero, names the path, and changes no committed file
 
 ### Requirement: Local pin records its source
-When files read from a local checkout are accepted, `make pin` SHALL write `spec/spec.lock` with source `local`, the server tag, the full commit SHA the tag points to, the SHA-256 of both spec files and of both role files, and the spec's `info.version`.
+When files read from a local checkout are accepted, `make pin` SHALL write `spec/spec.lock` with source `local`, the server tag, the full commit SHA the tag points to, the SHA-256 of both spec files, and the spec's `info.version`.
 
 #### Scenario: Accepted local spec
 - **GIVEN** the spec at local tag `v0.1.0` passes the subset rules
 - **WHEN** `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` finishes
-- **THEN** `spec/spec.lock` holds source `local`, the tag, the commit SHA, both spec hashes, both role file hashes and the `info.version`
+- **THEN** `spec/spec.lock` holds source `local`, the tag, the commit SHA, both spec hashes and the `info.version`
 
 ### Requirement: Local pin records local images
 When `make pin` reads a local checkout, it SHALL record the name and local image ID of each image named by `SERVER_IMAGE` (default `localhost/vulnfeed:local`) and `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`) that the container engine holds.

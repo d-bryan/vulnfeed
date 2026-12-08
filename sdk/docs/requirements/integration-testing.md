@@ -2,27 +2,33 @@
 
 ## Purpose
 
-Defines how the local integration snapshot is built from the pinned `vulnfeed` images, the local stack that serves it, and how the integration suite runs every SDK against it on a developer machine.
+Defines how the local integration snapshot is built from the pinned `vulnfeed` images or from a server export, the local stack that serves it, and how the integration suite runs every SDK against it on a developer machine.
 
 ## Requirements
 
-### Requirement: Snapshot has a full and a partial database
-`make fixtures` SHALL build `test/fixtures/fixtures-partial.dump` after ingesting `cve`, `cpe` and `msrc` with the ingest image recorded in `spec/spec.lock` and `test/fixtures/vulnfeed-config.yaml`, and then `test/fixtures/fixtures.dump` after also ingesting `oval`.
+### Requirement: Snapshot has a full and a partial data directory
+`make fixtures` SHALL build `test/fixtures/data/full/` from the items `test/fixtures/vulnfeed-config.yaml` enables, by running the ingest image recorded in `spec/spec.lock` for `cve`, `cpe`, `msrc` and `oval`, or, when `FROM=<dir>` is given, by copying those items from the server export in `<dir>`; and then `test/fixtures/data/partial/`, the full directory without its OVAL items and without `status/oval.json`.
 
-#### Scenario: First build
-- **GIVEN** no dump exists under `test/fixtures/`
+#### Scenario: First build from the ingest image
+- **GIVEN** no directory exists under `test/fixtures/data/`
 - **WHEN** `make fixtures` is run
-- **THEN** both dumps exist
-- **AND** the git-ignored `test/fixtures/snapshot.json` holds the SHA-256 of both dumps and the full snapshot's source list
+- **THEN** both directories exist
+- **AND** the git-ignored `test/fixtures/snapshot.json` holds both directory identities, the ingest image reference and the full instance's `listSources` answer
 
-#### Scenario: Edited role file stops the build
-- **GIVEN** `spec/upstream/roles/roles.sql` no longer matches its hash in `spec/spec.lock`
-- **WHEN** `make fixtures` is run
-- **THEN** it exits non-zero before starting any ingest and prints both hashes
+#### Scenario: First build from an export
+- **GIVEN** no directory exists under `test/fixtures/data/` and `<dir>` holds every enabled item
+- **WHEN** `make fixtures FROM=<dir>` is run
+- **THEN** `test/fixtures/data/full/` holds each enabled item's `CURRENT` file and current generation and each enabled source's status file, and nothing else
+- **AND** `snapshot.json` records the absolute export path and, per item, the generation name, `schema_version`, `code_version`, `upstream_version` and `upstream_revision`
+- **AND** no file under `<dir>` changed
+
+#### Scenario: Partial directory
+- **WHEN** `make fixtures` has built the snapshot
+- **THEN** `test/fixtures/data/partial/` holds every file of `test/fixtures/data/full/` except those under `oval/` and `status/oval.json`
 
 #### Scenario: Local pin without an ingest image
 - **GIVEN** `spec/spec.lock` records source `local` and has no ingest image entry
-- **WHEN** `make fixtures` is run
+- **WHEN** `make fixtures` is run without `FROM`
 - **THEN** it exits non-zero before starting any container and names the missing ingest image
 
 #### Scenario: No registry login for a private image
@@ -30,37 +36,55 @@ Defines how the local integration snapshot is built from the pinned `vulnfeed` i
 - **WHEN** `make fixtures` is run
 - **THEN** it exits non-zero before starting any ingest, names `ghcr.io`, and prints `podman login ghcr.io` as the fix
 
-### Requirement: Failed ingest keeps no snapshot
-If any source, feed or release that `test/fixtures/vulnfeed-config.yaml` enables is not `ok` after the ingest runs, `make fixtures` SHALL exit non-zero, print those items with their status, and keep no dump.
+### Requirement: Export copies are checked first
+When `FROM` is given, `make fixtures` SHALL exit non-zero before writing under `test/fixtures/data/`, printing every problem, if the export lacks an enabled item's `CURRENT` file or the generation it names, if the generations of one source carry different `schema_version` values, if the `sqlite3` command is missing, or if the settings pin `sources.msrc.ref` to a commit SHA that differs from the MSRC generation's `upstream_revision`.
+
+#### Scenario: Missing item
+- **GIVEN** the export has no `oval/debian-12/CURRENT`
+- **WHEN** `make fixtures FROM=<dir>` is run
+- **THEN** it exits non-zero, names `oval/debian-12`, and no directory exists under `test/fixtures/data/`
+
+#### Scenario: Mixed schema versions
+- **GIVEN** the export's `cve/nvd` generation has `schema_version` 1 and its `cve/paloalto` generation has 2
+- **WHEN** `make fixtures FROM=<dir>` is run
+- **THEN** it exits non-zero and names both items with their versions
+
+#### Scenario: MSRC commit other than the pin
+- **GIVEN** the settings pin `sources.msrc.ref` to `be0cda9a1595f6a83bfaa57ca6efa47dbc52a506` and the export's MSRC generation has `upstream_revision` `0b4ca38ef81b450fbe185f0d14604eb267c37b02`
+- **WHEN** `make fixtures FROM=<dir>` is run
+- **THEN** it exits non-zero and prints both SHAs
+
+### Requirement: Failed build keeps no snapshot
+If any item `test/fixtures/vulnfeed-config.yaml` enables is not `ok` when the build checks it through the pinned serve image, or any ingest run or copy fails, `make fixtures` SHALL exit non-zero, print the cause, and keep no directory under `test/fixtures/data/` and no `snapshot.json`.
 
 #### Scenario: Upstream download failed
 - **GIVEN** the OVAL release's download fails, so `listSources` reports it `unavailable`
 - **WHEN** `make fixtures` finishes its ingest runs
-- **THEN** it exits non-zero, prints the OVAL release with status `unavailable`, and no dump exists under `test/fixtures/`
+- **THEN** it exits non-zero, prints the OVAL release with status `unavailable`, and no directory exists under `test/fixtures/data/`
 
 ### Requirement: Snapshot is built once
-When either dump already exists, `make fixtures` SHALL leave both dumps unchanged and exit non-zero unless `REBUILD=1` is given.
+When either data directory already exists, `make fixtures` SHALL change no file and exit non-zero unless `REBUILD=1` is given.
 
 #### Scenario: Existing snapshot
-- **GIVEN** both dumps exist
+- **GIVEN** both data directories exist
 - **WHEN** `make fixtures` is run without `REBUILD=1`
 - **THEN** it exits non-zero, prints that a snapshot exists and how to rebuild it, and changes no file
 
 #### Scenario: Deliberate rebuild
-- **GIVEN** both dumps exist
+- **GIVEN** both data directories exist
 - **WHEN** `make fixtures REBUILD=1` is run
-- **THEN** both dumps and `test/fixtures/snapshot.json` are written again
+- **THEN** both data directories and `test/fixtures/snapshot.json` are written again
 - **AND** `test/fixtures/expected.yaml` is unchanged
 
-### Requirement: Fixture databases
-The integration stack SHALL restore `test/fixtures/fixtures.dump` into the database `vulnfeed` and `test/fixtures/fixtures-partial.dump` into the database `vulnfeed_partial`.
+### Requirement: Fixture data directories
+The integration stack SHALL mount `test/fixtures/data/full/` read-only as the `storage.dir` of the full API instance and `test/fixtures/data/partial/` read-only as that of the partial API instance.
 
-#### Scenario: Partial database
+#### Scenario: Partial data
 - **WHEN** the integration stack starts
-- **THEN** the API instance on `vulnfeed_partial` reports its OVAL release as `never-loaded` and every CVE, CPE and MSRC item that `test/fixtures/vulnfeed-config.yaml` enables as `ok`
+- **THEN** the API instance on `test/fixtures/data/partial/` reports its OVAL release as `never-loaded` and every CVE, CPE and MSRC item that `test/fixtures/vulnfeed-config.yaml` enables as `ok`
 
 ### Requirement: Ingest and serve share one settings file
-The snapshot build's ingest runs and both API instances of the integration stack SHALL read the same settings file, `test/fixtures/vulnfeed-config.yaml`.
+The snapshot build and both API instances of the integration stack SHALL read the same settings file, `test/fixtures/vulnfeed-config.yaml`.
 
 #### Scenario: Disabled OVAL family
 - **GIVEN** `test/fixtures/vulnfeed-config.yaml` sets the OVAL family `ubuntu` to `[]`
@@ -76,20 +100,20 @@ The integration stack SHALL run the serve image recorded in `spec/spec.lock` for
 - **THEN** both API instances run the image with that digest
 
 ### Requirement: Snapshot mismatch stops the suite
-If the SHA-256 of the local dumps differs from the `snapshot:` hashes in `test/fixtures/expected.yaml`, or no dump exists, `make test-integration` SHALL exit non-zero before starting the stack.
+If the identity of either local data directory differs from its identity under `snapshot:` (keys `full` and `partial`) in `test/fixtures/expected.yaml`, or either directory is missing or empty, `make test-integration` SHALL exit non-zero before starting the stack. A directory's identity is the SHA-256 of its manifest: one `<relative path> <size>` line per regular file, sorted by path.
 
 #### Scenario: Snapshot rebuilt since expected values were written
-- **GIVEN** `test/fixtures/fixtures.dump` was rebuilt, so its SHA-256 differs from the one under `snapshot:` in `expected.yaml`
+- **GIVEN** `test/fixtures/data/full/` was rebuilt, so its identity differs from `full` under `snapshot:` in `expected.yaml`
 - **WHEN** `make test-integration` is run
-- **THEN** it exits non-zero before any test, prints both hashes, and prints that `expected.yaml` must be refreshed, values and `snapshot:` together, from the local snapshot
+- **THEN** it exits non-zero before any test, prints both identities, and prints that `expected.yaml` must be refreshed, values and `snapshot:` together, from the local snapshot
 
 #### Scenario: No snapshot yet
-- **GIVEN** no dump exists under `test/fixtures/`
+- **GIVEN** no data directory exists under `test/fixtures/data/`, or one is empty
 - **WHEN** `make test-integration` is run
 - **THEN** it exits non-zero before any test and prints that `make fixtures` builds the snapshot
 
 #### Scenario: Matching snapshot
-- **GIVEN** the SHA-256 of both local dumps match the `snapshot:` hashes in `expected.yaml`
+- **GIVEN** the identities of both local data directories match `full` and `partial` under `snapshot:` in `expected.yaml`
 - **WHEN** `make test-integration` is run
 - **THEN** the snapshot check passes and the stack starts
 
@@ -120,8 +144,8 @@ The integration stack SHALL publish its ports on `127.0.0.1` only: the full API 
 ### Requirement: Readiness timeout
 If both API instances are not ready within 120 seconds, `make test-integration` SHALL print every service log, stop the stack and exit non-zero.
 
-#### Scenario: Broken database connection
-- **GIVEN** the partial API cannot reach its database
+#### Scenario: Unreadable data
+- **GIVEN** the partial API cannot read a generation in its data directory
 - **WHEN** 120 seconds pass without both instances ready
 - **THEN** every service log is printed, the stack is stopped and the command exits non-zero
 
@@ -152,6 +176,6 @@ Integration tests SHALL take fixture identifiers and expected values only from `
 `make check` SHALL NOT run `make fixtures` or `make test-integration`.
 
 #### Scenario: Check without a snapshot
-- **GIVEN** a checkout with no dump under `test/fixtures/`
+- **GIVEN** a checkout with no data directory under `test/fixtures/data/`
 - **WHEN** `make check` is run
-- **THEN** it builds no snapshot, starts no integration stack, and its result does not depend on the missing dumps
+- **THEN** it builds no snapshot, starts no integration stack, and its result does not depend on the missing snapshot
