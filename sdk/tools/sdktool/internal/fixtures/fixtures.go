@@ -128,13 +128,19 @@ func Build(r run.Runner, o Options) error {
 	if err != nil {
 		return cli.Fail(sub, lock.Path, "cannot be read: "+err.Error())
 	}
-	var ingestRef string
+	abs, err := filepath.Abs(o.Root)
+	if err != nil {
+		return cli.Fail(sub, o.Root, err.Error())
+	}
+	b := builder{r: r, o: o, abs: abs, cfg: cfg}
+	var ingestRef, from string
+	var items []itemRecord
 	if o.From == "" {
 		if ingestRef, err = l.ImageRef("ingest"); err != nil {
 			return cli.Fail(sub, lock.Path, err.Error())
 		}
-	} else {
-		return cli.Fail(sub, "--from", "copying from an export is not implemented yet")
+	} else if from, items, err = checkExport(r, abs, o.From, cfg, b.say); err != nil {
+		return err
 	}
 	serveRef, err := l.ImageRef("serve")
 	if err != nil {
@@ -148,10 +154,6 @@ func Build(r run.Runner, o Options) error {
 			return err
 		}
 	}
-	abs, err := filepath.Abs(o.Root)
-	if err != nil {
-		return cli.Fail(sub, o.Root, err.Error())
-	}
 	if o.Rebuild {
 		if err := os.RemoveAll(filepath.Join(abs, DataDir)); err != nil {
 			return cli.Fail(sub, DataDir, err.Error())
@@ -160,7 +162,6 @@ func Build(r run.Runner, o Options) error {
 			return cli.Fail(sub, Snapshot, err.Error())
 		}
 	}
-	b := builder{r: r, o: o, abs: abs, cfg: cfg}
 	// A build interrupted earlier may have left its work directory behind.
 	if err := os.RemoveAll(filepath.Join(abs, work)); err != nil {
 		return cli.Fail(sub, work, err.Error())
@@ -171,6 +172,9 @@ func Build(r run.Runner, o Options) error {
 	defer func() { _ = os.RemoveAll(filepath.Join(abs, work)) }()
 	b.cleanup()
 	defer b.cleanup()
+	if from != "" {
+		return b.fromExport(from, items, serveRef)
+	}
 	return b.fromIngest(ingestRef, serveRef)
 }
 
