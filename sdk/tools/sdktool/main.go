@@ -273,14 +273,14 @@ func lockSource(args []string, stdout io.Writer) error {
 
 // fixturesCmd builds the local integration snapshot (capability integration-testing).
 func fixturesCmd(args []string, stdout io.Writer) error {
-	const synopsis = "fixtures --postgres <image@digest> [--engine <engine>] [--rebuild]"
+	const synopsis = "fixtures [--engine <engine>] [--from <export dir>] [--rebuild]"
 	fs := flag.NewFlagSet("fixtures", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := fixtures.Options{Root: ".", Out: stdout}
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
-	fs.StringVar(&o.Postgres, "postgres", "", "PostgreSQL image by digest")
+	fs.StringVar(&o.From, "from", "", "a server export (make export) to copy the enabled items from")
 	fs.BoolVar(&o.Rebuild, "rebuild", false, "replace an existing snapshot")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.Postgres == "" {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return cli.Usage("fixtures", synopsis)
 	}
 	return fixtures.Build(cmdrun.Exec{Dir: "."}, o)

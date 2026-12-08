@@ -210,9 +210,9 @@ test-integration-java:
 test-integration-python:
 	build/venv-python/bin/pytest -q -m integration tests/python
 
-## fixtures: build the local integration snapshot (local only, ADR-0017; REBUILD=1 replaces one)
+## fixtures: build the local integration snapshot (local only, ADR-0017, ADR-0022; FROM=<export dir> copies from a server export; REBUILD=1 replaces one)
 fixtures: $(SDKTOOL)
-	$(SDKTOOL) fixtures --engine $(ENGINE) --postgres $(POSTGRES_IMAGE)@$(POSTGRES_DIGEST)$(if $(filter 1,$(REBUILD)), --rebuild)
+	$(SDKTOOL) fixtures --engine $(ENGINE)$(if $(FROM), --from "$(FROM)")$(if $(filter 1,$(REBUILD)), --rebuild)
 
 ## docs: the HTML and AsciiDoc API references from spec/derived/openapi-3.0.yaml (SPEC-004)
 docs: $(SDKTOOL)
