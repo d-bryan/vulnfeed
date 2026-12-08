@@ -2,6 +2,7 @@ CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
 *.zip
+*.bk
 bin/
 deploy/.env
 deploy/.e2e-config.yaml
