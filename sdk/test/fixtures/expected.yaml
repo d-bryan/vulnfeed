@@ -1,13 +1,14 @@
 # Expected values of the integration scenarios (SPEC-003 section 4.5;
-# add-integration-testing design D5). Exact values describe one local snapshot,
-# the one whose dumps have the SHA-256 under snapshot:. make test-integration
-# stops when the local dumps differ. After `make fixtures REBUILD=1`, refresh
-# every value and snapshot: together, from the new snapshot, in one commit;
-# make fixtures never writes this file. Tests read every identifier from here.
+# add-integration-testing design D5; ADR-0022). Exact values describe one local
+# snapshot, the one whose data directories have the identities under snapshot:.
+# make test-integration stops when the local directories differ. After
+# `make fixtures REBUILD=1`, refresh every value and snapshot: together, from the
+# new snapshot, in one commit; make fixtures never writes this file. Tests read
+# every identifier from here.
 
 snapshot:
-  fixtures: 8773cc9f2b766155928b7cc1e5fc00759bd16f90679902a9162f9be72eefbda5
-  partial: a04cd002b93a2024fbe710256bac51925e7831a8ead6e4230076ed3c5bfa9609
+  full: bf1a4427333786e6ec720ff4f501d0764804c494ca7d4db2b1222ed45cb411dc
+  partial: 006dc9865c79a3489b3c22359608daf499079155b38a752ca94400f9b6b9ff53
 
 # listSources items as source/feed/release, from test/fixtures/vulnfeed-config.yaml.
 sources:
