@@ -1,6 +1,6 @@
 # ADR-0008: Two test layers: contract tests against Prism, integration tests against a fixture stack
 
-- Status: Accepted, amended by ADR-0013, ADR-0017 and ADR-0018
+- Status: Accepted, amended by ADR-0013, ADR-0017, ADR-0018 and ADR-0021
 - Date: 2026-11-20
 
 ## Context

@@ -86,7 +86,7 @@ d-bryan/vulnfeed release (tag)
 
 ## Testing
 
-- **In CI** (on `staging` and `master`; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, OpenSpec validation and the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
+- **In CI** (on `staging` and `master`; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
 - **Setup:** `mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are private, so `make pin` and `make fixtures` need `podman login ghcr.io` with a token that can read them.
 - **Locally only:** `make fixtures` builds a data snapshot by running the pinned `vulnfeed-ingest` image against live upstream feeds (network access and a machine that can run the ingest are needed), and `make test-integration` runs every client scenario in every SDK against it. Run it before preparing a release.
 
@@ -94,7 +94,7 @@ d-bryan/vulnfeed release (tag)
 
 **Checks:** `make check` runs exactly what CI runs, in the same order; run it before opening a pull request.
 
-Design: [ADRs](docs/adr/README.md), [requirements (OpenSpec)](openspec/), [planned changes and design](docs/specs/README.md), [project structure](docs/PROJECT_STRUCTURE.md).
+Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md), [design](docs/specs/README.md), [design docs and plans](docs/superpowers/), [project structure](docs/PROJECT_STRUCTURE.md).
 
 ## Changelog
 

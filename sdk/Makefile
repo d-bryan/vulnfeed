@@ -7,7 +7,6 @@ include tools/versions.env
 ENGINE ?= podman
 export ENGINE
 
-OPENSPEC = $(PNPM) dlx @fission-ai/openspec@$(OPENSPEC_VERSION)
 SDKTOOL := build/sdktool
 GOLANGCI := go tool -modfile=../golangci-lint/go.mod golangci-lint
 SDKTOOL_SOURCES := $(shell find tools/sdktool -name '*.go' -o -name go.mod -o -name go.sum)
@@ -41,7 +40,7 @@ PNPM := $(MISE) pnpm
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := branch-check images-check openspec-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
+CHECK_TARGETS := branch-check images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
 .PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep
 
@@ -59,10 +58,8 @@ branch-check: $(SDKTOOL)
 images-check: $(SDKTOOL)
 	$(SDKTOOL) image-check
 
-## openspec-check: OpenSpec structure, archived changes, workflow lint (job openspec)
-openspec-check: $(SDKTOOL)
-	$(OPENSPEC) validate --all --strict
-	$(OPENSPEC) validate --archived
+## workflow-check: the CI workflow lint: pinned actions, fixed runner images (job workflows)
+workflow-check: $(SDKTOOL)
 	$(SDKTOOL) workflow-lint
 
 ## sdktool-check: go vet, golangci-lint and go test for sdktool (job sdktool)
