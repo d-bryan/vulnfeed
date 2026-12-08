@@ -25,7 +25,7 @@ OpenSpec reached further than the docs. `make scenarios-check` read the client s
 
 Option A.
 
-- Development runs through the superpowers skills. `superpowers:brainstorming` writes `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; `superpowers:writing-plans` writes `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`; the build is test first; `superpowers:finishing-a-development-branch` always ends in a pull request against `staging`.
+- Development runs through the superpowers skills. `superpowers:brainstorming` writes `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; `superpowers:writing-plans` writes `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`; the build is test first; `superpowers:finishing-a-development-branch` ends with the work committed on the feature branch; the owner pushes it and opens the pull request against `staging`. Agents never push or open, merge or close pull requests.
 - The owner approves twice: the design doc, before anything is built, and the pull request, before it merges into `staging`.
 - Requirements of record live in `docs/requirements/`, one file per capability, with the capability map in `docs/requirements/README.md`. They change by ordinary review, in the same pull request as the behaviour, and before its tests.
 - Client scenarios are `docs/requirements/sdk-scenarios.md`. `make scenarios-check` reads only its `## Requirements` section and fails when the file is missing or holds no scenario (ADR-0008 as amended).

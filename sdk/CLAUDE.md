@@ -31,7 +31,7 @@ All development runs through the superpowers Claude Code plugin (ADR-0021), enab
 | Debug | `superpowers:systematic-debugging` | For any failing test or unexpected behaviour, before proposing a fix. |
 | Review | `superpowers:requesting-code-review`, then `superpowers:receiving-code-review` | Before the pull request. |
 | Verify | `superpowers:verification-before-completion` | `make check` passes, and `git diff` is empty after regeneration. |
-| Finish | `superpowers:finishing-a-development-branch` | Always a pull request against `staging`. Never merge locally, never into `master`. **The owner approves the pull request before it merges.** |
+| Finish | `superpowers:finishing-a-development-branch` | Choose to keep the branch: commit the work on the feature branch and stop. Never push, never open a pull request, never merge. **The owner pushes, opens the pull request against `staging` and approves it before it merges.** |
 
 Rules:
 
@@ -47,12 +47,12 @@ Rules:
 - **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`, or `make pin TAG=<server tag> SERVER_REPO=<path>` for a local development pin.
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. An image digest is the one of its multi-platform index, never one platform's manifest (`make images-check`). No `latest` tags, no unpinned GitHub Actions.
-- **Branch flow** (ADR-0019): feature branch, then `staging`, then `master`. Branch from `staging` and open the pull request against `staging`. Only a pull request from `staging` merges into `master` (CI job `branch-flow`). `master` stays the default branch, the source of truth and the only branch release tags are cut from. After each promotion, `staging` is fast-forwarded to `master`. CI runs on both branches.
+- **Branch flow** (ADR-0019): feature branch, then `staging`, then `master`. Branch from `staging`; the owner opens the pull request against `staging`. Only a pull request from `staging` merges into `master` (CI job `branch-flow`). `master` stays the default branch, the source of truth and the only branch release tags are cut from. After each promotion, `staging` is fast-forwarded to `master`. CI runs on both branches.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
 - **Every scenario in `docs/requirements/sdk-scenarios.md` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
 - **Handwritten code stays out of `sdks/`.** Tests go in `tests/<target>/`, examples in `examples/<target>/`.
 - **No ellipses** in prose, code comments, commit messages or docs. **ASCII file names only.**
-- **Do not push tags or publish anything.** The owner creates release tags.
+- **Never push, and never open, merge or close pull requests.** No `git push` of any branch or tag, no `gh pr create`, `gh pr merge` or other pull request actions. Work ends as local commits on the feature branch; the owner pushes, opens and merges every pull request, promotes `staging` to `master`, and creates release tags. Do not publish anything.
 - When a finding contradicts an ADR or a requirement, stop and propose the change (superseding ADR, revised design doc and requirement). Do not diverge silently.
 
 ## Commands
@@ -82,7 +82,7 @@ Rules:
 
 ## Milestones
 
-The milestones below are done: they were built as OpenSpec changes, now history in `docs/history/openspec/changes/`. New work is one pull request per design doc, branching from `staging` and targeting `staging`.
+The milestones below are done: they were built as OpenSpec changes, now history in `docs/history/openspec/changes/`. New work is one feature branch per design doc, branching from `staging`; the owner pushes it and opens its pull request against `staging`.
 
 **Owner approval:** the owner approves twice. First the design doc, before anything is built; then the work runs through plan, build, review and verification without stopping, and the owner approves the pull request before it merges into `staging`. Promoting `staging` to `master` is the owner's checkpoint.
 
