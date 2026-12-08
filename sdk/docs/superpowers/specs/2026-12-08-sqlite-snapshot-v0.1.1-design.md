@@ -1,7 +1,7 @@
 # Pin vulnfeed v0.1.1 and build the integration snapshot from SQLite data directories
 
 Date: 2026-12-08
-Status: Draft, for owner approval (builder check done)
+Status: Approved by the owner, 2026-12-08
 Topic: `sqlite-snapshot-v0.1.1`
 
 ## 1. Intent
