@@ -5,8 +5,8 @@ CLAUDE.local.md
 # Scratch output
 build/
 
-# Local integration snapshot (ADR-0017)
-test/fixtures/*.dump
+# Local integration snapshot (ADR-0017, ADR-0022)
+test/fixtures/data/
 test/fixtures/snapshot.json
 
 # Toolchain folders

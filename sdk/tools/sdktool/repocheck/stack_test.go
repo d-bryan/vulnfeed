@@ -170,6 +170,7 @@ type composeService struct {
 	Ports       []string          `yaml:"ports"`
 	Volumes     []string          `yaml:"volumes"`
 	Environment map[string]string `yaml:"environment"`
+	DependsOn   any               `yaml:"depends_on"`
 }
 
 func composeServices(t *testing.T) map[string]composeService {
@@ -184,10 +185,13 @@ func composeServices(t *testing.T) map[string]composeService {
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("test/compose.yaml: %v", err)
 	}
-	for _, name := range []string{"postgres", "api", "api-partial"} {
+	for _, name := range []string{"api", "api-partial"} {
 		if _, ok := doc.Services[name]; !ok {
 			t.Fatalf("test/compose.yaml has no service %s", name)
 		}
+	}
+	if len(doc.Services) != 2 {
+		t.Fatalf("test/compose.yaml has %d services, want api and api-partial only (no database, ADR-0022)", len(doc.Services))
 	}
 	return doc.Services
 }
@@ -222,11 +226,10 @@ func TestComposeRunsThePinnedServeImage(t *testing.T) {
 	}
 }
 
-// Scenarios: Disabled OVAL family; Partial database. The stack's wiring is
-// checked here; the API behaviour it produces is the sdk-scenarios tests "Every
-// configured source is listed" and "Partial server reports OVAL never loaded",
-// run in all five SDKs by make test-integration.
-func TestComposeSharesTheFixtureSettingsAndDatabases(t *testing.T) {
+// Scenario: Disabled OVAL family. The stack's wiring is checked here; the API
+// behaviour it produces is the sdk-scenarios test "Every configured source is
+// listed", run in all five SDKs by make test-integration.
+func TestComposeSharesTheFixtureSettings(t *testing.T) {
 	services := composeServices(t)
 	mount := "./fixtures/vulnfeed-config.yaml:/etc/vulnfeed/config.yaml:ro"
 	if fixtures.Settings != "test/fixtures/vulnfeed-config.yaml" {
@@ -244,19 +247,45 @@ func TestComposeSharesTheFixtureSettingsAndDatabases(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^\s+ubuntu: \[\]$`).Match(settings) {
 		t.Error("test/fixtures/vulnfeed-config.yaml does not disable the OVAL family ubuntu (ubuntu: [])")
 	}
-	for name, db := range map[string]string{"api": "/vulnfeed?", "api-partial": "/vulnfeed_partial?"} {
-		if dsn := services[name].Environment["VULNFEED_DATABASE_SERVE_DSN"]; !strings.Contains(dsn, db) {
-			t.Errorf("service %s serves from %q, want the database in %s", name, dsn, db)
+}
+
+// Scenario: Partial data. The API behaviour is the sdk-scenarios test "Partial
+// server reports OVAL never loaded", run in all five SDKs by make test-integration.
+func TestComposeMountsTheDataDirectoriesReadOnly(t *testing.T) {
+	services := composeServices(t)
+	for name, dir := range map[string]string{"api": fixtures.FullDir, "api-partial": fixtures.PartialDir} {
+		s := services[name]
+		mount := "./" + strings.TrimPrefix(dir, "test/") + ":/var/lib/vulnfeed:ro"
+		if !slices.Contains(s.Volumes, mount) {
+			t.Errorf("service %s volumes = %v, want %s", name, s.Volumes, mount)
+		}
+		if got := s.Environment["VULNFEED_STORAGE_DIR"]; got != "/var/lib/vulnfeed" {
+			t.Errorf("service %s VULNFEED_STORAGE_DIR = %q, want /var/lib/vulnfeed", name, got)
+		}
+		for key := range s.Environment {
+			if strings.HasPrefix(key, "VULNFEED_DATABASE_") {
+				t.Errorf("service %s sets %s; v0.1.1 refuses database settings", name, key)
+			}
+		}
+		if s.DependsOn != nil {
+			t.Errorf("service %s depends on %v; the stack has no database", name, s.DependsOn)
 		}
 	}
-	initScript, err := os.ReadFile(filepath.Join(root(), "test", "postgres", "init", "20-fixtures.sh"))
+}
+
+// The stack script reads no database image (ADR-0022).
+func TestStackScriptHasNoDatabase(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(root(), "test", "stack.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"restore fixtures.dump vulnfeed", "restore fixtures-partial.dump vulnfeed_partial"} {
-		if !strings.Contains(string(initScript), want) {
-			t.Errorf("test/postgres/init/20-fixtures.sh lacks %q", want)
+	for _, banned := range []string{"POSTGRES", "PostgreSQL"} {
+		if strings.Contains(string(b), banned) {
+			t.Errorf("test/stack.sh mentions %s", banned)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(root(), "test", "postgres")); err == nil {
+		t.Error("test/postgres still exists")
 	}
 }
 
