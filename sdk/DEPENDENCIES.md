@@ -55,7 +55,7 @@ All checked on 2026-11-30 against `vulnfeed` `v0.1.0`; details in `docs/m0-findi
 - [x] Prism 5.16.0 *(used in M0; npm package only, no image, so it runs from the package, pinned by `test/prism/pnpm-lock.yaml`, ADR-0018, ADR-0020)*
 - [x] pnpm 12.22.0 *(released 2026-11-17; `tools/versions.env`, `mise.toml` and the root `package.json` `packageManager`, ADR-0020)*
 - [x] Spectral 6.17.1, oasdiff 1.41.0, asciidoctor 1.108.1 *(pinned in `tools/versions.env`, images by digest; SPEC-005 section 4.1)*
-- [x] OpenSpec CLI 2.1.1 (`@fission-ai/openspec`) *(published 2026-11-19, run with `pnpm dlx`; after a version bump run `openspec update` to refresh the generated skills in `.agents/skills/`)*
+- [x] superpowers Claude Code plugin 7.0.2 (`superpowers@claude-plugins-official`) *(the development workflow since ADR-0021, which replaced OpenSpec; enabled for the project in `.claude/settings.json`. Plugin settings cannot pin a version, so a new release reaches every machine without a change here; 7.0.2 is the version `CLAUDE.md` was written against)*
 - [x] Go 1.27.4 *(matches the server; pinned in `mise.toml`)*
 - [x] PostgreSQL 18.7 image (`postgres:18.7-trixie`, by digest) *(matches the server's runtime; used by the snapshot build and the integration stack)*
 

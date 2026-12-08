@@ -1,7 +1,7 @@
 # SPEC-004: API reference docs (HTML and AsciiDoc)
 
 Status: Design reference
-Related: ADR-0009, ADR-0013, SPEC-002
+Related: ADR-0009, ADR-0021, SPEC-002
 
 ## 1. Purpose
 
@@ -11,11 +11,11 @@ Publish a full API reference in two formats, HTML and AsciiDoc, generated from t
 
 | Capability | Created by change | Requirements |
 |---|---|---|
-| `api-docs` | `add-api-docs` | `openspec/changes/add-api-docs/specs/api-docs/spec.md`, then `openspec/specs/api-docs/spec.md` once archived |
+| `api-docs` | `add-api-docs` | `docs/requirements/api-docs.md` |
 
 ## 3. Requirements
 
-Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
+Requirements live in `docs/requirements/`, not in this file (ADR-0021). This file holds the durable design that the requirements and the design docs in `docs/superpowers/specs/` refer to.
 
 ## 4. Design
 

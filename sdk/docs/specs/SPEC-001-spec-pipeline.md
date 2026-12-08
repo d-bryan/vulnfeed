@@ -1,7 +1,7 @@
 # SPEC-001: Spec pipeline (pin, check, derive)
 
 Status: Design reference
-Related: ADR-0002, ADR-0005, ADR-0013, ADR-0014, ADR-0015, ADR-0016
+Related: ADR-0002, ADR-0005, ADR-0021, ADR-0014, ADR-0015, ADR-0016
 
 ## 1. Purpose
 
@@ -11,13 +11,13 @@ Turn one tagged `d-bryan/vulnfeed` release into the inputs every other step uses
 
 | Capability | Created by change | Requirements |
 |---|---|---|
-| `spec-pinning` | `add-spec-pinning` | `openspec/changes/add-spec-pinning/specs/spec-pinning/spec.md`, then `openspec/specs/spec-pinning/spec.md` once archived |
-| `spec-subset-rules` | `add-spec-pinning` | `openspec/changes/add-spec-pinning/specs/spec-subset-rules/spec.md`, then `openspec/specs/spec-subset-rules/spec.md` once archived |
-| `spec-intake` | `add-spec-intake` | `openspec/changes/add-spec-intake/specs/spec-intake/spec.md`, then `openspec/specs/spec-intake/spec.md` once archived |
+| `spec-pinning` | `add-spec-pinning` | `docs/requirements/spec-pinning.md` |
+| `spec-subset-rules` | `add-spec-pinning` | `docs/requirements/spec-subset-rules.md` |
+| `spec-intake` | `add-spec-intake` | `docs/requirements/spec-intake.md` |
 
 ## 3. Requirements
 
-Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
+Requirements live in `docs/requirements/`, not in this file (ADR-0021). This file holds the durable design that the requirements and the design docs in `docs/superpowers/specs/` refer to.
 
 ## 4. Design
 

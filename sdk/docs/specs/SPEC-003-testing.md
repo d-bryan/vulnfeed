@@ -1,7 +1,7 @@
 # SPEC-003: Build gates, contract tests, integration tests and examples
 
 Status: Design reference
-Related: ADR-0005, ADR-0008, ADR-0013, ADR-0015, ADR-0017
+Related: ADR-0005, ADR-0008, ADR-0021, ADR-0015, ADR-0017
 
 ## 1. Purpose
 
@@ -11,16 +11,16 @@ Prove that every SDK builds, matches the contract, tolerates fields added to res
 
 | Capability | Created by change | Requirements |
 |---|---|---|
-| `sdk-build-gates` | `add-sdk-generation` | `openspec/changes/add-sdk-generation/specs/sdk-build-gates/spec.md`, then `openspec/specs/sdk-build-gates/spec.md` once archived |
-| `contract-testing` | `add-contract-testing` | `openspec/changes/add-contract-testing/specs/contract-testing/spec.md`, then `openspec/specs/contract-testing/spec.md` once archived |
-| `scenario-coverage` | `add-contract-testing` | `openspec/changes/add-contract-testing/specs/scenario-coverage/spec.md`, then `openspec/specs/scenario-coverage/spec.md` once archived |
-| `integration-testing` | `add-integration-testing` | `openspec/changes/add-integration-testing/specs/integration-testing/spec.md`, then `openspec/specs/integration-testing/spec.md` once archived |
-| `sdk-scenarios` | `add-integration-testing` | `openspec/changes/add-integration-testing/specs/sdk-scenarios/spec.md`, then `openspec/specs/sdk-scenarios/spec.md` once archived |
-| `sdk-examples` | `add-integration-testing` | `openspec/changes/add-integration-testing/specs/sdk-examples/spec.md`, then `openspec/specs/sdk-examples/spec.md` once archived |
+| `sdk-build-gates` | `add-sdk-generation` | `docs/requirements/sdk-build-gates.md` |
+| `contract-testing` | `add-contract-testing` | `docs/requirements/contract-testing.md` |
+| `scenario-coverage` | `add-contract-testing` | `docs/requirements/scenario-coverage.md` |
+| `integration-testing` | `add-integration-testing` | `docs/requirements/integration-testing.md` |
+| `sdk-scenarios` | `add-integration-testing` | `docs/requirements/sdk-scenarios.md` |
+| `sdk-examples` | `add-integration-testing` | `docs/requirements/sdk-examples.md` |
 
 ## 3. Requirements
 
-Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
+Requirements live in `docs/requirements/`, not in this file (ADR-0021). This file holds the durable design that the requirements and the design docs in `docs/superpowers/specs/` refer to.
 
 ## 4. Design
 
@@ -120,7 +120,7 @@ Rules:
 
 ### 4.5 Scenario source and expected values
 
-The scenario list is the capability `sdk-scenarios` itself: `openspec/specs/sdk-scenarios/spec.md`, or the delta in an active change before archive. There is no separate scenario file. `sdktool scenarios-check` reads the `#### Scenario:` titles from there and matches them to test markers. Which API instance a scenario uses (`api` or `api-partial`) follows from its GIVEN step and is set in the test.
+The scenario list is the capability `sdk-scenarios` itself: `docs/requirements/sdk-scenarios.md`. There is no separate scenario file; a missing or empty list fails the check. `sdktool scenarios-check` reads the `#### Scenario:` titles from there and matches them to test markers. Which API instance a scenario uses (`api` or `api-partial`) follows from its GIVEN step and is set in the test.
 
 `test/fixtures/expected.yaml` holds the known CVE (with the feeds that have records for it), the known CPE and its CVE IDs, the CPE title query (the CPE's full product title, such as `Palo Alto Networks PAN-OS`; M0 showed that short queries rank other products first), the known OVAL package with its definition IDs, the known KB with its superseding KBs, the current KB without supersedence, and the known MSRC CVE with a product and KB. Values are exact and describe one snapshot. `expected.yaml` records which one under `snapshot:`, as the SHA-256 of `fixtures.dump` and of `fixtures-partial.dump` it was written from. Every build of the snapshot gives new dumps, even from the same pinned images, because CVE, CPE and OVAL data roll upstream; the dump hashes are therefore the snapshot's identity. (The `upstreamVersion` that `listSources` reports cannot serve: for CVE, CPE and OVAL it is the version of the library linked into the image, which only a new pin changes.)
 

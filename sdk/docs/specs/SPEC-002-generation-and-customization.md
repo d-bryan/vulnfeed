@@ -1,7 +1,7 @@
 # SPEC-002: Generation and customization
 
 Status: Design reference
-Related: ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0009, ADR-0013, ADR-0015, ADR-0016
+Related: ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0009, ADR-0021, ADR-0015, ADR-0016
 
 ## 1. Purpose
 
@@ -11,12 +11,12 @@ Generate five SDKs and two doc formats from `spec/derived/openapi-3.0.yaml` with
 
 | Capability | Created by change | Requirements |
 |---|---|---|
-| `sdk-generation` | `add-sdk-generation` | `openspec/changes/add-sdk-generation/specs/sdk-generation/spec.md`, then `openspec/specs/sdk-generation/spec.md` once archived |
-| `sdk-customization` | `add-sdk-customization` | `openspec/changes/add-sdk-customization/specs/sdk-customization/spec.md`, then `openspec/specs/sdk-customization/spec.md` once archived |
+| `sdk-generation` | `add-sdk-generation` | `docs/requirements/sdk-generation.md` |
+| `sdk-customization` | `add-sdk-customization` | `docs/requirements/sdk-customization.md` |
 
 ## 3. Requirements
 
-Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
+Requirements live in `docs/requirements/`, not in this file (ADR-0021). This file holds the durable design that the requirements and the design docs in `docs/superpowers/specs/` refer to.
 
 ## 4. Design
 

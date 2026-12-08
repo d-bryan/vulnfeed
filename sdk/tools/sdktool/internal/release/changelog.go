@@ -21,7 +21,9 @@ const (
 	tooling     = "### Tooling"
 )
 
-// names are the display names of the keys of tools/versions.env.
+// names are the display names of the keys of tools/versions.env. A key stays
+// after its pin is removed (OPENSPEC, ADR-0021) so the "<name> removed" line of
+// the next release still reads well.
 var names = map[string]string{
 	"GO": "Go", "NODE": "Node", "JDK": "JDK", "MAVEN": "Maven", "PYTHON": "Python", "MISE": "mise",
 	"OPENSPEC": "OpenSpec", "SPECTRAL": "Spectral", "PRISM": "Prism", "MYPY": "mypy", "PYTEST": "pytest",
