@@ -148,7 +148,7 @@ func scenariosCheckCmd(args []string, stdout io.Writer) error {
 	}
 	r, err := scenarios.Check(".")
 	if err != nil {
-		return cli.Fail("scenarios-check", "openspec", err.Error())
+		return cli.Fail("scenarios-check", "requirements", err.Error())
 	}
 	summary := fmt.Sprintf("%d scenario(s) of %s, %d target(s)\n", len(r.Titles), scenarios.Capability, len(r.Targets))
 	if _, err := io.WriteString(stdout, r.Table()+summary); err != nil {

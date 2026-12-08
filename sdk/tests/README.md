@@ -29,7 +29,7 @@ Every identifier and expected value comes from `test/fixtures/expected.yaml`, wh
 One per line, in a comment directly above the test:
 
 - `op: <operationId>` marks a contract test. Only files under a `contract` folder count for `contract-coverage`.
-- `scenario: <exact scenario title>` marks a test of a scenario of capability `sdk-scenarios`; `make scenarios-check` requires one in every target and rejects a title the capability does not have.
+- `scenario: <exact scenario title>` marks a test of a scenario in `docs/requirements/sdk-scenarios.md`; `make scenarios-check` requires one in every target and rejects a title that file does not have.
 - `sdk-examples: <title>` marks the tests that run a target's `kb-superseded` example.
 
 The helper tests use `sdk-generation: <title>` and the contract tests `scenario of contract-testing: <title>` to name the scenarios of their own capabilities without being read as `sdk-scenarios` markers.
