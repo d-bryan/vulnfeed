@@ -14,29 +14,24 @@ tests:
       - matchRegexRaw:
           pattern: helm test vulnfeed
 
-  - it: says nothing loads data when ingest is off
+  - it: names the mounted data image and points at /v1/sources
     asserts:
       - matchRegexRaw:
-          pattern: ingest.enabled is false
+          pattern: serves the data in localhost/vulnfeed-data:0\.1\.2
+      - matchRegexRaw:
+          pattern: /v1/sources
+
+  - it: says nothing about PostgreSQL, ingest or kept claims
+    asserts:
       - notMatchRegexRaw:
-          pattern: logs -f job/
+          pattern: (?i)postgres|ingest|persistentvolumeclaim
 
-  - it: names this revision's first-load Job to follow
-    release:
-      revision: 3
-    set:
-      ingest.enabled: true
+  - it: tells how to change the data
     asserts:
       - matchRegexRaw:
-          pattern: kubectl --namespace default logs -f job/vulnfeed-ingest-r3 --all-containers
-      - matchRegexRaw:
-          pattern: cronjob/vulnfeed-ingest-refresh vulnfeed-refresh-\$\(date \+%s\)
+          pattern: --set data.image=
 
-  - it: says what helm uninstall leaves behind
-    set:
-      ingest.enabled: true
+  - it: waits for a new data image as long as the rollout deadline, not Helm's 5m default
     asserts:
       - matchRegexRaw:
-          pattern: persistentvolumeclaim/vulnfeed-postgresql-data
-      - matchRegexRaw:
-          pattern: app.kubernetes.io/instance=vulnfeed,app.kubernetes.io/component=ingest
+          pattern: --set data.image=<new image> --wait --timeout 30m

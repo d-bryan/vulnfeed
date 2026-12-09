@@ -147,7 +147,6 @@ else
 fi
 
 # --- shell-lint: shfmt -w, then shellcheck -x ---
-roles="$wt/charts/vulnfeed/files/10-roles.sh"
 if command -v shellcheck >/dev/null 2>&1 && command -v shfmt >/dev/null 2>&1; then
 	printf '#!/bin/sh\necho $1\n' >"$wt/scripts/sc2086.sh"
 	expect shell-lint.sh 2 SC2086 "$(edit_json "$wt/scripts/sc2086.sh")"
@@ -158,10 +157,6 @@ if command -v shellcheck >/dev/null 2>&1 && command -v shfmt >/dev/null 2>&1; th
 	if [ "$(cat "$wt/scripts/indent.sh")" = "$(printf '#!/bin/sh\nif true; then\n\techo hi\nfi')" ]; then ok; else
 		bad "shell-lint.sh did not shfmt -w scripts/indent.sh:"$'\n'"$(cat "$wt/scripts/indent.sh")"
 	fi
-	printf '#!/bin/sh\nif true; then\n      echo $1\nfi\n' >"$roles"
-	before=$(cat "$roles")
-	expect shell-lint.sh 0 '' "$(edit_json "$roles")"
-	if [ "$(cat "$roles")" = "$before" ]; then ok; else bad "shell-lint.sh changed the upstream copy 10-roles.sh"; fi
 	expect shell-lint.sh 0 '' "$(edit_json "$wt/docs/notes.md")"
 else
 	echo "skip shell-lint cases: shellcheck or shfmt not on the PATH"

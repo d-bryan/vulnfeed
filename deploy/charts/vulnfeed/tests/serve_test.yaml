@@ -58,22 +58,143 @@ tests:
             name: VULNFEED_SERVER_ALLOWED_HOSTS
             value: vulnfeed,vulnfeed.default,vulnfeed.default.svc,vulnfeed.default.svc.cluster.local,api.lan
 
-  - it: connects as the serve role with a password-less DSN
+  - it: mounts the data image read-only as storage.dir
     template: serve-deployment.yaml
     asserts:
       - contains:
-          path: spec.template.spec.containers[0].env
+          path: spec.template.spec.volumes
           content:
-            name: VULNFEED_DATABASE_SERVE_DSN
-            value: postgres://vulnfeed_serve@vulnfeed-postgresql:5432/vulnfeed?sslmode=disable
+            name: data
+            image:
+              reference: localhost/vulnfeed-data:0.1.2
+              pullPolicy: IfNotPresent
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: data
+            mountPath: /var/lib/vulnfeed
+            subPath: var/lib/vulnfeed
+            readOnly: true
       - contains:
           path: spec.template.spec.containers[0].env
           content:
+            name: VULNFEED_STORAGE_DIR
+            value: /var/lib/vulnfeed
+
+  - it: has no database settings
+    template: serve-deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
             name: PGPASSWORD
-            valueFrom:
-              secretKeyRef:
-                name: vulnfeed-auth
-                key: serve-password
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_DATABASE_SERVE_DSN
+          any: true
+
+  - it: rolls out a new data image without dropping capacity
+    template: serve-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxUnavailable: 0
+              maxSurge: 1
+      - equal:
+          path: spec.progressDeadlineSeconds
+          value: 1800
+
+  - it: follows data.image, data.pullPolicy and data.path
+    template: serve-deployment.yaml
+    set:
+      data.image: registry.example/vulnfeed-data@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      data.pullPolicy: Always
+      data.path: srv/data
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            image:
+              reference: registry.example/vulnfeed-data@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              pullPolicy: Always
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: data
+            mountPath: /var/lib/vulnfeed
+            subPath: srv/data
+            readOnly: true
+
+  - it: fails without data.image
+    template: serve-deployment.yaml
+    set:
+      data.image: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
+  - it: fails naming data.image when data.image is only whitespace
+    template: serve-deployment.yaml
+    set:
+      data.image: " "
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
+  - it: fails naming data.image when the whole data block is removed
+    template: serve-deployment.yaml
+    set:
+      data: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
+  - it: passes imagePullSecrets to the pod that pulls the data image
+    template: serve-deployment.yaml
+    set:
+      imagePullSecrets: [{name: regcred}]
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value: [{name: regcred}]
+
+  - it: rejects an absolute data.path
+    template: serve-deployment.yaml
+    set:
+      data.path: /var/lib/vulnfeed
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
+
+  - it: rejects a data.path with ..
+    template: serve-deployment.yaml
+    set:
+      data.path: ../etc
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
+
+  - it: rejects a data.path ending in ..
+    template: serve-deployment.yaml
+    set:
+      data.path: var/..
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
+
+  - it: rejects an empty data.path
+    template: serve-deployment.yaml
+    set:
+      data.path: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
 
   - it: sets Go's soft memory limit
     template: serve-deployment.yaml
@@ -128,21 +249,13 @@ tests:
           path: spec.ports[0].port
           value: 8080
 
-  - it: starts at once when the chart loads no data
+  - it: starts without an init container, the data being in the image
     template: serve-deployment.yaml
     asserts:
       - notExists:
           path: spec.template.spec.initContainers
 
-  - it: starts at once while the first load runs in the background
-    template: serve-deployment.yaml
-    set:
-      ingest.enabled: true
-    asserts:
-      - notExists:
-          path: spec.template.spec.initContainers
-
-  - it: marks data stale after 18 days by default, past the longest refresh gap
+  - it: marks data stale after 18 days by default, past the publishing cadence
     template: configmap.yaml
     asserts:
       - equal:

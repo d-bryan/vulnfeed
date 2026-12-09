@@ -1,5 +1,7 @@
 # vulnfeed-charts: Helm charts, kind + Tilt, and local-first CI
 
+> Parts of this design (the server chart, data loading, the copied role files, passwords) are replaced by 2026-12-09-sqlite-data-image-design.md.
+
 Date: 2026-12-01 · Status: approved by the owner 2026-12-01; see "Changes after approval" at the end
 
 ## Intent
