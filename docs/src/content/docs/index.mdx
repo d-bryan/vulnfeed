@@ -13,12 +13,12 @@ import ProjectCard from '../../components/obsidian/ProjectCard.astro';
 
 <Hero
   badges={[
-    { label: 'Server v0.1.0 released', status: 'healthy' },
-    { label: 'Five SDKs at 0.1.0' },
+    { label: 'Server v0.1.2 released', status: 'healthy' },
+    { label: 'Five SDKs at 0.1.0 (API 0.1.1)' },
     { label: 'Four repos' },
   ]}
   headline="One contract, four repos"
-  subtitle="vulnfeed loads public CVE, CPE, OVAL and MSRC data into PostgreSQL and serves it over one REST API. I split it into four repos that hand that API's contract down the line: a Go server, five SDKs generated from its OpenAPI file, a React client and Helm charts that run the stack on kind."
+  subtitle="vulnfeed loads public CVE, CPE, OVAL and MSRC data into SQLite files under storage.dir and serves it over one REST API. I split it into four repos that hand that API's contract down the line: a Go server, five SDKs generated from its OpenAPI file, a React client and Helm charts that run the stack on kind."
   actions={[
     { label: 'How it fits together', href: '/vulnfeed-docs/system/overview/', variant: 'primary' },
     { label: 'Run it', href: '/vulnfeed-docs/getting-started/server/', variant: 'ghost' },
@@ -31,7 +31,7 @@ import ProjectCard from '../../components/obsidian/ProjectCard.astro';
 %%{init: {"flowchart": {"wrappingWidth": 400, "rankSpacing": 40, "nodeSpacing": 40}}}%%
 flowchart TB
   feeds["Public feeds<br/>CVE, CPE, OVAL, MSRC"] --> ingest["vulnfeed ingest"]
-  ingest --> pg[("PostgreSQL 18")] --> serve["vulnfeed serve"]
+  ingest --> files[("SQLite files<br/>storage.dir")] --> serve["vulnfeed serve"]
   spec["vulnfeed spec"] --> oas["OpenAPI 3.1 + 3.0.3"]
   oas -->|make pin| sdk["vulnfeed-sdk<br/>5 generated SDKs"]
   sdk -->|pnpm sdk:pack| client["vulnfeed-client<br/>React"]
@@ -41,7 +41,7 @@ flowchart TB
 ```
 
 <div class="ob-prose ob-home-paths">
-  <p>Data takes one path: public feeds → <code>ingest</code> → PostgreSQL 18 → <code>serve</code> → JSON over <code>/v1</code>. The contract takes another: <code>spec</code> writes the OpenAPI file, the SDK repo pins it and generates five clients, and the React app calls the server through the TypeScript one.</p>
+  <p>Data takes one path: public feeds → <code>ingest</code> → SQLite files under <code>storage.dir</code> → <code>serve</code> → JSON over <code>/v1</code>. The contract takes another: <code>spec</code> writes the OpenAPI file, the SDK repo pins it and generates five clients, and the React app calls the server through the TypeScript one.</p>
   <p>vulnfeed-charts runs the server and the client together on a kind cluster, and its <code>make e2e</code> drives the server's checks, the SDK's Go example and the client against that one stack.</p>
 </div>
 
@@ -92,10 +92,10 @@ flowchart TB
         meta={['vulnfeed-sdk', 'ADR-0005', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-002-postgres-schema-per-source.md"
-        title="PostgreSQL, one schema per source"
-        summary="All three upstream dictionaries create a table called fetch_meta, and SQLite, the other option, blocks reads while a refresh writes."
-        meta={['vulnfeed', 'ADR-002', 'GitHub']}
+        href="https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md"
+        title="SQLite files the server owns"
+        summary="Each item is one SQLite file that a load replaces whole, so a reader never sees half a load and serve answers with no database server behind it."
+        meta={['vulnfeed', 'Design spec', 'GitHub']}
       />
       <ArticleRow
         href="https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-005-cursor-pagination.md"
@@ -136,8 +136,8 @@ flowchart TB
     <ProjectCard
       href="/vulnfeed-docs/system/server/"
       title="vulnfeed"
-      summary="One Go binary that loads public vulnerability data into PostgreSQL, serves it over REST and writes its own OpenAPI contract."
-      stack={['Go', 'PostgreSQL 18', 'Huma', 'OpenAPI 3.1 + 3.0.3']}
+      summary="One Go binary that loads public vulnerability data into SQLite files, serves it over REST and writes its own OpenAPI contract."
+      stack={['Go', 'SQLite', 'Huma', 'OpenAPI 3.1 + 3.0.3']}
     />
     <ProjectCard
       href="/vulnfeed-docs/system/sdk/"

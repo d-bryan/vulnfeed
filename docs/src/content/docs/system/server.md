@@ -6,18 +6,18 @@ sidebar:
   label: Server
 ---
 
-`vulnfeed` is one Go binary that loads CVE, CPE, OVAL and MSRC data into PostgreSQL and serves it through one REST API. It wraps the upstream [vulsio](https://github.com/vulsio) dictionaries, but nothing about their models, table layout or versions leaks into the API a client sees ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)).
+`vulnfeed` is one Go binary that loads CVE, CPE, OVAL and MSRC data into SQLite files under `storage.dir` and serves it through one REST API. It wraps the upstream [vulsio](https://github.com/vulsio) dictionaries, but nothing about their models, table layout or versions leaks into the API a client sees ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)).
 
 ```mermaid
 flowchart TB
-  up["Upstream feeds"] --> ingest["ingest<br/>read‑write role"]
-  ingest --> pg[("PostgreSQL 18<br/>cve, cpe, oval, msrc, meta")]
-  pg --> serve["serve<br/>read‑only role"]
+  up["Upstream feeds"] --> ingest["ingest<br/>the only writer"]
+  ingest --> files[("SQLite files<br/>storage.dir")]
+  files --> serve["serve<br/>read‑only"]
   serve --> clients["HTTP clients"]
-  spec["spec<br/>no database"] --> oas["OpenAPI 3.1 + 3.0.3"]
+  spec["spec<br/>no data"] --> oas["OpenAPI 3.1 + 3.0.3"]
 ```
 
-The binary has four commands. `ingest` downloads and loads one source or all of them, and is the only command that touches the network or writes. `serve` answers the API as a read-only database role and never migrates. `spec` writes the OpenAPI files without a database. `version` prints the build's version and the four embedded dictionary versions as one JSON line ([architecture](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/06-ARCHITECTURE.md)).
+The binary has four commands. `ingest` downloads and loads one source or all of them, and is the only command that touches the network or writes. `serve` answers the API, opens `storage.dir` read-only and needs no database server. `spec` writes the OpenAPI files without opening any data. `version` prints the build's version and the four embedded dictionary versions as one JSON line ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md#how-it-works)).
 
 ## Five choices and what they cost
 
@@ -25,13 +25,13 @@ The binary has four commands. `ingest` downloads and loads one source or all of 
 
 I considered four shapes: a modular monolith embedding the upstream fetchers, upstream CLIs building the databases for an API that only reads them, a proxy in front of the three upstream servers, and a microservice per source. Only the monolith keeps the writer and the reader on one pinned upstream version, and it still runs with one command ([ADR-001](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-001-embed-upstream-libraries.md)).
 
-The cost is coupling. Some upstream fetch logic lives in unexported command code, so it is ported per distribution, and `serve` reaches upstream's unexported `db.newDB` through `go:linkname` so it can open a database without migrating it. Each linkname has a test that holds its signature to upstream's source, and the ported OVAL code is hashed, so an upstream bump that changes either one fails.
+The cost is coupling. Some upstream fetch logic lives in unexported command code, so it is ported per distribution, and the ported code is hashed against upstream's source, so an upstream bump that changes it fails a test.
 
-### 2. PostgreSQL, one schema per source
+### 2. One SQLite file per item
 
-All three dictionaries create a table called `fetch_meta`, so they cannot share a schema. Each source gets its own (`cve`, `cpe`, `oval`, `msrc`) through `search_path`, and the server's own status table lives in `meta`. SQLite, one file per source, was the other option, but writes block reads during a refresh ([ADR-002](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)).
+Each item (a CVE or CPE feed, an OVAL release, or MSRC) is its own SQLite file under `storage.dir`, and a load builds a new generation of that file and swaps it in whole. A reader sees the old load or the new one and never half of either, and an item that fails keeps its previous data. The schema is mine, not upstream's: sqlc generates the Go that reads it, the tables are `STRICT`, and `CHECK` constraints and foreign keys hold the forms the API already requires ([database](/vulnfeed-docs/server/database/)). `serve` opens every file read-only and immutable, so it runs with no database server and no roles to set up. In the spike that settled it, on a Podman machine with 8 vCPUs and the NVD feed (418,765 records), writing NVD took 47 s and `getCve` answered in 0.29 ms at p50 ([storage design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md)).
 
-The cost is a container or a local PostgreSQL, and four connection pools. Those pools are bounded: `serve` holds at most 44 connections, under its role's limit of 50.
+The cost is one file per item, 28 in a default ingest, and data that changes only when something replaces those files: an `ingest` run, or on the cluster a new data image ([charts README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#data-the-data-image)). `storage.dir` also has to be on local disk, since the ingest lock and SQLite's own locking are unreliable on a network filesystem ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
 
 ### 3. Own versioned types, not upstream's models
 

@@ -18,14 +18,11 @@ const STALE =
 const PENDING = new Set([
   'getting-started/client.md',
   'getting-started/server.md',
-  'index.mdx',
   'server/config.mdx',
   'server/feeds.mdx',
   'system/charts.md',
   'system/client.md',
   'system/contract.md',
-  'system/overview.md',
-  'system/server.md',
 ]);
 
 async function exists(path) {

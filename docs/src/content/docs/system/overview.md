@@ -6,14 +6,14 @@ sidebar:
   label: Overview
 ---
 
-vulnfeed is four repositories that pass one API contract down a line. A Go server loads public vulnerability data into PostgreSQL and serves it over REST, an SDK repo generates five clients from the server's OpenAPI file, a React app calls the server through one of those clients, and two Helm charts run the whole stack on a local Kubernetes cluster.
+vulnfeed is four repositories that pass one API contract down a line. A Go server loads public vulnerability data into SQLite files and serves it over REST, an SDK repo generates five clients from the server's OpenAPI file, a React app calls the server through one of those clients, and two Helm charts run the whole stack on a local Kubernetes cluster.
 
 ```mermaid
 flowchart TB
   charts["vulnfeed‑charts<br/>Helm, kind, Tilt"] -.->|deploys the stack| run
   subgraph run["Running stack"]
     direction TB
-    ingest["vulnfeed ingest"] --> pg[("PostgreSQL 18")] --> serve["vulnfeed serve"]
+    ingest["vulnfeed ingest"] --> files[("SQLite files<br/>storage.dir")] --> serve["vulnfeed serve"]
     client["vulnfeed‑client<br/>React"] -->|/v1| serve
   end
   feeds["Public feeds"] --> ingest
@@ -24,7 +24,7 @@ flowchart TB
 
 ## The data path
 
-Upstream feeds → `vulnfeed ingest` → PostgreSQL 18, one schema per source → `vulnfeed serve` → JSON over `/v1`.
+Upstream feeds → `vulnfeed ingest` → one SQLite file per item under `storage.dir` → `vulnfeed serve` → JSON over `/v1`.
 
 The server collects four kinds of data ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)):
 
@@ -33,7 +33,7 @@ The server collects four kinds of data ([README](https://github.com/d-bryan/vuln
 - **OVAL** advisories (which package versions fix which CVEs) for nine Linux distributions, 18 releases by default.
 - **MSRC** data: Microsoft's security updates and which KB supersedes which.
 
-It does this with the [vulsio](https://github.com/vulsio) dictionaries embedded as Go libraries, so the data is fetched and parsed by the same code the vuls scanner uses, while the API, the storage layout and the contract stay its own ([ADR-001](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-001-embed-upstream-libraries.md)). `ingest` is the only command that reaches the network or writes to the database, and `serve` connects as a read-only role ([architecture](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/06-ARCHITECTURE.md)). Data changes only when `ingest` runs; the server itself never refreshes on a timer.
+It does this with the [vulsio](https://github.com/vulsio) dictionaries embedded as Go libraries, so the data is fetched and parsed by the same code the vuls scanner uses, while the API, the storage layout and the contract stay its own ([ADR-001](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-001-embed-upstream-libraries.md)). `ingest` is the only command that reaches the network or writes, and it replaces an item's file whole, so a reader never sees half a load. `serve` opens the files read-only and needs no database server ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md#how-it-works)). Data changes only when `ingest` runs; the server itself never refreshes on a timer.
 
 ## The contract path
 
@@ -54,7 +54,7 @@ At run time the repos lean on each other's files rather than copies. The server 
 
 ## What holds it together
 
-- **Pins, not ranges.** The SDK records the server tag, its commit and the SHA-256 of both spec files ([ADR-0015](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)). The charts pin every image by digest.
+- **Pins, not ranges.** The SDK records the server tag, its commit and the SHA-256 of both spec files ([ADR-0015](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)). The charts name the serve and data images by tag, not digest, until they are published ([charts README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#install-with-helm)).
 - **One branch flow.** All four repos go feature branch → `staging` → `master`, and release tags are cut on `master` only ([branch flow](/vulnfeed-docs/system/branch-flow/)).
 - **Design before code.** The server's [architecture docs and ADRs](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/README.md), and the SDK's [ADRs](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/README.md) and [specs](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/specs/README.md), live in their repos on GitHub.
 - **One end-to-end check.** The charts' `make e2e` brings the stack up in kind, then runs the server's `check-sources.sh`, the SDK's Go example and two requests through the client against it ([smoke.sh](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/scripts/smoke.sh)). It runs locally, not in CI.
