@@ -62,11 +62,8 @@ jobs:
       - name: every pinned image runs on amd64 and arm64
         run: make images-check
 
-  openspec:
+  workflows:
     runs-on: ubuntu-24.04
-    # Only node and pnpm come from mise.toml here; mise exec must not install the rest.
-    env:
-      MISE_EXEC_AUTO_INSTALL: "false"
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,19 +71,13 @@ jobs:
           persist-credentials: false
       - name: load pinned versions
         run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up node and pnpm from mise.toml
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-          install: true
-          install_args: node pnpm
       - name: set up go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: tools/sdktool/go.sum
-      - name: openspec check
-        run: make openspec-check
+      - name: workflow lint
+        run: make workflow-check
 
   sdktool:
     runs-on: ubuntu-24.04

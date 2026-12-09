@@ -54,3 +54,17 @@ func TestReferencesDocumentEveryOperationOfThePinnedRelease(t *testing.T) {
 		}
 	}
 }
+
+// Since vulnfeed v0.1.1 (ADR-0022) a 503 means published data cannot be read;
+// there is no database.
+func TestErrorsSectionDescribesStorageNotADatabase(t *testing.T) {
+	for _, f := range []string{"docs/asciidoc/includes/errors.adoc", "docs/specs/SPEC-004-api-docs.md"} {
+		b, err := os.ReadFile(filepath.Join(root(), f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(strings.ToLower(string(b)), "database") {
+			t.Errorf("%s still describes a database", f)
+		}
+	}
+}

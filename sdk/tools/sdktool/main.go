@@ -148,7 +148,7 @@ func scenariosCheckCmd(args []string, stdout io.Writer) error {
 	}
 	r, err := scenarios.Check(".")
 	if err != nil {
-		return cli.Fail("scenarios-check", "openspec", err.Error())
+		return cli.Fail("scenarios-check", "requirements", err.Error())
 	}
 	summary := fmt.Sprintf("%d scenario(s) of %s, %d target(s)\n", len(r.Titles), scenarios.Capability, len(r.Targets))
 	if _, err := io.WriteString(stdout, r.Table()+summary); err != nil {
@@ -273,14 +273,14 @@ func lockSource(args []string, stdout io.Writer) error {
 
 // fixturesCmd builds the local integration snapshot (capability integration-testing).
 func fixturesCmd(args []string, stdout io.Writer) error {
-	const synopsis = "fixtures --postgres <image@digest> [--engine <engine>] [--rebuild]"
+	const synopsis = "fixtures [--engine <engine>] [--from <export dir>] [--rebuild]"
 	fs := flag.NewFlagSet("fixtures", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := fixtures.Options{Root: ".", Out: stdout}
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
-	fs.StringVar(&o.Postgres, "postgres", "", "PostgreSQL image by digest")
+	fs.StringVar(&o.From, "from", "", "a server export (make export) to copy the enabled items from")
 	fs.BoolVar(&o.Rebuild, "rebuild", false, "replace an existing snapshot")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.Postgres == "" {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return cli.Usage("fixtures", synopsis)
 	}
 	return fixtures.Build(cmdrun.Exec{Dir: "."}, o)

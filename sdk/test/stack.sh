@@ -2,7 +2,7 @@
 # Run a command while the local integration stack (test/compose.yaml) serves the
 # snapshot on 127.0.0.1:8080 (full) and 127.0.0.1:8081 (partial), and stop the
 # stack on every exit path (add-integration-testing design D3; local only,
-# ADR-0017). Usage: test/stack.sh <command> [args]; ENGINE picks podman or docker.
+# ADR-0017, ADR-0022). Usage: test/stack.sh <command> [args]; ENGINE picks podman or docker.
 # VULNFEED_FULL_PORT and VULNFEED_PARTIAL_PORT move the two API ports, for a
 # machine that already serves something on 8080; the command gets VULNFEED_URL
 # and VULNFEED_PARTIAL_URL for whichever ports are used. STACK_READY_WITHIN
@@ -26,9 +26,6 @@ fi
 
 serve_image=$("$root/build/sdktool" lock image serve) || exit 1
 export VULNFEED_SERVE_IMAGE="$serve_image"
-export POSTGRES_IMAGE POSTGRES_DIGEST
-POSTGRES_IMAGE=$(sed -n 's/^POSTGRES_IMAGE=//p' "$root/tools/versions.env")
-POSTGRES_DIGEST=$(sed -n 's/^POSTGRES_DIGEST=//p' "$root/tools/versions.env")
 
 compose() { "$engine" compose -f "$root/test/compose.yaml" "$@"; }
 
@@ -54,13 +51,12 @@ fail() {
 	exit 1
 }
 
-echo "stack: starting $VULNFEED_SERVE_IMAGE; PostgreSQL restores the snapshot first, which takes a few minutes"
-started=$(date +%s)
+echo "stack: starting $VULNFEED_SERVE_IMAGE on the local snapshot"
 compose up -d >>"$log" 2>&1 || fail "compose up failed (build/stack.log)"
-restored=$(date +%s)
+started=$(date +%s)
 
 ready=""
-deadline=$((restored + ready_within))
+deadline=$((started + ready_within))
 while [ "$(date +%s)" -lt "$deadline" ]; do
 	full=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$VULNFEED_URL/readyz")
 	partial=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$VULNFEED_PARTIAL_URL/readyz")
@@ -71,6 +67,6 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
 	sleep 1
 done
 [ -n "$ready" ] || fail "both API instances were not ready within $ready_within seconds (full $full, partial $partial)"
-echo "stack: ready; restore took $((restored - started)) s, readiness $(($(date +%s) - restored)) s"
+echo "stack: ready in $(($(date +%s) - started)) s"
 
 "$@"

@@ -1,13 +1,11 @@
 // Package fixtures builds the local integration snapshot (capability
-// integration-testing; SPEC-003 section 4.4a; add-integration-testing design D2):
-// PostgreSQL with the pinned roles, the pinned ingest image for cve, cpe and
-// msrc, a partial dump, the oval ingest, a check of every enabled item through
-// the pinned serve image, and the full dump.
+// integration-testing; SPEC-003 section 4.4a; ADR-0017, ADR-0022): a full
+// storage.dir, written by the pinned ingest image for cve, cpe, msrc and oval or
+// copied from a server export, checked item by item through the pinned serve
+// image, and a partial storage.dir derived from it without OVAL.
 package fixtures
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,38 +25,38 @@ import (
 
 const (
 	sub = "fixtures"
-	// Settings is the one settings file of the ingest runs and the stack.
+	// Settings is the one settings file of the snapshot build and the stack.
 	Settings = "test/fixtures/vulnfeed-config.yaml"
-	// Dir holds the snapshot: both dumps and snapshot.json.
+	// Dir holds snapshot.json and the data directories.
 	Dir = "test/fixtures"
-	// Full and Partial are the dump file names.
-	Full    = "fixtures.dump"
-	Partial = "fixtures-partial.dump"
-	// Snapshot records the dumps' SHA-256 and the sources answer.
+	// Snapshot records the directories' identities, how they were built, and
+	// the sources answer.
 	Snapshot = "snapshot.json"
+	// DataDir holds the snapshot's two storage.dir copies (ADR-0022).
+	DataDir = "test/fixtures/data"
+	// FullDir and PartialDir are the storage.dir of the full and the partial API instance.
+	FullDir    = "test/fixtures/data/full"
+	PartialDir = "test/fixtures/data/partial"
 
-	initWrapper = "test/postgres/init/10-roles.sh"
-	work        = "build/fixtures"
-	network     = "vulnfeed-sdk-fixtures"
-	db          = "vulnfeed-sdk-fixtures-db"
-	serve       = "vulnfeed-sdk-fixtures-serve"
-	ingestName  = "vulnfeed-sdk-fixtures-ingest-"
-
-	// Throwaway passwords: the database lives only for the build.
-	adminPassword  = "fixtures-admin"
-	ingestPassword = "fixtures-ingest"
-	servePassword  = "fixtures-serve"
+	work       = "build/fixtures"
+	serve      = "vulnfeed-sdk-fixtures-serve"
+	ingestName = "vulnfeed-sdk-fixtures-ingest-"
+	storage    = "/var/lib/vulnfeed"
+	settingsAt = "/etc/vulnfeed/config.yaml"
+	// ingestUser is the UID and GID the server's ingest image runs as.
+	ingestUser = "65532"
 )
 
 // Options configure one build.
 type Options struct {
-	Root     string
-	Engine   string
-	Postgres string // image@digest from tools/versions.env
-	Rebuild  bool
-	Out      io.Writer                                             // progress lines
-	Sleep    func(time.Duration)                                   // between readiness polls
-	Get      func(url string) (status int, body []byte, err error) // HTTP GET
+	Root    string
+	Engine  string
+	From    string // a server export to copy from; empty runs the pinned ingest image
+	Rebuild bool
+	Out     io.Writer                                             // progress lines
+	Sleep   func(time.Duration)                                   // between readiness polls
+	Get     func(url string) (status int, body []byte, err error) // HTTP GET
+	Copy    func(src, dst string) error                           // copies one file
 }
 
 func (o *Options) defaults() {
@@ -67,6 +65,9 @@ func (o *Options) defaults() {
 	}
 	if o.Sleep == nil {
 		o.Sleep = time.Sleep
+	}
+	if o.Copy == nil {
+		o.Copy = cloneFile
 	}
 	if o.Get == nil {
 		client := &http.Client{Timeout: 10 * time.Second}
@@ -82,63 +83,108 @@ func (o *Options) defaults() {
 	}
 }
 
+// record is snapshot.json.
+type record struct {
+	Full    string          `json:"full"`
+	Partial string          `json:"partial"`
+	BuiltBy string          `json:"builtBy"` // "ingest" or "export"
+	Image   string          `json:"image,omitempty"`
+	From    string          `json:"from,omitempty"`
+	Items   []itemRecord    `json:"items"`
+	Sources json.RawMessage `json:"sources"`
+}
+
+// itemRecord is one item of the snapshot; the meta fields are read from export
+// copies only.
+type itemRecord struct {
+	Item             string `json:"item"`
+	Generation       string `json:"generation"`
+	SchemaVersion    int    `json:"schemaVersion,omitempty"`
+	CodeVersion      string `json:"codeVersion,omitempty"`
+	UpstreamVersion  string `json:"upstreamVersion,omitempty"`
+	UpstreamRevision string `json:"upstreamRevision,omitempty"`
+}
+
 // Build checks everything it can before starting a container, then builds the
-// snapshot; containers and the network are removed on every exit path.
+// snapshot; containers and build/fixtures are removed on every exit path, and a
+// failed build keeps no snapshot.
 func Build(r run.Runner, o Options) error {
 	o.defaults()
-	full, partial := filepath.Join(o.Root, Dir, Full), filepath.Join(o.Root, Dir, Partial)
+	full, partial := filepath.Join(o.Root, FullDir), filepath.Join(o.Root, PartialDir)
 	if (exists(full) || exists(partial)) && !o.Rebuild {
-		return cli.Fail(sub, Dir, "a snapshot exists; nothing changed. `make fixtures REBUILD=1` builds a new one, after which expected.yaml needs a refresh from it")
+		return cli.Fail(sub, DataDir, "a snapshot exists; nothing changed. `make fixtures REBUILD=1` builds a new one, after which expected.yaml needs a refresh from it")
 	}
 	if err := lock.Verify(o.Root); err != nil {
 		return err
 	}
-	for _, f := range []string{Settings, initWrapper} {
-		if !exists(filepath.Join(o.Root, f)) {
-			return cli.Fail(sub, f, "file is missing")
-		}
+	if !exists(filepath.Join(o.Root, Settings)) {
+		return cli.Fail(sub, Settings, "file is missing")
+	}
+	cfg, err := ReadSettings(filepath.Join(o.Root, Settings))
+	if err != nil {
+		return cli.Fail(sub, Settings, err.Error())
 	}
 	l, err := lock.Read(filepath.Join(o.Root, lock.Path))
 	if err != nil {
 		return cli.Fail(sub, lock.Path, "cannot be read: "+err.Error())
 	}
-	ingestRef, err := l.ImageRef("ingest")
+	abs, err := filepath.Abs(o.Root)
 	if err != nil {
-		return cli.Fail(sub, lock.Path, err.Error())
+		return cli.Fail(sub, o.Root, err.Error())
+	}
+	b := builder{r: r, o: o, abs: abs, cfg: cfg}
+	var ingestRef, from string
+	var items []itemRecord
+	if o.From == "" {
+		if ingestRef, err = l.ImageRef("ingest"); err != nil {
+			return cli.Fail(sub, lock.Path, err.Error())
+		}
+	} else if from, items, err = checkExport(r, abs, o.From, cfg, b.say); err != nil {
+		return err
 	}
 	serveRef, err := l.ImageRef("serve")
 	if err != nil {
 		return cli.Fail(sub, lock.Path, err.Error())
 	}
-	for _, ref := range []string{o.Postgres, ingestRef, serveRef} {
+	for _, ref := range []string{ingestRef, serveRef} {
+		if ref == "" {
+			continue
+		}
 		if err := images.Ensure(r, o.Engine, sub, ref); err != nil {
 			return err
 		}
 	}
-	abs, err := filepath.Abs(o.Root)
-	if err != nil {
-		return cli.Fail(sub, o.Root, err.Error())
-	}
 	if o.Rebuild {
-		for _, f := range []string{full, partial, filepath.Join(o.Root, Dir, Snapshot)} {
-			if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return cli.Fail(sub, f, err.Error())
-			}
+		if err := os.RemoveAll(filepath.Join(abs, DataDir)); err != nil {
+			return cli.Fail(sub, DataDir, err.Error())
 		}
 	}
-	if err := os.MkdirAll(filepath.Join(o.Root, work), 0o755); err != nil {
+	// Without data directories a snapshot.json describes nothing (a v0.1.0
+	// checkout, or directories removed by hand); a failed build keeps none.
+	if err := os.Remove(filepath.Join(abs, Dir, Snapshot)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return cli.Fail(sub, Snapshot, err.Error())
+	}
+	// A build interrupted earlier may have left its work directory behind.
+	if err := os.RemoveAll(filepath.Join(abs, work)); err != nil {
 		return cli.Fail(sub, work, err.Error())
 	}
-	b := builder{r: r, o: o, abs: abs}
+	if err := os.MkdirAll(b.workFull(), 0o755); err != nil {
+		return cli.Fail(sub, work, err.Error())
+	}
+	defer func() { _ = os.RemoveAll(filepath.Join(abs, work)) }()
 	b.cleanup()
 	defer b.cleanup()
-	return b.build(ingestRef, serveRef)
+	if from != "" {
+		return b.fromExport(from, items, serveRef)
+	}
+	return b.fromIngest(ingestRef, serveRef)
 }
 
 type builder struct {
 	r   run.Runner
 	o   Options
 	abs string
+	cfg Config
 }
 
 func (b builder) engine(args ...string) ([]byte, error) { return b.r.Run(b.o.Engine, args) }
@@ -147,106 +193,80 @@ func (b builder) say(format string, args ...any) {
 	_, _ = fmt.Fprintf(b.o.Out, "fixtures: "+format+"\n", args...)
 }
 
-// cleanup removes the build's containers and network, ignoring what is not there.
+func (b builder) workFull() string    { return filepath.Join(b.abs, work, "full") }
+func (b builder) workPartial() string { return filepath.Join(b.abs, work, "partial") }
+
+// cleanup removes the build's containers, ignoring what is not there.
 func (b builder) cleanup() {
-	names := []string{serve, db}
+	names := []string{serve}
 	for _, s := range []string{"cve", "cpe", "msrc", "oval"} {
 		names = append(names, ingestName+s)
 	}
 	_, _ = b.engine(append([]string{"rm", "--force"}, names...)...)
-	_, _ = b.engine("network", "rm", network)
 }
 
-func (b builder) mount(rel, target string) string {
-	return filepath.Join(b.abs, filepath.FromSlash(rel)) + ":" + target + ":ro"
+func (b builder) settingsMount() string {
+	return filepath.Join(b.abs, filepath.FromSlash(Settings)) + ":" + settingsAt + ":ro"
 }
 
-func (b builder) build(ingestRef, serveRef string) error {
-	if _, err := b.engine("network", "create", network); err != nil {
-		return cli.Fail(sub, network, "cannot create the network: "+err.Error())
+// userArgs make the bind-mounted work directory writable for the ingest image's
+// user: rootless Podman maps that user to the caller; Docker runs as the caller.
+func (b builder) userArgs() []string {
+	if b.o.Engine == "docker" {
+		return []string{"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "-e", "HOME=/tmp"}
 	}
-	b.say("starting PostgreSQL with the pinned roles")
-	if _, err := b.engine("run", "-d", "--name", db, "--network", network,
-		"-e", "POSTGRES_DB=vulnfeed", "-e", "POSTGRES_PASSWORD="+adminPassword,
-		"-e", "VULNFEED_INGEST_PASSWORD="+ingestPassword, "-e", "VULNFEED_SERVE_PASSWORD="+servePassword,
-		"-v", b.mount(initWrapper, "/docker-entrypoint-initdb.d/10-roles.sh"),
-		"-v", b.mount("spec/upstream/roles/10-roles.sh", "/vulnfeed/initdb/10-roles.sh"),
-		"-v", b.mount("spec/upstream/roles/roles.sql", "/vulnfeed/sql/roles.sql"),
-		b.o.Postgres); err != nil {
-		return cli.Fail(sub, db, "cannot start PostgreSQL: "+err.Error())
-	}
-	if err := b.waitForDatabase(); err != nil {
-		return err
-	}
-	for _, src := range []string{"cve", "cpe", "msrc"} {
+	return []string{"--userns=keep-id:uid=" + ingestUser + ",gid=" + ingestUser}
+}
+
+func (b builder) fromIngest(ingestRef, serveRef string) error {
+	for _, src := range []string{"cve", "cpe", "msrc", "oval"} {
 		if err := b.ingest(ingestRef, src); err != nil {
 			return err
 		}
-	}
-	if err := b.dump(Partial); err != nil {
-		return err
-	}
-	if err := b.ingest(ingestRef, "oval"); err != nil {
-		return err
 	}
 	sources, err := b.checkSources(serveRef)
 	if err != nil {
 		return err
 	}
-	if err := b.dump(Full); err != nil {
-		return err
-	}
-	return b.keep(sources)
-}
-
-func (b builder) waitForDatabase() error {
-	for i := 0; i < 90; i++ {
-		if _, err := b.engine("exec", db, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "vulnfeed"); err == nil {
-			return nil
+	var items []itemRecord
+	for _, it := range b.cfg.Items {
+		gen, err := current(b.workFull(), it)
+		if err != nil {
+			return cli.Fail(sub, it.Path(), err.Error())
 		}
-		b.o.Sleep(2 * time.Second)
+		items = append(items, itemRecord{Item: it.Path(), Generation: gen})
 	}
-	logs, _ := b.engine("logs", "--tail", "20", db)
-	return cli.Fail(sub, db, "PostgreSQL was not ready within 3 minutes: "+string(logs))
+	return b.keep(sources, record{BuiltBy: "ingest", Image: ingestRef, Items: items})
 }
 
 func (b builder) ingest(ref, src string) error {
 	b.say("ingest %s (the CVE and CPE ingests take several minutes each)", src)
 	start := time.Now()
-	_, err := b.engine("run", "--rm", "--name", ingestName+src, "--network", network,
-		"-v", b.mount(Settings, "/etc/vulnfeed/config.yaml"),
-		"-e", "VULNFEED_DATABASE_INGEST_DSN=postgres://vulnfeed_ingest:"+ingestPassword+"@"+db+":5432/vulnfeed?sslmode=disable",
+	args := append([]string{"run", "--rm", "--name", ingestName + src}, b.userArgs()...)
+	args = append(args,
+		"-v", b.settingsMount(),
+		"-v", b.workFull()+":"+storage,
+		"-e", "VULNFEED_STORAGE_DIR="+storage,
 		"-e", "GOMEMLIMIT=8GiB",
 		"--entrypoint", "/usr/local/bin/vulnfeed",
-		ref, "ingest", "--config=/etc/vulnfeed/config.yaml", src)
-	if err != nil {
+		ref, "ingest", "--config="+settingsAt, src)
+	if _, err := b.engine(args...); err != nil {
 		return cli.Fail(sub, "ingest "+src, tail(err.Error(), 600))
 	}
 	b.say("ingest %s done in %s", src, time.Since(start).Round(time.Second))
 	return nil
 }
 
-func (b builder) dump(name string) error {
-	b.say("pg_dump to %s", name)
-	inside := "/tmp/" + name
-	if _, err := b.engine("exec", db, "pg_dump", "-U", "postgres", "--format=custom", "--file="+inside, "vulnfeed"); err != nil {
-		return cli.Fail(sub, name, "pg_dump failed: "+err.Error())
-	}
-	if _, err := b.engine("cp", db+":"+inside, filepath.Join(b.abs, work, name)); err != nil {
-		return cli.Fail(sub, name, "cannot copy the dump out: "+err.Error())
-	}
-	return nil
-}
-
-// checkSources serves the database with the pinned serve image and the same
-// settings, and fails on every item that is neither ok nor disabled.
+// checkSources serves the work directory read-only with the pinned serve image
+// and the same settings, and fails on every item that is neither ok nor disabled.
 func (b builder) checkSources(ref string) (json.RawMessage, error) {
 	b.say("checking every enabled item through the serve image")
-	if _, err := b.engine("run", "-d", "--name", serve, "--network", network, "-p", "127.0.0.1::8080",
-		"-v", b.mount(Settings, "/etc/vulnfeed/config.yaml"),
+	if _, err := b.engine("run", "-d", "--name", serve, "-p", "127.0.0.1::8080",
+		"-v", b.settingsMount(),
+		"-v", b.workFull()+":"+storage+":ro",
 		"-e", "VULNFEED_SERVER_LISTEN=0.0.0.0:8080",
-		"-e", "VULNFEED_DATABASE_SERVE_DSN=postgres://vulnfeed_serve:"+servePassword+"@"+db+":5432/vulnfeed?sslmode=disable",
-		ref, "--config=/etc/vulnfeed/config.yaml", "serve"); err != nil {
+		"-e", "VULNFEED_STORAGE_DIR="+storage,
+		ref, "--config="+settingsAt, "serve"); err != nil {
 		return nil, cli.Fail(sub, serve, "cannot start serve: "+err.Error())
 	}
 	out, err := b.engine("port", serve, "8080")
@@ -256,7 +276,7 @@ func (b builder) checkSources(ref string) (json.RawMessage, error) {
 	addr := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
 	base := "http://" + strings.Replace(addr, "0.0.0.0", "127.0.0.1", 1)
 	ready := false
-	for i := 0; i < 60; i++ {
+	for range 60 {
 		if status, _, err := b.o.Get(base + "/readyz"); err == nil && status == http.StatusOK {
 			ready = true
 			break
@@ -272,7 +292,7 @@ func (b builder) checkSources(ref string) (json.RawMessage, error) {
 		return nil, cli.Fail(sub, serve, fmt.Sprintf("listSources answered %d: %v", status, err))
 	}
 	if bad := notOK(body); len(bad) > 0 {
-		return nil, cli.Fail(sub, Settings, "items not ok after the ingest runs, so no snapshot is kept: "+strings.Join(bad, ", "))
+		return nil, cli.Fail(sub, Settings, "items not ok, so no snapshot is kept: "+strings.Join(bad, ", "))
 	}
 	return json.RawMessage(body), nil
 }
@@ -295,58 +315,69 @@ func notOK(body []byte) []string {
 		if it.Status == "ok" || it.Status == "disabled" {
 			continue
 		}
-		name := it.Source
+		parts := []string{it.Source}
 		for _, part := range []string{it.Feed, it.Release} {
 			if part != "" {
-				name += "/" + part
+				parts = append(parts, part)
 			}
 		}
-		bad = append(bad, name+": "+it.Status)
+		bad = append(bad, strings.Join(parts, "/")+": "+it.Status)
 	}
 	return bad
 }
 
-// keep moves both dumps into test/fixtures and writes snapshot.json.
-func (b builder) keep(sources json.RawMessage) error {
-	dir := filepath.Join(b.o.Root, Dir)
-	snap := map[string]any{"sources": sources}
-	for key, name := range map[string]string{"fixtures": Full, "partial": Partial} {
-		from, to := filepath.Join(b.o.Root, work, name), filepath.Join(dir, name)
-		if err := os.Rename(from, to); err != nil {
-			return cli.Fail(sub, to, err.Error())
-		}
-		sum, err := FileSHA256(to)
-		if err != nil {
-			return cli.Fail(sub, to, err.Error())
-		}
-		snap[key] = sum
+// keep derives the partial directory, moves both into test/fixtures/data and
+// writes snapshot.json; on any failure it leaves no data directory behind.
+func (b builder) keep(sources json.RawMessage, rec record) (err error) {
+	if err := derivePartial(b.workFull(), b.workPartial(), b.o.Copy); err != nil {
+		return cli.Fail(sub, PartialDir, "cannot derive the partial directory: "+err.Error())
 	}
-	out, err := json.MarshalIndent(snap, "", "  ")
+	data := filepath.Join(b.abs, DataDir)
+	if err := os.MkdirAll(data, 0o755); err != nil {
+		return cli.Fail(sub, DataDir, err.Error())
+	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(data)
+		}
+	}()
+	for _, m := range []struct {
+		from, to string
+		id       *string
+	}{{b.workFull(), FullDir, &rec.Full}, {b.workPartial(), PartialDir, &rec.Partial}} {
+		to := filepath.Join(b.abs, m.to)
+		if err := os.Rename(m.from, to); err != nil {
+			return cli.Fail(sub, m.to, err.Error())
+		}
+		id, err := Manifest(to)
+		if err != nil {
+			return cli.Fail(sub, m.to, err.Error())
+		}
+		*m.id = id
+	}
+	rec.Sources = sources
+	out, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
 		return cli.Fail(sub, Snapshot, err.Error())
 	}
-	if err := os.WriteFile(filepath.Join(dir, Snapshot), append(out, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(b.abs, Dir, Snapshot), append(out, '\n'), 0o644); err != nil {
 		return cli.Fail(sub, Snapshot, err.Error())
 	}
-	b.say("snapshot written: %s, %s, %s", Full, Partial, Snapshot)
+	b.say("snapshot written: %s (%s), %s (%s), %s", FullDir, rec.Full, PartialDir, rec.Partial, Snapshot)
 	return nil
 }
 
-// FileSHA256 hashes a file without reading it into memory at once.
-func FileSHA256(path string) (string, error) {
-	f, err := os.Open(path)
+// current reads the generation an item's CURRENT file names under dir.
+func current(dir string, it Item) (string, error) {
+	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(it.Path()), "CURRENT"))
 	if err != nil {
-		return "", err
+		return "", errors.New("has no CURRENT file")
 	}
-	h := sha256.New()
-	_, err = io.Copy(h, f)
-	if cerr := f.Close(); err == nil {
-		err = cerr
+	gen := strings.TrimSpace(string(b))
+	if gen == "" || strings.ContainsAny(gen, `/\`) {
+		return "", fmt.Errorf("CURRENT names %q, not a generation", gen)
 	}
-	if err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return gen, nil
 }
 
 func exists(path string) bool {

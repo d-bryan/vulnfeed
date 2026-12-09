@@ -1,6 +1,6 @@
 # ADR-0013: OpenSpec native requirements, with the milestone plan written as changes
 
-- Status: Accepted
+- Status: Superseded by ADR-0021
 - Date: 2026-11-20
 - Supersedes: ADR-0011, ADR-0012
 - Amends: ADR-0008 (the shared scenario list is now an OpenSpec capability, not `test/scenarios.yaml`)

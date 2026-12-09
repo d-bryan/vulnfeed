@@ -1,7 +1,7 @@
 # SPEC-004: API reference docs (HTML and AsciiDoc)
 
 Status: Design reference
-Related: ADR-0009, ADR-0013, SPEC-002
+Related: ADR-0009, ADR-0021, SPEC-002
 
 ## 1. Purpose
 
@@ -11,11 +11,11 @@ Publish a full API reference in two formats, HTML and AsciiDoc, generated from t
 
 | Capability | Created by change | Requirements |
 |---|---|---|
-| `api-docs` | `add-api-docs` | `openspec/changes/add-api-docs/specs/api-docs/spec.md`, then `openspec/specs/api-docs/spec.md` once archived |
+| `api-docs` | `add-api-docs` | `docs/requirements/api-docs.md` |
 
 ## 3. Requirements
 
-Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
+Requirements live in `docs/requirements/`, not in this file (ADR-0021). This file holds the durable design that the requirements and the design docs in `docs/superpowers/specs/` refer to.
 
 ## 4. Design
 
@@ -37,7 +37,7 @@ Files in `docs/asciidoc/includes/`, never generated:
 | `intro.adoc` | Introduction | What `vulnfeed` is (`d-bryan/vulnfeed`), its four sources (CVE, CPE, OVAL, MSRC), the upstream feeds behind them and the attribution notes they require. |
 | `sources-and-staleness.adoc` | Sources and staleness | `listSources` and its states (`ok`, `stale`, `unavailable`, `never-loaded`, `disabled`); data changes only when the operator runs `ingest`; a disabled CVE or CPE feed answers empty (or `null`) arrays and empty pages, not errors, while a disabled OVAL family has no configured release and answers `404`. |
 | `paging.adoc` | Paging | `limit` and `cursor`, following `nextCursor` until it is absent, and the per-operation limits. |
-| `errors.adoc` | Errors | `ErrorModel` on `application/problem+json`: `422` for validation with `errors[]`, `404` for unknown IDs, families and releases, `503` while the database is unreachable. |
+| `errors.adoc` | Errors | `ErrorModel` on `application/problem+json`: `422` for validation with `errors[]`, `404` for unknown IDs, families and releases, `503` while the server cannot read its published data (an unreadable data file, or one in a schema the build does not read; ADR-0022). |
 | `oval-releases.adoc` | OVAL families and releases | Which family and release values are valid, that only configured releases are served (`404` otherwise), and that version comparison is left to the client. |
 
 The generator has one global include hook, `{specDir}intro.adoc` (written only when the file exists at generation time; otherwise it leaves a "markup not found" comment), plus per-operation `spec.adoc`, `implementation.adoc`, `http-request.adoc` and `http-response.adoc` hooks under `{specDir}` or `{snippetDir}` and the path and method (M0). `intro.adoc` therefore holds the introduction and includes the other four files with relative `include::` lines; no template override is needed. It has no heading of its own: the generator writes `== Introduction` (`useIntroduction`) and includes the file below it.

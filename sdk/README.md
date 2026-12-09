@@ -1,6 +1,6 @@
 # vulnfeed-sdk
 
-Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into PostgreSQL and serves it through one REST API.
+Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
 
 Everything in this repo is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. This repo checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
 
@@ -45,11 +45,11 @@ The fetch, Go, Java and Python SDKs include generated Markdown docs under `docs/
 <!-- compat:start -->
 | SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |
 |---|---|---|---|---|---|
-| typescript-fetch | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | not declared |
-| typescript-angular | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Angular ^22.0.0 |
-| go | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Go 1.23 |
-| java | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Java 11 |
-| python | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Python >=3.10 |
+| typescript-fetch | 0.1.0 | 0.1.1 | v0.1.1 | 7.25.0 | not declared |
+| typescript-angular | 0.1.0 | 0.1.1 | v0.1.1 | 7.25.0 | Angular ^22.0.0 |
+| go | 0.1.0 | 0.1.1 | v0.1.1 | 7.25.0 | Go 1.23 |
+| java | 0.1.0 | 0.1.1 | v0.1.1 | 7.25.0 | Java 11 |
+| python | 0.1.0 | 0.1.1 | v0.1.1 | 7.25.0 | Python >=3.10 |
 <!-- compat:end -->
 
 ## API reference
@@ -86,7 +86,7 @@ d-bryan/vulnfeed release (tag)
 
 ## Testing
 
-- **In CI** (on `staging` and `master`; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, OpenSpec validation and the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
+- **In CI** (on `staging` and `master`; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
 - **Setup:** `mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are private, so `make pin` and `make fixtures` need `podman login ghcr.io` with a token that can read them.
 - **Locally only:** `make fixtures` builds a data snapshot by running the pinned `vulnfeed-ingest` image against live upstream feeds (network access and a machine that can run the ingest are needed), and `make test-integration` runs every client scenario in every SDK against it. Run it before preparing a release.
 
@@ -94,7 +94,7 @@ d-bryan/vulnfeed release (tag)
 
 **Checks:** `make check` runs exactly what CI runs, in the same order; run it before opening a pull request.
 
-Design: [ADRs](docs/adr/README.md), [requirements (OpenSpec)](openspec/), [planned changes and design](docs/specs/README.md), [project structure](docs/PROJECT_STRUCTURE.md).
+Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md), [design](docs/specs/README.md), [design docs and plans](docs/superpowers/), [project structure](docs/PROJECT_STRUCTURE.md).
 
 ## Changelog
 

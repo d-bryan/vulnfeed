@@ -36,5 +36,6 @@ sources:
       opensuse-leap: []
   msrc:
     enabled: true
-    # A commit SHA of vulsio/windows-vuln-feed pins the MSRC data.
-    ref: be0cda9a1595f6a83bfaa57ca6efa47dbc52a506
+    # A commit SHA of vulsio/windows-vuln-feed pins the MSRC data: its main on
+    # 2026-12-08, the commit the owner's export of that day loaded (ADR-0022).
+    ref: 0b4ca38ef81b450fbe185f0d14604eb267c37b02
