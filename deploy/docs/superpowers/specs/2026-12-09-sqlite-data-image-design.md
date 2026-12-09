@@ -406,3 +406,32 @@ upgrade keeps only the release name. The README's "From 0.1.x" section:
 - Exact value names and comments, helper structure, log and NOTES wording.
 - Whether `kind load` needs the archive fallback (risk 2).
 - The order of tasks in the plan, keeping each commit small.
+
+## Spike results (2026-12-09)
+
+Run on a fresh `make cluster` (kind 0.33.0, node v1.37.0, containerd 2.3.4,
+Podman machine with 8 vCPU, 14.9 GiB, 372 GiB disk).
+
+- **Image volume with `subPath`, read-only, as UID 65532 works.** A busybox
+  pod mounting `localhost/vulnfeed:0.1.2` with `subPath: usr/local/bin` at
+  `/mnt` listed `vulnfeed`. Risk 1 is closed.
+- **`kind load docker-image` skips an unchanged image by itself.** The second
+  load of the serve image printed `found to be already present on all
+  nodes`: kind compares the host image ID with the node's.
+- **Image IDs match across Podman and the node.** For a multi-arch index tag,
+  `podman image inspect --format '{{.Id}}' <image>` prints the ID the node
+  reports from `crictl inspecti` as `{{.status.id}}`, without the `sha256:`
+  prefix. `scripts/load-images.sh` compares the two itself, so whether
+  anything was loaded doesn't depend on the wording of kind's log.
+- **Loading the 12.3 GB data image took 123 s** with `kind load docker-image`
+  (risk 2 closed; no archive fallback needed). `podman save` streams into the
+  node, so no tar lands on disk. The Podman machine's `/var` went from 53 GB
+  to 75 GB used: the node keeps about 22 GB for the image (content plus the
+  unpacked snapshot), on top of Podman's own copy.
+- **The first pod with the data image started in 3 s** after a `kind load`,
+  which unpacks on import. A pod mounting `localhost/vulnfeed-data:0.1.2`
+  with `subPath: var/lib/vulnfeed` read `cve/nvd/CURRENT` =
+  `20261208T161934Z-d060e3d3.sqlite`. Risk 3 is closed for kind. On a
+  cluster that pulls from a registry, pulling 12.3 GB dominates instead,
+  which is what the 1800 s `progressDeadlineSeconds` is for.
+- **Loader chosen:** `kind load docker-image`.
