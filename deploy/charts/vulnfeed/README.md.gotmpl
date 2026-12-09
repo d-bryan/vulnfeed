@@ -32,6 +32,10 @@ helm test vulnfeed
   `--timeout 30m` (Helm's default is 5m; the rollout's own deadline,
   `serve.progressDeadlineSeconds`, is 30 minutes).
 - Needs Kubernetes 1.36 or later: image volumes are on by default from 1.36.
+  The nodes' container runtime must support image volumes too (Kubernetes'
+  docs name no minimum version; kind's containerd 2.3.4 works). On one that
+  doesn't, the chart installs but serve's pod never starts (`--wait` times
+  out).
 - New data: `helm upgrade ... --reset-then-reuse-values --set
   data.image=<new image> --wait --timeout 30m` rolls serve with
   `maxUnavailable: 0`; `helm rollback` goes back. Use a new tag per data

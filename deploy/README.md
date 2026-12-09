@@ -176,7 +176,10 @@ kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
 - On any other cluster, push both images to a registry its nodes can reach
   and set `serve.image` and `data.image` (and `imagePullSecrets` for a private
   registry: the kubelet pulls the data image with the pod's pull secrets).
-- The chart needs Kubernetes 1.36 or later (image volumes).
+- The chart needs Kubernetes 1.36 or later (image volumes), on nodes whose
+  container runtime supports image volumes. Kubernetes' docs name no minimum
+  runtime version; kind's containerd 2.3.4 works. On a runtime without it,
+  the chart installs but serve's pod never starts (`--wait` times out).
 - There is no published client image yet: the client chart's `image` is
   required.
 - `helm uninstall` leaves nothing behind: the release has no claims and no
