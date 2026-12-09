@@ -1,17 +1,15 @@
 ---
-// An ER diagram for one Postgres schema (or one group of the cve schema's tables) from db.json, as a
-// Mermaid <pre> that astro-mermaid renders in the dark well, then a closed <details> per table with
-// every column. The diagram shows only keys; the column tables carry the rest.
-import { db, erDiagram, tablesFor } from '../../lib/erd.mjs';
+// An ER diagram for one SQLite schema from db.json: the owner's Mermaid source as a <pre> that
+// astro-mermaid renders in the dark well, then a closed <details> per table with every column.
+import { db, tablesFor } from '../../lib/erd.mjs';
 
 interface Props {
-	schema: string;
-	group?: string;
+	schema: 'cve' | 'cpe' | 'oval' | 'msrc' | 'meta';
 }
 
-const { schema, group } = Astro.props;
-const source = erDiagram(db, schema, group);
-const tables = tablesFor(db, schema, group).map((name) => ({ name, ...db.schemas[schema].tables[name] }));
+const { schema } = Astro.props;
+const tables = tablesFor(db, schema).map((name) => ({ name, ...db.schemas[schema].tables[name] }));
+const source = db.schemas[schema].mermaid;
 ---
 
 <pre class="mermaid">{source}</pre>

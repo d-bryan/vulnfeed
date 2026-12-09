@@ -1,12 +1,20 @@
 ---
 title: The oval schema
-description: The 12 tables of the oval schema, with definitions at the centre and ten inferred relations out to advisories, packages and CVEs.
+description: The five tables of an OVAL release file, with definitions at the centre and packages and CVEs pointing at them, shared by all 18 releases.
 sidebar:
   order: 3
 ---
 
 import Erd from '../../../../components/vulnfeed/Erd.astro';
 
-The `oval` schema is [goval-dictionary](https://github.com/vulsio/goval-dictionary)'s: 12 tables, all nine families in the same ones. A `definitions` row is one OVAL definition. `roots` is its parent, and `advisories`, `packages` (name, version, architecture and whether a fix exists yet), `references` and `debians` hang off it. `bugzillas`, `cpes`, `cves` and `resolutions` hang off an advisory, and `components` off a resolution ([feeds](/vulnfeed-docs/server/feeds/)). That is ten relations, all inferred, and `fetch_meta` stands alone.
+Each configured OVAL release is a file of its own, and all 18 releases of a default ingest share this layout: `oval/alpine-3.23`, `oval/alpine-3.24`, `oval/amazon-2`, `oval/amazon-2023`, `oval/debian-12`, `oval/debian-13`, `oval/fedora-44`, `oval/fedora-45`, `oval/opensuse-leap-15.6`, `oval/opensuse-leap-16.0`, `oval/oracle-9`, `oval/oracle-10`, `oval/redhat-8`, `oval/redhat-9`, `oval/suse-enterprise-server-12`, `oval/suse-enterprise-server-15`, `oval/ubuntu-22.04` and `oval/ubuntu-24.04` ([feeds](/vulnfeed-docs/server/feeds/#oval-families-and-releases)). A release can hold more than one OVAL root (SUSE 15 holds 15 and 15.1 to 15.7), so every table but `meta` starts its key with `os_version`, the root's version, and a release is published only once every one of its roots has loaded ([storage design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md)).
+
+- `definition` holds one OVAL definition per root, keyed by root and definition ID. `model` is goval-dictionary's model of it, JSON compressed with zstd. `source` keeps the `<definition>` element exactly as Red Hat, Oracle, Debian, Ubuntu and SUSE published it, with its SHA-256 in `source_sha256`, while Alpine, Amazon and Fedora leave both NULL.
+- `package` holds one row per package name and architecture a definition affects, for [`listOvalByPackage`](/vulnfeed-docs/server/routes/oval/#listovalbypackage) and its optional architecture filter.
+- `cve` maps each CVE to the definitions that name it, for [`listOvalByCve`](/vulnfeed-docs/server/routes/oval/#listovalbycve).
+- `advisory` maps advisory IDs to CVE IDs, for [`listOvalAdvisories`](/vulnfeed-docs/server/routes/oval/#listovaladvisories). It has no CVE ID check, because that route lists IDs outside the standard form too, sorted last.
+- `meta` is the one-row table every file carries, described on [its own page](/vulnfeed-docs/server/database/meta/).
+
+`package` and `cve` each point at `definition` through a two-column foreign key, root and definition ID, which the diagram draws as one line per column.
 
 <Erd schema="oval" />
