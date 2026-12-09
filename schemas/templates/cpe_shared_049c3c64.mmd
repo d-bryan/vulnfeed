@@ -1,0 +1,21 @@
+erDiagram
+    cpe {
+        TEXT vendor "NOT NULL"
+        TEXT product "NOT NULL"
+        TEXT cpe_uri "NOT NULL"
+        TEXT cpe_fs "NOT NULL"
+        TEXT title "NOT NULL"
+        INTEGER deprecated "NOT NULL"
+    }
+    meta {
+        INTEGER singleton PK
+        TEXT module "NOT NULL"
+        TEXT item "NOT NULL"
+        INTEGER schema_version "NOT NULL"
+        TEXT code_version "NOT NULL"
+        TEXT upstream_version "NOT NULL"
+        TEXT upstream_revision "NOT NULL"
+        TEXT generation "NOT NULL"
+        TEXT loaded_at "NOT NULL"
+        INTEGER records "NOT NULL"
+    }
