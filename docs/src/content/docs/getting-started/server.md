@@ -73,8 +73,8 @@ The data stays in a volume. Add `-v` to delete it.
 Each item is one SQLite file under a single data directory, and a load swaps in a whole new file, so the server never reads half a load. Compose keeps that directory in the `vfdata` volume. If you would rather have it in a folder you can see, `make export` runs the same `ingest` through the same image but writes into a host directory (`./data` by default) and needs no running stack. Then `VULNFEED_DATA`, set to that directory as an absolute path, makes compose bind it in place of the volume, still read-only for the API. The client path uses exactly this.
 
 ```sh
-make export                                  # ingest all into ./data
-make export SYNC=msrc DEST=$HOME/vulnfeed-data     # one source, another directory
+make export                                    # ingest all into ./data
+make export SYNC=msrc DEST=$HOME/vulnfeed-data # one source, another directory
 ```
 
 Use a `DEST` under your home directory: it has to be a path the Podman machine shares on macOS, and `make export` refuses one with spaces or a leading `~`. It works with Podman on macOS and does not yet on Linux, which the [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md) explains in its export notes.
