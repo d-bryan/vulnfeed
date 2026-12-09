@@ -56,4 +56,4 @@ The data is loaded outside the stack, with vulnfeed's own Makefile: `make -C ../
 ## Read more
 
 - [Client README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md), with every screen, how to run it and how to load the data.
-- [The v0.1.1 design](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/docs/superpowers/specs/2026-12-09-vulnfeed-v0.1.1-design.md), how the client runs on a vulnfeed export.
+- [Loading the data](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#load-the-data), how the client runs on a vulnfeed export.
