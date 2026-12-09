@@ -279,3 +279,61 @@ test('sync stops before writing when operations differ', async (t) => {
   assert.equal(await readFile(join(outDir, 'keep.md'), 'utf8'), 'keep');
   assert.equal(await exists(join(root, 'site', 'src', 'data', 'api.json')), false);
 });
+
+const sha = (c) => c.repeat(64);
+const TEMPLATE_FILES = {
+  'schemas/templates/t_aaaaaaaa.sql': 'CREATE TABLE a (id INTEGER);\n',
+  'schemas/templates/t_aaaaaaaa.mmd': 'erDiagram\n  a { int id }\n',
+  'schemas/templates/t_bbbbbbbb.sql': 'CREATE TABLE b (id INTEGER);\n',
+  'schemas/templates/t_bbbbbbbb.mmd': 'erDiagram\n  b { int id }\n',
+};
+const schemasManifest = {
+  ...manifest,
+  data: { schemas: { repo: 'zeta', manifest: 'schemas/manifest.tsv', templates: 'schemas/templates', out: 'src/data/schemas.json' } },
+};
+// The publisher sorts the header row last.
+const schemaTsv = (...rows) => [...rows, 'source\tsha256\ttemplate'].join('\n') + '\n';
+const SCHEMA_ROWS = [`cve/b\t${sha('a')}\tt_aaaaaaaa`, `cve/a\t${sha('a')}\tt_aaaaaaaa`, `cpe/x\t${sha('b')}\tt_bbbbbbbb`];
+
+test('sync bundles the schema templates the manifest names', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await makeRepo(vfRoot, 'zeta', { 'schemas/manifest.tsv': schemaTsv(...SCHEMA_ROWS), ...TEMPLATE_FILES, 'schemas/templates/t_unused.sql': 'x' });
+  const { dataFiles } = await sync({ vfRoot, manifest: schemasManifest, outDir, fetch: false });
+  assert.deepEqual(dataFiles, ['src/data/schemas.json']);
+  const bundle = JSON.parse(await readFile(join(root, 'site', 'src', 'data', 'schemas.json'), 'utf8'));
+  assert.equal(bundle.repo, 'zeta');
+  assert.equal(bundle.items.length, 3);
+  assert.deepEqual(bundle.items.map((i) => i.item), ['cpe/x', 'cve/a', 'cve/b']);
+  assert.deepEqual(Object.keys(bundle.templates), ['t_aaaaaaaa', 't_bbbbbbbb']);
+  for (const name of ['t_aaaaaaaa', 't_bbbbbbbb']) {
+    assert.deepEqual(bundle.templates[name], { sql: TEMPLATE_FILES[`schemas/templates/${name}.sql`], mmd: TEMPLATE_FILES[`schemas/templates/${name}.mmd`] });
+  }
+  assert.deepEqual(await checkSync({ vfRoot, manifest: schemasManifest, outDir, fetch: false }), { ok: true, diff: [] });
+});
+
+test('sync rejects a schema row whose template is missing and writes nothing', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await makeRepo(vfRoot, 'zeta', { 'schemas/manifest.tsv': schemaTsv(...SCHEMA_ROWS, `cve/z\t${sha('c')}\tt_missing`), ...TEMPLATE_FILES });
+  const message = /schemas: cve\/z names template t_missing, but schemas\/templates\/t_missing\.sql is missing at [0-9a-f]{40}/;
+  await assert.rejects(sync({ vfRoot, manifest: schemasManifest, outDir, fetch: false }), message);
+  assert.equal(await exists(join(root, 'site', 'src', 'data', 'schemas.json')), false);
+  assert.equal(await exists(outDir), false);
+});
+
+test('checkSync reports schemas.json changed when a row names a renamed template', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { dir } = await makeRepo(vfRoot, 'zeta', { 'schemas/manifest.tsv': schemaTsv(...SCHEMA_ROWS), ...TEMPLATE_FILES });
+  await sync({ vfRoot, manifest: schemasManifest, outDir, fetch: false });
+  const git = (...args) => run('git', ['-C', dir, ...args]);
+  for (const ext of ['sql', 'mmd']) await git('mv', `schemas/templates/t_bbbbbbbb.${ext}`, `schemas/templates/t_cccccccc.${ext}`);
+  await writeFile(join(dir, 'schemas', 'manifest.tsv'), schemaTsv(...SCHEMA_ROWS.slice(0, 2), `cpe/x\t${sha('b')}\tt_cccccccc`));
+  await git('add', '-A');
+  await git(...IDENTITY, 'commit', '--quiet', '--no-gpg-sign', '-m', 'rename template');
+  await git('update-ref', 'refs/remotes/origin/master', 'HEAD');
+  const res = await checkSync({ vfRoot, manifest: schemasManifest, outDir, fetch: false });
+  assert.equal(res.ok, false);
+  assert.ok(res.diff.includes('changed: src/data/schemas.json'), res.diff.join('\n'));
+});

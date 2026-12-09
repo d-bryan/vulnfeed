@@ -9,6 +9,7 @@ import { fetchMaster, resolveCommit, listFiles, listTree, readFile as readSource
 import { buildSdkMeta, JAVA_SRC, SDK_FILES } from './lib/sdk-meta.mjs';
 import { renderPage } from './lib/transform.mjs';
 import { buildApi, compareOperations } from './lib/openapi.mjs';
+import { parseSchemaManifest } from './lib/schemas.mjs';
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = resolve(SCRIPTS_DIR, '..');
@@ -72,6 +73,26 @@ async function renderSdk(ctx, sdk) {
   return JSON.stringify(buildSdkMeta((path) => texts[path], javaPaths), null, 2) + '\n';
 }
 
+/** Build `schemas.json` from vulnfeed's schema manifest and the `.sql` and `.mmd` of each template an item names. */
+async function renderSchemas(ctx, cfg) {
+  const items = parseSchemaManifest(await readAt(ctx, cfg.repo, cfg.manifest));
+  const firstItem = new Map();
+  for (const { item, template } of items) if (!firstItem.has(template)) firstItem.set(template, item);
+  const templates = {};
+  for (const name of [...firstItem.keys()].sort()) {
+    const read = async (ext) => {
+      const path = posix.join(cfg.templates, `${name}.${ext}`);
+      try {
+        return await readAt(ctx, cfg.repo, path);
+      } catch (err) {
+        throw new Error(`schemas: ${firstItem.get(name)} names template ${name}, but ${path} is missing at ${ctx.shas[cfg.repo]}`, { cause: err });
+      }
+    };
+    templates[name] = { sql: await read('sql'), mmd: await read('mmd') };
+  }
+  return JSON.stringify({ repo: cfg.repo, items, templates }, null, 2) + '\n';
+}
+
 /**
  * Every data output the manifest declares, as `{ out, repos, render }`: the path under the site root,
  * the repos it reads (resolved by the plan) and `render({ repoDirs, shas })` returning its text.
@@ -90,6 +111,9 @@ function dataGenerators(manifest) {
   }
   if (data.sdk) {
     generators.push({ out: data.sdk.out, repos: [data.sdk.repo], render: (ctx) => renderSdk(ctx, data.sdk) });
+  }
+  if (data.schemas) {
+    generators.push({ out: data.schemas.out, repos: [data.schemas.repo], render: (ctx) => renderSchemas(ctx, data.schemas) });
   }
   const seen = new Set();
   for (const { out } of generators) {
