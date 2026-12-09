@@ -104,6 +104,12 @@ setup yes $serve aaa bbb $data - -
 run $serve $data
 check "fails naming a missing image" exited 1
 check "  … with the image in the message" complains "load-images: $data not found in Podman"
+check "  … and how to build just that image" complains "podman build"
+# vulnfeed's make image first removes every image named *vulnfeed*, the ones
+# still present included.
+# shellcheck disable=SC2329
+no_make_image() { ! complains "make image"; }
+check "  … without pointing at vulnfeed's make image" no_make_image
 check "  … before loading anything" not_called "kind "
 
 setup yes $serve aaa aaa

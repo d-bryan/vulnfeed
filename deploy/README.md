@@ -133,10 +133,17 @@ make down   # tilt down, then delete the cluster
 - `make up TILT_ARGS=--from-source` builds serve from the vulnfeed checkout
   instead of loading its image; the data image is still loaded.
 - `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.2`).
-  vulnfeed's own `make image` tags them `:local`, so
-  `VULNFEED_IMAGE_TAG=local make up` runs those.
-- A missing image stops `vulnfeed-images` with its name, before anything
-  loads.
+- A missing image stops `vulnfeed-images` with its name and the command that
+  builds just that image, before anything loads. In the vulnfeed checkout:
+
+  ```sh
+  podman build --target serve -t localhost/vulnfeed:<tag> .
+  podman build --target data -t localhost/vulnfeed-data:<tag> ./data
+  ```
+
+  Not vulnfeed's `make image`: it first removes every image whose name
+  contains `vulnfeed`, the ones this stack uses included, and tags its builds
+  `:local`.
 - The siblings are found from git's common dir, so they resolve the same from
   a worktree. Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`
   (or `VF_ROOT` for their parent directory). Tilt stops at load time, naming

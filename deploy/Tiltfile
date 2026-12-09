@@ -16,8 +16,7 @@
 #
 # Options (after --): --from-source  build serve from the vulnfeed checkout
 # instead of loading localhost/vulnfeed:<tag> (the data image is still loaded).
-# Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.2; vulnfeed's
-# own make image tags them :local).
+# Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.2).
 #
 # On Podman, Tilt needs DOCKER_HOST (the machine's API socket) and
 # DOCKER_BUILDKIT=0; the make targets set both. See README.
