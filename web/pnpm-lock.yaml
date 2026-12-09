@@ -288,7 +288,7 @@ packages:
     engines: {node: '>=6.9.0'}
 
   '@d-bryan/vulnfeed-sdk-fetch@file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz':
-    resolution: {integrity: sha512-xXFUV17qxS0HjepnTLW7kgJnXI2AoV/Gu8CGl9xrO16lGLGwDnfoSthmJXet4NrascLs6Uf0eSQt1z6T7Y5Cbw==, tarball: file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz}
+    resolution: {integrity: sha512-wKwH2C8GIuMrGz4Z9UTn/DJwu6Mv6VtYCSnhFXvHAcqh7j1UnjN2LBCfHE/TyOOCj7IIrSWNcwi7N3qt52/FYA==, tarball: file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz}
     version: 0.1.0
 
   '@emotion/babel-plugin@11.13.5':

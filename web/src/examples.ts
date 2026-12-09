@@ -1,6 +1,7 @@
 /**
- * Known-good values for the "Try" chips, for the README's data set (Palo Alto
- * and MITRE CVEs, Debian 12 and Alpine 3.24 OVAL, MSRC, the NVD CPE dictionary).
+ * Known-good values for the "Try" chips. Each resolves in the vulnfeed export
+ * the README describes, including its minimal six-feed set (Palo Alto and
+ * MITRE CVEs, Debian 12 and Alpine 3.24 OVAL, MSRC, the NVD CPE dictionary).
  */
 export const examples = {
   cveId: 'CVE-2024-3400',
