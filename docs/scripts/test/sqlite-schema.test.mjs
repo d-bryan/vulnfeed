@@ -146,6 +146,59 @@ test('unknown statement throws', () => {
   assert.throws(() => parseSchemaSql('CREATE VIEW v AS SELECT 1;'), /CREATE VIEW/);
 });
 
+test('a table-level CHECK or UNIQUE is accepted and ignored', () => {
+  const { tables, foreignKeys } = parseSchemaSql(`CREATE TABLE t(
+  a TEXT NOT NULL,
+  b TEXT,
+  CHECK(a != b),
+  UNIQUE(a, b)
+) STRICT;`);
+  assert.deepEqual(tables.t.columns.map((c) => c.name), ['a', 'b']);
+  assert.deepEqual(tables.t.primaryKey, []);
+  assert.deepEqual(foreignKeys, []);
+});
+
+test('a named table constraint throws instead of being dropped', () => {
+  assert.throws(
+    () => parseSchemaSql('CREATE TABLE t(a TEXT, CONSTRAINT pk PRIMARY KEY(a)) STRICT;'),
+    /CONSTRAINT/,
+  );
+});
+
+test('a PRIMARY KEY or FOREIGN KEY constraint the parser cannot read throws', () => {
+  assert.throws(() => parseSchemaSql('CREATE TABLE t(a TEXT, PRIMARY KEY a) STRICT;'), /PRIMARY KEY/);
+  assert.throws(() => parseSchemaSql('CREATE TABLE t(a TEXT, FOREIGN KEY(a) REFERENCES r) STRICT;'), /FOREIGN KEY/);
+});
+
+test('a column keyword inside a CHECK body does not change the column', () => {
+  const { tables, foreignKeys } = parseSchemaSql(`CREATE TABLE t(
+  a TEXT CHECK(a IS NOT NULL),
+  b TEXT CHECK(b != 'x' AND length(b) > 0 AND b NOT IN (SELECT 1 DEFAULT 2)),
+  c TEXT CHECK(c IS NOT NULL AND c != 'PRIMARY KEY' AND c NOT LIKE 'REFERENCES z(y)') NOT NULL,
+  d TEXT CHECK(d = 'PRIMARY KEY')
+) STRICT;`);
+  assert.deepEqual(tables.t.columns.map((c) => c.nullable), [true, true, false, true]);
+  assert.deepEqual(tables.t.columns.map((c) => c.default), [null, null, null, null]);
+  assert.deepEqual(tables.t.primaryKey, []);
+  assert.deepEqual(foreignKeys, []);
+});
+
+test('a CHECK body with nested parentheses is blanked whole', () => {
+  const { tables } = parseSchemaSql(
+    'CREATE TABLE t(a TEXT CHECK((a IS NOT NULL) OR (length(a) > (1 + 1))), b TEXT) STRICT;',
+  );
+  assert.equal(tables.t.columns[0].nullable, true);
+  assert.equal(tables.t.columns[0].type, 'TEXT');
+});
+
+test('unbalanced parentheses throw', () => {
+  assert.throws(() => parseSchemaSql('CREATE TABLE t(a TEXT CHECK(a != 1) STRICT;'), /unbalanced/);
+});
+
+test('REFERENCES without a column list throws', () => {
+  assert.throws(() => parseSchemaSql('CREATE TABLE t(a TEXT REFERENCES r) STRICT;'), /REFERENCES without a column list/);
+});
+
 test('real templates parse', () => {
   const counts = { cve: 4, cpe: 2, oval: 5, msrc: 3 };
   const files = readdirSync(fixtures).filter((f) => f.endsWith('.sql'));

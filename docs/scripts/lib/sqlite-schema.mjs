@@ -6,10 +6,28 @@ const HEADER_SHA = /^--\s*Schema SHA256:\s*([0-9a-f]{64})\s*$/;
 const HEADER_SOURCES = /^--\s*Matching sources\b/;
 const HEADER_ITEM = /^--\s+(\S+)\s*$/;
 const TABLE_CONSTRAINT = /^(PRIMARY\s+KEY|FOREIGN\s+KEY|CHECK|UNIQUE|CONSTRAINT)\b/i;
+const IGNORED_CONSTRAINT = /^(CHECK|UNIQUE)\b/i;
 const COLUMN_KEYWORD = /^(PRIMARY|NOT|NULL|DEFAULT|CHECK|REFERENCES|UNIQUE|CONSTRAINT|COLLATE|GENERATED|AS)$/i;
 
 /** Blank out string literals, keeping length, so keyword regexes cannot match inside them. */
 const mask = (text) => text.replace(/'(?:[^']|'')*'/g, (m) => `'${'_'.repeat(m.length - 2)}'`);
+
+/**
+ * Blank the parenthesised body of every `CHECK(...)`, keeping length. Run on masked text: a keyword in
+ * a CHECK expression (`x IS NOT NULL`) is not a column constraint, so it must not reach the keyword tests.
+ */
+function blankChecks(masked) {
+  let out = masked;
+  const re = /\bCHECK\s*\(/gi;
+  let m;
+  while ((m = re.exec(out))) {
+    const open = m.index + m[0].length - 1;
+    const close = closingParen(out, open);
+    out = out.slice(0, open + 1) + ' '.repeat(close - open - 1) + out.slice(close);
+    re.lastIndex = close;
+  }
+  return out;
+}
 
 const identList = (text) => text.split(',').map((s) => s.trim().split(/\s+/)[0]);
 
@@ -77,7 +95,7 @@ function parseHeader(sql) {
 }
 
 function parseColumn(part, table) {
-  const m = mask(part);
+  const m = blankChecks(mask(part));
   const [, name, rest] = /^(\S+)\s*(.*)$/s.exec(part);
   const word = rest.split(/\s+/)[0];
   const type = COLUMN_KEYWORD.test(word) ? '' : word;
@@ -111,10 +129,14 @@ function parseTable(stmt) {
   for (const part of splitTop(stmt.slice(open + 1, close), ',')) {
     const m = mask(part);
     if (TABLE_CONSTRAINT.test(part)) {
+      if (IGNORED_CONSTRAINT.test(part)) continue;
       const pk = /^PRIMARY\s+KEY\s*\(([^)]*)\)/i.exec(m);
-      if (pk) primaryKey.push(...identList(pk[1]));
       const fk = /^FOREIGN\s+KEY\s*\(([^)]*)\)\s*REFERENCES\s+(\w+)\s*\(([^)]*)\)/i.exec(m);
-      if (fk) foreignKeys.push({ from: name, columns: identList(fk[1]), to: fk[2], toColumns: identList(fk[3]) });
+      // A constraint that is neither read nor knowingly ignored (CONSTRAINT name ..., a malformed key)
+      // would silently drop a key from the diagram, so it fails the build instead.
+      if (!pk && !fk) throw new Error(`unsupported table constraint in ${name}: ${part.slice(0, 60)}`);
+      if (pk) primaryKey.push(...identList(pk[1]));
+      else foreignKeys.push({ from: name, columns: identList(fk[1]), to: fk[2], toColumns: identList(fk[3]) });
       continue;
     }
     const parsed = parseColumn(part, name);
