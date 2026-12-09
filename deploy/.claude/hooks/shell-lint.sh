@@ -4,9 +4,8 @@
 # After an edit to a *.sh file in this project (or one of its worktrees):
 #   - shfmt -w formats it, silently;
 #   - shellcheck -x checks it, and findings go to Claude (exit 2).
-# The same tools and settings as `make shell-lint`. The upstream copy
-# charts/vulnfeed/files/10-roles.sh is left alone (never hand-edited), and
-# each tool that isn't on the PATH is skipped.
+# The same tools and settings as `make shell-lint`. Each tool that isn't on
+# the PATH is skipped.
 set -u
 . "$(dirname "$0")/lib.sh"
 
@@ -20,7 +19,6 @@ file=$(physical "$file")
 root=$(repo_of "$file")
 [ -n "$root" ] && same_project "$root" || exit 0
 rel=${file#"$root"/}
-[ "$rel" = charts/vulnfeed/files/10-roles.sh ] && exit 0
 
 if command -v shfmt >/dev/null 2>&1; then
 	shfmt -w "$file" >/dev/null 2>&1 || true

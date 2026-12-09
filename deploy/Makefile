@@ -33,11 +33,11 @@ CHARTS := $(notdir $(wildcard charts/*))
 
 # What `make check` runs, and exactly the targets the jobs of the CI chain
 # (build.yml, test.yml, package.yml) call; scripts/parity-check.sh compares
-# them. sync-check is local only: CI has no vulnfeed checkout.
+# them.
 CHECK_TARGETS := branch-check version-check lint render-check unit package repo-check
 
-# Every tracked shell script except the upstream copy, which is never edited.
-SHELL_FILES = $(filter-out charts/vulnfeed/files/10-roles.sh,$(shell git ls-files '*.sh'))
+# Every tracked shell script.
+SHELL_FILES = $(shell git ls-files '*.sh')
 
 # Tilt builds through the Docker API, not the docker CLI. On Podman it needs
 # the machine's API socket and BuildKit off (Podman's API has no BuildKit
@@ -67,7 +67,7 @@ tools: ## Install the pinned tools (mise.toml) and Helm plugins
 	scripts/install-helm-plugins.sh
 
 .PHONY: check
-check: $(CHECK_TARGETS) sync-check ## Run every check CI runs, plus sync-check
+check: $(CHECK_TARGETS) ## Run every check CI runs
 
 .PHONY: branch-check
 branch-check: ## Only staging merges into master (BASE_REF/HEAD_REF from CI's env)
@@ -109,7 +109,7 @@ hooks-test: ## Run the Claude Code hooks' tests
 	bash .claude/hooks/test/run.sh
 
 .PHONY: shell-lint
-shell-lint: ## shellcheck and shfmt -d every tracked .sh (except the upstream 10-roles.sh)
+shell-lint: ## shellcheck and shfmt -d every tracked .sh
 	shellcheck -x $(SHELL_FILES)
 	shfmt -d $(SHELL_FILES)
 
@@ -136,15 +136,6 @@ script-test: ## Run the shell scripts' tests (scripts/tests/*.test.sh)
 		echo "== $$t"; \
 		bash "$$t" || exit 1; \
 	done
-
-.PHONY: sync
-sync: ## Copy roles.sql and 10-roles.sh from the vulnfeed checkout
-	cp "$(VULNFEED_SRC)/deploy/sql/roles.sql" charts/vulnfeed/files/roles.sql
-	cp "$(VULNFEED_SRC)/deploy/initdb/10-roles.sh" charts/vulnfeed/files/10-roles.sh
-
-.PHONY: sync-check
-sync-check: ## Check the copied role files match the vulnfeed checkout
-	VULNFEED_SRC="$(VULNFEED_SRC)" scripts/sync-check.sh
 
 .PHONY: ci
 ci: ## The CI chain (ci.yml) under act, as a push (needs Podman or DOCKER_HOST)

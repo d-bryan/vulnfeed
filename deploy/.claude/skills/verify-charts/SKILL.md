@@ -21,11 +21,10 @@ If a `make` target named below doesn't exist yet (the plan builds them task by t
 
 `make check`
 
-This covers branch-check, lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt) and sync-check.
+This covers branch-check, lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, and repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt).
 
 - Stop at the first failure.
 - Quote the failing lines, fix the cause, then re-run from this step.
-- `sync-check: skipped` is fine only when no vulnfeed checkout exists. Report it.
 
 ## 3. CI under act: when anything other than docs changed
 
