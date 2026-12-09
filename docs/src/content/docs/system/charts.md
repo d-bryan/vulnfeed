@@ -59,4 +59,4 @@ The riskiest piece was getting images built on Podman into the kind node, and it
 ## Read more
 
 - [Charts README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md), with the checks, the local stack and the data image.
-- [The data image design](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md), why `serve` reads its data from an image.
+- [The data image](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#data-the-data-image), how `serve` reads its data from an image and how new data rolls out.

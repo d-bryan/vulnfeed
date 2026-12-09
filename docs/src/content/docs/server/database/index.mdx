@@ -21,7 +21,7 @@ Every item vulnfeed loads (a CVE or CPE feed, an OVAL release, or MSRC) is one S
     <source>.json          the last outcome of each of its items
 ```
 
-A load never touches the live file. `ingest` builds a new generation under a temporary name, syncs it, renames it, and only then rewrites `CURRENT` to point at it, so `serve` reads the old load or the new one and never half of either. An item that fails keeps its previous generation and is flagged `unavailable` ([feed states](/vulnfeed-docs/server/feeds/#feed-states)). After a publish, `ingest` deletes the generations older than the previous one, which leaves a request that is still reading the old file time to finish ([storage design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md)).
+A load never touches the live file. `ingest` builds a new generation under a temporary name, syncs it, renames it, and only then rewrites `CURRENT` to point at it, so `serve` reads the old load or the new one and never half of either. An item that fails keeps its previous generation and is flagged `unavailable` ([feed states](/vulnfeed-docs/server/feeds/#feed-states)). After a publish, `ingest` deletes the generations older than the previous one, which leaves a request that is still reading the old file time to finish ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md#export-to-a-host-directory)).
 
 ## Who writes and who reads
 
@@ -29,7 +29,7 @@ A load never touches the live file. `ingest` builds a new generation under a tem
 
 ## Four schemas for 28 items
 
-I define the tables myself, and sqlc generates the Go that reads them from each source's `internal/source/<source>/sql/` ([cve schema.sql](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/internal/source/cve/sql/schema.sql)). Every table is `STRICT` (SQLite refuses a value of the wrong type instead of storing it), `CHECK` constraints hold the forms the API already requires (the CVE ID shape, a CPE part of `a`, `o` or `h`, an all-digit KB number), and the foreign keys are real. Every table with a natural key is keyed on it and declared `WITHOUT ROWID`; only `cpe` and `meta` keep a rowid.
+I define the tables myself, and sqlc generates the Go that reads them from each source's `internal/source/<source>/sql/`. Every table is `STRICT` (SQLite refuses a value of the wrong type instead of storing it), `CHECK` constraints hold the forms the API already requires (the CVE ID shape, a CPE part of `a`, `o` or `h`, an all-digit KB number), and the foreign keys are real. Every table with a natural key is keyed on it and declared `WITHOUT ROWID`; only `cpe` and `meta` keep a rowid.
 
 Items whose files have the same schema share a template, so the 28 come down to four:
 
