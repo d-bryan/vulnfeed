@@ -6,12 +6,12 @@ sidebar:
   order: 1
 ---
 
-vulnfeed loads four sources: CVE from eight feeds, CPE from three, OVAL for nine families and 18 releases, and MSRC from one ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). Three are loaded by the [vulsio](https://github.com/vulsio) dictionaries, embedded as Go libraries. MSRC is the exception, and has a loader of its own.
+vulnfeed loads four sources: CVE from eight feeds, CPE from three, OVAL for nine families and 18 releases, and MSRC from one. JVN is off by default, for both CVE and CPE ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). Three are loaded by the [vulsio](https://github.com/vulsio) dictionaries, embedded as Go libraries. MSRC is the exception, and has a loader of its own.
 
 | Source | Upstream feeds | Loaded by |
 |---|---|---|
-| CVE | NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet, JVN | [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary) v0.16.2 |
-| CPE | NVD, vuls, JVN | [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary) v0.10.0 |
+| CVE | NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet, JVN (off by default) | [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary) v0.16.2 |
+| CPE | NVD, vuls, JVN (off by default) | [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary) v0.10.0 |
 | OVAL | Debian, Ubuntu, Alpine, RHEL, Oracle Linux, Amazon Linux, Fedora, SUSE Linux Enterprise Server, openSUSE Leap | [goval-dictionary](https://github.com/vulsio/goval-dictionary) v0.15.3 |
 | MSRC | Microsoft security updates and KB supersedence | vulnfeed's own loader, from [windows-vuln-feed](https://github.com/vulsio/windows-vuln-feed) |
 
@@ -19,7 +19,7 @@ The versions are the ones in [`go.mod`](https://github.com/d-bryan/vulnfeed/blob
 
 ## Why MSRC has its own loader
 
-windows-vuln-feed publishes two gzipped JSON files, with no vulsio database layer on top of them, so vulnfeed owns the tables, migrations and loader itself. The `msrc` module decodes upstream's own Go types, pinned in `go.mod`, but fetches the data itself from the repository's `main` branch, resolves it to one commit SHA per ingest, and records that SHA as the loaded version. Setting `sources.msrc.ref` to a SHA pins the data, which is the rollback ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)).
+windows-vuln-feed publishes two gzipped JSON files, with no vulsio database layer on top of them, so vulnfeed owns the tables and loader itself. The `msrc` module decodes upstream's own Go types, pinned in `go.mod`, but fetches the data itself from the repository's `main` branch, resolves it to one commit SHA per ingest, and records that SHA as the loaded version. Setting `sources.msrc.ref` to a SHA pins the data, which is the rollback ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)).
 
 ## What is on by default
 
@@ -47,9 +47,9 @@ Each family lists its releases in load order, 18 in all. Quote a release in the 
 
 | State | Meaning |
 |---|---|
-| `disabled` | Config turns the feed off. Rows from earlier loads stay, and the API treats them as absent ([CVE spec](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/specs/cve-source/spec.md), "Disabled CVE feeds look empty"). |
+| `disabled` | Config turns the feed off. Files from earlier loads stay, and the API treats them as absent ([CVE spec](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/specs/cve-source/spec.md), "Disabled CVE feeds look empty"). |
 | `never-loaded` | Enabled, with no recorded attempt. |
-| `unavailable` | The last attempt failed. The earlier rows and success time are kept. |
+| `unavailable` | The last attempt failed. The earlier load and success time are kept. |
 | `stale` | The last success is older than the threshold, 168h (7 days) by default ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)). |
 | `ok` | None of the above. |
 
@@ -57,12 +57,12 @@ Each family lists its releases in load order, 18 in all. Quote a release in the 
 
 ### A failed feed is skipped and flagged
 
-Vendors move and freeze feeds. Amazon Linux 2 reached end of support on 2026-06-30, Red Hat publishes no RHEL 10 OVAL file, and SUSE changed its file naming for 16. Failing the whole run for any of that would let one dead feed block every other feed, so `ingest` logs the error, flags that item `unavailable`, keeps its old rows and moves on. The run then exits 3, partial success ([ADR-006](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-006-skip-and-flag-unavailable-feeds.md), [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
+Vendors move and freeze feeds. Amazon Linux 2 reached end of support on 2026-06-30, Red Hat publishes no RHEL 10 OVAL file, and SUSE changed its file naming for 16. Failing the whole run for any of that would let one dead feed block every other feed, so `ingest` logs the error, flags that item `unavailable`, keeps its previous load and moves on. The run then exits 3, partial success ([ADR-006](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-006-skip-and-flag-unavailable-feeds.md), [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
 
 The cost is that a server can keep answering from old data while nobody looks. ADR-006 names that risk, and `GET /v1/sources` is the mitigation, so check it.
 
 ## Data changes only when ingest runs
 
-Nothing refreshes on a timer. `ingest` is the only command that reaches the network or writes to the database, and `serve` reads as a read-only role ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). A full CVE ingest downloads about 3 GB and takes about 20 minutes, so the quick start loads two small items instead: the Palo Alto CVE feed, about 2 MB, and one OVAL release, Alpine 3.24 ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)).
+Nothing refreshes on a timer. `ingest` is the only writer: it is the only command that reaches the network or writes under `storage.dir`, and `serve` opens the files read-only ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). A full CVE ingest downloads about 3 GB and takes about 8 minutes, so the quick start loads two small items instead: the Palo Alto CVE feed, about 2 MB, and one OVAL release, Alpine 3.24 ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)).
 
 If you want fresher data, run `ingest` on a schedule you choose. I have not built a scheduler into the server, and the stale threshold is how you notice when yours stopped.

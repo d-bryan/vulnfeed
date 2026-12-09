@@ -15,7 +15,7 @@ The settings file has 28 settings, and every one is commented out, so the file a
 
 ## What each setting does
 
-A feed switched off is not loaded. Its old rows stay in the database, the API treats them as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed-docs/server/feeds/#feed-states)). Defaults and meanings come from the file's own comments. Effects come from the [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md), the [feeds](/vulnfeed-docs/server/feeds/) page and the links in each row.
+A feed switched off is not loaded. Its earlier file stays under `storage.dir`, the API treats it as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed-docs/server/feeds/#feed-states)). Defaults and meanings come from the file's own comments. Effects come from the [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md), the [feeds](/vulnfeed-docs/server/feeds/) page and the links in each row.
 
 ### Storage
 
@@ -31,7 +31,7 @@ A feed switched off is not loaded. Its old rows stay in the database, the API tr
 
 ### CVE feeds
 
-Each switch is one feed, and its tables are in the [cve schema diagrams](/vulnfeed-docs/server/database/cve/). Four feeds also have an advisories route, [`listCveAdvisories`](/vulnfeed-docs/server/routes/cve/#listcveadvisories): euvd, fortinet, paloalto and cisco ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)).
+Each switch is one feed, and its tables are in the [cve schema diagram](/vulnfeed-docs/server/database/cve/). Four feeds also have an advisories route, [`listCveAdvisories`](/vulnfeed-docs/server/routes/cve/#listcveadvisories): euvd, fortinet, paloalto and cisco ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)).
 
 | Setting | Meaning | Default | Effect |
 |---|---|---|---|
@@ -81,7 +81,7 @@ One list per family, in load order. Quote each release (`"16.0"`, not `16.0`), b
 
 ## Environment variables win
 
-When the environment and the file disagree, the environment wins. Under compose the connection strings and the address `serve` listens on come from `deploy/.env`, so the file cannot change them. The global stale threshold is `VULNFEED_STALE_AFTER` (default `168h`), and `VULNFEED_CONFIG_FILE` points compose at a different file (a relative path is relative to `deploy/`) ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
+When the environment and the file disagree, the environment wins. Compose sets `storage.dir` and the address `serve` listens on inside the container, so the file cannot change them. The global stale threshold is `VULNFEED_STALE_AFTER` (default `168h`), and `VULNFEED_CONFIG_FILE` points compose at a different file (a relative path is relative to `deploy/`) ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
 
 Two cases to know:
 
@@ -96,6 +96,8 @@ Two cases to know:
 podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed
 ```
 
-## Keep credentials out
+## What goes in `deploy/.env`
 
-Both containers read the file, and it is mounted into both. Passwords and connection strings belong in `deploy/.env`, which is git-ignored (compose refuses to start while one of the three passwords is missing). The three names are `POSTGRES_PASSWORD`, `VULNFEED_INGEST_PASSWORD` and `VULNFEED_SERVE_PASSWORD` ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)).
+Nothing has to. Every setting has a default, so compose starts without a `deploy/.env`, and the file exists only to change one: the publish address and port, the stale threshold, the memory limits, the proxy for `ingest`'s downloads and the settings file ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)). `VULNFEED_DATA` is the one that moves the data. Set it to an absolute host path and both services bind that directory in place of the `vfdata` volume, still read-only for `serve`.
+
+Both containers read the settings file, and it is mounted into both, so keep anything private out of it.

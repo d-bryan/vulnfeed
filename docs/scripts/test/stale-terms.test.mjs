@@ -15,10 +15,7 @@ const STALE =
 
 // Authored pages, relative to src/content/docs, still allowed to match STALE. Tasks 4 to 8 remove
 // entries as they rewrite the pages; the last task deletes the set.
-const PENDING = new Set([
-  'server/config.mdx',
-  'server/feeds.mdx',
-]);
+const PENDING = new Set([]);
 
 async function exists(path) {
   try {

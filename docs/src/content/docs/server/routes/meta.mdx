@@ -9,7 +9,7 @@ import RouteTable from '../../../../components/vulnfeed/RouteTable.astro';
 import Operation from '../../../../components/vulnfeed/Operation.astro';
 import CurlExample from '../../../../components/vulnfeed/CurlExample.astro';
 
-Three routes say whether the server is up and what it holds. `health` answers 200 while the `serve` process runs, `ready` answers 200 only when the database answers on `serve`'s read-only connection, and `listSources` reports the state of every configured source, feed and release ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)). Paging, errors and the default address are on the [route conventions](/vulnfeed-docs/server/routes/).
+Three routes say whether the server is up and what it holds. `health` answers 200 while the `serve` process runs, `ready` answers 200 only when `storage.dir` is readable and the published data of every enabled source item is in a schema this build reads, and 503 otherwise, and `listSources` reports the state of every configured source, feed and release ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)). Paging, errors and the default address are on the [route conventions](/vulnfeed-docs/server/routes/).
 
 Start with `listSources` when a route answers with an empty page. It is the health view: each feed shows `ok`, `stale`, `unavailable`, `never-loaded` or `disabled`, with the upstream version it was loaded with ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). What each state means is on [the feeds page](/vulnfeed-docs/server/feeds/#feed-states).
 
