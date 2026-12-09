@@ -29,7 +29,7 @@ MINOR_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
 REVISION="$(git rev-parse HEAD)"
 CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
-# # Authenticate to GHCR via GITHUB_TOKEN or active GitHub CLI session
+# Authenticate to GHCR via GITHUB_TOKEN or active GitHub CLI session
 # GH_USER="${GITHUB_ACTOR:-$OWNER}"
 # GH_TOKEN="${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
 # if [[ -z "$GH_TOKEN" ]]; then
@@ -75,8 +75,8 @@ for entry in "${MATRIX[@]}"; do
     "$context"
 
   echo "==> Pushing ${version_ref} and ${minor_ref}"
-#   podman manifest push --all "$version_ref" "docker://${version_ref}"
-#   podman manifest push --all "$version_ref" "docker://${minor_ref}"
+  podman manifest push --all "$version_ref" "docker://${version_ref}"
+  podman manifest push --all "$version_ref" "docker://${minor_ref}"
 done
 
 if [[ "$matched" -eq 0 ]]; then

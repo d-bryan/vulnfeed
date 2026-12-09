@@ -159,8 +159,13 @@ jobs:
         include:
           - target: serve
             image: vulnfeed
+            context: .
           - target: ingest
             image: vulnfeed-ingest
+            context: .
+          - target: data
+            image: vulnfeed-data
+            context: ./data
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -183,12 +188,17 @@ jobs:
             latest=false
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: ${{ matrix.context }}
           target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CREATED=${{ steps.meta.outputs.created }}
+            REVISION=${{ github.sha }}
+            URL=${{ github.server_url }}/${{ github.repository }}
+            VERSION=${{ steps.meta.outputs.version }}
 
   release:
     # On a version tag on master, after every check: goreleaser builds the six
