@@ -127,8 +127,18 @@ check: lint test hooks-test spec api-breaking sqlc-check tidy secret-scan ## che
 	git diff --exit-code api/
 
 image: clean-image ## image: remove, then build the serve and ingest images the compose file uses
-	@$(ENGINE) build --target serve -t localhost/vulnfeed:local -f Dockerfile .
-	@$(ENGINE) build --target ingest -t localhost/vulnfeed-ingest:local -f Dockerfile .
+	@$(ENGINE) build --target serve -t localhost/vulnfeed:local  \
+	--build-arg CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
+  	--build-arg REVISION="$(git rev-parse --short HEAD)" \
+  	-f Dockerfile .
+	@$(ENGINE) build --target ingest -t localhost/vulnfeed-ingest:local \
+	--build-arg CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
+  	--build-arg REVISION="$(git rev-parse --short HEAD)" \
+  	-f Dockerfile .
+	@$(ENGINE) build --target data -t localhost/vulnfeed-data:local \
+  	--build-arg CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
+  	--build-arg REVISION="$(git rev-parse --short HEAD)" \
+  	-f Dockerfile ./data
 	@echo ""
 	@$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed
 
