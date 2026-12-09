@@ -89,7 +89,7 @@ LOADED = [DATA_IMAGE] if FROM_SOURCE else [SERVE_IMAGE, DATA_IMAGE]
 local_resource(
     'vulnfeed-images',
     cmd='scripts/load-images.sh %s %s' % (CLUSTER, ' '.join(LOADED)),
-    env={'KUBE_CONTEXT': CONTEXT, 'RESTART_DEPLOYMENT': 'vulnfeed', 'KIND_EXPERIMENTAL_PROVIDER': 'podman'},
+    env={'KUBE_CONTEXT': CONTEXT, 'KUBE_NAMESPACE': 'default', 'RESTART_DEPLOYMENT': 'vulnfeed', 'KIND_EXPERIMENTAL_PROVIDER': 'podman'},
     labels=['server'],
 )
 # serve starts with all its data: the data image is mounted read-only.

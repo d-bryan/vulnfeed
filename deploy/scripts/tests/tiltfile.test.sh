@@ -110,6 +110,7 @@ for name in vulnfeed-postgresql vulnfeed-ingest vulnfeed-ingest-refresh vulnfeed
 	check "has no $name resource" lacks "\"$name\""
 done
 check "loads serve and the data image into kind" says "scripts/load-images.sh vulnfeed localhost/vulnfeed:0.1.2 localhost/vulnfeed-data:0.1.2"
+check "  … restarting serve in the namespace it deploys to" says "KUBE_NAMESPACE=default"
 check "builds the client" builds localhost/vulnfeed-client
 check "doesn't build serve by default (it loads the 0.1.2 image)" doesnt_build localhost/vulnfeed
 # Every object belongs to a named resource (e.g. the config ConfigMap).

@@ -20,6 +20,7 @@ cat >"$tmp/bin/podman" <<'EOF'
 echo "podman $*" >>"$STUB_DIR/calls"
 img=${*: -1}
 case "$1 $2" in
+"info "*) [ "$(cat "$STUB_DIR/podman-up")" = yes ] ;;
 "image inspect")
 	id=$(awk -v i="$img" '$1 == i { print $2 }' "$STUB_DIR/host-ids")
 	[ -n "$id" ] || { echo "Error: $img: image not known" >&2; exit 125; }
@@ -55,6 +56,7 @@ setup() {
 	: >"$tmp/stub/host-ids"
 	: >"$tmp/stub/node-ids"
 	echo "$1" >"$tmp/stub/deployment-exists"
+	echo yes >"$tmp/stub/podman-up"
 	shift
 	while [ $# -gt 0 ]; do
 		[ "$2" = - ] || echo "$1 $2" >>"$tmp/stub/host-ids"
@@ -63,11 +65,11 @@ setup() {
 	done
 }
 
-# run <image>...: the script against the stubs, with KUBE_CONTEXT and
-# RESTART_DEPLOYMENT as Tilt sets them; stdout, stderr and the exit code in
-# $out, $err and $rc.
+# run <image>...: the script against the stubs, with KUBE_CONTEXT,
+# KUBE_NAMESPACE and RESTART_DEPLOYMENT as Tilt sets them; stdout, stderr and
+# the exit code in $out, $err and $rc.
 run() {
-	env PATH="$tmp/bin:$PATH" STUB_DIR="$tmp/stub" KUBE_CONTEXT=kind-vulnfeed RESTART_DEPLOYMENT=vulnfeed \
+	env PATH="$tmp/bin:$PATH" STUB_DIR="$tmp/stub" KUBE_CONTEXT=kind-vulnfeed KUBE_NAMESPACE=default RESTART_DEPLOYMENT=vulnfeed \
 		"$root/scripts/load-images.sh" vulnfeed "$@" >"$tmp/out" 2>"$tmp/err"
 	rc=$?
 	out=$(cat "$tmp/out")
@@ -124,7 +126,7 @@ run $data
 check "reloads a changed image and restarts serve" exited 0
 check "  … loading it into the cluster" called "kind load docker-image $data --name vulnfeed"
 check "  … printing loaded" says "loaded $data"
-check "  … restarting the deployment in the kind context" called "kubectl --context kind-vulnfeed rollout restart deployment/vulnfeed"
+check "  … restarting the deployment in the kind context and Tilt's namespace" called "kubectl --context kind-vulnfeed --namespace default rollout restart deployment/vulnfeed"
 check "  … printing restarted" says "restarted vulnfeed"
 
 setup yes $data new -
@@ -136,6 +138,14 @@ run $data
 check "loads without restarting when serve isn't deployed yet" exited 0
 check "  … loading it" called "kind load docker-image $data"
 check "  … with no restart" not_called "rollout restart"
+check "  … saying why it didn't restart" complains "not restarting deployment/vulnfeed: not found in namespace default"
+
+setup yes $serve aaa aaa
+echo no >"$tmp/stub/podman-up"
+run $serve
+check "fails naming Podman when it can't be reached" exited 1
+check "  … not as a missing image" complains "load-images: Podman isn't reachable"
+check "  … and loads nothing" not_called "kind "
 
 setup yes $serve s1 s0 $data d1 d0
 run $serve $data
