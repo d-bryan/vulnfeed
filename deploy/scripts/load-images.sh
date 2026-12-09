@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Load local Podman images into a kind cluster's node, only when the node
+# doesn't already have that exact image, and restart a deployment if anything
+# was loaded. Tilt's vulnfeed-images resource runs it for the images make up
+# uses but doesn't build (the 12 GB data image above all).
+#
+#   scripts/load-images.sh <cluster> <image>...
+#
+# Every image must be in Podman; a missing one fails before anything loads.
+# For each image it prints one line:
+#   present <image>   the node has the same image ID; nothing to do
+#   loaded <image>    kind load docker-image copied it into the node
+# The IDs are compared here (Podman's image ID against crictl's on the node)
+# rather than read from kind's log, so a tag rebuilt with new content is
+# always reloaded. A reused tag changes nothing in the Deployment, so after
+# any load it restarts RESTART_DEPLOYMENT (when set and already deployed) and
+# prints "restarted <deployment>".
+#
+# Env: RESTART_DEPLOYMENT (optional) and KUBE_CONTEXT (required with it).
+# podman, kind and kubectl come from PATH. Single-node clusters only: the
+# node is <cluster>-control-plane.
+set -euo pipefail
+
+[ $# -ge 2 ] || {
+	echo "usage: scripts/load-images.sh <cluster> <image>..." >&2
+	exit 2
+}
+cluster=$1
+shift
+node="$cluster-control-plane"
+if [ -n "${RESTART_DEPLOYMENT:-}" ]; then
+	: "${KUBE_CONTEXT:?KUBE_CONTEXT must be set with RESTART_DEPLOYMENT}"
+fi
+
+# host_id <image>: Podman's image ID, or nothing when it isn't there.
+host_id() { podman image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
+
+for image in "$@"; do
+	if [ -z "$(host_id "$image")" ]; then
+		echo "load-images: $image not found in Podman: build it in the vulnfeed checkout (its make image tags :local; use those with VULNFEED_IMAGE_TAG=local)" >&2
+		exit 1
+	fi
+done
+
+loaded=0
+for image in "$@"; do
+	want=$(host_id "$image")
+	have=$(podman exec "$node" crictl inspecti -o go-template --template '{{.status.id}}' "$image" 2>/dev/null || true)
+	if [ "${have#sha256:}" = "${want#sha256:}" ]; then
+		echo "present $image"
+		continue
+	fi
+	kind load docker-image "$image" --name "$cluster"
+	echo "loaded $image"
+	loaded=1
+done
+
+if [ "$loaded" = 1 ] && [ -n "${RESTART_DEPLOYMENT:-}" ] &&
+	kubectl --context "$KUBE_CONTEXT" get deployment/"$RESTART_DEPLOYMENT" >/dev/null 2>&1; then
+	kubectl --context "$KUBE_CONTEXT" rollout restart deployment/"$RESTART_DEPLOYMENT"
+	echo "restarted $RESTART_DEPLOYMENT"
+fi

@@ -43,7 +43,8 @@ SHELL_FILES = $(shell git ls-files '*.sh')
 # the machine's API socket and BuildKit off (Podman's API has no BuildKit
 # session endpoint). Looked up only when a Tilt target runs.
 TILT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
-# Tiltfile options, e.g. make up TILT_ARGS=--ingest-all
+# Tiltfile options, e.g. make up TILT_ARGS=--from-source (build serve from the
+# vulnfeed checkout). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.2).
 TILT_ARGS ?=
 tilt_args = $(if $(strip $(TILT_ARGS)),-- $(TILT_ARGS))
 define tilt_env_check
@@ -165,7 +166,7 @@ ci-release: ## The release chain (release.yml) under act for the charts' version
 		--env RELEASE_BRANCH=$(shell git rev-parse --abbrev-ref HEAD)
 
 .PHONY: up
-up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--ingest-all loads everything)
+up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--from-source builds serve)
 	$(tilt_env_check)
 	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt up --context $(KUBE_CONTEXT) $(tilt_args)
 
