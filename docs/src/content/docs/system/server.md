@@ -47,9 +47,9 @@ The cost is a dependency on how accurately Huma (the Go API framework) downgrade
 
 ### 5. Cursor pagination over cached sorted sets
 
-The upstream interfaces return whole sets: every CVE ID, every advisory, every vendor and product pair. The server sorts each set once, caches it, and pages over it with a cursor that is the last sort key, so a page still resumes after a reload removes its key. Offset paging was rejected because pages shift during a re-ingest ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-005-cursor-pagination.md)).
+Some lists are whole sets: every CVE ID, every advisory, every vendor and product pair. The server reads each set from its own files once, sorts it, caches it against the generation of the files it read, and pages over it with a cursor that is the last sort key, so a page still resumes after a reload removes its key. Offset paging was rejected because pages shift during a re-ingest ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-005-cursor-pagination.md)).
 
-The cost is memory and a slow first request. Measured after a full ingest: 432,430 CVE IDs built in about 2 s on the first request, then warm pages in about 1 ms. Matching CPEs went through upstream's per-CVE path first, and took 114 s for `cpe:/o:linux:linux_kernel`. SQL over the CPE rows brought that to 0.42 s, held to upstream's answer by an equivalence test.
+The cost is memory, and a first request that waits while its list is built (none of the measurements times that build). On a Podman machine with 8 vCPUs and 14.9 GiB, after a full ingest on 2026-12-05, a fresh `serve` held 179.7 MB with the CVE ID list, the four advisory lists and seven CPE-matching lists built, and 737 MB after two latency runs and the CPE vendor, product and title lists as well. Walking every CVE ID takes 8,779 pages ([full-ingest measurements](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/tests/README.md)).
 
 ## Two smaller rules
 
