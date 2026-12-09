@@ -1,12 +1,17 @@
 ---
 title: The cpe schema
-description: The two tables of the cpe schema, the CPE dictionary and its load bookkeeping.
+description: The two tables of a CPE feed file, the CPE dictionary rows and the meta row, shared by the nvd and vuls feeds.
 sidebar:
   order: 2
 ---
 
 import Erd from '../../../../components/vulnfeed/Erd.astro';
 
-The `cpe` schema has two tables, created by [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary): `categorized_cpes` holds one row per CPE, with its URI, vendor, product, version and the rest of the parsed name, and `fetch_meta` is upstream's load bookkeeping. There are no relations to draw. All three CPE routes, [`listCpeVendorProducts`](/vulnfeed-docs/server/routes/cpe/#listcpevendorproducts), [`listCpes`](/vulnfeed-docs/server/routes/cpe/#listcpes) and [`searchCpes`](/vulnfeed-docs/server/routes/cpe/#searchcpes), read `categorized_cpes`: the vendor and product pairs, the CPEs of one pair and the titles ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-005-cursor-pagination.md)).
+Each CPE feed is a file of its own, and both feeds of a default ingest share this layout: `cpe/nvd` and `cpe/vuls` ([feeds](/vulnfeed-docs/server/feeds/)).
+
+- `cpe` holds the dictionary rows as fetched: vendor, product, the CPE as a URI and as a formatted string, its title, and whether it is deprecated, which a `CHECK` holds to 0 or 1. It is the one table here without a natural key, since one URI can carry several titles, so it keeps SQLite's rowid and gets two indexes instead, on vendor and product and on title. All three CPE routes read it: [`listCpeVendorProducts`](/vulnfeed-docs/server/routes/cpe/#listcpevendorproducts) for the vendor and product pairs, [`listCpes`](/vulnfeed-docs/server/routes/cpe/#listcpes) for the CPEs of one pair and [`searchCpes`](/vulnfeed-docs/server/routes/cpe/#searchcpes) for the titles ([storage design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md)).
+- `meta` is the one-row table every file carries, described on [its own page](/vulnfeed-docs/server/database/meta/).
+
+There are no relations to draw.
 
 <Erd schema="cpe" />

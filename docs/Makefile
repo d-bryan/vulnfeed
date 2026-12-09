@@ -26,7 +26,7 @@ sync: ## Sync the documentation from the other projects
 sync-check: ## Pre-check for sync
 	node scripts/sync-docs.mjs --check
 
-erd: ## Regenerate src/data/db.json from the schema dump
+erd: ## Build src/data/db.json from the synced src/data/schemas.json
 	node scripts/erd.mjs
 
 erd-check: ## Fail if src/data/db.json is stale

@@ -1,39 +1,49 @@
 ---
-title: The database
-description: One PostgreSQL schema per source, who owns and who reads each, why the dump has no foreign keys, and a diagram page for every schema.
+title: The data files
+description: One SQLite file per item under storage.dir, published whole by generation, and the four schemas that the 28 items share.
 sidebar:
   label: Overview
   order: 0
 ---
 
-A full ingest leaves 113 tables in five PostgreSQL schemas: one per source, plus one for vulnfeed's own status table. Every number on these pages comes from my own schema-only dump of a full ingest, taken with `pg_dump` 18.7 and kept as `data/vulnfeed-db-schema.sql` in this repo.
+Every item vulnfeed loads (a CVE or CPE feed, an OVAL release, or MSRC) is one SQLite file under `storage.dir`, and the 28 items of a default ingest share four schemas between them. `storage.dir` is `./data` for a host binary and `/var/lib/vulnfeed` in compose, and it has to be on local disk, since the ingest lock and SQLite's own locking are unreliable on a network filesystem ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
 
-## One schema per source
+## One file per item, published whole
 
-Upstream's three dictionaries each define a `fetch_meta` table, so loading them into one schema would collide. That is the only collision at the pinned versions, and it alone forced the decision: each source opens its own connection with `search_path=<schema>` in the DSN, and upstream's migrations run untouched inside it ([ADR-002](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)).
+```text
+<storage.dir>/
+  <source>/
+    .lock                  ingest's lock for the source
+    <item>/                cve/nvd, cpe/vuls, oval/redhat-9, msrc/msrc
+      CURRENT              names the live generation
+      <generation>.sqlite  one complete load of the item
+  status/
+    <source>.json          the last outcome of each of its items
+```
 
-| Schema | Tables | What it holds |
+A load never touches the live file. `ingest` builds a new generation under a temporary name, syncs it, renames it, and only then rewrites `CURRENT` to point at it, so `serve` reads the old load or the new one and never half of either. An item that fails keeps its previous generation and is flagged `unavailable` ([feed states](/vulnfeed-docs/server/feeds/#feed-states)). After a publish, `ingest` deletes the generations older than the previous one, which leaves a request that is still reading the old file time to finish ([storage design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md)).
+
+## Who writes and who reads
+
+`ingest` is the only writer. It takes a file lock per source (`<source>/.lock`), so a second `ingest` of a source that is already loading exits at once. `serve` opens every file read-only and immutable (`mode=ro&immutable=1`, which tells SQLite the file cannot change, so it writes no journal and takes no locks), and that is why it runs on a read-only mount with no database server behind it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)). When it opens a file it checks the schema version in the file's [`meta` row](/vulnfeed-docs/server/database/meta/) against the one the build reads, and an item in any other version answers 503 and keeps `/readyz` from going ready until it is reloaded.
+
+## Four schemas for 28 items
+
+I define the tables myself, and sqlc generates the Go that reads them from each source's `internal/source/<source>/sql/` ([cve schema.sql](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/internal/source/cve/sql/schema.sql)). Every table is `STRICT` (SQLite refuses a value of the wrong type instead of storing it), `CHECK` constraints hold the forms the API already requires (the CVE ID shape, a CPE part of `a`, `o` or `h`, an all-digit KB number), and the foreign keys are real. Every table with a natural key is keyed on it and declared `WITHOUT ROWID`; only `cpe` and `meta` keep a rowid.
+
+Items whose files have the same schema share a template, so the 28 come down to four:
+
+| Schema | Tables | Items |
 |---|---|---|
-| [`cve`](/vulnfeed-docs/server/database/cve/) | 94 | Eight CVE feeds, one table family per feed |
-| [`cpe`](/vulnfeed-docs/server/database/cpe/) | 2 | The CPE dictionary |
-| [`oval`](/vulnfeed-docs/server/database/oval/) | 12 | OVAL definitions, advisories and package matches |
-| [`msrc`](/vulnfeed-docs/server/database/msrc/) | 4 | Microsoft vulnerabilities and KB supersedence |
-| [`meta`](/vulnfeed-docs/server/database/meta/) | 1 | The status table behind `GET /v1/sources` |
+| [`cve`](/vulnfeed-docs/server/database/cve/) | 4 | 7 CVE feeds |
+| [`cpe`](/vulnfeed-docs/server/database/cpe/) | 2 | 2 CPE feeds |
+| [`oval`](/vulnfeed-docs/server/database/oval/) | 5 | 18 OVAL releases across nine families |
+| [`msrc`](/vulnfeed-docs/server/database/msrc/) | 3 | MSRC |
 
-`meta` is a schema of its own and never `public`. The `cve` and `cpe` migrations treat any table in `public` as a version 1 database and refuse to run, with a misleading "SchemaVersion is incompatible" error, so the status table stays out of it (ADR-002).
+Each count includes [`meta`](/vulnfeed-docs/server/database/meta/), the one-row table every file carries. JVN is the one feed that is off by default, for both CVE and CPE, so a default ingest has no JVN file and the templates list none ([feeds](/vulnfeed-docs/server/feeds/#what-is-on-by-default)).
 
-## Who owns it and who reads it
+## Where the templates come from
 
-Two roles, and the split is the whole access model. `vulnfeed_ingest` owns every schema and can migrate and write. `vulnfeed_serve` has `USAGE` on each schema and `SELECT` on each of the 113 tables, and nothing else. The dump shows both: `ALTER SCHEMA ... OWNER TO vulnfeed_ingest` and `GRANT USAGE ON SCHEMA ... TO vulnfeed_serve` for all five, then one `GRANT SELECT` per table, plus default privileges so a table `ingest` creates later is readable too.
+vulnfeed publishes them in [`schemas/`](https://github.com/d-bryan/vulnfeed/tree/bb5683e4eb6188c646920223042456a925c2616e/schemas): per schema, its `CREATE` statements as a `.sql` file and its ER diagram as a `.mmd` file, plus `manifest.tsv`, which maps each item to the SHA-256 of its schema and to the template with that hash. `make schemas` in vulnfeed dumps them from the data directory of a real ingest, so they describe the files as written, not as intended.
 
-The serve role also has `CONNECTION LIMIT 50`, and `serve` caps its pools so it holds at most 44 (ADR-002). `ingest` creates the schemas and the grants before it loads anything ([deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md)).
-
-## Why the lines are dashed
-
-The dump has no foreign key constraints. Upstream's GORM migrations create these tables and vulnfeed leaves them untouched (ADR-002), so no constraint ever gets added. I infer the relations instead: a `<singular>_id` integer column is drawn as a dashed line to the table named with the plural of that name (`advisory_id` points at `advisories`). That gives 85 relations in `cve` and 10 in `oval`, and none in the other three schemas. They are my reading of the names and nothing enforces them, so check a column before you build a join on one.
-
-Each diagram shows only the primary-key and `_id` columns, to keep a 94-table schema readable. Open a table under a diagram for every column, type and default.
-
-## Where the dump came from
-
-My own full ingest, dumped schema-only on 2026-12-03. It holds structure and no data: tables, columns, defaults, keys, indexes, owners and grants. To refresh it I take a new dump from a fresh ingest and regenerate the diagrams, and `data/README.md` in this repo has the steps.
+`make sync` copies the templates into this site, and `make erd` refuses to build when a template's header and the manifest disagree on the hash or the items, and a test checks that each schema page names exactly the items in the manifest and that the counts above match it. Each diagram is vulnfeed's `.mmd` file as published. Open a table under a diagram for every column, its type and whether it can be NULL, parsed from the `.sql`.

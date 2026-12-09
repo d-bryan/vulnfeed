@@ -55,7 +55,7 @@ test('root-relative hrefs and srcs carry the base', () => {
 });
 
 test('every internal href and src resolves to a built file', async () => {
-  assert.ok(pages.length >= 40, `only ${pages.length} pages`);
+  assert.ok(pages.length >= 35, `only ${pages.length} pages`);
   const urls = new Map(); // url → pages that use it
   for (const [from, url] of refs) {
     if (url.startsWith(PREFIX)) urls.set(url, [...(urls.get(url) ?? []), from]);

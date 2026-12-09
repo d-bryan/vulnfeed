@@ -23,9 +23,9 @@ mise install && pnpm install
 | `make dev` | Start the dev server. |
 | `make build` | Build the site into `dist/`. |
 | `make preview` | Serve the built site. |
-| `make sync` | Refresh the reference pages from the sibling repos. It also writes `src/data/{provenance,api,sdk}.json`, `src/data/config.yaml` and `public/openapi/*`, and stops if the server's and the SDK's operations differ. |
+| `make sync` | Refresh the reference pages from the sibling repos. It also writes `src/data/{provenance,api,sdk,schemas}.json`, `src/data/config.yaml` and `public/openapi/*`, and stops if the server's and the SDK's operations differ. |
 | `make sync-check` | Fail if any of the synced output is stale. |
-| `make erd` | Regenerate `src/data/db.json` from the schema dump in `data/`. |
+| `make erd` | Build `src/data/db.json` from the synced `src/data/schemas.json` (vulnfeed's schema templates). It fails when a template's header and vulnfeed's manifest disagree. |
 | `make erd-check` | Fail if `src/data/db.json` is stale. |
 | `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins, examples coverage and the 66-column limit on example lines). The copy rules gate the authored pages. |
 | `make test-site` | Run the checks on the built site. Run `make build` first, since they read `dist/`. |
@@ -35,7 +35,7 @@ mise install && pnpm install
 ## Rules
 
 - Never edit `src/content/docs/reference/`, `src/data/` or `public/openapi/`. They are generated: refresh them with `make sync` (and `make erd` for `src/data/db.json`) and check them with `make sync-check` and `make erd-check`. CI never runs the sync, it builds the committed content.
-- `data/vulnfeed-db-schema.sql` is the one hand-supplied input: a schema-only dump of a full ingest. `data/README.md` says where it came from and how to refresh it. Do not edit the dump by hand.
+- The Database pages come from vulnfeed's `schemas/` templates: `make sync` copies them into `src/data/schemas.json`, then `make erd` builds `src/data/db.json` from that file. Run both after vulnfeed's schemas change.
 - Every line in `examples/sdk/`, `examples/setup/` and `examples/patterns/` is at most 66 columns (tab = 2), the rendered code width. `make test` enforces it. `examples/package.json` has its own lockfile.
 - Authored pages link their GitHub sources pinned to the commit each repo was synced from. After `make sync` moves a repo, `make test` flags every authored link that still pins the old SHA: recheck that copy against the new source, then update the links.
 - The look comes from `obsidian-portfolio-design-system/`, which is read only. `DESIGN.md` there is the authority.
@@ -52,7 +52,6 @@ mise install && pnpm install
 - [ ] The first CI run shows `pnpm` on PATH after `jdx/mise-action`.
 - [ ] The repo's Pages source is set to the `gh-pages` branch.
 - [ ] Signed out, an anonymous reader can open the provenance links (the pinned `github.com/d-bryan/...` links) and run the HTTPS clones on the getting-started pages.
-- [ ] Once this repo has a remote, link `data/vulnfeed-db-schema.sql` and `data/README.md` from the Database overview. They are cited by name only today.
 - [ ] The vulnfeed OpenAPI document has no top-level schema descriptions, so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
 - [ ] Resolve each "I have not run it" hedge on the SDK pages, by running the step or keeping the wording:
   - `sdk/overview.mdx`: the `pnpm add` of a local tarball (checked on a dummy package only), the Angular `npm link` route, and the README's `npm install` and `npm run build` route in the Angular folder. None was run against the SDK.
