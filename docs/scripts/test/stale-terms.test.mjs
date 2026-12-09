@@ -20,9 +20,6 @@ const PENDING = new Set([
   'getting-started/server.md',
   'server/config.mdx',
   'server/feeds.mdx',
-  'system/charts.md',
-  'system/client.md',
-  'system/contract.md',
 ]);
 
 async function exists(path) {

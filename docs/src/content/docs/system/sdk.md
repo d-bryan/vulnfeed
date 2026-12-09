@@ -55,7 +55,7 @@ C# and PowerShell would suit the Windows audience of the MSRC data, but each add
 
 CI runs each SDK against a Prism mock of the 3.1 contract, pinned at 5.16.0 through a lockfile ([ADR-0018](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0018-prism-from-npm-pinned-by-lockfile.md)). A mock answers "does the SDK send and parse what the contract says". It cannot answer "does it work against the real server with real data" ([ADR-0008](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0008-test-layers.md)).
 
-For that, `make fixtures` builds a data snapshot with the pinned ingest image, in about 13 minutes, and `make test-integration` runs every scenario in every SDK against it. I kept that local: the server has no fixture dump and no offline mode, and its NVD CPE feed alone peaked at about 8.7 GiB of memory ([ADR-0017](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)). The cost is plain: CI never runs the SDKs against a real server. That evidence comes from my local runs before a release.
+For that, `make fixtures` writes two SQLite data directories, a full one and a partial one without OVAL, and `make test-integration` runs every scenario in every SDK against the pinned `serve` image, with each directory mounted read-only. The full directory comes from the pinned ingest image, which takes 13 minutes or more, or with `FROM=<dir>` from a copy of a server export, which takes seconds. A snapshot's identity is a hash of its file list, recorded next to the tests' expected values, so a run on any other snapshot stops before the first test ([ADR-0022](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0022-sqlite-data-directory-snapshots.md)). I kept all of this local: the server has no fixture dump and no offline mode, and its NVD CPE feed alone peaked at about 8.7 GiB of memory ([ADR-0017](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)). The cost is plain: CI never runs the SDKs against a real server. That evidence comes from my local runs before a release.
 
 ## Release rules
 
@@ -63,6 +63,7 @@ One version covers all five SDKs. A breaking API change needs a major bump (a mi
 
 ## Read more
 
-- [All 20 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/README.md), with their status and what superseded what.
+- [All 22 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/README.md), with their status and what superseded what.
 - [The five specs on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/specs/README.md): the spec pipeline, generation, testing, API docs, and release tooling and CI.
-- [Full change history](https://github.com/d-bryan/vulnfeed-sdk/tree/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/history/openspec/changes): every OpenSpec change, archived with its proposal, design and tasks.
+- [The requirements on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/requirements/README.md): one file per capability in `docs/requirements/`, each requirement a `SHALL` sentence with its scenarios.
+- [Early change history](https://github.com/d-bryan/vulnfeed-sdk/tree/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/history/openspec/changes): every OpenSpec change made until 2026-12-08, archived with its proposal, design and tasks.

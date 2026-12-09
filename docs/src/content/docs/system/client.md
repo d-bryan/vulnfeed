@@ -14,7 +14,7 @@ It is React 19, TypeScript, Material UI, TanStack Query and React Router, built 
 flowchart TB
   browser["Browser"] -->|same origin| nginx["nginx<br/>app + /v1 proxy"]
   nginx -->|"Host: localhost"| serve["vulnfeed serve"]
-  serve --> pg[("PostgreSQL")]
+  serve --> data[("vulnfeed export<br/>VULNFEED_DATA, read‑only")]
 ```
 
 ## Five choices and what they cost
@@ -27,7 +27,7 @@ The cost is one more thing to wire: the middleware cannot see which SDK method m
 
 ### 2. TanStack Query and React Router, not plain hooks
 
-Loading, error and caching state for 14 operations, written by hand, is more code and more room for inconsistency in something meant to be read. TanStack Query's `useInfiniteQuery` maps directly onto vulnfeed's cursor paging: **Load more** passes `nextCursor` back until none comes back. React Router puts every input in the URL, so a screenshot or a link lands on one view, and IDs link across screens: CPE → its CVEs → CVE detail → OVAL fix → MSRC KB ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#what-it-shows)).
+I didn't want to write loading, error and caching state by hand for 14 operations: in a demo people read, that is more code and more places for the screens to disagree. TanStack Query's `useInfiniteQuery` maps directly onto vulnfeed's cursor paging, where **Load more** passes `nextCursor` back until none comes back, and React Router puts every input in the URL, so a screenshot or a link lands on one view and IDs link across screens ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#what-it-shows)). A reader can follow one CVE from CPE → its CVEs → CVE detail → OVAL fix → MSRC KB.
 
 The cost is two dependencies. Tables stay plain MUI with a **Load more** button rather than MUI X DataGrid, whose numbered pages fit cursor paging poorly.
 
@@ -45,15 +45,15 @@ The cost is configuration for other deployments: two `NGINX_*` variables set the
 
 ### 5. Include the server's compose file, never copy it
 
-The client's `compose.yaml` includes vulnfeed's own `deploy/compose.yaml` and adds one `client` service, so the hardening and the ingest service are exactly the server's ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#run-it)).
+The client's `compose.yaml` includes vulnfeed's own `deploy/compose.yaml` and adds one `client` service, so the hardening and the ingest service are exactly the server's. The stack runs no database and has no data volume of its own: `serve` reads a vulnfeed export from the host directory in `VULNFEED_DATA`, bound read-only, so `podman compose down` never touches the data ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#run-it)).
 
-The cost is a second file, `compose.vulnfeed.yaml`, merged over the included one to rename containers and move the API to `127.0.0.1:18080`, so this stack runs next to the server's own without a clash.
+The cost is a second file, `compose.vulnfeed.yaml`, merged over the included one to rename containers, move the API to `127.0.0.1:18080` and swap the server's data volume for that read-only bind, so this stack runs next to the server's own without a clash ([compose.vulnfeed.yaml](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/compose.vulnfeed.yaml)). `VULNFEED_DATA` is required and has to be an absolute path: without it compose stops and names it, rather than starting on an empty volume.
 
 ## Data and checks
 
-The README lists six loads that light up every screen and every cross-link; a full export downloads more than 3 GB and takes about 20 minutes ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#load-the-data)). CI runs the same `make` targets a developer runs, and `make check` runs every one of them locally ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#develop)). The browser check against a running server stays manual, because CI cannot run the stack.
+The data is loaded outside the stack, with vulnfeed's own Makefile: `make -C ../vulnfeed export` writes every source into `../vulnfeed/data`, which downloads more than 3 GB and takes about 20 minutes. Six scoped loads (`SYNC=` with one feed, release or source each) are the minimum that lights up every screen and every cross-link ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#load-the-data)). I have verified this setup with Podman on macOS; on Linux the export directory has to be filled by a host `bin/vulnfeed ingest` instead ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#run-it)). CI runs the same `make` targets a developer runs, and `make check` runs every one of them locally ([README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#develop)). The browser check against a running server stays manual, because CI cannot run the stack.
 
 ## Read more
 
 - [Client README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md), with every screen, how to run it and how to load the data.
-- [The v0.1.1 design](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/docs/superpowers/specs/2026-12-09-vulnfeed-v0.1.1-design.md), the move to the SQLite server.
+- [The v0.1.1 design](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/docs/superpowers/specs/2026-12-09-vulnfeed-v0.1.1-design.md), how the client runs on a vulnfeed export.

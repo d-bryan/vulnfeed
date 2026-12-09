@@ -6,46 +6,43 @@ sidebar:
   label: Charts
 ---
 
-`vulnfeed-charts` runs the server and the client on Kubernetes. It holds a Helm chart for the server (the API, the ingest Jobs that load data, and PostgreSQL), a chart for the client, and a local kind cluster on Podman that Tilt drives from sibling checkouts of the other repos ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md)).
+`vulnfeed-charts` runs the server and the client on Kubernetes. It holds a Helm chart for the server (`serve`, reading its SQLite files from a data image mounted read-only), a chart for the client, and a local kind cluster on Podman that Tilt drives from sibling checkouts of the other repos ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md)).
 
 ```mermaid
 flowchart TB
   tilt["Tilt<br/>kind on Podman"] -->|deploys| client["vulnfeed‑client<br/>nginx"]
   tilt -->|deploys| serve["vulnfeed serve"]
   client -->|/v1| serve
-  serve --> pg[("PostgreSQL 18")]
-  job["ingest Jobs<br/>first load, refresh"] --> pg
+  serve --> data[("data image<br/>read-only")]
   pf["port‑forwards<br/>127.0.0.1 only"] -.-> client
   pf -.-> serve
 ```
 
-`make up` creates the cluster if needed and starts Tilt, which builds the three images, installs both charts, loads a small data set and forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. `make e2e` does the same without the UI and exits 0 only when the smoke checks pass.
+`make up` creates the cluster if needed and starts Tilt, which builds the client image, loads the server's two local images (`localhost/vulnfeed:0.1.2` and `localhost/vulnfeed-data:0.1.2`) into the node, installs both charts and forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. There is no load step: the data is there when `serve` starts. `make e2e` does the same without the UI and exits 0 only when the smoke checks pass ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#run-the-stack)).
 
 ## Five choices and what they cost
 
 ### 1. Two independent charts, not an umbrella
 
-I picked two independent charts, one for the server and one for the client, that Tilt installs and orders, which mirrors the compose layout ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md)).
+I picked two independent charts, one for the server and one for the client, that Tilt installs in order, the client after the server ([Tiltfile](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/Tiltfile)). Both also install with plain Helm, and the client chart finds the server through the server chart's Service by name, so the two only have to share a namespace ([values.yaml](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/charts/vulnfeed-client/values.yaml)).
 
-The cost is two installs instead of one, and copies of the server's two role files. Those are byte copies, and `make sync-check` diffs them against the server checkout.
+The cost is two installs instead of one, and an order a plain Helm user keeps by hand. There is no published client image yet either, so the client chart's `image` is required ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#install-with-helm)).
 
-### 2. Data loads in the background, and only once
+### 2. The data is an image, mounted read-only
 
-A full load takes about 35 minutes on 8 vCPUs. The first version made `serve` wait for data, and `helm install --wait` then failed whenever the first item took longer than the Deployment's 10-minute progress deadline. I removed the gate: `serve` and the client come up as soon as PostgreSQL answers and fill in as sources finish, and `/v1/sources` shows what has loaded.
+`serve` reads vulnfeed's SQLite files from `data.image`, mounted as a Kubernetes image volume at `/var/lib/vulnfeed`, its `storage.dir`. The data image holds the whole `storage.dir` tree, built by the same vulnfeed version as `serve`. Nothing in the cluster writes it and nothing loads data, so `serve` is stateless ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#data-the-data-image)). The release has no claims and no Jobs, and `helm uninstall` leaves nothing behind ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#install-with-helm)).
 
-A first-load Job skips everything when the database already has data or another load holds the server's lock, so re-creating it never loads twice. A CronJob refreshes at 03:00 UTC on the 1st and 15th, the closest cron gets to every 14 days, and the server's `stale_after` is set to 18 days to cover the longest gap.
+The cost is the platform and the disk. The chart needs Kubernetes 1.36 or later, on nodes whose container runtime supports image volumes; kind's containerd 2.3.4 works, and on a runtime without it the chart installs but the pod never starts ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#install-with-helm)). In the kind node, loading the 12 GB data image used about 22 GB of the Podman machine's disk, on top of Podman's own copy ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#data-the-data-image)).
 
-The cost: while a first load runs, which is about 35 minutes for everything, the client answers with no data, then partial data. A failed load is not retried until the next refresh, or until someone starts one by hand.
+### 3. New data is a new tag, rolled out before the old pod goes
 
-### 3. The chart owns the database claim, so it can grow
+A data release is a new image tag, and `helm upgrade --set data.image=<new>` rolls `serve`; `helm rollback` goes back the same way. The plan is a new data image every 14 days, so `stale_after` is 18 days, and once the mounted data is older than that `/v1/sources` reports it `stale`, the sign a release is overdue. The rollout uses `maxUnavailable: 0`, so the new pod has its image pulled and its files in place before the old one goes, and `progressDeadlineSeconds` is 1800, because on a cluster that pulls from a registry every node pulls the 12 GB image first ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#data-the-data-image), [values.yaml](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/charts/vulnfeed/values.yaml)).
 
-A full `ingest all` measured 12 GB of data and 15 GB on disk. A StatefulSet's `volumeClaimTemplates` cannot be resized, so the chart creates its own claim, 30Gi by default, and raising `postgresql.storage` expands it in place when the StorageClass allows it ([values.yaml](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/charts/vulnfeed/values.yaml)).
-
-The cost is what `helm uninstall` leaves behind: the claim survives with the data, and a new install under the same name adopts it, so it must reuse the same three passwords. The chart never generates passwords, because Tilt renders with `helm template`, where generated values would change on every deploy and stop matching the database.
+The cost: refreshing is by hand until there is a pipeline (export in the vulnfeed checkout, build the image under a new tag, load or push it, upgrade), and `helm upgrade --wait` needs a `--timeout` as long as that deadline, since Helm's default is 5 minutes. A rebuilt image under the same tag changes nothing in the Deployment, so nothing restarts. Under Tilt, the load step catches that case and restarts `serve` itself ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#data-the-data-image)).
 
 ### 4. Pin everything, expose nothing
 
-Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Only local builds named `localhost/<name>:<tag>` are exempt. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/CONTRIBUTING.md)).
+Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Only local images named `localhost/<name>:<tag>` are exempt: Tilt's builds, the images Tilt loads, and the server chart's defaults until the vulnfeed images are published. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/CONTRIBUTING.md)).
 
 The cost is upkeep: Dependabot opens a weekly pull request into `staging` to keep the action pins current.
 
@@ -57,9 +54,9 @@ The cost is that CI never installs the charts. That evidence comes from `make e2
 
 ## Podman, without a registry
 
-The riskiest piece was getting images built on Podman into the kind node, and it was proven first. Tilt's built-in kind support works without a local registry: it builds through Podman's Docker-compatible API and loads each image with `kind load`. It needs `DOCKER_BUILDKIT=0`, because Podman's API has no BuildKit session endpoint ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#how-images-reach-kind-on-podman)).
+The riskiest piece was getting images built on Podman into the kind node, and it was proven first. Tilt's built-in kind support works without a local registry: it builds through Podman's Docker-compatible API and loads each image with `kind load`. It needs `DOCKER_BUILDKIT=0`, because Podman's API has no BuildKit session endpoint. The two vulnfeed images go the same way through `scripts/load-images.sh`, which skips an image the node already has with the same ID. The first load of the data image takes about two minutes and needs about 12 GB free in the host's temp directory while it runs ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#run-the-stack), [README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#how-images-reach-kind-on-podman)).
 
 ## Read more
 
 - [Charts README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md), with the checks, the local stack and the data image.
-- [The data image design](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md), why serve reads its data from an image.
+- [The data image design](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md), why `serve` reads its data from an image.
