@@ -27,11 +27,15 @@ helm test vulnfeed
 
 - On any other cluster, push both images to a registry the nodes can reach
   and set `serve.image` and `data.image`; add `imagePullSecrets` for a
-  private one (the kubelet pulls the data image with them).
+  private one (the kubelet pulls the data image with them). Each node pulls
+  the multi-gigabyte data image before serve starts, so give `--wait` a
+  `--timeout 30m` (Helm's default is 5m; the rollout's own deadline,
+  `serve.progressDeadlineSeconds`, is 30 minutes).
 - Needs Kubernetes 1.36 or later: image volumes are on by default from 1.36.
-- New data: `helm upgrade ... --reuse-values --set data.image=<new image>`
-  rolls serve with `maxUnavailable: 0`; `helm rollback` goes back. Use a new
-  tag per data build: a reused tag changes nothing in the Deployment.
+- New data: `helm upgrade ... --reset-then-reuse-values --set
+  data.image=<new image> --wait --timeout 30m` rolls serve with
+  `maxUnavailable: 0`; `helm rollback` goes back. Use a new tag per data
+  build: a reused tag changes nothing in the Deployment.
 - `/v1/sources` marks data `stale` once it is older than
   `config.stale_after` (18 days).
 - From 0.1.x there is no in-place upgrade: uninstall, delete the kept
@@ -72,7 +76,7 @@ Kubernetes: `>=1.36.0-0`
 | serve.resources.requests.cpu | string | `"100m"` |  |
 | serve.resources.requests.memory | string | `"256Mi"` |  |
 | serve.resources.limits.memory | string | `"1536Mi"` |  |
-| serve.progressDeadlineSeconds | int | `1800` | How long a rollout may take before it fails. A new data version means each node pulls a 12 GB image before the new pod starts; Kubernetes' default of 600 s can pass on a slow link, and Helm 4 fails the release on ProgressDeadlineExceeded. |
+| serve.progressDeadlineSeconds | int | `1800` | How long a rollout may take before Kubernetes marks it failed (ProgressDeadlineExceeded). A new data version means each node pulls a 12 GB image before the new pod starts, and Kubernetes' default of 600 s can pass on a slow link. `helm upgrade --wait` stops waiting at its own `--timeout` (default 5m), so give it at least as long: `--timeout 30m`. |
 | data.image | string | `"localhost/vulnfeed-data:0.1.2"` | Required. The data image serve mounts read-only as its storage.dir (an image volume): vulnfeed's SQLite files, built by the same vulnfeed version as serve. New data is a new reference: `helm upgrade --set data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag per data build; a reused tag changes nothing in the Deployment, so nothing restarts. A local tag until published, like serve.image. |
 | data.pullPolicy | string | `"IfNotPresent"` | Pull policy for the data image. IfNotPresent uses an image already on the node, e.g. one loaded with `kind load`. |
 | data.path | string | `"var/lib/vulnfeed"` | Where the storage.dir tree sits inside the data image, relative to its root. Only this directory is mounted. |

@@ -12,9 +12,11 @@ never a public Service.
 /v1/sources shows each source's data and marks it stale once it is older
 than config.stale_after ({{ .Values.config.stale_after | default "vulnfeed's default" }}).
 
-New data is a new data image (use a new tag per build). Roll it out with:
+New data is a new data image (use a new tag per build). Roll it out with
+the following; each node may first pull a multi-gigabyte image, so wait
+longer than Helm's 5m default:
 
-  helm upgrade {{ .Release.Name }} <chart> --namespace {{ $ns }} --reuse-values --set data.image=<new image>
+  helm upgrade {{ .Release.Name }} <chart> --namespace {{ $ns }} --reset-then-reuse-values --set data.image=<new image> --wait --timeout 30m
 
 and go back with `helm rollback {{ .Release.Name }} --namespace {{ $ns }}`.
 

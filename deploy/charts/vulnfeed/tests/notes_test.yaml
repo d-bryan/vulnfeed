@@ -30,3 +30,8 @@ tests:
     asserts:
       - matchRegexRaw:
           pattern: --set data.image=
+
+  - it: waits for a new data image as long as the rollout deadline, not Helm's 5m default
+    asserts:
+      - matchRegexRaw:
+          pattern: --set data.image=<new image> --wait --timeout 30m

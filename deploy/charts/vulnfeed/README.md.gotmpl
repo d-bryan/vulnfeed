@@ -27,11 +27,15 @@ helm test vulnfeed
 
 - On any other cluster, push both images to a registry the nodes can reach
   and set `serve.image` and `data.image`; add `imagePullSecrets` for a
-  private one (the kubelet pulls the data image with them).
+  private one (the kubelet pulls the data image with them). Each node pulls
+  the multi-gigabyte data image before serve starts, so give `--wait` a
+  `--timeout 30m` (Helm's default is 5m; the rollout's own deadline,
+  `serve.progressDeadlineSeconds`, is 30 minutes).
 - Needs Kubernetes 1.36 or later: image volumes are on by default from 1.36.
-- New data: `helm upgrade ... --reuse-values --set data.image=<new image>`
-  rolls serve with `maxUnavailable: 0`; `helm rollback` goes back. Use a new
-  tag per data build: a reused tag changes nothing in the Deployment.
+- New data: `helm upgrade ... --reset-then-reuse-values --set
+  data.image=<new image> --wait --timeout 30m` rolls serve with
+  `maxUnavailable: 0`; `helm rollback` goes back. Use a new tag per data
+  build: a reused tag changes nothing in the Deployment.
 - `/v1/sources` marks data `stale` once it is older than
   `config.stale_after` (18 days).
 - From 0.1.x there is no in-place upgrade: uninstall, delete the kept

@@ -219,7 +219,8 @@ it, and nothing loads data: new data is a new image.
 - **Rollout:** a new `data.image` rolls serve with `maxUnavailable: 0`, so
   the new pod (image pulled, files there) is ready before the old one goes.
   On a cluster that pulls from a registry each node pulls the 12 GB image
-  first; `serve.progressDeadlineSeconds` (1800) allows for it.
+  first; `serve.progressDeadlineSeconds` (1800) allows for it, and
+  `helm upgrade --wait` needs a `--timeout` as long (Helm's default is 5m).
 - **Disk:** a node keeps the data image's content and its unpacked snapshot.
   In the kind node, loading `localhost/vulnfeed-data:0.1.2` used about 22 GB
   of the Podman machine's disk, on top of Podman's own copy. `make down`
@@ -244,7 +245,8 @@ To publish new data by hand (until there is a pipeline):
 
    ```sh
    helm upgrade vulnfeed charts/vulnfeed --kube-context kind-vulnfeed \
-     --reuse-values --set data.image=localhost/vulnfeed-data:<new> --wait
+     --reset-then-reuse-values --set data.image=localhost/vulnfeed-data:<new> \
+     --wait --timeout 30m
    helm rollback vulnfeed --kube-context kind-vulnfeed
    ```
 

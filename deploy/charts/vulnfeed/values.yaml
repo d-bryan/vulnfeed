@@ -29,10 +29,11 @@ serve:
       memory: 256Mi
     limits:
       memory: 1536Mi
-  # -- How long a rollout may take before it fails. A new data version means
-  # each node pulls a 12 GB image before the new pod starts; Kubernetes'
-  # default of 600 s can pass on a slow link, and Helm 4 fails the release
-  # on ProgressDeadlineExceeded.
+  # -- How long a rollout may take before Kubernetes marks it failed
+  # (ProgressDeadlineExceeded). A new data version means each node pulls a
+  # 12 GB image before the new pod starts, and Kubernetes' default of 600 s
+  # can pass on a slow link. `helm upgrade --wait` stops waiting at its own
+  # `--timeout` (default 5m), so give it at least as long: `--timeout 30m`.
   progressDeadlineSeconds: 1800
 
 data:
