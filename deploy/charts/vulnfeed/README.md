@@ -39,8 +39,10 @@ helm test vulnfeed
 - `/v1/sources` marks data `stale` once it is older than
   `config.stale_after` (18 days).
 - From 0.1.x there is no in-place upgrade: uninstall, delete the kept
-  `<release>-postgresql-data` claim and `<release>-ingest*` Jobs, then
-  install.
+  `<fullname>-postgresql-data` claim and `<fullname>-ingest*` Jobs, then
+  install. `<fullname>` is the release name when it contains `vulnfeed`
+  (release `vulnfeed` gives `vulnfeed-postgresql-data`), otherwise
+  `<release>-vulnfeed`, or `fullnameOverride`.
 
 The repository README covers the local kind + Tilt stack and publishing new
 data in detail.
