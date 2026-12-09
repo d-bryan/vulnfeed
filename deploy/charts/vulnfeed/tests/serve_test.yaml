@@ -139,6 +139,22 @@ tests:
       - failedTemplate:
           errorPattern: "data.image is required"
 
+  - it: fails naming data.image when data.image is only whitespace
+    template: serve-deployment.yaml
+    set:
+      data.image: " "
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
+  - it: fails naming data.image when the whole data block is removed
+    template: serve-deployment.yaml
+    set:
+      data: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
   - it: passes imagePullSecrets to the pod that pulls the data image
     template: serve-deployment.yaml
     set:
