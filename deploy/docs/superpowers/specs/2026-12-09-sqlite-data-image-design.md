@@ -437,3 +437,18 @@ Podman machine with 8 vCPU, 14.9 GiB, 372 GiB disk).
   cluster that pulls from a registry, pulling 12.3 GB dominates instead,
   which is what the 1800 s `progressDeadlineSeconds` is for.
 - **Loader chosen:** `kind load docker-image`.
+
+Verification (Task 7, same day):
+
+- `make e2e`: `vulnfeed-images` printed `present` for both images, the four
+  smoke checks passed, and `/v1/sources` listed 28 enabled items, all `ok`.
+- A rolling data change with plain Helm (release `roll`, `data.image` moved
+  from `localhost/vulnfeed-data:0.1.2` to a second tag `0.1.2-b` of the same
+  image): the new pod was Ready about 5 ms before the old one was marked for
+  deletion, and `helm test` passed.
+- Loading a second tag of an image the node already has: kind 0.33.0 tries
+  `ctr images tag` on the node, which failed here, and falls back to loading
+  the whole image again (about two minutes for the data image).
+- `podman untag` and `podman rmi` on a tag of a multi-arch index resolve to
+  the host-platform child and fail with `tag not known`; `podman manifest rm
+  <tag>` removes just that tag when the index has another.
