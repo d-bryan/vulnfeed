@@ -1,0 +1,21 @@
+erDiagram
+    kb_supersedence {
+        TEXT kb_id PK "NOT NULL"
+        TEXT superseded_by "NOT NULL"
+    }
+    meta {
+        INTEGER singleton PK
+        TEXT module "NOT NULL"
+        TEXT item "NOT NULL"
+        INTEGER schema_version "NOT NULL"
+        TEXT code_version "NOT NULL"
+        TEXT upstream_version "NOT NULL"
+        TEXT upstream_revision "NOT NULL"
+        TEXT generation "NOT NULL"
+        TEXT loaded_at "NOT NULL"
+        INTEGER records "NOT NULL"
+    }
+    vulnerability {
+        TEXT cve_id PK "NOT NULL"
+        BLOB record "NOT NULL"
+    }

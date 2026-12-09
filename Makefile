@@ -26,8 +26,11 @@ SYNC ?= all
 # DEST: the host directory `make export` fills (the host binary's default
 # storage.dir, git-ignored).
 DEST ?= ./data
+# SCHEMA_OUT: the host directory where the database schemas are dumped by `make schemas` (default ./schemas)
+SCHEMA_OUT ?= ./schemas
+# DEFAULTS
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync export down clean clean-image
+.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync export down clean clean-image schemas
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -193,4 +196,7 @@ clean: ## clean: stop the stack and delete its data volume (vfdata, every publis
 clean-image: ## clean-image: remove the built vulnfeed images
 	@echo "Removing vulnfeed images..."
 	@$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed | xargs -r $(ENGINE) rmi --force
+
+schemas: ## schemas: dump the database schemas into the host directory SCHEMA_OUT (default ./schemas)
+	./scripts/dump-schemas.sh $(DEST) $(SCHEMA_OUT)
 

@@ -1,0 +1,48 @@
+erDiagram
+    advisory {
+        TEXT advisory_id PK "NOT NULL"
+        TEXT cve_id PK "NOT NULL"
+    }
+    cpe_row {
+        TEXT part PK "NOT NULL"
+        TEXT vendor PK "NOT NULL"
+        TEXT product PK "NOT NULL"
+        TEXT cve_id PK,FK "NOT NULL"
+        INTEGER seq PK "NOT NULL"
+        TEXT uri "NOT NULL"
+        TEXT fs "NOT NULL"
+        TEXT wfn "NOT NULL"
+        TEXT version "NOT NULL"
+        TEXT cpe_update "NOT NULL"
+        TEXT edition "NOT NULL"
+        TEXT language "NOT NULL"
+        TEXT software_edition "NOT NULL"
+        TEXT target_sw "NOT NULL"
+        TEXT target_hw "NOT NULL"
+        TEXT other "NOT NULL"
+        TEXT version_start_including "NOT NULL"
+        TEXT version_start_excluding "NOT NULL"
+        TEXT version_end_including "NOT NULL"
+        TEXT version_end_excluding "NOT NULL"
+        BLOB env
+    }
+    meta {
+        INTEGER singleton PK
+        TEXT module "NOT NULL"
+        TEXT item "NOT NULL"
+        INTEGER schema_version "NOT NULL"
+        TEXT code_version "NOT NULL"
+        TEXT upstream_version "NOT NULL"
+        TEXT upstream_revision "NOT NULL"
+        TEXT generation "NOT NULL"
+        TEXT loaded_at "NOT NULL"
+        INTEGER records "NOT NULL"
+    }
+    record {
+        TEXT cve_id PK "NOT NULL"
+        BLOB model "NOT NULL"
+        BLOB source
+        TEXT source_sha256
+    }
+
+    record ||--o{ cpe_row : "cve_id"

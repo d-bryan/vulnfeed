@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REGISTRY="ghcr.io"
+REGISTRY="localhost"
 OWNER="${GITHUB_REPOSITORY_OWNER:-d-bryan}"
 REPO_URL="https://github.com/${OWNER}/vulnfeed"
 PLATFORMS="linux/amd64,linux/arm64"
@@ -32,7 +32,7 @@ CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 # Authenticate to GHCR via GITHUB_TOKEN or active GitHub CLI session
 # GH_USER="${GITHUB_ACTOR:-$OWNER}"
 # GH_TOKEN="${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
-# if [[ -z "$GH_TOKEN" ]]; then
+# if [[ -z "$GH_TOKEN" ]]; thenp
 #   echo "Error: Export GITHUB_TOKEN (with write:packages scope) or run 'gh auth login' first." >&2
 #   exit 1
 # fi
@@ -53,14 +53,14 @@ for entry in "${MATRIX[@]}"; do
     exit 1
   fi
 
-  image_repo="${REGISTRY}/${OWNER}/${image}"
+  image_repo="${REGISTRY}/${image}"
   version_ref="${image_repo}:${VERSION}"
   minor_ref="${image_repo}:${MINOR_VERSION}"
 
   echo "==> Building ${image} (target=${target}, context=${context}) for ${PLATFORMS} [${VERSION}, ${MINOR_VERSION}]"
 
   # Clear any stale local manifest list so Podman does not append duplicate digests
-  podman manifest rm "$version_ref" 2>/dev/null || true
+#   podman manifest rm "$version_ref" 2>/dev/null || true
 
   podman build \
     --jobs=2 \
@@ -74,9 +74,9 @@ for entry in "${MATRIX[@]}"; do
     --build-arg "VERSION=${VERSION}" \
     "$context"
 
-  echo "==> Pushing ${version_ref} and ${minor_ref}"
-  podman manifest push --all "$version_ref" "docker://${version_ref}"
-  podman manifest push --all "$version_ref" "docker://${minor_ref}"
+  echo "==> Finished ${version_ref} and ${minor_ref}"
+#   podman manifest push --all "$version_ref" "docker://${version_ref}"
+#   podman manifest push --all "$version_ref" "docker://${minor_ref}"
 done
 
 if [[ "$matched" -eq 0 ]]; then
