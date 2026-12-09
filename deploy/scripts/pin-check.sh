@@ -2,8 +2,9 @@
 # "Pin everything" (CLAUDE.md), checked line by line:
 #   - uses: an action by a 40-hex commit SHA (local ./ actions are exempt);
 #   - runs-on: never a *-latest runner;
-#   - image: (and kindest/node) references carry @sha256:, except localhost/
-#     builds, which Tilt replaces;
+#   - image: (and kindest/node) references carry @sha256:, except local
+#     images named localhost/<name>:<tag>: Tilt-built or loaded, and chart
+#     defaults until published;
 #   - no :latest tag anywhere.
 # Comments are ignored. Each finding names file:line.
 #

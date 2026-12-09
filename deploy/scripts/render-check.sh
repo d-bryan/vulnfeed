@@ -2,8 +2,9 @@
 # Render each chart with its minimal (values/ci/minimal-<chart>.yaml) and dev
 # (values/dev/<chart>.yaml) values and check the result:
 #   - kubeconform -strict against the cluster's Kubernetes version;
-#   - every image is pinned by @sha256 digest, or is a local build named
-#     localhost/<name>:<tag> (which Tilt replaces);
+#   - every image, in a container or an image volume's reference, is pinned
+#     by @sha256 digest, or is a local image named localhost/<name>:<tag>
+#     (Tilt-built or loaded, and the chart defaults until published);
 #   - with the minimal values, no Service is of type NodePort or LoadBalancer.
 #
 # Usage: KUBE_VERSION=1.37.0 scripts/render-check.sh <chart>...
@@ -38,7 +39,9 @@ for chart in "$@"; do
 			fail=1
 		fi
 
-		images=$(printf '%s\n' "$out" | sed -nE 's/^[[:space:]]*(-[[:space:]]+)?image:[[:space:]]*"?([^"[:space:]]+)"?.*$/\2/p')
+		# Container images (image: <ref>) and image volumes (image: then
+		# reference: <ref>); an image volume's own "image:" line has no value.
+		images=$(printf '%s\n' "$out" | sed -nE 's/^[[:space:]]*(-[[:space:]]+)?(image|reference):[[:space:]]*"?([^"[:space:]]+)"?.*$/\3/p')
 		for image in $images; do
 			if [[ ! $image =~ @sha256:[0-9a-f]{64}$ && $image != localhost/* ]]; then
 				echo "FAIL $label: unpinned image $image (want <name>@sha256:<digest> or localhost/<name>:<tag>)"

@@ -26,6 +26,11 @@ pod() { # pod <image>
 	printf 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: p\nspec:\n  containers:\n    - name: c\n      image: %s\n' "$1"
 }
 
+imgvol() { # imgvol <reference>: a pinned pod with an image volume of <reference>
+	pod "docker.io/library/busybox:1.37@$digest"
+	printf '      volumeMounts:\n        - name: d\n          mountPath: /d\n  volumes:\n    - name: d\n      image:\n        reference: %s\n' "$1"
+}
+
 chart good "$(pod "docker.io/library/busybox:1.37@$digest")
 ---
 $(pod localhost/thing:dev)
@@ -39,6 +44,8 @@ spec:
   ports:
     - port: 80"
 chart unpinned "$(pod docker.io/library/busybox:1.37)"
+chart volume-unpinned "$(imgvol docker.io/library/busybox:1.37.0)"
+chart volume-local "$(imgvol localhost/x:1)"
 chart nodeport "apiVersion: v1
 kind: Service
 metadata:
@@ -76,6 +83,8 @@ run() { # run <expected rc: 0|nonzero> <expected output regex> <description> <ch
 
 run 0 'render-check: ok' "a pinned, ClusterIP-only chart passes" good
 run nonzero 'unpinned image docker.io/library/busybox:1.37 ' "an image without a digest fails" unpinned
+run nonzero 'unpinned image docker.io/library/busybox:1.37.0 ' "an image volume without a digest fails" volume-unpinned
+run 0 'render-check: ok' "an image volume of a localhost/ image passes" volume-local
 run nonzero 'Service of type NodePort' "a NodePort Service fails with the minimal values" nodeport
 run nonzero 'kubeconform' "a manifest kubeconform rejects fails" invalid
 
