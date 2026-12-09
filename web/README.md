@@ -43,12 +43,12 @@ You need sibling checkouts of the server and SDK next to this one, and Podman or
 
 ```
 lab/
-  vulnfeed/          the server (the compose stack builds it from here)
+  vulnfeed/          the server, v0.1.1 or later (the compose stack builds it from here)
   vulnfeed-sdk/      the SDK (only needed to refresh vendor/, see below)
   vulnfeed-client/   this repo
 ```
 
-1. Export vulnfeed's data to a host directory (next section). vulnfeed stores it as SQLite files; `make export` in `../vulnfeed` fills `../vulnfeed/data`.
+1. Export vulnfeed's data to a host directory (next section). vulnfeed stores it as SQLite files; `make -C ../vulnfeed export` fills `../vulnfeed/data`.
 
 2. Point `VULNFEED_DATA` at that directory, as an absolute path. Set it in the shell, in a `.env` here, or in `../vulnfeed/deploy/.env`; that order wins.
 
@@ -100,22 +100,21 @@ Two environment variables change that for other deployments, such as a Kubernete
 
 ## Load the data
 
-vulnfeed serves only what has been ingested, and this stack serves the export in `VULNFEED_DATA`. Load it from `../vulnfeed`, which needs no running stack:
+vulnfeed serves only what has been ingested, and this stack serves the export in `VULNFEED_DATA`. Load it with vulnfeed's Makefile, which needs no running stack. `make -C` runs it in `../vulnfeed` and leaves you in this repo for the next steps:
 
 ```sh
-cd ../vulnfeed
-make export     # every source into ./data
+make -C ../vulnfeed export     # every source into ../vulnfeed/data
 ```
 
 That downloads more than 3 GB and takes about 20 minutes; [vulnfeed's deploy README](../vulnfeed/deploy/README.md#export-to-a-host-directory) has the figures and every source. These six loads are the minimum that lights up every screen and every link between them. Each run adds to the same directory:
 
 ```sh
-make export SYNC="cve --feed paloalto"                  # Palo Alto advisories
-make export SYNC="cve --feed mitre"                     # the CVE Program's records
-make export SYNC="oval --family debian --release 12"    # Debian 12 advisories
-make export SYNC="oval --family alpine --release 3.24"  # Alpine 3.24
-make export SYNC=msrc                                   # Microsoft
-make export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
+make -C ../vulnfeed export SYNC="cve --feed paloalto"                  # Palo Alto advisories
+make -C ../vulnfeed export SYNC="cve --feed mitre"                     # the CVE Program's records
+make -C ../vulnfeed export SYNC="oval --family debian --release 12"    # Debian 12 advisories
+make -C ../vulnfeed export SYNC="oval --family alpine --release 3.24"  # Alpine 3.24
+make -C ../vulnfeed export SYNC=msrc                                   # Microsoft
+make -C ../vulnfeed export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
 ```
 
 Rerun them to refresh the data; **Sources** shows each feed's state. Don't load data through this stack's `ingest` service: it binds the same directory and would write into your export.
