@@ -1,10 +1,10 @@
 apiVersion: v2
 name: vulnfeed
-description: The vulnfeed API (serve), its data load (ingest) and PostgreSQL.
+description: The vulnfeed API (serve), reading its data from a versioned data image.
 type: application
-version: 0.1.0
-appVersion: "0.1.0"
-kubeVersion: ">=1.30.0-0"
+version: 0.2.0
+appVersion: "0.1.2"
+kubeVersion: ">=1.36.0-0"
 home: https://github.com/d-bryan/vulnfeed-charts
 sources:
   - https://github.com/d-bryan/vulnfeed-charts
@@ -16,3 +16,4 @@ keywords:
   - vulnerability
   - cve
   - oval
+  - sqlite

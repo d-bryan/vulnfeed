@@ -1,4 +1,5 @@
-# `helm test <release>`: serve answers /readyz, which also pings PostgreSQL.
+# `helm test <release>`: serve answers /readyz once it can read storage.dir
+# and every enabled source's data is in a schema it reads.
 apiVersion: v1
 kind: Pod
 metadata:

@@ -1,19 +1,22 @@
-# Default values for the vulnfeed chart. Passwords have no defaults: set the
-# three auth passwords, or auth.existingSecret. See values/dev/vulnfeed.yaml
-# for a working local set.
+# Default values for the vulnfeed chart. They render and run as they are, on
+# a cluster whose nodes already have the two localhost/ images (see the
+# README's "Install").
 
 # -- Overrides for the names of everything the chart creates.
 nameOverride: ""
 fullnameOverride: ""
 
-# -- Pull secrets for every pod. The GHCR images are private for now.
+# -- Pull secrets for every pod. The kubelet also pulls the data image with
+# them, so a private registry for data.image needs one here.
 imagePullSecrets: []
 #  - name: ghcr-pull
 
 serve:
-  # -- The API. Pinned by its multi-platform index digest (0.1.0). Tilt replaces
-  # it with a local build.
-  image: ghcr.io/d-bryan/vulnfeed@sha256:04fe7ab299f790022f845706e1f4459d9c093004388f9c81a6e945a0528c3cc1
+  # -- The API, 0.1.2. A local tag, not a digest, until the images are
+  # published: `kind load` keeps the tag but not the multi-platform index
+  # digest. Pulled IfNotPresent (the default for a non-latest tag), so the
+  # node uses the loaded image.
+  image: localhost/vulnfeed:0.1.2
   replicas: 1
   # -- Extra Host names serve answers to, appended to the Service's in-cluster
   # names. serve returns 421 for any other Host that isn't localhost or an IP.
@@ -26,137 +29,38 @@ serve:
       memory: 256Mi
     limits:
       memory: 1536Mi
+  # -- How long a rollout may take before it fails. A new data version means
+  # each node pulls a 12 GB image before the new pod starts; Kubernetes'
+  # default of 600 s can pass on a slow link, and Helm 4 fails the release
+  # on ProgressDeadlineExceeded.
+  progressDeadlineSeconds: 1800
 
-ingest:
-  # -- Loading data. With enabled, the chart renders:
-  #   - the first load, a Job (`<fullname>-ingest`, see below for upgrades). It
-  #     waits for PostgreSQL, skips everything when the database already has
-  #     data or another load holds vulnfeed's ingest lock, and otherwise
-  #     runs one init container per entry in jobs, strictly one after another,
-  #     so two loads of the same source never overlap (vulnfeed refuses that);
-  #   - the refresh, a CronJob (`<fullname>-ingest-refresh`, see refresh below)
-  #     that runs the same entries on a schedule and always loads.
-  # Both run in the background: serve and PostgreSQL don't wait for them, so
-  # `helm install --wait` returns in minutes whatever jobs holds. To wait for
-  # the load too, add `--wait-for-jobs` and a `--timeout` of 45m or more.
-  # Jobs are immutable, so each `helm upgrade` creates its own first-load Job
-  # (`<fullname>-ingest-r<revision>`); it skips the load in seconds once the
-  # database has data, or while an earlier one is still loading. Earlier ones
-  # are kept (helm.sh/resource-policy: keep) until their TTL removes them,
-  # even past `helm uninstall`: delete them before installing the same
-  # release name again, or the install adopts the old Job and doesn't load.
-  enabled: false
-  # -- Pinned by its multi-platform index digest (0.1.0). Tilt replaces it with
-  # a local build.
-  image: ghcr.io/d-bryan/vulnfeed-ingest@sha256:4736c2f1f0ca00556c6165128f79ac55d1e3c2c5a33df941f2d764ffc405a492
-  # -- Each entry runs `vulnfeed ingest <args>`; name must be a DNS label. The
-  # default loads every source vulnfeed's config enables (`ingest all`).
-  # vulnfeed's measurements (deploy/tests/README.md, 8 vCPUs): about 35
-  # minutes, a 7.65 GiB process peak (9.5 GiB counting page cache) under
-  # GOMEMLIMIT=8GiB, about 11 GiB under /tmp, and about 12 GB in the
-  # database. values/dev/vulnfeed.yaml lists a small set instead.
-  jobs:
-    - name: all
-      args: [all]
-  # -- Go's soft memory limit (vulnfeed's compose default). Above it ingest
-  # slows down rather than failing.
-  gomemlimit: 8GiB
-  # -- No memory limit by default, as in vulnfeed's compose file: a hard limit
-  # near the measured peaks turns feed growth into an OOM kill. Size the node
-  # instead: the request reserves most of what a full load uses.
-  # ephemeral-storage reserves node disk for /tmp (a full load peaked at
-  # about 10-11 GiB there); tmpSizeLimit below caps it, leaving room to grow.
-  resources:
-    requests:
-      cpu: "1"
-      memory: 6Gi
-      ephemeral-storage: 10Gi
-  # -- Downloads and unpacked feeds go to an emptyDir at /tmp, shared by the
-  # entries in turn.
-  tmpSizeLimit: 16Gi
-  # -- Where load pods (the first load and every refresh) run, e.g.
-  # `{workload: batch}`. A large load is best kept off the nodes that serve
-  # traffic.
-  nodeSelector: {}
-  # -- Tolerations for the load pods, e.g.
-  # `[{key: batch, operator: Exists, effect: NoSchedule}]`.
-  tolerations: []
-  # -- Affinity for the load pods. Empty: prefer a node without this
-  # release's serve pod (soft, so a one-node cluster still schedules it).
-  # Anything set here replaces that.
-  affinity: {}
-  # -- A failed load is not retried. Recover with a refresh run, which always
-  # loads: `kubectl create job --from=cronjob/<fullname>-ingest-refresh <name>`.
-  # (Re-running the first-load Job skips everything once any load succeeded.)
-  backoffLimit: 0
-  ttlSecondsAfterFinished: 86400
-  refresh:
-    enabled: true
-    # -- The 1st and 15th at 03:00: cron can't say "every 14 days", and this is
-    # the closest. The gaps are 14 days, and 14 to 17 from the 15th to the
-    # next 1st; config.stale_after (432h, 18 days) sits above the longest.
-    # Change both together.
-    schedule: "0 3 1,15 * *"
-    timeZone: Etc/UTC
-    # -- A run missed by more than this (cluster down) is skipped, not run late.
-    startingDeadlineSeconds: 3600
-    # -- A run still going after this is stopped and marked failed. A full
-    # `ingest all` takes about 35 minutes.
-    activeDeadlineSeconds: 21600
-    successfulJobsHistoryLimit: 1
-    failedJobsHistoryLimit: 2
+data:
+  # -- Required. The data image serve mounts read-only as its storage.dir (an
+  # image volume): vulnfeed's SQLite files, built by the same vulnfeed
+  # version as serve. New data is a new reference: `helm upgrade --set
+  # data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag
+  # per data build; a reused tag changes nothing in the Deployment, so
+  # nothing restarts. A local tag until published, like serve.image.
+  image: localhost/vulnfeed-data:0.1.2
+  # -- Pull policy for the data image. IfNotPresent uses an image already on
+  # the node, e.g. one loaded with `kind load`.
+  pullPolicy: IfNotPresent
+  # -- Where the storage.dir tree sits inside the data image, relative to its
+  # root. Only this directory is mounted.
+  path: var/lib/vulnfeed
 
-# -- vulnfeed's settings file, rendered verbatim as config.yaml and read by serve
-# (and ingest) with --config. VULNFEED_* environment variables win over it.
-# Your keys merge into this map; set a key to null to drop it.
+# -- vulnfeed's settings file, rendered verbatim as config.yaml and read by
+# serve with --config. VULNFEED_* environment variables win over it. Your
+# keys merge into this map; set a key to null to drop it.
 config:
-  # -- vulnfeed's default is 7 days, which would report the data as stale for
-  # half of every refresh cycle. 18 days covers the longest gap between
-  # ingest.refresh.schedule's runs (the 15th to the next 1st: up to 17 days)
-  # plus a day for the run itself.
+  # -- vulnfeed's default is 7 days, which would mark the data stale for half
+  # of every publishing cycle. A new data image is published every 14 days;
+  # 18 days leaves room for a late one. /v1/sources shows `stale` once the
+  # mounted data is older than this: the sign a data release is overdue.
   stale_after: 432h
 
-auth:
-  # -- Name of an existing Secret with the keys postgres-password,
-  # ingest-password and serve-password. When set, the passwords below are
-  # ignored and no Secret is rendered.
-  existingSecret: ""
-  # -- Each password must match ^[A-Za-z0-9_-]+$. The chart never generates them.
-  postgresPassword: ""
-  ingestPassword: ""
-  servePassword: ""
-
-postgresql:
-  # -- false: use an external PostgreSQL at postgresql.host. Its roles must
-  # already exist (see files/roles.sql).
-  enabled: true
-  image: docker.io/library/postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
-  # -- The data claim (`<fullname>-postgresql-data`). A full load measured 12 GB
-  # of data, 15 GB on disk with WAL; a refresh rewrites much of it before
-  # autovacuum catches up. To grow it, raise this and `helm upgrade`: the
-  # claim expands in place when its StorageClass has allowVolumeExpansion
-  # (otherwise the upgrade is refused). It can't shrink, and helm uninstall
-  # keeps it.
-  storage: 30Gi
-  # -- StorageClass for the data claim; empty uses the cluster default. Pick one
-  # with allowVolumeExpansion: true so the claim can grow.
-  storageClassName: ""
-  host: ""
-  port: 5432
-  database: vulnfeed
-  # -- libpq sslmode for serve's and ingest's connections. Empty: "disable" for
-  # the chart's own PostgreSQL (in-cluster, no TLS), "require" for an
-  # external host. verify-full also needs the server's CA on the client side,
-  # which this chart does not mount.
-  sslmode: ""
-  resources:
-    requests:
-      cpu: 100m
-      memory: 256Mi
-    limits:
-      memory: 2Gi
-
 # -- `helm test <release>`: a pod that fetches serve's /readyz over its
-# Service, which also pings PostgreSQL.
+# Service.
 tests:
   image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec

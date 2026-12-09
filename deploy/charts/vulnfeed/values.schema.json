@@ -7,7 +7,7 @@
     "image": {
       "type": "string",
       "minLength": 1,
-      "description": "An image pinned by @sha256 digest, or a local build named localhost/<name>:<tag>."
+      "description": "An image pinned by @sha256 digest, or a local image named localhost/<name>:<tag> (Tilt-built or loaded, and the chart's defaults until the images are published)."
     },
     "resources": {
       "type": "object",
@@ -16,10 +16,6 @@
         "limits": { "type": "object" }
       },
       "additionalProperties": false
-    },
-    "password": {
-      "type": "string",
-      "description": "Letters, digits, - and _ only (checked when the chart renders)."
     }
   },
   "properties": {
@@ -50,100 +46,33 @@
           "items": { "type": "string", "minLength": 1 }
         },
         "gomemlimit": { "type": "string", "minLength": 1 },
-        "resources": { "$ref": "#/definitions/resources" }
+        "resources": { "$ref": "#/definitions/resources" },
+        "progressDeadlineSeconds": { "type": "integer", "minimum": 1 }
       }
     },
-    "ingest": {
+    "data": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "enabled": { "type": "boolean" },
-        "image": { "$ref": "#/definitions/image" },
-        "jobs": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["name", "args"],
-            "properties": {
-              "name": {
-                "type": "string",
-                "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
-                "not": { "enum": ["done", "wait-for-postgresql"] },
-                "description": "Init container name: a DNS label, and not \"done\" or \"wait-for-postgresql\" (the chart's own containers)."
-              },
-              "args": {
-                "type": "array",
-                "minItems": 1,
-                "items": { "type": "string", "minLength": 1 }
-              }
-            }
-          }
+        "image": {
+          "type": "string",
+          "description": "The data image serve mounts as its storage.dir. Required (checked when the chart renders, with a message naming it)."
         },
-        "gomemlimit": { "type": "string", "minLength": 1 },
-        "resources": { "$ref": "#/definitions/resources" },
-        "tmpSizeLimit": { "type": "string", "minLength": 1 },
-        "backoffLimit": { "type": "integer", "minimum": 0 },
-        "ttlSecondsAfterFinished": { "type": "integer", "minimum": 0 },
-        "nodeSelector": {
-          "type": "object",
-          "additionalProperties": { "type": "string" }
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
         },
-        "tolerations": {
-          "type": "array",
-          "items": { "type": "object" }
-        },
-        "affinity": {
-          "type": "object",
-          "description": "A pod affinity block. Empty: prefer a node without this release's serve pod."
-        },
-        "refresh": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "schedule": { "type": "string", "minLength": 1 },
-            "timeZone": { "type": "string", "minLength": 1 },
-            "startingDeadlineSeconds": { "type": "integer", "minimum": 0 },
-            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
-            "successfulJobsHistoryLimit": { "type": "integer", "minimum": 0 },
-            "failedJobsHistoryLimit": { "type": "integer", "minimum": 0 }
-          }
+        "path": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$",
+          "not": { "pattern": "(^|/)\\.\\.(/|$)" },
+          "description": "A relative path inside the data image, without .. segments. Helm validates with Go's RE2, which has no lookahead, hence the not."
         }
       }
     },
     "config": {
       "type": "object",
       "description": "vulnfeed's settings file, rendered verbatim as config.yaml."
-    },
-    "auth": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "existingSecret": { "type": "string" },
-        "postgresPassword": { "$ref": "#/definitions/password" },
-        "ingestPassword": { "$ref": "#/definitions/password" },
-        "servePassword": { "$ref": "#/definitions/password" }
-      }
-    },
-    "postgresql": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "image": { "$ref": "#/definitions/image" },
-        "storage": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$" },
-        "storageClassName": { "type": "string" },
-        "host": { "type": "string" },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "database": { "type": "string", "minLength": 1 },
-        "sslmode": {
-          "type": "string",
-          "enum": ["", "disable", "allow", "prefer", "require", "verify-ca", "verify-full"]
-        },
-        "resources": { "$ref": "#/definitions/resources" }
-      }
     }
   }
 }

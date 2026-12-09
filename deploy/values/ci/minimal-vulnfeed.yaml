@@ -1,6 +1,3 @@
-# Only the values the vulnfeed chart requires: lint and render-check use it
-# to render the chart's defaults. Not real passwords.
-auth:
-  postgresPassword: ci-postgres
-  ingestPassword: ci-ingest
-  servePassword: ci-serve
+# Only the values the vulnfeed chart requires: none. The defaults render as
+# they are; lint and render-check use this file to render them.
+{}
