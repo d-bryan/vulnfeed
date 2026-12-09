@@ -74,8 +74,10 @@ Each item is one SQLite file under a single data directory, and a load swaps in 
 
 ```sh
 make export                                  # ingest all into ./data
-make export SYNC=msrc DEST=/srv/vulnfeed     # one source, another directory
+make export SYNC=msrc DEST=$HOME/vulnfeed-data     # one source, another directory
 ```
+
+Use a `DEST` under your home directory: it has to be a path the Podman machine shares on macOS, and `make export` refuses one with spaces or a leading `~`. It works with Podman on macOS and does not yet on Linux, which the [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md) explains in its export notes.
 
 ## When it breaks
 

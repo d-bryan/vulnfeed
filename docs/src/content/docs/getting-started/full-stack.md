@@ -29,7 +29,16 @@ git clone https://github.com/d-bryan/vulnfeed-charts.git
 
 The siblings are found from git's common dir, so the same layout works from a worktree. `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` override where each one is, and `VF_ROOT` sets their parent directory.
 
-The stack also needs the two vulnfeed images, `localhost/vulnfeed:0.1.2` and `localhost/vulnfeed-data:0.1.2`, in Podman. Build them in the `vulnfeed` checkout, with `0.1.2` as the tag. The data image is built from the checkout's `data/` directory, and it needs a full export there: `make export` with every default item, then [`scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/scripts/verify-export-data.sh), both run from the `vulnfeed` checkout. `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
+The stack also needs the two vulnfeed images, `localhost/vulnfeed:0.1.2` and `localhost/vulnfeed-data:0.1.2`, in Podman. Build them in the `vulnfeed` checkout, with `0.1.2` as the tag. The data image is built from the checkout's `data/` directory, and it needs a full export there: `make export` with every default item, then [`scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/scripts/verify-export-data.sh), both run from the `vulnfeed` checkout.
+
+```sh
+make export
+scripts/verify-export-data.sh
+```
+
+The full export downloads more than 3 GB and takes about 20 minutes, and the NVD CPE feed unpacks about 8.7 GiB into the ingest container's `/tmp`, so the Podman machine needs room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)). `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
+
+Then build the two images, from the same checkout:
 
 ```sh
 podman build --target serve -t localhost/vulnfeed:<tag> .

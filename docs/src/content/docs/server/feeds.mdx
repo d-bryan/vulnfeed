@@ -6,9 +6,9 @@ sidebar:
   order: 1
 ---
 
-vulnfeed loads four sources: CVE from eight feeds, CPE from three, OVAL for nine families and 18 releases, and MSRC from one. JVN is off by default, for both CVE and CPE ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). Three are loaded by the [vulsio](https://github.com/vulsio) dictionaries, embedded as Go libraries. MSRC is the exception, and has a loader of its own.
+vulnfeed loads four sources: CVE from eight feeds, CPE from three, OVAL for nine families and 18 releases, and MSRC from one ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). JVN is off by default, for both CVE and CPE ([config.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/config.yaml)). Three are fetched and parsed by the [vulsio](https://github.com/vulsio) dictionaries, embedded as Go libraries. MSRC is the exception: vulnfeed fetches and parses it itself.
 
-| Source | Upstream feeds | Loaded by |
+| Source | Upstream feeds | Fetched and parsed by |
 |---|---|---|
 | CVE | NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet, JVN (off by default) | [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary) v0.16.2 |
 | CPE | NVD, vuls, JVN (off by default) | [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary) v0.10.0 |
@@ -19,7 +19,7 @@ The versions are the ones in [`go.mod`](https://github.com/d-bryan/vulnfeed/blob
 
 ## Why MSRC has its own loader
 
-windows-vuln-feed publishes two gzipped JSON files, with no vulsio database layer on top of them, so vulnfeed owns the tables and loader itself. The `msrc` module decodes upstream's own Go types, pinned in `go.mod`, but fetches the data itself from the repository's `main` branch, resolves it to one commit SHA per ingest, and records that SHA as the loaded version. Setting `sources.msrc.ref` to a SHA pins the data, which is the rollback ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)).
+windows-vuln-feed publishes two gzipped JSON files and no Go fetcher, so vulnfeed fetches and decodes them itself. The `msrc` module decodes into upstream's own Go types, pinned in `go.mod`, fetches the files from the repository's `main` branch, resolves the branch to one commit SHA per ingest, and records that SHA as the loaded version. Setting `sources.msrc.ref` to a SHA pins the data, which is the rollback ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)).
 
 ## What is on by default
 

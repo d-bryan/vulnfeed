@@ -34,7 +34,7 @@ The server serves only what has been ingested, so an empty directory means empty
 make -C ../vulnfeed export SYNC="cve --feed paloalto"                  # Palo Alto advisories
 ```
 
-To light up every screen and every link between them, run the other five scoped loads as well. Each run adds to the same directory.
+To light up every screen and every link between them, run the other five scoped loads as well. Each run adds to the same directory. The NVD CPE dictionary is the heavy part of the six loads: it unpacks about 8.7 GiB into the ingest container's `/tmp`, so give the Podman machine room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
 
 ```sh
 make -C ../vulnfeed export SYNC="cve --feed mitre"                     # the CVE Program's records
@@ -50,7 +50,7 @@ Or load every source in one go:
 make -C ../vulnfeed export     # every source into ../vulnfeed/data
 ```
 
-That downloads more than 3 GB and takes about 20 minutes. The NVD CPE dictionary is the heavy part of the six loads: it unpacks about 8.7 GiB into the ingest container's `/tmp`, so give the Podman machine room for it. I chose these six for reasons that show up on screen:
+That downloads more than 3 GB and takes about 20 minutes. I chose these six for reasons that show up on screen:
 
 - MITRE has a record for nearly every CVE ID. Without it, a CVE reached from OVAL or MSRC returns 404 in the CVE lookup.
 - Debian names its advisories and Alpine names none, so the Alpine Advisories tab is always empty.
@@ -60,9 +60,10 @@ Sanity check: `../vulnfeed/data` now holds a `status/` directory and, for each i
 
 ### On Linux
 
-This setup is verified with Podman on macOS. On Linux, `make export` cannot write its directory yet, because the ingest image writes as UID 65532 and your user owns the directory. Fill the directory with a host `bin/vulnfeed ingest` instead, from the `vulnfeed` directory, which writes `./data` by default. Reading that directory from the client stack on Linux is unverified: I have not run it there.
+This setup is verified with Podman on macOS. On Linux, `make export` cannot write its directory yet, because the ingest image writes as UID 65532 and your user owns the directory. Fill the directory with a host `bin/vulnfeed ingest` instead, from the `vulnfeed` directory, which writes `./data` by default. `make build` needs Go 1.27 or later ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). Reading that directory from the client stack on Linux is unverified: I have not run it there.
 
 ```sh
+cd ../vulnfeed
 make build
 bin/vulnfeed ingest cve --feed paloalto
 ```

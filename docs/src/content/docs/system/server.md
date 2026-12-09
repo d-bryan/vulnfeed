@@ -47,7 +47,7 @@ The cost is a dependency on how accurately Huma (the Go API framework) downgrade
 
 ### 5. Cursor pagination over cached sorted sets
 
-Some lists are whole sets: every CVE ID, every advisory, every vendor and product pair. The server reads each set from its own files once, sorts it, caches it against the generation of the files it read, and pages over it with a cursor that is the last sort key, so a page still resumes after a reload removes its key. Offset paging was rejected because pages shift during a re-ingest ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-005-cursor-pagination.md)).
+Some lists are whole sets: every CVE ID, every advisory, every vendor and product pair. The server reads each set from its own files once, sorts it, caches it against the generation of the files it read ([storage design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md)), and pages over it with a cursor that is the last sort key, so a page still resumes after a reload removes its key. Offset paging was rejected because pages shift during a re-ingest ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-005-cursor-pagination.md)).
 
 The cost is memory, and a first request that waits while its list is built (none of the measurements times that build). On a Podman machine with 8 vCPUs and 14.9 GiB, after a full ingest on 2026-12-05, a fresh `serve` held 179.7 MB with the CVE ID list, the four advisory lists and seven CPE-matching lists built, and 737 MB after two latency runs and the CPE vendor, product and title lists as well. Walking every CVE ID takes 8,779 pages ([full-ingest measurements](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/tests/README.md)).
 
@@ -59,5 +59,5 @@ The cost is memory, and a first request that waits while its list is built (none
 ## Read more
 
 - [Architecture on GitHub](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/README.md): problem statement, requirements, quality attributes, roadmap and validation plan.
-- [All eight server ADRs on GitHub](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/README.md), with their status.
+- [All eight server ADRs on GitHub](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/README.md).
 - [Full change history](https://github.com/d-bryan/vulnfeed/tree/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive): every OpenSpec change, archived with its proposal, design and tasks.

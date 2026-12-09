@@ -23,7 +23,7 @@ mise install && pnpm install
 | `make dev` | Start the dev server. |
 | `make build` | Build the site into `dist/`. |
 | `make preview` | Serve the built site. |
-| `make sync` | Refresh the reference pages from the sibling repos. It also writes `src/data/{provenance,api,sdk}.json`, `src/data/config.yaml` and `public/openapi/*`, and stops if the server's and the SDK's operations differ. |
+| `make sync` | Refresh the reference pages from the sibling repos. It also writes `src/data/{provenance,api,sdk,schemas}.json`, `src/data/config.yaml` and `public/openapi/*`, and stops if the server's and the SDK's operations differ. |
 | `make sync-check` | Fail if any of the synced output is stale. |
 | `make erd` | Build `src/data/db.json` from the synced `src/data/schemas.json` (vulnfeed's schema templates). It fails when a template's header and vulnfeed's manifest disagree. |
 | `make erd-check` | Fail if `src/data/db.json` is stale. |

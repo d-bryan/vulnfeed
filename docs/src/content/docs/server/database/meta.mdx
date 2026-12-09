@@ -14,7 +14,7 @@ Every data file carries a one-row `meta` table that says what the file is and ho
 `singleton` is the key, and a `CHECK` holds it to 1, so the table can never hold a second row. The rest describe the load ([storage design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md)):
 
 - `module` is `cve`, `cpe`, `oval` or `msrc`, held to those four by a `CHECK`, and `item` is the item, such as `cve/nvd`.
-- `schema_version` is the module's schema version. `serve` compares it with the version it reads before it opens the file, and an item in any other version answers 503 until it is reloaded.
+- `schema_version` is the module's schema version. `serve` compares it with the version it reads when it opens the file, and an item in any other version answers 503 until it is reloaded.
 - `code_version` is the vulnfeed build that wrote the file.
 - `upstream_version` is the upstream library's version, or for MSRC the windows-vuln-feed commit. `upstream_revision` is the OCI digest or git commit of the fetched snapshot where the fetcher exposes one, and empty otherwise.
 - `generation`, `loaded_at` (UTC, RFC 3339) and `records` name the generation, when it loaded and how many records it holds.
