@@ -7,8 +7,3 @@ metadata:
 data:
   config.yaml: |
     {{- toYaml .Values.config | nindent 4 }}
-  # Wrapper the ingest pods run for each entry (files/ingest-run.sh).
-  ingest-run.sh: {{ .Files.Get "files/ingest-run.sh" | toJson }}
-  # "Has the database data yet, or is a load running?", for the first load's
-  # check-loaded step.
-  data-state.sh: {{ .Files.Get "files/data-state.sh" | toJson }}

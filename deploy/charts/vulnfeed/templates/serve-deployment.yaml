@@ -6,6 +6,16 @@ metadata:
     {{- include "vulnfeed.labels" (dict "ctx" . "component" "serve") | nindent 4 }}
 spec:
   replicas: {{ .Values.serve.replicas }}
+  # A new data image is served by a new pod that is ready (image pulled,
+  # files there) before an old one goes.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  # Room for a node to pull a multi-gigabyte data image; Helm 4 fails the
+  # release on ProgressDeadlineExceeded.
+  progressDeadlineSeconds: {{ .Values.serve.progressDeadlineSeconds }}
   selector:
     matchLabels:
       {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "serve") | nindent 6 }}
@@ -25,9 +35,8 @@ spec:
       # Service links would inject VULNFEED_* variables, vulnfeed's own
       # settings prefix.
       enableServiceLinks: false
-      # serve never waits for data: it starts at once, becomes ready when
-      # PostgreSQL answers, and the first load fills the database in the
-      # background. /v1/sources shows what has loaded so far.
+      # The data is in the data image, mounted read-only as storage.dir, so it
+      # is all there when the pod starts: no init container, no load step.
       containers:
         - name: serve
           image: {{ .Values.serve.image | quote }}
@@ -43,13 +52,8 @@ spec:
             # serve answers 421 to any other Host that isn't localhost or an IP.
             - name: VULNFEED_SERVER_ALLOWED_HOSTS
               value: {{ include "vulnfeed.allowedHosts" . | quote }}
-            - name: VULNFEED_DATABASE_SERVE_DSN
-              value: {{ include "vulnfeed.dsn" (dict "ctx" . "role" "vulnfeed_serve") | quote }}
-            - name: PGPASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "vulnfeed.secretName" . }}
-                  key: serve-password
+            - name: VULNFEED_STORAGE_DIR
+              value: /var/lib/vulnfeed
             - name: GOMEMLIMIT
               value: {{ .Values.serve.gomemlimit | quote }}
           livenessProbe:
@@ -85,7 +89,19 @@ spec:
               mountPath: /etc/vulnfeed/config.yaml
               subPath: config.yaml
               readOnly: true
+            # Only data.path's tree, so the image's own root (its base image,
+            # checksums) stays out of serve's view.
+            - name: data
+              mountPath: /var/lib/vulnfeed
+              subPath: {{ .Values.data.path | quote }}
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: {{ include "vulnfeed.fullname" . }}-config
+        # The kubelet pulls it with the pod's imagePullSecrets. A changed
+        # reference rolls the pods; a reused tag does not.
+        - name: data
+          image:
+            reference: {{ include "vulnfeed.dataImage" . | quote }}
+            pullPolicy: {{ .Values.data.pullPolicy }}

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Smoke checks against the running local stack, through Tilt's port-forwards.
-# Tilt runs this (the smoke resource) once the first load is done and the
-# client is up; `make e2e` fails if it fails.
+# Tilt runs this (the smoke resource) once serve and the client are up;
+# `make e2e` fails if it fails.
 #
 #   1. vulnfeed's examples/check-sources.sh: every enabled source is usable.
 #   2. The SDK's Go kb-superseded example: KB5034441 is superseded (needs the
-#      msrc data the dev set loads).
+#      msrc data in the data image).
 #   3. The client serves the app.
 #   4. The client proxies /v1 to the API (nginx -> serve, in-cluster).
 #

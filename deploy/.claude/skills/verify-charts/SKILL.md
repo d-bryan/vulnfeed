@@ -21,11 +21,10 @@ If a `make` target named below doesn't exist yet (the plan builds them task by t
 
 `make check`
 
-This covers branch-check, lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt) and sync-check.
+This covers branch-check, lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, and repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt).
 
 - Stop at the first failure.
 - Quote the failing lines, fix the cause, then re-run from this step.
-- `sync-check: skipped` is fine only when no vulnfeed checkout exists. Report it.
 
 ## 3. CI under act: when anything other than docs changed
 
@@ -38,8 +37,9 @@ Requires the Podman machine to be running (`podman machine list`).
 
 `make e2e`
 
-- This creates the `vulnfeed` kind cluster if missing, then runs `tilt ci`. It takes minutes (image builds plus the ingest Job).
-- Pass means exit 0, four `ok` lines from `smoke`, and the ingest Job's init containers all completed. Any `WARNING: partial ingest` line goes in the report.
+- This creates the `vulnfeed` kind cluster if missing, then runs `tilt ci`. It takes minutes: the client build, plus about two minutes the first time `vulnfeed-images` loads the 12 GB data image.
+- It needs `localhost/vulnfeed:0.1.2` and `localhost/vulnfeed-data:0.1.2` in Podman (or the tag in `VULNFEED_IMAGE_TAG`). If `vulnfeed-images` says one is missing, report it; don't build it.
+- Pass means exit 0 and four `ok` lines from `smoke`.
 - If the client's nginx env change isn't merged in `vulnfeed-client` yet, run with `CLIENT_SRC=<path to the branch's checkout>`.
 - Leave the cluster running unless asked; `make down` removes it.
 

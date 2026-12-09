@@ -1,6 +1,7 @@
 {{- $fullname := include "vulnfeed.fullname" . -}}
 {{- $ns := .Release.Namespace -}}
 vulnfeed {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}" in namespace "{{ $ns }}".
+It serves the data in {{ include "vulnfeed.dataImage" . }}, mounted read-only.
 
 The API has no authentication: reach it through a port-forward on loopback,
 never a public Service.
@@ -8,38 +9,17 @@ never a public Service.
   kubectl --namespace {{ $ns }} port-forward svc/{{ $fullname }} 18080:8080
   curl http://127.0.0.1:18080/v1/sources
 
-{{ if .Values.ingest.enabled -}}
-Data loads in the background; serve answers at once and fills in as sources
-finish (/v1/sources shows what has loaded). Follow the first load (a full
-`ingest all` takes about 35 minutes; it skips a database that has data):
+/v1/sources shows each source's data and marks it stale once it is older
+than config.stale_after ({{ .Values.config.stale_after | default "vulnfeed's default" }}).
 
-  kubectl --namespace {{ $ns }} logs -f job/{{ include "vulnfeed.ingestJobName" . }} --all-containers
+New data is a new data image (use a new tag per build). Roll it out with
+the following; each node may first pull a multi-gigabyte image, so wait
+longer than Helm's 5m default:
 
-{{- if .Values.ingest.refresh.enabled }}
+  helm upgrade {{ .Release.Name }} <chart> --namespace {{ $ns }} --reset-then-reuse-values --set data.image=<new image> --wait --timeout 30m
 
-A refresh reloads on schedule "{{ .Values.ingest.refresh.schedule }}" ({{ .Values.ingest.refresh.timeZone }}).
-To reload outside the schedule (not while the first load runs):
-
-  kubectl --namespace {{ $ns }} create job --from=cronjob/{{ $fullname }}-ingest-refresh {{ $fullname }}-refresh-$(date +%s)
-{{- end }}
-{{- else -}}
-ingest.enabled is false: nothing loads data into this database. Enable it, or
-load with vulnfeed's ingest command yourself.
-{{- end }}
+and go back with `helm rollback {{ .Release.Name }} --namespace {{ $ns }}`.
 
 Check the release:
 
   helm test {{ .Release.Name }} --namespace {{ $ns }}
-{{- if or .Values.postgresql.enabled .Values.ingest.enabled }}
-
-helm uninstall keeps the data:
-{{- end }}
-{{- if .Values.postgresql.enabled }}
-  - PostgreSQL's claim, persistentvolumeclaim/{{ $fullname }}-postgresql-data
-    ({{ .Values.postgresql.storage }}; raise postgresql.storage to grow it).
-{{- end }}
-{{- if .Values.ingest.enabled }}
-  - the first-load Jobs, until their TTL. Delete them before installing again
-    under the same release name:
-      kubectl --namespace {{ $ns }} delete job -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=ingest
-{{- end }}
