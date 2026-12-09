@@ -10,7 +10,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DOCS = join(ROOT, 'src', 'content', 'docs');
 const TARGETS = ['index.mdx', 'system', 'getting-started', 'server', 'sdk', 'reference'];
 const STALE =
-  /postgres|pg_dump|psql|pgdata|initdb|search_path|fetch_meta|vulnfeed_(ingest|serve)\b|POSTGRES_PASSWORD|_PASSWORD\b|connection limit|read-only role/i;
+  /postgres|pg_dump|psql|pgdata|initdb|search_path|fetch_meta|vulnfeed_(ingest|serve)\b|POSTGRES_PASSWORD|_PASSWORD\b|connection limit|read-only role|database\.(ingest|serve)|_dsn\b|VULNFEED_DATABASE/i;
+// Generated data the site renders (config reference, API and SDK tables, OpenAPI files). Read only:
+// a hit here means the sync inputs are stale, not that the file should be edited.
+const DATA_FILES = ['src/data/config.yaml', 'src/data/api.json', 'src/data/sdk.json'];
 
 async function exists(path) {
   try {
@@ -51,10 +54,38 @@ async function hits() {
       if (m) found.set(rel, [...(found.get(rel) ?? []), `${rel}:${i + 1}: ${m[0]}`]);
     });
   }
+  for (const file of await dataFiles()) {
+    const rel = relative(ROOT, file).split(sep).join('/');
+    const lines = (await readFile(file, 'utf8')).split('\n');
+    lines.forEach((text, i) => {
+      const m = STALE.exec(text);
+      if (m) found.set(rel, [...(found.get(rel) ?? []), `${rel}:${i + 1}: ${m[0]}`]);
+    });
+  }
   return found;
 }
 
-test('no page carries a PostgreSQL-era term', async () => {
+async function dataFiles() {
+  const files = [];
+  for (const rel of DATA_FILES) {
+    const path = join(ROOT, rel);
+    if (await exists(path)) files.push(path);
+  }
+  const openapi = join(ROOT, 'public', 'openapi');
+  if (await exists(openapi)) {
+    for (const entry of await readdir(openapi, { withFileTypes: true })) {
+      if (entry.isFile()) files.push(join(openapi, entry.name));
+    }
+  }
+  return files;
+}
+
+test('the generated data files exist, so the scan is not vacuous', async () => {
+  const files = await dataFiles();
+  assert.ok(files.length >= 4, `expected config, api, sdk and openapi files, found ${files.length}`);
+});
+
+test('no page or generated data file carries a PostgreSQL-era term', async () => {
   assert.ok((await pages()).length > 0, 'no pages found: the check would pass vacuously');
   const problems = [];
   for (const list of (await hits()).values()) problems.push(...list);
