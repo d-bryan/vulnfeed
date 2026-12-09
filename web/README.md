@@ -48,35 +48,44 @@ lab/
   vulnfeed-client/   this repo
 ```
 
-1. Give the server's database its passwords, in `../vulnfeed/deploy/.env`, as [vulnfeed's README](../vulnfeed/README.md#quick-start) shows. The compose stack here reuses that file:
+1. Export vulnfeed's data to a host directory (next section). vulnfeed stores it as SQLite files; `make export` in `../vulnfeed` fills `../vulnfeed/data`.
+
+2. Point `VULNFEED_DATA` at that directory, as an absolute path. Set it in the shell, in a `.env` here, or in `../vulnfeed/deploy/.env`; that order wins.
 
    ```sh
-   cat > ../vulnfeed/deploy/.env <<EOF
-   POSTGRES_PASSWORD=$(openssl rand -hex 24)
-   VULNFEED_INGEST_PASSWORD=$(openssl rand -hex 24)
-   VULNFEED_SERVE_PASSWORD=$(openssl rand -hex 24)
-   EOF
+   echo "VULNFEED_DATA=$(cd ../vulnfeed/data && pwd)" >> .env
    ```
 
-2. Build and start the client, the server and PostgreSQL:
+3. Build and start the client and the server, then open <http://127.0.0.1:3000>:
 
    ```sh
    podman compose up --build -d      # or: docker compose up --build -d
    ```
 
-3. Load the data (next section), then open <http://127.0.0.1:3000>.
+`VULNFEED_DATA` is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `../vulnfeed/deploy`, not this repo, so use an absolute one. The directory must exist before `up`. On macOS it must be somewhere the Podman machine shares, such as under your home directory.
 
-[`compose.yaml`](compose.yaml) includes vulnfeed's own `deploy/compose.yaml`, so the database setup, hardening and ingest service are exactly the server's. [`compose.vulnfeed.yaml`](compose.vulnfeed.yaml) is merged over it so that this stack can run next to vulnfeed's own:
+This setup is verified with Podman on macOS. On Linux, `make export` can't write its directory yet (vulnfeed's [export notes](../vulnfeed/deploy/README.md#export-to-a-host-directory) explain why). Fill the directory with a host `bin/vulnfeed ingest` instead, as that README describes. Reading it from the client stack on Linux is unverified.
 
-|                 | This stack                                        | vulnfeed's own `deploy/compose.yaml`               |
-| --------------- | ------------------------------------------------- | -------------------------------------------------- |
-| Compose project | `vulnfeed-client`                                 | `vulnfeed-local`                                   |
-| Containers      | `vulnfeed-client-web`, `-serve`, `-db`, `-ingest` | `vulnfeed-serve`, `vulnfeed-db`, `vulnfeed-ingest` |
-| App             | `127.0.0.1:3000` (`VULNFEED_CLIENT_PORT`)         | —                                                  |
-| API             | `127.0.0.1:18080` (`VULNFEED_CLIENT_API_PORT`)    | `127.0.0.1:8080`                                   |
-| Data volume     | `vulnfeed-client_pgdata`                          | `vulnfeed-local_pgdata`                            |
+[`compose.yaml`](compose.yaml) includes vulnfeed's own `deploy/compose.yaml`, so the hardening and ingest service are exactly the server's. [`compose.vulnfeed.yaml`](compose.vulnfeed.yaml) is merged over it so that this stack can run next to vulnfeed's own:
 
-Set the two ports in a `.env` here (see [`.env.example`](.env.example)) or in the shell. Both ports are bound to loopback only; vulnfeed has no authentication. `podman compose down` stops the stack and keeps the data. `down -v` also deletes this stack's data volume, and never touches vulnfeed's own.
+|                 | This stack                                     | vulnfeed's own `deploy/compose.yaml`    |
+| --------------- | ---------------------------------------------- | --------------------------------------- |
+| Compose project | `vulnfeed-client`                              | `vulnfeed-local`                        |
+| Containers      | `vulnfeed-client-web`, `-serve`, `-ingest`     | `vulnfeed-serve`, `vulnfeed-ingest`     |
+| App             | `127.0.0.1:3000` (`VULNFEED_CLIENT_PORT`)      | —                                       |
+| API             | `127.0.0.1:18080` (`VULNFEED_CLIENT_API_PORT`) | `127.0.0.1:8080`                        |
+| Data            | `VULNFEED_DATA`, read-only                     | the `vfdata` volume, or `VULNFEED_DATA` |
+
+Set the two ports in a `.env` here (see [`.env.example`](.env.example)) or in the shell. Both ports are bound to loopback only; vulnfeed has no authentication. The stack has no data volume of its own: `podman compose down` stops it and never touches the export.
+
+### Upgrading from the PostgreSQL stack
+
+Earlier versions of this stack ran PostgreSQL. Its data isn't migrated. With `VULNFEED_DATA` set, remove the old database container, then the old volume to free its space:
+
+```sh
+podman compose down --remove-orphans     # also removes vulnfeed-client-db
+podman volume rm vulnfeed-client_pgdata
+```
 
 The client container is an unprivileged nginx on a read-only root filesystem. It serves the app and proxies `/v1` to the server, so the browser only ever talks to one origin (vulnfeed has no CORS). Like vulnfeed itself, it answers only to a `localhost`, `127.0.0.1` or `[::1]` `Host` and returns 421 to anything else. That keeps vulnfeed's protection against DNS rebinding.
 
@@ -91,18 +100,25 @@ Two environment variables change that for other deployments, such as a Kubernete
 
 ## Load the data
 
-vulnfeed serves only what has been ingested. These six loads light up every screen and every link between them:
+vulnfeed serves only what has been ingested, and this stack serves the export in `VULNFEED_DATA`. Load it from `../vulnfeed`, which needs no running stack:
 
 ```sh
-podman compose run --rm ingest cve --feed paloalto                  # Palo Alto advisories, ~2 MB, seconds
-podman compose run --rm ingest cve --feed mitre                     # the CVE Program's records, ~210 MB, ~9 min
-podman compose run --rm ingest oval --family debian --release 12    # Debian 12 advisories, ~15 s
-podman compose run --rm ingest oval --family alpine --release 3.24  # Alpine 3.24, seconds
-podman compose run --rm ingest msrc                                 # Microsoft, ~11 MB, seconds
-podman compose run --rm ingest cpe --feed nvd                       # NVD CPE dictionary, ~7 min
+cd ../vulnfeed
+make export     # every source into ./data
 ```
 
-Times are from one run on a laptop. **Sources** shows each feed's state as it loads. `ingest all` loads every feed instead, which is about 3 GB and takes 20 minutes or more; [vulnfeed's deploy README](../vulnfeed/deploy/README.md) covers every source.
+That downloads more than 3 GB and takes about 20 minutes; [vulnfeed's deploy README](../vulnfeed/deploy/README.md#export-to-a-host-directory) has the figures and every source. These six loads are the minimum that lights up every screen and every link between them. Each run adds to the same directory:
+
+```sh
+make export SYNC="cve --feed paloalto"                  # Palo Alto advisories
+make export SYNC="cve --feed mitre"                     # the CVE Program's records
+make export SYNC="oval --family debian --release 12"    # Debian 12 advisories
+make export SYNC="oval --family alpine --release 3.24"  # Alpine 3.24
+make export SYNC=msrc                                   # Microsoft
+make export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
+```
+
+Rerun them to refresh the data; **Sources** shows each feed's state. Don't load data through this stack's `ingest` service: it binds the same directory and would write into your export.
 
 Why these feeds:
 
