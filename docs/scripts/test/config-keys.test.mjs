@@ -36,9 +36,10 @@ test('skips prose comments and blank lines, ignores a note after a value, and po
   assert.deepEqual(configKeys(yaml), ['a.b', 'a.c.d', 'a.e', 'f']);
 });
 
-test('the real config has 27 leaf keys', async () => {
+test('the real config has 28 leaf keys', async () => {
   const keys = configKeys(await readFile(join(ROOT, 'src', 'data', 'config.yaml'), 'utf8'));
-  assert.equal(keys.length, 27);
+  assert.equal(keys.length, 28);
+  assert.ok(keys.includes('storage.dir'));
   assert.ok(keys.includes('sources.msrc.ref'));
   assert.ok(keys.includes('sources.oval.suse.suse-enterprise-server'));
 });

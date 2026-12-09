@@ -15,7 +15,7 @@ This path is for anyone who wants to click through every API call in a browser. 
 - Podman or Docker with Compose 2.20 or later. The client's compose file uses `include`, which older Compose versions do not have. Docker users type `docker compose` where the commands below say `podman compose`.
 - `openssl`, plus network access for the feed downloads.
 - A checkout of the server next to the client. The SDK checkout is optional: it is only needed to refresh the vendored copy in `vendor/`, and the stack runs without it.
-- mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/README.md#develop).
+- mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#develop).
 
 ```sh
 git clone https://github.com/d-bryan/vulnfeed.git
@@ -101,4 +101,4 @@ Both ports are on loopback only, because the server has no authentication. The c
 
 ## Where to go next
 
-The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed-client/blob/bcea6eb076560b82a65c5947797c841b9c934113/README.md#run-it), which also lists every environment variable and the two ports. For how the app uses the SDK, read [the client page](/vulnfeed-docs/system/client/).
+The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#run-it), which also lists every environment variable and the two ports. For how the app uses the SDK, read [the client page](/vulnfeed-docs/system/client/).

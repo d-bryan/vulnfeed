@@ -96,8 +96,6 @@ export default defineConfig({
           label: 'Reference',
           items: [
             { label: 'Server diagrams', items: [{ autogenerate: { directory: 'reference/server/diagrams' } }] },
-            { label: 'Client design', items: [{ autogenerate: { directory: 'reference/client' } }] },
-            { label: 'Charts design', items: [{ autogenerate: { directory: 'reference/charts' } }] },
           ],
         },
       ],

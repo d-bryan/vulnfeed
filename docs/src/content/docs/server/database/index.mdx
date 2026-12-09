@@ -10,7 +10,7 @@ A full ingest leaves 113 tables in five PostgreSQL schemas: one per source, plus
 
 ## One schema per source
 
-Upstream's three dictionaries each define a `fetch_meta` table, so loading them into one schema would collide. That is the only collision at the pinned versions, and it alone forced the decision: each source opens its own connection with `search_path=<schema>` in the DSN, and upstream's migrations run untouched inside it ([ADR-002](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)).
+Upstream's three dictionaries each define a `fetch_meta` table, so loading them into one schema would collide. That is the only collision at the pinned versions, and it alone forced the decision: each source opens its own connection with `search_path=<schema>` in the DSN, and upstream's migrations run untouched inside it ([ADR-002](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-002-postgres-schema-per-source.md)).
 
 | Schema | Tables | What it holds |
 |---|---|---|
@@ -26,7 +26,7 @@ Upstream's three dictionaries each define a `fetch_meta` table, so loading them 
 
 Two roles, and the split is the whole access model. `vulnfeed_ingest` owns every schema and can migrate and write. `vulnfeed_serve` has `USAGE` on each schema and `SELECT` on each of the 113 tables, and nothing else. The dump shows both: `ALTER SCHEMA ... OWNER TO vulnfeed_ingest` and `GRANT USAGE ON SCHEMA ... TO vulnfeed_serve` for all five, then one `GRANT SELECT` per table, plus default privileges so a table `ingest` creates later is readable too.
 
-The serve role also has `CONNECTION LIMIT 50`, and `serve` caps its pools so it holds at most 44 (ADR-002). `ingest` creates the schemas and the grants before it loads anything ([deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md)).
+The serve role also has `CONNECTION LIMIT 50`, and `serve` caps its pools so it holds at most 44 (ADR-002). `ingest` creates the schemas and the grants before it loads anything ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
 
 ## Why the lines are dashed
 

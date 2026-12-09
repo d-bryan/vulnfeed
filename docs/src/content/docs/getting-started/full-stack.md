@@ -80,4 +80,4 @@ make down   # tilt down, then delete the cluster
 
 ## Where to go next
 
-The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed-charts/blob/4de5a3ab0792135097d306f2347765bb6bf4d078/README.md#run-the-stack) and its [Makefile](https://github.com/d-bryan/vulnfeed-charts/blob/4de5a3ab0792135097d306f2347765bb6bf4d078/Makefile). The README also covers installing the charts with plain Helm, the kind cluster, data loading and the chart checks. For why the charts build from sibling checkouts and pin images by digest, read [the charts page](/vulnfeed-docs/system/charts/).
+The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#run-the-stack) and its [Makefile](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/Makefile). The README also covers installing the charts with plain Helm, the kind cluster, data loading and the chart checks. For why the charts build from sibling checkouts and pin images by digest, read [the charts page](/vulnfeed-docs/system/charts/).

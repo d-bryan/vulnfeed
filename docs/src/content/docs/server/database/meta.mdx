@@ -7,6 +7,6 @@ sidebar:
 
 import Erd from '../../../../components/vulnfeed/Erd.astro';
 
-`meta.source_status` is the status table vulnfeed keeps for itself, in a schema of its own. It has one row per source, feed and release, with the time of the last attempt and of the last success, the last error and the upstream version loaded. The `disabled`, `never-loaded`, `unavailable`, `stale` and `ok` states are worked out from it when you call `GET /v1/sources`, and never stored ([feed states](/vulnfeed-docs/server/feeds/#feed-states), [deploy README](https://github.com/d-bryan/vulnfeed/blob/efc64b598de8c5bff0836d06195494d6bfb46018/deploy/README.md)).
+`meta.source_status` is the status table vulnfeed keeps for itself, in a schema of its own. It has one row per source, feed and release, with the time of the last attempt and of the last success, the last error and the upstream version loaded. The `disabled`, `never-loaded`, `unavailable`, `stale` and `ok` states are worked out from it when you call `GET /v1/sources`, and never stored ([feed states](/vulnfeed-docs/server/feeds/#feed-states), [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
 
 <Erd schema="meta" />
