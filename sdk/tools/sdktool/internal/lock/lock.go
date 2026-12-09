@@ -34,7 +34,6 @@ type Lock struct {
 	Server    Server  `yaml:"server"`
 	OpenAPI   File    `yaml:"openapi"`
 	OpenAPI30 File    `yaml:"openapi30"`
-	Roles     Roles   `yaml:"roles"`
 	Images    *Images `yaml:"images,omitempty"`
 	PinnedAt  Quoted  `yaml:"pinned_at"`
 }
@@ -52,12 +51,6 @@ type File struct {
 	Path        string `yaml:"path"`
 	SHA256      Quoted `yaml:"sha256"`
 	InfoVersion Quoted `yaml:"info_version,omitempty"`
-}
-
-// Roles are the server's database role files.
-type Roles struct {
-	Script File `yaml:"script"`
-	SQL    File `yaml:"sql"`
 }
 
 // Images are the server's serve and ingest images.
@@ -145,7 +138,7 @@ func Verify(root string) error {
 	if err != nil {
 		return cli.Fail(sub, Path, "cannot be read: "+err.Error())
 	}
-	for _, f := range []File{l.OpenAPI, l.OpenAPI30, l.Roles.Script, l.Roles.SQL} {
+	for _, f := range []File{l.OpenAPI, l.OpenAPI30} {
 		if f.Path == "" {
 			return cli.Fail(sub, Path, "names a file without a path")
 		}

@@ -21,7 +21,9 @@ const (
 	tooling     = "### Tooling"
 )
 
-// names are the display names of the keys of tools/versions.env.
+// names are the display names of the keys of tools/versions.env. A key stays
+// after its pin is removed (OPENSPEC, ADR-0021) so the "<name> removed" line of
+// the next release still reads well.
 var names = map[string]string{
 	"GO": "Go", "NODE": "Node", "JDK": "JDK", "MAVEN": "Maven", "PYTHON": "Python", "MISE": "mise",
 	"OPENSPEC": "OpenSpec", "SPECTRAL": "Spectral", "PRISM": "Prism", "MYPY": "mypy", "PYTEST": "pytest",
@@ -134,10 +136,15 @@ func (r Repo) toolingLines() ([]string, error) {
 			lines = append(lines, fmt.Sprintf("%s %s to %s", name, display(kind, old), display(kind, now)))
 		}
 	}
+	// A tool pinned by an image and a digest key is one tool, removed once.
+	removed := map[string]bool{}
 	for _, key := range envKeys(oldEnv) {
 		if _, still := after[key]; !still {
 			name, _ := toolName(key)
-			lines = append(lines, name+" removed")
+			if !removed[name] {
+				removed[name] = true
+				lines = append(lines, name+" removed")
+			}
 		}
 	}
 	oldLock, err := r.atTag(tag, lock.Path)

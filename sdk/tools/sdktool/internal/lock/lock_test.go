@@ -19,10 +19,6 @@ func releaseLock() Lock {
 		Server:    Server{Repo: "d-bryan/vulnfeed", Source: "release", Tag: "v0.1.0", Commit: "efc64b598de8c5bff0836d06195494d6bfb46018"},
 		OpenAPI:   File{Path: "spec/upstream/openapi.yaml", SHA256: "aa", InfoVersion: "0.1.0"},
 		OpenAPI30: File{Path: "spec/upstream/openapi-3.0.yaml", SHA256: "bb"},
-		Roles: Roles{
-			Script: File{Path: "spec/upstream/roles/10-roles.sh", SHA256: "cc"},
-			SQL:    File{Path: "spec/upstream/roles/roles.sql", SHA256: "dd"},
-		},
 		Images: &Images{
 			Serve:  &Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:11"},
 			Ingest: &Image{Name: "ghcr.io/d-bryan/vulnfeed-ingest", Digest: "sha256:22"},
@@ -42,7 +38,7 @@ func TestReleaseLockRoundTripsInSpecOrder(t *testing.T) {
 	}
 	text := string(first)
 	last := -1
-	for _, key := range []string{"server:", "  repo:", "  source:", "  tag:", "  commit:", "openapi:", "openapi30:", "roles:", "  script:", "  sql:", "images:", "  serve:", "  ingest:", "pinned_at:"} {
+	for _, key := range []string{"server:", "  repo:", "  source:", "  tag:", "  commit:", "openapi:", "openapi30:", "images:", "  serve:", "  ingest:", "pinned_at:"} {
 		i := strings.Index(text, "\n"+key)
 		if key == "server:" {
 			i = strings.Index(text, key)
@@ -54,6 +50,23 @@ func TestReleaseLockRoundTripsInSpecOrder(t *testing.T) {
 	}
 	if !strings.Contains(text, `sha256: "aa"`) || !strings.Contains(text, `digest: "sha256:11"`) {
 		t.Fatalf("hashes and digests are not quoted:\n%s", text)
+	}
+	if strings.Contains(text, "roles") {
+		t.Fatalf("the lock still records role files:\n%s", text)
+	}
+}
+
+// A lock written before v0.1.1 still names role files; Verify checks the spec files only.
+func TestVerifyIgnoresRoleFilesOfAnOlderLock(t *testing.T) {
+	root := repo(t)
+	b, err := os.ReadFile(filepath.Join(root, Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := string(b) + "roles:\n  sql:\n    path: spec/upstream/roles/roles.sql\n    sha256: \"dd\"\n"
+	write(t, filepath.Join(root, Path), []byte(old))
+	if err := Verify(root); err != nil {
+		t.Fatalf("Verify = %v, want the missing role file ignored", err)
 	}
 }
 
@@ -72,7 +85,7 @@ func repo(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	l := releaseLock()
-	for _, f := range []*File{&l.OpenAPI, &l.OpenAPI30, &l.Roles.Script, &l.Roles.SQL} {
+	for _, f := range []*File{&l.OpenAPI, &l.OpenAPI30} {
 		content := []byte("content of " + f.Path + "\n")
 		write(t, filepath.Join(root, f.Path), content)
 		f.SHA256 = Quoted(sum(content))

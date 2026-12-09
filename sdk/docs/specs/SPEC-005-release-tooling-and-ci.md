@@ -1,25 +1,25 @@
 # SPEC-005: Release tooling, sdktool and CI
 
 Status: Design reference
-Related: ADR-0004, ADR-0005, ADR-0010, ADR-0013, ADR-0015, ADR-0017, ADR-0018, ADR-0019, ADR-0020
+Related: ADR-0004, ADR-0005, ADR-0010, ADR-0021, ADR-0015, ADR-0017, ADR-0018, ADR-0019, ADR-0020
 
 ## 1. Purpose
 
-Keep versions, the changelog and the compatibility table generated, check every requirement's form, and run every check in CI on `staging` and `master`.
+Keep versions, the changelog and the compatibility table generated, and run every check in CI on `staging` and `master`.
 
 ## 2. Capabilities
 
 | Capability | Created by change | Requirements |
 |---|---|---|
-| `ci-pipeline` | `add-ci-foundation` | `openspec/specs/ci-pipeline/spec.md` |
-| `repo-tooling` | `add-ci-foundation` | `openspec/specs/repo-tooling/spec.md` |
-| `release-versioning` | `add-release-tooling` | `openspec/specs/release-versioning/spec.md` |
-| `changelog` | `add-release-tooling` | `openspec/specs/changelog/spec.md` |
-| `compatibility-table` | `add-release-tooling` | `openspec/specs/compatibility-table/spec.md` |
+| `ci-pipeline` | `add-ci-foundation` | `docs/requirements/ci-pipeline.md` |
+| `repo-tooling` | `add-ci-foundation` | `docs/requirements/repo-tooling.md` |
+| `release-versioning` | `add-release-tooling` | `docs/requirements/release-versioning.md` |
+| `changelog` | `add-release-tooling` | `docs/requirements/changelog.md` |
+| `compatibility-table` | `add-release-tooling` | `docs/requirements/compatibility-table.md` |
 
 ## 3. Requirements
 
-Requirements live in OpenSpec, not in this file (ADR-0013). This file holds the durable design the changes and their `design.md` files refer to.
+Requirements live in `docs/requirements/`, not in this file (ADR-0021). This file holds the durable design that the requirements and the design docs in `docs/superpowers/specs/` refer to.
 
 ## 4. Design
 
@@ -36,13 +36,11 @@ The values live only in `tools/versions.env`; this section says what each key pi
 | `MAVEN_VERSION` | Maven | `mise.toml` |
 | `PYTHON_VERSION` | Python | `mise.toml` |
 | `MISE_VERSION` | mise itself | CI `jdx/mise-action` `version` |
-| `OPENSPEC_VERSION` | OpenSpec CLI (`@fission-ai/openspec`), run with `pnpm dlx`; after a bump, `openspec update` refreshes the generated `.claude/` files | Makefile `OPENSPEC` (`make openspec-check`) |
 | `SPECTRAL_VERSION` | Spectral CLI (`@stoplight/spectral-cli`), run with `pnpm dlx` | Makefile: `sdktool pin`, `validate30` and `make rules-check` |
 | `PRISM_VERSION` | Prism mock (`@stoplight/prism-cli`); installed from `test/prism/pnpm-lock.yaml` (ADR-0018, ADR-0020) | repocheck keeps it equal to `test/prism/package.json` |
 | `OPENAPI_GENERATOR_IMAGE`, `OPENAPI_GENERATOR_DIGEST` | openapi-generator container (ADR-0004) | Makefile `generate` and `docs`; `sdktool render-config` and `compat` read the version from the image tag |
 | `OASDIFF_IMAGE`, `OASDIFF_DIGEST` | oasdiff container | Makefile `pin` and `bump-check` |
 | `ASCIIDOCTOR_IMAGE`, `ASCIIDOCTOR_DIGEST` | asciidoctor container, the AsciiDoc render check | Makefile `docs` |
-| `POSTGRES_IMAGE`, `POSTGRES_DIGEST` | PostgreSQL of the integration snapshot and stack (local only, ADR-0017) | Makefile `fixtures`; `test/compose.yaml`, `test/stack.sh` |
 | `MYPY_VERSION`, `TYPES_DATEUTIL_VERSION`, `PYTEST_VERSION`, `PYYAML_VERSION` | Python gate and test tools | Makefile `build-python` |
 
 The toolchain lines (`GO_VERSION` to `PYTHON_VERSION` above, except `MISE_VERSION`) equal `mise.toml`, and `PNPM_VERSION` equals the root `packageManager` (repocheck `TestVersionsEnvMatchesMise`, `TestPackageManagerMatchesPnpmVersion`); a change to one changes the others in the same commit. golangci-lint is pinned in `tools/golangci-lint/go.mod`, not here.
@@ -61,7 +59,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |
 | `derive` | `spec-intake` (writes `spec/derived/openapi-3.0.yaml`, the last step of `make spec`) |
 | `render-config` | `sdk-generation`, `sdk-customization` |
-| `scenarios-check` | `scenario-coverage`, `integration-testing` (scenarios from the main spec and from active changes that have a `tasks.md`) |
+| `scenarios-check` | `scenario-coverage`, `integration-testing` (scenarios from `docs/requirements/sdk-scenarios.md`) |
 | `contract-coverage` | `contract-testing` (every operation the SDKs expose has an `op:` marked contract test in each target) |
 | `fixtures` | `integration-testing` (builds the local snapshot, SPEC-003 section 4.4a) |
 | `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
@@ -119,7 +117,7 @@ All jobs run on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`
 |---|---|---|---|---|
 | `branch-flow` | `make branch-check` | `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from any branch but `staging`, passes when there is no pull request | Go | `ci-pipeline` |
 | `images` | `make images-check` | `sdktool image-check`: asks Docker Hub for each pinned image digest and fails unless it is an index offering `linux/amd64` and `linux/arm64` (the runners are amd64) | Go | `repo-tooling` |
-| `openspec` | `make openspec-check` | `openspec validate --all --strict` and `openspec validate --archived` (through `pnpm dlx`), then `sdktool workflow-lint` | Node and pnpm from `mise.toml` (`install_args: node pnpm`, `MISE_EXEC_AUTO_INSTALL=false`), Go | `ci-pipeline` |
+| `workflows` | `make workflow-check` | `sdktool workflow-lint`: every third party action pinned by commit SHA, no `-latest` runner image | Go | `ci-pipeline` |
 | `sdktool` | `make sdktool-check` | `go vet`, `golangci-lint` with `tools/sdktool/.golangci.yml` (default linters plus the `gofmt` formatter), `go test ./...`, which includes every repocheck test | Go | `repo-tooling`, and every capability with a repocheck test |
 | `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses a local pin when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |
 | `generate` | `make generate-check` | `make generate` (the five SDKs, openapi-generator container), then `sdktool drift sdks` | Go, Docker | `sdk-generation`, `sdk-customization` |

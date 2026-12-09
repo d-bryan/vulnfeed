@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const mainSpec = `# sdk-scenarios Specification
+const mainSpec = `# sdk-scenarios
 
 ## Purpose
 
@@ -64,7 +64,7 @@ func marked(files map[string]string, titles ...string) map[string]string {
 var three = []string{"Known CVE ID is found", "Unknown CVE ID is not found", "Sources are listed"}
 
 func TestMainSpecScenarios(t *testing.T) {
-	got, err := Scenarios(tree(t, map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}))
+	got, err := Scenarios(tree(t, map[string]string{"docs/requirements/sdk-scenarios.md": mainSpec}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,16 +73,39 @@ func TestMainSpecScenarios(t *testing.T) {
 	}
 }
 
-func TestNoCapabilityMeansNoScenarios(t *testing.T) {
-	r, err := Check(tree(t, map[string]string{}))
-	if err != nil || len(r.Problems) != 0 || len(r.Titles) != 0 {
-		t.Fatalf("Check = %+v, %v", r, err)
+// Scenario: Scenario list missing
+func TestMissingScenarioListFails(t *testing.T) {
+	_, err := Check(tree(t, map[string]string{}))
+	if err == nil || !strings.Contains(err.Error(), "docs/requirements/sdk-scenarios.md") {
+		t.Fatalf("Check error = %v, want one naming docs/requirements/sdk-scenarios.md", err)
+	}
+}
+
+// Scenario: Scenario list empty
+func TestEmptyScenarioListFails(t *testing.T) {
+	files := map[string]string{"docs/requirements/sdk-scenarios.md": "# sdk-scenarios\n\n## Requirements\n\n### Requirement: Sources\nText.\n"}
+	_, err := Check(tree(t, files))
+	if err == nil || !strings.Contains(err.Error(), "docs/requirements/sdk-scenarios.md") {
+		t.Fatalf("Check error = %v, want one naming docs/requirements/sdk-scenarios.md", err)
+	}
+}
+
+// Only the "## Requirements" section counts: headings elsewhere, such as an
+// example in the Purpose, are not scenarios.
+func TestOnlyTheRequirementsSectionCounts(t *testing.T) {
+	spec := "# sdk-scenarios\n\n## Purpose\n\n### Requirement: Example\n\n#### Scenario: Not real\n\n" + mainSpec[strings.Index(mainSpec, "## Requirements"):]
+	got, err := Scenarios(tree(t, map[string]string{"docs/requirements/sdk-scenarios.md": spec}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, three) {
+		t.Fatalf("Scenarios = %v, want %v", got, three)
 	}
 }
 
 // Scenario: Full coverage
 func TestFullCoverage(t *testing.T) {
-	files := marked(map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}, three...)
+	files := marked(map[string]string{"docs/requirements/sdk-scenarios.md": mainSpec}, three...)
 	r, err := Check(tree(t, files))
 	if err != nil || len(r.Problems) != 0 {
 		t.Fatalf("Check problems = %v, %v", r.Problems, err)
@@ -91,7 +114,7 @@ func TestFullCoverage(t *testing.T) {
 
 // Scenario: Missing implementation
 func TestMissingImplementationInJava(t *testing.T) {
-	files := marked(map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}, three...)
+	files := marked(map[string]string{"docs/requirements/sdk-scenarios.md": mainSpec}, three...)
 	files["tests/java/s.go"] = "// scenario: Known CVE ID is found\n// scenario: Sources are listed\n"
 	r, err := Check(tree(t, files))
 	if err != nil {
@@ -104,7 +127,7 @@ func TestMissingImplementationInJava(t *testing.T) {
 
 // Scenario: Renamed scenario
 func TestUnknownMarkerNamesFileAndLine(t *testing.T) {
-	files := marked(map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}, three...)
+	files := marked(map[string]string{"docs/requirements/sdk-scenarios.md": mainSpec}, three...)
 	files["tests/go/s.go"] += "\n// scenario: Unknown CVE is not found\n"
 	r, err := Check(tree(t, files))
 	if err != nil {
@@ -113,78 +136,6 @@ func TestUnknownMarkerNamesFileAndLine(t *testing.T) {
 	want := []string{`tests/go/s.go:5: scenario "Unknown CVE is not found" is not in sdk-scenarios`}
 	if !reflect.DeepEqual(r.Problems, want) {
 		t.Fatalf("Problems = %v, want %v", r.Problems, want)
-	}
-}
-
-const delta = `# Spec Delta
-
-## ADDED Requirements
-
-### Requirement: Batch
-Text.
-
-#### Scenario: Batch of two
-- **WHEN** b
-
-## MODIFIED Requirements
-
-### Requirement: Single CVE
-Text.
-
-#### Scenario: Known CVE ID is found
-- **WHEN** x
-
-#### Scenario: CVE ID in lower case is found
-- **WHEN** x2
-
-## REMOVED Requirements
-
-### Requirement: Sources
-**Reason**: gone.
-`
-
-// Scenario: Planned change not started
-func TestChangeWithoutTasksAddsNothing(t *testing.T) {
-	files := marked(map[string]string{
-		"openspec/specs/sdk-scenarios/spec.md":                                mainSpec,
-		"openspec/changes/add-later/specs/sdk-scenarios/spec.md":              delta,
-		"openspec/changes/archive/2026-01-01-old/tasks.md":                    "",
-		"openspec/changes/archive/2026-01-01-old/specs/sdk-scenarios/spec.md": delta,
-	}, three...)
-	r, err := Check(tree(t, files))
-	if err != nil || len(r.Problems) != 0 || !reflect.DeepEqual(r.Titles, three) {
-		t.Fatalf("Check = %+v, %v", r, err)
-	}
-}
-
-func TestStartedChangeAppliesItsDelta(t *testing.T) {
-	files := map[string]string{
-		"openspec/specs/sdk-scenarios/spec.md":                 mainSpec,
-		"openspec/changes/add-now/tasks.md":                    "- [ ] 1.1 x\n",
-		"openspec/changes/add-now/specs/sdk-scenarios/spec.md": delta,
-	}
-	got, err := Scenarios(tree(t, files))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"Known CVE ID is found", "CVE ID in lower case is found", "Batch of two"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("Scenarios = %v, want %v", got, want)
-	}
-}
-
-func TestRenamedRequirementKeepsItsScenarios(t *testing.T) {
-	files := map[string]string{
-		"openspec/specs/sdk-scenarios/spec.md":                mainSpec,
-		"openspec/changes/rename/tasks.md":                    "",
-		"openspec/changes/rename/specs/sdk-scenarios/spec.md": "## RENAMED Requirements\n\n- FROM: `### Requirement: Sources`\n- TO: `### Requirement: Feed sources`\n",
-	}
-	got, err := Scenarios(tree(t, files))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(got, three) {
-		t.Fatalf("Scenarios = %v, want %v", got, three)
 	}
 }
 
@@ -204,8 +155,8 @@ kb:
 // Scenario: Hardcoded CVE identifier
 func TestHardcodedFixtureValuesAreFlagged(t *testing.T) {
 	files := marked(map[string]string{
-		"openspec/specs/sdk-scenarios/spec.md": mainSpec,
-		"test/fixtures/expected.yaml":          expectedYAML,
+		"docs/requirements/sdk-scenarios.md": mainSpec,
+		"test/fixtures/expected.yaml":        expectedYAML,
 	}, three...)
 	files["tests/go/integration/i_test.go"] = "package i\n\nconst id = \"CVE-2017-7529\"\nconst longer = \"CVE-2017-75290\"\nvar kb = 5042320\nvar release = \"12\"\n"
 	files["tests/python/integration/test_i.py"] = "CPE = 'cpe:/o:paloaltonetworks:pan-os'\n"
@@ -224,7 +175,7 @@ func TestHardcodedFixtureValuesAreFlagged(t *testing.T) {
 }
 
 func TestNoExpectedFileChecksNoLiterals(t *testing.T) {
-	files := marked(map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}, three...)
+	files := marked(map[string]string{"docs/requirements/sdk-scenarios.md": mainSpec}, three...)
 	files["tests/go/integration/i_test.go"] = "const id = \"CVE-2017-7529\"\n"
 	r, err := Check(tree(t, files))
 	if err != nil || len(r.Problems) != 0 {
@@ -234,7 +185,7 @@ func TestNoExpectedFileChecksNoLiterals(t *testing.T) {
 
 // Scenario: Table output
 func TestTableHasARowPerScenarioAndAColumnPerTarget(t *testing.T) {
-	files := marked(map[string]string{"openspec/specs/sdk-scenarios/spec.md": mainSpec}, three...)
+	files := marked(map[string]string{"docs/requirements/sdk-scenarios.md": mainSpec}, three...)
 	files["tests/java/s.go"] = "// scenario: Known CVE ID is found\n"
 	r, err := Check(tree(t, files))
 	if err != nil {

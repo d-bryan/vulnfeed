@@ -30,7 +30,7 @@ Errors are RFC 9457 problem details: an `ErrorModel` body with media type `appli
 | An unexpected server error.
 
 | `503`
-| The database cannot be reached.
+| The server cannot read its published data: a data file is unreadable, or in a schema this server build does not read.
 |===
 
 The HTTP status is authoritative; read it from the response rather than from the body.

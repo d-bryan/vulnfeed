@@ -1,6 +1,6 @@
 // Package scenarios proves that every scenario of capability sdk-scenarios has a
 // test in every SDK target (capability scenario-coverage; add-contract-testing
-// design D7).
+// design D7, ADR-0021).
 package scenarios
 
 import (
@@ -22,136 +22,42 @@ import (
 // Capability is the capability whose scenarios every SDK implements.
 const Capability = "sdk-scenarios"
 
-type requirement struct {
-	name      string
-	scenarios []string
-}
+// ListFile is the requirement document that holds those scenarios.
+const ListFile = "docs/requirements/" + Capability + ".md"
 
 var (
-	reqHeading  = regexp.MustCompile(`^###\s+Requirement:\s*(.+?)\s*$`)
 	scenHeading = regexp.MustCompile(`^####\s+Scenario:\s*(.+?)\s*$`)
 	section     = regexp.MustCompile(`^##\s+(.+?)\s*$`)
-	renameLine  = regexp.MustCompile("^\\s*-\\s*(FROM|TO):\\s*`?(?:###\\s+)?Requirement:\\s*(.+?)`?\\s*$")
 )
 
-// parse splits a spec or delta file into its "## " sections, each a list of
-// requirements with their scenarios; RENAMED pairs come back as from, to.
-func parse(path string) (map[string][]requirement, [][2]string, error) {
-	data, err := os.ReadFile(path)
+// Scenarios returns the scenario titles under "## Requirements" in ListFile, in
+// file order. A missing file, or one without a scenario, is an error: either
+// would otherwise pass as full coverage.
+func Scenarios(root string) ([]string, error) {
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(ListFile)))
 	if err != nil {
-		return nil, nil, err
+		return nil, fmt.Errorf("%s: %w", ListFile, err)
 	}
-	sections := map[string][]requirement{}
-	var renames [][2]string
-	current := ""
-	var from string
+	var titles []string
+	inRequirements := false
 	s := bufio.NewScanner(bytes.NewReader(data))
 	for s.Scan() {
 		line := s.Text()
 		if m := section.FindStringSubmatch(line); m != nil && !strings.HasPrefix(line, "###") {
-			current = m[1]
+			inRequirements = m[1] == "Requirements"
 			continue
 		}
-		if strings.HasPrefix(current, "RENAMED") {
-			if m := renameLine.FindStringSubmatch(line); m != nil {
-				if m[1] == "FROM" {
-					from = m[2]
-				} else if from != "" {
-					renames = append(renames, [2]string{from, m[2]})
-					from = ""
-				}
-			}
-			continue
-		}
-		if m := reqHeading.FindStringSubmatch(line); m != nil {
-			sections[current] = append(sections[current], requirement{name: m[1]})
-			continue
-		}
-		if m := scenHeading.FindStringSubmatch(line); m != nil {
-			if reqs := sections[current]; len(reqs) > 0 {
-				reqs[len(reqs)-1].scenarios = append(reqs[len(reqs)-1].scenarios, m[1])
-			}
+		if m := scenHeading.FindStringSubmatch(line); m != nil && inRequirements {
+			titles = append(titles, m[1])
 		}
 	}
-	return sections, renames, s.Err()
-}
-
-func sectionOf(sections map[string][]requirement, prefix string) []requirement {
-	for name, reqs := range sections {
-		if strings.HasPrefix(name, prefix) {
-			return reqs
-		}
+	if err := s.Err(); err != nil {
+		return nil, fmt.Errorf("%s: %w", ListFile, err)
 	}
-	return nil
-}
-
-// Scenarios returns the scenario titles of capability sdk-scenarios: the main
-// spec, with the delta of every active change that has a tasks.md applied in
-// change name order (RENAMED, REMOVED, MODIFIED, then ADDED, as OpenSpec does).
-func Scenarios(root string) ([]string, error) {
-	var reqs []requirement
-	mainPath := filepath.Join(root, "openspec", "specs", Capability, "spec.md")
-	if _, err := os.Stat(mainPath); err == nil {
-		sections, _, err := parse(mainPath)
-		if err != nil {
-			return nil, err
-		}
-		reqs = sectionOf(sections, "Requirements")
-	}
-	changes, _ := filepath.Glob(filepath.Join(root, "openspec", "changes", "*", "tasks.md"))
-	sort.Strings(changes)
-	for _, tasks := range changes {
-		dir := filepath.Dir(tasks)
-		if filepath.Base(dir) == "archive" {
-			continue
-		}
-		deltaPath := filepath.Join(dir, "specs", Capability, "spec.md")
-		if _, err := os.Stat(deltaPath); err != nil {
-			continue
-		}
-		sections, renames, err := parse(deltaPath)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range renames {
-			for i := range reqs {
-				if reqs[i].name == r[0] {
-					reqs[i].name = r[1]
-				}
-			}
-		}
-		for _, removed := range sectionOf(sections, "REMOVED") {
-			reqs = slicesDelete(reqs, removed.name)
-		}
-		for _, modified := range sectionOf(sections, "MODIFIED") {
-			replaced := false
-			for i := range reqs {
-				if reqs[i].name == modified.name {
-					reqs[i] = modified
-					replaced = true
-				}
-			}
-			if !replaced {
-				reqs = append(reqs, modified)
-			}
-		}
-		reqs = append(reqs, sectionOf(sections, "ADDED")...)
-	}
-	var titles []string
-	for _, r := range reqs {
-		titles = append(titles, r.scenarios...)
+	if len(titles) == 0 {
+		return nil, fmt.Errorf("%s: no scenario under ## Requirements", ListFile)
 	}
 	return titles, nil
-}
-
-func slicesDelete(reqs []requirement, name string) []requirement {
-	out := reqs[:0]
-	for _, r := range reqs {
-		if r.name != name {
-			out = append(out, r)
-		}
-	}
-	return out
 }
 
 // Result is the coverage of every scenario title in every target.
