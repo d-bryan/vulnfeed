@@ -5,14 +5,16 @@ kind cluster on Podman to run them in.
 
 | Path | What |
 | --- | --- |
-| `charts/vulnfeed` | The server: serve (the API), the ingest Jobs that load data, and PostgreSQL |
+| `charts/vulnfeed` | The server: serve (the API), reading its data from a data image mounted read-only |
 | `charts/vulnfeed-client` | The client: its nginx, proxying `/v1` to the server |
 | `values/dev/`, `values/ci/` | Values for the local stack, and the minimal ones the checks render |
 | `Tiltfile`, `kind/` | The local stack: a kind cluster on Podman, driven by Tilt |
 | `scripts/` | The repo's checks and their tests, the smoke checks, act and Podman helpers |
 | `.github/workflows/` | CI: the `build → test → package` chain, and a release on a `vX.Y.Z` tag |
 
-The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`;
+The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`,
+with the server chart and its data replaced by
+`docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md`;
 `CONTRIBUTING.md` has the branch flow and the GitHub settings.
 
 ## Prerequisites
@@ -22,6 +24,11 @@ The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`;
 - [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml`.
   The Makefile puts those pinned versions first on its PATH, so `make` uses
   them even without `mise activate`.
+- To run the stack: the vulnfeed images `localhost/vulnfeed:0.1.2` and
+  `localhost/vulnfeed-data:0.1.2` in Podman, built in the vulnfeed checkout,
+  about 25 GB free on the Podman machine's disk for the node's copy of the
+  data image, and about 12 GB free in the host's temp directory while it
+  loads (see Data: the data image).
 
 ```sh
 make tools      # mise install, plus the pinned helm-unittest plugin
@@ -35,7 +42,7 @@ SHA-256 check against the hash in its signed provenance file.
 ## Chart checks
 
 ```sh
-make check          # everything CI runs, plus sync-check
+make check          # everything CI runs
 make lint           # helm lint --strict, minimal and dev values
 make render-check   # kubeconform, digest pins, no NodePort/LoadBalancer
 make unit           # helm-unittest
@@ -43,8 +50,6 @@ make package        # helm package both charts into dist/
 make repo-check     # pin-check, parity-check, script-test, hooks-test, shell-lint, docs-check
 make version-check  # on a pull request into master: changed charts bump their version
 make docs           # regenerate the chart READMEs (helm-docs)
-make sync-check     # copied role files still match the vulnfeed checkout
-make sync           # refresh them from the checkout
 ```
 
 `make check` runs `branch-check version-check lint render-check unit package
@@ -97,7 +102,8 @@ make ci-release        # the release chain for v<chart version>, as a dry run
 ## Run the stack
 
 The vulnfeed, vulnfeed-client and vulnfeed-sdk checkouts must sit next to
-this one. Tilt builds the server, ingest and client images from them.
+this one. Tilt builds the client image from its checkout; serve and its data
+come from the local vulnfeed images, which Tilt loads into the node.
 
 ```sh
 make up     # create the kind cluster if needed, then tilt up (UI on http://localhost:10350)
@@ -112,14 +118,25 @@ make down   # tilt down, then delete the cluster
 
 - Both are Tilt port-forwards on loopback only; the API has no
   authentication.
-- The dev values load a small data set, which takes minutes. The smoke checks
-  run once the load is done. `make up TILT_ARGS=--ingest-all` loads
-  everything instead (5–8 GiB of memory for the ingest pod).
-- The Tilt UI's `vulnfeed-ingest-refresh-now` button runs a refresh at once
-  instead of waiting for the schedule.
-- When a change alters the first-load Job, Tilt deletes and re-creates it
-  (Jobs are immutable), and it skips the load if the database already has
-  data. An unchanged Job isn't run again.
+- `make up` runs the server chart's defaults: serve from
+  `localhost/vulnfeed:0.1.2`, reading every source from
+  `localhost/vulnfeed-data:0.1.2`. There is no load step: the data is there
+  when serve starts, and the smoke checks run as soon as serve and the client
+  are up.
+- The `vulnfeed-images` step (`scripts/load-images.sh`) loads both images
+  into the node with `kind load`, skipping any the node already has with the
+  same image ID. The first load of the 12 GB data image takes about two
+  minutes; after that it's skipped.
+- After rebuilding an image under the same tag, re-run `vulnfeed-images` from
+  the Tilt UI (or restart `make up`): it sees the new image ID, loads it and
+  restarts serve, since the Deployment itself didn't change.
+- `make up TILT_ARGS=--from-source` builds serve from the vulnfeed checkout
+  instead of loading its image; the data image is still loaded.
+- `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.2`).
+  vulnfeed's own `make image` tags them `:local`, so
+  `VULNFEED_IMAGE_TAG=local make up` runs those.
+- A missing image stops `vulnfeed-images` with its name, before anything
+  loads.
 - The siblings are found from git's common dir, so they resolve the same from
   a worktree. Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`
   (or `VF_ROOT` for their parent directory). Tilt stops at load time, naming
@@ -133,41 +150,42 @@ Helm instead, into the same kind cluster:
 
 ```sh
 make cluster
-podman build -t localhost/vulnfeed:dev --target serve ../vulnfeed
-podman build -t localhost/vulnfeed-ingest:dev --target ingest ../vulnfeed
 podman build -t localhost/vulnfeed-client:dev ../vulnfeed-client
 KIND_EXPERIMENTAL_PROVIDER=podman kind load docker-image --name vulnfeed \
-  localhost/vulnfeed:dev localhost/vulnfeed-ingest:dev localhost/vulnfeed-client:dev
+  localhost/vulnfeed:0.1.2 localhost/vulnfeed-data:0.1.2 localhost/vulnfeed-client:dev
 
-helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed \
-  -f values/dev/vulnfeed.yaml --wait --timeout 10m
+helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed --wait --timeout 10m
 helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed \
   -f values/dev/vulnfeed-client.yaml --wait --timeout 5m
 
 kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
 ```
 
-- `values/dev/` points the charts at those `localhost/<name>:dev` images and
-  sets fixed dev passwords. `--wait` returns once PostgreSQL, serve and the
-  client are ready; the data loads in the background (see Data loading).
-- Without `values/dev/`, the server chart's images are the GHCR builds,
-  pinned by digest. Those repositories are private for now, so a cluster
-  needs a pull secret for them:
-
-  ```sh
-  kubectl --context kind-vulnfeed create secret docker-registry ghcr \
-    --docker-server=ghcr.io --docker-username=<user> --docker-password=<token>
-  helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed \
-    --set 'imagePullSecrets[0].name=ghcr' \
-    --set auth.postgresPassword=<pw> --set auth.ingestPassword=<pw> --set auth.servePassword=<pw>
-  ```
-
-  Passwords must match `^[A-Za-z0-9_-]+$`; the chart never generates them.
-
-  There is no published client image yet: the client chart's `image` is
+- The server chart needs no values: its defaults name the two local 0.1.2
+  images, and `--wait` returns once serve is ready, with all its data.
+- The images are referenced by tag, not digest, until they are published:
+  `kind load` keeps the tag but not the multi-platform index digest. They are
+  pulled `IfNotPresent`, so the node uses the loaded copies.
+- On any other cluster, push both images to a registry its nodes can reach
+  and set `serve.image` and `data.image` (and `imagePullSecrets` for a private
+  registry: the kubelet pulls the data image with the pod's pull secrets).
+- The chart needs Kubernetes 1.36 or later (image volumes).
+- There is no published client image yet: the client chart's `image` is
   required.
-- `make down` deletes the cluster, releases included; `helm uninstall` alone
-  leaves the data claim and the first-load Jobs behind (see Uninstall below).
+- `helm uninstall` leaves nothing behind: the release has no claims and no
+  Jobs.
+
+### From 0.1.x
+
+0.2.0 has no PostgreSQL, so there is nothing to upgrade in place. Uninstall,
+delete what 0.1.x kept on purpose, then install 0.2.0:
+
+```sh
+helm uninstall vulnfeed --kube-context kind-vulnfeed
+kubectl --context kind-vulnfeed delete pvc vulnfeed-postgresql-data
+kubectl --context kind-vulnfeed delete job -l app.kubernetes.io/instance=vulnfeed,app.kubernetes.io/component=ingest
+helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed --wait --timeout 10m
+```
 
 ## Local cluster
 
@@ -187,69 +205,52 @@ make cluster-delete   # delete it
   Kubernetes API server, on `127.0.0.1` (a random port); workloads are
   reached only through Tilt port-forwards on `127.0.0.1`.
 
-## Data loading
+## Data: the data image
 
-With `ingest.enabled` (on in `values/dev/`), the server chart loads data
-itself, in the background:
+serve reads vulnfeed's SQLite files from `data.image`, an image volume
+mounted read-only at `/var/lib/vulnfeed` (its `storage.dir`). The data image
+holds the whole `storage.dir` tree under `var/lib/vulnfeed/` (`data.path`),
+built by the same vulnfeed version as serve. Nothing in the cluster writes
+it, and nothing loads data: new data is a new image.
 
-- **First load:** a Job that waits for PostgreSQL, then loads every source
-  (`ingest all`, the chart's default `ingest.jobs`). It skips everything when
-  the database already has data, or while another load holds vulnfeed's
-  ingest lock, so re-creating it never loads twice. A full load takes about
-  35 minutes and needs 5–8 GiB of memory.
-- **serve and the client don't wait for it.** They come up as soon as
-  PostgreSQL answers, and fill in as sources finish; `/v1/sources` shows what
-  has loaded. So `helm install --wait` returns in minutes. Add
-  `--wait-for-jobs` and a `--timeout` of 45m or more to wait for the load as
-  well (about 35 minutes on 8 vCPUs; allow more on smaller machines).
-- **If serve stays empty**, check the first-load pod: it requests 6 GiB of
-  memory and 10 GiB of node disk (for `/tmp`, capped at 16 GiB), and on a
-  node without that much free it stays `Pending`, which `--wait` doesn't
-  report.
-- **Upgrades:** each `helm upgrade` creates its own first-load Job
-  (`vulnfeed-ingest-r<revision>`), so a changed Job never fails as immutable.
-  It skips the load in seconds when the database has data, or when an
-  earlier Job is still loading. Earlier Jobs are kept until their TTL removes
-  them, so a first load that's still running finishes.
-- **Uninstall:** `helm uninstall` keeps two things.
-  - PostgreSQL's claim, `vulnfeed-postgresql-data`, with the data. A new
-    install under the same release name adopts it and skips initdb, so it
-    must use the same three `auth.*` passwords, or serve and ingest fail to
-    log in. Delete the claim to start empty. Its StorageClass can't change
-    after install (the claim's spec is immutable).
-  - The first-load Jobs, until their 24-hour TTL. Delete them before
-    installing again under the same name; otherwise the new install adopts
-    the old `vulnfeed-ingest` Job and runs no first load, or fails as
-    immutable if the Job changed.
+- **Staleness:** `config.stale_after` is 18 days. A data image is meant to be
+  published every 14 days; once the mounted data is older than 18 days,
+  `/v1/sources` reports it `stale`: the sign a data release is overdue.
+- **Rollout:** a new `data.image` rolls serve with `maxUnavailable: 0`, so
+  the new pod (image pulled, files there) is ready before the old one goes.
+  On a cluster that pulls from a registry each node pulls the 12 GB image
+  first; `serve.progressDeadlineSeconds` (1800) allows for it.
+- **Disk:** a node keeps the data image's content and its unpacked snapshot.
+  In the kind node, loading `localhost/vulnfeed-data:0.1.2` used about 22 GB
+  of the Podman machine's disk, on top of Podman's own copy. `make down`
+  frees it.
 
-  ```sh
-  kubectl --context kind-vulnfeed delete job -l app.kubernetes.io/instance=vulnfeed,app.kubernetes.io/component=ingest
-  kubectl --context kind-vulnfeed delete pvc vulnfeed-postgresql-data   # only to drop the data
-  ```
+To publish new data by hand (until there is a pipeline):
 
-- **Placement:** `ingest.nodeSelector`, `ingest.tolerations` and
-  `ingest.affinity` place every load pod, the refresh's included. By default
-  they prefer a node without serve; it's a soft preference, so a one-node
-  cluster still schedules them.
-- **Storage:** PostgreSQL's data is the chart's own claim,
-  `vulnfeed-postgresql-data`, 30Gi by default. A full load is about 12 GB
-  (15 GB on disk). To grow it, raise `postgresql.storage` and `helm upgrade`:
-  the claim expands in place if its StorageClass allows volume expansion
-  (`postgresql.storageClassName`; otherwise the upgrade is refused). It can't
-  shrink, and `helm uninstall` keeps it; delete the claim to drop the data.
-- **Refresh:** a CronJob reloads at 03:00 UTC on the 1st and 15th
-  (`ingest.refresh`). vulnfeed's `stale_after` is set to 18 days to match.
+1. In the vulnfeed checkout, update the export (`make export`, into its
+   `data/` directory) and build the data image under a **new tag**:
 
-`values/dev/vulnfeed.yaml` loads a small set instead, so `make up` takes
-minutes; layer `values/dev/ingest-all.yaml` on top for everything.
+   ```sh
+   podman build --target data -t localhost/vulnfeed-data:<new> -f Dockerfile ./data
+   ```
 
-A failed load isn't retried. To recover without waiting for the schedule, run
-a refresh by hand. It always loads, whereas re-running the first-load Job
-skips everything once any load has succeeded:
+2. Load it into the nodes, or push it:
 
-```sh
-kubectl --context kind-vulnfeed create job --from=cronjob/vulnfeed-ingest-refresh vulnfeed-ingest-refresh-manual
-```
+   ```sh
+   KIND_EXPERIMENTAL_PROVIDER=podman kind load docker-image localhost/vulnfeed-data:<new> --name vulnfeed
+   ```
+
+3. Roll it out, and roll back the same way:
+
+   ```sh
+   helm upgrade vulnfeed charts/vulnfeed --kube-context kind-vulnfeed \
+     --reuse-values --set data.image=localhost/vulnfeed-data:<new> --wait
+   helm rollback vulnfeed --kube-context kind-vulnfeed
+   ```
+
+A new tag per data build matters: the same tag with new content changes
+nothing in the Deployment, so `helm upgrade` restarts nothing. (Under Tilt,
+`vulnfeed-images` handles that case by restarting serve.)
 
 ## How images reach kind on Podman
 
@@ -258,6 +259,13 @@ builds through Podman's Docker-compatible API, then loads each image into the
 node with `kind load` (it logs `Loading image to KIND`). No ctlptl and no
 registry container are needed.
 
+The images Tilt doesn't build (serve's and the data image) go the same way,
+through `scripts/load-images.sh` in the `vulnfeed-images` step: it compares
+Podman's image ID with the node's (`crictl inspecti`) and runs `kind load
+docker-image` only when they differ. `kind load` saves the image to a
+temporary tar under the host's temp directory and imports that into the
+node, so a data image load needs about 12 GB free there while it runs.
+
 It needs three variables in Tilt's environment. `make up` and `make e2e` set
 all three: `DOCKER_HOST` from `scripts/podman-socket.sh` unless you set it.
 
@@ -265,7 +273,7 @@ all three: `DOCKER_HOST` from `scripts/podman-socket.sh` unless you set it.
 |---|---|---|
 | `DOCKER_HOST` | `unix://<socket>` from `podman machine inspect <machine> --format '{{.ConnectionInfo.PodmanSocket.Path}}'` | Tilt talks to the Docker API, not the `docker` CLI, so it needs the machine's API socket. |
 | `DOCKER_BUILDKIT` | `0` | Podman's API has no BuildKit session endpoint. With BuildKit on, builds fail with `failed to dial gRPC: unable to upgrade to h2c, received 404`. |
-| `KIND_EXPERIMENTAL_PROVIDER` | `podman` | `kind load` must find the node container in Podman. |
+| `KIND_EXPERIMENTAL_PROVIDER` | `podman` | `kind load` must find the node container in Podman (the `vulnfeed-images` step sets it too). |
 
 Tilt also logs `[Docker Prune] … Not Found` on Podman. It's harmless: Podman
 doesn't implement the build-cache prune endpoint.

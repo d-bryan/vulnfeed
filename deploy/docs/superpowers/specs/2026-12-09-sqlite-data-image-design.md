@@ -424,9 +424,11 @@ Podman machine with 8 vCPU, 14.9 GiB, 372 GiB disk).
   prefix. `scripts/load-images.sh` compares the two itself, so whether
   anything was loaded doesn't depend on the wording of kind's log.
 - **Loading the 12.3 GB data image took 123 s** with `kind load docker-image`
-  (risk 2 closed; no archive fallback needed). `podman save` streams into the
-  node, so no tar lands on disk. The Podman machine's `/var` went from 53 GB
-  to 75 GB used: the node keeps about 22 GB for the image (content plus the
+  (risk 2 closed; no archive fallback needed). kind saves the image to a
+  temporary `images.tar` under the host's temp directory and imports that
+  (the strings `images-tar` and `images.tar` are in the kind 0.33.0 binary),
+  so the host needs about 12 GB free there during a load. The Podman
+  machine's `/var` went from 53 GB to 75 GB used: the node keeps about 22 GB for the image (content plus the
   unpacked snapshot), on top of Podman's own copy.
 - **The first pod with the data image started in 3 s** after a `kind load`,
   which unpacks on import. A pod mounting `localhost/vulnfeed-data:0.1.2`

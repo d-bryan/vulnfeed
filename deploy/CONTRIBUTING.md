@@ -45,30 +45,31 @@ feature branch --PR--> staging --PR--> master --tag vX.Y.Z--> GitHub Release
 
 ```sh
 make tools   # the pinned tools (mise.toml) and the helm-unittest plugin
-make check   # everything CI runs, plus sync-check
+make check   # everything CI runs
 make docs    # regenerate the chart READMEs after changing values.yaml comments
 ```
 
 `make help` lists every target. `make check` runs `CHECK_TARGETS`
 (`branch-check version-check lint render-check unit package repo-check`), the
 same list the CI jobs call, one each; `parity-check` fails if the workflows
-and the Makefile drift apart. `sync-check` is local only: it compares the
-copied role files with the vulnfeed checkout, which CI doesn't have.
+and the Makefile drift apart.
 
 A change to the charts, the dev values or the Tiltfile also needs the stack:
-`make e2e` (kind + Tilt, then the smoke checks), and `make down` after.
+`make e2e` (kind + Tilt, then the smoke checks), and `make down` after. It
+needs the local vulnfeed images `localhost/vulnfeed:0.1.2` and
+`localhost/vulnfeed-data:0.1.2` in Podman (see README, Run the stack).
 
 The rules every change keeps (details in `CLAUDE.md`):
 
 - Pin everything: actions by 40-hex SHA with a `# vX.Y.Z` comment, images by
   `@sha256:` index digest, tools in `mise.toml`, no `latest` anywhere. Only
-  local builds named `localhost/<name>:<tag>` are exempt. `pin-check` enforces
-  it; Dependabot keeps the action pins current (a weekly pull request into
-  `staging`).
-- `charts/vulnfeed/files/roles.sql` and `10-roles.sh` are byte copies of
-  vulnfeed's `deploy/`. Refresh them with `make sync`; never edit them.
-- The chart never generates passwords, and they must match
-  `^[A-Za-z0-9_-]+$`.
+  local images named `localhost/<name>:<tag>` are exempt: Tilt's builds, the
+  images Tilt loads, and the server chart's defaults until the vulnfeed images
+  are published. `pin-check` and `render-check` (container images and
+  image-volume references) enforce it; Dependabot keeps the action pins
+  current (a weekly pull request into `staging`).
+- The charts share one version (`version-check`), and the server chart's
+  `appVersion` is the vulnfeed version its data image was built with.
 - Access stays on loopback: no NodePort, LoadBalancer, Ingress or kind
   `extraPortMappings`.
 

@@ -8,36 +8,38 @@ The chart runs:
 
 - **serve**, the API, behind a ClusterIP Service on port 8080. It has no
   authentication: reach it through a port-forward on loopback.
-- **PostgreSQL** (unless `postgresql.enabled=false` with `postgresql.host`),
-  initialised with vulnfeed's three roles, on a claim that can grow.
-- **ingest**, when `ingest.enabled`: a first-load Job in the background, and a
-  refresh CronJob on the 1st and 15th.
+- **the data image** (`data.image`), mounted into serve read-only as its
+  `storage.dir` through an image volume: vulnfeed's SQLite files, all there
+  when serve starts. Nothing loads or writes data in the cluster; new data is
+  a new image.
 
 ## Install
 
-Passwords have no defaults and must match `^[A-Za-z0-9_-]+$`; the chart never
-generates them.
+The defaults name the local images `localhost/vulnfeed:0.1.2` and
+`localhost/vulnfeed-data:0.1.2`, by tag until they are published. Load them
+into the cluster's nodes first, e.g. on kind:
 
 ```sh
-helm install vulnfeed charts/vulnfeed \
-  --set auth.postgresPassword=<pw> --set auth.ingestPassword=<pw> --set auth.servePassword=<pw> \
-  --set ingest.enabled=true --wait
+kind load docker-image localhost/vulnfeed:0.1.2 localhost/vulnfeed-data:0.1.2 --name <cluster>
+helm install vulnfeed charts/vulnfeed --wait
 helm test vulnfeed
 ```
 
-- `--wait` returns once PostgreSQL and serve are ready, in minutes; the data
-  loads in the background. Add `--wait-for-jobs --timeout 45m` to wait for
-  the first load too (about 35 minutes for everything).
-- The image defaults are the GHCR builds, pinned by digest. Those repositories
-  are private for now: add a pull secret through `imagePullSecrets`.
-- PostgreSQL's data claim (`<release>-postgresql-data`) can grow: raise
-  `postgresql.storage` and `helm upgrade`, on a StorageClass with
-  `allowVolumeExpansion`. `helm uninstall` keeps it, and the first-load Jobs
-  until their TTL. Installing again over a kept claim skips initdb, so use
-  the same `auth.*` passwords, or delete the claim to start empty.
+- On any other cluster, push both images to a registry the nodes can reach
+  and set `serve.image` and `data.image`; add `imagePullSecrets` for a
+  private one (the kubelet pulls the data image with them).
+- Needs Kubernetes 1.36 or later: image volumes are on by default from 1.36.
+- New data: `helm upgrade ... --reuse-values --set data.image=<new image>`
+  rolls serve with `maxUnavailable: 0`; `helm rollback` goes back. Use a new
+  tag per data build: a reused tag changes nothing in the Deployment.
+- `/v1/sources` marks data `stale` once it is older than
+  `config.stale_after` (18 days).
+- From 0.1.x there is no in-place upgrade: uninstall, delete the kept
+  `<release>-postgresql-data` claim and `<release>-ingest*` Jobs, then
+  install.
 
-The repository README covers the local kind + Tilt stack and the data load in
-detail.
+The repository README covers the local kind + Tilt stack and publishing new
+data in detail.
 
 **Homepage:** <https://github.com/d-bryan/vulnfeed-charts>
 
