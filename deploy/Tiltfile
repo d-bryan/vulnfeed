@@ -88,7 +88,8 @@ k8s_yaml(helm('charts/vulnfeed-client', name='vulnfeed-client', namespace='defau
 LOADED = [DATA_IMAGE] if FROM_SOURCE else [SERVE_IMAGE, DATA_IMAGE]
 local_resource(
     'vulnfeed-images',
-    cmd='scripts/load-images.sh %s %s' % (CLUSTER, ' '.join(LOADED)),
+    # A list runs the script directly: no shell to re-split VULNFEED_IMAGE_TAG.
+    cmd=['scripts/load-images.sh', CLUSTER] + LOADED,
     env={'KUBE_CONTEXT': CONTEXT, 'KUBE_NAMESPACE': 'default', 'RESTART_DEPLOYMENT': 'vulnfeed', 'KIND_EXPERIMENTAL_PROVIDER': 'podman'},
     labels=['server'],
 )
