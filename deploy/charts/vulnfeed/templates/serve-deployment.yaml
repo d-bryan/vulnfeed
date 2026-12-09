@@ -1,3 +1,6 @@
+{{- /* First, so a missing data block fails with its own message before
+data.path is read below. */}}
+{{- $dataImage := include "vulnfeed.dataImage" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -103,5 +106,5 @@ spec:
         # reference rolls the pods; a reused tag does not.
         - name: data
           image:
-            reference: {{ include "vulnfeed.dataImage" . | quote }}
+            reference: {{ $dataImage | quote }}
             pullPolicy: {{ .Values.data.pullPolicy }}

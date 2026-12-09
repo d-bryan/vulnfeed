@@ -43,10 +43,12 @@ app.kubernetes.io/managed-by: {{ .ctx.Release.Service }}
 
 {{/*
 The data image serve mounts as its storage.dir. Required: serve without data
-would answer every query with nothing.
+would answer every query with nothing. A missing data block (--set data=null)
+or a blank value gets the same message.
 */}}
 {{- define "vulnfeed.dataImage" -}}
-{{- required "data.image is required: the data image serve mounts as its storage.dir" .Values.data.image }}
+{{- $image := get (.Values.data | default dict) "image" | default "" | toString | trim }}
+{{- required "data.image is required: the data image serve mounts as its storage.dir" $image }}
 {{- end }}
 
 {{/*

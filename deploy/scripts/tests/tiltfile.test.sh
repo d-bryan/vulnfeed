@@ -85,6 +85,10 @@ lacks() { ! says "$1"; }
 builds() { jq -e --arg i "$1" '[.Manifests[].ImageTargets[]?.selector] | index($i) != null' "$tmp/json" >/dev/null; }
 # shellcheck disable=SC2329
 doesnt_build() { loaded && ! builds "$1"; }
+# runs <resource> <JSON array>: the resource's command is exactly that argv
+# (no shell in between).
+# shellcheck disable=SC2329
+runs() { jq -e --arg n "$1" --argjson a "$2" '.Manifests[] | select(.Name == $n) | .DeployTarget.UpdateCmdSpec.args == $a' "$tmp/json" >/dev/null; }
 
 evaluate "$tmp/kind.yaml" VULNFEED_SRC=/nonexistent
 check "a missing vulnfeed checkout stops Tilt and names the override" \
@@ -109,7 +113,8 @@ done
 for name in vulnfeed-postgresql vulnfeed-ingest vulnfeed-ingest-refresh vulnfeed-ingest-refresh-now; do
 	check "has no $name resource" lacks "\"$name\""
 done
-check "loads serve and the data image into kind" says "scripts/load-images.sh vulnfeed localhost/vulnfeed:0.1.2 localhost/vulnfeed-data:0.1.2"
+check "loads serve and the data image into kind" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed:0.1.2","localhost/vulnfeed-data:0.1.2"]'
+check "  … restarting serve in the namespace it deploys to" says "KUBE_NAMESPACE=default"
 check "builds the client" builds localhost/vulnfeed-client
 check "doesn't build serve by default (it loads the 0.1.2 image)" doesnt_build localhost/vulnfeed
 # Every object belongs to a named resource (e.g. the config ConfigMap).
@@ -120,11 +125,10 @@ check "leaves no object uncategorized" no_uncategorized
 evaluate "$tmp/kind.yaml" -- --from-source
 check "--from-source loads" loaded
 check "--from-source builds serve from the vulnfeed checkout" builds localhost/vulnfeed
-check "--from-source loads only the data image" says "scripts/load-images.sh vulnfeed localhost/vulnfeed-data:0.1.2"
-check "  … not serve" lacks "load-images.sh vulnfeed localhost/vulnfeed:0.1.2"
+check "--from-source loads only the data image, not serve" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed-data:0.1.2"]'
 
 evaluate "$tmp/kind.yaml" VULNFEED_IMAGE_TAG=local
-check "VULNFEED_IMAGE_TAG picks the tag it loads" says "scripts/load-images.sh vulnfeed localhost/vulnfeed:local localhost/vulnfeed-data:local"
+check "VULNFEED_IMAGE_TAG picks the tag it loads" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed:local","localhost/vulnfeed-data:local"]'
 check "  … and the tag the chart mounts" says "reference: localhost/vulnfeed-data:local"
 
 exit $fail

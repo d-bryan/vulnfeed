@@ -452,3 +452,13 @@ Verification (Task 7, same day):
 - `podman untag` and `podman rmi` on a tag of a multi-arch index resolve to
   the host-platform child and fail with `tag not known`; `podman manifest rm
   <tag>` removes just that tag when the index has another.
+- **A same-tag rebuild restarts serve on a real node** (review follow-up). A
+  throwaway serve tag `localhost/vulnfeed:m1check` (a label on top of 0.1.2)
+  was installed in namespace `m1`, then rebuilt under the same tag with
+  another label. `scripts/load-images.sh` with `RESTART_DEPLOYMENT` printed
+  `loaded` and `restarted m1-vulnfeed`; the rollout finished with one new
+  Running pod whose `status.containerStatuses[].imageID` changed
+  (`…72dd8e4d` to `…fb6f9dcd`), and the node's ID for the tag became the
+  rebuild's. (A pod's `imageID` is the repo digest kind's import gives the
+  image, not Podman's image ID, so compare it before and after rather than
+  with Podman.)

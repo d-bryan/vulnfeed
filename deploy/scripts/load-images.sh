@@ -14,11 +14,13 @@
 # rather than read from kind's log, so a tag rebuilt with new content is
 # always reloaded. A reused tag changes nothing in the Deployment, so after
 # any load it restarts RESTART_DEPLOYMENT (when set and already deployed) and
-# prints "restarted <deployment>".
+# prints "restarted <deployment>"; when it can't find the deployment it says
+# so on stderr and carries on (the first `make up` loads before deploying).
 #
-# Env: RESTART_DEPLOYMENT (optional) and KUBE_CONTEXT (required with it).
-# podman, kind and kubectl come from PATH. Single-node clusters only: the
-# node is <cluster>-control-plane.
+# Env: RESTART_DEPLOYMENT (optional), with KUBE_CONTEXT (required) and
+# KUBE_NAMESPACE (default "default") naming where it runs. podman, kind and
+# kubectl come from PATH. Single-node clusters only: the node is
+# <cluster>-control-plane.
 set -euo pipefail
 
 [ $# -ge 2 ] || {
@@ -28,8 +30,15 @@ set -euo pipefail
 cluster=$1
 shift
 node="$cluster-control-plane"
+namespace=${KUBE_NAMESPACE:-default}
 if [ -n "${RESTART_DEPLOYMENT:-}" ]; then
 	: "${KUBE_CONTEXT:?KUBE_CONTEXT must be set with RESTART_DEPLOYMENT}"
+fi
+
+# Otherwise a stopped machine would read as "image not found" below.
+if ! podman info >/dev/null 2>&1; then
+	echo "load-images: Podman isn't reachable: start the machine (podman machine start) and try again" >&2
+	exit 1
 fi
 
 # host_id <image>: Podman's image ID, or nothing when it isn't there.
@@ -61,8 +70,11 @@ for image in "$@"; do
 	loaded=1
 done
 
-if [ "$loaded" = 1 ] && [ -n "${RESTART_DEPLOYMENT:-}" ] &&
-	kubectl --context "$KUBE_CONTEXT" get deployment/"$RESTART_DEPLOYMENT" >/dev/null 2>&1; then
-	kubectl --context "$KUBE_CONTEXT" rollout restart deployment/"$RESTART_DEPLOYMENT"
-	echo "restarted $RESTART_DEPLOYMENT"
+if [ "$loaded" = 1 ] && [ -n "${RESTART_DEPLOYMENT:-}" ]; then
+	if kubectl --context "$KUBE_CONTEXT" --namespace "$namespace" get deployment/"$RESTART_DEPLOYMENT" >/dev/null 2>&1; then
+		kubectl --context "$KUBE_CONTEXT" --namespace "$namespace" rollout restart deployment/"$RESTART_DEPLOYMENT"
+		echo "restarted $RESTART_DEPLOYMENT"
+	else
+		echo "load-images: not restarting deployment/$RESTART_DEPLOYMENT: not found in namespace $namespace (not deployed yet, or the cluster isn't reachable)" >&2
+	fi
 fi
