@@ -1,13 +1,20 @@
 # Merged over ../vulnfeed/deploy/compose.yaml by compose.yaml's include, so
 # this stack (project vulnfeed-client) can run beside vulnfeed's own
 # vulnfeed-local stack: vulnfeed's file fixes container names and port 8080.
-# In-network hostnames (vulnfeed-db, vulnfeed-serve) stay as vulnfeed sets
-# them; they are scoped to this stack's own network.
+# The in-network hostname (vulnfeed-serve) stays as vulnfeed sets it; it is
+# scoped to this stack's own network.
+#
+# The data is a vulnfeed export (make export in ../vulnfeed), bound read-only
+# from VULNFEED_DATA. Required, so the stack never starts on an empty volume
+# where every source reads never-loaded. The included ingest service binds the
+# same directory read-write: load data from ../vulnfeed, not through it.
 services:
-  postgres:
-    container_name: vulnfeed-client-db
   vulnfeed:
     container_name: vulnfeed-client-serve
+    # Replaces vulnfeed's mount of the same target (Compose merges volumes by
+    # target), so this one is the only /var/lib/vulnfeed.
+    volumes:
+      - ${VULNFEED_DATA:?set VULNFEED_DATA to the absolute path of a vulnfeed export (make export in ../vulnfeed); see README.md}:/var/lib/vulnfeed:ro
     # Loopback only, like vulnfeed's default (the API has no authentication).
     # Dev mode (pnpm dev) proxies here; the client container does not need it.
     ports: !override
