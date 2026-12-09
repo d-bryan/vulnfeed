@@ -33,6 +33,26 @@ RUN mkdir -p /out/vfdata && chown 65532:65532 /out/vfdata
 # Non-root, UID 65532 as distroless nonroot. Compose's one-shot ingest
 # service uses this image; serve never does.
 FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ingest
+
+# Labels
+ARG CREATED="unknown"
+ARG REVISION="unknown"
+ARG URL="https://github.com/d-bryan/vulnfeed"
+ARG LICENSE="Apache-2.0"
+ARG TITLE="Vulnfeed Ingest Container"
+ARG DESCRIPTION="Used to ingest vulnerability feed data from upstream sources"
+ARG VERSION="0.1.0"
+
+LABEL org.opencontainers.image.source="${URL}" \ 
+    org.opencontainers.image.licenses="${LICENSE}" \
+    org.opencontainers.image.title="${TITLE}" \
+    org.opencontainers.image.description="${DESCRIPTION}" \
+    org.opencontainers.image.version="${VERSION}" \
+    org.opencontainers.image.url="${URL}" \
+    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.created="${CREATED}" \
+    org.opencontainers.image.revision="${REVISION}"
+
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends \
 		git=1:2.47.3-0+deb13u1 \
@@ -68,9 +88,95 @@ ENV XDG_CACHE_HOME=/tmp/cache \
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/vulnfeed", "ingest"]
 
+# Data: busybox for minimal utilities and mounting purposes only
+FROM docker.io/library/busybox:1.38.0-glibc@sha256:99813cb178ace2cd9c6c53ee3bddef5d2f5708aa438335111d7a9e3c5e1aaebe AS data
+
+# Labels
+ARG CREATED="unknown"
+ARG REVISION="unknown"
+ARG URL="https://github.com/d-bryan/vulnfeed"
+ARG LICENSE="Apache-2.0"
+ARG TITLE="Vulnfeed Data Container"
+ARG DESCRIPTION="Container image containing all vulnerability feed data"
+ARG VERSION="0.1.0"
+
+LABEL org.opencontainers.image.source="${URL}" \ 
+    org.opencontainers.image.licenses="${LICENSE}" \
+    org.opencontainers.image.title="${TITLE}" \
+    org.opencontainers.image.description="${DESCRIPTION}" \
+    org.opencontainers.image.version="${VERSION}" \
+    org.opencontainers.image.url="${URL}" \
+    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.created="${CREATED}" \
+    org.opencontainers.image.revision="${REVISION}"
+
+# Historical and slow-moving OS OVAL feeds
+COPY oval/amazon-2/ /var/lib/vulnfeed/oval/amazon-2/
+COPY oval/debian-12/ /var/lib/vulnfeed/oval/debian-12/
+COPY oval/fedora-44/ /var/lib/vulnfeed/oval/fedora-44/
+COPY oval/opensuse-leap-15.6/ /var/lib/vulnfeed/oval/opensuse-leap-15.6/
+COPY oval/oracle-9/ /var/lib/vulnfeed/oval/oracle-9/
+COPY oval/redhat-8/ /var/lib/vulnfeed/oval/redhat-8/
+COPY oval/suse-enterprise-server-12/ /var/lib/vulnfeed/oval/suse-enterprise-server-12/
+COPY oval/ubuntu-22.04/ /var/lib/vulnfeed/oval/ubuntu-22.04/
+
+# Active OS OVAL feeds
+COPY oval/alpine-3.23/ /var/lib/vulnfeed/oval/alpine-3.23/
+COPY oval/alpine-3.24/ /var/lib/vulnfeed/oval/alpine-3.24/
+COPY oval/amazon-2023/ /var/lib/vulnfeed/oval/amazon-2023/
+COPY oval/debian-13/ /var/lib/vulnfeed/oval/debian-13/
+COPY oval/fedora-45/ /var/lib/vulnfeed/oval/fedora-45/
+COPY oval/opensuse-leap-16.0/ /var/lib/vulnfeed/oval/opensuse-leap-16.0/
+COPY oval/oracle-10/ /var/lib/vulnfeed/oval/oracle-10/
+COPY oval/redhat-9/ /var/lib/vulnfeed/oval/redhat-9/
+COPY oval/suse-enterprise-server-15/ /var/lib/vulnfeed/oval/suse-enterprise-server-15/
+COPY oval/ubuntu-24.04/ /var/lib/vulnfeed/oval/ubuntu-24.04/
+
+# Vendor and regional advisories
+COPY cve/cisco/ /var/lib/vulnfeed/cve/cisco/
+COPY cve/euvd/ /var/lib/vulnfeed/cve/euvd/
+COPY cve/fortinet/ /var/lib/vulnfeed/cve/fortinet/
+COPY cve/mitre/ /var/lib/vulnfeed/cve/mitre/
+COPY cve/paloalto/ /var/lib/vulnfeed/cve/paloalto/
+COPY msrc/ /var/lib/vulnfeed/msrc/
+
+# CPE dictionaries
+COPY cpe/ /var/lib/vulnfeed/cpe/
+
+# VulnCheck CVE corpus
+COPY cve/vulncheck/ /var/lib/vulnfeed/cve/vulncheck/
+
+# NVD CVE corpus
+COPY cve/nvd/ /var/lib/vulnfeed/cve/nvd/
+
+# Status manifests and checksums
+COPY status/ /var/lib/vulnfeed/status/
+COPY SHA256SUMS /var/lib/vulnfeed/SHA256SUMS
+
+
 # Serve: distroless static with CA certificates and tzdata, a non-root user,
 # no shell and no git.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS serve
+
+# Labels
+ARG CREATED="unknown"
+ARG REVISION="unknown"
+ARG URL="https://github.com/d-bryan/vulnfeed"
+ARG LICENSE="Apache-2.0"
+ARG TITLE="Vulnfeed Serve Container"
+ARG DESCRIPTION="Used to serve vulnerability feed data"
+ARG VERSION="0.1.0"
+
+LABEL org.opencontainers.image.source="${URL}" \ 
+    org.opencontainers.image.licenses="${LICENSE}" \
+    org.opencontainers.image.title="${TITLE}" \
+    org.opencontainers.image.description="${DESCRIPTION}" \
+    org.opencontainers.image.version="${VERSION}" \
+    org.opencontainers.image.url="${URL}" \
+    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.created="${CREATED}" \
+    org.opencontainers.image.revision="${REVISION}"
+
 COPY --from=build /out/vulnfeed /usr/local/bin/vulnfeed
 # The licences of every linked module (CON-004; generated in the build stage),
 # where distroless keeps them, and the project's own (local-deployment,
