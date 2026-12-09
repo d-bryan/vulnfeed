@@ -1,6 +1,5 @@
 // Guards the move from the PostgreSQL design to the SQLite one: no page may carry a PostgreSQL-era
-// term unless it is listed in PENDING, the pages a later task still has to rewrite. A rewritten
-// page must leave the set, so the second test fails on any entry that is already clean.
+// term. There is no allowlist; a page that needs one has not been rewritten.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -12,10 +11,6 @@ const DOCS = join(ROOT, 'src', 'content', 'docs');
 const TARGETS = ['index.mdx', 'system', 'getting-started', 'server', 'sdk', 'reference'];
 const STALE =
   /postgres|pg_dump|psql|pgdata|initdb|search_path|fetch_meta|vulnfeed_(ingest|serve)\b|POSTGRES_PASSWORD|_PASSWORD\b|connection limit|read-only role/i;
-
-// Authored pages, relative to src/content/docs, still allowed to match STALE. Tasks 4 to 8 remove
-// entries as they rewrite the pages; the last task deletes the set.
-const PENDING = new Set([]);
 
 async function exists(path) {
   try {
@@ -59,15 +54,9 @@ async function hits() {
   return found;
 }
 
-test('no page outside PENDING carries a PostgreSQL-era term', async () => {
+test('no page carries a PostgreSQL-era term', async () => {
   assert.ok((await pages()).length > 0, 'no pages found: the check would pass vacuously');
   const problems = [];
-  for (const [rel, list] of await hits()) if (!PENDING.has(rel)) problems.push(...list);
+  for (const list of (await hits()).values()) problems.push(...list);
   assert.deepEqual(problems, [], `stale terms:\n${problems.join('\n')}`);
-});
-
-test('every PENDING entry still matches, so a finished page leaves the set', async () => {
-  const found = await hits();
-  const clean = [...PENDING].filter((rel) => !found.has(rel));
-  assert.deepEqual(clean, [], `remove from PENDING, already clean:\n${clean.join('\n')}`);
 });
