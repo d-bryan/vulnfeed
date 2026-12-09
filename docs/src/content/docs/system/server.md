@@ -53,7 +53,7 @@ The cost is memory, and a first request that waits while its list is built (none
 
 ## Two smaller rules
 
-- **A failed feed is skipped and flagged, never fatal.** It keeps its old rows, is marked `unavailable`, and the run exits 3 for partial success. `GET /v1/sources` shows each feed's state ([ADR-006](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-006-skip-and-flag-unavailable-feeds.md)).
+- **A failed feed is skipped and flagged, never fatal.** It keeps its earlier data, is marked `unavailable`, and the run exits 3 for partial success. `GET /v1/sources` shows each feed's state ([ADR-006](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-006-skip-and-flag-unavailable-feeds.md)).
 - **No auth, so loopback by default.** `serve` listens on `127.0.0.1:8080`, and answers 421 to any `Host` that is not `localhost`, an IP or an allowed name, a guard against DNS rebinding ([ADR-008](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md)).
 
 ## Read more

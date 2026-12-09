@@ -75,7 +75,7 @@ One list per family, in load order. Quote each release (`"16.0"`, not `16.0`), b
 
 | Setting | Meaning | Default | Effect |
 |---|---|---|---|
-| `sources.msrc.enabled` | The MSRC source as a whole | `true` | Off: both MSRC routes answer 404, even if rows remain ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)) |
+| `sources.msrc.enabled` | The MSRC source as a whole | `true` | Off: both MSRC routes answer 404, even if its data remains ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)) |
 | `sources.msrc.ref` | The branch, tag or commit of windows-vuln-feed to load | `main` | A branch moves with each ingest. A commit SHA pins the data, which is the rollback ([feeds](/vulnfeed-docs/server/feeds/#why-msrc-has-its-own-loader)). |
 | `sources.msrc.stale_after` | Age after which MSRC reports `stale` | unset, so the global value (`168h`) | Overrides the global threshold for MSRC only |
 
