@@ -1,0 +1,12 @@
+# GitHub Linguist: keep generated output out of the language bar and collapse it in
+# diffs, so the handwritten tooling (tools/sdktool, tests/, test/, templates/, Makefile)
+# is what a reader sees. Attributes only; they change no file bytes.
+sdks/**                      linguist-generated
+docs/api/**                  linguist-generated
+spec/derived/**              linguist-generated
+spec/upstream/**             linguist-generated
+CHANGELOG.md                 linguist-generated
+docs/superpowers/**          linguist-documentation
+
+# Handwritten inside sdks/ (docs/PROJECT_STRUCTURE.md): each target's ignore file.
+sdks/*/.openapi-generator-ignore -linguist-generated
