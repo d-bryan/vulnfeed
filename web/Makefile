@@ -66,5 +66,5 @@ nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (n
 ci: ## ci: the CI workflow under act, as a push (needs Podman or DOCKER_HOST)
 	$(call act_run,push)
 
-ci-pr: ## ci-pr: the CI workflow under act, as a pull request into staging
+ci-pr: ## ci-pr: the CI workflow under act, as a pull request from a feature branch into master
 	$(call act_run,pull_request -e .github/act/pull_request.json)

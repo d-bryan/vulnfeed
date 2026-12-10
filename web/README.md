@@ -143,7 +143,7 @@ VULNFEED_URL=http://127.0.0.1:18080 pnpm dev   # http://localhost:5173, /v1 prox
 | `pnpm build`     | type-check and production build into `dist/`                                           |
 | `pnpm sdk:pack`  | refresh the vendored SDK from `../vulnfeed-sdk`                                        |
 
-`make check` runs every CI check locally and `make ci` runs the CI workflow itself under act; [CONTRIBUTING.md](CONTRIBUTING.md) covers the branch flow (`staging`, then `master`) and CI.
+`make check` runs every CI check locally and `make ci` runs the CI workflow itself under act; [CONTRIBUTING.md](CONTRIBUTING.md) covers the branch flow (`feature/<name>` into `master`) and CI.
 
 The SDK isn't published to a registry. This repo vendors it as a `pnpm pack` tarball in [`vendor/`](vendor), and `package.json` depends on that file. The container build then needs nothing outside this repo, and works with any builder, including Podman's. After changing or regenerating the SDK, run `pnpm sdk:pack` (it builds the SDK, packs it, and reinstalls) and commit the new tarball.
 

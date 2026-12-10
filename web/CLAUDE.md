@@ -10,7 +10,7 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 - Single test file / test: `pnpm exec vitest run src/features/cve/CveListPages.test.tsx -t "refuses invalid IDs"`
 - Format check (no script for it): `pnpm exec prettier --check .` — `pnpm format` writes.
 - `make check`: every CI check (typecheck, oxlint, tests, Prettier, README links, build) — the static half of the done gate. `make help` lists targets.
-- `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR into `staging`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
+- `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR from a feature branch into `master`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
 - Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
 - See a change in the real stack (:3000): `podman compose up --build -d client` from the main checkout.
 - Refresh the SDK: `pnpm sdk:pack` (needs `../vulnfeed-sdk`), then commit the new tarball in `vendor/`.
@@ -22,7 +22,7 @@ A change is done only when typecheck, oxlint, all tests, `prettier --check .`, `
 
 ## Git
 
-- Work on a feature branch from `staging`; its PR goes into `staging`. `master` only takes `staging` (PR, merge commit) and is the source of truth; never commit to `staging` or `master`. The user reviews and merges. See CONTRIBUTING.md.
+- Branch `feature/<name>` from `master` and open its PR into `master`; it merges with a merge commit. `master` is the source of truth: never commit or push to it directly. The user reviews and merges. See CONTRIBUTING.md.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `style:`, `chore:`) with a body explaining why.
 - In a new worktree under `.claude/worktrees/`, run `pnpm install` first (`mise trust` if mise asks). `../vulnfeed` and `../vulnfeed-sdk` don't resolve there: run compose and `sdk:pack` from the main checkout.
 

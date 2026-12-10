@@ -4,11 +4,9 @@
 # the vulnfeed stack and stays manual (/verify-change). Nothing is deployed
 # or published.
 #
-# Branch flow: feature branches start from staging and merge into it by pull
-# request; staging is promoted to master by pull request with a merge commit.
-# Pull requests into staging and pushes to staging and master run the checks;
-# a staging -> master pull request's head is staging's tip, whose push run
-# already reported them.
+# Branch flow: feature/<name> branches start from master and merge back into
+# it by pull request, with a merge commit. Pull requests into master run the
+# checks, and the push of the merge commit runs them again on master.
 #
 # Locally, `make ci` and `make ci-pr` run this workflow under act (.actrc).
 # Actions are pinned by commit SHA, with the release in a comment.
@@ -16,9 +14,9 @@ name: ci
 
 on:
   push:
-    branches: [staging, master]
+    branches: [master]
   pull_request:
-    branches: [staging]
+    branches: [master]
   # A manual re-run. It does not satisfy a ruleset's required checks.
   workflow_dispatch:
 
