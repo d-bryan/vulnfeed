@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Work in the worktree `/Users/dylan/dev/claude/lab/vulnfeed-sdk/.claude/worktrees/retarget-to-vulnfeed`, branch `worktree-retarget-to-vulnfeed`. Never `cd` to the main checkout. No push (there is no remote).
+- Work in the worktree `$VF_ROOT/vulnfeed-sdk/.claude/worktrees/retarget-to-vulnfeed`, branch `worktree-retarget-to-vulnfeed`. Never `cd` to the main checkout. No push (there is no remote).
 - No ellipses (three dots or the single ellipsis character) in any file, commit message or comment. ASCII file names only.
 - Accepted ADR bodies are never edited. Only their `- Status:` line changes, to `Superseded by ADR-NNNN` or `Accepted, amended by ADR-NNNN`. ADR-0014 is Proposed and may be edited.
 - `openspec/specs/` stays untouched (it is empty). Planned changes keep only `proposal.md` and `specs/`; no `design.md` or `tasks.md` is created.

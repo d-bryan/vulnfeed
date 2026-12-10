@@ -388,7 +388,7 @@
 - [ ] **Step 1: Move the MSRC pin** to `0b4ca38ef81b450fbe185f0d14604eb267c37b02`, with the comment naming `vulsio/windows-vuln-feed` `main` on 2026-12-08.
 
 - [ ] **Step 2: Build**
-  Run: `time make fixtures FROM=/Users/dylan/dev/claude/lab/vf/vulnfeed/data`
+  Run: `time make fixtures FROM=$VF_ROOT/vulnfeed/data`
   Expected: exit 0, one `(devel)` line, `test/fixtures/data/full` about 4 GB as reported by `du -sh`, `snapshot.json` written. A failure here is a finding: superpowers:systematic-debugging.
 
 - [ ] **Step 3: Write the identities** from `snapshot.json` into `expected.yaml` under `snapshot:` as `full` and `partial`; update the header comment (directories, `make fixtures REBUILD=1`).
