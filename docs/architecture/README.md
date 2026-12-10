@@ -1,4 +1,4 @@
-# vulnerability-feed architecture
+# vulnfeed architecture
 
 Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
 
