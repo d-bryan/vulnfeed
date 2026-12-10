@@ -10,7 +10,7 @@ public final class SpecVersion {
   public static final String SPEC_SHA256 = "cbef65c7283e4ef7b7731f4f2df406c25e04c8c33147ead5c9ea8c220d4885de";
 
   /** This SDK's version. */
-  public static final String SDK_VERSION = "0.1.0";
+  public static final String SDK_VERSION = "0.1.2";
 
   /** The openapi-generator version that generated it. */
   public static final String GENERATOR_VERSION = "7.25.0";
