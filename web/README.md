@@ -164,3 +164,7 @@ Design and plan: [`docs/superpowers/`](docs/superpowers).
 ## Data
 
 The vulnerability data the app shows comes from third-party sources through vulnfeed; see the server's README for attribution and terms.
+
+## License
+
+Copyright 2026 Dylan Bryan. Apache-2.0, see [`LICENSE`](LICENSE).
