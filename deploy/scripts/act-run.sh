@@ -5,7 +5,8 @@
 #
 # Env: DOCKER_HOST (required: the Podman machine's API socket; the Makefile
 # finds it), GITHUB_TOKEN (optional; otherwise `gh auth token` when gh is
-# logged in).
+# logged in), ACT_CONTAINER_ARCH (optional, e.g. linux/amd64; default: the
+# host's architecture).
 #
 # - act runs in the directory scripts/act-tree.sh prints: this checkout, or,
 #   from a git worktree, a clone in a mktemp directory this script creates.
@@ -20,6 +21,14 @@
 #   jobs: on macOS its path doesn't exist inside the Podman VM, and the jobs
 #   don't need a container engine. act ignores host-reaching flags in a
 #   project .actrc, so it is passed here.
+# - --container-architecture is always set, to the host's architecture (a
+#   Podman machine runs the host's). Without it act takes whichever variant
+#   of the runner image is already cached, even one of another architecture,
+#   and the jobs then run under the VM's qemu emulation: on Apple silicon an
+#   amd64 image made helm-docs 1.14.2 (built with Go 1.22) crash with SIGSEGV
+#   in docs-check. A fixed flag in .actrc would be wrong on the other
+#   architecture, so it is worked out here. ACT_CONTAINER_ARCH overrides it,
+#   for a remote DOCKER_HOST or to run amd64 as GitHub's runners do.
 # - A token is handed to act as the GITHUB_TOKEN secret by name (`-s
 #   GITHUB_TOKEN` reads it from env), so its value is never on argv or
 #   printed. It keeps mise-action's downloads from being rate-limited.
@@ -45,6 +54,19 @@ if [ -z "${DOCKER_HOST:-}" ]; then
 	exit 1
 fi
 
+arch=${ACT_CONTAINER_ARCH:-}
+if [ -z "$arch" ]; then
+	machine=$(uname -m)
+	case $machine in
+	arm64 | aarch64) arch=linux/arm64 ;;
+	x86_64 | amd64) arch=linux/amd64 ;;
+	*)
+		echo "act-run: no container architecture for host $machine: set ACT_CONTAINER_ARCH (e.g. linux/amd64)" >&2
+		exit 1
+		;;
+	esac
+fi
+
 if [ -z "${GITHUB_TOKEN:-}" ]; then
 	GITHUB_TOKEN=$(gh auth token 2>/dev/null || true)
 fi
@@ -60,7 +82,8 @@ tree=$("$(dirname "$0")/act-tree.sh" "$work/repo")
 
 echo "act $* ${secret[*]:-} (in $tree, DOCKER_HOST=$DOCKER_HOST)"
 set +e
-(cd "$tree" && act "$@" ${secret[@]+"${secret[@]}"} --action-offline-mode --container-daemon-socket=-) 2>&1 |
+(cd "$tree" && act "$@" ${secret[@]+"${secret[@]}"} --action-offline-mode --container-daemon-socket=- \
+	--container-architecture "$arch") 2>&1 |
 	tee "$work/act.log"
 rc=${PIPESTATUS[0]}
 set -e

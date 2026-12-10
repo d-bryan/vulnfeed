@@ -86,6 +86,13 @@ make ci-release        # the release chain for v<chart version>, as a dry run
   reaches Podman through the same socket as Tilt. act's artifact server isn't
   reachable from the Podman VM's containers, so the `package` job skips its
   artifact upload under act; the `release` job packages for itself anyway.
+- The jobs run in containers of the host's own architecture, so on Apple
+  silicon they run `linux/arm64`, while GitHub's `ubuntu-24.04` runners are
+  amd64. Without that flag act reuses whichever variant of the runner image
+  is already cached, and an amd64 one runs under the Podman machine's qemu
+  emulation, where helm-docs 1.14.2 (built with Go 1.22) crashes with SIGSEGV
+  in `docs-check`. `ACT_CONTAINER_ARCH=linux/amd64` forces amd64 anyway, for
+  example against a remote `DOCKER_HOST`.
 - It runs the working tree, uncommitted changes included. From a git worktree
   it runs in a temporary clone instead, since a worktree's `.git` points
   outside what act copies into the jobs; the clone is removed afterwards.

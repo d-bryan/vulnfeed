@@ -21,7 +21,9 @@ check() { # check <description> <condition...>
 }
 
 # The stub act records where and how it ran, prints STUB_OUTPUT and exits
-# STUB_RC. The stub gh prints STUB_GH_TOKEN, or fails when it is empty.
+# STUB_RC. The stub gh prints STUB_GH_TOKEN, or fails when it is empty. The
+# stub uname answers -m with STUB_UNAME_M (default x86_64), so the container
+# architecture act-run picks doesn't depend on the machine running the tests.
 stubs="$tmp/stubs"
 record="$tmp/record"
 mkdir -p "$stubs"
@@ -42,7 +44,15 @@ cat >"$stubs/gh" <<'EOF'
 [ -n "${STUB_GH_TOKEN:-}" ] || exit 1
 echo "$STUB_GH_TOKEN"
 EOF
-chmod +x "$stubs/act" "$stubs/gh"
+cat >"$stubs/uname" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = -m ]; then
+	echo "${STUB_UNAME_M:-x86_64}"
+else
+	exec /usr/bin/uname "$@"
+fi
+EOF
+chmod +x "$stubs/act" "$stubs/gh" "$stubs/uname"
 
 # A repo inside a parent directory, and a worktree of it.
 parent="$tmp/Parent"
@@ -94,7 +104,7 @@ check "  … act never ran" not ran
 run "$repo" -- push
 check "a checkout: exit 0" [ "$rc" -eq 0 ]
 check "  … act ran in the checkout" recorded "pwd=$(cd "$repo" && pwd -P)"
-check "  … with offline actions and no socket mount, and no artifact server (no LAN listener)" recorded_re "args=push --action-offline-mode --container-daemon-socket=-"
+check "  … with offline actions and no socket mount, and no artifact server (no LAN listener)" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
 check "  … with DOCKER_HOST" recorded "docker_host=unix:///stub.sock"
 check "  … and the checkout is still there" [ -f "$repo/file.txt" ]
 
@@ -127,18 +137,35 @@ check "a worktree, act failing: exit 2 and the clone is gone" [ "$rc" -eq 2 ] &&
 # The token: from gh, or kept when already exported; only ever by name on argv.
 run "$repo" STUB_GH_TOKEN=ghtok -- push
 check "gh's token reaches act through env" recorded "token=ghtok"
-check "  … named as a secret, its value never on argv" recorded_re "args=push -s GITHUB_TOKEN --action-offline-mode --container-daemon-socket=-"
+check "  … named as a secret, its value never on argv" recorded_re "args=push -s GITHUB_TOKEN --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
 check "  … and never printed" not says ghtok
 run "$repo" GITHUB_TOKEN=preset -- push
 check "an exported GITHUB_TOKEN is kept when gh has none" recorded "token=preset"
 run "$repo" -- push
-check "no token anywhere: no secret flag" recorded_re "args=push --action-offline-mode --container-daemon-socket=-"
+check "no token anywhere: no secret flag" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
+
+# The container architecture: the engine's own, so act never reuses a cached
+# image of another architecture and runs the jobs under emulation.
+for m in arm64 aarch64; do
+	run "$repo" STUB_UNAME_M=$m -- push
+	check "an $m host: act runs linux/arm64 containers" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/arm64"
+done
+run "$repo" STUB_UNAME_M=x86_64 -- push
+check "an x86_64 host: act runs linux/amd64 containers" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
+run "$repo" STUB_UNAME_M=arm64 ACT_CONTAINER_ARCH=linux/amd64 -- push
+check "ACT_CONTAINER_ARCH overrides the host's architecture" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
+run "$repo" STUB_UNAME_M=riscv64 -- push
+check "an unknown host architecture: exit 1" [ "$rc" -eq 1 ]
+check "  … names the override" says "ACT_CONTAINER_ARCH"
+check "  … act never ran" not ran
+run "$repo" STUB_UNAME_M=riscv64 ACT_CONTAINER_ARCH=linux/riscv64 -- push
+check "  … unless ACT_CONTAINER_ARCH names one" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/riscv64"
 
 # --expect-refusal: passes only when act fails AND prints the text.
 refusal="branch-check: only feature/<name> branches merge into master"
 run "$repo" STUB_RC=1 "STUB_OUTPUT=| $refusal (this pull request merges 'staging')" -- --expect-refusal "$refusal" pull_request
 check "expected refusal: act failed with the text → exit 0" [ "$rc" -eq 0 ]
-check "  … act got the arguments after the option" recorded_re "args=pull_request --action-offline-mode --container-daemon-socket=-"
+check "  … act got the arguments after the option" recorded_re "args=pull_request --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
 run "$repo" STUB_RC=1 "STUB_OUTPUT=Error: image pull failed" -- --expect-refusal "$refusal" pull_request
 check "expected refusal: act failed for another reason → exit 1" [ "$rc" -eq 1 ]
 check "  … says so" says "failed without"
