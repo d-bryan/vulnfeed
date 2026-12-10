@@ -27,8 +27,6 @@ Before upgrading `@astrojs/starlight`, read README § Upgrading Starlight: the s
 
 The site base is `/vulnfeed-docs`, set in `astro.config.mjs` and mirrored in `scripts/sync-manifest.json`; change both together.
 
-`SUGGESTED.md` evaluates a different repo (`vulnfeed-parent`, git submodules, MkDocs). MkDocs was rejected in favour of Starlight. Keep the file where it is, but don't treat it as the plan.
-
 ## Boundaries
 
 `.claude/hooks/guard-readonly.sh` blocks file-tool edits (Write and Edit) to three things: `obsidian-portfolio-design-system/`, the four sibling repos, and files directly in `vf/`. It does not see Bash, so never write to them from the shell either.

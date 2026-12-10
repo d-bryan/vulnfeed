@@ -104,7 +104,7 @@ Expected: the pattern test passes; the pages test FAILS listing 13 hits: the 9 s
 | `system/client.md:59` | `[Loading the data](<client README>#load-the-data), how the client runs on a vulnfeed export.` at `a4a29c1…` |
 | `system/charts.md:62` | `[The data image](<charts README>#data-the-data-image)`, then a clause the README backs, e.g. `how serve reads its data and how new data rolls out.` at `cd14886…` |
 
-Check each new fragment exists against the README's headings at the pinned SHA: in `/Users/dylan/dev/claude/lab/vf/<repo>`, run `git show <sha>:<path>` and look for the heading (read only; never write there).
+Check each new fragment exists against the README's headings at the pinned SHA: in `$VF_ROOT/<repo>`, run `git show <sha>:<path>` and look for the heading (read only; never write there).
 
 - [ ] **Step 4: Run the test to verify it passes**
 
