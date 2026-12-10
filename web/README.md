@@ -167,4 +167,4 @@ The vulnerability data the app shows comes from third-party sources through vuln
 
 ## License
 
-Copyright 2026 Dylan Bryan. Apache-2.0, see [`LICENSE`](LICENSE).
+Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).
