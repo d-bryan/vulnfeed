@@ -7,6 +7,8 @@ vulnfeed collects public vulnerability data from four sources, into SQLite files
 - **OVAL**: distribution advisories for Debian, Ubuntu, Alpine, RHEL, Oracle Linux, Amazon Linux, Fedora, SUSE Linux Enterprise and openSUSE Leap (18 releases by default), looked up by package, CVE or advisory, through [goval-dictionary](https://github.com/vulsio/goval-dictionary).
 - **MSRC**: Microsoft's security updates and KB supersedence, from [windows-vuln-feed](https://github.com/vulsio/windows-vuln-feed).
 
+This server is one of five repositories, alongside the generated SDKs, a React demo client and the Helm charts; how they fit together is on the [docs site](https://d-bryan.github.io/vulnfeed-docs/).
+
 ## How it works
 
 ```mermaid
