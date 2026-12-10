@@ -20,6 +20,10 @@ There are two images from one `Dockerfile`:
 
 The image build stage runs `make licences`. Both images carry the result under `/usr/share/doc/vulnfeed/third_party/`, beside the project's `LICENSE` (`.dockerignore` admits it).
 
+A third stage, `data`, copies a full export (`make export`, then `scripts/verify-export-data.sh`) into a busybox image; its build context is the export directory, never the repository.
+
+Make targets (SRV-06): `make image` builds `serve` and `ingest` as `localhost/vulnfeed{,-ingest}:$(IMAGE_TAG)` (default `local`, what compose runs) after `clean-image`, which removes only those two refs. `make image-data` builds `localhost/vulnfeed-data:$(IMAGE_TAG)` from `DEST` and fails early when `DEST` is missing or empty. `make image-version` sets `IMAGE_TAG` from `git describe --tags --abbrev=0` without the `v`. `make image-targets-test` (part of `make check`) checks all four with a stub engine. Never go back to a name-matching `clean-image`: the charts stack and GHCR pulls share the image names.
+
 ## `deploy/`
 
 - `compose.yaml`: project `vulnfeed-local`, two services, `vulnfeed` (serve) and `ingest` (profile `ingest`), and no database. It needs no `deploy/.env`: every setting has a default, and `.env.example` lists the optional ones (publish address and port, `stale_after`, both `GOMEMLIMIT`s, the proxy, the settings file).

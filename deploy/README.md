@@ -226,6 +226,19 @@ make down    # stop; the data volume is kept
 
 - `make up` loads no data. On a running stack it removes and rebuilds the
   images, which recreates the API container; the data volume is kept.
+- `make image` builds the two images alone. It removes and rebuilds only
+  `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`, never
+  another tag or a pulled `ghcr.io` image. `IMAGE_TAG` picks another tag
+  (`make image IMAGE_TAG=0.1.2`, what the Helm charts' stack loads), and
+  `make image-version` takes it from the latest git tag (`v0.1.2` builds
+  `:0.1.2`). Compose runs `:local`.
+- `make image-data` builds `localhost/vulnfeed-data:$(IMAGE_TAG)` from an
+  export ([Export to a host directory](#export-to-a-host-directory)): it
+  copies the `DEST` directory into the image, and stops with a pointer to
+  `make export` when `DEST` is missing or empty. The `Dockerfile`'s `data`
+  stage copies every item of a full `make export` (all sources) and the
+  `SHA256SUMS` that `scripts/verify-export-data.sh` writes, so a partial
+  export fails at the first missing item. `make image` never builds it.
 - `make sync` loads every source, feed and release the settings file and
   `deploy/.env` enable, from their upstream feeds. The first full sync takes
   1,158 s (19 min 18 s) on the same 8-vCPU, 14.9 GiB machine (2026-12-05)
