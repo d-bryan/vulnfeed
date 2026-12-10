@@ -253,6 +253,18 @@ printf 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n' >"$dev/.gi
 pin "action by tag" 2 "40-hex" "$dev/.github/workflows/ci.yml"
 printf 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@%s # v7\n      - uses: ./local-action\n' "$(printf '%040d' 0)" >"$dev/.github/workflows/ci.yml"
 pin "action by SHA and local" 0 - "$dev/.github/workflows/ci.yml"
+# An image named by a variable is checked by its default, which is what runs
+# when the variable is unset (deploy/compose.yaml's VULNFEED_IMAGE). The
+# ${...} below is compose text, not shell.
+# shellcheck disable=SC2016
+printf 'services:\n  app:\n    image: ${VULNFEED_IMAGE:-localhost/vulnfeed:local}\n  b:\n    image: "${B_IMAGE-x/y:1@sha256:%s}"\n' "$sha" >"$dev/deploy/compose.yaml"
+pin "variable image, local or pinned default" 0 - "$dev/deploy/compose.yaml"
+# shellcheck disable=SC2016
+printf 'services:\n  app:\n    image: ${APP_IMAGE:-postgres:18}\n' >"$dev/deploy/compose.yaml"
+pin "variable image, unpinned default" 2 "postgres:18" "$dev/deploy/compose.yaml"
+# shellcheck disable=SC2016
+printf 'services:\n  app:\n    image: ${APP_IMAGE}\n' >"$dev/deploy/compose.yaml"
+pin "variable image, no default" 2 "no default" "$dev/deploy/compose.yaml"
 printf 'services:\n  x:\n    image: localhost/tool:latest\n' >"$dev/deploy/compose.yaml"
 pin ":latest" 2 "latest" "$dev/deploy/compose.yaml"
 printf '# no :latest here, only a comment\nFROM scratch\n' >"$dev/Dockerfile"

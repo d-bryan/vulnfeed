@@ -1,13 +1,19 @@
 # vulnfeed
 
-vulnfeed collects public vulnerability data from four sources, into SQLite files under one data directory (`storage.dir`), and serves it through one REST API. It is a single Go binary that embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
+
+vulnfeed serves CVE, CPE, OVAL and MSRC data from one self-hosted binary, through one versioned API. I built it because that data is spread across NVD, vendor advisories, distribution OVAL feeds and Microsoft's update guide, each in its own format, and every tool that needs it ends up writing its own fetchers. Here the fetching and parsing happen once, and clients get one contract (OpenAPI 3.1 and 3.0.3) with [SDKs generated from it in five languages](https://github.com/d-bryan/vulnfeed-sdk).
+
+Under the hood it collects the data into SQLite files under one data directory (`storage.dir`). It embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
 
 - **CVE**: NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN, through [go-cve-dictionary](https://github.com/vulsio/go-cve-dictionary).
 - **CPE**: the NVD, vuls and JVN CPE dictionaries, with vendor/product listing and title search, through [go-cpe-dictionary](https://github.com/vulsio/go-cpe-dictionary).
 - **OVAL**: distribution advisories for Debian, Ubuntu, Alpine, RHEL, Oracle Linux, Amazon Linux, Fedora, SUSE Linux Enterprise and openSUSE Leap (18 releases by default), looked up by package, CVE or advisory, through [goval-dictionary](https://github.com/vulsio/goval-dictionary).
 - **MSRC**: Microsoft's security updates and KB supersedence, from [windows-vuln-feed](https://github.com/vulsio/windows-vuln-feed).
 
-This server is one of five repositories, alongside the generated SDKs, a React demo client and the Helm charts; how they fit together is on the [docs site](https://d-bryan.github.io/vulnfeed-docs/).
+This server is one of five repositories, alongside the [generated SDKs](https://github.com/d-bryan/vulnfeed-sdk), a [React demo client](https://github.com/d-bryan/vulnfeed-client) and the [Helm charts](https://github.com/d-bryan/vulnfeed-charts); how they fit together is on the [docs site](https://d-bryan.github.io/vulnfeed-docs/).
 
 ## How it works
 
@@ -32,20 +38,26 @@ The long lists (CVE IDs, CPEs, advisories, OVAL package matches) are cursor-pagi
 
 ## Quick start
 
-You need Podman or Docker with Compose, and network access for the downloads. The commands run from the repository root; Docker users type `docker compose` where these say `podman compose`.
+You need Podman or Docker with Compose, and network access for the downloads. Docker users type `docker compose` where these say `podman compose`. Every setting has a default, and the API is published on `127.0.0.1:8080` only: it has no authentication ([Security](#security)).
 
-1. Build the images and start the API on `127.0.0.1:8080` (every setting has a default; `deploy/.env.example` lists the ones you can change):
+### From the published images
+
+No clone and no build: one compose file runs the released images, `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` (0.1.1, pinned by digest, for `linux/amd64` and `linux/arm64`).
+
+1. Download the compose file into an empty directory and start the API:
 
    ```sh
-   podman compose -f deploy/compose.yaml up --build -d
+   mkdir vulnfeed && cd vulnfeed
+   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/deploy/compose.published.yaml
+   podman compose -f compose.published.yaml up -d
    curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
    ```
 
 2. Load two small items, one CVE feed (Palo Alto, about 2 MB) and one OVAL release (Alpine 3.24):
 
    ```sh
-   podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto
-   podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --release 3.24
+   podman compose -f compose.published.yaml run --rm ingest cve --feed paloalto
+   podman compose -f compose.published.yaml run --rm ingest oval --family alpine --release 3.24
    ```
 
 3. Query them:
@@ -61,12 +73,25 @@ You need Podman or Docker with Compose, and network access for the downloads. Th
 4. Stop it. The data stays in a volume; add `-v` to delete it.
 
    ```sh
-   podman compose -f deploy/compose.yaml down
+   podman compose -f compose.published.yaml down
    ```
 
-`make up` does step 1 (the images and the API) and `make sync` loads every enabled source from its feeds (`ingest all`); `make down` stops the stack. A full CVE ingest downloads about 3 GB and takes about 8 minutes (476 s, measured 2026-12-05); [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary without compose.
+Measured 2026-12-10 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac: 5 s from `up` to the first CVE record with the images already pulled (2 s to a healthy API, 3 s for the Palo Alto ingest), plus 2.7 s to pull both images into an empty store (rootless Podman on a Fedora CoreOS 45 VM on the same machine). Both depend on your network; the images are 24 MB (`vulnfeed`) and 239 MB (`vulnfeed-ingest`).
 
-**Upgrading from a release that kept data in PostgreSQL:** stop the old stack first with the new checkout's `make down` (or `podman compose -f deploy/compose.yaml down --remove-orphans`), which also removes the old `postgres` container, `vulnfeed-db`; a plain `down` or `make up` leaves it running. The data is not migrated. Each source answers empty (or 404) until `ingest <source>` loads it again, and settings that still name the database (`database.*`, `VULNFEED_DATABASE_*`) are refused at start. [`deploy/README.md`](deploy/README.md#upgrading-from-postgresql) has the steps.
+### From source
+
+The same steps with images built from a checkout, run from the repository root:
+
+```sh
+git clone https://github.com/d-bryan/vulnfeed.git && cd vulnfeed
+podman compose -f deploy/compose.yaml up --build -d
+curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
+podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto
+podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --release 3.24
+podman compose -f deploy/compose.yaml down
+```
+
+`deploy/compose.yaml` mounts `deploy/config.yaml` as the settings file, and `deploy/.env.example` lists the variables you can change. `make up` builds the images and starts the API, `make sync` loads every enabled source from its feeds (`ingest all`), and `make down` stops the stack. A full CVE ingest downloads about 3 GB and takes about 8 minutes (476 s, measured 2026-12-05); [`deploy/README.md`](deploy/README.md) covers every source, the settings file, feed switches, exit codes, resource needs and running the binary without compose. Upgrading from a release that kept data in PostgreSQL: read [Upgrading from PostgreSQL](deploy/README.md#upgrading-from-postgresql) first.
 
 ## API
 
@@ -138,7 +163,7 @@ The design is written down before the code:
 - [`docs/superpowers/`](docs/superpowers/): the design spec (`specs/`) and implementation plan (`plans/`) of each change.
 - [`docs/archive/openspec/`](docs/archive/openspec/): the earlier record, kept read-only: the specification of each capability in [`specs/`](docs/archive/openspec/specs/), and every change made under it, archived with its proposal, design and tasks in [`changes/archive/`](docs/archive/openspec/changes/archive/).
 
-## Licence
+## License
 
 Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).
 

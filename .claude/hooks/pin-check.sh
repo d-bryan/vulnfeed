@@ -6,6 +6,8 @@
 # reports to Claude (exit 2) any reference that is not pinned:
 # - Dockerfile FROM: needs @sha256:, unless it names an earlier stage or scratch;
 # - compose image: needs @sha256:, unless it is a localhost/ image built here;
+#   an image named by a variable is checked by its default (${VAR:-default}),
+#   and one with no default is refused;
 # - workflow uses: needs a 40-hex commit SHA, unless it is a local ./ action;
 # - anywhere outside comments: no :latest.
 # go.mod is not checked: go.mod and go.sum already pin exact versions.
@@ -51,6 +53,15 @@ while IFS= read -r line || [ -n "$line" ]; do
 		re='^[[:space:]]*image:[[:space:]]*([^[:space:]]+)'
 		if [[ $code =~ $re ]]; then
 			image=$(unquote "${BASH_REMATCH[1]}")
+			# ${VAR:-default} or ${VAR-default}: the default is what runs
+			# when VAR is unset, so it is what must be pinned.
+			var_re='^\$\{[A-Za-z_][A-Za-z0-9_]*:?-(.+)\}$'
+			if [[ $image =~ $var_re ]]; then
+				image=${BASH_REMATCH[1]}
+			elif [[ $image == \$* ]]; then
+				add "$n" "image $image has no default; give it a pinned or localhost/ default"
+				continue
+			fi
 			case "$image" in
 			localhost/* | *@sha256:*) ;;
 			*) add "$n" "image $image has no @sha256: digest" ;;

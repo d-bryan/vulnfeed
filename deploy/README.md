@@ -11,6 +11,14 @@ network filesystem: the ingest lock and SQLite's file locking are unreliable
 there. Upgrading from a release that kept data in PostgreSQL? See
 [Upgrading from PostgreSQL](#upgrading-from-postgresql).
 
+Without a checkout, `compose.published.yaml` runs the released images
+(`ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest`, pinned by
+digest) with the same services, settings and variables as `compose.yaml`,
+but no settings file and no build; the README's quick start uses it. From a
+checkout, `VULNFEED_IMAGE` and `VULNFEED_INGEST_IMAGE` point
+`deploy/compose.yaml` at other images, such as those; unset, it builds and
+runs `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`.
+
 ## With compose
 
 1. Start the API. Every setting has a default, so no `deploy/.env` is needed;

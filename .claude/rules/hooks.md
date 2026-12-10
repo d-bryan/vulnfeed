@@ -26,7 +26,7 @@ All scripts are in `.claude/hooks/`, bash 3.2, with shared helpers in `lib.sh`. 
   - `port-check.sh`: the publish port before `compose up`; 18080 for `vulnfeed-test`.
 - **PostToolUse**
   - `go-fmt.sh`: pinned `golangci-lint fmt`, this project only.
-  - `pin-check.sh`: digests, action SHAs, no `latest`; compose files under `deploy/` and its subdirectories.
+  - `pin-check.sh`: digests, action SHAs, no `latest`; compose files under `deploy/` and its subdirectories. A compose image named by a variable is checked by its default (`${VULNFEED_IMAGE:-localhost/vulnfeed:local}` passes); a variable with no default is refused.
 
 ## The bash guard's accepted limits
 
