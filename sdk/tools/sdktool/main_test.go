@@ -87,13 +87,13 @@ func TestDocsCheckReportsADanglingAsciiDocLink(t *testing.T) {
 	}
 }
 
-// Scenarios (ci-pipeline): Feature branch targets master; Branch without the
-// feature prefix targets master; Master as the source of a pull request;
-// No pull request to judge
-func TestBranchCheckAllowsOnlyFeatureBranchesIntoMaster(t *testing.T) {
+// Scenarios (ci-pipeline): Feature branch targets master; Dependabot branch
+// targets master; Branch without the feature prefix targets master; Master as
+// the source of a pull request; No pull request to judge
+func TestBranchCheckAllowsOnlyFeatureAndDependabotBranchesIntoMaster(t *testing.T) {
 	var out, errOut bytes.Buffer
 	for _, tc := range []struct{ head, want string }{
-		{"add-feature", "sdktool branch-check: add-feature -> master: only feature/<name> branches merge into master (ADR-0023)\n"},
+		{"add-feature", "sdktool branch-check: add-feature -> master: only feature/<name> and dependabot/... branches merge into master (ADR-0023)\n"},
 		{"master", "sdktool branch-check: master -> master: master is never the source of a pull request (ADR-0023)\n"},
 	} {
 		out.Reset()
@@ -105,6 +105,7 @@ func TestBranchCheckAllowsOnlyFeatureBranchesIntoMaster(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"branch-check", "--base", "master", "--head", "feature/add-feature"},
+		{"branch-check", "--base", "master", "--head", "dependabot/github_actions/actions/checkout-7.0.2"},
 		{"branch-check", "--base", "", "--head", ""},
 	} {
 		out.Reset()

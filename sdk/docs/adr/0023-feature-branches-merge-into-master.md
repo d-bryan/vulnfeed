@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-10
 - Supersedes: ADR-0019
+- Amends: ADR-0021 (pull requests go against `master`, not `staging`)
 
 ## Context
 
@@ -20,11 +21,11 @@ The other four vulnfeed repositories drop `staging` at the same time, so all fiv
 
 ## Decision
 
-Option 2.
+Option 2, with Dependabot's branches allowed alongside `feature/<name>`.
 
 - Work branches `feature/<name>` from `master`. The owner pushes the branch, opens its pull request against `master`, approves it, and merges it with a merge commit, never a squash or a rebase, so each change keeps its own commits and its merge point in history.
 - Nothing is pushed straight to `master`. The `master` branch ruleset (a repository setting the owner applies) requires a pull request.
-- CI runs on pushes to `master` and on pull requests that target `master` (capability `ci-pipeline`). Its job `branch-flow` runs `sdktool branch-check`, which fails a pull request into `master` whose source branch is not `feature/<name>`, and any pull request whose source branch is `master`. Without a pull request (a push, or `make check` run locally) it passes.
+- CI runs on pushes to `master` and on pull requests that target `master` (capability `ci-pipeline`). Its job `branch-flow` runs `sdktool branch-check`, which fails a pull request into `master` whose source branch is neither `feature/<name>` nor one of Dependabot's `dependabot/...` branches, and any pull request whose source branch is `master`. Without a pull request (a push, or `make check` run locally) it passes.
 - Release tags are still cut on `master` by the owner (ADR-0010).
 - `staging` is retired. The owner deletes it on GitHub; there is no fast-forward step any more.
 
@@ -32,6 +33,6 @@ Option 2.
 
 - Each change runs CI once on its pull request and once on the merge push to `master`.
 - The owner's checkpoint is the approval of each feature pull request. Changes no longer wait together on `staging` before a release; a release is a tag the owner cuts on `master`, judged by `make bump-check` as before.
-- A pull request from a branch outside the convention fails `branch-flow`, including `staging` and bot branches such as `dependabot/...`. This repo has no Dependabot configuration today; adding one needs an amendment to this rule.
-- ADR-0021 says the owner opens pull requests against `staging`. From this ADR on, read `master`; ADR-0021 is not edited.
+- A pull request from a branch outside the convention fails `branch-flow`, including `staging`. Dependabot's `dependabot/...` branches pass, as they do in vulnfeed-charts, so its update pull requests need no rename. This repo has no Dependabot configuration today; one can be added without changing the check.
+- ADR-0021 said the owner opens pull requests against `staging`. It is amended to say `master`, with a dated note in its header, and its status reads `Accepted, amended by ADR-0023`.
 - `CLAUDE.md`, the `ci-pipeline` requirements, SPEC-005 and `.github/workflows/ci.yml` describe the new flow. `docs/history/` and the plans and design docs in `docs/superpowers/` keep their `staging` wording.

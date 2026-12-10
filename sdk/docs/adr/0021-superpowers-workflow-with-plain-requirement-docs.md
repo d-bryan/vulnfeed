@@ -1,7 +1,8 @@
 # ADR-0021: The superpowers workflow, with requirements as plain documents
 
-- Status: Accepted
+- Status: Accepted, amended by ADR-0023
 - Date: 2026-12-08
+- Revised: 2026-12-10 (pull requests go against `master`, not `staging`; amended by ADR-0023, which retires `staging`)
 - Supersedes: ADR-0013
 - Amends: ADR-0008 (where the shared scenario list lives), ADR-0019 (what a feature branch is for), ADR-0020 (OpenSpec no longer runs with `pnpm dlx`)
 
@@ -25,8 +26,8 @@ OpenSpec reached further than the docs. `make scenarios-check` read the client s
 
 Option A.
 
-- Development runs through the superpowers skills. `superpowers:brainstorming` writes `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; `superpowers:writing-plans` writes `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`; the build is test first; `superpowers:finishing-a-development-branch` ends with the work committed on the feature branch; the owner pushes it and opens the pull request against `staging`. Agents never push or open, merge or close pull requests.
-- The owner approves twice: the design doc, before anything is built, and the pull request, before it merges into `staging`.
+- Development runs through the superpowers skills. `superpowers:brainstorming` writes `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; `superpowers:writing-plans` writes `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`; the build is test first; `superpowers:finishing-a-development-branch` ends with the work committed on the feature branch; the owner pushes it and opens the pull request against `master`. Agents never push or open, merge or close pull requests.
+- The owner approves twice: the design doc, before anything is built, and the pull request, before it merges into `master`.
 - Requirements of record live in `docs/requirements/`, one file per capability, with the capability map in `docs/requirements/README.md`. They change by ordinary review, in the same pull request as the behaviour, and before its tests.
 - Client scenarios are `docs/requirements/sdk-scenarios.md`. `make scenarios-check` reads only its `## Requirements` section and fails when the file is missing or holds no scenario (ADR-0008 as amended).
 - No tool replaces `openspec validate`: `make scenarios-check` is the only parser of a requirement file. The `make check` target `openspec-check` becomes `workflow-check` and keeps only `sdktool workflow-lint`; CI job `openspec` becomes `workflows`.

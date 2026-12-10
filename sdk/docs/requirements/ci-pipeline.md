@@ -69,18 +69,23 @@ CI SHALL run every container step with `ENGINE=docker`, while local runs default
 - **WHEN** a make target starts a container locally
 - **THEN** it uses Podman
 
-### Requirement: Only feature branches merge into master
-When a pull request targets `master` from a branch whose name does not start with `feature/` followed by a name, or when a pull request's source branch is `master`, the CI job `branch-flow` SHALL fail and print the pull request's source branch with the rule it breaks (ADR-0023).
+### Requirement: Only feature and Dependabot branches merge into master
+When a pull request targets `master` from a branch whose name starts with neither `feature/` nor `dependabot/` followed by a name, or when a pull request's source branch is `master`, the CI job `branch-flow` SHALL fail and print the pull request's source branch with the rule it breaks (ADR-0023).
 
 #### Scenario: Feature branch targets master
 - **GIVEN** a pull request from `feature/add-feature` targeting `master`
 - **WHEN** CI runs
 - **THEN** the job `branch-flow` passes
 
-#### Scenario: Branch without the feature prefix targets master
-- **GIVEN** a pull request from `add-feature`, `staging` or `feature/` targeting `master`
+#### Scenario: Dependabot branch targets master
+- **GIVEN** a pull request from `dependabot/github_actions/actions/checkout-7.0.2` targeting `master`
 - **WHEN** CI runs
-- **THEN** the job `branch-flow` fails and prints the source branch with the rule that only `feature/<name>` branches merge into `master`
+- **THEN** the job `branch-flow` passes
+
+#### Scenario: Branch without the feature prefix targets master
+- **GIVEN** a pull request from `add-feature`, `staging`, `feature/` or `dependabot/` targeting `master`
+- **WHEN** CI runs
+- **THEN** the job `branch-flow` fails and prints the source branch with the rule that only `feature/<name>` and `dependabot/...` branches merge into `master`
 
 #### Scenario: Master as the source of a pull request
 - **GIVEN** a pull request from `master`, whatever its target
