@@ -13,7 +13,9 @@
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <vulnfeed-sdk.version>0.1.0</vulnfeed-sdk.version>
+    <!-- vulnfeed-sdk.version is not set here: make passes -Dvulnfeed-sdk.version from
+         VERSION (JAVA_TESTS in the Makefile), so the tests always use the SDK just built.
+         To run Maven by hand: mvn test -Dvulnfeed-sdk.version=$(cat ../../VERSION) -->
     <!-- Test selection (SPEC-003 section 4.2): unit tests by default, profile contract for contract tests. -->
     <tests.include>**/*Test.java</tests.include>
     <tests.exclude.a>**/contract/**</tests.exclude.a>

@@ -33,6 +33,11 @@ GENERATOR := $(OPENAPI_GENERATOR_IMAGE)@$(OPENAPI_GENERATOR_DIGEST)
 ASCIIDOCTOR := $(ASCIIDOCTOR_IMAGE)@$(ASCIIDOCTOR_DIGEST)
 # Locally, toolchains come from mise.toml; in CI the setup actions put them on PATH.
 MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
+# Maven for the handwritten Java tests. They resolve the SDK from the local Maven
+# repository, which keeps every version ever built, so the version comes from VERSION
+# and tests/java/pom.xml names none: a copy there would go stale at the next
+# release-prep and test an old jar.
+JAVA_TESTS = cd tests/java && $(MISE) mvn -B -q -Dvulnfeed-sdk.version=$(shell cat VERSION)
 # pnpm from mise.toml (ADR-0020). The generated TypeScript SDKs install from the root
 # workspace lockfile; every other JavaScript package from its own pnpm-lock.yaml.
 PNPM := $(MISE) pnpm
@@ -159,7 +164,7 @@ test-unit-go:
 	cd tests/go && $(MISE) go test -count=1 ./...
 
 test-unit-java:
-	cd tests/java && $(MISE) mvn -B -q test
+	$(JAVA_TESTS) test
 
 test-unit-python:
 	build/venv-python/bin/pytest -q -m 'not contract and not integration' tests/python
@@ -181,7 +186,7 @@ test-contract-go:
 	cd tests/go && $(MISE) go test -count=1 -tags contract ./contract/...
 
 test-contract-java:
-	cd tests/java && $(MISE) mvn -B -q test -Pcontract
+	$(JAVA_TESTS) test -Pcontract
 
 test-contract-python:
 	build/venv-python/bin/pytest -q -m contract tests/python
@@ -205,7 +210,7 @@ test-integration-go:
 	cd tests/go && $(MISE) go test -count=1 -tags integration ./integration/...
 
 test-integration-java:
-	cd tests/java && $(MISE) mvn -B -q test -Pintegration
+	$(JAVA_TESTS) test -Pintegration
 
 test-integration-python:
 	build/venv-python/bin/pytest -q -m integration tests/python
