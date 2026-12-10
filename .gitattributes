@@ -13,8 +13,7 @@ schemas/**                     linguist-generated
 **/testdata/**/*.golden        linguist-generated
 **/testdata/**/*.golden.json   linguist-generated
 
-# Process records (specs, plans, archived OpenSpec changes, reviews, spikes).
+# Process records (specs, plans, archived OpenSpec changes, reviews).
 docs/superpowers/**            linguist-documentation
 docs/archive/**                linguist-documentation
 docs/reviews/**                linguist-documentation
-spikes/**                      linguist-documentation
