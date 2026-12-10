@@ -36,7 +36,7 @@ Requirements live in `docs/requirements/`, not in this file (ADR-0021). This fil
 
 The generator writes no lockfile, and nothing handwritten goes under `sdks/`, so the two TypeScript SDKs form the root pnpm workspace and the root `pnpm-lock.yaml` pins their build dependencies (ADR-0020). A generated `package.json` that the lockfile does not match fails the gate; refresh it with `pnpm install --lockfile-only` in the same change. The workspace hoists `tslib`, which the generated Angular `package.json` does not declare. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
 
-Toolchain versions are pinned in `tools/versions.env` and, for local work, in `mise.toml` (`mise install`). These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
+Toolchain versions are pinned in `tools/versions.env` and, for local work, in `mise.toml` (`mise trust && mise install`). These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
 
 ### 4.2 Test code layout
 

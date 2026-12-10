@@ -1,5 +1,5 @@
 # Toolchains for building and testing the five SDKs locally.
-# Exact versions only (CLAUDE.md, "Pin everything"). Install with `mise install`.
+# Exact versions only (CLAUDE.md, "Pin everything"). Install with `mise trust && mise install`.
 # tools/versions.env (SPEC-005 section 4.1) names the same versions (repocheck TestVersionsEnvMatchesMise).
 
 [tools]

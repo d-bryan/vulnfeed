@@ -59,7 +59,7 @@ Rules:
 
 | Command | Does |
 |---|---|
-| `mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, pnpm, Python) |
+| `mise trust && mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, pnpm, Python) |
 | `make pin TAG=vX.Y.Z` | Needs `podman login ghcr.io` (the server's images are private). Read both spec files of a `d-bryan/vulnfeed` release at its tag, check them, record tag, commit, hashes and image digests in `spec/spec.lock`, update the changelog, run `make spec` |
 | `make pin TAG=vX.Y.Z SERVER_REPO=../vulnfeed` | Local development only (ADR-0014): pin a tag from a local server checkout. CI and `make release-prep` refuse the result |
 | `make fixtures` | Build the local integration snapshot (ADR-0017, ADR-0022) with the pinned ingest image, which needs `podman login ghcr.io` for a release pin and network access to the upstream feeds, or `FROM=<export dir>` to copy from a server export (needs `sqlite3`). `REBUILD=1` to replace an existing one |

@@ -64,7 +64,7 @@ vulnfeed-sdk/
 |-- .gitattributes                      marks generated paths linguist-generated for GitHub (language bar, diffs)
 |-- .gitignore
 |-- Makefile
-|-- mise.toml                           pinned local toolchains (mise install); same versions as tools/versions.env
+|-- mise.toml                           pinned local toolchains (mise trust && mise install); same versions as tools/versions.env
 |-- package.json                        private; packageManager pins pnpm (ADR-0020)
 |-- pnpm-workspace.yaml                 root pnpm workspace: the two generated TypeScript SDKs only
 |-- pnpm-lock.yaml                      pins the TypeScript SDKs' build dependencies (updated with pnpm install --lockfile-only)
