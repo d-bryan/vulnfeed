@@ -5,7 +5,7 @@ Related: ADR-0004, ADR-0005, ADR-0010, ADR-0021, ADR-0015, ADR-0017, ADR-0018, A
 
 ## 1. Purpose
 
-Keep versions, the changelog and the compatibility table generated, and run every check in CI on `staging` and `master`.
+Keep versions, the changelog and the compatibility table generated, and run every check in CI on `master` and on pull requests into it.
 
 ## 2. Capabilities
 
@@ -68,7 +68,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `release-prep` | `changelog`, `release-versioning` (writes the release heading and `VERSION` for `make release-prep VERSION=x.y.z`; refuses a local pin; never tags) |
 | `bump-check` | `release-versioning` |
 | `docs-check` | `api-docs` (every internal link of the HTML reference and of the rendered AsciiDoc reference has its anchor; the rendered AsciiDoc has the handwritten sections) |
-| `branch-check` | `ci-pipeline` (a pull request into `master` must come from `staging`, ADR-0019) |
+| `branch-check` | `ci-pipeline` (a pull request into `master` must come from a `feature/<name>` branch, and no pull request comes from `master`, ADR-0023) |
 | `image-check` | `repo-tooling` (every `*_DIGEST` of `tools/versions.env` is a multi-platform index with `linux/amd64` and `linux/arm64`; asks the registries anonymously) |
 | `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps, no write permissions, no `-latest` runner) |
 | `drift` | `ci-pipeline` (regenerated files, tracked or untracked, must match the commit) |
@@ -109,13 +109,13 @@ Values come from `VERSION`, `spec/spec.lock` (`openapi.info_version` and `server
 
 ### 4.5 CI jobs
 
-`.github/workflows/ci.yml` runs on pushes to `staging` and `master` and on pull requests that target either (ADR-0019). Feature branches open pull requests against `staging`; only `staging` is promoted to `master`.
+`.github/workflows/ci.yml` runs on pushes to `master` and on pull requests that target it (ADR-0023). Work happens on `feature/<name>` branches, which open pull requests against `master` and merge with a merge commit.
 
 All jobs run on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`) with `ENGINE=docker`, load `tools/versions.env` into `$GITHUB_ENV`, and then call exactly one `make` invocation; `make check` runs the same targets in the same order (`add-ci-foundation` design D1, repocheck `TestMakeCheckRunsWhatCIRuns`). No job has `needs:`: all jobs start in parallel, and each sets up only what its target uses. Every row's target is checked against the workflow (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
 
 | Job | Runs | What the target does | Tools | Capability |
 |---|---|---|---|---|
-| `branch-flow` | `make branch-check` | `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from any branch but `staging`, passes when there is no pull request | Go | `ci-pipeline` |
+| `branch-flow` | `make branch-check` | `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from a branch not named `feature/<name>`, and any pull request from `master`; passes when there is no pull request | Go | `ci-pipeline` |
 | `images` | `make images-check` | `sdktool image-check`: asks Docker Hub for each pinned image digest and fails unless it is an index offering `linux/amd64` and `linux/arm64` (the runners are amd64) | Go | `repo-tooling` |
 | `workflows` | `make workflow-check` | `sdktool workflow-lint`: every third party action pinned by commit SHA, no `-latest` runner image | Go | `ci-pipeline` |
 | `sdktool` | `make sdktool-check` | `go vet`, `golangci-lint` with `tools/sdktool/.golangci.yml` (default linters plus the `gofmt` formatter), `go test ./...`, which includes every repocheck test | Go | `repo-tooling`, and every capability with a repocheck test |

@@ -4,7 +4,7 @@ Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vul
 
 Everything in this repo is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. This repo checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
 
-> Status: milestones M0 to M6 are done and release `0.1.0` is prepared; the owner cuts release tags on `master`. See [CLAUDE.md](CLAUDE.md) for the milestones and the branch flow (feature branch, `staging`, `master`).
+> Status: milestones M0 to M6 are done and release `0.1.0` is prepared; the owner cuts release tags on `master`. See [CLAUDE.md](CLAUDE.md) for the milestones and the branch flow (`feature/<name>` branches merged into `master`).
 
 ## SDKs
 
@@ -86,7 +86,7 @@ d-bryan/vulnfeed release (tag)
 
 ## Testing
 
-- **In CI** (on `staging` and `master`; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
+- **In CI** (on pushes to `master` and pull requests into it; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
 - **Setup:** `mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are private, so `make pin` and `make fixtures` need `podman login ghcr.io` with a token that can read them.
 - **Locally only:** `make fixtures` builds a data snapshot by running the pinned `vulnfeed-ingest` image against live upstream feeds (network access and a machine that can run the ingest are needed), and `make test-integration` runs every client scenario in every SDK against it. Run it before preparing a release.
 

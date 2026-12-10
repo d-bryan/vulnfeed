@@ -20,18 +20,18 @@ Outputs: five SDKs (`typescript-fetch`, `typescript-angular`, `go`, `java`, `pyt
 
 ## Working with superpowers
 
-All development runs through the superpowers Claude Code plugin (ADR-0021), enabled for the project in `.claude/settings.json`. Until 2026-12-08 the repo used OpenSpec (ADR-0013); its changes are history in `docs/history/openspec/`. Every piece of work follows these steps, on a feature branch from `staging`:
+All development runs through the superpowers Claude Code plugin (ADR-0021), enabled for the project in `.claude/settings.json`. Until 2026-12-08 the repo used OpenSpec (ADR-0013); its changes are history in `docs/history/openspec/`. Every piece of work follows these steps, on a `feature/<name>` branch from `master`:
 
 | Step | Skill | Notes |
 |---|---|---|
 | Design | `superpowers:brainstorming` | Writes `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, naming the requirements in `docs/requirements/` it adds, changes or removes. **The owner approves the design doc before anything is built.** |
 | Plan | `superpowers:writing-plans` | Writes `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`. Its first tasks edit `docs/requirements/`; every task names the make target that verifies it. |
-| Isolate | `superpowers:using-git-worktrees` | A worktree on a feature branch from `staging`. |
+| Isolate | `superpowers:using-git-worktrees` | A worktree on a `feature/<name>` branch from `master`. |
 | Build | `superpowers:subagent-driven-development`, or `superpowers:executing-plans` when working inline | With `superpowers:test-driven-development`: the test first, then the code that satisfies it. |
 | Debug | `superpowers:systematic-debugging` | For any failing test or unexpected behaviour, before proposing a fix. |
 | Review | `superpowers:requesting-code-review`, then `superpowers:receiving-code-review` | Before the pull request. |
 | Verify | `superpowers:verification-before-completion` | `make check` passes, and `git diff` is empty after regeneration. |
-| Finish | `superpowers:finishing-a-development-branch` | Choose to keep the branch: commit the work on the feature branch and stop. Never push, never open a pull request, never merge. **The owner pushes, opens the pull request against `staging` and approves it before it merges.** |
+| Finish | `superpowers:finishing-a-development-branch` | Choose to keep the branch: commit the work on the feature branch and stop. Never push, never open a pull request, never merge. **The owner pushes, opens the pull request against `master` and approves it before it merges with a merge commit.** |
 
 Rules:
 
@@ -47,12 +47,12 @@ Rules:
 - **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`, or `make pin TAG=<server tag> SERVER_REPO=<path>` for a local development pin.
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. An image digest is the one of its multi-platform index, never one platform's manifest (`make images-check`). No `latest` tags, no unpinned GitHub Actions.
-- **Branch flow** (ADR-0019): feature branch, then `staging`, then `master`. Branch from `staging`; the owner opens the pull request against `staging`. Only a pull request from `staging` merges into `master` (CI job `branch-flow`). `master` stays the default branch, the source of truth and the only branch release tags are cut from. After each promotion, `staging` is fast-forwarded to `master`. CI runs on both branches.
+- **Branch flow** (ADR-0023, superseding ADR-0019): branch `feature/<name>` from `master`; the owner opens the pull request against `master` and merges it with a merge commit, never a squash or a rebase. Nothing is pushed straight to `master`. CI job `branch-flow` fails a pull request into `master` from a branch not named `feature/<name>`, and any pull request from `master`. `master` is the default branch, the source of truth and the only branch release tags are cut from. CI runs on pushes to `master` and on pull requests into it.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
 - **Every scenario in `docs/requirements/sdk-scenarios.md` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
 - **Handwritten code stays out of `sdks/`.** Tests go in `tests/<target>/`, examples in `examples/<target>/`.
 - **No ellipses** in prose, code comments, commit messages or docs. **ASCII file names only.**
-- **Never push, and never open, merge or close pull requests.** No `git push` of any branch or tag, no `gh pr create`, `gh pr merge` or other pull request actions. Work ends as local commits on the feature branch; the owner pushes, opens and merges every pull request, promotes `staging` to `master`, and creates release tags. Do not publish anything.
+- **Never push, and never open, merge or close pull requests.** No `git push` of any branch or tag, no `gh pr create`, `gh pr merge` or other pull request actions. Work ends as local commits on the feature branch; the owner pushes, opens and merges every pull request, and creates release tags. Do not publish anything.
 - When a finding contradicts an ADR or a requirement, stop and propose the change (superseding ADR, revised design doc and requirement). Do not diverge silently.
 
 ## Commands
@@ -75,16 +75,16 @@ Rules:
 | `make changelog` | Regenerate the Tooling lines in `CHANGELOG.md` |
 | `make bump-check` | Check `VERSION` against the version rules |
 | `make release-prep VERSION=x.y.z` | Prepare a release commit (no tag) |
-| `make branch-check BASE_REF=master HEAD_REF=<branch>` | The branch flow check of CI job `branch-flow`: fails unless `HEAD_REF` is `staging` when `BASE_REF` is `master`. Without both, passes |
+| `make branch-check BASE_REF=master HEAD_REF=<branch>` | The branch flow check of CI job `branch-flow`: fails when `BASE_REF` is `master` and `HEAD_REF` is not `feature/<name>`, and when `HEAD_REF` is `master`. Without both, passes |
 | `make check` | Everything CI runs, including drift checks |
 
 `ENGINE ?= podman`. Use `ENGINE=docker` where Podman is not available. CI uses Docker.
 
 ## Milestones
 
-The milestones below are done: they were built as OpenSpec changes, now history in `docs/history/openspec/changes/`. New work is one feature branch per design doc, branching from `staging`; the owner pushes it and opens its pull request against `staging`.
+The milestones below are done: they were built as OpenSpec changes, now history in `docs/history/openspec/changes/`. New work is one `feature/<name>` branch per design doc, branching from `master`; the owner pushes it and opens its pull request against `master`.
 
-**Owner approval:** the owner approves twice. First the design doc, before anything is built; then the work runs through plan, build, review and verification without stopping, and the owner approves the pull request before it merges into `staging`. Promoting `staging` to `master` is the owner's checkpoint.
+**Owner approval:** the owner approves twice. First the design doc, before anything is built; then the work runs through plan, build, review and verification without stopping, and the owner approves the pull request before it merges into `master`. That approval is the owner's checkpoint; there is no separate promotion step (ADR-0023).
 
 | Milestone | Changes (history in `docs/history/openspec/`) | Scope |
 |---|---|---|

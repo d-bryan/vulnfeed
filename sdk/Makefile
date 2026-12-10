@@ -47,7 +47,7 @@ CHECK_TARGETS := branch-check images-check workflow-check sdktool-check spec-che
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
 
-## branch-check: a pull request into master must come from staging (ADR-0019; job branch-flow)
+## branch-check: a pull request into master must come from feature/<name>, never from master (ADR-0023; job branch-flow)
 # BASE_REF and HEAD_REF are a pull request's target and source branch, read by the
 # shell so a branch name is never expanded by make. Unset (a push, or a local run),
 # there is no pull request to judge and the check passes.

@@ -87,17 +87,24 @@ func TestDocsCheckReportsADanglingAsciiDocLink(t *testing.T) {
 	}
 }
 
-// Scenarios (ci-pipeline): Feature branch targets master; Staging promoted to master;
+// Scenarios (ci-pipeline): Feature branch targets master; Branch without the
+// feature prefix targets master; Master as the source of a pull request;
 // No pull request to judge
-func TestBranchCheckRejectsAFeatureBranchIntoMaster(t *testing.T) {
+func TestBranchCheckAllowsOnlyFeatureBranchesIntoMaster(t *testing.T) {
 	var out, errOut bytes.Buffer
-	code := run([]string{"branch-check", "--base", "master", "--head", "add-feature"}, &out, &errOut)
-	want := "sdktool branch-check: add-feature -> master: only staging merges into master (ADR-0019)\n"
-	if code != 1 || errOut.String() != want {
-		t.Fatalf("exit %d, stderr %q, want exit 1 and %q", code, errOut.String(), want)
+	for _, tc := range []struct{ head, want string }{
+		{"add-feature", "sdktool branch-check: add-feature -> master: only feature/<name> branches merge into master (ADR-0023)\n"},
+		{"master", "sdktool branch-check: master -> master: master is never the source of a pull request (ADR-0023)\n"},
+	} {
+		out.Reset()
+		errOut.Reset()
+		code := run([]string{"branch-check", "--base", "master", "--head", tc.head}, &out, &errOut)
+		if code != 1 || errOut.String() != tc.want {
+			t.Fatalf("head %s: exit %d, stderr %q, want exit 1 and %q", tc.head, code, errOut.String(), tc.want)
+		}
 	}
 	for _, args := range [][]string{
-		{"branch-check", "--base", "master", "--head", "staging"},
+		{"branch-check", "--base", "master", "--head", "feature/add-feature"},
 		{"branch-check", "--base", "", "--head", ""},
 	} {
 		out.Reset()

@@ -1,6 +1,6 @@
 # ADR-0019: A staging branch before master
 
-- Status: Accepted, amended by ADR-0021
+- Status: Superseded by ADR-0023
 - Date: 2026-12-01
 
 ## Context

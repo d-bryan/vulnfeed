@@ -6,26 +6,21 @@ Defines when continuous integration runs on this repository, which checks it alw
 
 ## Requirements
 
-### Requirement: CI triggers on staging and master
-The CI workflow SHALL run on every push to `staging` or `master` and on every pull request that targets `staging` or `master`.
-
-#### Scenario: Pull request to staging
-- **GIVEN** a feature branch with new commits
-- **WHEN** a pull request targeting `staging` is opened or updated
-- **THEN** the CI workflow runs
+### Requirement: CI triggers on master
+The CI workflow SHALL run on every push to `master` and on every pull request that targets `master` (ADR-0023).
 
 #### Scenario: Pull request to master
-- **GIVEN** `staging` has commits that `master` does not
-- **WHEN** a pull request from `staging` targeting `master` is opened or updated
+- **GIVEN** a `feature/<name>` branch with new commits
+- **WHEN** a pull request targeting `master` is opened or updated
 - **THEN** the CI workflow runs
 
-#### Scenario: Push to staging
-- **GIVEN** a pull request into `staging` was merged
-- **WHEN** the merge commit lands on `staging`
+#### Scenario: Push to master
+- **GIVEN** a pull request into `master` was merged
+- **WHEN** the merge commit lands on `master`
 - **THEN** the CI workflow runs
 
 #### Scenario: Push to another branch without a pull request
-- **GIVEN** a branch other than `staging` or `master` with no open pull request
+- **GIVEN** a branch other than `master` with no open pull request
 - **WHEN** commits are pushed to it
 - **THEN** the CI workflow does not run
 
@@ -74,25 +69,25 @@ CI SHALL run every container step with `ENGINE=docker`, while local runs default
 - **WHEN** a make target starts a container locally
 - **THEN** it uses Podman
 
-### Requirement: Only staging is promoted to master
-When a pull request targets `master` from any branch other than `staging`, the CI job `branch-flow` SHALL fail and print the pull request's source branch.
+### Requirement: Only feature branches merge into master
+When a pull request targets `master` from a branch whose name does not start with `feature/` followed by a name, or when a pull request's source branch is `master`, the CI job `branch-flow` SHALL fail and print the pull request's source branch with the rule it breaks (ADR-0023).
 
 #### Scenario: Feature branch targets master
-- **GIVEN** a pull request from `add-feature` targeting `master`
-- **WHEN** CI runs
-- **THEN** the job `branch-flow` fails and prints `add-feature` with the rule that only `staging` merges into `master`
-
-#### Scenario: Staging promoted to master
-- **GIVEN** a pull request from `staging` targeting `master`
+- **GIVEN** a pull request from `feature/add-feature` targeting `master`
 - **WHEN** CI runs
 - **THEN** the job `branch-flow` passes
 
-#### Scenario: Feature branch targets staging
-- **GIVEN** a pull request from `add-feature` targeting `staging`
+#### Scenario: Branch without the feature prefix targets master
+- **GIVEN** a pull request from `add-feature`, `staging` or `feature/` targeting `master`
 - **WHEN** CI runs
-- **THEN** the job `branch-flow` passes
+- **THEN** the job `branch-flow` fails and prints the source branch with the rule that only `feature/<name>` branches merge into `master`
+
+#### Scenario: Master as the source of a pull request
+- **GIVEN** a pull request from `master`, whatever its target
+- **WHEN** the branch flow check runs
+- **THEN** it fails and prints `master` with the rule that `master` is never the source of a pull request
 
 #### Scenario: No pull request to judge
-- **GIVEN** a push to `staging` or `master`, or `make check` run locally
+- **GIVEN** a push to `master`, or `make check` run locally
 - **WHEN** the branch flow check runs without a pull request's target and source branch
 - **THEN** it passes

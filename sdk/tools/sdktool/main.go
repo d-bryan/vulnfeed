@@ -95,9 +95,10 @@ func imageCheckCmd(args []string, stdout io.Writer) error {
 	return report("image-check", *env, "image pin(s) not multi-platform", findings, stdout)
 }
 
-// branchCheckCmd fails a pull request into master from any branch other than
-// staging (capability ci-pipeline, ADR-0019). Empty refs, as on a push or a local
-// run, mean there is no pull request to judge.
+// branchCheckCmd fails a pull request into master from any branch not named
+// feature/<name>, and any pull request from master (capability ci-pipeline,
+// ADR-0023). Empty refs, as on a push or a local run, mean there is no pull
+// request to judge.
 func branchCheckCmd(args []string, stdout io.Writer) error {
 	const synopsis = "branch-check --base <pull request target> --head <pull request source>"
 	fs := flag.NewFlagSet("branch-check", flag.ContinueOnError)

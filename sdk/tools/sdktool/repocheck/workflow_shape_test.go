@@ -28,9 +28,9 @@ func readCI(t *testing.T) ciWorkflow {
 	return wf
 }
 
-// Scenarios: Pull request to staging; Pull request to master; Push to staging;
-// Push to another branch without a pull request
-func TestCIRunsForStagingAndMaster(t *testing.T) {
+// Scenarios: Pull request to master; Push to master; Push to another branch
+// without a pull request
+func TestCIRunsForMaster(t *testing.T) {
 	wf := readCI(t)
 	if len(wf.On) != 2 {
 		t.Fatalf("ci.yml has triggers %v, want exactly push and pull_request", keys(wf.On))
@@ -40,8 +40,8 @@ func TestCIRunsForStagingAndMaster(t *testing.T) {
 		if !ok {
 			t.Fatalf("ci.yml has no %s trigger", event)
 		}
-		if !reflect.DeepEqual(trigger.Branches, []string{"staging", "master"}) {
-			t.Fatalf("ci.yml %s branches = %v, want [staging master]", event, trigger.Branches)
+		if !reflect.DeepEqual(trigger.Branches, []string{"master"}) {
+			t.Fatalf("ci.yml %s branches = %v, want [master]", event, trigger.Branches)
 		}
 	}
 }

@@ -2,15 +2,15 @@
 # Every job only calls make targets; `make check` runs the same targets in the
 # same order (tools/sdktool/repocheck/ci_parity_test.go). Actions are pinned by
 # commit SHA with the release in a comment; nothing here publishes or tags.
-# Feature branches merge into staging; only staging is promoted to master
-# (ADR-0019, job branch-flow).
+# feature/<name> branches merge into master; master is never a pull request's
+# source (ADR-0023, job branch-flow).
 name: ci
 
 on:
   push:
-    branches: [staging, master]
+    branches: [master]
   pull_request:
-    branches: [staging, master]
+    branches: [master]
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
           cache-dependency-path: tools/sdktool/go.sum
       # Branch names come from whoever opens the pull request: they reach the
       # shell only as environment variables, never inside run (script injection).
-      - name: only staging merges into master
+      - name: only feature branches merge into master
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
