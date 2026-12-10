@@ -1,19 +1,19 @@
 flowchart TD
   Start["ingest SOURCE [--feed] [--release]"] --> Items{"Any configured item?"}
   Items -->|no| Nothing["Log: nothing to ingest"]
-  Items -->|yes| Lock{"Advisory lock<br/>for source free?"}
+  Items -->|yes| Lock{"File lock for source<br/>free?"}
   Lock -->|no| Busy["Report source busy"]
+  Lock -->|"storage.dir cannot be created or locked"| Stopped["Stop source, log error<br/>count it stopped"]
   Lock -->|yes| Next["Next enabled feed or release"]
-  Next --> Fetch["Fetch from upstream"]
+  Next --> Fetch["Fetch from upstream<br/>build a new generation"]
   Fetch --> Ok{"Fetch, parse and load OK?"}
-  Ok -->|"no, or the load panicked"| Flag["Keep old rows<br/>status = unavailable, log error"]
-  Ok -->|yes| Insert["Replace rows in upstream transaction<br/>status = ok, update fetch_meta"]
+  Ok -->|"no, or the load panicked"| Flag["Discard the build, keep the published generation<br/>status = unavailable, log error"]
+  Ok -->|yes| Publish["Publish the generation, point CURRENT at it<br/>status = ok"]
   Flag --> Recorded{"Status recorded?"}
-  Insert --> Recorded
+  Publish --> Recorded
   Recorded -->|yes| More{"More items?"}
-  Recorded -->|"no, connection open"| CountFailed["Count item failed, log error"]
+  Recorded -->|no| CountFailed["Count item failed, log error"]
   CountFailed --> More
-  Recorded -->|"no, connection closed"| Stopped["Stop source, log error<br/>count it stopped"]
   More -->|yes| Next
   More -->|no| NextSource{"Another source (all)?"}
   Nothing --> NextSource
