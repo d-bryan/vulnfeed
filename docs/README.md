@@ -9,7 +9,7 @@ The authored pages live in `src/content/docs/`: `system/` and `getting-started/`
 ## Setup
 
 ```sh
-mise install && pnpm install
+mise trust && mise install && pnpm install
 ```
 
 `mise` pins node, pnpm and actionlint (see `mise.toml`). The tools come from mise, so either activate mise in your shell or prefix commands with `mise exec --`, for example `mise exec -- make dev`.
