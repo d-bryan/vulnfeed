@@ -121,7 +121,7 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 - **Pin everything.** Upstream modules stay at the CON-003 versions, each tool runs from its own `tools/<name>/go.mod` with `go tool -modfile=<that file>`, GitHub Actions are pinned by SHA and images by digest. Never use `latest`.
 - **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything you can't verify `UNVERIFIED`.
 - **The canonical design changes only with the owner.** Each spec lists the `docs/architecture/` updates its change implies. Never edit the frozen package snapshot in `docs/`, or anything in `docs/archive/`.
-- **Branches.** Start every branch from `staging`, and merge it back by pull request. `master` is protected and receives only `staging`, by pull request with a merge commit (CONTRIBUTING.md).
+- **Branches.** Start every branch from `master` as `feature/<name>`, and open its pull request into `master`. Merge it with a merge commit, never a squash or a rebase. Nothing is pushed to `master` directly (CONTRIBUTING.md).
 
 ## Design invariants that are easy to break
 

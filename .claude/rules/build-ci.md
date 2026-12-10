@@ -38,8 +38,8 @@ Never put a tool in the main `go.mod`. The tools do not build in one graph: gopl
 
 CI never starts a database (`simplify-ci-release`).
 
-- Pull requests into `staging`, and pushes to `staging` and `master`, run `lint`, then `test` (unit tests), plus `spec` (TEST-005), `sqlc` (`make sqlc-check`: the committed `sqlitedb` code matches the pinned sqlc and no generated file is untracked), `breaking-change` (TEST-006) and `secret-scan`.
-- A `staging` to `master` pull request reuses `staging`'s push-run checks.
+- Pull requests into `master`, and pushes to `master`, run `lint`, then `test` (unit tests), plus `spec` (TEST-005), `sqlc` (`make sqlc-check`: the committed `sqlitedb` code matches the pinned sqlc and no generated file is untracked), `breaking-change` (TEST-006) and `secret-scan`.
+- Pull requests come from `feature/<name>` branches and merge with a merge commit, so the checks recorded on the branch's commits reach `master` unchanged.
 - A `v*` tag runs those checks and `tag-on-master`, which requires the tagged commit to be on `master`. Then come:
   - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags, never `latest`;
   - `release`: goreleaser's GitHub release. `release.disable` is false only under `GITHUB_ACTIONS`.
@@ -51,7 +51,7 @@ CI never starts a database (`simplify-ci-release`).
   - gitleaks on the staged diff;
   - the format check on staged Go files;
   - `go mod tidy -diff` when `go.mod` or `go.sum` is staged.
-- `CONTRIBUTING.md` holds the branch flow and the GitHub settings the owner applies (`add-staging-branch-flow` D1 to D6).
+- `CONTRIBUTING.md` holds the branch flow (`feature/<name>` into `master`; owner, 2026-12-10) and the GitHub settings the owner applies (from `add-staging-branch-flow` D1 to D6, less its `staging` step).
 - `.gitleaksignore` lists reviewed false positives of `make secret-scan`: one `#` reason line and one fingerprint each. The triage rule is in its header: a real credential is rotated, never listed (`add-secret-scan` D4, D6). The file has been empty since the first full-history scan (2026-11-27) found nothing.
 
 ## Licences (CON-004)

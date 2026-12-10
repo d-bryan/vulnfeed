@@ -3,19 +3,18 @@
 # PostgreSQL: the integration tests and e2e stay `make test-integration` and
 # `make e2e`, run by hand.
 #
-# Pull requests into staging and pushes to staging and master run the six
-# checks; a staging -> master pull request's head is staging's tip, whose push
-# run already reported them (add-staging-branch-flow D1). A tag vX.Y.Z runs
-# the checks, then publishes. Actions are pinned by commit SHA, with the
+# Pull requests into master (from feature/<name> branches) and pushes to
+# master run the six checks; the staging step of add-staging-branch-flow D1
+# was retired on 2026-12-10. A tag vX.Y.Z runs the checks, then publishes. Actions are pinned by commit SHA, with the
 # release in a comment; checked 2026-11-27 (all the latest release).
 name: ci
 
 on:
   push:
-    branches: [staging, master]
+    branches: [master]
     tags: ["v*"]
   pull_request:
-    branches: [staging]
+    branches: [master]
   # A manual re-run. It does not satisfy a ruleset's required checks.
   workflow_dispatch:
 
@@ -93,9 +92,9 @@ jobs:
   breaking-change:
     # TEST-006 (simplify-ci-release D3): a breaking change to the 3.0.3
     # contract needs a major info.version increase. The base is a pull
-    # request's target branch, master for a push to staging, and the
-    # previous master commit (HEAD^1) for a push to master or a tag, so the
-    # job never skips and never blocks the publishing jobs.
+    # request's target branch (master), and the previous master commit
+    # (HEAD^1) for a push to master or a tag, so the job never skips and
+    # never blocks the publishing jobs.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -109,7 +108,7 @@ jobs:
           go-version-file: go.mod
       - name: oasdiff breaking --fail-on MISSING-VERSION-BUMP (pinned in tools/oasdiff/go.mod)
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.ref == 'refs/heads/staging' && 'origin/master' || 'HEAD^1') }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
         run: make api-breaking BASE="$BASE"
 
   secret-scan:

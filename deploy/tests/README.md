@@ -286,9 +286,9 @@ disk.
 tree answers one source's operations byte for byte as an older build does,
 on real data. It runs on the same `vulnfeed-test` project, sequentially, and
 never touches the working tree or the branch. The old ref is the commit
-before the source moved (for `oval`, `d10a3f3`, local `staging` before
+before the source moved (for `oval`, `d10a3f3`, before
 owned-sqlite-storage phase 2; for `cpe`, `64b8220`, before phase 3; for
-`cve`, `dc6c406`, local `staging` before phase 4, which is also the old ref
+`cve`, `dc6c406`, before phase 4, which is also the old ref
 that re-checks `msrc`, `oval` and `cpe` across phase 4's driver switch), never a branch that already holds the move.
 Every mode needs the owner's `vulnfeed-local` stack down, because
 `deploy/compose.yaml` pins its container names.

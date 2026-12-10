@@ -27,7 +27,7 @@ This file is not loaded automatically. Read it only when you need the reason beh
 - **ADR-007:** accepted by the owner (`add-oval-module` O5, 2026-11-26).
 - **ADR-008:** owner sign-off 2026-11-24.
 - **Pinned tools:** `uniform-tool-modules`.
-- **Branch flow:** `add-staging-branch-flow` D1 to D6.
+- **Branch flow:** `feature/<name>` into `master` by the owner, 2026-12-10, which retired the `staging` step of `add-staging-branch-flow` D1 to D6; the rest of D1 to D6 (merge commits, CI checks, pre-commit rules) still holds.
 
 ### Commands
 

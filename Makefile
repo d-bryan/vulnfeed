@@ -83,8 +83,9 @@ sqlc-check: sqlc ## sqlc-check: fail if the committed sqlitedb code differs from
 # TEST-006 (add-staging-branch-flow D3): a breaking change to the 3.0.3
 # contract fails unless info.version got a major increase (oasdiff's
 # MISSING-VERSION-BUMP; below 1.0.0 oasdiff counts the minor as the major).
-# CI passes BASE: a pull request's target branch, or master for a push to
-# staging. A BASE without the file has nothing to compare and passes.
+# CI passes BASE: a pull request's target branch (master), or the previous
+# master commit for a push to master or a tag. A BASE without the file has
+# nothing to compare and passes.
 api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yaml against BASE (default master) need a major version bump
 	@base=$$(mktemp) && trap 'rm -f "$$base"' EXIT; \
 	if ! git show "$(BASE):api/openapi-3.0.yaml" >"$$base" 2>/dev/null; then \
