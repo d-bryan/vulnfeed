@@ -1,7 +1,7 @@
 # Builds the docs site and publishes it to the gh-pages branch.
 # Action SHAs checked 2026-12-03.
-# Not published yet: publishing waits until the vulnfeed repos are public.
-# When it goes live, set the repo's Pages source to the gh-pages branch.
+# Live: the repo's Pages source is the gh-pages branch, served at
+# https://d-bryan.github.io/vulnfeed-docs/.
 # Two jobs: build runs third-party code (pnpm, node) with a read-only token and no
 # persisted credentials; only deploy holds contents: write, and it runs no repo code.
 name: pages
