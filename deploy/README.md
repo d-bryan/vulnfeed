@@ -424,6 +424,59 @@ seven CPE lists) takes 179.7 MB (`podman stats`), 192.3 MB `memory.peak`.
 `serve` has no hard memory limit and `GOMEMLIMIT` is soft, so this is not a
 crash risk.
 
+### Demo data image
+
+`ghcr.io/d-bryan/vulnfeed-data:X.Y.Z-demo` is a small `storage.dir` for
+trying the API without a sync (the Helm charts can mount it as an image
+volume). It holds five items under `/var/lib/vulnfeed` and, at
+`/usr/share/doc/vulnfeed/DATA-SOURCES.md`, the terms and notice of each feed
+([`DATA-SOURCES.md`](../DATA-SOURCES.md)). Its data is not Apache-2.0.
+
+```sh
+make data-demo IMAGE_TAG=0.1.3    # a fresh export into build/data-demo, then localhost/vulnfeed-data:0.1.3-demo
+```
+
+`make data-demo-export` alone assembles the build context: it empties
+`DEMO_DIR` (default `build/data-demo`), runs `make export` for each entry of
+`DEMO_SYNC` into `DEMO_DIR/data`, fails if any item reports a `lastError`,
+and copies `DATA-SOURCES.md` beside the data. The `Dockerfile`'s `data-demo`
+stage copies both into a busybox image.
+
+Measured 2026-12-10 (Podman 6.2.1 on an Apple silicon Mac, one export into an
+empty directory):
+
+| Item | Command | Time | On disk |
+| --- | --- | --- | --- |
+| `cve/mitre` | `cve --feed mitre` | 157 s | 1.8 GB |
+| `oval/debian-12` | `oval --family debian --release 12` | 31 s | 320 MB |
+| `oval/alpine-3.24` | `oval --family alpine --release 3.24` | 1 s | 7.3 MB |
+| `msrc/msrc` | `msrc` | 7 s | 128 MB |
+| `cpe/nvd` | `cpe --feed nvd` | 631 s | 528 MB |
+| **all** | | 13 min 47 s | 2.7 GiB; 994 MB gzip-compressed (`cve/mitre` 671 MB, `cpe/nvd` 166 MB) |
+
+At 1.0 GB compressed it is under the 2 GB limit set for the demo (SRV-05), so
+`cve/mitre` and `cpe/nvd` stay. The image is 2.9 GB unpacked. Mounted read-only
+as an image volume under the 0.1.1 `serve` image, `/healthz`, `getCve`,
+`listOvalByPackage` (Debian 12), `searchCpes` and `getMsrcVulnerability` all
+answered 200.
+
+The set is the client's minimal set (its README) less `cve --feed paloalto`:
+Palo Alto's terms forbid redistributing its advisories without written
+permission (`DATA-SOURCES.md`). Against this image the client's **CVE >
+Advisories** screen and its PAN-OS **CVEs by CPE** example come back empty,
+since both read Palo Alto data. Every other screen has data. Load Palo Alto
+yourself with `ingest cve --feed paloalto`.
+
+The image is published by hand, per release: the manual workflow
+`.github/workflows/data-demo.yml` takes a release tag, exports with that
+release's published ingest image, and pushes `linux/amd64` and `linux/arm64`
+(the data is the same for both; the stage has no `RUN`). It stops at the start
+when `/` has less than 10 GiB free: a GitHub-hosted `ubuntu-latest` runner
+documents 14 GB of SSD. If it does not fit, the owner builds and pushes it
+from a workstation instead (`podman build --platform linux/amd64,linux/arm64
+--manifest ... --target data-demo build/data-demo`, then `podman manifest
+push`).
+
 ## Without compose
 
 1. Build the binary and load data. `ingest` writes under `storage.dir`,

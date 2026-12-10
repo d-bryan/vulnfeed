@@ -22,6 +22,8 @@ The image build stage runs `make licences`. Both images carry the result under `
 
 A third stage, `data`, copies a full export (`make export`, then `scripts/verify-export-data.sh`) into a busybox image; its build context is the export directory, never the repository.
 
+A fourth, `data-demo` (SRV-05), copies `make data-demo-export`'s `DEMO_DIR` (`data/` and `DATA-SOURCES.md`) into a busybox image, `localhost/vulnfeed-data:$(IMAGE_TAG)-demo` (`make data-demo`). Its feeds are `DEMO_SYNC`; never add one without reading its terms and adding its notice to `DATA-SOURCES.md` (Palo Alto is out: its terms forbid redistribution). It is published only by the manual `.github/workflows/data-demo.yml`. `serve` must stay the last stage, the default target.
+
 Make targets (SRV-06): `make image` builds `serve` and `ingest` as `localhost/vulnfeed{,-ingest}:$(IMAGE_TAG)` (default `local`, what compose runs) after `clean-image`, which removes only those two refs. `make image-data` builds `localhost/vulnfeed-data:$(IMAGE_TAG)` from `DEST` and fails early when `DEST` is missing or empty. `make image-version` sets `IMAGE_TAG` from `git describe --tags --abbrev=0` without the `v`. `make image-targets-test` (part of `make check`) checks all four with a stub engine. Never go back to a name-matching `clean-image`: the charts stack and GHCR pulls share the image names.
 
 ## `deploy/`

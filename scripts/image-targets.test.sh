@@ -21,6 +21,12 @@ if [ "$1 $2" = "image inspect" ]; then
 	for r in $STUB_EXISTING; do [ "$r" = "$3" ] && exit 0; done
 	exit 1
 fi
+# A compose run (make export) writes a status file into the bound DEST, with
+# STUB_LAST_ERROR as its lastError.
+if [ "$1" = compose ]; then
+	mkdir -p "$VULNFEED_DATA/status"
+	printf '[{"lastError":"%s"}]\n' "${STUB_LAST_ERROR:-}" >"$VULNFEED_DATA/status/stub.json"
+fi
 exit 0
 EOF
 chmod +x "$tmp/engine"
@@ -107,6 +113,27 @@ if tag=$(git -C "$root" describe --tags --abbrev=0 2>/dev/null); then
 else
 	echo "skip image-version: no git tag is reachable (a shallow clone?)"
 fi
+
+# data-demo-export: a fresh DEMO_DIR under build/, one export per DEMO_SYNC
+# entry, DATA-SOURCES.md beside the data; data-demo builds the -demo tag.
+demo=build/image-targets-test-$$
+trap 'rm -rf "$tmp" "${root:?}/$demo"' EXIT
+log=$tmp/demo-outside.log
+run "$log" data-demo-export DEMO_DIR="$tmp/demo"
+refuse "data-demo-export refuses a DEMO_DIR outside build/" is "$code" 0
+mkdir -p "$root/$demo/data/cve/stale"
+log=$tmp/demo.log
+run "$log" data-demo DEMO_DIR="$demo" DEMO_SYNC="msrc;oval --family alpine --release 3.24" IMAGE_TAG=0.1.3
+expect "data-demo exits 0" is "$code" 0
+expect "exports the first DEMO_SYNC entry" has "$log" "run --rm ingest msrc"
+expect "exports the second DEMO_SYNC entry" has "$log" "run --rm ingest oval --family alpine --release 3.24"
+refuse "starts from an empty DEMO_DIR (an earlier item is gone)" test -e "$root/$demo/data/cve/stale"
+expect "copies DATA-SOURCES.md beside the data" cmp -s "$root/DATA-SOURCES.md" "$root/$demo/DATA-SOURCES.md"
+expect "builds vulnfeed-data as :0.1.3-demo from DEMO_DIR" has "$log" "build --target data-demo -t localhost/vulnfeed-data:0.1.3-demo"
+log=$tmp/demo-failed.log
+STUB_LAST_ERROR="feed down" run "$log" data-demo DEMO_DIR="$demo" DEMO_SYNC="msrc"
+refuse "an item with a lastError fails data-demo-export" is "$code" 0
+refuse "and nothing is built" has "$log" "--target data-demo"
 
 if [ "$fails" -ne 0 ]; then
 	echo "$fails check(s) failed" >&2

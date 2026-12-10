@@ -157,6 +157,31 @@ image-data: ## image-data: build localhost/vulnfeed-data:$(IMAGE_TAG) from the e
 	fi
 	$(ENGINE) build --target data -t $(DATA_IMAGE) $(IMAGE_BUILD_ARGS) -f $(CURDIR)/Dockerfile '$(DEST)'
 
+# The demo data image (SRV-05): a small export anyone may pull, with the terms
+# and notice of each feed (DATA-SOURCES.md). DEMO_SYNC is its feeds, each one
+# `make export` SYNC, separated by `;`: the client's minimal set less Palo
+# Alto, whose terms forbid redistribution. Measured 2026-12-10: 2.7 GiB on
+# disk, 1.0 GiB gzip-compressed (deploy/README.md, Demo data image).
+DEMO_DIR ?= build/data-demo
+DEMO_SYNC ?= cve --feed mitre;oval --family debian --release 12;oval --family alpine --release 3.24;msrc;cpe --feed nvd
+.PHONY: data-demo data-demo-export
+# Always a fresh export: an item left from an earlier DEMO_SYNC would be
+# published without its terms. Any item that fails stops it (no partial demo).
+data-demo-export: ## data-demo-export: export DEMO_SYNC afresh into DEMO_DIR/data, beside DATA-SOURCES.md (the demo image's build context)
+	@case '$(DEMO_DIR)' in build/?*) ;; *) echo "DEMO_DIR must be a directory under build/" >&2; exit 2 ;; esac
+	rm -rf '$(DEMO_DIR)'
+	@mkdir -p '$(DEMO_DIR)/data'
+	@list='$(DEMO_SYNC)'; IFS=';'; for s in $$list; do \
+		$(MAKE) --no-print-directory export SYNC="$$s" DEST='$(DEMO_DIR)/data' </dev/null || exit $$?; \
+	done
+	@if grep -l '"lastError":"[^"]' '$(DEMO_DIR)'/data/status/*.json; then \
+		echo "data-demo-export: an item failed (lastError above); the demo needs every item" >&2; exit 1; \
+	fi
+	cp DATA-SOURCES.md '$(DEMO_DIR)/DATA-SOURCES.md'
+
+data-demo: data-demo-export ## data-demo: build localhost/vulnfeed-data:$(IMAGE_TAG)-demo from a fresh demo export
+	$(ENGINE) build --target data-demo -t $(DATA_IMAGE)-demo $(IMAGE_BUILD_ARGS) -f $(CURDIR)/Dockerfile '$(DEMO_DIR)'
+
 # The version tags the charts stack loads (0.1.2, not v0.1.2): the latest tag
 # reachable from HEAD, without its leading v.
 image-version: ## image-version: make image with IMAGE_TAG from the latest git tag (v0.1.2 builds :0.1.2)
