@@ -1,11 +1,11 @@
 # Keeps the actions' SHA pins (and their version comments) current. Updates
-# arrive as one grouped pull request a week, into staging like any feature
-# branch, so CI checks them before they reach master.
+# arrive as one grouped pull request a week into master, the default branch,
+# so CI checks them like any feature branch (branch-check accepts
+# Dependabot's dependabot/... branches).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    target-branch: staging
     schedule:
       interval: weekly
     groups:

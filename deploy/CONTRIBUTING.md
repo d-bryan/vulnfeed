@@ -3,34 +3,35 @@
 ## Branches
 
 ```
-feature branch --PR--> staging --PR--> master --tag vX.Y.Z--> GitHub Release
-                       (every check)   (protected, source of truth)
+feature/<name> --PR--> master --tag vX.Y.Z--> GitHub Release
+               (every check, protected, source of truth)
 ```
 
-- Start every branch from `staging`, and open its pull request into
-  `staging`. CI runs on the pull request, and again on `staging` after the
-  merge. The pull request template carries the checklist.
-- `master` only receives `staging`, by a pull request merged with a merge
-  commit. The `build / branch-flow` check fails any pull request into
-  `master` whose head isn't `staging`.
-- Nothing is pushed to `staging` or `master` directly. Until the repository
-  is on GitHub, finished feature branches are merged into `staging` locally
-  with `git merge --no-ff`.
+- Start every branch from `master` and name it `feature/<name>`. Open its
+  pull request into `master`. CI runs on the pull request, and again on
+  `master` after the merge. The pull request template carries the checklist.
+- Pull requests are merged with a merge commit, never squashed or rebased
+  onto `master`. The `build / branch-flow` check fails any pull request into
+  `master` whose head isn't `feature/<name>` or one of Dependabot's
+  `dependabot/...` branches.
+- Nothing is pushed to `master` directly.
 - Commits follow conventional commits (`feat:`, `fix:`, `docs:`, `ci:`,
   `build:`, `chore:`), with a body that says why. Keep them small.
-- The owner pushes, tags and promotes.
+- The owner pushes and tags.
+- Until 2026-12-10 the flow was `feature → staging → master`, so older
+  history has `staging` merges. `staging` is retired.
 
 ### Versions and releases
 
 - The charts are versioned together: every `Chart.yaml` carries the same
   SemVer `version:` (`X.Y.Z`), and `build / version` fails on any branch when
   they differ. Bump them all at once, on the feature branch that changes a
-  chart or in a release-prep pull request into `staging`. On a pull request
-  into `master`, `build / version` also fails when a chart's packaged files
-  changed since `master` but the version didn't go up (a change to its unit
-  tests alone needs no bump).
-- To release, tag the promoted `master` commit with the charts' version and
-  push the tag:
+  chart. Every feature branch is a pull request into `master`, so every one
+  of them gets the second rule too: `build / version` fails when a chart's
+  packaged files changed since `master` but the version didn't go up (a
+  change to its unit tests alone needs no bump).
+- To release, tag a `master` commit with the charts' version and push the
+  tag:
 
   ```sh
   git switch master && git pull
@@ -67,7 +68,7 @@ The rules every change keeps (details in `CLAUDE.md`):
   images Tilt loads, and the server chart's defaults until the vulnfeed images
   are published. `pin-check` and `render-check` (container images and
   image-volume references) enforce it; Dependabot keeps the action pins
-  current (a weekly pull request into `staging`).
+  current (a weekly pull request into `master`).
 - The charts share one version (`version-check`), and the server chart's
   `appVersion` is the vulnfeed version its data image was built with.
 - Access stays on loopback: no NodePort, LoadBalancer, Ingress or kind
@@ -86,7 +87,7 @@ job calls exactly one `make` target:
 | `release.yml` | the same chain, then `release` (`make release`: package, then the GitHub Release), on a pushed `vX.Y.Z` tag |
 
 [`ci.yml`](.github/workflows/ci.yml) runs `build → test → package` on pull
-requests into `staging` and `master` and on pushes to them. Nothing is
+requests into `master` and on pushes to it. Nothing is
 deployed, built or published except the GitHub Release a tag creates. Every
 workflow is read-only except the `release` job, which can write releases.
 
@@ -94,9 +95,8 @@ workflow is read-only except the `release` job, which can write releases.
 
 ```sh
 make ci                # the CI chain as a push
-make ci-pr             # as a pull request into staging
-make ci-pr-master      # as a pull request from staging into master
-make ci-pr-master-bad  # passes only if build / branch-flow refuses a feature branch into master
+make ci-pr             # as a pull request from feature/example into master
+make ci-pr-master-bad  # passes only if build / branch-flow refuses staging into master
 make ci-release        # the release chain for v<chart version>, as a dry run (no release is created)
 ```
 
@@ -109,21 +109,19 @@ target names its workflow. The README's CI section has the details.
 
 The owner applies these once, after the first push:
 
-1. Push `master` and `staging`.
-2. Make `staging` the default branch, so new pull requests target it.
+1. Push `master`.
+2. Keep `master` as the default branch, so new pull requests, Dependabot's
+   included, target it.
 3. Settings → Actions → General: workflow permissions "Read repository
    contents" (the release job asks for its own write access).
-4. Add a branch ruleset for `master` and one for `staging`, each with:
+4. Add a branch ruleset for `master` with:
    - restrict deletions; block force pushes;
    - require a pull request before merging;
    - require status checks to pass: `build / branch-flow`, `build / version`,
      `build / lint`, `build / render`, `test / unit`, `test / repo` and
      `package / package`. A check can only be picked once it has run, so add
      them after the first CI run.
-   - For `master`, leave "require branches to be up to date before merging"
-     off: each promotion adds a merge commit to `master` that `staging`
-     doesn't have.
-   - For `master`, allow only merge commits, so `staging`'s commits, and the
+   - allow only merge commits, so a feature branch's commits, and the
      checks recorded on them, reach `master` unchanged.
 5. Add a tag ruleset for `v*`: restrict creation, update and deletion to the
    owner, so only they can start a release.

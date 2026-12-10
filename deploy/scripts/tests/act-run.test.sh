@@ -135,8 +135,8 @@ run "$repo" -- push
 check "no token anywhere: no secret flag" recorded_re "args=push --action-offline-mode --container-daemon-socket=-"
 
 # --expect-refusal: passes only when act fails AND prints the text.
-refusal="branch-check: only staging merges into master"
-run "$repo" STUB_RC=1 "STUB_OUTPUT=| $refusal (this pull request merges 'feature')" -- --expect-refusal "$refusal" pull_request
+refusal="branch-check: only feature/<name> branches merge into master"
+run "$repo" STUB_RC=1 "STUB_OUTPUT=| $refusal (this pull request merges 'staging')" -- --expect-refusal "$refusal" pull_request
 check "expected refusal: act failed with the text → exit 0" [ "$rc" -eq 0 ]
 check "  … act got the arguments after the option" recorded_re "args=pull_request --action-offline-mode --container-daemon-socket=-"
 run "$repo" STUB_RC=1 "STUB_OUTPUT=Error: image pull failed" -- --expect-refusal "$refusal" pull_request

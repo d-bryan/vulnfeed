@@ -71,7 +71,7 @@ tools: ## Install the pinned tools (mise.toml) and Helm plugins
 check: $(CHECK_TARGETS) ## Run every check CI runs
 
 .PHONY: branch-check
-branch-check: ## Only staging merges into master (BASE_REF/HEAD_REF from CI's env)
+branch-check: ## Only feature/<name> branches (and Dependabot's) merge into master (BASE_REF/HEAD_REF from CI's env)
 	scripts/branch-check.sh
 
 .PHONY: version-check
@@ -143,16 +143,12 @@ ci: ## The CI chain (ci.yml) under act, as a push (needs Podman or DOCKER_HOST)
 	$(act_run) push -W .github/workflows/ci.yml
 
 .PHONY: ci-pr
-ci-pr: ## The CI chain under act, as a pull request into staging
-	$(act_run) pull_request -W .github/workflows/ci.yml -e .github/act/pr-staging.json
-
-.PHONY: ci-pr-master
-ci-pr-master: ## The CI chain under act, as a pull request from staging into master
+ci-pr: ## The CI chain under act, as a pull request from a feature branch into master
 	$(act_run) pull_request -W .github/workflows/ci.yml -e .github/act/pr-master.json
 
 .PHONY: ci-pr-master-bad
-ci-pr-master-bad: ## Passes only if build / branch-flow, under act, refuses a feature branch into master
-	$(act_run) --expect-refusal "branch-check: only staging merges into master" \
+ci-pr-master-bad: ## Passes only if build / branch-flow, under act, refuses a non-feature branch (staging) into master
+	$(act_run) --expect-refusal "branch-check: only feature/<name> branches merge into master" \
 		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j build
 
 # The release chain for tag v<chart version>, as a dry run (act sets ACT, so

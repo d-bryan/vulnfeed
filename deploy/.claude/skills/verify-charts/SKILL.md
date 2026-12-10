@@ -1,6 +1,6 @@
 ---
 name: verify-charts
-description: The done gate for vulnfeed-charts. Run it before calling any change finished, before merging a feature branch into staging, or when asked to verify. It runs make check, the CI workflow under act and, when runtime behaviour changed, the full kind + Tilt end-to-end run, and stops at the first failure.
+description: The done gate for vulnfeed-charts. Run it before calling any change finished, before merging a feature branch into master, or when asked to verify. It runs make check, the CI workflow under act and, when runtime behaviour changed, the full kind + Tilt end-to-end run, and stops at the first failure.
 ---
 
 # verify-charts
@@ -9,7 +9,7 @@ Prove the change works and report the evidence. Never say a step passed without 
 
 ## 1. What changed
 
-Run `git status --short` and `git diff --name-only staging...HEAD`. Sort the changed paths:
+Run `git status --short` and `git diff --name-only master...HEAD`. Sort the changed paths:
 
 - **runtime:** `charts/*/templates/**`, `charts/*/values.yaml`, `charts/*/files/**`, `values/dev/**`, `Tiltfile`, `kind/**`, `scripts/smoke.sh`
 - **ci:** `.github/**`, `.actrc`, `Makefile`, `scripts/*-check.sh`, `mise.toml`
@@ -31,7 +31,7 @@ This covers branch-check, lint, render-check (kubeconform + digest + no NodePort
 Requires the Podman machine to be running (`podman machine list`).
 
 - `make ci-pr`: every job must succeed.
-- If **ci** paths changed, also run `make ci` and `make ci-pr-master-bad`. The latter must exit 0, and its log must contain `only staging merges into master`.
+- If **ci** paths changed, also run `make ci` and `make ci-pr-master-bad`. The latter must exit 0, and its log must contain `only feature/<name> branches merge into master`.
 
 ## 4. End to end: when runtime paths changed
 

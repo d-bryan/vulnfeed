@@ -1,5 +1,5 @@
-# CI for vulnfeed-charts: the chain build -> test -> package, on pushes and
-# pull requests to staging and master. It checks the charts and this repo's
+# CI for vulnfeed-charts: the chain build -> test -> package, on pushes to
+# master and pull requests into master. It checks the charts and this repo's
 # scripts only: no cluster, no image builds, nothing published.
 #
 # The links are reusable workflows (build.yml, test.yml, package.yml), so one
@@ -12,9 +12,9 @@ name: ci
 
 on:
   push:
-    branches: [staging, master]
+    branches: [master]
   pull_request:
-    branches: [staging, master]
+    branches: [master]
 
 permissions:
   contents: read

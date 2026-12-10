@@ -29,7 +29,7 @@ jobs:
       # Branch names come from whoever opens the pull request: they reach the
       # shell only as environment variables, never inside run (script
       # injection).
-      - name: only staging merges into master
+      - name: only feature branches merge into master
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
@@ -49,7 +49,7 @@ jobs:
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           version: ${{ env.MISE_VERSION }}
-      - name: a promotion bumps every changed chart's version
+      - name: a pull request into master bumps every changed chart's version
         env:
           BASE_REF: ${{ github.base_ref }}
         run: make version-check

@@ -68,7 +68,7 @@ helm test vulnfeed-client --kube-context kind-vulnfeed
 
 The workflows check the charts and the scripts: no cluster, no image builds.
 They run as a chain of reusable workflows, `build → test → package`
-(`ci.yml`), on pushes and pull requests to `staging` and `master`; a pushed
+(`ci.yml`), on pushes to `master` and pull requests into it; a pushed
 `vX.Y.Z` tag runs the same chain and then attaches the packaged charts to a
 GitHub Release (`release.yml`). CONTRIBUTING has the jobs, the required checks
 and how to release. Run them locally with [act](https://github.com/nektos/act)
@@ -76,9 +76,8 @@ on Podman before any GitHub runner:
 
 ```sh
 make ci                # the CI chain as a push
-make ci-pr             # as a pull request into staging
-make ci-pr-master      # as a pull request from staging into master
-make ci-pr-master-bad  # passes only if build / branch-flow refuses a feature branch into master
+make ci-pr             # as a pull request from feature/example into master
+make ci-pr-master-bad  # passes only if build / branch-flow refuses staging into master
 make ci-release        # the release chain for v<chart version>, as a dry run
 ```
 

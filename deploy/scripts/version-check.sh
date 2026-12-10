@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Chart versions. The charts share one version (they are released together),
-# on every branch. And on promotion: a pull request into master must raise the
-# `version:` of every chart whose packaged files changed since master (a
-# change to the chart's unit tests, which aren't packaged, needs no bump; a
-# new chart needs none). Anything else (a pull request into staging, a push,
-# a local run) is skipped.
+# on every branch. And every pull request into master (every feature branch)
+# must raise the `version:` of every chart whose packaged files changed since
+# master (a change to the chart's unit tests, which aren't packaged, needs no
+# bump; a new chart needs none). Anything else (a pull request into another
+# branch, a push, a local run) is skipped.
 #
 # Env: BASE_REF (the pull request's base, from CI's env). Compares against
 # origin/master, or master when there is no remote (local and act runs).

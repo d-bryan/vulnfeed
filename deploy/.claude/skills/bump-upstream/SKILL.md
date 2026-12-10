@@ -7,7 +7,7 @@ argument-hint: "<vulnfeed tag, e.g. v0.2.0>"
 
 # bump-upstream $ARGUMENTS
 
-Work on a feature branch off `staging` named `build/bump-vulnfeed-<version>`. Sibling checkouts come from `VULNFEED_SRC` and `SDK_SRC` (default: found from `git rev-parse --git-common-dir`).
+Work on a feature branch off `master` named `feature/bump-vulnfeed-<version>`. Sibling checkouts come from `VULNFEED_SRC` and `SDK_SRC` (default: found from `git rev-parse --git-common-dir`).
 
 The chart has two images: `serve.image` (vulnfeed's `serve` target) and `data.image` (its `data` target: the exported SQLite files). Both come from the same vulnfeed version, so every data file's schema matches serve's.
 
@@ -46,4 +46,4 @@ Each one either needs a chart change or a line in the report saying why it doesn
 
 Run the `verify-charts` skill, including `make e2e` (set `VULNFEED_IMAGE_TAG` if the local tag isn't the chart's default yet): images are runtime changes.
 
-Then commit `build(chart): bump vulnfeed to <version>`. The body lists the references, old and new, and the upstream changes handled. Merge into `staging` with `--no-ff` only if the owner has asked for local merges. Never push.
+Then commit `build(chart): bump vulnfeed to <version>`. The body lists the references, old and new, and the upstream changes handled. Merge into `master` with `--no-ff` only if the owner has asked for local merges. Never push.

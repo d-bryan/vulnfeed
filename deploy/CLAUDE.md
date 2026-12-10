@@ -6,9 +6,10 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 
 ## Git
 
-- Branch flow: feature branch off `staging` → `staging` → `master`. Never commit directly to `staging` or `master`.
-  - Until the repo is on GitHub, finished feature branches are merged into `staging` locally with `git merge --no-ff`.
-  - `master` only moves when the owner promotes `staging`.
+- Branch flow: `feature/<name>` off `master` → pull request into `master`, merged with a merge commit (`--no-ff`). Never commit directly to `master`.
+  - `build / branch-flow` refuses any other head into `master`, except Dependabot's `dependabot/...` branches.
+  - Every such pull request bumps the version of each chart whose packaged files changed (`version-check`).
+  - Merging is the owner's step: a pull request, or a local `git merge --no-ff` into `master` when the owner asks for one. `staging` is retired.
 - Never push, tag, create the remote, open PRs or create releases. The owner does those. `.claude/settings.json` denies them.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `ci:`, `build:`, `chore:`) with a body explaining why. Keep commits small and reviewable.
 

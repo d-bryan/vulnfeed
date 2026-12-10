@@ -77,10 +77,10 @@ check_case "versions compare as numbers (0.10.0 > 0.1.0)" 0 "" minor-ten
 check_case "a change only to the chart's unit tests needs no bump" 0 "" tests-only
 check_case "a new chart needs no bump" 0 "" new-chart
 check_case "changes outside charts/ need no bump" 0 "" outside
-check_case "charts at different versions fail, even into staging (no tag could release them)" 1 "versioned together" split staging
-check_case "  … naming each version" 1 "charts/b: 0.1.0" split staging
-check_case "  … and on a promotion" 1 "versioned together" split
-check_case "a pull request into staging is skipped" 0 "skipped" no-bump staging
+check_case "charts at different versions fail, even on a push (no tag could release them)" 1 "versioned together" split ""
+check_case "  … naming each version" 1 "charts/b: 0.1.0" split ""
+check_case "  … and on a pull request into master" 1 "versioned together" split
+check_case "a pull request into another branch is skipped" 0 "skipped" no-bump feature/a
 check_case "a push (no base) is skipped" 0 "skipped" no-bump ""
 
 exit $fail

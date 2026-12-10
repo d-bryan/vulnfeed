@@ -1,7 +1,0 @@
-{
-  "pull_request": {
-    "number": 1,
-    "base": { "ref": "staging" },
-    "head": { "ref": "feature" }
-  }
-}

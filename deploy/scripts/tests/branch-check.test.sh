@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests for scripts/branch-check.sh: only staging merges into master.
+# Tests for scripts/branch-check.sh: only feature/<name> branches (and
+# Dependabot's) merge into master.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/../branch-check.sh"
@@ -23,9 +24,20 @@ check_case() {
 	fail=1
 }
 
-check_case master feature 1 "only staging merges into master"
-check_case master staging 0
-check_case staging feature 0
+refusal="only feature/<name> branches merge into master"
+
+check_case master feature/x 0
+check_case master feature/chr-04-license 0
+check_case master dependabot/github_actions/actions-868c541262 0
+check_case master master 1 "$refusal"
+check_case master master 1 "merges 'master'"
+check_case master staging 1 "$refusal"
+check_case master feature 1 "$refusal"
+check_case master feature/ 1 "$refusal"
+check_case master fix/typo 1 "$refusal"
+check_case master "" 1 "$refusal"
+# Only pull requests into master are checked (CI runs on nothing else).
+check_case feature/a feature/b 0
 check_case "" "" 0
 
 exit $fail
