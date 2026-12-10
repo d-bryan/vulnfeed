@@ -3,6 +3,9 @@
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
 kind cluster on Podman to run them in.
 
+The [docs site](https://d-bryan.github.io/vulnfeed-docs/) covers how these
+charts fit with the other four vulnfeed repos: server, SDK, client and docs.
+
 | Path | What |
 | --- | --- |
 | `charts/vulnfeed` | The server: serve (the API), reading its data from a data image mounted read-only |
