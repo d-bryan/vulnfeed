@@ -139,8 +139,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # v0.1.2 published nothing: its tag was pushed while the commit was on
+      # staging only, so this check failed and images and release were
+      # skipped. Push master first, wait for its run, then push the tag.
       - name: The tagged commit is on master
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on origin/master. Push master first, then the tag. Never move a pushed tag: cut the next patch version instead."
+            exit 1
+          fi
 
   images:
     # On a version tag on master, after every check: the serve and ingest
@@ -153,7 +160,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+    # No data image here: its build context is an export (git-ignored data/),
+    # which a checkout never has, so that leg could only fail. fail-fast is
+    # off so one image's failure does not cancel the other's push.
     strategy:
+      fail-fast: false
       matrix:
         include:
           - target: serve
@@ -162,9 +173,6 @@ jobs:
           - target: ingest
             image: vulnfeed-ingest
             context: .
-          - target: data
-            image: vulnfeed-data
-            context: ./data
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
