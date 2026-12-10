@@ -127,7 +127,7 @@ Why these feeds:
 
 ## Develop
 
-pnpm 12 is pinned in [`mise.toml`](mise.toml) and `package.json`'s `packageManager` (`mise install` sets it up).
+pnpm 12 is pinned in [`mise.toml`](mise.toml) and `package.json`'s `packageManager` (`mise trust && mise install` sets it up).
 
 ```sh
 pnpm install
