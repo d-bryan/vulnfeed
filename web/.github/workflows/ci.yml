@@ -1,7 +1,8 @@
 # CI: the done gate's static checks (typecheck, oxlint, vitest, Prettier,
-# production build) in one job, each a Makefile target, so `make check` runs
-# exactly what this does. The gate's browser check needs the vulnfeed stack
-# and stays manual (/verify-change). Nothing is deployed or published.
+# README links, production build) in one job, each a Makefile target, so
+# `make check` runs exactly what this does. The gate's browser check needs
+# the vulnfeed stack and stays manual (/verify-change). Nothing is deployed
+# or published.
 #
 # Branch flow: feature branches start from staging and merge into it by pull
 # request; staging is promoted to master by pull request with a merge commit.
@@ -56,5 +57,7 @@ jobs:
         run: make test
       - name: Format (prettier --check)
         run: make format-check
+      - name: Links (no ../ links in README or CONTRIBUTING)
+        run: make links
       - name: Build
         run: make build

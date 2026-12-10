@@ -9,7 +9,7 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 - Package manager is **pnpm 12** (pinned in `mise.toml` and `packageManager`). Never use npm/npx or create `package-lock.json`. Use `pnpm exec <bin>` for tools.
 - Single test file / test: `pnpm exec vitest run src/features/cve/CveListPages.test.tsx -t "refuses invalid IDs"`
 - Format check (no script for it): `pnpm exec prettier --check .` — `pnpm format` writes.
-- `make check`: every CI check (typecheck, oxlint, tests, Prettier, build) — the static half of the done gate. `make help` lists targets.
+- `make check`: every CI check (typecheck, oxlint, tests, Prettier, README links, build) — the static half of the done gate. `make help` lists targets.
 - `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR into `staging`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
 - Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
 - See a change in the real stack (:3000): `podman compose up --build -d client` from the main checkout.
@@ -18,7 +18,7 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 
 ## Done gate
 
-A change is done only when typecheck, oxlint, all tests, `prettier --check .` and `pnpm build` pass (`make check`) **and** UI changes have been checked in a browser against the running stack. Use `/verify-change`.
+A change is done only when typecheck, oxlint, all tests, `prettier --check .`, `make links` and `pnpm build` pass (`make check`) **and** UI changes have been checked in a browser against the running stack. Use `/verify-change`.
 
 ## Git
 

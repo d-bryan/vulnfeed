@@ -1,6 +1,6 @@
 # vulnfeed-client
 
-A React demo for [vulnfeed](../vulnfeed), a service that serves CVE, CPE, OVAL and Microsoft (MSRC) vulnerability data through one REST API. The demo shows that API used through its generated TypeScript SDK, [vulnfeed-sdk](../vulnfeed-sdk). Every screen calls the server through `@d-bryan/vulnfeed-sdk-fetch` and shows which SDK method it called and what came back.
+A React demo for [vulnfeed](https://github.com/d-bryan/vulnfeed), a service that serves CVE, CPE, OVAL and Microsoft (MSRC) vulnerability data through one REST API. The demo shows that API used through its generated TypeScript SDK, [vulnfeed-sdk](https://github.com/d-bryan/vulnfeed-sdk). Every screen calls the server through `@d-bryan/vulnfeed-sdk-fetch` and shows which SDK method it called and what came back.
 
 ![The CVE lookup screen for CVE-2023-38545](docs/screenshot.png)
 
@@ -64,7 +64,7 @@ lab/
 
 `VULNFEED_DATA` is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `../vulnfeed/deploy`, not this repo, so use an absolute one. The directory must exist before `up`. On macOS it must be somewhere the Podman machine shares, such as under your home directory.
 
-This setup is verified with Podman on macOS. On Linux, `make export` can't write its directory yet (vulnfeed's [export notes](../vulnfeed/deploy/README.md#export-to-a-host-directory) explain why). Fill the directory with a host `bin/vulnfeed ingest` instead, as that README describes. Reading it from the client stack on Linux is unverified.
+This setup is verified with Podman on macOS. On Linux, `make export` can't write its directory yet (vulnfeed's [export notes](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#export-to-a-host-directory) explain why). Fill the directory with a host `bin/vulnfeed ingest` instead, as that README describes. Reading it from the client stack on Linux is unverified.
 
 [`compose.yaml`](compose.yaml) includes vulnfeed's own `deploy/compose.yaml`, so the hardening and ingest service are exactly the server's. [`compose.vulnfeed.yaml`](compose.vulnfeed.yaml) is merged over it so that this stack can run next to vulnfeed's own:
 
@@ -106,7 +106,7 @@ vulnfeed serves only what has been ingested, and this stack serves the export in
 make -C ../vulnfeed export     # every source into ../vulnfeed/data
 ```
 
-That downloads more than 3 GB and takes about 20 minutes; [vulnfeed's deploy README](../vulnfeed/deploy/README.md#export-to-a-host-directory) has the figures and every source. These six loads are the minimum that lights up every screen and every link between them. Each run adds to the same directory:
+That downloads more than 3 GB and takes about 20 minutes; [vulnfeed's deploy README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#export-to-a-host-directory) has the figures and every source. These six loads are the minimum that lights up every screen and every link between them. Each run adds to the same directory:
 
 ```sh
 make -C ../vulnfeed export SYNC="cve --feed paloalto"                  # Palo Alto advisories
