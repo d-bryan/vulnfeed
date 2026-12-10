@@ -24,7 +24,7 @@ Combine four vulsio projects into one REST API built in Go on Huma, and generate
 
 **In scope:**
 - Refreshing data from upstream (`ingest`).
-- Storage in PostgreSQL.
+- Storage in SQLite files under `storage.dir`, one generation per item and load (ADR-009; PostgreSQL until 2026-12-05).
 - The read-only REST API (`serve`).
 - OpenAPI 3.1 and 3.0.3 export (`spec`).
 - A per-source status view.
@@ -43,7 +43,7 @@ See `02-REQUIREMENTS.md`, OOS-001 to OOS-006.
 | Topic | Decision | Provenance |
 |---|---|---|
 | Ingestion | Embed upstream packages as Go libraries; one binary with `serve`, `ingest`, `spec` | explicit |
-| Storage | PostgreSQL, one schema per source (`cve`, `cpe`, `oval`, `msrc`) | explicit |
+| Storage | SQLite files under `storage.dir`, one generation per item and load, written by `ingest` and read by `serve` (ADR-009, owner decision O1 of 2026-12-04). The review's choice, PostgreSQL with one schema per source (`cve`, `cpe`, `oval`, `msrc`; ADR-002), was replaced in four phases ending 2026-12-05 | explicit |
 | Contract | Own versioned DTOs mapped from upstream models | explicit |
 | OpenAPI | Server emits 3.1 and 3.0.3; the SDK repo consumes 3.0.3 directly and drops its converter | explicit |
 | Hosting | Local, single user; no latency SLA | explicit |
