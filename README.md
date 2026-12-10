@@ -163,6 +163,10 @@ The design is written down before the code:
 - [`docs/superpowers/`](docs/superpowers/): the design spec (`specs/`) and implementation plan (`plans/`) of each change.
 - [`docs/archive/openspec/`](docs/archive/openspec/): the earlier record, kept read-only: the specification of each capability in [`specs/`](docs/archive/openspec/specs/), and every change made under it, archived with its proposal, design and tasks in [`changes/archive/`](docs/archive/openspec/changes/archive/).
 
+## How this was built
+
+I wrote the requirements, the architecture decisions, the constraints and the CI gates in [`docs/architecture/`](docs/architecture/README.md) before any code, and coding agents (Claude Code) wrote the implementation, one change at a time, each planned as a design spec and then a plan (OpenSpec until 2026-12-04, Superpowers since). Every change had to pass the same gates: lint, the unit tests, the contract diff, the breaking-change check, the sqlc check and the secret scan. The commit history is the agents' task-level record, which is why it holds about 1,200 commits over 17 days. [`docs/README.md`](docs/README.md) maps the design and that record, and [`.claude/`](.claude/README.md) holds the hooks that guard paths, ports, pins and formatting while the agents work.
+
 ## License
 
 Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).
