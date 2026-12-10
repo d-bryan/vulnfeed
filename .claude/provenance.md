@@ -6,7 +6,6 @@ This file is not loaded automatically. Read it only when you need the reason beh
 
 - **`add-cve-module` D2** names an archived change and a decision (D) in its `design.md`: `docs/archive/openspec/changes/archive/<date>-add-cve-module/design.md`.
 - **O1 c** names an owner decision (O) in the same file.
-- **S1 to S4 decision Dn** is in `spikes/s<N>/RESULT.md`.
 - **ADR-, FR-, NFR-, BR-, CON-, Q-, TEST- and OOS- IDs** are in `docs/architecture/`.
 - Changes planned from 2026-12-04 on are specs in `docs/superpowers/specs/`.
 
@@ -37,11 +36,11 @@ This file is not loaded automatically. Read it only when you need the reason beh
 
 ### Design invariants
 
-- **Linkname drivers.** `newDB` via linkname and the `Name() == "postgres"` test come from S4 decision D1. `TestLinknameSignatures` comes from `strengthen-test-suite` D1.
+- **Linkname drivers.** `newDB` via linkname and the `Name() == "postgres"` test come from ADR-001 (owner, 2026-11-24, after TEST-004). `TestLinknameSignatures` comes from `strengthen-test-suite` D1.
 - **Upstream globals.**
-  - `ingest` sets them once: `add-ingest-framework` design D7, D14, and `spikes/s4/RESULT.md`.
-  - One global `batch-size`: S4 decision D2.
-  - `config.Revision` from build info: S1 decision D2. Setting it through `ApplyUpstreamSettings`: `add-cve-module` design D2.
+  - `ingest` sets them once: `add-ingest-framework` design D7, D14; the key list is ADR-001's (TEST-004).
+  - One global `batch-size`: owner, 2026-11-24 (`06-ARCHITECTURE.md`, upstream globals).
+  - `config.Revision` from build info: owner, 2026-11-24 (same table). Setting it through `ApplyUpstreamSettings`: `add-cve-module` design D2.
   - `http-proxy` empty with a bounded default transport: `harden-ingest-fetch` D1 to D3 and owner decision O1 b. The git environment: D5.
 - **Upstream logs.** Routing log15 into our logger is output routing, not an upstream setting, so `serve` and `spec` do it too (`add-ingest-framework` design D6).
 - **Bounded `serve`.** `bound-serve-database-access`. The 499 status for a client that left is D6 and O4.
@@ -54,7 +53,6 @@ This file is not loaded automatically. Read it only when you need the reason beh
 ### Repo map
 
 - **`version` subcommand:** `add-goreleaser` D3.
-- **Spike code untracked:** `untrack-spikes-generate-licences` D1.
 - **README scope:** `add-readme-and-license` D6.
 - **Examples:** `add-examples` D1 to D3, D6, and OOS-001.
 

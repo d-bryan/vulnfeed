@@ -19,8 +19,8 @@ import (
 // their settings from it; our own configuration uses a private instance.
 
 // upstreamKeys lists every global viper key the pinned upstream libraries
-// read from library code (spikes/s4/RESULT.md key table, re-read at go-cve
-// v0.16.2, go-cpe v0.10.0 and goval v0.15.3).
+// read from library code (ADR-001's key list, re-read at go-cve v0.16.2,
+// go-cpe v0.10.0 and goval v0.15.3).
 var upstreamKeys = []string{
 	"batch-size", "threads", "wait", "full", "without-jvncert", "no-details", "log-json", "http-proxy",
 }
@@ -29,9 +29,10 @@ var upstreamKeys = []string{
 // library settings are set by ingest only"; design D7). ingest calls it once
 // at start, before any item loads; serve and spec never call it.
 //
-//   - batch-size: 25 for every source (spike S4 decision D2).
+//   - batch-size: 25 for every source (owner, 2026-11-24; 06-ARCHITECTURE.md,
+//     upstream globals).
 //   - threads: the number of CPUs, go-cpe's default; unset, go-cpe's worker
-//     pool starts no workers and ingest hangs (spike S4).
+//     pool starts no workers and ingest hangs.
 //   - wait, full, without-jvncert, no-details: the upstream defaults.
 //   - log-json: true, so upstream progress bars go to io.Discard instead of
 //     standard error (accepted D7 amendment).

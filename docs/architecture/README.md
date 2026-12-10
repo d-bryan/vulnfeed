@@ -2,7 +2,7 @@
 
 Design package for a unified Go and Huma REST API over go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed, which emits OpenAPI 3.0.3 for SDK generation.
 
-Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest framework, the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) and its paged lists (`listCveIds`, `listCvesByCpe`, `listCveAdvisories`, `add-cursor-pagination`) are built and archived, and `speed-up-cpe-matching` builds CPE lists from the CPE rows (0.42 s instead of 114 s for the largest; Q-010 answered). Phase 2's gate is met: `add-cpe-module` adds CPE ingest and FR-006 (`listCpeVendorProducts`, `listCpes`, `searchCpes`), and compose now reads a mounted settings file (Q-009 answered); `add-oval-module` adds the OVAL source for the 18 default releases and FR-007 and FR-008 (`listOvalByPackage`, paged, `listOvalByCve` and `listOvalAdvisories`), and ADR-007 is accepted. Phase 3's gate is met: `add-msrc-module` adds the MSRC source and FR-009 (`getMsrcVulnerability`, `getKbSupersedence`, and `ingest msrc` at the commit `sources.msrc.ref` resolves to). All are built and archived. Phase 4 is next; this repository's CI checks (TEST-005, TEST-006) first run with the first push in phase 4, and the SDK checks (TEST-007, TEST-020) run in the SDK repository next to this one. Spikes S1, S2 and S4 ran on 2026-11-24 and S3 on 2026-11-26 (results in `spikes/<id>/RESULT.md`). These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-26.
+Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest framework, the CVE module (`getCve`, `getCvesBatch`, ingest for seven feeds) and its paged lists (`listCveIds`, `listCvesByCpe`, `listCveAdvisories`, `add-cursor-pagination`) are built and archived, and `speed-up-cpe-matching` builds CPE lists from the CPE rows (0.42 s instead of 114 s for the largest; Q-010 answered). Phase 2's gate is met: `add-cpe-module` adds CPE ingest and FR-006 (`listCpeVendorProducts`, `listCpes`, `searchCpes`), and compose now reads a mounted settings file (Q-009 answered); `add-oval-module` adds the OVAL source for the 18 default releases and FR-007 and FR-008 (`listOvalByPackage`, paged, `listOvalByCve` and `listOvalAdvisories`), and ADR-007 is accepted. Phase 3's gate is met: `add-msrc-module` adds the MSRC source and FR-009 (`getMsrcVulnerability`, `getKbSupersedence`, and `ingest msrc` at the commit `sources.msrc.ref` resolves to). All are built and archived. Phase 4 is next; this repository's CI checks (TEST-005, TEST-006) first run with the first push in phase 4, and the SDK checks (TEST-007, TEST-020) run in the SDK repository next to this one. The up-front validations TEST-001, TEST-002 and TEST-004 ran on 2026-11-24 and TEST-003 on 2026-11-26 (results in `09-VALIDATION-PLAN.md`). These files describe the code on `master`, and each archived change's `sync-docs-<name>` follow-up keeps them current. Date: 2026-11-26.
 
 | File | Contents |
 |---|---|
@@ -14,7 +14,7 @@ Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest fr
 | `06-ARCHITECTURE.md` | Components, API surface, configuration, release matrix |
 | `07-DESIGN-PATTERNS.md` | Selected and rejected patterns |
 | `08-IMPLEMENTATION-ROADMAP.md` | Phases and gates |
-| `09-VALIDATION-PLAN.md` | Spikes, CI checks, unverified claims |
+| `09-VALIDATION-PLAN.md` | Up-front validations, CI checks, unverified claims |
 | `10-OPEN-QUESTIONS.md` | Questions that could change a decision |
 | `adr/` | ADR-001 to ADR-008 |
 | `diagrams/` | Mermaid sources: container, ingest flow, source status, roadmap |
@@ -25,7 +25,7 @@ Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest fr
 | ADR | Decision | Status |
 |---|---|---|
 | ADR-001 | Embed upstream as libraries in one binary | Accepted |
-| ADR-002 | PostgreSQL, one schema per source | Accepted (validated by spike S1) |
+| ADR-002 | PostgreSQL, one schema per source | Accepted (validated by TEST-001) |
 | ADR-003 | Own versioned DTOs | Accepted |
 | ADR-004 | Server emits OpenAPI 3.1 and 3.0.3 | Accepted |
 | ADR-005 | Cursor pagination over cached sorted sets | Accepted |

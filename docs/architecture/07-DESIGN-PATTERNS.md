@@ -15,7 +15,7 @@ The design uses two named patterns and deliberately rejects four tempting ones. 
 | Hexagonal ports per module | No second storage or transport implementation is planned; it would add interface sprawl | A second backend (such as SQLite) is actually built |
 | Event-driven ingest or CQRS | No read/write complexity split and no consumers to notify; `ingest` and `serve` share one database | Multiple consumers need change notifications |
 | Microservices | No independent deployment, ownership or scaling need | Hosted multi-tenant deployment |
-| Retry with backoff (deferred, not rejected) | Skip-and-flag plus a manual rerun is enough so far; fetches are idempotent, so retries would be safe | Spike or phase 1 runs show transient upstream failures; then add bounded retries with jitter |
+| Retry with backoff (deferred, not rejected) | Skip-and-flag plus a manual rerun is enough so far; fetches are idempotent, so retries would be safe | Ingest runs show transient upstream failures; then add bounded retries with jitter |
 
 Component level: a constructor per module and dependency injection through `Register(api, store)`. The only process-wide singleton is the set of upstream viper keys, which upstream forces; `ingest` sets them once.
 

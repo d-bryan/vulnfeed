@@ -1,6 +1,7 @@
 // Package buildinfo reads module versions from the binary's build info. The
 // source modules use it to report the upstream version linked into this
-// binary (CON-003; spike S1 decision D2), in one copy instead of one per
+// binary (CON-003; config.Revision in 06-ARCHITECTURE.md's upstream
+// globals), in one copy instead of one per
 // module (lift-shared-module-code design D1). It imports no upstream package
 // and no source module.
 package buildinfo

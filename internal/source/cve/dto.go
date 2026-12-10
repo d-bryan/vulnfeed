@@ -5,8 +5,8 @@ import "time"
 // The API's CVE types (ADR-003; design D8). Each feed's record keeps the
 // fields as that feed states them (BR-001); shapes several feeds share are
 // one type each. Names are unique across the API, because Huma names
-// schemas after the Go type. A list with no entries encodes as null (spike
-// S2 D2); a field with no value is omitted.
+// schemas after the Go type. A list with no entries encodes as null
+// (ADR-004); a field with no value is omitted.
 
 // CveDetail is everything the CVE feeds say about one CVE: one array per
 // feed, each holding that feed's records as the feed states them, with

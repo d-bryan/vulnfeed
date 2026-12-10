@@ -33,8 +33,8 @@ Nothing here is estimated except where it says so. Full-ingest time, disk and pe
 
 | ID | Hypothesis | Method | Pass/fail threshold | Owner |
 |---|---|---|---|---|
-| EXP-001 (S1) | `search_path` in the DSN isolates each upstream's migrations | Open the three upstream drivers against one Postgres with different `search_path` values; run `MigrateDB()`; list tables per schema | Pass if each upstream's tables appear only in its schema | Dylan |
-| EXP-002 (S2) | Huma's generic page schemas and 3.0.3 output generate cleanly | Two paged endpoints, run `spec`, generate one SDK | Pass if schema names are readable and the generator succeeds without errors | Dylan |
-| EXP-003 (S3) | SUSE and Fedora feeds load for the configured releases | Run the ported glue for SLES 15 and 12, Leap 16.0 and 15.6, Fedora 45 and 44 | Pass if definitions load for every release | Dylan |
-| EXP-004 (S4) | `serve` can read through upstream drivers with a read-only role | Construct `RDBDriver`, call `OpenDB()` only | Pass if queries succeed and no write is attempted | Dylan |
+| EXP-001 (TEST-001) | `search_path` in the DSN isolates each upstream's migrations | Open the three upstream drivers against one Postgres with different `search_path` values; run `MigrateDB()`; list tables per schema | Pass if each upstream's tables appear only in its schema | Dylan |
+| EXP-002 (TEST-002) | Huma's generic page schemas and 3.0.3 output generate cleanly | Two paged endpoints, run `spec`, generate one SDK | Pass if schema names are readable and the generator succeeds without errors | Dylan |
+| EXP-003 (TEST-003) | SUSE and Fedora feeds load for the configured releases | Run the ported glue for SLES 15 and 12, Leap 16.0 and 15.6, Fedora 45 and 44 | Pass if definitions load for every release | Dylan |
+| EXP-004 (TEST-004) | `serve` can read through upstream drivers with a read-only role | Construct `RDBDriver`, call `OpenDB()` only | Pass if queries succeed and no write is attempted | Dylan |
 | EXP-005 | Full ingest fits a laptop | Time and measure a full ingest per source | Record the values; replace the TBDs | Dylan |

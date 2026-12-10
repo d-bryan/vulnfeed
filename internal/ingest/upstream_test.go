@@ -8,7 +8,7 @@ import (
 
 // Spec ingest-runs, "Upstream library settings are set by ingest only":
 // every key the upstream libraries read holds its listed value (design D7,
-// with the accepted log-json amendment; spike S4 key table).
+// with the accepted log-json amendment; ADR-001's key list).
 func TestSetUpstreamSettings(t *testing.T) {
 	withFetchTimeouts(t, idleTimeout, headerTimeout)
 	if err := SetUpstreamSettings("http://proxy.internal:3128"); err != nil {

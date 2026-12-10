@@ -71,7 +71,7 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
 `internal/ingest/upstream.go` is the one file allowed package-level `viper.*`. It runs once, at `ingest` startup.
 
 - **Viper keys the libraries read**, with their values:
-  - `batch-size` 25: one global value for all sources (S4 decision D2).
+  - `batch-size` 25: one global value for all sources (owner, 2026-11-24; `06-ARCHITECTURE.md`, upstream globals).
   - `threads`: the CPU count. Left unset, go-cpe ingest deadlocks silently.
   - `wait` 0; `full`, `without-jvncert` and `no-details` all false.
   - `log-json` **true**: false draws upstream progress bars on stderr.
@@ -80,6 +80,6 @@ Loaded when you touch `cmd/` or a shared package under `internal/` (every direct
 - **The ingest image's git environment**, set with `os.Setenv` so the `git` that upstream's GHCR fetchers run has it on a host too (`harden-ingest-fetch` D5):
   - `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM`;
   - `GIT_CONFIG_COUNT`, forcing `core.fsmonitor=false` and `core.hooksPath=/dev/null`.
-- **Each upstream's `config.Revision`**, taken from build info (S1 decision D2). It is not a viper key, so each source module sets its own through `ingest.Source.ApplyUpstreamSettings()`. `cmd/vulnfeed/ingest.go` calls it once per planned source, right after `SetUpstreamSettings` (`add-cve-module` design D2). Only `oval` sets it, in its `version.go` (goval's fetchers send it in the User-Agent); `cve`, `cpe` and `msrc` implement a no-op (go-cve and go-cpe read `config.Revision` only in their `db` packages and `version` commands, none of which is linked).
+- **Each upstream's `config.Revision`**, taken from build info (owner, 2026-11-24; `06-ARCHITECTURE.md`, upstream globals). It is not a viper key, so each source module sets its own through `ingest.Source.ApplyUpstreamSettings()`. `cmd/vulnfeed/ingest.go` calls it once per planned source, right after `SetUpstreamSettings` (`add-cve-module` design D2). Only `oval` sets it, in its `version.go` (goval's fetchers send it in the User-Agent); `cve`, `cpe` and `msrc` implement a no-op (go-cve and go-cpe read `config.Revision` only in their `db` packages and `version` commands, none of which is linked).
 
 `TestServeLeavesUpstreamSettingsUnset` checks that `serve` and `spec` change none of these: the viper keys, `config.Revision`, the default transport and the git variables.

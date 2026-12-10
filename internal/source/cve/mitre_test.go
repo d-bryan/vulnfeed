@@ -71,7 +71,7 @@ var fxMitre = models.Mitre{
 
 // outsideCore is the reason for every MITRE path the core subset leaves out
 // (design D8, option ii accepted 2026-11-25).
-const outsideCore = "outside the MITRE core subset (design D8); can be added later without breaking SDKs (spike S2 D1)"
+const outsideCore = "outside the MITRE core subset (design D8); can be added later without breaking SDKs (ADR-004)"
 
 func init() {
 	coverageRoots = append(coverageRoots, coverageRoot{

@@ -20,7 +20,7 @@ import (
 const upstreamModule = "github.com/vulsio/goval-dictionary"
 
 // upstreamVersion is the pinned upstream version linked into this binary,
-// such as v0.15.3 (design D2; spike S1 decision D2), read through the
+// such as v0.15.3 (design D2), read through the
 // shared build-info lookup (lift-shared-module-code design D1).
 func upstreamVersion() string {
 	return buildinfo.ModuleVersion(upstreamModule)

@@ -4,7 +4,7 @@ import "github.com/danielgtaylor/huma/v2"
 
 // allowAdditionalProperties sets additionalProperties: true on every object
 // schema, so an SDK generated from an older spec accepts response fields
-// added later (ADR-004; spike S2 decision D1; design D4). It covers the
+// added later (ADR-004; design D4). It covers the
 // registered components, Huma's own ErrorModel and ErrorDetail included,
 // and any object schema nested inline in them. A map's additionalProperties
 // value schema is left alone.

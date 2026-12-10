@@ -14,9 +14,6 @@ dist/
 # The default storage.dir of a host binary run from the repository root.
 data/
 data-bk/
-# Spike code is not kept; each spike's RESULT.md is (untrack-spikes-generate-licences D1).
-/spikes/*/*
-!/spikes/*/RESULT.md
 
 Dockerfile.data
 

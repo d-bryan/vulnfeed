@@ -29,13 +29,12 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `.golangci.yml` | Linters, depguard module boundaries, forbidigo `viper.*` ban |
 | `.claude/hooks/`, `.claude/settings.json` | Session, path, bash, port, format and pin hooks; `make hooks-test` |
 | `.claude/rules/` | Path-scoped detail, loaded when you touch a matching file (below) |
-| `.claude/skills/spike/`, `.claude/lsp-marketplace/` | `/spike <id>` (user-invoked only); the `vulnfeed-gopls` plugin (Local environment) |
+| `.claude/lsp-marketplace/` | The `vulnfeed-gopls` plugin (Local environment) |
 | `docs/architecture/` | The canonical design |
 | `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the design |
 | `docs/superpowers/` | Per change: `specs/YYYY-MM-DD-<topic>-design.md` and `plans/YYYY-MM-DD-<topic>.md` |
 | `docs/archive/openspec/` | Read-only record of the OpenSpec process, retired 2026-12-04 (14 specs, 59 changes) |
 | `docs/reviews/` | Dated code reviews |
-| `spikes/` | Only each spike's `RESULT.md` is tracked |
 | `README.md`, `LICENSE` | Public overview (quick start checked as written; no account of how it was built) and the unmodified Apache-2.0 licence |
 
 ## Path-scoped rules
@@ -58,9 +57,9 @@ These files in `.claude/rules/` load only when you read or edit a matching file.
    - `04-DOMAIN-MODEL.md`: DTOs and status states.
    - `06-ARCHITECTURE.md`: components, API surface, config, and the per-package detail.
    - `08-IMPLEMENTATION-ROADMAP.md`: phases and gates.
-   - `09-VALIDATION-PLAN.md`: TEST-001 to TEST-021 (spikes S1 to S4 are TEST-001 to TEST-004).
+   - `09-VALIDATION-PLAN.md`: TEST-001 to TEST-021.
    - `10-OPEN-QUESTIONS.md`: Q-001 to Q-010.
-2. The package snapshot. Where it disagrees with `docs/architecture/`, `docs/architecture/` wins. The snapshot is the only place the S2 and S4 fallbacks are written down.
+2. The package snapshot. Where it disagrees with `docs/architecture/`, `docs/architecture/` wins. The snapshot is the only place the fallbacks for TEST-002 and TEST-004 are written down.
 3. Change specs. `docs/superpowers/specs/` holds specs from 2026-12-04 on; `docs/archive/openspec/specs/` holds the requirements as they stood when OpenSpec was retired. A later spec wins over the archive.
 
 `docs/architecture/machine-readable/*.json` is a dated snapshot of the 2026-11-24 package and lags the markdown. Never cite it over the markdown.
@@ -87,8 +86,6 @@ When you stop, give the options, the evidence and a recommended default (AskUser
 When the plan is written, stop before implementation with a short summary; the owner starts implementation. Implementation still pauses on blockers, and on a design that proves wrong.
 
 How `docs/architecture/` is kept in step with what was built is to be redesigned (owner, 2026-12-04). Until then, each spec lists the `docs/architecture/` updates its change implies. An edit to the canonical design is a decision, so it waits for the owner.
-
-Spikes S1 to S4 are done; results are in `spikes/s<N>/RESULT.md`. Re-run one only when the owner asks (`/spike <id>`).
 
 ```sh
 make check                              # lint, test, hooks-test, spec, api-breaking, sqlc-check, tidy, secret-scan. CI runs only lint, test, spec, sqlc-check, breaking-change and secret-scan, so also run test-integration and e2e yourself

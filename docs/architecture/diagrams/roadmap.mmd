@@ -1,9 +1,9 @@
 flowchart TD
-  P0["Phase 0: skeleton and spikes<br/>Huma app with serve, ingest, spec; compose; CI spec diff<br/>Spikes S1, S2, S4"]
-  G1{{"Gate: S1, S2, S4 pass or fallbacks chosen;<br/>both spec files generated"}}
+  P0["Phase 0: skeleton and validation<br/>Huma app with serve, ingest, spec; compose; CI spec diff<br/>TEST-001, TEST-002, TEST-004"]
+  G1{{"Gate: TEST-001, TEST-002, TEST-004 pass or fallbacks chosen;<br/>both spec files generated"}}
   P1["Phase 1: CVE module end to end<br/>ingest framework (skip and flag, status, /v1/sources)<br/>7 feeds, mappers, FR-001 to FR-005, pagination cache"]
   G2{{"Gate: full ingest measured;<br/>cursor-walk test passes"}}
-  P2["Phase 2: CPE and OVAL modules<br/>FR-006 to FR-008, ported goval glue, spike S3"]
+  P2["Phase 2: CPE and OVAL modules<br/>FR-006 to FR-008, ported goval glue, TEST-003"]
   G3{{"Gate: every release loads or shows unavailable;<br/>missing-URL test passes"}}
   P3["Phase 3: MSRC module<br/>own tables and loader, FR-009"]
   G4{{"Gate: MSRC in spec; golden tests pass"}}

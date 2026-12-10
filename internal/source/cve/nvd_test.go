@@ -58,7 +58,7 @@ func TestGoldenNvd(t *testing.T) {
 	golden(t, "nvd", mapNvd(fxNvd))
 }
 
-// An empty record maps to null arrays and omitted dates (spike S2 D2).
+// An empty record maps to null arrays and omitted dates (ADR-004).
 func TestMapNvdEmpty(t *testing.T) {
 	got := mapNvd(models.Nvd{CveID: "CVE-2024-0001"})
 	if got.Descriptions != nil || got.Cpes != nil || got.PublishedDate != nil {

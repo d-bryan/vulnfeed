@@ -1,6 +1,6 @@
 # Problem Statement: vulnerability-feed
 
-Status: approved by the owner on 2026-11-25; implementation builds on this design. Approval does not rule out change: when building shows a part of the design or a decision must change, the change goes through a superseding ADR or the owner's review, never a silent departure from the architecture and its decisions. Phase 0 spikes S1, S2 and S4 ran on 2026-11-24; see `09-VALIDATION-PLAN.md`. Date: 2026-11-25.
+Status: approved by the owner on 2026-11-25; implementation builds on this design. Approval does not rule out change: when building shows a part of the design or a decision must change, the change goes through a superseding ADR or the owner's review, never a silent departure from the architecture and its decisions. Phase 0's up-front validations TEST-001, TEST-002 and TEST-004 ran on 2026-11-24; see `09-VALIDATION-PLAN.md`. Date: 2026-11-25.
 
 ## User-stated objective
 
@@ -74,7 +74,7 @@ See `02-REQUIREMENTS.md`, OOS-001 to OOS-006.
 | Part of goval's fetch logic lives in unexported cobra commands | explicit (code) | `commands/fetch-*.go` | Read 2026-11-24 |
 | Upstream `NewDB()` always runs `MigrateDB()` | explicit (code) | `db/db.go` | Read 2026-11-24 |
 | Huma serves OpenAPI 3.0.3 and supports `Downgrade()` | explicit (docs) | huma.rocks, release v2.12.0 | Docs read 2026-11-24 |
-| `search_path` in the DSN isolates each upstream's migrations | assumed | none | Spike S1 |
-| Huma names generic `Page[T]` schemas acceptably for SDKs | assumed | none | Spike S2 |
-| SUSE and Fedora feeds load for the configured releases | assumed | SUSE checked on a March 2026 mirror; Fedora not checked | Spike S3 |
+| `search_path` in the DSN isolates each upstream's migrations | assumed | none | TEST-001 |
+| Huma names generic `Page[T]` schemas acceptably for SDKs | assumed | none | TEST-002 |
+| SUSE and Fedora feeds load for the configured releases | assumed | SUSE checked on a March 2026 mirror; Fedora not checked | TEST-003 |
 | Why vulsio disabled scheduled fetch CI (go-cve #529, goval #547) | unknown | PRs not readable at review time | Read the PRs |

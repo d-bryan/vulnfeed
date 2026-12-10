@@ -24,7 +24,7 @@ import (
 // one SUSE family (goval's family string, such as
 // "suse.linux.enterprise.server"). ConvertToModel splits a file into one
 // root per release it names: SLES 15's file holds 15 and 15.1 to 15.7, one
-// per service pack (spike S3).
+// per service pack (06-ARCHITECTURE.md, release matrix).
 //
 // Two changes from upstream. The roots come back in release order (15,
 // 15.1, ..., 15.10), where upstream inserts them in map order, so a load

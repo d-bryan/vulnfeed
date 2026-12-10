@@ -4,13 +4,13 @@ Five sequential phases, each gated (diagram: `diagrams/roadmap.mmd`). Phase 0 re
 
 | Phase | Outcome | Dependencies | Acceptance gate | Risks | Rollback |
 |---|---|---|---|---|---|
-| 0. Skeleton and spikes | Repo on `master`; Huma app with `serve`, `ingest`, `spec`; compose with Postgres; CI spec diff; spikes S1, S2, S4 | none | S1, S2, S4 pass or their fallbacks are chosen; both spec files generated, with the spec diff passing locally (`make check`) | S1 fails (A-001) | Fallback: one database per source (ADR-002) |
+| 0. Skeleton and validation | Repo on `master`; Huma app with `serve`, `ingest`, `spec`; compose with Postgres; CI spec diff; TEST-001, TEST-002, TEST-004 | none | TEST-001, TEST-002 and TEST-004 pass or their fallbacks are chosen; both spec files generated, with the spec diff passing locally (`make check`) | TEST-001 fails (A-001) | Fallback: one database per source (ADR-002) |
 | 1. CVE module end to end | Ingest framework: per-source lock, skip-and-flag (ADR-006), status table and `/v1/sources` (delivered first, by `add-ingest-framework`); ingest for seven feeds (JVN off); mappers with golden tests; FR-001 to FR-005; pagination cache; CVE rows in `/v1/sources` | Phase 0 | Full ingest time and disk measured (NFR-003); cursor-walk test passes | Memory for the cached sorted set (ADR-005) | Switch hot endpoints to keyset SQL |
-| 2. CPE and OVAL modules | CPE ingest and FR-006; goval glue ported per distro (18 releases across 9 distro streams); FR-007, FR-008; spike S3 | Phase 1 | Every configured release loads or shows `unavailable`; missing-URL test passes | Copied glue drifts from upstream; SUSE or Fedora don't load | Drop the failing release from config; record it in OOS |
+| 2. CPE and OVAL modules | CPE ingest and FR-006; goval glue ported per distro (18 releases across 9 distro streams); FR-007, FR-008; TEST-003 | Phase 1 | Every configured release loads or shows `unavailable`; missing-URL test passes | Copied glue drifts from upstream; SUSE or Fedora don't load | Drop the failing release from config; record it in OOS |
 | 3. MSRC module | Own tables and loader for vulnerability and supersedence JSON at the commit `sources.msrc.ref` resolves to; FR-009 | Phase 0 | MSRC endpoints in the spec; golden tests pass | windows-vuln-feed format change | Set `sources.msrc.ref` to the previous data commit |
 | 4. Hardening and v0.1.0 | The SDK-build change (TEST-007) and TEST-020, in the SDK repository next to this one (owner, 2026-11-27); the `staging` branch flow with TEST-006 and the secret scan in CI (done, `add-staging-branch-flow`, 2026-11-27); final pre-push step: `add-secret-scan` (done, 2026-11-27), then the first push, which brings the first CI run of TEST-005 and TEST-006; CI without a database, publishing images and the GitHub release on `v*` tags (done, `simplify-ci-release`, 2026-11-27); `/readyz` schema-version check; README (done, `add-readme-and-license`, 2026-11-27); client examples in `examples/` (done, `add-examples`, 2026-11-27); `make up` and `make sync` for the local stack (done, `add-make-up-sync`, 2026-11-27); `ingest`'s soft memory limit, so a full sync fits 12 GiB (done, `bound-ingest-memory`, 2026-11-28); bundled LICENSE and NOTICE (done, `harden-deployment-config`, 2026-11-27; the project's own LICENSE, `add-readme-and-license`, 2026-11-27; generated for every linked module, `untrack-spikes-generate-licences`, 2026-11-27); SDK repo switched to the committed `openapi-3.0.yaml`; weekly upstream bump PRs on | Phases 1 to 3 | All CI checks in `09-VALIDATION-PLAN.md` green; tag v0.1.0 | none new | Revert the tag |
 
-Phase 0 gate status (2026-11-24): S1 passed, S2 passed, and S4 is resolved (the property holds; the mechanism is chosen, and TEST-004 passes once the skeleton implements it). No fallback was needed. What remains for the gate is the skeleton itself, with both spec files generated in CI.
+Phase 0 gate status (2026-11-24): TEST-001 passed, TEST-002 passed, and TEST-004 is resolved (the property holds; the mechanism is chosen, and TEST-004 passes once the skeleton implements it). No fallback was needed. What remains for the gate is the skeleton itself, with both spec files generated in CI.
 
 Update 2026-11-25: `add-service-foundation` delivered the skeleton without a database: the binary with `serve`, `ingest` and `spec`, the Huma API, the committed spec files, and the CI workflow with the spec diff. Two gate items remain: the first CI run on `master` (TEST-005) and compose with Postgres (`add-local-deployment`).
 
@@ -35,7 +35,7 @@ Update 2026-11-25, `sync-docs-defer-ci-gates`:
 - The owner decided to finish the app locally first and run every CI-typed check after it. TEST-005 (spec diff), TEST-006 (breaking-change diff), TEST-007 (SDK compile) and TEST-020 (additive fields) first run in CI with the first push in phase 4. That push was already phase 4's last step, and its gate already requires all CI checks green.
 - **Phase 0 is done.** Its gate now asks for the spec diff to pass locally (`make check`), so the first CI run on `master` (TEST-005), which the earlier notes call the one item left, moves to phase 4.
 - **Phase 1 no longer waits on the SDKs.** "First SDK build" and "five SDKs compile" moved to phase 4. The SDK-build change, which writes the TEST-007 job, comes there before `harden-e2e-checks`.
-- **Accepted risk:** an SDK that fails to compile (S2 compiled only Go, TypeScript fetch and Python) first shows at the first push, after phases 2 and 3 have added their endpoints. The v0.1.0 tag still waits for it, and TEST-007 can be run locally at any time.
+- **Accepted risk:** an SDK that fails to compile (TEST-002 compiled only Go, TypeScript fetch and Python) first shows at the first push, after phases 2 and 3 have added their endpoints. The v0.1.0 tag still waits for it, and TEST-007 can be run locally at any time.
 
 Update 2026-11-25, `add-cursor-pagination`:
 - **The phase 1 gate is met.** The cursor-walk test passes (TEST-012), and the full ingest was measured earlier (TEST-019); the SDK compile moved to phase 4 (`sync-docs-defer-ci-gates`). `listCveIds`, `listCvesByCpe` and `listCveAdvisories` (FR-003 to FR-005) are built, and ADR-005 is accepted.
@@ -52,19 +52,19 @@ Update 2026-11-26, `add-cpe-module`:
 - **Phase 2's CPE half is built.** CPE ingest for `nvd`, `vuls` and `jvn` (off by default) and FR-006 (`listCpeVendorProducts`, `listCpes`, `searchCpes`), with the read-only linknamed driver and the `cpe` module's own reads of `categorized_cpes` (ADR-005, amended). The load also checks that each insert committed, since go-cpe ignores the result (`add-cpe-module` D3).
 - **Q-009 is answered.** Compose mounts one settings file into `serve` and `ingest` (`deploy/config.yaml`, `VULNFEED_CONFIG_FILE`), so later modules need no compose edit.
 - **TEST-019 for CPE is measured:** 392 s, 913 MB and a 4.79 GiB peak. Two gates failed on 2,093,696 titles, and the owner answered them: a 512 MB budget for the CPE caches (O6) and a 128-character search `title` (O7) (`add-cpe-module` `measurements.md`).
-- **No gate moves.** Phase 2's gate items are OVAL's: every configured release loads or shows `unavailable`, and the missing-URL test. OVAL with spike S3 is next in phase 2. The MSRC module (phase 3) is planned as `add-msrc-module` and builds on the settings file.
+- **No gate moves.** Phase 2's gate items are OVAL's: every configured release loads or shows `unavailable`, and the missing-URL test. OVAL with TEST-003 is next in phase 2. The MSRC module (phase 3) is planned as `add-msrc-module` and builds on the settings file.
 
 Update 2026-11-26, `add-msrc-module`:
 - **Phase 3's gate is met.** Both MSRC operations, `getMsrcVulnerability` and `getKbSupersedence`, are in `api/openapi.yaml` and `api/openapi-3.0.yaml`, and the golden tests pass (`TestGoldenMsrcVulnerability`, `TestGoldenKbSupersedence`; TEST-008).
 - **FR-009 is built.** Neither operation is paged, so phase 3 has no SQL keyset pagination (O2). By default MSRC data follows windows-vuln-feed's `main`. Each run resolves it once to a commit, which `/v1/sources` records, and an unchanged commit is not reloaded (O1, O6, O8), with the same code pin and schema version (`fix-api-data-edge-cases` O2). The rollback is `sources.msrc.ref` set to an earlier commit, with no release needed.
 - **TEST-019 for MSRC is measured:** 3.1 s, 80 MB and a 30.8 MB peak (`add-msrc-module` `measurements.md`).
 - **Shared pieces came with it:** `ingest.LoadedVersioner`, which lets a source record the data revision it loaded, and the `internal/db` error checks that every module now shares.
-- **Next:** OVAL with spike S3 completes phase 2, then phase 4.
+- **Next:** OVAL with TEST-003 completes phase 2, then phase 4.
 
 Update 2026-11-26, `add-oval-module`:
 - **Phase 2's gate is met.** Every configured release loads or shows `unavailable`: all 18 default releases loaded `ok` in the measured full ingest (`add-oval-module` `measurements.md`). The missing-URL test passes: `TestIngestOvalReleaseFailsExit3` (a release at a 404 URL is `unavailable`, its rows kept, exit 3), and `make e2e`'s alpine `3.99`, a real 404, exits 1 and shows `unavailable` (TEST-011). With it, phases 1 to 3 are complete.
 - **FR-007 and FR-008 are built:** `listOvalByPackage` (paged, 25 per page, O9), `listOvalByCve` and `listOvalAdvisories`, serving configured releases only (BR-003), SUSE service packs under their release (O1). ADR-007 is accepted (O5).
-- **Spike S3 is closed.** SUSE loaded through goval; Fedora loads through a port of goval's non-modular fetcher (S3 D1). Apply found and ported one more piece: goval's Ubuntu converter, which recognised none of Canonical's current status phrases (O8).
+- **TEST-003 is closed.** SUSE loaded through goval; Fedora loads through a port of goval's non-modular fetcher (owner, 2026-11-26; ADR-001). Apply found and ported one more piece: goval's Ubuntu converter, which recognised none of Canonical's current status phrases (O8).
 - **TEST-019 for OVAL is measured:** 6 min 29 s, 3,771 MB and a 6.72 GiB peak. Two serve gates failed on the first run and the owner answered them: page `listOvalByPackage` (O9; 215.6 MB unpaged, 1.88 MB per page since) and gate the advisory caches on their live data (O10; 111.4 MB).
 - **Next:** phase 4, `harden-e2e-checks` and `review-security-pass`. The security pass carries two accepted exceptions: the GHCR filter-driver risk (`add-cve-module` D15) and Amazon Linux 2's plain-HTTP extras catalog (`add-oval-module` D5, O6).
 
@@ -256,7 +256,7 @@ Update 2026-11-27, `uniform-tool-modules`:
 - **No gate moves.**
 
 Update 2026-11-27, `untrack-spikes-generate-licences`:
-- **Only each spike's `RESULT.md` stays in version control** (owner decision O2): the spike code is ignored and untracked, so every `spikes/<id>/RESULT.md` this design cites still resolves. The `evidence/` files those results name are now local only.
+- **Only the result file of each of TEST-001 to TEST-004 stays in version control** (owner decision O2): their code is ignored and untracked, so every result this design cites still resolves. The `evidence/` files those results name are now local only. (The result files went on 2026-12-10; see that update.)
 - **Licences are generated, for every linked module** (O3; CON-004): `make licences` runs the pinned go-licenses v2.0.1 over `./cmd/vulnfeed`, the image build runs it, and both images carry 70 modules' licences under `/usr/share/doc/vulnfeed/third_party/`. The committed `third_party/` and `TestThirdPartyLicences` are gone. log15's licence is the Apache-2.0 short notice, which go-licenses cannot classify: it is left out of the classifier and copied as is (O5, at apply).
 - **The goval ports keep their Apache-2.0 notices**; `TestCopiedFilesCarryNotice` holds the list of copied files.
 - **`make e2e` checks the generated licences** against the module cache and the image binary's module list: red first (39 of 41), then 41/41. Lint, tests, integration tests, `make check` and strict validation passed.
@@ -304,6 +304,11 @@ Update 2026-11-28, `bound-ingest-memory`:
 
 Update 2026-12-10, branch flow (owner):
 - **`staging` is retired** (CON-006 changed; owner, 2026-12-10): `feature/<name>` branches start from `master` and merge back by pull request with a merge commit. CI runs on pull requests into `master` and on pushes to `master` and `v*` tags; `breaking-change` compares a push to `master` with the previous `master` commit. The 2026-11-27 `add-staging-branch-flow` update above records the flow this replaces.
+- **No OpenAPI change.**
+- **No gate moves.**
+
+Update 2026-12-10, up-front validation records removed (owner):
+- **The result files of TEST-001 to TEST-004, and of the 2026-12-04 storage comparison, are no longer in the repository**; git history keeps them. `09-VALIDATION-PLAN.md` now states what each of TEST-001 to TEST-004 showed, and the decisions taken on them are cited where they were adopted: ADR-001 (the linknamed `newDB`, the Fedora port), ADR-002 (the status schema), ADR-004 (`additionalProperties: true`, nullable arrays), CON-002 (PostgreSQL 18.7) and the upstream-globals table in `06-ARCHITECTURE.md` (`batch-size`, `config.Revision`).
 - **No OpenAPI change.**
 - **No gate moves.**
 

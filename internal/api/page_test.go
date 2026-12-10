@@ -36,7 +36,7 @@ func TestPageSchemaName(t *testing.T) {
 	}
 }
 
-// Spec api-contract, "Arrays are nullable" (spike S2 decision D2).
+// Spec api-contract, "Arrays are nullable" (ADR-004).
 func TestArraysNullable(t *testing.T) {
 	a := newTestAPI(t, bodyModule[Page[string]]("listIds", "/v1/ids"))
 	d := docs(t, a)

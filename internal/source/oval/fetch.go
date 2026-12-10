@@ -51,7 +51,8 @@ func fetchAmazon(rel string) (Fetched, error) {
 	return Fetched{Amazon: m[rel]}, err
 }
 
-// fetchFedoraRelease is the ported fetcher (fedora.go; owner decision S3 D1).
+// fetchFedoraRelease is the ported fetcher (fedora.go; ADR-001 note of
+// 2026-11-26).
 func fetchFedoraRelease(rel string) (Fetched, error) {
 	m, err := fetchFedora([]string{rel})
 	return Fetched{Fedora: m[rel]}, err

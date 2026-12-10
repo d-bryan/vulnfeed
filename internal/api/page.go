@@ -9,9 +9,9 @@ import (
 
 // Page is the response body of every paged operation (ADR-005). Its schema
 // is named Page followed by the item type's name, for example PageString or
-// PageCveDetail (spike S2).
+// PageCveDetail (ADR-005).
 //
-// Items is required but, like every array, nullable (spike S2 decision D2;
+// Items is required but, like every array, nullable (ADR-004;
 // huma.DefaultArrayNullable stays at its default, true). NextCursor is absent
 // on the last page.
 type Page[T any] struct {
