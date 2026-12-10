@@ -22,8 +22,8 @@ check() { # check <description> <condition...>
 
 # The stub act records where and how it ran, prints STUB_OUTPUT and exits
 # STUB_RC. The stub gh prints STUB_GH_TOKEN, or fails when it is empty. The
-# stub uname answers -m with STUB_UNAME_M (default x86_64), so the container
-# architecture act-run picks doesn't depend on the machine running the tests.
+# stub uname answers -m with STUB_UNAME_M (default x86_64), so the tests can
+# show that the host's architecture doesn't change the one act-run picks.
 stubs="$tmp/stubs"
 record="$tmp/record"
 mkdir -p "$stubs"
@@ -144,22 +144,15 @@ check "an exported GITHUB_TOKEN is kept when gh has none" recorded "token=preset
 run "$repo" -- push
 check "no token anywhere: no secret flag" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
 
-# The container architecture: the engine's own, so act never reuses a cached
-# image of another architecture and runs the jobs under emulation.
-for m in arm64 aarch64; do
+# The container architecture: linux/amd64 on every host, as GitHub's
+# ubuntu-24.04 runners, so act never reuses a cached image of another
+# architecture. The host's own architecture doesn't change it.
+for m in arm64 aarch64 x86_64; do
 	run "$repo" STUB_UNAME_M=$m -- push
-	check "an $m host: act runs linux/arm64 containers" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/arm64"
+	check "an $m host: act runs linux/amd64 containers" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
 done
-run "$repo" STUB_UNAME_M=x86_64 -- push
-check "an x86_64 host: act runs linux/amd64 containers" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
-run "$repo" STUB_UNAME_M=arm64 ACT_CONTAINER_ARCH=linux/amd64 -- push
-check "ACT_CONTAINER_ARCH overrides the host's architecture" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/amd64"
-run "$repo" STUB_UNAME_M=riscv64 -- push
-check "an unknown host architecture: exit 1" [ "$rc" -eq 1 ]
-check "  … names the override" says "ACT_CONTAINER_ARCH"
-check "  … act never ran" not ran
-run "$repo" STUB_UNAME_M=riscv64 ACT_CONTAINER_ARCH=linux/riscv64 -- push
-check "  … unless ACT_CONTAINER_ARCH names one" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/riscv64"
+run "$repo" STUB_UNAME_M=arm64 ACT_CONTAINER_ARCH=linux/arm64 -- push
+check "ACT_CONTAINER_ARCH overrides the default" recorded_re "args=push --action-offline-mode --container-daemon-socket=- --container-architecture linux/arm64"
 
 # --expect-refusal: passes only when act fails AND prints the text.
 refusal="branch-check: only feature/<name> branches merge into master"
