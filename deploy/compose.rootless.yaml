@@ -1,0 +1,13 @@
+# Override for `make export` under rootless Podman on Linux (SRV-10):
+#
+#   podman compose -f deploy/compose.yaml -f deploy/compose.rootless.yaml run --rm ingest <source>
+#
+# Rootless Podman maps the image's UID 65532 to a subordinate UID, which cannot
+# write a directory your user owns. keep-id with uid and gid maps your own UID
+# and GID to 65532 inside the container instead, so ingest keeps its image user
+# and the files it writes are yours on the host. make export adds this file when
+# `podman info` reports rootless; it is Podman-only (Docker has no keep-id).
+# Checked with Podman 6.2.1 on Fedora CoreOS 45 (deploy/README.md).
+services:
+  ingest:
+    userns_mode: keep-id:uid=65532,gid=65532

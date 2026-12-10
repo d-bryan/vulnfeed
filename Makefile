@@ -138,7 +138,7 @@ hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hook
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff
 
-check: lint test hooks-test image-targets-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, image target tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
+check: lint test hooks-test image-targets-test export-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, image target and export tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
 	git diff --exit-code api/
 
 # image builds serve and ingest only: the data image needs an export
@@ -196,11 +196,44 @@ sync: ## sync: full synchronization from the feeds into the running stack (SYNC=
 # abspath because compose resolves a relative bind source against deploy/; a
 # space would split DEST into two words, so it is refused. zsh leaves ~ in
 # DEST=~/x unexpanded, which would make a directory literally named ~ here.
+#
+# On Linux (SRV-10) the image's UID 65532 cannot write a DEST your user owns,
+# so export maps the writer to you, the way that works for the engine:
+# - rootless Podman (`podman info` says so): deploy/compose.rootless.yaml maps
+#   your UID and GID to 65532 (--userns keep-id); a plain user override would
+#   still land on a subordinate UID;
+# - a rootful engine: ingest runs as your UID and GID (VULNFEED_UID and
+#   VULNFEED_GID; under sudo, SUDO_UID and SUDO_GID, and a DEST that sudo
+#   creates is handed to you).
+# With SELinux enforcing, the bind also needs :z (VULNFEED_DATA_MOUNT_OPTS),
+# or neither can write. Values you set yourself win. Other systems keep the
+# image's user: Podman's macOS machine already shows the files as yours.
+# UNAME_S is a variable so export-test can play Linux.
+UNAME_S ?= $(shell uname -s)
 export: ## export: ingest $(SYNC) into the host directory DEST (default ./data) through the ingest image; a partial run warns
 	@case '$(DEST)' in *' '*) echo "DEST must not contain spaces" >&2; exit 2 ;; esac
 	@case '$(DEST)' in '~'*) echo "DEST must not start with ~ (your shell did not expand it): use \$$HOME or an absolute path" >&2; exit 2 ;; esac
-	@mkdir -p '$(DEST)'
-	@VULNFEED_DATA='$(abspath $(DEST))' $(COMPOSE) run --rm ingest $(SYNC); code=$$?; $(INGEST_EXIT)
+	@new=0; [ -d '$(DEST)' ] || new=1; mkdir -p '$(DEST)' || exit 2; \
+	files='-f deploy/compose.yaml'; \
+	if [ '$(UNAME_S)' = Linux ]; then \
+		if [ "$$($(ENGINE) info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" = true ]; then \
+			files="$$files -f deploy/compose.rootless.yaml"; \
+		else \
+			VULNFEED_UID=$${VULNFEED_UID:-$${SUDO_UID:-$$(id -u)}}; VULNFEED_GID=$${VULNFEED_GID:-$${SUDO_GID:-$$(id -g)}}; \
+			export VULNFEED_UID VULNFEED_GID; \
+			if [ "$$new" = 1 ] && [ -n "$${SUDO_UID:-}" ] && [ "$$(id -u)" = 0 ]; then chown "$$VULNFEED_UID:$$VULNFEED_GID" '$(DEST)'; fi; \
+		fi; \
+		if [ "$$(getenforce 2>/dev/null)" = Enforcing ]; then \
+			VULNFEED_DATA_MOUNT_OPTS=$${VULNFEED_DATA_MOUNT_OPTS-:z}; export VULNFEED_DATA_MOUNT_OPTS; \
+		fi; \
+	fi; \
+	VULNFEED_DATA='$(abspath $(DEST))' $(ENGINE) compose $$files run --rm ingest $(SYNC); code=$$?; $(INGEST_EXIT)
+
+# Checks export's Linux handling (rootless, rootful, sudo, SELinux) against a
+# stub engine and stub getenforce: nothing runs.
+.PHONY: export-test
+export-test: ## export-test: check make export's engine and SELinux handling with a stub engine
+	scripts/export.test.sh
 
 # --remove-orphans: a stack started before phase 4 still runs the removed
 # postgres service (vulnfeed-db, restart: unless-stopped), which plain down

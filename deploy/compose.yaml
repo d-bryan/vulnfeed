@@ -80,6 +80,11 @@ services:
         "--config=/etc/vulnfeed/config.yaml",
       ]
     command: []
+    # The image's UID 65532 by default. make export on Linux sets VULNFEED_UID
+    # and VULNFEED_GID to yours under a rootful engine, so ingest can write the
+    # host directory it binds (SRV-10); rootless Podman instead adds
+    # compose.rootless.yaml, which maps your UID to 65532.
+    user: "${VULNFEED_UID:-65532}:${VULNFEED_GID:-65532}"
     # ingest runs as UID 65532 and needs no capability, but it writes several
     # GiB under /tmp, so its root filesystem stays writable (D1).
     security_opt:
@@ -95,7 +100,9 @@ services:
       # storage.dir: the only service that writes it. A fresh volume copies
       # the image's /var/lib/vulnfeed, owned by UID 65532. VULNFEED_DATA, set
       # to an absolute path, binds that host directory instead (make export).
-      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed
+      # VULNFEED_DATA_MOUNT_OPTS adds mount options, such as :z, which make
+      # export sets when SELinux is enforcing.
+      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed${VULNFEED_DATA_MOUNT_OPTS:-}
     environment:
       VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
       # Empty means no explicit proxy.

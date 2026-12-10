@@ -305,18 +305,52 @@ directory; `/tmp` is not shared (checked with Podman 6.2.1 on `applehv`,
 2026-12-05).
 
 The image writes as UID 65532, into a directory `make export` creates as your
-user. Whether that works depends on the engine:
+user. On its own, UID 65532 cannot write a directory your user owns with mode
+0755 on Linux, so on Linux `make export` maps the writer to you:
 
-- **Podman on macOS:** works. The files show as owned by your user and you
-  can remove them without root (checked with Podman 6.2.1, 2026-12-05).
-- **Linux, rootful engine: does not work yet.** UID 65532 cannot write a
-  directory your user owns with mode 0755, so `ingest` fails with
-  `Permission denied`. Measured with rootful Podman 6.2.1 on Fedora CoreOS,
-  SELinux enforcing, 2026-12-05. On that host the same run as your own UID
-  worked only with the `:z` mount option, and left files you own. Docker is
-  expected to behave the same (UNVERIFIED).
-- **Rootless Podman on Linux:** UNVERIFIED, and expected to fail the same
-  way, since UID 65532 maps to a subordinate UID.
+- **Rootful engine** (`podman info` does not report rootless): `ingest` runs as
+  your UID and GID, through `VULNFEED_UID` and `VULNFEED_GID` in
+  `deploy/compose.yaml`. Under `sudo make export` it takes `SUDO_UID` and
+  `SUDO_GID`, and a `DEST` it creates is handed to you (only `make
+  export-test` checks the `sudo` path; it was not run as root).
+- **Rootless Podman:** a plain UID override would still land on a subordinate
+  UID, so `make export` adds `deploy/compose.rootless.yaml`, whose
+  `userns_mode: keep-id:uid=65532,gid=65532` maps your UID and GID to the
+  image's user. `ingest` keeps UID 65532 inside the container, and the files
+  are yours on the host.
+- **SELinux enforcing** (`getenforce`): the bind also gets `:z`
+  (`VULNFEED_DATA_MOUNT_OPTS`), without which neither of the above can write.
+  `:z` relabels `DEST` for shared container use, so `serve` can read it too.
+
+Anything you set yourself (`VULNFEED_UID`, `VULNFEED_GID`,
+`VULNFEED_DATA_MOUNT_OPTS`) wins. `serve`'s user does not change: it stays UID
+65532 and read-only, and reads the export because `ingest` writes its files
+0644 and its directories 0755.
+
+Results (`cve --feed paloalto` into a 0755 directory owned by the user; files
+owned by that user afterwards; `serve` then answered `/healthz` and
+`GET /v1/cves/CVE-2024-3400` from it, read-only):
+
+- **Podman 6.2.1 on macOS (Apple silicon), `applehv` machine:** works with no
+  mapping. The files show as owned by your user and you can remove them
+  without root (2026-12-05).
+- **Rootful Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:**
+  works with your UID and `:z` (2026-12-10). Without the mapping, or without
+  `:z`, `ingest` fails with `permission denied`.
+- **Rootless Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:**
+  works with `keep-id:uid=65532,gid=65532` and `:z` (2026-12-10), both
+  through `podman run` and through Docker Compose 5.6.1 against Podman's API.
+  With the default user, `--user` your UID, or `keep-id` without `:z`, it
+  fails with `permission denied`.
+- **Docker on Linux:** not tested (no Docker engine on the test host). A
+  rootful Docker should behave like rootful Podman. Rootless Docker is
+  expected to fail: `make export` treats it as rootful, and Docker has no
+  `keep-id` (UNVERIFIED).
+
+The Linux runs used the commands `make export` composes (its logic is checked
+by `make export-test` with a stub engine), not `make` itself: the test host
+has no `make` and no compose provider of its own, so the compose runs went
+from macOS to the VM's Podman sockets.
 
 ### Where the API is published
 
