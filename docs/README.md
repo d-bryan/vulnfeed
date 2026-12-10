@@ -43,20 +43,20 @@ mise install && pnpm install
 
 ## Publishing
 
-`.github/workflows/pages.yml` builds the site, runs the tests and pushes `dist/` to the `gh-pages` branch. It is written but not published: there is no remote, and nothing is pushed until all the vulnfeed repos are public.
+The site is live at <https://d-bryan.github.io/vulnfeed-docs/>. On every push to `master`, `.github/workflows/pages.yml` builds the site, runs the tests and pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves.
 
-### Before publishing
+### Open items
 
-- [ ] GitHub rulesets exist on `vulnfeed` and `vulnfeed-client`. `system/branch-flow.md` describes them, and GitHub Free allows no rulesets on private repos, so they can only be created once the repos are public.
-- [ ] The "images on `ghcr.io` are private" wording in `system/sdk.md` and `system/client.md` still matches the packages' actual visibility on GHCR.
-- [ ] The first CI run shows `pnpm` on PATH after `jdx/mise-action`.
-- [ ] The repo's Pages source is set to the `gh-pages` branch.
-- [ ] Signed out, an anonymous reader can open the provenance links (the pinned `github.com/d-bryan/...` links) and run the HTTPS clones on the getting-started pages.
-- [ ] The vulnfeed OpenAPI document has no top-level schema descriptions, so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
-- [ ] Resolve each "I have not run it" hedge on the SDK pages, by running the step or keeping the wording:
+Last checked on 2026-12-10.
+
+- [ ] None of the five vulnfeed repos has branch or tag rulesets yet. `system/branch-flow.md` describes the flow they should enforce.
+- [ ] `system/sdk.md` says the server's images on `ghcr.io` are private, which is still true: GHCR refuses an anonymous pull token for `d-bryan/vulnfeed`. Change that line once the packages are public.
+- [ ] The vulnfeed OpenAPI document has no top-level schema descriptions (none of its 65 schemas at `bb5683e` has one), so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
+- [ ] Resolve each "I have not run it" hedge, by running the step or keeping the wording:
   - `sdk/overview.mdx`: the `pnpm add` of a local tarball (checked on a dummy package only), the Angular `npm link` route, and the README's `npm install` and `npm run build` route in the Angular folder. None was run against the SDK.
   - `sdk/patterns/service.mdx`: both versions ran against a stub server, not a loaded vulnfeed.
   - `sdk/patterns/ui-component.mdx`: the component is type-checked but was not rendered in a browser.
+  - `getting-started/client.md`: reading the export directory from the client stack on Linux.
 - [ ] The owner has reviewed all the copy written for the site.
 
 ## Upgrading Starlight
