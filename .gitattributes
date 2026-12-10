@@ -1,0 +1,20 @@
+# GitHub Linguist: generated files are collapsed in diffs and left out of the
+# language bar; process records are left out of it too.
+
+# Generated: `make spec` writes api/, `make sqlc` writes each module's sqlitedb/,
+# and `make schemas` (scripts/dump-schemas.sh) writes everything under schemas/.
+api/openapi.yaml               linguist-generated
+api/openapi-3.0.yaml           linguist-generated
+internal/source/*/sqlitedb/**  linguist-generated
+schemas/**                     linguist-generated
+
+# Recorded test oracles: written by the tests' -update flag or by a recorder,
+# never by hand.
+**/testdata/**/*.golden        linguist-generated
+**/testdata/**/*.golden.json   linguist-generated
+
+# Process records (specs, plans, archived OpenSpec changes, reviews, spikes).
+docs/superpowers/**            linguist-documentation
+docs/archive/**                linguist-documentation
+docs/reviews/**                linguist-documentation
+spikes/**                      linguist-documentation
