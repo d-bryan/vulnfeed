@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { configDefaults } from 'vitest/config';
 
 // Where /v1 is proxied to. The browser never talks to vulnfeed directly: the
 // server has no CORS, so the app calls same-origin /v1 and this proxy (or nginx
@@ -43,6 +44,10 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],
+    // Worktrees made under .claude/worktrees/ (and links to sibling repos there)
+    // hold their own copy of the tests, or another repo's; vitest 5 excludes only
+    // node_modules and .git by default, so it would run them all.
+    exclude: [...configDefaults.exclude, '.claude/**'],
     server: { deps: { inline: [/vulnfeed-sdk-fetch/] } },
   },
 });
