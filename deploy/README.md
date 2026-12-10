@@ -31,6 +31,7 @@ with the server chart and its data replaced by
   loads (see Data: the data image).
 
 ```sh
+mise trust      # trust this checkout's mise.toml, once per clone
 make tools      # mise install, plus the pinned helm-unittest plugin
 make help       # list the targets
 ```
