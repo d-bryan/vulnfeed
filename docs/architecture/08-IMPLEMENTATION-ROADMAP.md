@@ -302,4 +302,9 @@ Update 2026-11-28, `bound-ingest-memory`:
 - **No OpenAPI change.** `make e2e` passed (68).
 - **No gate moves.**
 
+Update 2026-12-10, branch flow (owner):
+- **`staging` is retired** (CON-006 changed; owner, 2026-12-10): `feature/<name>` branches start from `master` and merge back by pull request with a merge commit. CI runs on pull requests into `master` and on pushes to `master` and `v*` tags; `breaking-change` compares a push to `master` with the previous `master` commit. The 2026-11-27 `add-staging-branch-flow` update above records the flow this replaces.
+- **No OpenAPI change.**
+- **No gate moves.**
+
 There are no effort or schedule estimates: team capacity and target dates were not given. Phase 3 depends only on phase 0 and can run in parallel with phases 1 and 2.
