@@ -102,6 +102,8 @@ The full contract, with parameters, page sizes and response types, is [`api/open
 
 Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned in its own module file under [`tools/`](tools/README.md) and run through `go tool`; images are pinned by digest.
 
+Run `mise trust && mise install` once in the checkout before any `make` target: `mise.toml` pins Go 1.27.4, the version in `go.mod`'s toolchain line, and with mise activated in your shell (or through `mise exec -- make check`) that Go is the one the build uses, whatever the host's package manager has installed.
+
 ```sh
 make build              # bin/vulnfeed
 make test               # unit tests with the race detector

@@ -1,0 +1,7 @@
+# The Go toolchain for local builds, so a host's package manager upgrade does
+# not change it. Exact version only (CLAUDE.md, "Pin everything"); it matches
+# go.mod's toolchain line and the Dockerfile's golang image. Each Go-based
+# tool stays pinned in its own tools/<name>/go.mod. Install with
+# `mise trust && mise install`.
+[tools]
+go = "1.27.4"
