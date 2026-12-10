@@ -67,3 +67,7 @@ Last checked on 2026-12-10.
 - The `starlight-theme` localStorage key and its values, which `ThemeSelect.astro` reads and writes.
 - The four component overrides in `src/components/overrides/`: `Head`, `PageTitle`, `SiteTitle` and `ThemeSelect`. `Head` and `PageTitle` wrap Starlight's own components and read `Astro.locals.starlightRoute`.
 - The reference-diagram legibility script in `PageTitle.astro`. It rides on the `PageTitle` override to reach reference pages only, and it reads astro-mermaid's `pre.mermaid[data-processed]` output.
+
+## License
+
+Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).
