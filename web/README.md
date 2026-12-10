@@ -2,6 +2,8 @@
 
 A React demo for [vulnfeed](https://github.com/d-bryan/vulnfeed), a service that serves CVE, CPE, OVAL and Microsoft (MSRC) vulnerability data through one REST API. The demo shows that API used through its generated TypeScript SDK, [vulnfeed-sdk](https://github.com/d-bryan/vulnfeed-sdk). Every screen calls the server through `@d-bryan/vulnfeed-sdk-fetch` and shows which SDK method it called and what came back.
 
+The docs site, <https://d-bryan.github.io/vulnfeed-docs/>, covers how the five vulnfeed repos fit together: the server, the SDKs, this client, the Helm charts and the site itself.
+
 ![The CVE lookup screen for CVE-2023-38545](docs/screenshot.png)
 
 React 19, TypeScript, Material UI, TanStack Query and React Router, built with Vite.
