@@ -289,3 +289,7 @@ all three: `DOCKER_HOST` from `scripts/podman-socket.sh` unless you set it.
 
 Tilt also logs `[Docker Prune] … Not Found` on Podman. It's harmless: Podman
 doesn't implement the build-cache prune endpoint.
+
+## License
+
+Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).
