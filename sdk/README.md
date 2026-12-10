@@ -4,6 +4,8 @@ Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vul
 
 Everything in this repo is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. This repo checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
 
+The [docs site](https://d-bryan.github.io/vulnfeed-docs/) covers how the five vulnfeed repos fit together: the server, these SDKs, the React demo client that calls the server through the TypeScript SDK, the Helm charts and the site itself.
+
 > Status: milestones M0 to M6 are done and release `0.1.0` is prepared; the owner cuts release tags on `master`. See [CLAUDE.md](CLAUDE.md) for the milestones and the branch flow (`feature/<name>` branches merged into `master`).
 
 ## SDKs
