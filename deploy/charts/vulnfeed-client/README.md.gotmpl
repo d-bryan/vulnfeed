@@ -11,12 +11,12 @@ default). Any `Host` other than localhost, `127.0.0.1`, `[::1]` and
 
 ## Install
 
-There is no published client image yet, so `image` is required: a digest-pinned
-reference, or a local build loaded into the cluster.
+`image` defaults to the published `ghcr.io/d-bryan/vulnfeed-client:0.1.0`,
+pinned by its index digest, which the nodes pull anonymously. Set it to
+another digest-pinned reference, or to a local build loaded into the cluster.
 
 ```sh
-helm install vulnfeed-client charts/vulnfeed-client \
-  --set image=localhost/vulnfeed-client:dev --wait
+helm install vulnfeed-client charts/vulnfeed-client --wait
 helm test vulnfeed-client
 kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
 ```

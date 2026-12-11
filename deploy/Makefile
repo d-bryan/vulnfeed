@@ -44,7 +44,7 @@ SHELL_FILES = $(shell git ls-files '*.sh')
 # session endpoint). Looked up only when a Tilt target runs.
 TILT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
 # Tiltfile options, e.g. make up TILT_ARGS=--from-source (build serve from the
-# vulnfeed checkout). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.2).
+# vulnfeed checkout). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.3).
 TILT_ARGS ?=
 tilt_args = $(if $(strip $(TILT_ARGS)),-- $(TILT_ARGS))
 define tilt_env_check

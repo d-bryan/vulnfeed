@@ -8,20 +8,29 @@ release:
 values:
   - ../../../values/ci/minimal-vulnfeed-client.yaml
 tests:
-  - it: requires an image, since none is published
+  - it: runs the published vulnfeed-client 0.1.0 image, pinned by its index digest
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/d-bryan/vulnfeed-client:0.1.0@sha256:983b49347ca890c76f63e05c77e35aa30fc5e30195589f757b79439d40cd7915
+
+  - it: runs the given image
+    template: deployment.yaml
+    set:
+      image: localhost/vulnfeed-client:dev
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: localhost/vulnfeed-client:dev
+
+  - it: fails naming image when it is set empty
     template: deployment.yaml
     set:
       image: ""
     asserts:
       - failedTemplate:
-          errorMessage: image is required (Tilt sets it; for helm install pass --set image=...)
-
-  - it: runs the given image
-    template: deployment.yaml
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].image
-          value: localhost/vulnfeed-client:ci
+          errorMessage: "image is required: the vulnfeed-client image, pinned by digest or a localhost/<name>:<tag> build"
 
   - it: proxies /v1 to the server Service's in-cluster name
     template: deployment.yaml

@@ -4,7 +4,7 @@
 #   - kubeconform -strict against the cluster's Kubernetes version;
 #   - every image, in a container or an image volume's reference, is pinned
 #     by @sha256 digest, or is a local image named localhost/<name>:<tag>
-#     (Tilt-built or loaded, and the chart defaults until published);
+#     (Tilt-built or loaded);
 #   - with the minimal values, no Service is of type NodePort or LoadBalancer.
 #
 # Usage: KUBE_VERSION=1.37.0 scripts/render-check.sh <chart>...

@@ -3,10 +3,12 @@
 nameOverride: ""
 fullnameOverride: ""
 
-# -- The client image. Required: there is no published client image yet. Tilt
-# sets it to its local build; for `helm install`, pass `--set image=<ref>`,
-# pinned by digest or a `localhost/<name>:<tag>` build loaded into the cluster.
-image: ""
+# -- The client image: vulnfeed-client 0.1.0 from GHCR, pinned by its
+# multi-platform index digest (linux/amd64, linux/arm64) and pulled
+# anonymously. Tilt replaces it with its own build (values/dev/). Another
+# image is pinned by digest, or a `localhost/<name>:<tag>` build loaded into
+# the cluster.
+image: ghcr.io/d-bryan/vulnfeed-client:0.1.0@sha256:983b49347ca890c76f63e05c77e35aa30fc5e30195589f757b79439d40cd7915
 
 imagePullSecrets: []
 

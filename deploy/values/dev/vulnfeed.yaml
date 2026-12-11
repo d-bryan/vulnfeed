@@ -1,6 +1,10 @@
 # Local development values for the vulnfeed chart: used by Tilt and by the
-# lint and render checks. The chart's defaults are the dev images
-# (localhost/vulnfeed:0.1.2 and localhost/vulnfeed-data:0.1.2), which Tilt
-# loads into kind; with --from-source Tilt builds serve and replaces its
-# reference with its own build tag.
-{}
+# lint and render checks. The chart's defaults pull from GHCR by digest; the
+# local stack runs local images instead, built in the vulnfeed checkout and
+# loaded into kind (`kind load` keeps the tag but not the index digest). Tilt
+# sets both from VULNFEED_IMAGE_TAG, and with --from-source builds serve and
+# replaces its reference with its own build tag.
+serve:
+  image: localhost/vulnfeed:0.1.3
+data:
+  image: localhost/vulnfeed-data:0.1.3

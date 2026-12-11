@@ -27,8 +27,8 @@ with the server chart and its data replaced by
 - [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml`.
   The Makefile puts those pinned versions first on its PATH, so `make` uses
   them even without `mise activate`.
-- To run the stack: the vulnfeed images `localhost/vulnfeed:0.1.2` and
-  `localhost/vulnfeed-data:0.1.2` in Podman, built in the vulnfeed checkout,
+- To run the stack: the vulnfeed images `localhost/vulnfeed:0.1.3` and
+  `localhost/vulnfeed-data:0.1.3` in Podman, built in the vulnfeed checkout,
   about 25 GB free on the Podman machine's disk for the node's copy of the
   data image, and about 12 GB free in the host's temp directory while it
   loads (see Data: the data image).
@@ -129,9 +129,11 @@ make down   # tilt down, then delete the cluster
 
 - Both are Tilt port-forwards on loopback only; the API has no
   authentication.
-- `make up` runs the server chart's defaults: serve from
-  `localhost/vulnfeed:0.1.2`, reading every source from
-  `localhost/vulnfeed-data:0.1.2`. There is no load step: the data is there
+- `make up` runs the charts with `values/dev/`, not their published
+  defaults: serve from `localhost/vulnfeed:0.1.3`, reading every source from
+  `localhost/vulnfeed-data:0.1.3`. `kind load` keeps an image's tag but not
+  its multi-platform index digest, so the local stack stays on local tags.
+  There is no load step: the data is there
   when serve starts, and the smoke checks run as soon as serve and the client
   are up.
 - The `vulnfeed-images` step (`scripts/load-images.sh`) loads both images
@@ -143,7 +145,7 @@ make down   # tilt down, then delete the cluster
   restarts serve, since the Deployment itself didn't change.
 - `make up TILT_ARGS=--from-source` builds serve from the vulnfeed checkout
   instead of loading its image; the data image is still loaded.
-- `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.2`).
+- `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.3`).
 - A missing image stops `vulnfeed-images` with its name and the command that
   builds just that image, before anything loads. In the vulnfeed checkout:
 
@@ -168,31 +170,29 @@ Helm instead, into the same kind cluster:
 
 ```sh
 make cluster
-podman build -t localhost/vulnfeed-client:dev ../vulnfeed-client
 KIND_EXPERIMENTAL_PROVIDER=podman kind load docker-image --name vulnfeed \
-  localhost/vulnfeed:0.1.2 localhost/vulnfeed-data:0.1.2 localhost/vulnfeed-client:dev
+  localhost/vulnfeed-data:0.1.3
 
 helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed --wait --timeout 10m
 helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed \
-  -f values/dev/vulnfeed-client.yaml --wait --timeout 5m
+  --wait --timeout 5m
 
 kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
 ```
 
-- The server chart needs no values: its defaults name the two local 0.1.2
-  images, and `--wait` returns once serve is ready, with all its data.
-- The images are referenced by tag, not digest, until they are published:
-  `kind load` keeps the tag but not the multi-platform index digest. They are
-  pulled `IfNotPresent`, so the node uses the loaded copies.
-- On any other cluster, push both images to a registry its nodes can reach
-  and set `serve.image` and `data.image` (and `imagePullSecrets` for a private
-  registry: the kubelet pulls the data image with the pod's pull secrets).
+- serve and the client come from GHCR: the defaults are
+  `ghcr.io/d-bryan/vulnfeed:0.1.3` and `ghcr.io/d-bryan/vulnfeed-client:0.1.0`,
+  pinned by their multi-platform index digests and pulled anonymously.
+- The data image is the local `localhost/vulnfeed-data:0.1.3`, loaded with
+  `kind load` and pulled `IfNotPresent`, so the node uses the loaded copy.
+  `--wait` returns once serve is ready, with all its data.
+- On any other cluster, push the data image to a registry its nodes can reach
+  and set `data.image` (and `imagePullSecrets` for a private registry: the
+  kubelet pulls the data image with the pod's pull secrets).
 - The chart needs Kubernetes 1.36 or later (image volumes), on nodes whose
   container runtime supports image volumes. Kubernetes' docs name no minimum
   runtime version; kind's containerd 2.3.4 works. On a runtime without it,
   the chart installs but serve's pod never starts (`--wait` times out).
-- There is no published client image yet: the client chart's `image` is
-  required.
 - `helm uninstall` leaves nothing behind: the release has no claims and no
   Jobs.
 

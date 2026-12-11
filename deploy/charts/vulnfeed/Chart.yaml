@@ -2,8 +2,8 @@ apiVersion: v2
 name: vulnfeed
 description: The vulnfeed API (serve), reading its data from a versioned data image.
 type: application
-version: 0.2.0
-appVersion: "0.1.2"
+version: 0.3.0
+appVersion: "0.1.3"
 kubeVersion: ">=1.36.0-0"
 home: https://github.com/d-bryan/vulnfeed-charts
 sources:

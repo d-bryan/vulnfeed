@@ -57,16 +57,16 @@ and the Makefile drift apart.
 
 A change to the charts, the dev values or the Tiltfile also needs the stack:
 `make e2e` (kind + Tilt, then the smoke checks), and `make down` after. It
-needs the local vulnfeed images `localhost/vulnfeed:0.1.2` and
-`localhost/vulnfeed-data:0.1.2` in Podman (see README, Run the stack).
+needs the local vulnfeed images `localhost/vulnfeed:0.1.3` and
+`localhost/vulnfeed-data:0.1.3` in Podman (see README, Run the stack).
 
 The rules every change keeps (details in `CLAUDE.md`):
 
 - Pin everything: actions by 40-hex SHA with a `# vX.Y.Z` comment, images by
   `@sha256:` index digest, tools in `mise.toml`, no `latest` anywhere. Only
-  local images named `localhost/<name>:<tag>` are exempt: Tilt's builds, the
-  images Tilt loads, and the server chart's defaults until the vulnfeed images
-  are published. `pin-check` and `render-check` (container images and
+  local images named `localhost/<name>:<tag>` are exempt: Tilt's builds and
+  the images Tilt loads (`values/dev/`). The charts' defaults are the
+  published images, pinned by index digest. `pin-check` and `render-check` (container images and
   image-volume references) enforce it; Dependabot keeps the action pins
   current (a weekly pull request into `master`).
 - The charts share one version (`version-check`), and the server chart's

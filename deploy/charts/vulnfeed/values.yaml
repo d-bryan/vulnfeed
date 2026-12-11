@@ -1,6 +1,6 @@
-# Default values for the vulnfeed chart. They render and run as they are, on
-# a cluster whose nodes already have the two localhost/ images (see the
-# README's "Install").
+# Default values for the vulnfeed chart. serve.image is the published API
+# image, pinned by digest; data.image is a local image you build and load
+# (see the README's "Install").
 
 # -- Overrides for the names of everything the chart creates.
 nameOverride: ""
@@ -12,11 +12,12 @@ imagePullSecrets: []
 #  - name: ghcr-pull
 
 serve:
-  # -- The API, 0.1.2. A local tag, not a digest, until the images are
-  # published: `kind load` keeps the tag but not the multi-platform index
-  # digest. Pulled IfNotPresent (the default for a non-latest tag), so the
-  # node uses the loaded image.
-  image: localhost/vulnfeed:0.1.2
+  # -- The API: vulnfeed 0.1.3 from GHCR, pinned by its multi-platform index
+  # digest (linux/amd64, linux/arm64) and pulled anonymously. Keep it at the
+  # vulnfeed version data.image was built with. The local stack sets a
+  # localhost/ tag instead (values/dev/vulnfeed.yaml): `kind load` keeps the
+  # tag but not the index digest.
+  image: ghcr.io/d-bryan/vulnfeed:0.1.3@sha256:3596c03d0c65694bab44e196639b3891e303086dc6239f2f2c858e1929671095
   replicas: 1
   # -- Extra Host names serve answers to, appended to the Service's in-cluster
   # names. serve returns 421 for any other Host that isn't localhost or an IP.
@@ -42,8 +43,9 @@ data:
   # version as serve. New data is a new reference: `helm upgrade --set
   # data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag
   # per data build; a reused tag changes nothing in the Deployment, so
-  # nothing restarts. A local tag until published, like serve.image.
-  image: localhost/vulnfeed-data:0.1.2
+  # nothing restarts. A local tag: build it in the vulnfeed checkout and load
+  # it into the nodes (the README's "Data: the data image").
+  image: localhost/vulnfeed-data:0.1.3
   # -- Pull policy for the data image. IfNotPresent uses an image already on
   # the node, e.g. one loaded with `kind load`.
   pullPolicy: IfNotPresent

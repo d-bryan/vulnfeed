@@ -13,7 +13,7 @@
     "fullnameOverride": { "type": "string" },
     "image": {
       "type": "string",
-      "description": "Required (checked when the chart renders): pinned by @sha256 digest, or a local build named localhost/<name>:<tag>."
+      "description": "Not empty (checked when the chart renders): pinned by @sha256 digest (the default), or a local build named localhost/<name>:<tag>."
     },
     "imagePullSecrets": {
       "type": "array",

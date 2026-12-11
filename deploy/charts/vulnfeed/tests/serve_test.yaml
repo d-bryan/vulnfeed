@@ -29,6 +29,22 @@ tests:
             configMap:
               name: vulnfeed-config
 
+  - it: runs the published vulnfeed 0.1.3 image, pinned by its index digest
+    template: serve-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/d-bryan/vulnfeed:0.1.3@sha256:3596c03d0c65694bab44e196639b3891e303086dc6239f2f2c858e1929671095
+
+  - it: takes another serve image
+    template: serve-deployment.yaml
+    set:
+      serve.image: localhost/vulnfeed:dev
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: localhost/vulnfeed:dev
+
   - it: listens on every interface inside the pod
     template: serve-deployment.yaml
     asserts:
@@ -66,7 +82,7 @@ tests:
           content:
             name: data
             image:
-              reference: localhost/vulnfeed-data:0.1.2
+              reference: localhost/vulnfeed-data:0.1.3
               pullPolicy: IfNotPresent
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
