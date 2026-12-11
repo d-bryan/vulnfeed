@@ -56,6 +56,7 @@ const FILES = {
   'sdks/java/pom.xml': POM,
   'sdks/python/pyproject.toml': PYPROJECT,
   'config/sdk-common.yaml': 'normalizer:\n  KEEP_ONLY_FIRST_TAG_IN_OPERATION: true\nexcludeOperations: [ready, health]\n',
+  'spec/derived/openapi-3.0.yaml': 'openapi: 3.0.3\ninfo:\n  title: vulnfeed\n  version: 0.1.1\npaths: {}\n',
 };
 
 const JAVA = 'sdks/java/src/main/java';
@@ -76,6 +77,17 @@ test('excludedOperations comes from the SDK config, sorted', () => {
   assert.deepEqual(build({ ...FILES, 'config/sdk-common.yaml': 'excludeOperations: []\n' }).excludedOperations, []);
 });
 
+test('apiVersion is the info.version of the spec the SDKs were generated from', () => {
+  assert.equal(build().apiVersion, '0.1.1');
+  const spec = 'openapi: 3.0.3\ninfo:\n  version: 2.0.0\npaths: {}\n';
+  assert.equal(build({ ...FILES, 'spec/derived/openapi-3.0.yaml': spec }).apiVersion, '2.0.0');
+});
+
+test('a spec without info.version names the file', () => {
+  const bad = { ...FILES, 'spec/derived/openapi-3.0.yaml': 'openapi: 3.0.3\ninfo:\n  title: x\npaths: {}\n' };
+  assert.throws(() => build(bad), /spec\/derived\/openapi-3\.0\.yaml: no info\.version/);
+});
+
 test('a missing excludeOperations list names the file', () => {
   const bad = { ...FILES, 'config/sdk-common.yaml': 'other: 1\n' };
   assert.throws(() => build(bad), /config\/sdk-common\.yaml: no excludeOperations list/);
@@ -91,6 +103,8 @@ test('the committed sdk.json matches the real SDKs', async () => {
   const data = JSON.parse(text);
   assert.deepEqual(data.sdks, EXPECTED);
   assert.deepEqual(data.excludedOperations, ['health', 'ready']);
+  // The SDK 0.1.3 packages are generated from server v0.1.1's spec (spec/spec.lock at the pin).
+  assert.equal(data.apiVersion, '0.1.1');
 });
 
 test('a package.json without a version names the file', () => {

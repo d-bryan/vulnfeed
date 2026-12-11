@@ -59,11 +59,11 @@ For that, `make fixtures` writes two SQLite data directories, a full one and a p
 
 ## Release rules
 
-One version covers all five SDKs. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor, and tooling alone a patch; `make bump-check` enforces it ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/README.md#releases)). The changelog and the compatibility table are generated from the pinned inputs, so neither can drift ([ADR-0010](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
+One version covers all five SDKs. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor, and tooling alone a patch; `make bump-check` enforces it. A `vX.Y.Z` tag on `master` that matches `VERSION` gets a GitHub Release with its changelog section as the notes, and nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/README.md#releases)). The changelog and the compatibility table are generated from the pinned inputs, so neither can drift ([ADR-0010](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
 
 ## Read more
 
-- [All 22 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/README.md), with their status and what superseded what.
+- [All 23 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/README.md), with their status and what superseded what.
 - [The five specs on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/specs/README.md): the spec pipeline, generation, testing, API docs, and release tooling and CI.
 - [The requirements on GitHub](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/requirements/README.md): one file per capability in `docs/requirements/`, each requirement a `SHALL` sentence with its scenarios.
 - [Early change history](https://github.com/d-bryan/vulnfeed-sdk/tree/05d26cda9595ead64f7c966124210613040a5770/docs/history/openspec/changes): every OpenSpec change made until 2026-12-08, archived with its proposal, design and tasks.

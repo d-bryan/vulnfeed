@@ -9,7 +9,9 @@ const GO = 'sdks/go/go.mod';
 const POM = 'sdks/java/pom.xml';
 const PYTHON = 'sdks/python/pyproject.toml';
 const CONFIG = 'config/sdk-common.yaml';
-export const SDK_FILES = [FETCH, ANGULAR, GO, POM, PYTHON, CONFIG];
+// The spec the SDKs are generated from, derived from the server release spec/spec.lock pins (00-INDEX rule 7).
+const SPEC = 'spec/derived/openapi-3.0.yaml';
+export const SDK_FILES = [FETCH, ANGULAR, GO, POM, PYTHON, CONFIG, SPEC];
 
 const fail = (file, what) => new Error(`${file}: ${what}`);
 
@@ -92,8 +94,21 @@ function fromConfig(file, text) {
   return [...new Set(ids)].sort();
 }
 
+/** The `info.version` of the SDK's pinned spec, which can lag the server's current spec until the SDK re-pins. */
+function fromSpec(file, text) {
+  let spec;
+  try {
+    spec = parse(text);
+  } catch (err) {
+    throw fail(file, `invalid YAML (${err.message})`);
+  }
+  const version = spec?.info?.version;
+  if (version === undefined || version === null || version === '') throw fail(file, 'no info.version');
+  return String(version);
+}
+
 /**
- * The SDK table and the excluded operations, from the packages' own metadata, in tab order.
+ * The API version the SDKs were generated against, the SDK table and the excluded operations, from the packages' own metadata, in tab order.
  * `read(path)` returns the text of a repo-relative path at the synced commit; `paths` lists every blob under `JAVA_SRC`.
  */
 export function buildSdkMeta(read, paths) {
@@ -104,5 +119,5 @@ export function buildSdkMeta(read, paths) {
     { id: 'java', label: 'Java', ...fromPom(POM, read(POM), paths) },
     { id: 'python', label: 'Python', ...fromPyproject(PYTHON, read(PYTHON)) },
   ];
-  return { sdks, excludedOperations: fromConfig(CONFIG, read(CONFIG)) };
+  return { apiVersion: fromSpec(SPEC, read(SPEC)), sdks, excludedOperations: fromConfig(CONFIG, read(CONFIG)) };
 }
