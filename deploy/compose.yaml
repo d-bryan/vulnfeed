@@ -18,7 +18,11 @@ services:
       context: ..
       dockerfile: Dockerfile
       target: serve
-    image: localhost/vulnfeed:local
+    # VULNFEED_IMAGE and VULNFEED_INGEST_IMAGE name other images, such as the
+    # published ghcr.io ones; unset, compose builds and runs the :local tags
+    # (vulnfeed-client includes this file and relies on that default).
+    # compose.published.yaml runs the published images without a checkout.
+    image: ${VULNFEED_IMAGE:-localhost/vulnfeed:local}
     hostname: vulnfeed-serve
     container_name: vulnfeed-serve
     # serve runs as UID 65532 and writes no file, so it needs no capability and
@@ -65,7 +69,7 @@ services:
   # design D15). It needs outbound network access to fetch the feeds.
   ingest:
     profiles: ["ingest"]
-    image: localhost/vulnfeed-ingest:local
+    image: ${VULNFEED_INGEST_IMAGE:-localhost/vulnfeed-ingest:local}
     hostname: vulnfeed-ingest
     container_name: vulnfeed-ingest
     build:

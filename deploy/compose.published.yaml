@@ -1,0 +1,78 @@
+# vulnfeed from the published images, with no checkout and no build:
+#
+#   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/deploy/compose.published.yaml
+#   podman compose -f compose.published.yaml up -d          # or docker compose
+#   podman compose -f compose.published.yaml run --rm ingest cve --feed paloalto
+#
+# The same two services as compose.yaml (same hardening, same 127.0.0.1:8080
+# default, same variables), but the images are the ghcr.io releases pinned by
+# digest, and there is no settings file: deploy/config.yaml is all comments,
+# so the built-in defaults are what it would give. To use a settings file or
+# build from source, clone the repository and use compose.yaml (README, Quick
+# start). The API has no authentication (ADR-008).
+#
+# The digests are the multi-platform indexes (linux/amd64, linux/arm64) of
+# the 0.1.1 tags, read from ghcr.io on 2026-12-10. Bump them together, and
+# only to a released version.
+
+# Same project name as compose.yaml, so the data volume carries over if you
+# later switch to a checkout. Not "vulnfeed": an earlier project used it.
+name: vulnfeed-local
+
+services:
+  vulnfeed:
+    image: ghcr.io/d-bryan/vulnfeed:0.1.1@sha256:3c3453ce51f62eafa35156f1ebf5a17c723e41bc9de8bc6cb2bfaf969f9cd487
+    hostname: vulnfeed-serve
+    container_name: vulnfeed-serve
+    # serve runs as UID 65532 and writes no file.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    volumes:
+      # What ingest published, read-only. VULNFEED_DATA, set to an absolute
+      # path, binds that host directory instead of the vfdata volume.
+      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed:ro
+    environment:
+      VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
+      # Inside the container serve listens on every interface; the host side
+      # of the port mapping below keeps the default on loopback.
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_STALE_AFTER: ${VULNFEED_STALE_AFTER:-}
+      GOMEMLIMIT: ${VULNFEED_SERVE_GOMEMLIMIT:-1GiB}
+    ports:
+      - "${VULNFEED_PUBLISH_ADDR:-127.0.0.1}:${VULNFEED_PUBLISH_PORT:-8080}:8080"
+    restart: unless-stopped
+    networks:
+      - vulnfeed
+
+  # One-shot ingest, the only service that writes storage.dir:
+  #   podman compose -f compose.published.yaml run --rm ingest <source>
+  ingest:
+    profiles: ["ingest"]
+    image: ghcr.io/d-bryan/vulnfeed-ingest:0.1.1@sha256:0634fe377a109dd7562938d28c11020365b7fbaa6195b8382a894332780b685e
+    hostname: vulnfeed-ingest
+    container_name: vulnfeed-ingest
+    # The image's entry point is `vulnfeed ingest`; `run --rm ingest <source>`
+    # appends its arguments.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed
+    environment:
+      VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
+      VULNFEED_INGEST_HTTP_PROXY: ${VULNFEED_INGEST_HTTP_PROXY:-}
+      GOMEMLIMIT: ${VULNFEED_INGEST_GOMEMLIMIT:-8GiB}
+    networks:
+      - vulnfeed
+
+volumes:
+  vfdata:
+    driver: local
+
+networks:
+  vulnfeed:
+    driver: bridge
