@@ -396,7 +396,27 @@ func TestLocalPinWithoutIngestImageStopsBeforeAnyContainer(t *testing.T) {
 	}
 }
 
-// Scenario: No registry login for a private image
+// Scenario: Public image pulled without a login
+func TestMissingImageIsPulledWithoutALogin(t *testing.T) {
+	root := repo(t, nil)
+	r := goodRunner(t, root, "podman")
+	r.rules = append([]rule{
+		{prefix: "podman image inspect --format {{.Id}} " + ingestRef, err: errors.New("image not known")},
+	}, r.rules...)
+	if err := Build(r, options(root, sourcesOK)); err != nil {
+		t.Fatal(err)
+	}
+	if r.index(t, "podman pull --quiet "+ingestRef) > r.index(t, "vulnfeed-sdk-fixtures-ingest-cve") {
+		t.Fatalf("the ingest started before the pull; calls:\n%s", strings.Join(r.calls, "\n"))
+	}
+	for _, c := range r.calls {
+		if strings.Contains(c, "login") {
+			t.Fatalf("ran %q", c)
+		}
+	}
+}
+
+// Scenario: Registry refuses an anonymous pull
 func TestMissingLoginStopsBeforeAnyIngest(t *testing.T) {
 	root := repo(t, nil)
 	r := goodRunner(t, root, "podman")

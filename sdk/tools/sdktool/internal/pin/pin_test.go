@@ -275,7 +275,7 @@ func TestWarningsAreShownAndTheSpecAccepted(t *testing.T) {
 	}
 }
 
-// Scenarios: Image missing for the tag; No registry login for private images
+// Scenarios: Image missing for the tag; Registry refuses an anonymous pull
 func TestImageFailuresChangeNothing(t *testing.T) {
 	for name, pullErr := range map[string]string{
 		"missing":  "manifest unknown",

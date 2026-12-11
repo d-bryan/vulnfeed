@@ -170,6 +170,7 @@ Not measured: the partial server's answers. The partial dump was taken before th
 
 1. **Typed errors in the three SDKs without one.** Answer (owner, 2026-11-30): (a), a generated helper file per SDK through a user defined template. Applied: requirement "Typed error access" in capability `sdk-generation` (`add-sdk-generation`), SPEC-002 section 4.6a; `contract-testing` and `sdk-scenarios` accept the `ErrorModel` "directly or through the SDK's typed error access".
 2. **Registry login.** Answer (owner, 2026-11-30): the images stay private for now; making them public is not decided. Applied: `make pin` and `make fixtures` need `podman login ghcr.io` and fail with that instruction without it (scenarios in `spec-pinning` and `integration-testing`); `DEPENDENCIES.md` lists it as a local prerequisite and no longer recommends public images.
+   Update 2026-12-11: the images were made public on 2026-12-10. `make pin` and `make fixtures` pull them without a login and print the `podman login ghcr.io` instruction only when the registry refuses an anonymous pull (SDK-04).
 
 ## 11. Plan corrections to make with `/opsx:update`
 

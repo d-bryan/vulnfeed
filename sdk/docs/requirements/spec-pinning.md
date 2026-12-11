@@ -44,10 +44,15 @@ When the spec files of a release are accepted, `make pin` SHALL write `spec/spec
 - **WHEN** `make pin` is run for that tag
 - **THEN** it exits non-zero, names the image and the version, and changes no committed file
 
-#### Scenario: No registry login for private images
-- **GIVEN** the container engine has no login for `ghcr.io`, where the server's images are private
+#### Scenario: Public images need no login
+- **GIVEN** the container engine has no login for `ghcr.io`, where the server's images are public
+- **WHEN** `make pin TAG=v0.1.1` is run
+- **THEN** both images are pulled anonymously and their digests recorded
+
+#### Scenario: Registry refuses an anonymous pull
+- **GIVEN** the container engine has no login for `ghcr.io` and the registry refuses an anonymous pull, as it does for a fork whose images are private
 - **WHEN** `make pin TAG=v0.1.0` is run
-- **THEN** it exits non-zero, names `ghcr.io`, prints `podman login ghcr.io` as the fix, and changes no committed file
+- **THEN** it exits non-zero, names `ghcr.io`, says the registry refused the pull, prints `podman login ghcr.io` as the fix for private images, and changes no committed file
 
 ### Requirement: Pin keeps only the spec files
 `make pin` SHALL read no server file other than `api/openapi.yaml` and `api/openapi-3.0.yaml`, and when a pin is accepted it SHALL remove `spec/upstream/roles/` if an earlier pin left it.

@@ -98,7 +98,7 @@ Both API instances read `test/fixtures/vulnfeed-config.yaml`, the same settings 
 
 Serve treats a missing or empty `storage.dir` as ready, so readiness alone cannot tell an empty mount from a snapshot; `sdktool snapshot-check` (section 4.5) runs first and refuses a missing or empty data directory.
 
-`ENGINE ?= podman`. The server's images are private on `ghcr.io` (owner decision, 2026-11-30): `make fixtures` and a stack start that has to pull them need a `podman login ghcr.io` with a token that can read the packages, and fail with that instruction when the login is missing.
+`ENGINE ?= podman`. The server's images on `ghcr.io` are public (since 2026-12-10; private from 2026-11-30 until then): `make fixtures` and a stack start pull them without a login. When the registry refuses an anonymous pull, as for a fork whose images are private, `make fixtures` stops and prints `podman login ghcr.io` with a token that can read the packages as the fix.
 
 ### 4.4a Snapshot build
 

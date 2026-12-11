@@ -11,7 +11,7 @@ None. Everything runs against `vulnfeed` `v0.1.1` as published. `make pin TAG=<t
 ## Local prerequisites
 
 - **Toolchains:** `mise trust && mise install` installs the versions pinned in `mise.toml` (Go, Temurin JDK, Maven, Node, pnpm, Python).
-- **Registry login:** `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` are private (owner decision, 2026-11-30; making them public is not decided). `make pin` (image digests) and `make fixtures` (the ingest and serve images) need `podman login ghcr.io` with a token that can read the packages. CI runs neither command and needs no login.
+- **Registry login:** none. `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` are public (since 2026-12-10; private from 2026-11-30 until then), so `make pin` (image digests) and `make fixtures` (the ingest and serve images) pull them anonymously. A fork whose images are private needs `podman login ghcr.io` with a token that can read the packages; both commands print that when the registry refuses an anonymous pull. CI runs neither command.
 - **sqlite3:** `make fixtures FROM=<export dir>` reads each generation's `meta` row with the `sqlite3` command (ADR-0022). macOS ships it; on Debian and Ubuntu it is the package `sqlite3`. The pinned-ingest path and CI do not need it.
 
 ## Recommended server work (not blocking)
