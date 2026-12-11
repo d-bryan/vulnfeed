@@ -22,7 +22,7 @@ tests:
   - it: names the mounted data image and points at /v1/sources
     asserts:
       - matchRegexRaw:
-          pattern: serves the data in localhost/vulnfeed-data:0\.1\.3
+          pattern: serves the data in ghcr\.io/d-bryan/vulnfeed-data:0\.1\.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f
       - matchRegexRaw:
           pattern: /v1/sources
 

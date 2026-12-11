@@ -15,20 +15,24 @@ The chart runs:
 
 ## Install
 
-`serve.image` defaults to the published `ghcr.io/d-bryan/vulnfeed:0.1.3`,
-pinned by its index digest, which the nodes pull anonymously. `data.image`
-defaults to the local `localhost/vulnfeed-data:0.1.3`, built in the vulnfeed
-checkout; load it into the cluster's nodes first, e.g. on kind:
+The defaults are published on GHCR, pinned by their index digests, and the
+nodes pull them anonymously: serve (`ghcr.io/d-bryan/vulnfeed:0.1.3`) and
+vulnfeed's demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`).
 
 ```sh
-kind load docker-image localhost/vulnfeed-data:0.1.3 --name <cluster>
-helm install vulnfeed charts/vulnfeed --wait
+helm install vulnfeed charts/vulnfeed --wait --timeout 10m
 helm test vulnfeed
 ```
 
-- On any other cluster, push the data image to a registry the nodes can
-  reach and set `data.image`; add `imagePullSecrets` for a private one (the
-  kubelet pulls the data image with them). Each node pulls
+- The demo data is five items: `cve/mitre`, `oval/debian-12`,
+  `oval/alpine-3.24`, `msrc/msrc` and `cpe/nvd`, about 1.0 GB to pull and
+  2.9 GB unpacked. Each feed keeps its own terms, listed in the image at
+  `/usr/share/doc/vulnfeed/DATA-SOURCES.md`. Palo Alto's terms forbid
+  redistribution, so its advisories aren't in it.
+- For every source, build a full data image in the vulnfeed checkout
+  (`make export`, then `make image-data`), push it to a registry the nodes
+  can reach and set `data.image`; add `imagePullSecrets` for a private one
+  (the kubelet pulls the data image with them). Each node pulls
   the multi-gigabyte data image before serve starts, so give `--wait` a
   `--timeout 30m` (Helm's default is 5m; the rollout's own deadline,
   `serve.progressDeadlineSeconds`, is 30 minutes).
@@ -84,7 +88,7 @@ Kubernetes: `>=1.36.0-0`
 | serve.resources.requests.memory | string | `"256Mi"` |  |
 | serve.resources.limits.memory | string | `"1536Mi"` |  |
 | serve.progressDeadlineSeconds | int | `1800` | How long a rollout may take before Kubernetes marks it failed (ProgressDeadlineExceeded). A new data version means each node pulls a 12 GB image before the new pod starts, and Kubernetes' default of 600 s can pass on a slow link. `helm upgrade --wait` stops waiting at its own `--timeout` (default 5m), so give it at least as long: `--timeout 30m`. |
-| data.image | string | `"localhost/vulnfeed-data:0.1.3"` | Required. The data image serve mounts read-only as its storage.dir (an image volume): vulnfeed's SQLite files, built by the same vulnfeed version as serve. New data is a new reference: `helm upgrade --set data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag per data build; a reused tag changes nothing in the Deployment, so nothing restarts. A local tag: build it in the vulnfeed checkout and load it into the nodes (the README's "Data: the data image"). |
+| data.image | string | `"ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f"` | Required. The data image serve mounts read-only as its storage.dir (an image volume): vulnfeed's SQLite files, built by the same vulnfeed version as serve. The default is vulnfeed's 0.1.3 demo set from GHCR, pinned by its index digest: five items (cve/mitre, oval/debian-12, oval/alpine-3.24, msrc/msrc, cpe/nvd), about 1.0 GB to pull and 2.9 GB unpacked. Palo Alto isn't in it: its terms forbid redistribution. Each feed keeps its own terms, listed in the image at /usr/share/doc/vulnfeed/DATA-SOURCES.md. For every source, build a full data image in the vulnfeed checkout (`make export`, then `make image-data`) and set this to it (the README's "Data: the data image"). New data is a new reference: `helm upgrade --set data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag per data build; a reused tag changes nothing in the Deployment, so nothing restarts. |
 | data.pullPolicy | string | `"IfNotPresent"` | Pull policy for the data image. IfNotPresent uses an image already on the node, e.g. one loaded with `kind load`. |
 | data.path | string | `"var/lib/vulnfeed"` | Where the storage.dir tree sits inside the data image, relative to its root. Only this directory is mounted. |
 | config | object | `{"stale_after":"432h"}` | vulnfeed's settings file, rendered verbatim as config.yaml and read by serve with --config. VULNFEED_* environment variables win over it. Your keys merge into this map; set a key to null to drop it. |
