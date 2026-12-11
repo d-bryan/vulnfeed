@@ -47,7 +47,7 @@ The site is live at <https://d-bryan.github.io/vulnfeed-docs/>. On every push to
 
 ### Open items
 
-Last checked on 2026-12-10.
+Last checked on 2026-12-11.
 
 - [ ] The vulnfeed OpenAPI document has no top-level schema descriptions (none of its 65 schemas at `4e8bc7d` has one), so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
 - [ ] The owner has reviewed all the copy written for the site.
