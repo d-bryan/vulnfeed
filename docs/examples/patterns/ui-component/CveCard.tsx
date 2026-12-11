@@ -1,5 +1,5 @@
 // A card for one CVE. useCve is TanStack Query over getCve, with
-// a 404 as null.
+// a 404 as null and no retries for a 4xx.
 import { useQuery } from '@tanstack/react-query';
 import {
   Configuration,
@@ -13,6 +13,13 @@ import type { CveDetail } from '@d-bryan/vulnfeed-sdk-fetch';
 // QueryClientProvider.
 const api = new CveApi(new Configuration({ basePath: '' }));
 
+// A 4xx is the request's fault, so asking again gets the same
+// answer. Anything else keeps TanStack Query's three retries.
+const isClientError = (e: Error) =>
+  e instanceof ResponseError &&
+  e.response.status >= 400 &&
+  e.response.status < 500;
+
 export function useCve(id: string) {
   return useQuery<CveDetail | null, Error>({
     queryKey: ['getCve', id],
@@ -20,14 +27,14 @@ export function useCve(id: string) {
       try {
         return await api.getCve({ cveId: id });
       } catch (e) {
-        // No feed has this CVE: an answer, not a failure, so
-        // no retries.
+        // No feed has this CVE: an answer, not a failure.
         const is404 =
           e instanceof ResponseError && e.response.status === 404;
         if (is404) return null;
         throw e;
       }
     },
+    retry: (failures, e) => !isClientError(e) && failures < 3,
   });
 }
 

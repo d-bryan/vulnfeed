@@ -27,7 +27,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
-    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed-client/blob/516002f505f2b0c0223d134d905def56b2a65d0e/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise install` in the SDK checkout, per the README). Then pack and add the tarball.
+    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed-client/blob/516002f505f2b0c0223d134d905def56b2a65d0e/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise trust && mise install` in the SDK checkout, per the README). Then pack and add the tarball.
 
     ```sh
     make -C ../vulnfeed-sdk build LANG=typescript-fetch
@@ -37,12 +37,12 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     pnpm add ./vendor/d-bryan-vulnfeed-sdk-fetch-0.1.3.tgz
     ```
 
-    `pnpm add` of a local tarball writes the same `file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.3.tgz` dependency that the client commits, and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I checked that on a dummy package and did not run it against the SDK.
+    `pnpm add` of a local tarball writes the same `file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.3.tgz` dependency that the client commits, and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I ran these four commands on 2026-12-11 from a new project next to an SDK checkout at 0.1.3: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
 
     The fetch folder's [README](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
   </TabItem>
   <TabItem label="Angular">
-    The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then link the built package into your project with `npm link`. That is the route the [README](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/sdks/typescript-angular/README.md) describes. I have not run it here. Its `dist.tgz` route has no step that creates the tarball, so I skip that one.
+    The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then link the built package into your project with `npm link`. That is the route the [README](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/sdks/typescript-angular/README.md) describes, and I ran it on 2026-12-11 against the 0.1.3 SDK with a new Angular 22.3 app. Its `dist.tgz` route has no step that creates the tarball, so I skip that one.
 
     ```sh
     make -C ../vulnfeed-sdk build LANG=typescript-angular
@@ -50,9 +50,9 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     npm link @d-bryan/vulnfeed-sdk-angular
     ```
 
-    A linked package resolves its imports from the SDK checkout, so it can load a second copy of `@angular/core` from the SDK's own `node_modules`. If your app hits that, setting `preserveSymlinks` in its `angular.json` build options makes it resolve one copy.
+    A linked package resolves its imports from the SDK checkout, so it loads a second copy of `@angular/core` from the SDK's own `node_modules`. In that test app, `ng build` succeeded and the app then failed at bootstrap with NG0203 (`inject()` called outside an injection context), which is what two copies look like. Setting `"preserveSymlinks": true` in the app's `angular.json` build options made it resolve one copy, and the component loaded a CVE through the linked service.
 
-    The README's own `npm install` and `npm run build` in that folder should work too, since `npm install` brings in the dev dependencies that `ng-packagr` needs, but I have not run that route, and it takes whatever the `^` ranges resolve to instead of the lockfile's versions.
+    The README's own `npm install` and `npm run build` in that folder work too: on a fresh copy of the folder, `npm install` brought in the dev dependencies that `ng-packagr` needs, and `npm run build` wrote the package to `dist/`. That route takes whatever the `^` ranges resolve to instead of the lockfile's versions, `@angular/core` 22.3.3 on 2026-12-11.
   </TabItem>
   <TabItem label="Go">
     Import the package, point `replace` at the checkout in your `go.mod`, and run `go mod tidy` ([Go README](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/sdks/go/README.md)). The SDK's own [kb-superseded example](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/examples/go/kb-superseded/go.mod) does the same with a relative path.
