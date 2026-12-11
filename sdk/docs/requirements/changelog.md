@@ -24,6 +24,34 @@ Defines how `CHANGELOG.md` is generated, never written by hand, and how a releas
 - **WHEN** `make changelog` is run
 - **THEN** the Tooling section stays under `## 0.2.0 - <date>` and no `## Unreleased` section is added
 
+### Requirement: Requirement changes in the changelog
+`make changelog` SHALL list under `### Requirements` in `CHANGELOG.md` each requirement of capabilities `sdk-generation`, `sdk-customization`, `sdk-scenarios` and `api-docs` that was added, changed (its text differs) or removed since the latest tag, one line each, as `<capability>: "<requirement title>" added`, `changed` or `removed`. The section goes before `### Tooling`, under the same heading as the Tooling lines, and is written only when such a change exists (ADR-0024).
+
+#### Scenario: Requirement added
+- **GIVEN** `docs/requirements/sdk-customization.md` has the requirement "Readable Go error text" and the latest tag's copy does not
+- **WHEN** `make changelog` is run
+- **THEN** the Requirements section lists `sdk-customization: "Readable Go error text" added`
+
+#### Scenario: Requirement changed
+- **GIVEN** the text of requirement "Typed error access" in `docs/requirements/sdk-generation.md` differs from the latest tag's
+- **WHEN** `make changelog` is run
+- **THEN** the Requirements section lists `sdk-generation: "Typed error access" changed`
+
+#### Scenario: Requirement removed
+- **GIVEN** the latest tag's `docs/requirements/api-docs.md` has a requirement the working tree's copy does not
+- **WHEN** `make changelog` is run
+- **THEN** the Requirements section lists `api-docs: "<that title>" removed`
+
+#### Scenario: Tooling capability not listed
+- **GIVEN** the only requirement change since the latest tag is a new requirement in `docs/requirements/ci-pipeline.md`
+- **WHEN** `make changelog` is run
+- **THEN** `CHANGELOG.md` has no `### Requirements` section
+
+#### Scenario: Release without changes
+- **GIVEN** no API, tool version, image digest or listed requirement changed since the latest tag
+- **WHEN** `make release-prep VERSION=0.1.5` is run
+- **THEN** the `## 0.1.5 - <date>` section holds only the line "No changes since the previous release."
+
 ### Requirement: Release preparation
 `make release-prep VERSION=x.y.z` SHALL rename `## Unreleased` to `## x.y.z - <date>`, write `x.y.z` to `VERSION`, regenerate every SDK and doc, and regenerate the compatibility table.
 
@@ -55,7 +83,7 @@ When `spec/spec.lock` records source `local`, `make release-prep` SHALL exit non
 - **THEN** `git tag` lists no new tag
 
 ### Requirement: Changelog drift is checked
-`make check` SHALL run `make changelog` and fail when `CHANGELOG.md` differs from the commit. The generated Tooling lines are rebuilt each time; the API changes blocks come from `make pin` and are not rebuilt.
+`make check` SHALL run `make changelog` and fail when `CHANGELOG.md` differs from the commit. The generated Requirements and Tooling lines are rebuilt each time; the API changes blocks come from `make pin` and are not rebuilt.
 
 #### Scenario: Hand edited changelog
 - **GIVEN** a commit that edits the Tooling lines of `CHANGELOG.md` by hand

@@ -86,13 +86,16 @@ Repository checks that are tests rather than subcommands live in `tools/sdktool/
 ### API changes (server v0.2.0, from v0.1.0)
 <oasdiff changelog output, Markdown>
 
+### Requirements
+- sdk-customization: "Readable Go error text" added
+
 ### Tooling
 - openapi-generator 7.25.0 to 7.26.0
 
 ## 0.1.0 - 2026-12-01
 ```
 
-API changes come from `make pin`. The Tooling lines come from `make changelog` (`sdktool changelog-tooling`): every key of `tools/versions.env` and each serve and ingest image digest of `spec/spec.lock` that changed since the latest `v*` tag, a version as `<name> <old> to <new>` and a digest as `<name> image digest <old> to <new>` (12 characters each). They go under the prepared release's heading while that release is untagged, else under `## Unreleased`. `make release-prep VERSION=x.y.z` renames `## Unreleased` to `## x.y.z - <date>`, or adds that heading with one line for a release without changes ("First release, generated from `d-bryan/vulnfeed` <tag>." when there is no tag yet). Only the Tooling lines are rebuilt by `make check`, so a hand edit elsewhere is not caught; nobody edits `CHANGELOG.md` by hand.
+API changes come from `make pin`. The Tooling lines come from `make changelog` (`sdktool changelog-tooling`): every key of `tools/versions.env` and each serve and ingest image digest of `spec/spec.lock` that changed since the latest `v*` tag, a version as `<name> <old> to <new>` and a digest as `<name> image digest <old> to <new>` (12 characters each). The Requirements lines (ADR-0024), from the same command, list each `### Requirement:` of capabilities `sdk-generation`, `sdk-customization`, `sdk-scenarios` and `api-docs` added, changed (its text differs) or removed since that tag, as `<capability>: "<requirement title>" added`, `changed` or `removed`, by comparing `docs/requirements/<capability>.md` at the tag with the working tree; the repository's own tooling capabilities are not listed. Both go under the prepared release's heading while that release is untagged, else under `## Unreleased`, Requirements before Tooling. `make release-prep VERSION=x.y.z` renames `## Unreleased` to `## x.y.z - <date>`, or adds that heading with one line for a release without API, tooling or requirement changes: "No changes since the previous release.", or "First release, generated from `d-bryan/vulnfeed` <tag>." when there is no tag yet. Only the Requirements and Tooling lines are rebuilt by `make check`, so a hand edit elsewhere is not caught; nobody edits `CHANGELOG.md` by hand.
 
 ### 4.4 Compatibility table
 

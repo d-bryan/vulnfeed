@@ -1,6 +1,6 @@
 [project]
 name = "vulnfeed_sdk"
-version = "0.1.3"
+version = "0.1.4"
 description = "vulnfeed"
 authors = [
   {name = "OpenAPI Generator Community",email = "team@openapitools.org"},

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 - 2026-12-11
+
+### Requirements
+
+- sdk-customization: "Readable Go error text" added
+- sdk-customization: "Template overrides are registered and pinned" added
+
 ## 0.1.3 - 2026-12-11
 
 ### API changes (server v0.1.1, from v0.1.1)

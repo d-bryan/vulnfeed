@@ -47,7 +47,7 @@ func Prep(r Repo, version, date string) (string, error) {
 	if i := doc.find(unreleased); i >= 0 {
 		doc.sections[i].heading = heading
 	} else if doc.find(heading) < 0 {
-		line := "No changes since the previous release."
+		line := noChanges
 		if tag == "" {
 			line = fmt.Sprintf("First release, generated from `%s` %s.", l.Server.Repo, l.Server.Tag)
 		}

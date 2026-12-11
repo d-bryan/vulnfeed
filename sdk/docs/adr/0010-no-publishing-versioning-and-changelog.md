@@ -1,6 +1,6 @@
 # ADR-0010: No package publishing; generated versioning, changelog and compatibility table
 
-- Status: Accepted
+- Status: Accepted, amended by ADR-0024
 - Date: 2026-11-20
 
 ## Context

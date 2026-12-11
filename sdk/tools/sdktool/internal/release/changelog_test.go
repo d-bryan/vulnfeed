@@ -36,6 +36,8 @@ func toolRepo(t *testing.T, env, lockText, changelog, version, tag string) Repo 
 		tags = tag + "\n"
 		f.On("git -C "+root+" show "+tag+":tools/versions.env", []byte(envOld), nil)
 		f.On("git -C "+root+" show "+tag+":spec/spec.lock", []byte(lockOld), nil)
+		// No requirement files at the tag unless a test says otherwise.
+		f.On("git -C "+root+" ls-tree --name-only "+tag+" docs/requirements/", nil, nil)
 	}
 	f.On("git -C "+root+" tag --merged HEAD --list v* --sort=-v:refname", []byte(tags), nil)
 	return Repo{Root: root, R: f}

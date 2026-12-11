@@ -86,7 +86,7 @@ type Configuration struct {
 func NewConfiguration() *Configuration {
 	cfg := &Configuration{
 		DefaultHeader:    make(map[string]string),
-		UserAgent:        "vulnfeed-sdk-go/0.1.3",
+		UserAgent:        "vulnfeed-sdk-go/0.1.4",
 		Debug:            false,
 		Servers:          ServerConfigurations{
 			{
