@@ -248,7 +248,7 @@ docs-check: docs
 bump-check: $(SDKTOOL)
 	$(SDKTOOL) bump-check --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 
-## changelog: the Tooling lines of CHANGELOG.md since the latest tag
+## changelog: the Requirements and Tooling lines of CHANGELOG.md since the latest tag
 changelog: $(SDKTOOL)
 	$(SDKTOOL) changelog-tooling
 

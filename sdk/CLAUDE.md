@@ -72,7 +72,7 @@ Rules:
 | `make workflow-check` | CI workflow lint: actions pinned by commit, fixed runner images |
 | `make docs` | HTML and AsciiDoc references, render and link checks |
 | `make compat` | Regenerate the README compatibility table |
-| `make changelog` | Regenerate the Tooling lines in `CHANGELOG.md` |
+| `make changelog` | Regenerate the Requirements and Tooling lines in `CHANGELOG.md` (ADR-0024) |
 | `make bump-check` | Check `VERSION` against the version rules |
 | `make release-prep VERSION=x.y.z` | Prepare a release commit (no tag) |
 | `make release-notes TAG=vX.Y.Z` | What workflow `release` runs on a pushed tag: checks the tag is on `master` and matches `VERSION`, and writes its changelog section to `build/release-notes.md` |
