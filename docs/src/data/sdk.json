@@ -4,14 +4,14 @@
       "id": "typescript-fetch",
       "label": "TypeScript",
       "package": "@d-bryan/vulnfeed-sdk-fetch",
-      "version": "0.1.0",
+      "version": "0.1.3",
       "import": "@d-bryan/vulnfeed-sdk-fetch"
     },
     {
       "id": "typescript-angular",
       "label": "Angular",
       "package": "@d-bryan/vulnfeed-sdk-angular",
-      "version": "0.1.0",
+      "version": "0.1.3",
       "import": "@d-bryan/vulnfeed-sdk-angular"
     },
     {
@@ -25,14 +25,14 @@
       "id": "java",
       "label": "Java",
       "package": "io.github.dbryan:vulnfeed-sdk",
-      "version": "0.1.0",
+      "version": "0.1.3",
       "import": "io.github.dbryan.vulnfeed"
     },
     {
       "id": "python",
       "label": "Python",
       "package": "vulnfeed_sdk",
-      "version": "0.1.0",
+      "version": "0.1.3",
       "import": "vulnfeed_sdk"
     }
   ],

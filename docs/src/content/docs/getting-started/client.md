@@ -15,7 +15,7 @@ This path is for anyone who wants to click through every API call in a browser. 
 - Podman or Docker with Compose 2.20 or later. The client's compose file uses `include`, which older Compose versions do not have. Docker users type `docker compose` where the commands below say `podman compose`.
 - `make`, plus network access for the feed downloads.
 - A checkout of the server, v0.1.1 or later, next to the client. The SDK checkout is optional: it is only needed to refresh the vendored copy in `vendor/`, and the stack runs without it.
-- mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#develop).
+- mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed-client/blob/516002f505f2b0c0223d134d905def56b2a65d0e/README.md#develop).
 
 ```sh
 git clone https://github.com/d-bryan/vulnfeed.git
@@ -34,7 +34,7 @@ The server serves only what has been ingested, so an empty directory means empty
 make -C ../vulnfeed export SYNC="cve --feed paloalto"                  # Palo Alto advisories
 ```
 
-To light up every screen and every link between them, run the other five scoped loads as well. Each run adds to the same directory. The NVD CPE dictionary is the heavy part of the six loads: it unpacks about 8.7 GiB into the ingest container's `/tmp`, so give the Podman machine room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
+To light up every screen and every link between them, run the other five scoped loads as well. Each run adds to the same directory. The NVD CPE dictionary is the heavy part of the six loads: it unpacks about 8.7 GiB into the ingest container's `/tmp`, so give the Podman machine room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md)).
 
 ```sh
 make -C ../vulnfeed export SYNC="cve --feed mitre"                     # the CVE Program's records
@@ -60,7 +60,7 @@ Sanity check: `../vulnfeed/data` now holds a `status/` directory and, for each i
 
 ### On Linux
 
-This setup is verified with Podman on macOS. On Linux, `make export` cannot write its directory yet, because the ingest image writes as UID 65532 and your user owns the directory. Fill the directory with a host `bin/vulnfeed ingest` instead, from the `vulnfeed` directory, which writes `./data` by default. `make build` needs Go 1.27 or later ([README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md)). Reading that directory from the client stack on Linux is unverified: I have not run it there.
+This setup is verified with Podman on macOS. On Linux, `make export` cannot write its directory yet, because the ingest image writes as UID 65532 and your user owns the directory. Fill the directory with a host `bin/vulnfeed ingest` instead, from the `vulnfeed` directory, which writes `./data` by default. `make build` needs Go 1.27 or later ([README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/README.md)). Reading that directory from the client stack on Linux is unverified: I have not run it there.
 
 ```sh
 cd ../vulnfeed
@@ -122,4 +122,4 @@ Both ports are on loopback only, because the server has no authentication. The c
 
 ## Where to go next
 
-The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/README.md#run-it), which also lists every environment variable and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md#export-to-a-host-directory) has the export notes. For how the app uses the SDK, read [the client page](/vulnfeed-docs/system/client/).
+The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed-client/blob/516002f505f2b0c0223d134d905def56b2a65d0e/README.md#run-it), which also lists every environment variable and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md#export-to-a-host-directory) has the export notes. For how the app uses the SDK, read [the client page](/vulnfeed-docs/system/client/).

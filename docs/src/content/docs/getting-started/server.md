@@ -77,7 +77,7 @@ make export                                    # ingest all into ./data
 make export SYNC=msrc DEST=$HOME/vulnfeed-data # one source, another directory
 ```
 
-Use a `DEST` under your home directory: it has to be a path the Podman machine shares on macOS, and `make export` refuses one with spaces or a leading `~`. It works with Podman on macOS and does not yet on Linux, which the [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md) explains in its export notes.
+Use a `DEST` under your home directory: it has to be a path the Podman machine shares on macOS, and `make export` refuses one with spaces or a leading `~`. It works with Podman on macOS and does not yet on Linux, which the [deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md) explains in its export notes.
 
 ## When it breaks
 
@@ -87,4 +87,4 @@ Use a `DEST` under your home directory: it has to be a path the Podman machine s
 
 ## Where to go next
 
-`make up` starts the same stack, `make sync` loads every enabled source and `make down` stops it. A full CVE ingest downloads about 3 GB and takes about 8 minutes. [The server's README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/README.md#quick-start) has the quick start these steps come from, and [its deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md) covers every source, the settings file and resource needs. For how the binary is put together, read [the server page](/vulnfeed-docs/system/server/).
+`make up` starts the same stack, `make sync` loads every enabled source and `make down` stops it. A full CVE ingest downloads about 3 GB and takes about 8 minutes. [The server's README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/README.md#quick-start) has the quick start these steps come from, and [its deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md) covers every source, the settings file and resource needs. For how the binary is put together, read [the server page](/vulnfeed-docs/system/server/).
