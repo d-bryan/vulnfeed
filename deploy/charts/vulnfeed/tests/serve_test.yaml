@@ -74,7 +74,7 @@ tests:
             name: VULNFEED_SERVER_ALLOWED_HOSTS
             value: vulnfeed,vulnfeed.default,vulnfeed.default.svc,vulnfeed.default.svc.cluster.local,api.lan
 
-  - it: mounts the data image read-only as storage.dir
+  - it: mounts the published 0.1.3 demo data image, by digest, read-only as storage.dir
     template: serve-deployment.yaml
     asserts:
       - contains:
@@ -82,7 +82,7 @@ tests:
           content:
             name: data
             image:
-              reference: localhost/vulnfeed-data:0.1.3
+              reference: ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f
               pullPolicy: IfNotPresent
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
@@ -147,7 +147,7 @@ tests:
             subPath: srv/data
             readOnly: true
 
-  - it: fails without data.image
+  - it: fails at render time naming data.image when it is set empty
     template: serve-deployment.yaml
     set:
       data.image: ""

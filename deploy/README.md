@@ -170,8 +170,6 @@ Helm instead, into the same kind cluster:
 
 ```sh
 make cluster
-KIND_EXPERIMENTAL_PROVIDER=podman kind load docker-image --name vulnfeed \
-  localhost/vulnfeed-data:0.1.3
 
 helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed --wait --timeout 10m
 helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed \
@@ -180,13 +178,15 @@ helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed
 kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
 ```
 
-- serve and the client come from GHCR: the defaults are
-  `ghcr.io/d-bryan/vulnfeed:0.1.3` and `ghcr.io/d-bryan/vulnfeed-client:0.1.0`,
-  pinned by their multi-platform index digests and pulled anonymously.
-- The data image is the local `localhost/vulnfeed-data:0.1.3`, loaded with
-  `kind load` and pulled `IfNotPresent`, so the node uses the loaded copy.
-  `--wait` returns once serve is ready, with all its data.
-- On any other cluster, push the data image to a registry its nodes can reach
+- Every default is published on GHCR, pinned by its multi-platform index
+  digest and pulled anonymously: serve (`ghcr.io/d-bryan/vulnfeed:0.1.3`),
+  the client (`ghcr.io/d-bryan/vulnfeed-client:0.1.0`) and vulnfeed's demo
+  data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`). Nothing needs
+  `kind load`.
+- `--wait` returns once serve is ready, with all its data: the node pulls
+  the demo data image (about 1.0 GB) before serve starts.
+- The demo data is a small set (see Data: the data image). For every
+  source, build a full data image, push it to a registry the nodes can reach
   and set `data.image` (and `imagePullSecrets` for a private registry: the
   kubelet pulls the data image with the pod's pull secrets).
 - The chart needs Kubernetes 1.36 or later (image volumes), on nodes whose
@@ -234,26 +234,43 @@ holds the whole `storage.dir` tree under `var/lib/vulnfeed/` (`data.path`),
 built by the same vulnfeed version as serve. Nothing in the cluster writes
 it, and nothing loads data: new data is a new image.
 
+The default is vulnfeed's demo data image,
+`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`, pinned by digest. It holds five
+items (`cve/mitre`, `oval/debian-12`, `oval/alpine-3.24`, `msrc/msrc` and
+`cpe/nvd`), about 1.0 GB to pull and 2.9 GB unpacked: enough to try the API
+and the client without a sync. Palo Alto's terms forbid redistribution, so
+its advisories aren't in it, and the client's Palo Alto screens come back
+empty. Each feed keeps its own terms, listed in the image at
+`/usr/share/doc/vulnfeed/DATA-SOURCES.md`; the server's
+[demo data image notes](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#demo-data-image)
+say how it is built.
+
+A full data image, with every enabled source, is about 12 GB and is built
+in the vulnfeed checkout from an export (the steps below). The local stack
+(`make up`) runs one, `localhost/vulnfeed-data:0.1.3`.
+
 - **Staleness:** `config.stale_after` is 18 days. A data image is meant to be
   published every 14 days; once the mounted data is older than 18 days,
   `/v1/sources` reports it `stale`: the sign a data release is overdue.
 - **Rollout:** a new `data.image` rolls serve with `maxUnavailable: 0`, so
   the new pod (image pulled, files there) is ready before the old one goes.
-  On a cluster that pulls from a registry each node pulls the 12 GB image
-  first; `serve.progressDeadlineSeconds` (1800) allows for it, and
-  `helm upgrade --wait` needs a `--timeout` as long (Helm's default is 5m).
+  On a cluster that pulls from a registry each node pulls the image first,
+  about 12 GB for full data; `serve.progressDeadlineSeconds` (1800) allows
+  for it, and `helm upgrade --wait` needs a `--timeout` as long (Helm's
+  default is 5m).
 - **Disk:** a node keeps the data image's content and its unpacked snapshot.
   In the kind node, loading `localhost/vulnfeed-data:0.1.2` used about 22 GB
   of the Podman machine's disk, on top of Podman's own copy. `make down`
   frees it.
 
-To publish new data by hand (until there is a pipeline):
+To build and publish full data by hand (until there is a pipeline):
 
-1. In the vulnfeed checkout, update the export (`make export`, into its
-   `data/` directory) and build the data image under a **new tag**:
+1. In the vulnfeed checkout, update the export and build the data image
+   under a **new tag**:
 
    ```sh
-   podman build --target data -t localhost/vulnfeed-data:<new> -f Dockerfile ./data
+   make export                       # every enabled source into data/
+   make image-data IMAGE_TAG=<new>   # localhost/vulnfeed-data:<new>
    ```
 
 2. Load it into the nodes, or push it:

@@ -1,6 +1,6 @@
-# Default values for the vulnfeed chart. serve.image is the published API
-# image, pinned by digest; data.image is a local image you build and load
-# (see the README's "Install").
+# Default values for the vulnfeed chart. They render and run as they are:
+# serve and a small demo data image, both published on GHCR and pinned by
+# digest (see the README's "Install").
 
 # -- Overrides for the names of everything the chart creates.
 nameOverride: ""
@@ -40,12 +40,18 @@ serve:
 data:
   # -- Required. The data image serve mounts read-only as its storage.dir (an
   # image volume): vulnfeed's SQLite files, built by the same vulnfeed
-  # version as serve. New data is a new reference: `helm upgrade --set
-  # data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag
-  # per data build; a reused tag changes nothing in the Deployment, so
-  # nothing restarts. A local tag: build it in the vulnfeed checkout and load
-  # it into the nodes (the README's "Data: the data image").
-  image: localhost/vulnfeed-data:0.1.3
+  # version as serve. The default is vulnfeed's 0.1.3 demo set from GHCR,
+  # pinned by its index digest: five items (cve/mitre, oval/debian-12,
+  # oval/alpine-3.24, msrc/msrc, cpe/nvd), about 1.0 GB to pull and 2.9 GB
+  # unpacked. Palo Alto isn't in it: its terms forbid redistribution. Each
+  # feed keeps its own terms, listed in the image at
+  # /usr/share/doc/vulnfeed/DATA-SOURCES.md. For every source, build a full
+  # data image in the vulnfeed checkout (`make export`, then `make
+  # image-data`) and set this to it (the README's "Data: the data image").
+  # New data is a new reference: `helm upgrade --set data.image=...` rolls
+  # the pods, `helm rollback` goes back. Use a new tag per data build; a
+  # reused tag changes nothing in the Deployment, so nothing restarts.
+  image: ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f
   # -- Pull policy for the data image. IfNotPresent uses an image already on
   # the node, e.g. one loaded with `kind load`.
   pullPolicy: IfNotPresent
