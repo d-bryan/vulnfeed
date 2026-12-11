@@ -25,7 +25,7 @@ Each SDK ships the same small example, which asks whether a Microsoft KB has bee
 
 This repo was first planned against an older server that would change to meet the SDK's rules. When `vulnfeed` replaced it, with its own contract already frozen at v0.1.0, I had three options: take the API as published, list server changes as prerequisites, or take the shape but demand release assets and a fixture dump. I took it as published, so nothing here waits on server work ([ADR-0015](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)).
 
-The cost is that this repo's own rules, scenarios and names were rewritten to match the server, and the server's images on `ghcr.io` are private, so `make pin` needs a registry login. CI runs neither the pin nor the data snapshot below.
+The cost is that this repo's own rules, scenarios and names were rewritten to match the server. The pin and the data snapshot below also pull the server's images from `ghcr.io`. Those are public, so neither needs a registry login, and only a fork with private images needs `podman login ghcr.io` ([README](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/README.md#testing)). CI runs neither the pin nor the data snapshot.
 
 ### 2. Generate from the server's 3.0.3 file, test against 3.1
 
