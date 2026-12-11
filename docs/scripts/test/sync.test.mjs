@@ -356,3 +356,35 @@ test('sync writes each repo\'s latest release tag merged into the synced commit'
   assert.equal(text, JSON.stringify({ alpha: 'v0.10.0', beta: null }, null, 2) + '\n');
   assert.deepEqual(await checkSync({ vfRoot, manifest: relManifest, outDir, fetch: false }), { ok: true, diff: [] });
 });
+
+const SDK_REPO_FILES = {
+  'sdks/typescript-fetch/package.json': JSON.stringify({ name: '@x/fetch', version: '1.0.0' }),
+  'sdks/typescript-angular/package.json': JSON.stringify({ name: '@x/angular', version: '1.0.0' }),
+  'sdks/go/go.mod': 'module example.com/x/go\n',
+  'sdks/java/pom.xml': '<project><groupId>g</groupId><artifactId>a</artifactId><version>1.0.0</version></project>',
+  'sdks/java/src/main/java/g/a/ApiClient.java': 'class ApiClient {}\n',
+  'sdks/python/pyproject.toml': '[project]\nname = "x"\nversion = "1.0.0"\n',
+  'config/sdk-common.yaml': 'excludeOperations: []\n',
+  'spec/derived/openapi-3.0.yaml': 'openapi: 3.0.3\ninfo:\n  title: x\n  version: 0.4.0\npaths: {}\n',
+};
+const sdkManifest = { ...manifest, data: { sdk: { repo: 'zeta', out: 'src/data/sdk.json' } } };
+
+test('sync writes sdk.json with the API version of the spec the SDK pinned', async (t) => {
+  const { root, vfRoot, outDir } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const zeta = await makeRepo(vfRoot, 'zeta', SDK_REPO_FILES);
+  const { dataFiles } = await sync({ vfRoot, manifest: sdkManifest, outDir, fetch: false });
+  assert.deepEqual(dataFiles, ['src/data/sdk.json']);
+  const target = join(root, 'site', 'src', 'data', 'sdk.json');
+  const data = JSON.parse(await readFile(target, 'utf8'));
+  assert.equal(data.apiVersion, '0.4.0');
+  assert.deepEqual(data.sdks.map((s) => s.version), ['1.0.0', '1.0.0', null, '1.0.0', '1.0.0']);
+  assert.deepEqual(await checkSync({ vfRoot, manifest: sdkManifest, outDir, fetch: false }), { ok: true, diff: [] });
+
+  // A re-pin that moves the SDK's spec makes the committed sdk.json stale.
+  await advance(zeta, () =>
+    writeFile(join(zeta.dir, 'spec/derived/openapi-3.0.yaml'), SDK_REPO_FILES['spec/derived/openapi-3.0.yaml'].replace('0.4.0', '0.5.0')),
+  );
+  const res = await checkSync({ vfRoot, manifest: sdkManifest, outDir, fetch: false });
+  assert.ok(res.diff.includes('changed: src/data/sdk.json'), res.diff.join('\n'));
+});
