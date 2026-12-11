@@ -17,11 +17,11 @@ flowchart TB
 
 ## Why a staging branch
 
-Before this, every change merged straight into `master`, which was both where work was integrated and where releases were cut from. I wanted a checkpoint between the two, so that `master` only receives work that has already been integrated and checked together with everything else waiting for release ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0019-staging-branch-before-master.md)).
+Before this, every change merged straight into `master`, which was both where work was integrated and where releases were cut from. I wanted a checkpoint between the two, so that `master` only receives work that has already been integrated and checked together with everything else waiting for release ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0019-staging-branch-before-master.md)).
 
 I looked at two other shapes first. Trunk only, as before, has no checkpoint at all. A branch per release is more branches than a project with one release line needs. A single `staging` branch was the smallest thing that gave me the checkpoint.
 
-The cost is that CI runs more than once per change: on the pull request into `staging`, and again within the promotion ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0019-staging-branch-before-master.md)).
+The cost is that CI runs more than once per change: on the pull request into `staging`, and again within the promotion ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0019-staging-branch-before-master.md)).
 
 ## How each repo enforces it
 
@@ -34,20 +34,20 @@ The rule is the same everywhere. The mechanism is not, because the repos made di
 | `vulnfeed-client` | Rulesets, with the same trigger model as the server. | `check` |
 | `vulnfeed-charts` | CI job `build / branch-flow` runs `scripts/branch-check.sh`, which fails when the base is `master` and the head is not `staging`. | Seven, from `build / branch-flow` to `package / package` |
 
-Sources: [vulnfeed CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/CONTRIBUTING.md), [vulnfeed-sdk CLAUDE.md](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/CLAUDE.md), [vulnfeed-client CONTRIBUTING](https://github.com/d-bryan/vulnfeed-client/blob/a4a29c131e6871932bbfe35ddf0f383ed820fc58/CONTRIBUTING.md), [vulnfeed-charts CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/CONTRIBUTING.md).
+Sources: [vulnfeed CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/CONTRIBUTING.md), [vulnfeed-sdk CLAUDE.md](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/CLAUDE.md), [vulnfeed-client CONTRIBUTING](https://github.com/d-bryan/vulnfeed-client/blob/516002f505f2b0c0223d134d905def56b2a65d0e/CONTRIBUTING.md), [vulnfeed-charts CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/CONTRIBUTING.md).
 
-The server and client skip a CI run on the promotion pull request. A `staging` to `master` pull request has `staging`'s tip as its head, and that commit already carries every check from its push run, which GitHub counts for required checks. Triggering on pull requests into `master` as well would mean a second full run of every promotion ([add-staging-branch-flow design](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-27-add-staging-branch-flow/design.md)).
+The server and client skip a CI run on the promotion pull request. A `staging` to `master` pull request has `staging`'s tip as its head, and that commit already carries every check from its push run, which GitHub counts for required checks. Triggering on pull requests into `master` as well would mean a second full run of every promotion ([add-staging-branch-flow design](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/archive/openspec/changes/archive/2026-11-27-add-staging-branch-flow/design.md)).
 
-The SDK and the charts run CI on pull requests into `master` as well. That costs the second run, and buys a job that can read the pull request's head branch and refuse it outright. The charts go one step further and test the refusal itself: `make ci-pr-master-bad` runs the workflow under act with a feature branch into `master`, and passes only when `build / branch-flow` fails with its own message ([README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#ci)).
+The SDK and the charts run CI on pull requests into `master` as well. That costs the second run, and buys a job that can read the pull request's head branch and refuse it outright. The charts go one step further and test the refusal itself: `make ci-pr-master-bad` runs the workflow under act with a feature branch into `master`, and passes only when `build / branch-flow` fails with its own message ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#ci)).
 
 ## The rules that hold in all four
 
 - Start every branch from `staging`, and open its pull request into `staging`.
 - `master` only receives `staging`, by a pull request merged with a merge commit, so `staging`'s commits and the checks recorded on them reach `master` unchanged.
 - Nothing is pushed to `staging` or `master` directly; both branches require a pull request.
-- Release tags are cut on `master`. The server's CI also refuses to publish a tag whose commit is not on `master` (job `tag-on-master`), and the charts' release job checks the same ([charts CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/CONTRIBUTING.md)).
+- Release tags are cut on `master`. The server's CI also refuses to publish a tag whose commit is not on `master` (job `tag-on-master`), and the charts' release job checks the same ([charts CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/CONTRIBUTING.md)).
 - `make check` runs what CI runs, so a branch can be checked before it is pushed. The client and the charts also run their workflows locally under act.
 
 ## A detail worth copying
 
-The SDK fast-forwards `staging` to `master` after each promotion (`git push origin master:staging`). Without it, the promotion's merge commit and any tag on it would not be reachable from `staging`, and `make bump-check` on `staging` would compare against the wrong release ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/docs/adr/0019-staging-branch-before-master.md)). The server, client and charts handle the same merge commit on the GitHub side: their rulesets leave "require branches to be up to date" off on `master`, since each promotion adds a merge commit that `staging` does not have.
+The SDK fast-forwards `staging` to `master` after each promotion (`git push origin master:staging`). Without it, the promotion's merge commit and any tag on it would not be reachable from `staging`, and `make bump-check` on `staging` would compare against the wrong release ([ADR-0019](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0019-staging-branch-before-master.md)). The server, client and charts handle the same merge commit on the GitHub side: their rulesets leave "require branches to be up to date" off on `master`, since each promotion adds a merge commit that `staging` does not have.

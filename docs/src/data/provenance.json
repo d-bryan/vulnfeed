@@ -1,6 +1,6 @@
 {
-  "vulnfeed": "bb5683e4eb6188c646920223042456a925c2616e",
-  "vulnfeed-charts": "cd14886a51538d5e5ce0b6f299e875c5b80e2af8",
-  "vulnfeed-client": "a4a29c131e6871932bbfe35ddf0f383ed820fc58",
-  "vulnfeed-sdk": "10d962ec02571b9ec00f17fe3ae18c067e9d1046"
+  "vulnfeed": "4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a",
+  "vulnfeed-charts": "a9c50de10821a94ff9493cf4449071abb3b96d8c",
+  "vulnfeed-client": "516002f505f2b0c0223d134d905def56b2a65d0e",
+  "vulnfeed-sdk": "05d26cda9595ead64f7c966124210613040a5770"
 }

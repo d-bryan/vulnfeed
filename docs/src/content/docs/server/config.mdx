@@ -9,13 +9,13 @@ sidebar:
 import { Code } from '@astrojs/starlight/components';
 import config from '../../../data/config.yaml?raw';
 
-The settings file has 28 settings, and every one is commented out, so the file as shipped changes nothing: each line shows its default. Uncomment a line to change it. The file below is the copy synced from vulnfeed, and the table after it explains each setting ([config.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/config.yaml)).
+The settings file has 28 settings, and every one is commented out, so the file as shipped changes nothing: each line shows its default. Uncomment a line to change it. The file below is the copy synced from vulnfeed, and the table after it explains each setting ([config.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/config.yaml)).
 
 <Code code={config} lang="yaml" title="deploy/config.yaml" />
 
 ## What each setting does
 
-A feed switched off is not loaded. Its earlier file stays under `storage.dir`, the API treats it as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed-docs/server/feeds/#feed-states)). Defaults and meanings come from the file's own comments. Effects come from the [deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md), the [feeds](/vulnfeed-docs/server/feeds/) page and the links in each row.
+A feed switched off is not loaded. Its earlier file stays under `storage.dir`, the API treats it as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed-docs/server/feeds/#feed-states)). Defaults and meanings come from the file's own comments. Effects come from the [deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md), the [feeds](/vulnfeed-docs/server/feeds/) page and the links in each row.
 
 ### Storage
 
@@ -31,17 +31,17 @@ A feed switched off is not loaded. Its earlier file stays under `storage.dir`, t
 
 ### CVE feeds
 
-Each switch is one feed, and its tables are in the [cve schema diagram](/vulnfeed-docs/server/database/cve/). Four feeds also have an advisories route, [`listCveAdvisories`](/vulnfeed-docs/server/routes/cve/#listcveadvisories): euvd, fortinet, paloalto and cisco ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)).
+Each switch is one feed, and its tables are in the [cve schema diagram](/vulnfeed-docs/server/database/cve/). Four feeds also have an advisories route, [`listCveAdvisories`](/vulnfeed-docs/server/routes/cve/#listcveadvisories): euvd, fortinet, paloalto and cisco ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/api/openapi.yaml)).
 
 | Setting | Meaning | Default | Effect |
 |---|---|---|---|
 | `sources.cve.nvd` | The NVD feed | `true` | Off: not loaded |
 | `sources.cve.vulncheck` | The VulnCheck feed | `true` | Off: not loaded |
-| `sources.cve.euvd` | The EUVD feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)) |
-| `sources.cve.cisco` | The Cisco advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)) |
-| `sources.cve.paloalto` | The Palo Alto advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)) |
+| `sources.cve.euvd` | The EUVD feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/api/openapi.yaml)) |
+| `sources.cve.cisco` | The Cisco advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/api/openapi.yaml)) |
+| `sources.cve.paloalto` | The Palo Alto advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/api/openapi.yaml)) |
 | `sources.cve.mitre` | The MITRE feed | `true` | Off: not loaded |
-| `sources.cve.fortinet` | The Fortinet advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/api/openapi.yaml)) |
+| `sources.cve.fortinet` | The Fortinet advisory feed | `true` | Off: not loaded, and its advisories answer empty ([openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/api/openapi.yaml)) |
 | `sources.cve.jvn` | The JVN feed | `false` | On: loaded. This is the one CVE feed that is off by default. |
 | `sources.cve.stale_after` | Age after which a CVE feed reports `stale` | unset, so the global value (`168h`) | Overrides the global threshold for CVE feeds only |
 
@@ -75,18 +75,18 @@ One list per family, in load order. Quote each release (`"16.0"`, not `16.0`), b
 
 | Setting | Meaning | Default | Effect |
 |---|---|---|---|
-| `sources.msrc.enabled` | The MSRC source as a whole | `true` | Off: both MSRC routes answer 404, even if its data remains ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)) |
+| `sources.msrc.enabled` | The MSRC source as a whole | `true` | Off: both MSRC routes answer 404, even if its data remains ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)) |
 | `sources.msrc.ref` | The branch, tag or commit of windows-vuln-feed to load | `main` | A branch moves with each ingest. A commit SHA pins the data, which is the rollback ([feeds](/vulnfeed-docs/server/feeds/#why-msrc-has-its-own-loader)). |
 | `sources.msrc.stale_after` | Age after which MSRC reports `stale` | unset, so the global value (`168h`) | Overrides the global threshold for MSRC only |
 
 ## Environment variables win
 
-When the environment and the file disagree, the environment wins. Compose sets `storage.dir` and the address `serve` listens on inside the container, so the file cannot change them. The global stale threshold is `VULNFEED_STALE_AFTER` (default `168h`), and `VULNFEED_CONFIG_FILE` points compose at a different file (a relative path is relative to `deploy/`) ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
+When the environment and the file disagree, the environment wins. Compose sets `storage.dir` and the address `serve` listens on inside the container, so the file cannot change them. The global stale threshold is `VULNFEED_STALE_AFTER` (default `168h`), and `VULNFEED_CONFIG_FILE` points compose at a different file (a relative path is relative to `deploy/`) ([deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md)).
 
 Two cases to know:
 
 - A list can be replaced from the environment, such as `VULNFEED_SOURCES_OVAL_UBUNTU=24.04` (comma-separated for several), but never emptied, because an empty variable counts as unset. That is why `[]` lives only in the file.
-- `VULNFEED_SERVER_ALLOWED_HOSTS` does nothing under compose, which passes the container a fixed set of variables without it, so `server.allowed_hosts` is the only way there. It works when you run the binary yourself, comma-separated ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)).
+- `VULNFEED_SERVER_ALLOWED_HOSTS` does nothing under compose, which passes the container a fixed set of variables without it, so `server.allowed_hosts` is the only way there. It works when you run the binary yourself, comma-separated ([deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md)).
 
 ## Recreate `serve` after a change
 
@@ -98,6 +98,6 @@ podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed
 
 ## What goes in `deploy/.env`
 
-Nothing has to. Every setting has a default, so compose starts without a `deploy/.env`, and the file exists only to change one: the publish address and port, the stale threshold, the memory limits, the proxy for `ingest`'s downloads and the settings file ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)). `VULNFEED_DATA` is the one that moves the data. Set it to an absolute host path and both services bind that directory in place of the `vfdata` volume, still read-only for `serve`.
+Nothing has to. Every setting has a default, so compose starts without a `deploy/.env`, and the file exists only to change one: the publish address and port, the stale threshold, the memory limits, the proxy for `ingest`'s downloads and the settings file ([deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md)). `VULNFEED_DATA` is the one that moves the data. Set it to an absolute host path and both services bind that directory in place of the `vfdata` volume, still read-only for `serve`.
 
 Both containers read the settings file, and it is mounted into both, so keep anything private out of it.

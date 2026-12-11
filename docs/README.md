@@ -51,7 +51,7 @@ Last checked on 2026-12-10.
 
 - [ ] None of the five vulnfeed repos has branch or tag rulesets yet. `system/branch-flow.md` describes the flow they should enforce.
 - [ ] `system/sdk.md` says the server's images on `ghcr.io` are private, which is still true: GHCR refuses an anonymous pull token for `d-bryan/vulnfeed`. Change that line once the packages are public.
-- [ ] The vulnfeed OpenAPI document has no top-level schema descriptions (none of its 65 schemas at `bb5683e` has one), so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
+- [ ] The vulnfeed OpenAPI document has no top-level schema descriptions (none of its 65 schemas at `4e8bc7d` has one), so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
 - [ ] Resolve each "I have not run it" hedge, by running the step or keeping the wording:
   - `sdk/overview.mdx`: the `pnpm add` of a local tarball (checked on a dummy package only), the Angular `npm link` route, and the README's `npm install` and `npm run build` route in the Angular folder. None was run against the SDK.
   - `sdk/patterns/service.mdx`: both versions ran against a stub server, not a loaded vulnfeed.

@@ -29,14 +29,14 @@ git clone https://github.com/d-bryan/vulnfeed-charts.git
 
 The siblings are found from git's common dir, so the same layout works from a worktree. `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` override where each one is, and `VF_ROOT` sets their parent directory.
 
-The stack also needs the two vulnfeed images, `localhost/vulnfeed:0.1.2` and `localhost/vulnfeed-data:0.1.2`, in Podman. Build them in the `vulnfeed` checkout, with `0.1.2` as the tag. The data image is built from the checkout's `data/` directory, and it needs a full export there: `make export` with every default item, then [`scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/scripts/verify-export-data.sh), both run from the `vulnfeed` checkout.
+The stack also needs the two vulnfeed images, `localhost/vulnfeed:0.1.2` and `localhost/vulnfeed-data:0.1.2`, in Podman. Build them in the `vulnfeed` checkout, with `0.1.2` as the tag. The data image is built from the checkout's `data/` directory, and it needs a full export there: `make export` with every default item, then [`scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/scripts/verify-export-data.sh), both run from the `vulnfeed` checkout.
 
 ```sh
 make export
 scripts/verify-export-data.sh
 ```
 
-The full export downloads more than 3 GB and takes about 20 minutes, and the NVD CPE feed unpacks about 8.7 GiB into the ingest container's `/tmp`, so the Podman machine needs room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/bb5683e4eb6188c646920223042456a925c2616e/deploy/README.md)). `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
+The full export downloads more than 3 GB and takes about 20 minutes, and the NVD CPE feed unpacks about 8.7 GiB into the ingest container's `/tmp`, so the Podman machine needs room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md)). `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
 
 Then build the two images, from the same checkout:
 
@@ -109,4 +109,4 @@ make down   # tilt down, then delete the cluster
 
 ## Where to go next
 
-The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/README.md#run-the-stack) and its [Makefile](https://github.com/d-bryan/vulnfeed-charts/blob/cd14886a51538d5e5ce0b6f299e875c5b80e2af8/Makefile). The README also covers installing the charts with plain Helm, the kind cluster, the data image and the chart checks. For why the data is an image and the charts build from sibling checkouts, read [the charts page](/vulnfeed-docs/system/charts/).
+The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#run-the-stack) and its [Makefile](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/Makefile). The README also covers installing the charts with plain Helm, the kind cluster, the data image and the chart checks. For why the data is an image and the charts build from sibling checkouts, read [the charts page](/vulnfeed-docs/system/charts/).

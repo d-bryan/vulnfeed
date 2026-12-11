@@ -8,9 +8,9 @@ sidebar:
 import Operation from '../../../../components/vulnfeed/Operation.astro';
 import SdkExample from '../../../../components/vulnfeed/SdkExample.astro';
 
-One of the three meta routes has an SDK method. `listSources` is generated in all five languages, while `health` and `ready` are the server's liveness and readiness probes and the SDK leaves them out (`excludeOperations` in [config/sdk-common.yaml](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/config/sdk-common.yaml)). Call those two over HTTP with the [curl commands on the Meta routes page](/vulnfeed-docs/server/routes/meta/#health).
+One of the three meta routes has an SDK method. `listSources` is generated in all five languages, while `health` and `ready` are the server's liveness and readiness probes and the SDK leaves them out (`excludeOperations` in [config/sdk-common.yaml](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/config/sdk-common.yaml)). Call those two over HTTP with the [curl commands on the Meta routes page](/vulnfeed-docs/server/routes/meta/#health).
 
-The list comes back as `items`, which the generated types mark nullable ([SourceList.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/10d962ec02571b9ec00f17fe3ae18c067e9d1046/sdks/typescript-fetch/src/models/SourceList.ts)), so every snippet counts a missing list as zero instead of failing. The TypeScript, Go, Java and Python snippets build their client from `VULNFEED_URL` and fall back to `http://127.0.0.1:8080`, while the Angular one takes its base URL from `BASE_PATH` in the app config. `make examples-check` compiles every snippet against the SDK at its pinned commit.
+The list comes back as `items`, which the generated types mark nullable ([SourceList.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/sdks/typescript-fetch/src/models/SourceList.ts)), so every snippet counts a missing list as zero instead of failing. The TypeScript, Go, Java and Python snippets build their client from `VULNFEED_URL` and fall back to `http://127.0.0.1:8080`, while the Angular one takes its base URL from `BASE_PATH` in the app config. `make examples-check` compiles every snippet against the SDK at its pinned commit.
 
 ## listSources
 
