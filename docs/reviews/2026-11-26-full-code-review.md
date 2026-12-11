@@ -1,6 +1,6 @@
 # Full code review, 2026-11-26
 
-A full review of the code, the application structure and the design, done once phases 0 to 3 were complete. Kept as a reference: the hardening proposals on the `hardening-proposals` branch cite its finding IDs (`CR-NNN`). This file is a dated snapshot. It is not part of the canonical design in `docs/architecture/`, and it is not updated as findings are fixed: each change that fixes one records the fix in its own artifacts.
+A full review of the code, the application structure and the design, done once phases 0 to 3 were complete. Kept as a reference: the hardening proposals cite its finding IDs (`CR-NNN`). They were written on a `hardening-proposals` branch, which was fast-forwarded into `master` and deleted; the changes they proposed are archived under `docs/archive/openspec/changes/archive/2026-11-2*`. This file is a dated snapshot. It is not part of the canonical design in `docs/architecture/`, and its findings are not edited as they are fixed: each change that fixes one records the fix in its own artifacts, and [Resolution](#resolution-as-of-2026-12-10) at the end gives the status of every high and medium finding.
 
 ## 1. Summary
 
@@ -713,7 +713,7 @@ These accepted risks were re-checked and not re-reported:
 
 ## 8. Finding-to-proposal map
 
-Every proposal below is on the `hardening-proposals` branch, in phase 4, ahead of the final pre-push step (`harden-e2e-checks`, then `review-security-pass`).
+Every proposal below was written on the `hardening-proposals` branch (since fast-forwarded into `master` and deleted), in phase 4, ahead of the final pre-push step (`harden-e2e-checks`, then `review-security-pass`).
 
 | Proposal | Findings | Owner decisions raised |
 | --- | --- | --- |
@@ -736,3 +736,44 @@ Doc updates these findings imply (each goes through its change's `sync-docs-<nam
 - `02-REQUIREMENTS.md:65`: "Readers see a root either old or new" (CR-012);
 - `09-VALIDATION-PLAN.md`: the TEST-021 wording (CR-029);
 - `add-cve-module` design.md:90: the rollback claim (CR-030), recorded in the archive and the `CLAUDE.md` bump checklist.
+
+## Resolution (as of 2026-12-10)
+
+The status of every high and medium finding at `master` `88dcb05`, checked against the code and the history. The findings above are unchanged. Statuses:
+
+- **fixed**: the commit that fixed it, and a test or line at `88dcb05` that shows the fix in place;
+- **obsolete**: fixed first, then the PostgreSQL code it was about was removed when storage moved to SQLite files (`owned-sqlite-storage`, `docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md`); the line that replaced it is given;
+- **open**: the defect is still there, with a GitHub issue labelled `code-review`.
+
+The 22 findings: 17 fixed, 4 obsolete, 1 open. No finding is "won't fix": no document records such a decision. Every test named below passes at `88dcb05` (`go test -count=1 -run`).
+
+| ID | Severity | Status | Evidence |
+| --- | --- | --- | --- |
+| CR-001 | high | fixed (`harden-ingest-runs`) | `f1c53dc`; `internal/ingest/source.go:157-163`; `TestSelectNoItems` (`internal/ingest/select_test.go:108`), `TestIngestOvalNoReleaseIsNothing` (`cmd/vulnfeed/ingest_test.go:599`) |
+| CR-002 | high | fixed (`guard-empty-loads`), kept through the SQLite move | `8e206f3`, `3f18587` (cpe), `f2bb6e5`, `aadaadf` (cve); again in `79e1eee` (cpe) and `7320585` (cve); `TestLoadFileEmptyFetchFails` (`internal/source/cpe/load_test.go:428`, `internal/source/cve/load_test.go:922`), `TestLoadFileEmptyLoadFails` (`internal/source/cve/load_test.go:941`) |
+| CR-003 | medium | obsolete | fixed in `802998a`, `28a5cbd`, `eab4aa9`, `7a8d793`, `394076b`; PostgreSQL removed in `c4abe1b`, `ab8406a`, `9ffca13`. Now each generation's read pool holds at most `readConns = 4` (`internal/store/reader.go:16`, `:324`), and a CVE batch at most `batchConcurrency` reads (`internal/source/cve/store.go:198`, `:261`). There is no per-query timeout on the SQLite reads |
+| CR-004 | medium | fixed | ingest `0a75654`, serve `fb4da63`; `internal/ingest/run.go:179-185`, `TestRunRecoversPanic` (`internal/ingest/run_test.go:342`), `TestIngestPanicExit3` (`cmd/vulnfeed/ingest_test.go:620`), `TestBatchRecoversWorkerPanic` (`internal/source/cve/recover_test.go:50`). See the note below on `cpe` search |
+| CR-005 | medium | fixed | `7d151c5`, `2653ca6`; `cmd/vulnfeed/ingest.go:69-77`; `TestIngestAllSourceStopsOthersRun` (`cmd/vulnfeed/ingest_test.go:655`), `TestRunStatusWriteFailsContinues` (`internal/ingest/run_test.go:379`) |
+| CR-006 | medium | obsolete | fixed in `6724aea`; `internal/db` removed in `ab8406a`. Now each source takes its own file lock in `storage.dir` (`internal/store/lock_unix.go:22`), `TestTryLockOtherSourceIndependent` (`internal/store/lock_test.go:35`) |
+| CR-007 | medium | fixed | `2725882`; `cmd/vulnfeed/serve.go:61-69`; `TestServeLimits` (`cmd/vulnfeed/serve_test.go:242`) |
+| CR-008 | medium | fixed | `92128b8`, `c877603`; `internal/ingest/upstream.go:56-66`, `:155-183`; `TestStallMidBodyFails` (`internal/ingest/transport_test.go:111`), `TestStalledFetchFailsItem` (`internal/source/oval/load_test.go:1094`) |
+| CR-009 | medium | fixed | `ac53153`, `373950c`; `internal/ingest/upstream.go:160-183`; `TestNVDFetchUsesProxy` (`internal/source/cpe/proxy_test.go:67`) |
+| CR-010 | medium | fixed | `be815c3`, `bfbc98a`; `recordBudget` (`internal/source/msrc/decode.go:20`); `TestDecodeRecordBudget` (`internal/source/msrc/decode_test.go:155`) |
+| CR-011 | medium | fixed | `f5d14de`, `38b8dae`, `d75aa9f`; `internal/source/msrc/source.go:67`; `TestLoadFileFailureKeepsCurrent` (`internal/source/msrc/load_test.go:387`); `-timeout 15m` (`Makefile:46`) |
+| CR-012 | medium | fixed, kept through the SQLite move | `7fcb925`, `de49483`, `5a1dbec`; generations in `5a0ffa4`; `TestPackagePageDuringRepublish` (`internal/source/oval/store_test.go:383`), `TestCveLookupDuringRepublish` (`:391`) |
+| CR-013 | medium | fixed | `23ce03c`, `6eb94d9`; carried into SQLite in `63433c2`; `TestLoadFileNoPackagesFails` (`internal/source/oval/load_test.go:648`), `TestUbuntuConvertUnknownPhrase` (`internal/source/oval/ubuntu_test.go:121`) |
+| CR-014 | medium | obsolete | confirmed by test in `425c36e`, fixed in `8137f75`; oval's PostgreSQL path removed in `7e3ae55`. Now oval's own schema has no `components` table (`internal/source/oval/sql/schema.sql`), and old generations are collected (`internal/store/build.go:109`, `:176`) |
+| CR-015 | medium | fixed | `ad79a3e`; `TestAdvisoryListKeepsCveIDsOnly` (`internal/source/cve/advisories_test.go:46`), `TestListCveAdvisoriesSkipsCveLess` (`:68`) |
+| CR-016 | medium | fixed, kept through the SQLite move | `440041b`, `2291d1e`; status files in `f9b0cfa`, `3f838c3`; `internal/status/endpoint.go:83-85`; `TestListSourcesFreshDeployment` (`internal/status/endpoint_test.go:275`), `TestFilesListMissingDir` (`internal/status/files_test.go:174`) |
+| CR-017 | medium | fixed | `01d8a1a`, `881455e`, `9d88405`; `internal/source/cpe/api.go:42-43`, `:67`; `TestListCpesImpossibleValues` (`internal/source/cpe/api_test.go:193`) |
+| CR-018 | medium | fixed | `f1f410f`, `248fd74`; `searchSlots` (`internal/source/cpe/api.go:78`); `TestSearchBusy` (`internal/source/cpe/api_test.go:381`), `TestRankTitlesCancelled` (`internal/source/cpe/search_test.go:188`) |
+| CR-019 | medium | **open**: issue "CR-019: three e2e security checks can pass vacuously" | three of the four checks remain: `deploy/e2e.sh:119-122` (`! $ENGINE run ...` passes when the run fails for any reason), `:199-205` (`! curl` passes on a timeout), `:579-581` (`serve_id` never checked non-empty). The fourth went with PostgreSQL (`9ffca13`). Its planned change, `harden-e2e-checks`, was withdrawn in `38af918` (`docs/architecture/08-IMPLEMENTATION-ROADMAP.md:229`) |
+| CR-020 | medium | fixed | `4383580`; `TestIngestAllBusySourceExit3` (`cmd/vulnfeed/ingest_test.go:471`) |
+| CR-021 | medium | fixed | `cdc9363`, `a70095f`; `TestSourcesStaleAfterPerSource` (`cmd/vulnfeed/modules_test.go:356`), `TestDerive` (`internal/status/derive_test.go:10`) |
+| CR-022 | medium | fixed (`lift-shared-module-code`) | `4406fba`, `e7389b1`, `c55b168`, `5cc6dec`, `b5a2bd5` (its `internal/db` opener became `store.NewReader`, `internal/store/reader.go:121`); `TestModuleVersion` (`internal/buildinfo/buildinfo_test.go:11`), `TestReadError` (`internal/api/readerror_test.go:39`), `TestListsReuseThenDropOnNewStamp` (`internal/cache/lists_test.go:66`) |
+
+Notes:
+
+- **CR-004, not in the review's scope:** `cpe`'s title search ranks in worker goroutines (`internal/source/cpe/search.go:133`, added in `41f96a9` before the review) that do not recover a panic, so a panic there would end `serve`. The comment at `internal/source/cve/recover.go:12` ("Only this module starts goroutines in serve") is wrong. Tracked as the issue "cpe title search workers do not recover a panic (CR-004 follow-up)".
+- The issues are opened by the owner (`gh issue create`, label `code-review`); each row names its issue's title until it can be linked by number.
+- The low and info findings (CR-023 to CR-057) were not re-checked here. Several of them are about PostgreSQL code that no longer exists.
