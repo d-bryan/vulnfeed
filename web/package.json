@@ -12,10 +12,10 @@
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "format": "prettier --write .",
-    "sdk:pack": "rm -f vendor/d-bryan-vulnfeed-sdk-fetch-*.tgz && pnpm --dir ../vulnfeed-sdk/sdks/typescript-fetch pack --pack-destination \"$PWD/vendor\" && pnpm install"
+    "sdk:pack": "scripts/sdk-pack.sh"
   },
   "dependencies": {
-    "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.0.tgz",
+    "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.3.tgz",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",
