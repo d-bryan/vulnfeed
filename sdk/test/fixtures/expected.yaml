@@ -7,8 +7,8 @@
 # every identifier from here.
 
 snapshot:
-  full: bf1a4427333786e6ec720ff4f501d0764804c494ca7d4db2b1222ed45cb411dc
-  partial: 006dc9865c79a3489b3c22359608daf499079155b38a752ca94400f9b6b9ff53
+  full: b0442857dd2d1f0b1020a556aad60269c46fe834fb8c87f944ba6dc22a2b844d
+  partial: f4dcaf92f0c859bbd059e1fe67c028d32d1d0d4008dd513f9c9a0bb727579d09
 
 # listSources items as source/feed/release, from test/fixtures/vulnfeed-config.yaml.
 sources:
