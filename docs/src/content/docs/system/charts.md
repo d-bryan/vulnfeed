@@ -18,7 +18,9 @@ flowchart TB
   pf -.-> serve
 ```
 
-`make up` creates the cluster if needed and starts Tilt, which builds the client image, loads the server's two local images (`localhost/vulnfeed:0.1.2` and `localhost/vulnfeed-data:0.1.2`) into the node, installs both charts and forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. There is no load step: the data is there when `serve` starts. `make e2e` does the same without the UI and exits 0 only when the smoke checks pass ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#run-the-stack)).
+`make up` creates the cluster if needed and starts Tilt, which builds the client image, loads the server's two local images (`localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3`) into the node, installs both charts and forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. There is no load step: the data is there when `serve` starts. `make e2e` does the same without the UI and exits 0 only when the smoke checks pass ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#run-the-stack)).
+
+The charts' own defaults are the published images instead, pinned by digest: the server 0.1.3, the client 0.1.0 and vulnfeed's demo data image. So a plain `helm install` on any cluster that meets the requirements below needs no values and nothing built, and from 0.3.0 both charts are on GHCR as OCI charts, `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client` ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#quick-install)).
 
 ## Five choices and what they cost
 
@@ -26,13 +28,15 @@ flowchart TB
 
 I picked two independent charts, one for the server and one for the client, that Tilt installs in order, the client after the server ([Tiltfile](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/Tiltfile)). Both also install with plain Helm, and the client chart finds the server through the server chart's Service by name, so the two only have to share a namespace ([values.yaml](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/charts/vulnfeed-client/values.yaml)).
 
-The cost is two installs instead of one, and an order a plain Helm user keeps by hand. There is no published client image yet either, so the client chart's `image` is required ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#install-with-helm)).
+The cost is two installs instead of one, and an order a plain Helm user keeps by hand ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#install-with-helm)).
 
 ### 2. The data is an image, mounted read-only
 
 `serve` reads vulnfeed's SQLite files from `data.image`, mounted as a Kubernetes image volume at `/var/lib/vulnfeed`, its `storage.dir`. The data image holds the whole `storage.dir` tree, built by the same vulnfeed version as `serve`. Nothing in the cluster writes it and nothing loads data, so `serve` is stateless ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#data-the-data-image)). The release has no claims and no Jobs, and `helm uninstall` leaves nothing behind ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#install-with-helm)).
 
-The cost is the platform and the disk. The chart needs Kubernetes 1.36 or later, on nodes whose container runtime supports image volumes; kind's containerd 2.3.4 works, and on a runtime without it the chart installs but the pod never starts ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#install-with-helm)). In the kind node, loading the 12 GB data image used about 22 GB of the Podman machine's disk, on top of Podman's own copy ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#data-the-data-image)).
+The default is vulnfeed's demo data image: five items (the MITRE CVE records, Debian 12 and Alpine 3.24 OVAL, MSRC and the NVD CPE dictionary), about 1.0 GB to pull and 2.9 GB unpacked, enough to try the API and the client without a sync. Palo Alto's terms forbid redistribution, so its advisories are not in it, and each feed's terms ship inside the image. A full data image with every source is about 12 GB and is built from an export in the vulnfeed checkout ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#data-the-data-image)).
+
+The cost is the platform and the disk. The chart needs Kubernetes 1.36 or later, where image volumes are stable, and its `kubeVersion` makes `helm install` refuse an older cluster. The nodes' runtime has to support image volumes too: CRI-O has since 1.31 and containerd since 2.1, and kind's containerd 2.3.4 is the only one tested. Helm cannot see the runtime, so on one without image volumes the chart installs but the pod never becomes ready ([chart requirements](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/charts/vulnfeed/README.md#requirements)). The chart has no fallback for that case by design: an init container copying the data into an `emptyDir` would cost a full copy per pod and a second loading path to test ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#without-image-volumes)). In the kind node, loading the 12 GB full data image used about 22 GB of the Podman machine's disk, on top of Podman's own copy ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#data-the-data-image)).
 
 ### 3. New data is a new tag, rolled out before the old pod goes
 
@@ -42,13 +46,13 @@ The cost: refreshing is by hand until there is a pipeline (export in the vulnfee
 
 ### 4. Pin everything, expose nothing
 
-Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Only local images named `localhost/<name>:<tag>` are exempt: Tilt's builds, the images Tilt loads, and the server chart's defaults until the vulnfeed images are published. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/CONTRIBUTING.md)).
+Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Only local images named `localhost/<name>:<tag>` are exempt: Tilt's builds and the images Tilt loads. The charts' defaults are the published images, pinned by index digest. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/CONTRIBUTING.md)).
 
 The cost is upkeep: Dependabot opens a weekly pull request into `staging` to keep the action pins current.
 
 ### 5. CI checks the charts, never a cluster
 
-CI lints, renders against the cluster's Kubernetes version with kubeconform, unit-tests with helm-unittest and packages both charts. Each job calls exactly one `make` target, and `parity-check` fails if the workflows and `make check` drift apart. Everything runs locally first, under act on Podman, before any GitHub runner ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#ci)).
+CI lints, renders against the cluster's Kubernetes version with kubeconform, unit-tests with helm-unittest and packages both charts. Each job calls exactly one `make` target, and `parity-check` fails if the workflows and `make check` drift apart. Everything runs locally first, under act on Podman, before any GitHub runner. A pushed `vX.Y.Z` tag runs the same chain, then pushes both packaged charts to GHCR as OCI charts and attaches them to a GitHub Release ([README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#ci)).
 
 The cost is that CI never installs the charts. That evidence comes from `make e2e`, which runs the server's `check-sources.sh`, the SDK's Go example and two requests through the client against the stack in kind ([smoke.sh](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/scripts/smoke.sh)).
 

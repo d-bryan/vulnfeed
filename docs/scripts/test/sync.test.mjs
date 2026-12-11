@@ -337,3 +337,22 @@ test('checkSync reports schemas.json changed when a row names a renamed template
   assert.equal(res.ok, false);
   assert.ok(res.diff.includes('changed: src/data/schemas.json'), res.diff.join('\n'));
 });
+
+test('sync writes each repo\'s latest release tag merged into the synced commit', async (t) => {
+  const { root, vfRoot, outDir, repos } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const g = (dir, ...args) => run('git', ['-C', dir, ...args]);
+  await g(repos.alpha.dir, 'tag', 'v0.9.0');
+  await g(repos.alpha.dir, 'tag', 'v0.10.0');
+  await g(repos.alpha.dir, 'tag', 'v1.0.0-rc.1');
+  // A release tagged on a commit that origin/master does not contain yet is not listed.
+  await g(repos.beta.dir, ...IDENTITY, 'commit', '--quiet', '--no-gpg-sign', '--allow-empty', '-m', 'unmerged');
+  await g(repos.beta.dir, 'tag', 'v2.0.0');
+  const releases = { out: 'src/data/releases.json', repos: ['alpha', 'beta'] };
+  const relManifest = { ...manifest, data: { releases } };
+  const { dataFiles } = await sync({ vfRoot, manifest: relManifest, outDir, fetch: false });
+  assert.deepEqual(dataFiles, ['src/data/releases.json']);
+  const text = await readFile(join(root, 'site', 'src', 'data', 'releases.json'), 'utf8');
+  assert.equal(text, JSON.stringify({ alpha: 'v0.10.0', beta: null }, null, 2) + '\n');
+  assert.deepEqual(await checkSync({ vfRoot, manifest: relManifest, outDir, fetch: false }), { ok: true, diff: [] });
+});

@@ -5,7 +5,8 @@ import { dirname, isAbsolute, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findVfRoot } from './lib/vf-root.mjs';
 import { destPathFor, slugFor } from './lib/routes.mjs';
-import { fetchMaster, resolveCommit, listFiles, listTree, readFile as readSource } from './lib/git.mjs';
+import { fetchMaster, resolveCommit, listFiles, listTree, readFile as readSource, tagsMergedInto } from './lib/git.mjs';
+import { latestRelease } from './lib/releases.mjs';
 import { buildSdkMeta, JAVA_SRC, SDK_FILES } from './lib/sdk-meta.mjs';
 import { renderPage } from './lib/transform.mjs';
 import { buildApi, compareOperations } from './lib/openapi.mjs';
@@ -47,6 +48,15 @@ function assertDataPath(out) {
 function renderProvenance(shas) {
   const sorted = Object.fromEntries(Object.entries(shas).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   return JSON.stringify(sorted, null, 2) + '\n';
+}
+
+/** `{ "<repo>": "vX.Y.Z" | null }`: each repo's latest release tag merged into the synced commit. */
+async function renderReleases({ repoDirs, shas }, repos) {
+  const entries = [];
+  for (const repo of [...repos].sort()) {
+    entries.push([repo, latestRelease(await tagsMergedInto(repoDirs[repo], shas[repo]))]);
+  }
+  return JSON.stringify(Object.fromEntries(entries), null, 2) + '\n';
 }
 
 /** The text of `repoPath` in `repo` at the commit the plan resolved. */
@@ -105,6 +115,9 @@ function dataGenerators(manifest) {
   ];
   if (data.provenance) {
     generators.push({ out: data.provenance.out, repos: data.provenance.repos, render: ({ shas }) => renderProvenance(shas) });
+  }
+  if (data.releases) {
+    generators.push({ out: data.releases.out, repos: data.releases.repos, render: (ctx) => renderReleases(ctx, data.releases.repos) });
   }
   if (data.api) {
     generators.push({ out: data.api.out, repos: [data.api.repo, data.api.sdkRepo], render: (ctx) => renderApi(ctx, data.api) });

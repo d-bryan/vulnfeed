@@ -6,9 +6,12 @@ const MAX_BUFFER = 64 * 1024 * 1024;
 
 const git = (repoDir, ...args) => run('git', ['-C', repoDir, ...args], { maxBuffer: MAX_BUFFER, encoding: 'utf8' });
 
-/** Update origin/master in the source repo (the only network call the sync makes). */
+/**
+ * Update origin/master and the tags in the source repo (the only network call the sync makes).
+ * The tags give the latest release (`releases.json`); a fetch of one branch does not bring them.
+ */
 export async function fetchMaster(repoDir) {
-  await git(repoDir, 'fetch', '--quiet', 'origin', 'master');
+  await git(repoDir, 'fetch', '--quiet', '--tags', 'origin', 'master');
 }
 
 /** Full 40-hex SHA of `ref`, or a "ref not found" error. */
@@ -56,4 +59,10 @@ export async function listTree(repoDir, sha, dir) {
 export async function readFile(repoDir, sha, path) {
   const { stdout } = await git(repoDir, 'show', `${sha}:${path}`);
   return stdout;
+}
+
+/** Sorted short names of the tags whose commit is reachable from `sha`. */
+export async function tagsMergedInto(repoDir, sha) {
+  const { stdout } = await git(repoDir, 'for-each-ref', `--merged=${sha}`, '--format=%(refname:short)', 'refs/tags/');
+  return stdout.split('\n').filter(Boolean).sort();
 }

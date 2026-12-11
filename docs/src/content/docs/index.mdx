@@ -8,15 +8,15 @@ import Hero from '../../components/obsidian/Hero.astro';
 import Section from '../../components/obsidian/Section.astro';
 import ArticleRow from '../../components/obsidian/ArticleRow.astro';
 import ProjectCard from '../../components/obsidian/ProjectCard.astro';
+import { heroBadges } from '../../lib/badges.mjs';
+import releases from '../../data/releases.json';
+import sdk from '../../data/sdk.json';
+import api from '../../data/api.json';
 
 <div class="ob-home">
 
 <Hero
-  badges={[
-    { label: 'Server v0.1.2 released', status: 'healthy' },
-    { label: 'Five SDKs at 0.1.0 (API 0.1.1)' },
-    { label: 'Four repos' },
-  ]}
+  badges={heroBadges({ releases, sdk, api })}
   headline="One contract, four repos"
   subtitle="vulnfeed loads public CVE, CPE, OVAL and MSRC data into SQLite files under storage.dir and serves it over one REST API. I split it into four repos that hand that API's contract down the line: a Go server, five SDKs generated from its OpenAPI file, a React client and Helm charts that run the stack on kind."
   actions={[
