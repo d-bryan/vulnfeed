@@ -42,7 +42,7 @@ You need Podman or Docker with Compose, and network access for the downloads. Do
 
 ### From the published images
 
-No clone and no build: one compose file runs the released images, `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` (0.1.1, pinned by digest, for `linux/amd64` and `linux/arm64`).
+No clone and no build: one compose file runs the released images, `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` (0.1.3, pinned by digest, for `linux/amd64` and `linux/arm64`).
 
 1. Download the compose file into an empty directory and start the API:
 
@@ -159,7 +159,7 @@ goreleaser builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 
 The design is written down before the code:
 
 - [`docs/architecture/`](docs/architecture/README.md): problem statement, requirements, quality attributes, domain model, architecture, roadmap, validation plan and open questions.
-- [`docs/architecture/adr/`](docs/architecture/adr/): the architecture decisions, from embedding the upstreams as libraries (ADR-001) to the loopback default (ADR-008).
+- [`docs/architecture/adr/`](docs/architecture/adr/): the architecture decisions, from embedding the upstreams as libraries (ADR-001) to the loopback default (ADR-008) and the service's own SQLite storage (ADR-009).
 - [`docs/superpowers/`](docs/superpowers/): the design spec (`specs/`) and implementation plan (`plans/`) of each change.
 - [`docs/archive/openspec/`](docs/archive/openspec/): the earlier record, kept read-only: the specification of each capability in [`specs/`](docs/archive/openspec/specs/), and every change made under it, archived with its proposal, design and tasks in [`changes/archive/`](docs/archive/openspec/changes/archive/).
 

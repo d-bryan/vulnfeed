@@ -58,7 +58,7 @@ These files in `.claude/rules/` load only when you read or edit a matching file.
    - `04-DOMAIN-MODEL.md`: DTOs and status states.
    - `06-ARCHITECTURE.md`: components, API surface, config, and the per-package detail.
    - `08-IMPLEMENTATION-ROADMAP.md`: phases and gates.
-   - `09-VALIDATION-PLAN.md`: TEST-001 to TEST-021.
+   - `09-VALIDATION-PLAN.md`: TEST-001 to TEST-023.
    - `10-OPEN-QUESTIONS.md`: Q-001 to Q-010.
 2. The package snapshot. Where it disagrees with `docs/architecture/`, `docs/architecture/` wins. The snapshot is the only place the fallbacks for TEST-002 and TEST-004 are written down.
 3. Change specs. `docs/superpowers/specs/` holds specs from 2026-12-04 on; `docs/archive/openspec/specs/` holds the requirements as they stood when OpenSpec was retired. A later spec wins over the archive.
@@ -116,7 +116,7 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 
 ## Hard rules
 
-- **Never contradict an accepted ADR** (all eight are accepted). If work shows one is wrong, stop and propose a superseding ADR; it needs the owner's sign-off.
+- **Never contradict an accepted ADR** (nine ADRs: ADR-009 superseded ADR-002, and the other eight are accepted). If work shows one is wrong, stop and propose a superseding ADR; it needs the owner's sign-off.
 - **Pin everything.** Upstream modules stay at the CON-003 versions, each tool runs from its own `tools/<name>/go.mod` with `go tool -modfile=<that file>`, GitHub Actions are pinned by SHA and images by digest. Never use `latest`.
 - **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything you can't verify `UNVERIFIED`.
 - **The canonical design changes only with the owner.** Each spec lists the `docs/architecture/` updates its change implies. Never edit the frozen package snapshot in `docs/`, or anything in `docs/archive/`.
