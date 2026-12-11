@@ -1,8 +1,14 @@
 # vulnfeed-client
 
+[![ci](https://github.com/d-bryan/vulnfeed-client/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed-client/actions/workflows/ci.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed-client?sort=semver)](https://github.com/d-bryan/vulnfeed-client/releases)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed-client)](LICENSE)
+
 A React demo for [vulnfeed](https://github.com/d-bryan/vulnfeed), a service that serves CVE, CPE, OVAL and Microsoft (MSRC) vulnerability data through one REST API. The demo shows that API used through its generated TypeScript SDK, [vulnfeed-sdk](https://github.com/d-bryan/vulnfeed-sdk). Every screen calls the server through `@d-bryan/vulnfeed-sdk-fetch` and shows which SDK method it called and what came back.
 
 The docs site, <https://d-bryan.github.io/vulnfeed-docs/>, covers how the five vulnfeed repos fit together: the server, the SDKs, this client, the Helm charts and the site itself.
+
+A working reference for consuming vulnfeed through the generated SDK: every operation, paging and error path, visible on screen.
 
 ![The CVE lookup screen for CVE-2023-38545](docs/screenshot.png)
 
@@ -87,15 +93,6 @@ The Linux runs used the commands `make export` composes, not `make` itself, sent
 
 Set the two ports in a `.env` here (see [`.env.example`](.env.example)) or in the shell. Both ports are bound to loopback only; vulnfeed has no authentication. The stack has no data volume of its own: `podman compose down` stops it and never touches the export.
 
-### Upgrading from the PostgreSQL stack
-
-Earlier versions of this stack ran PostgreSQL. Its data isn't migrated. With `VULNFEED_DATA` set, remove the old database container, then the old volume to free its space:
-
-```sh
-podman compose down --remove-orphans     # also removes vulnfeed-client-db
-podman volume rm vulnfeed-client_pgdata
-```
-
 The client container is an unprivileged nginx on a read-only root filesystem. It serves the app and proxies `/v1` to the server, so the browser only ever talks to one origin (vulnfeed has no CORS). Like vulnfeed itself, it answers only to a `localhost`, `127.0.0.1` or `[::1]` `Host` and returns 421 to anything else. That keeps vulnfeed's protection against DNS rebinding.
 
 Two environment variables change that for other deployments, such as a Kubernetes chart. Compose needs neither, since the image's defaults are its values:
@@ -169,6 +166,10 @@ src/
 ```
 
 Design and plan: [`docs/superpowers/`](docs/superpowers).
+
+## How this was built
+
+I set the design before any code: the intent, the screens and the rules every screen follows in [`docs/superpowers/specs/`](docs/superpowers/specs/), approved on 2026-12-01, and the done gate each change had to pass. Coding agents (Claude Code) wrote the implementation, one change at a time, each planned as a Superpowers design and then a plan ([`docs/superpowers/`](docs/superpowers/)). The gate is `make check`, which CI runs too (typecheck, oxlint, the Vitest suite over the real SDK classes, Prettier, the repo's link and script checks, the production build), plus a look at each changed screen in a browser against the running server, which CI can't do. [`CLAUDE.md`](CLAUDE.md) holds the instructions the agents work from, and [`.claude/skills/`](.claude/skills/) holds two skills: one for adding a screen, one for running that gate. The commit history is the agents' task-level record, about 50 commits between 2026-12-01 and 2026-12-10.
 
 ## Data
 

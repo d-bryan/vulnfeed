@@ -49,6 +49,15 @@ A tag that fails a check is never moved or deleted: fix `master` and cut the nex
 
 `make ci-release TAG=vX.Y.Z` runs `verify` under act for a local tag, from a clone that has `origin/master` (act copies `.git`, and a git worktree's `.git` only points elsewhere); its event skips `image` and `release`, so nothing is published.
 
+## Upgrading a local stack from PostgreSQL
+
+Versions of this stack before vulnfeed's SQLite storage (vulnfeed v0.1.1) ran PostgreSQL. Its data isn't migrated. With `VULNFEED_DATA` set, remove the old database container, then the old volume to free its space:
+
+```sh
+podman compose down --remove-orphans     # also removes vulnfeed-client-db
+podman volume rm vulnfeed-client_pgdata
+```
+
 ## GitHub settings
 
 The repository owner applies these once, after the first push:
