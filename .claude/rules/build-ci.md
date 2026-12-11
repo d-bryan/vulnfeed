@@ -43,6 +43,7 @@ CI never starts a database (`simplify-ci-release`).
 - A `v*` tag runs those checks and `tag-on-master`, which requires the tagged commit to be on `master` (push `master` before the tag; `v0.1.2` failed here and published nothing). Then come:
   - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags, never `latest`. `fail-fast` is off, so one image failing does not cancel the other. The data image is not built here: its context is an export, which a checkout never has;
   - `release`: goreleaser's GitHub release. `release.disable` is false only under `GITHUB_ACTIONS`.
+- `data-demo.yml` (SRV-05) is manual only (`workflow_dispatch` with a release tag): it checks free disk (10 GiB), exports `DEMO_SYNC` with that release's published ingest image, and pushes `vulnfeed-data:X.Y.Z-demo` for amd64 and arm64. Publishing third-party data stays the owner's call per release.
 - Integration tests and e2e run only locally.
 
 ## Git hooks and contributing

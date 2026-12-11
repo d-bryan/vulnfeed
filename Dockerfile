@@ -154,6 +154,31 @@ COPY status/ /var/lib/vulnfeed/status/
 COPY SHA256SUMS /var/lib/vulnfeed/SHA256SUMS
 
 
+# Demo data (SRV-05): a small export for trying the API, published as
+# ghcr.io/<owner>/vulnfeed-data:X.Y.Z-demo by the manual data-demo workflow.
+# The build context is make data-demo-export's DEMO_DIR: the export in data/
+# and DATA-SOURCES.md, the terms and notice of each feed it holds. The data is
+# not Apache-2.0: each feed keeps its publisher's terms (DATA-SOURCES.md).
+FROM docker.io/library/busybox:1.38.0-glibc@sha256:99813cb178ace2cd9c6c53ee3bddef5d2f5708aa438335111d7a9e3c5e1aaebe AS data-demo
+
+ARG CREATED="unknown"
+ARG REVISION="unknown"
+ARG URL="https://github.com/d-bryan/vulnfeed"
+ARG VERSION="0.1.0"
+
+LABEL org.opencontainers.image.source="${URL}" \
+    org.opencontainers.image.licenses="LicenseRef-vulnfeed-data-sources" \
+    org.opencontainers.image.title="Vulnfeed Demo Data Container" \
+    org.opencontainers.image.description="A small vulnfeed storage.dir for trying the API; each feed under its own terms, see /usr/share/doc/vulnfeed/DATA-SOURCES.md" \
+    org.opencontainers.image.version="${VERSION}" \
+    org.opencontainers.image.url="${URL}" \
+    org.opencontainers.image.documentation="${URL}/blob/master/DATA-SOURCES.md" \
+    org.opencontainers.image.created="${CREATED}" \
+    org.opencontainers.image.revision="${REVISION}"
+
+COPY DATA-SOURCES.md /usr/share/doc/vulnfeed/DATA-SOURCES.md
+COPY data/ /var/lib/vulnfeed/
+
 # Serve: distroless static with CA certificates and tzdata, a non-root user,
 # no shell and no git.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS serve

@@ -1,0 +1,96 @@
+# data-demo (SRV-05): the demo data image, ghcr.io/<owner>/vulnfeed-data:X.Y.Z-demo,
+# for linux/amd64 and linux/arm64. It holds a small export (`make
+# data-demo-export`: the feeds in the Makefile's DEMO_SYNC) and DATA-SOURCES.md,
+# each feed's terms and notice.
+#
+# Manual only, never on a push or a tag: publishing third-party data is the
+# owner's call per release (OWN-02), and it downloads several GB from the feeds.
+# Run it after the release tag's ci.yml run has published the ingest image, which
+# does the export. The data itself is arch-independent SQLite: the image has no
+# RUN step, so the arm64 variant needs no emulation.
+name: data-demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (vX.Y.Z) whose published ingest image does the export"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-demo
+  cancel-in-progress: false
+
+jobs:
+  data-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ inputs.tag }}
+      # Measured 2026-12-10: the export is 2.7 GiB (1.0 GiB compressed). 10 GiB
+      # leaves room for the ingest image, its downloads under /tmp (not
+      # measured) and BuildKit's copy of the context (deploy/README.md).
+      MIN_FREE_GIB: "10"
+    steps:
+      - name: Check the tag and the free disk space
+        run: |
+          if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag must be vX.Y.Z, got '$TAG'"
+            exit 1
+          fi
+          free=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          echo "free on /: ${free} GiB (need ${MIN_FREE_GIB})"
+          if [ "$free" -lt "$MIN_FREE_GIB" ]; then
+            echo "::error::only ${free} GiB free on /, the demo export needs ${MIN_FREE_GIB} GiB; push the image by hand instead (deploy/README.md, Demo data image)"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Use the release's ingest image for the export
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version=${TAG#v}
+          docker pull "ghcr.io/${OWNER}/vulnfeed-ingest:${version}"
+          docker tag "ghcr.io/${OWNER}/vulnfeed-ingest:${version}" localhost/vulnfeed-ingest:local
+      - name: Export the demo feeds (make data-demo-export)
+        run: make data-demo-export ENGINE=docker
+      - name: Free disk after the export
+        run: df -h /
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/vulnfeed-data
+          tags: |
+            type=semver,pattern={{version}},value=${{ inputs.tag }},suffix=-demo
+          flavor: |
+            latest=false
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: build/data-demo
+          file: Dockerfile
+          target: data-demo
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CREATED=${{ steps.meta.outputs.created }}
+            REVISION=${{ github.sha }}
+            URL=${{ github.server_url }}/${{ github.repository }}
+            VERSION=${{ steps.meta.outputs.version }}
