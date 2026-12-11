@@ -43,7 +43,7 @@ Add this dependency to your project's POM:
 <dependency>
   <groupId>io.github.dbryan</groupId>
   <artifactId>vulnfeed-sdk</artifactId>
-  <version>0.1.3</version>
+  <version>0.1.4</version>
   <scope>compile</scope>
 </dependency>
 ```
@@ -53,7 +53,7 @@ Add this dependency to your project's POM:
 Add this dependency to your project's build file:
 
 ```groovy
-compile "io.github.dbryan:vulnfeed-sdk:0.1.3"
+compile "io.github.dbryan:vulnfeed-sdk:0.1.4"
 ```
 
 ### Others
@@ -66,7 +66,7 @@ mvn clean package
 
 Then manually install the following JARs:
 
-- `target/vulnfeed-sdk-0.1.3.jar`
+- `target/vulnfeed-sdk-0.1.4.jar`
 - `target/lib/*.jar`
 
 ## Getting Started

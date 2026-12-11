@@ -9,7 +9,7 @@ const (
 	// SPEC_SHA256 is the SHA-256 of the server's OpenAPI 3.0 file the SDK was generated from.
 	SPEC_SHA256 = "cbef65c7283e4ef7b7731f4f2df406c25e04c8c33147ead5c9ea8c220d4885de"
 	// SDK_VERSION is this SDK's version.
-	SDK_VERSION = "0.1.3"
+	SDK_VERSION = "0.1.4"
 	// GENERATOR_VERSION is the openapi-generator version that generated it.
 	GENERATOR_VERSION = "7.25.0"
 )
