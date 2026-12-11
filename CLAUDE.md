@@ -35,7 +35,8 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `docs/superpowers/` | Per change: `specs/YYYY-MM-DD-<topic>-design.md` and `plans/YYYY-MM-DD-<topic>.md` |
 | `docs/archive/openspec/` | Read-only record of the OpenSpec process, retired 2026-12-04 (14 specs, 59 changes) |
 | `docs/reviews/` | Dated code reviews |
-| `README.md`, `LICENSE` | Public overview (quick start checked as written; no account of how it was built) and the unmodified Apache-2.0 licence |
+| `README.md`, `LICENSE` | Public overview (quick start checked as written; "How this was built" is the owner's wording) and the unmodified Apache-2.0 licence |
+| `docs/README.md`, `.claude/README.md` | The map of `docs/` (design first, then the process record), and what each hook enforces; keep both in step when a directory or hook changes |
 
 ## Path-scoped rules
 
