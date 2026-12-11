@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests for scripts/release.sh in a throwaway repo, with a stub gh on PATH
-# (nothing is ever released).
+# Tests for scripts/release.sh in a throwaway repo, with stub gh and helm on
+# PATH (nothing is ever released or pushed). Both stubs append to one calls
+# file, so the order of the push and the release is checked too.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/../release.sh"
@@ -13,9 +14,20 @@ mkdir -p "$stubs"
 cat >"$stubs/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >"$GH_RECORD"
+echo "gh $*" >>"$CALLS"
 EOF
-chmod +x "$stubs/gh"
+# helm registry login records what it read on stdin, to check the token
+# arrives there and never as an argument.
+cat >"$stubs/helm" <<'EOF'
+#!/usr/bin/env bash
+echo "helm $*" >>"$CALLS"
+case "$1 $2" in
+"registry login") echo "stdin: $(cat)" >>"$CALLS" ;;
+esac
+EOF
+chmod +x "$stubs/gh" "$stubs/helm"
 record="$tmp/gh-args"
+calls="$tmp/calls"
 
 repo="$tmp/repo"
 git init -q -b master "$repo"
@@ -39,7 +51,9 @@ run() {
 	shift
 	git -C "$repo" switch -q "$br"
 	rm -f "$record"
-	(cd "$repo" && env -u ACT -u RELEASE_DRY_RUN -u RELEASE_BRANCH -u GITHUB_ACTIONS PATH="$stubs:$PATH" GH_RECORD="$record" "$@" bash "$script") >"$tmp/out" 2>&1
+	: >"$calls"
+	(cd "$repo" && env -u ACT -u RELEASE_DRY_RUN -u RELEASE_BRANCH -u GITHUB_ACTIONS -u CHART_OCI -u GH_TOKEN -u GITHUB_ACTOR \
+		PATH="$stubs:$PATH" GH_RECORD="$record" CALLS="$calls" "$@" bash "$script") >"$tmp/out" 2>&1
 	rc=$?
 }
 check() { # check <description> <condition...>
@@ -59,6 +73,16 @@ says() { grep -qF -- "$1" "$tmp/out"; }
 released() { [ -f "$record" ]; }
 # shellcheck disable=SC2329
 not() { ! "$@"; }
+# shellcheck disable=SC2329
+pushed() { grep -q '^helm ' "$calls"; }
+# shellcheck disable=SC2329
+call() { grep -qxF -- "$1" "$calls"; }
+# shellcheck disable=SC2329
+call_line() { grep -nxF -- "$1" "$calls" | cut -d: -f1; }
+# shellcheck disable=SC2329
+before() { [ "$(call_line "$1")" -lt "$(call_line "$2")" ]; }
+# shellcheck disable=SC2329
+no_token_in_args() { ! grep -q '^helm .*s3cret' "$calls"; }
 
 run master
 check "no TAG: usage error (2)" [ "$rc" -eq 2 ]
@@ -83,17 +107,40 @@ check "a missing package: refused, naming it" [ "$rc" -eq 1 ] && check "  … di
 run master TAG=v0.1.0
 check "all good, but not on GitHub Actions: a dry run only (exit 0)" [ "$rc" -eq 0 ]
 check "  … gh never runs (a local make release can't publish)" not released
+check "  … nor helm (nothing is pushed)" not pushed
 check "  … and says why" says "not on GitHub Actions"
+check "  … printing each chart's OCI push" says "helm push dist/a-0.1.0.tgz oci://ghcr.io/d-bryan/charts"
+check "  … (both charts)" says "helm push dist/b-0.1.0.tgz oci://ghcr.io/d-bryan/charts"
 
-run master TAG=v0.1.0 GITHUB_ACTIONS=true
+run master TAG=v0.1.0 GITHUB_ACTIONS=true GH_TOKEN=s3cret GITHUB_ACTOR=octo
 check "all good on GitHub Actions: releases (exit 0)" [ "$rc" -eq 0 ]
 check "  … gh release create with the tag, notes and both packages" \
 	grep -qxF "release create v0.1.0 --verify-tag --title v0.1.0 --generate-notes dist/a-0.1.0.tgz dist/b-0.1.0.tgz" "$record"
+check "  … logs in to ghcr.io as the actor" call "helm registry login ghcr.io --username octo --password-stdin"
+check "  … with the token on stdin" call "stdin: s3cret"
+check "  … never as an argument" no_token_in_args
+check "  … pushes both charts to oci://ghcr.io/d-bryan/charts" call "helm push dist/a-0.1.0.tgz oci://ghcr.io/d-bryan/charts"
+check "  … (b too)" call "helm push dist/b-0.1.0.tgz oci://ghcr.io/d-bryan/charts"
+# A push can be re-run (same tag); a second gh release create can't, so the
+# release comes last.
+check "  … before the GitHub Release" before "helm push dist/b-0.1.0.tgz oci://ghcr.io/d-bryan/charts" \
+	"gh release create v0.1.0 --verify-tag --title v0.1.0 --generate-notes dist/a-0.1.0.tgz dist/b-0.1.0.tgz"
+
+run master TAG=v0.1.0 GITHUB_ACTIONS=true GH_TOKEN=s3cret GITHUB_ACTOR=octo CHART_OCI=oci://registry.example/team/charts
+check "CHART_OCI picks another registry: exit 0" [ "$rc" -eq 0 ]
+check "  … logs in to its host" call "helm registry login registry.example --username octo --password-stdin"
+check "  … and pushes there" call "helm push dist/a-0.1.0.tgz oci://registry.example/team/charts"
+
+run master TAG=v0.1.0 GITHUB_ACTIONS=true GITHUB_ACTOR=octo
+check "on GitHub Actions without GH_TOKEN: refused" [ "$rc" -eq 1 ]
+check "  … saying so" says "GH_TOKEN"
+check "  … before anything is pushed or released" not pushed
 
 run master TAG=v0.1.0 ACT=true GITHUB_ACTIONS=true
 check "under act: a dry run (exit 0)" [ "$rc" -eq 0 ]
 check "  … gh never runs" not released
 check "  … prints what it would run" says "dry run (under act): gh release create v0.1.0"
+check "  … helm never runs" not pushed
 
 run feature TAG=v0.1.0 RELEASE_BRANCH=feature RELEASE_DRY_RUN=1
 check "RELEASE_BRANCH checks another branch (local act runs)" [ "$rc" -eq 0 ]

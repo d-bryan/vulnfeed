@@ -1,6 +1,7 @@
 # package: the last link of the chain (ci.yml, release.yml), after test.
 # helm package both charts and keep the .tgz files as the run's `charts`
-# artifact. Nothing is pushed to a chart repository or registry.
+# artifact. This job pushes nothing; release.yml's release job pushes the
+# charts to GHCR.
 name: package
 
 on:

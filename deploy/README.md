@@ -47,6 +47,14 @@ so no values are needed. The data is vulnfeed's demo set, five feeds in a
 v1.37.0 on a Podman machine, Apple silicon) the server install took 45 s, 41 s
 of it pulling the data image, and the client install took 5 s.
 
+From 0.3.0 each release is also on GHCR as an OCI chart, so the clone is
+optional:
+
+```sh
+helm install vulnfeed oci://ghcr.io/d-bryan/charts/vulnfeed --version 0.3.0 --wait --timeout 10m
+helm install vulnfeed-client oci://ghcr.io/d-bryan/charts/vulnfeed-client --version 0.3.0 --wait
+```
+
 ## Prerequisites
 
 For the checks and the local stack:
@@ -105,8 +113,8 @@ helm test vulnfeed-client --kube-context kind-vulnfeed
 The workflows check the charts and the scripts: no cluster, no image builds.
 They run as a chain of reusable workflows, `build → test → package`
 (`ci.yml`), on pushes to `master` and pull requests into it; a pushed
-`vX.Y.Z` tag runs the same chain and then attaches the packaged charts to a
-GitHub Release (`release.yml`). CONTRIBUTING has the jobs, the required checks
+`vX.Y.Z` tag runs the same chain, then pushes the packaged charts to GHCR as
+OCI artifacts and attaches them to a GitHub Release (`release.yml`). CONTRIBUTING has the jobs, the required checks
 and how to release. Run them locally with [act](https://github.com/nektos/act)
 on Podman before any GitHub runner:
 

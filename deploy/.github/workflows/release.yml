@@ -1,12 +1,13 @@
 # Release: on a pushed vX.Y.Z tag, the same chain as ci.yml (build -> test ->
-# package), then package the tagged commit and attach the charts to a GitHub
+# package), then package the tagged commit, push the charts to GHCR as OCI
+# artifacts (oci://ghcr.io/d-bryan/charts) and attach them to a GitHub
 # Release.
 #
-# The owner tags (on master) and pushes the tag; nothing here tags or pushes.
-# make release (which runs make package first) refuses unless the tag equals
-# every chart's version and the tagged commit is on master
-# (scripts/release.sh). Only the release job can write, and only to this
-# repository's releases.
+# The owner tags (on master) and pushes the tag; nothing here tags or pushes
+# git refs. make release (which runs make package first) refuses unless the
+# tag equals every chart's version and the tagged commit is on master
+# (scripts/release.sh). Only the release job can write: this repository's
+# releases, and its packages on GHCR.
 name: release
 
 on:
@@ -42,6 +43,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      packages: write
     steps:
       # Full history, so master is there to check the tag against.
       - name: checkout
@@ -53,7 +55,7 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-      - name: package the tagged commit; a GitHub Release with the charts
+      - name: package the tagged commit; push the charts to GHCR; a GitHub Release with them
         env:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}

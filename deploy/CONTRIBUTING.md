@@ -38,9 +38,12 @@ feature/<name> --PR--> master --tag vX.Y.Z--> GitHub Release
   git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0
   ```
 
-  `release.yml` runs the whole chain again, then packages the tagged commit
-  and attaches both charts to a GitHub Release with generated notes. It refuses a tag that
-  isn't every chart's version or isn't on `master`.
+  `release.yml` runs the whole chain again, then packages the tagged commit,
+  pushes both charts to `oci://ghcr.io/d-bryan/charts` and attaches them to
+  a GitHub Release with generated notes. It refuses a tag that isn't every
+  chart's version or isn't on `master`. The first push creates the GHCR
+  packages `charts/vulnfeed` and `charts/vulnfeed-client` as private; the
+  owner makes them public once, in each package's settings.
 
 ## Checks
 
@@ -84,12 +87,14 @@ job calls exactly one `make` target:
 | `build.yml` | `branch-flow`, `version`, `lint`, `render` |
 | `test.yml` | `unit`, `repo` (pins, parity, script and hook tests, shell lint, chart READMEs) |
 | `package.yml` | `package` (`helm package`, kept as the run's `charts` artifact) |
-| `release.yml` | the same chain, then `release` (`make release`: package, then the GitHub Release), on a pushed `vX.Y.Z` tag |
+| `release.yml` | the same chain, then `release` (`make release`: package, push both charts to `oci://ghcr.io/d-bryan/charts`, then the GitHub Release), on a pushed `vX.Y.Z` tag |
 
 [`ci.yml`](.github/workflows/ci.yml) runs `build → test → package` on pull
 requests into `master` and on pushes to it. Nothing is
-deployed, built or published except the GitHub Release a tag creates. Every
-workflow is read-only except the `release` job, which can write releases.
+deployed, built or published except what a tag creates: the GitHub Release
+and the charts on GHCR. Every
+workflow is read-only except the `release` job, which can write releases
+and packages.
 
 ### Running it locally with act
 
