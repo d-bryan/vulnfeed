@@ -50,7 +50,10 @@ data:
   # image-data`) and set this to it (the README's "Data: the data image").
   # New data is a new reference: `helm upgrade --set data.image=...` rolls
   # the pods, `helm rollback` goes back. Use a new tag per data build; a
-  # reused tag changes nothing in the Deployment, so nothing restarts.
+  # reused tag changes nothing in the Deployment, so nothing restarts. Image
+  # volumes need Kubernetes 1.36 or later (kubeVersion refuses older) and a
+  # node runtime that supports them, e.g. containerd 2.3 (see the chart's
+  # Requirements).
   image: ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f
   # -- Pull policy for the data image. IfNotPresent uses an image already on
   # the node, e.g. one loaded with `kind load`.

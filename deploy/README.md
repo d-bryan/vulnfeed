@@ -224,12 +224,27 @@ kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
   source, build a full data image, push it to a registry the nodes can reach
   and set `data.image` (and `imagePullSecrets` for a private registry: the
   kubelet pulls the data image with the pod's pull secrets).
-- The chart needs Kubernetes 1.36 or later (image volumes), on nodes whose
-  container runtime supports image volumes. Kubernetes' docs name no minimum
-  runtime version; kind's containerd 2.3.4 works. On a runtime without it,
-  the chart installs but serve's pod never starts (`--wait` times out).
+- The server chart needs Kubernetes 1.36 or later, where image volumes are
+  stable (beta from 1.33, on by default from 1.35); its `kubeVersion` makes
+  `helm install` refuse an older cluster. The nodes' container runtime must
+  support image volumes too: CRI-O since 1.31, containerd since 2.1, and
+  containerd recommends 2.3.0 or later for Kubernetes 1.36. kind v0.33.0's
+  containerd 2.3.4 works; nothing else has been tried. Helm can't see the
+  runtime, so on one without image volumes the install succeeds and serve's
+  pod never becomes Ready (`--wait` times out); `kubectl describe pod` on it
+  shows why, and the install notes print that command.
 - `helm uninstall` leaves nothing behind: the release has no claims and no
   Jobs.
+
+### Without image volumes
+
+The chart has no fallback for a runtime without image volumes, by design. One
+could be added: an init container that copies `data.path` out of the data
+image into an `emptyDir` (or a Job that fills a PersistentVolumeClaim), with
+serve reading that copy. The cost is a full copy per pod before serve starts
+(2.9 GB for the demo data, about 12 GB for full data), node disk for that
+copy, and a second way of loading data to test and keep in step. It's a
+design decision, not built.
 
 ### From 0.1.x
 

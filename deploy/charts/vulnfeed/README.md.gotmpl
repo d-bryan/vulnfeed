@@ -13,6 +13,21 @@ The chart runs:
   when serve starts. Nothing loads or writes data in the cluster; new data is
   a new image.
 
+## Requirements
+
+- Kubernetes 1.36 or later. Image volumes are stable from 1.36 (alpha in
+  1.31, beta from 1.33, on by default from 1.35), and the chart's
+  `kubeVersion` makes `helm install` refuse an older cluster.
+- A container runtime on the nodes that supports image volumes; the chart
+  mounts a `subPath` of one (`data.path`). CRI-O has supported image volumes
+  since 1.31 and containerd since 2.1, and containerd recommends 2.3.0 or
+  later for Kubernetes 1.36. Tested with containerd 2.3.4 (kind v0.33.0,
+  Kubernetes 1.37.0); no other runtime or version has been tried.
+- Helm can't see what the nodes' runtime supports, so on one without image
+  volumes the install succeeds and serve's pod never becomes Ready.
+  `kubectl describe pod` on it shows why; the install notes print the
+  command.
+
 ## Install
 
 The defaults are published on GHCR, pinned by their index digests, and the
@@ -36,11 +51,6 @@ helm test vulnfeed
   the multi-gigabyte data image before serve starts, so give `--wait` a
   `--timeout 30m` (Helm's default is 5m; the rollout's own deadline,
   `serve.progressDeadlineSeconds`, is 30 minutes).
-- Needs Kubernetes 1.36 or later: image volumes are on by default from 1.36.
-  The nodes' container runtime must support image volumes too (Kubernetes'
-  docs name no minimum version; kind's containerd 2.3.4 works). On one that
-  doesn't, the chart installs but serve's pod never starts (`--wait` times
-  out).
 - New data: `helm upgrade ... --reset-then-reuse-values --set
   data.image=<new image> --wait --timeout 30m` rolls serve with
   `maxUnavailable: 0`; `helm rollback` goes back. Use a new tag per data
