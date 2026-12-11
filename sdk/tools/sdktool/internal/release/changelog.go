@@ -16,10 +16,19 @@ import (
 )
 
 const (
-	versionsEnv = "tools/versions.env"
-	unreleased  = "## Unreleased"
-	tooling     = "### Tooling"
+	versionsEnv     = "tools/versions.env"
+	unreleased      = "## Unreleased"
+	tooling         = "### Tooling"
+	requirementsSub = "### Requirements"
+	requirementsDir = "docs/requirements"
+	// noChanges is the body of a release with no API, tooling or requirement change.
+	noChanges = "No changes since the previous release."
 )
+
+// sdkCapabilities are the capabilities whose requirements describe what the
+// SDKs and the API reference do; their requirement changes are listed in the
+// changelog. The repository's own tooling capabilities are not (ADR-0024).
+var sdkCapabilities = []string{"sdk-generation", "sdk-customization", "sdk-scenarios", "api-docs"}
 
 // names are the display names of the keys of tools/versions.env. A key stays
 // after its pin is removed (OPENSPEC, ADR-0021) so the "<name> removed" line of
@@ -31,18 +40,27 @@ var names = map[string]string{
 	"OASDIFF": "oasdiff", "ASCIIDOCTOR": "asciidoctor", "POSTGRES": "PostgreSQL",
 }
 
-// ChangelogTooling writes the Tooling lines of the changes since the latest
-// tag into CHANGELOG.md (capability changelog; design D3).
+// ChangelogTooling writes the Requirements and Tooling lines of the changes
+// since the latest tag into CHANGELOG.md (capability changelog; design D3,
+// ADR-0024).
 func ChangelogTooling(r Repo) error {
 	const sub = "changelog-tooling"
-	lines, err := r.toolingLines()
+	toolLines, err := r.toolingLines()
 	if err != nil {
 		return cli.Fail(sub, versionsEnv, err.Error())
 	}
+	reqLines, err := r.requirementLines()
+	if err != nil {
+		return cli.Fail(sub, requirementsDir, err.Error())
+	}
+	// Requirements come first: they say what changed for an SDK user.
+	blocks := []generated{{requirementsSub, reqLines}, {tooling, toolLines}}
+	changed := len(reqLines) > 0 || len(toolLines) > 0
+
 	path := filepath.Join(r.Root, Changelog)
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		if len(lines) == 0 {
+		if !changed {
 			return nil
 		}
 		raw = []byte("# Changelog\n")
@@ -55,24 +73,40 @@ func ChangelogTooling(r Repo) error {
 	}
 	doc := parseChangelog(string(raw))
 	i := doc.find(target)
-	if i >= 0 && slices.Equal(toolingOf(doc.sections[i].body), lines) {
+	if i < 0 && !changed {
 		return nil
 	}
-	if i < 0 && len(lines) == 0 {
-		return nil
-	}
-	if i < 0 {
+	created := i < 0
+	if created {
 		doc.sections = append([]section{{heading: target}}, doc.sections...)
 		i = 0
 	}
-	body := withoutTooling(doc.sections[i].body)
-	if len(lines) > 0 {
-		block := tooling + "\n\n- " + strings.Join(lines, "\n- ")
+	old := doc.sections[i].body
+	body := old
+	for _, b := range blocks {
+		body = withoutSubsection(body, b.heading)
+	}
+	// A release prepared without changes that has some now loses the line,
+	// and gets it back when they go.
+	if body == noChanges && changed {
+		body = ""
+	}
+	for _, b := range blocks {
+		if len(b.lines) == 0 {
+			continue
+		}
+		block := b.heading + "\n\n- " + strings.Join(b.lines, "\n- ")
 		if body == "" {
 			body = block
 		} else {
 			body += "\n\n" + block
 		}
+	}
+	if body == "" && target != unreleased && old != "" {
+		body = noChanges
+	}
+	if body == old && !created {
+		return nil
 	}
 	doc.sections[i].body = body
 	if body == "" && target == unreleased {
@@ -82,6 +116,12 @@ func ChangelogTooling(r Repo) error {
 		return cli.Fail(sub, Changelog, err.Error())
 	}
 	return nil
+}
+
+// generated is one generated subsection of a changelog section.
+type generated struct {
+	heading string
+	lines   []string
 }
 
 // targetHeading is the prepared, untagged release's heading, else Unreleased.
@@ -303,29 +343,13 @@ func (c changelog) render() string {
 	return b.String()
 }
 
-// toolingOf returns the "- " lines of a section's Tooling subsection.
-func toolingOf(body string) []string {
-	var out []string
-	in := false
-	for _, line := range strings.Split(body, "\n") {
-		switch {
-		case line == tooling:
-			in = true
-		case strings.HasPrefix(line, "### "):
-			in = false
-		case in && strings.HasPrefix(line, "- "):
-			out = append(out, strings.TrimPrefix(line, "- "))
-		}
-	}
-	return out
-}
-
-// withoutTooling removes the Tooling subsection from a section body.
-func withoutTooling(body string) string {
+// withoutSubsection removes the "### " subsection with the given heading from
+// a section body.
+func withoutSubsection(body, heading string) string {
 	var kept []string
 	in := false
 	for _, line := range strings.Split(body, "\n") {
-		if line == tooling {
+		if line == heading {
 			in = true
 			continue
 		}
