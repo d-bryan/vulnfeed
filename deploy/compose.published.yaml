@@ -12,7 +12,7 @@
 # start). The API has no authentication (ADR-008).
 #
 # The digests are the multi-platform indexes (linux/amd64, linux/arm64) of
-# the 0.1.1 tags, read from ghcr.io on 2026-12-10. Bump them together, and
+# the 0.1.3 tags, read from ghcr.io on 2026-12-11. Bump them together, and
 # only to a released version.
 
 # Same project name as compose.yaml, so the data volume carries over if you
@@ -21,7 +21,7 @@ name: vulnfeed-local
 
 services:
   vulnfeed:
-    image: ghcr.io/d-bryan/vulnfeed:0.1.1@sha256:3c3453ce51f62eafa35156f1ebf5a17c723e41bc9de8bc6cb2bfaf969f9cd487
+    image: ghcr.io/d-bryan/vulnfeed:0.1.3@sha256:3596c03d0c65694bab44e196639b3891e303086dc6239f2f2c858e1929671095
     hostname: vulnfeed-serve
     container_name: vulnfeed-serve
     # serve runs as UID 65532 and writes no file.
@@ -51,7 +51,7 @@ services:
   #   podman compose -f compose.published.yaml run --rm ingest <source>
   ingest:
     profiles: ["ingest"]
-    image: ghcr.io/d-bryan/vulnfeed-ingest:0.1.1@sha256:0634fe377a109dd7562938d28c11020365b7fbaa6195b8382a894332780b685e
+    image: ghcr.io/d-bryan/vulnfeed-ingest:0.1.3@sha256:6e6244b3d25dbb2ea4601346a561e86ce9be81ad92cd6b7a1dfa7ccdf7a2b3a8
     hostname: vulnfeed-ingest
     container_name: vulnfeed-ingest
     # The image's entry point is `vulnfeed ingest`; `run --rm ingest <source>`
