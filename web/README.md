@@ -66,7 +66,14 @@ lab/
 
 `VULNFEED_DATA` is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `../vulnfeed/deploy`, not this repo, so use an absolute one. The directory must exist before `up`. On macOS it must be somewhere the Podman machine shares, such as under your home directory.
 
-This setup is verified with Podman on macOS. On Linux, `make export` can't write its directory yet (vulnfeed's [export notes](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#export-to-a-host-directory) explain why). Fill the directory with a host `bin/vulnfeed ingest` instead, as that README describes. Reading it from the client stack on Linux is unverified.
+On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing; vulnfeed's [export notes](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#export-to-a-host-directory) explain how. `:z` labels the directory for shared container use, so this stack's read-only bind reads it with no option of its own. Results (`make -C ../vulnfeed export SYNC="cve --feed paloalto"` into a new directory, then `up --build -d`: the app answered on port 3000, and `/v1/sources` and `/v1/cves/CVE-2024-3400`, through the client's nginx, returned the Palo Alto data):
+
+- **Podman 6.2.1 on macOS 27 (Apple silicon), `applehv` machine:** works (2026-12-11).
+- **Rootful Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:** works (2026-12-11).
+- **Rootless Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:** works (2026-12-11). `make export` adds vulnfeed's `deploy/compose.rootless.yaml`; this stack needs nothing extra.
+- **Docker on Linux:** not tested.
+
+The Linux runs used the commands `make export` composes, not `make` itself, sent from macOS to the Podman sockets of a Fedora CoreOS VM through Docker Compose 5.6.1: the VM has no `make` and no compose provider. A directory filled some other way, such as by a host `vulnfeed ingest`, has no container label, and reading it under SELinux is unverified.
 
 [`compose.yaml`](compose.yaml) includes vulnfeed's own `deploy/compose.yaml`, so the hardening and ingest service are exactly the server's. [`compose.vulnfeed.yaml`](compose.vulnfeed.yaml) is merged over it so that this stack can run next to vulnfeed's own:
 
