@@ -44,13 +44,14 @@ fi
 # host_id <image>: Podman's image ID, or nothing when it isn't there.
 host_id() { podman image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
 
-# The build for just that image. Not vulnfeed's make image: it first removes
-# every image named *vulnfeed*, the ones already here included.
+# The vulnfeed make target that builds just that image at its tag (make image
+# and make image-data replace only their own tags). The data image needs an
+# export first.
 for image in "$@"; do
 	if [ -z "$(host_id "$image")" ]; then
 		case $image in
-		*/vulnfeed-data:*) build="podman build --target data -t $image ./data" ;;
-		*) build="podman build --target serve -t $image ." ;;
+		*/vulnfeed-data:*) build="make export && make image-data IMAGE_TAG=${image##*:}" ;;
+		*) build="make image IMAGE_TAG=${image##*:}" ;;
 		esac
 		echo "load-images: $image not found in Podman: build it in the vulnfeed checkout with: $build" >&2
 		exit 1

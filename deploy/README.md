@@ -1,7 +1,16 @@
 # vulnfeed-charts
 
+[![ci](https://github.com/d-bryan/vulnfeed-charts/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed-charts/actions/workflows/ci.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed-charts?sort=semver)](https://github.com/d-bryan/vulnfeed-charts/releases)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed-charts)](LICENSE)
+
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
-kind cluster on Podman to run them in.
+kind cluster on Podman to run them in. The server's data ships as an immutable
+OCI image that serve mounts read-only (an image volume), so there is no
+PersistentVolumeClaim and no ingest Job, and going back to older data is a
+`helm rollback` to the previous image reference. Rollouts use
+`maxUnavailable: 0`, every image and action is pinned by digest, and CI runs
+locally under act on Podman before it runs on GitHub.
 
 The [docs site](https://d-bryan.github.io/vulnfeed-docs/) covers how these
 charts fit with the other four vulnfeed repos: server, SDK, client and docs.
@@ -20,16 +29,39 @@ with the server chart and its data replaced by
 `docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md`;
 `CONTRIBUTING.md` has the branch flow and the GitHub settings.
 
+## Quick install
+
+On a Kubernetes 1.36 or later cluster whose container runtime supports image
+volumes (see Install with Helm), with network access to `ghcr.io`:
+
+```sh
+git clone https://github.com/d-bryan/vulnfeed-charts.git && cd vulnfeed-charts
+helm install vulnfeed charts/vulnfeed --wait --timeout 10m
+helm install vulnfeed-client charts/vulnfeed-client --wait
+kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
+```
+
+Every default is a published image, pinned by digest and pulled anonymously,
+so no values are needed. The data is vulnfeed's demo set, five feeds in a
+1.0 GB image (see Data: the data image). On a fresh kind node (Kubernetes
+v1.37.0 on a Podman machine, Apple silicon) the server install took 45 s, 41 s
+of it pulling the data image, and the client install took 5 s.
+
 ## Prerequisites
 
-- A running Podman machine. On this setup `docker` is Podman, and the
-  machine's default connection is rootful.
+For the checks and the local stack:
+
+- Podman, with a running machine on macOS. kind's Podman provider runs
+  rootful or rootless; rootless needs cgroup v2 with controller delegation
+  on the Linux host (kind's [rootless guide](https://kind.sigs.k8s.io/docs/user/rootless/)).
+  This stack is run on a macOS Podman machine whose default connection is
+  rootful; rootless is untested here.
 - [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml`.
   The Makefile puts those pinned versions first on its PATH, so `make` uses
   them even without `mise activate`.
 - To run the stack: the vulnfeed images `localhost/vulnfeed:0.1.3` and
-  `localhost/vulnfeed-data:0.1.3` in Podman, built in the vulnfeed checkout,
-  about 25 GB free on the Podman machine's disk for the node's copy of the
+  `localhost/vulnfeed-data:0.1.3` in Podman, built in the vulnfeed checkout
+  (see Run the stack), about 25 GB free on the Podman machine's disk for the node's copy of the
   data image, and about 12 GB free in the host's temp directory while it
   loads (see Data: the data image).
 
@@ -146,17 +178,20 @@ make down   # tilt down, then delete the cluster
 - `make up TILT_ARGS=--from-source` builds serve from the vulnfeed checkout
   instead of loading its image; the data image is still loaded.
 - `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.3`).
-- A missing image stops `vulnfeed-images` with its name and the command that
-  builds just that image, before anything loads. In the vulnfeed checkout:
+- Build both images with vulnfeed's own targets. `image-data` packs the
+  export in the vulnfeed checkout's `data/`, so run `make export` there
+  first (every enabled source; it takes a while):
 
   ```sh
-  podman build --target serve -t localhost/vulnfeed:<tag> .
-  podman build --target data -t localhost/vulnfeed-data:<tag> ./data
+  make -C ../vulnfeed image image-data IMAGE_TAG=0.1.3
   ```
 
-  Not vulnfeed's `make image`: it first removes every image whose name
-  contains `vulnfeed`, the ones this stack uses included, and tags its builds
-  `:local`.
+  `make image` builds `localhost/vulnfeed:<tag>` and
+  `localhost/vulnfeed-ingest:<tag>`, `make image-data` builds
+  `localhost/vulnfeed-data:<tag>`, and each replaces only its own tags. With
+  an export already there, both took 1 min 39 s on an Apple silicon Mac.
+- A missing image stops `vulnfeed-images` before anything loads, with its
+  name and the make target that builds it.
 - The siblings are found from git's common dir, so they resolve the same from
   a worktree. Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`
   (or `VF_ROOT` for their parent directory). Tilt stops at load time, naming
@@ -239,8 +274,8 @@ The default is vulnfeed's demo data image,
 items (`cve/mitre`, `oval/debian-12`, `oval/alpine-3.24`, `msrc/msrc` and
 `cpe/nvd`), about 1.0 GB to pull and 2.9 GB unpacked: enough to try the API
 and the client without a sync. Palo Alto's terms forbid redistribution, so
-its advisories aren't in it, and the client's Palo Alto screens come back
-empty. Each feed keeps its own terms, listed in the image at
+its advisories aren't in it, and the client's CVE > Advisories screen comes
+back empty. Each feed keeps its own terms, listed in the image at
 `/usr/share/doc/vulnfeed/DATA-SOURCES.md`; the server's
 [demo data image notes](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#demo-data-image)
 say how it is built.
@@ -317,6 +352,25 @@ all three: `DOCKER_HOST` from `scripts/podman-socket.sh` unless you set it.
 
 Tilt also logs `[Docker Prune] … Not Found` on Podman. It's harmless: Podman
 doesn't implement the build-cache prune endpoint.
+
+## How this was built
+
+I set the design and the gates before any code: the specs in
+[`docs/superpowers/specs/`](docs/superpowers/specs/) (the charts, kind, Tilt
+and local-first CI, approved on 2026-12-01; the switch to a data image after
+vulnfeed moved to SQLite, approved on 2026-12-09) and the checks every change
+had to pass. Coding agents (Claude Code) wrote the implementation, one task at
+a time, from the plans in [`docs/superpowers/plans/`](docs/superpowers/plans/).
+The gate is `make check` (helm lint, kubeconform, digest pins, helm-unittest,
+packaging, the script and hook tests), the CI chain under act, and for
+anything that changes what runs, `make e2e`: a kind cluster, Tilt and the
+smoke checks against the real server, client and SDK. [`CLAUDE.md`](CLAUDE.md)
+holds the instructions the agents work from, and [`.claude/`](.claude/) holds
+the hooks (a Bash guard that keeps them to the `vulnfeed` kind cluster, plus
+pin, lint and shell checks on every edit) and two skills, one for that gate
+and one for re-pinning to a new vulnfeed release. The commit history is the
+agents' task-level record, about 110 commits between 2026-12-01 and
+2026-12-10.
 
 ## License
 
