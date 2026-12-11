@@ -75,6 +75,7 @@ Rules:
 | `make changelog` | Regenerate the Tooling lines in `CHANGELOG.md` |
 | `make bump-check` | Check `VERSION` against the version rules |
 | `make release-prep VERSION=x.y.z` | Prepare a release commit (no tag) |
+| `make release-notes TAG=vX.Y.Z` | What workflow `release` runs on a pushed tag: checks the tag is on `master` and matches `VERSION`, and writes its changelog section to `build/release-notes.md` |
 | `make branch-check BASE_REF=master HEAD_REF=<branch>` | The branch flow check of CI job `branch-flow`: fails when `BASE_REF` is `master` and `HEAD_REF` is neither `feature/<name>` nor `dependabot/...`, and when `HEAD_REF` is `master`. Without both, passes |
 | `make check` | Everything CI runs, including drift checks |
 

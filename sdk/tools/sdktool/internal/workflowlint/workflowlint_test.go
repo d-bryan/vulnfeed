@@ -35,6 +35,11 @@ func TestEachRuleFiresOnce(t *testing.T) {
 		{"publish-action", []string{"ci.yml: build: release:", "softprops/action-gh-release"}},
 		{"write-permission", []string{"ci.yml: -: -:", "contents: write"}},
 		{"latest-runner", []string{"ci.yml: build: -:", "ubuntu-latest"}},
+		// Scenario: Release outside a tag workflow
+		{"release-no-verify", []string{"release.yml: release: create the release:", "--verify-tag"}},
+		{"release-top-write", []string{"release.yml: -: -:", "contents: write"}},
+		{"job-write-pr", []string{"ci.yml: build: -:", "contents: write"}},
+		{"release-git-tag", []string{"release.yml: release: create the release:", "git tag"}},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {
@@ -53,6 +58,14 @@ func TestEachRuleFiresOnce(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Scenario: Release of a pushed tag
+func TestReleaseWorkflowOfAPushedTagPasses(t *testing.T) {
+	var out bytes.Buffer
+	if err := Run([]string{"-dir", fixture("release-ok")}, &out); err != nil {
+		t.Fatalf("Run = %v, stdout %q", err, out.String())
 	}
 }
 

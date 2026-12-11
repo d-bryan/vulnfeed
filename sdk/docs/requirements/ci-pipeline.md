@@ -54,12 +54,22 @@ The CI workflow SHALL reference every third party GitHub Action by a full commit
 - **THEN** the check fails and names the step
 
 ### Requirement: No publishing or tagging
-The CI workflow SHALL NOT contain any job or step that publishes a package or creates or pushes a git tag.
+No workflow SHALL contain a job or step that publishes a package, pushes an image, or creates or pushes a git tag. The one exception is the GitHub Release of a tag the owner pushed: a workflow triggered only by pushed tags MAY run `gh release create` with `--verify-tag`, and grant `contents: write` to that job only; every workflow keeps `contents: read` at the top level.
 
 #### Scenario: Publish step added
 - **GIVEN** a workflow step that runs `npm publish`
 - **WHEN** `make check` runs the workflow lint
 - **THEN** the check fails and names the step
+
+#### Scenario: Release of a pushed tag
+- **GIVEN** a workflow triggered only by pushed `v*` tags, whose job has `contents: write` and runs `gh release create "$TAG" --verify-tag`
+- **WHEN** `make check` runs the workflow lint
+- **THEN** the check passes
+
+#### Scenario: Release outside a tag workflow
+- **GIVEN** a workflow triggered by pull requests or branch pushes that runs `gh release create`, or a tag workflow that runs it without `--verify-tag` or grants `contents: write` at the top level
+- **WHEN** `make check` runs the workflow lint
+- **THEN** the check fails and names the step or the permission
 
 ### Requirement: Container engine in CI
 CI SHALL run every container step with `ENGINE=docker`, while local runs default to `ENGINE=podman`.

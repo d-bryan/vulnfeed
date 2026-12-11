@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -45,6 +46,7 @@ var subcommands = map[string]subcommand{
 	"bump-check":        bumpCheckCmd,
 	"changelog-tooling": changelogToolingCmd,
 	"release-prep":      releasePrepCmd,
+	"release-notes":     releaseNotesCmd,
 	"compat":            compatCmd,
 	"docs-check":        docsCheckCmd,
 	"snapshot-check":    snapshotCheckCmd,
@@ -367,6 +369,32 @@ func releasePrepCmd(args []string, stdout io.Writer) error {
 	}
 	if _, err := fmt.Fprintln(stdout, msg); err != nil {
 		return cli.Fail("release-prep", "stdout", err.Error())
+	}
+	return nil
+}
+
+// releaseNotesCmd checks a release tag against VERSION and master and writes its
+// changelog section as the release notes (capability release-versioning).
+func releaseNotesCmd(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("release-notes", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	tag := fs.String("tag", "", "release tag vX.Y.Z")
+	out := fs.String("out", "", "notes file to write")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *tag == "" || *out == "" {
+		return cli.Usage("release-notes", "release-notes --tag <vX.Y.Z> --out <file>")
+	}
+	notes, err := release.Notes(release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}, *tag)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+		return cli.Fail("release-notes", *out, err.Error())
+	}
+	if err := os.WriteFile(*out, []byte(notes), 0o644); err != nil {
+		return cli.Fail("release-notes", *out, err.Error())
+	}
+	if _, err := fmt.Fprintf(stdout, "release-notes: %s notes written to %s\n", *tag, *out); err != nil {
+		return cli.Fail("release-notes", "stdout", err.Error())
 	}
 	return nil
 }

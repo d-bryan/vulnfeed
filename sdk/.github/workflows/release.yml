@@ -1,0 +1,49 @@
+# GitHub Release of a version tag (capability release-versioning, "Release
+# workflow"; SDK-08). Only the owner pushes v* tags (ADR-0010); this workflow
+# never tags and publishes no package. It checks that the tagged commit is on
+# master and that VERSION matches the tag (tag v0.1.1 was cut before
+# release-prep ran and reports 0.1.0), then creates the release of the existing
+# tag with its CHANGELOG.md section as the notes. The workflow lint allows the
+# release step only here: a workflow triggered by tag pushes alone, with
+# --verify-tag, and contents: write on this one job (capability ci-pipeline).
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # origin/master, for the check that the tag is on master.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: tools/sdktool/go.sum
+      - name: check the tag and write the notes
+        run: make release-notes TAG="$GITHUB_REF_NAME"
+      - name: create the release
+        # act sets ACT: a local run stops after the checks and the notes.
+        if: ${{ !env.ACT }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file build/release-notes.md

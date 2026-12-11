@@ -1,5 +1,7 @@
 // Package workflowlint implements `sdktool workflow-lint` (capability ci-pipeline:
-// "Actions pinned by commit", "No publishing or tagging"; design D3 and D7).
+// "Actions pinned by commit", "No publishing or tagging"; design D3 and D7). The
+// one release step it allows is the GitHub Release of a tag the owner pushed, in
+// a workflow that only tag pushes trigger (SDK-08).
 //
 // It prints one line per finding, "<file>: <job>: <step>: <message>", with "-"
 // where a finding has no job or step, and fails when there is any finding.
@@ -23,6 +25,7 @@ import (
 const name = "workflow-lint"
 
 type workflow struct {
+	On          yaml.Node      `yaml:"on"`
 	Permissions yaml.Node      `yaml:"permissions"`
 	Jobs        map[string]job `yaml:"jobs"`
 }
@@ -54,11 +57,17 @@ var publishCommands = []struct {
 	{regexp.MustCompile(`\bmvn\b.*\bdeploy\b`), "mvn deploy"},
 	{regexp.MustCompile(`\bgradlew?\b.*\bpublish`), "gradle publish"},
 	{regexp.MustCompile(`\btwine upload\b|\bpython3? -m twine\b`), "twine upload"},
-	{regexp.MustCompile(`\bgh release create\b`), "gh release create"},
 	{regexp.MustCompile(`\bgit tag\b`), "git tag"},
 	{regexp.MustCompile(`\bgit push\b.*(--tags|refs/tags/)`), "git push of tags"},
 	{regexp.MustCompile(`\b(docker|podman) push\b`), "image push"},
 }
+
+// release matches a step that creates a GitHub Release; verifyTag is the flag
+// that makes it refuse a tag the remote does not have.
+var (
+	release   = regexp.MustCompile(`\bgh release create\b`)
+	verifyTag = regexp.MustCompile(`(^|\s)--verify-tag\b`)
+)
 
 // publishActions are actions whose purpose is publishing.
 var publishActions = []string{"softprops/action-gh-release", "pypa/gh-action-pypi-publish", "JS-DevTools/npm-publish"}
@@ -109,7 +118,8 @@ func lint(file string, wf workflow) []string {
 	add := func(job, stepName, msg string) {
 		out = append(out, fmt.Sprintf("%s: %s: %s: %s", file, job, stepName, msg))
 	}
-	for _, msg := range permissionFindings(wf.Permissions) {
+	tagOnly := tagPushOnly(wf.On)
+	for _, msg := range permissionFindings(wf.Permissions, false) {
 		add("-", "-", msg)
 	}
 	ids := make([]string, 0, len(wf.Jobs))
@@ -119,7 +129,8 @@ func lint(file string, wf workflow) []string {
 	sort.Strings(ids)
 	for _, id := range ids {
 		j := wf.Jobs[id]
-		for _, msg := range permissionFindings(j.Permissions) {
+		// A release job needs contents: write, and only a tag workflow may have it.
+		for _, msg := range permissionFindings(j.Permissions, tagOnly) {
 			add(id, "-", msg)
 		}
 		for _, runner := range scalars(j.RunsOn) {
@@ -145,6 +156,14 @@ func lint(file string, wf workflow) []string {
 			for _, c := range publishCommands {
 				if c.re.MatchString(s.Run) {
 					add(id, label, "publishes or tags ("+c.what+"); CI must never publish or tag")
+				}
+			}
+			if release.MatchString(s.Run) {
+				switch {
+				case !tagOnly:
+					add(id, label, "publishes (gh release create); only a workflow triggered by tag pushes alone may create a release")
+				case !verifyTag.MatchString(s.Run):
+					add(id, label, "gh release create without --verify-tag; release only a tag the owner pushed, never create one")
 				}
 			}
 		}
@@ -180,7 +199,29 @@ func usesFinding(uses string, with map[string]any) string {
 	return ""
 }
 
-func permissionFindings(n yaml.Node) []string {
+// tagPushOnly reports whether pushed tags are the workflow's only trigger.
+func tagPushOnly(on yaml.Node) bool {
+	if on.Kind != yaml.MappingNode || len(on.Content) != 2 || on.Content[0].Value != "push" {
+		return false
+	}
+	push := on.Content[1]
+	if push.Kind != yaml.MappingNode {
+		return false
+	}
+	tags := false
+	for i := 0; i+1 < len(push.Content); i += 2 {
+		switch push.Content[i].Value {
+		case "tags":
+			tags = true
+		case "branches", "branches-ignore":
+			return false
+		}
+	}
+	return tags
+}
+
+// permissionFindings lists write grants; releaseJob allows contents: write.
+func permissionFindings(n yaml.Node, releaseJob bool) []string {
 	switch n.Kind {
 	case yaml.ScalarNode:
 		if n.Value == "write-all" {
@@ -190,7 +231,7 @@ func permissionFindings(n yaml.Node) []string {
 		var out []string
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			key, val := n.Content[i].Value, n.Content[i+1].Value
-			if writeScopes[key] && val == "write" {
+			if writeScopes[key] && val == "write" && (!releaseJob || key != "contents") {
 				out = append(out, "permissions "+key+": write; grant read only")
 			}
 		}

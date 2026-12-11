@@ -47,7 +47,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := branch-check images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep
+.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -266,6 +266,11 @@ release-prep: $(SDKTOOL)
 	$(SDKTOOL) release-prep --version $(RELEASE)$(if $(RELEASE_DATE), --date $(RELEASE_DATE))
 	$(MAKE) --no-print-directory generate docs compat
 	@echo "release-prep: $(RELEASE) prepared, not tagged; run make test-integration before tagging v$(RELEASE)"
+
+## release-notes: check tag TAG=vX.Y.Z against VERSION and master and write its changelog section to build/release-notes.md (workflow release)
+release-notes: $(SDKTOOL)
+	@test -n "$(TAG)" || { echo "usage: make release-notes TAG=vX.Y.Z" >&2; exit 2; }
+	$(SDKTOOL) release-notes --tag "$(TAG)" --out build/release-notes.md
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate
