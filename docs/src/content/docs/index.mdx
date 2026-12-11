@@ -42,6 +42,7 @@ flowchart TB
 <div class="ob-prose ob-home-paths">
   <p>Data takes one path: public feeds → <code>ingest</code> → SQLite files under <code>storage.dir</code> → <code>serve</code> → JSON over <code>/v1</code>. The contract takes another: <code>spec</code> writes the OpenAPI file, the SDK repo pins it and generates five clients, and the React app calls the server through the TypeScript one.</p>
   <p>vulnfeed-charts runs the server and the client together on a kind cluster, and its <code>make e2e</code> drives the server's checks, the SDK's Go example and the client against that one stack.</p>
+  <p>I set the design and the gates, and coding agents wrote the code. <a href="/vulnfeed-docs/system/how-built/">How this was built</a> says who did what and where the record of each change lives.</p>
 </div>
 
 </Section>
