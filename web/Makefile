@@ -30,7 +30,7 @@ define act_run
 endef
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr ci-release nginx-test
+.PHONY: help install typecheck lint test format-check links scripts-test compose-drift build check ci ci-pr ci-release nginx-test
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -55,14 +55,18 @@ links: ## links: no README or CONTRIBUTING link climbs out of the repo with ../ 
 	scripts/md-links.test.sh
 	scripts/md-links.sh README.md CONTRIBUTING.md
 
-scripts-test: ## scripts-test: the tests of the repo's shell scripts (sdk-pack.sh, release-check.sh)
+scripts-test: ## scripts-test: the tests of the repo's shell scripts (sdk-pack.sh, release-check.sh, compose-drift.sh)
 	scripts/sdk-pack.test.sh
 	scripts/release-check.test.sh
+	scripts/compose-drift.test.sh
+
+compose-drift: ## compose-drift: compose.published.yaml keeps the hardening of vulnfeed's compose files and compose.yaml (skips without ../vulnfeed)
+	scripts/compose-drift.sh
 
 build: ## build: tsc -b && vite build, into dist/
 	$(PNPM) build
 
-check: typecheck lint test format-check links scripts-test build ## check: every CI check, in CI's order (run make install first)
+check: typecheck lint test format-check links scripts-test compose-drift build ## check: every CI check, in CI's order (run make install first)
 
 nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
 	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh

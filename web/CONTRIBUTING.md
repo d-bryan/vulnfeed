@@ -15,10 +15,10 @@ feature/<name> --PR, merge commit--> master
 
 ```sh
 make install   # pnpm install --frozen-lockfile
-make check     # typecheck, oxlint, vitest, prettier --check, README links, script tests, production build
+make check     # typecheck, oxlint, vitest, prettier --check, README links, script tests, compose drift, production build
 ```
 
-`make help` lists every target; each check also has its own (`make typecheck`, `make lint`, `make test`, `make format-check`, `make links`, `make scripts-test`, `make build`). `make links` fails on a `](../` link in `README.md` or `CONTRIBUTING.md`: GitHub resolves `../vulnfeed` against `/blob/master/`, so link the other repos by absolute URL.
+`make help` lists every target; each check also has its own (`make typecheck`, `make lint`, `make test`, `make format-check`, `make links`, `make scripts-test`, `make compose-drift`, `make build`). `make links` fails on a `](../` link in `README.md` or `CONTRIBUTING.md`: GitHub resolves `../vulnfeed` against `/blob/master/`, so link the other repos by absolute URL.
 
 `make check` is the static half of the done gate. The other half is checking changed screens in a browser against the running vulnfeed stack (`/verify-change` in Claude Code): CI cannot run the stack, so nothing else does it.
 

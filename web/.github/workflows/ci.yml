@@ -1,8 +1,8 @@
 # CI: the done gate's static checks (typecheck, oxlint, vitest, Prettier,
-# README links, script tests, production build) in one job, each a Makefile
-# target, so `make check` runs exactly what this does. The gate's browser check needs
-# the vulnfeed stack and stays manual (/verify-change). Nothing is deployed
-# or published.
+# README links, script tests, compose drift, production build) in one job,
+# each a Makefile target, so `make check` runs exactly what this does. The
+# gate's browser check needs the vulnfeed stack and stays manual
+# (/verify-change). Nothing is deployed or published.
 #
 # Branch flow: feature/<name> branches start from master and merge back into
 # it by pull request, with a merge commit. Pull requests into master run the
@@ -59,5 +59,8 @@ jobs:
         run: make links
       - name: Script tests
         run: make scripts-test
+      # Skips here: CI has no ../vulnfeed checkout to compare with.
+      - name: Compose drift (compose.published.yaml against vulnfeed's compose files)
+        run: make compose-drift
       - name: Build
         run: make build
