@@ -1,6 +1,6 @@
 # CI: the done gate's static checks (typecheck, oxlint, vitest, Prettier,
-# README links, production build) in one job, each a Makefile target, so
-# `make check` runs exactly what this does. The gate's browser check needs
+# README links, script tests, production build) in one job, each a Makefile
+# target, so `make check` runs exactly what this does. The gate's browser check needs
 # the vulnfeed stack and stays manual (/verify-change). Nothing is deployed
 # or published.
 #
@@ -57,5 +57,7 @@ jobs:
         run: make format-check
       - name: Links (no ../ links in README or CONTRIBUTING)
         run: make links
+      - name: Script tests
+        run: make scripts-test
       - name: Build
         run: make build

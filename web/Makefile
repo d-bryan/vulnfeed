@@ -30,7 +30,7 @@ define act_run
 endef
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck lint test format-check links build check ci ci-pr nginx-test
+.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr nginx-test
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -55,10 +55,13 @@ links: ## links: no README or CONTRIBUTING link climbs out of the repo with ../ 
 	scripts/md-links.test.sh
 	scripts/md-links.sh README.md CONTRIBUTING.md
 
+scripts-test: ## scripts-test: the tests of the repo's shell scripts (sdk-pack.sh)
+	scripts/sdk-pack.test.sh
+
 build: ## build: tsc -b && vite build, into dist/
 	$(PNPM) build
 
-check: typecheck lint test format-check links build ## check: every CI check, in CI's order (run make install first)
+check: typecheck lint test format-check links scripts-test build ## check: every CI check, in CI's order (run make install first)
 
 nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
 	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
