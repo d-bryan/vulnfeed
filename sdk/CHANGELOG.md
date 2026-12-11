@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### API changes (server v0.1.1, from v0.1.1)
+
+No changes detected
+
 ## 0.1.2 - 2026-12-10
 
 ### API changes (server v0.1.1, from v0.1.0)
