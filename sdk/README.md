@@ -126,7 +126,7 @@ make release-prep VERSION=x.y.z   # changelog heading, VERSION, SDKs, docs, comp
 make test-integration             # local only; CI does not run it
 ```
 
-`make release-prep` refuses a local pin: a release is built from a GitHub release of `d-bryan/vulnfeed`. The owner commits the result and tags `vx.y.z` on `master`. Nothing is published to a package registry.
+`make release-prep` refuses a local pin: a release is built from a GitHub release of `d-bryan/vulnfeed`. The owner commits the result and tags `vx.y.z` on `master`. The [`release` workflow](.github/workflows/release.yml) then checks that the tag is on `master` and matches `VERSION`, and creates the tag's GitHub Release with its changelog section as the notes (`make release-notes TAG=vx.y.z` runs the same checks locally). Nothing is published to a package registry.
 
 Tag `v0.1.1` was cut before `release-prep` ran, so its contents report version `0.1.0`. Use `0.1.2` or later.
 

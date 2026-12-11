@@ -61,6 +61,7 @@ vulnfeed-sdk/
 |   `-- sdktool/                        Go helper (SPEC-005 section 4.2); .golangci.yml enables the gofmt formatter
 |-- build/                              scratch output, not committed
 |-- .github/workflows/ci.yml          CI; jobs only call make targets
+|-- .github/workflows/release.yml     on a pushed vX.Y.Z tag: make release-notes, then the tag's GitHub Release
 |-- .gitattributes                      marks generated paths linguist-generated for GitHub (language bar, diffs)
 |-- .gitignore
 |-- Makefile
