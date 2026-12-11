@@ -28,9 +28,20 @@ SYNC ?= all
 DEST ?= ./data
 # SCHEMA_OUT: the host directory where the database schemas are dumped by `make schemas` (default ./schemas)
 SCHEMA_OUT ?= ./schemas
+# IMAGE_TAG: the tag `make image` and `make image-data` build and `make
+# clean-image` removes. The default, local, is what deploy/compose.yaml runs;
+# the charts stack loads version tags such as 0.1.2 (make image-version).
+IMAGE_TAG ?= local
+SERVE_IMAGE = localhost/vulnfeed:$(IMAGE_TAG)
+INGEST_IMAGE = localhost/vulnfeed-ingest:$(IMAGE_TAG)
+DATA_IMAGE = localhost/vulnfeed-data:$(IMAGE_TAG)
+# Image labels. Recursive (=), so date and git run only when a build uses them:
+# the Dockerfile's build stage runs `make licences` with no .git.
+IMAGE_BUILD_ARGS = --build-arg CREATED="$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
+	--build-arg REVISION="$(shell git rev-parse --short HEAD)" --build-arg VERSION="$(IMAGE_TAG)"
 # DEFAULTS
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy check image e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync export down clean clean-image schemas
+.PHONY: build test test-integration lint spec tidy check image image-data image-version image-targets-test e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync export down clean clean-image schemas
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -127,24 +138,35 @@ hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hook
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff
 
-check: lint test hooks-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
+check: lint test hooks-test image-targets-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, image target tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
 	git diff --exit-code api/
 
-image: clean-image ## image: remove, then build the serve and ingest images the compose file uses
-	@$(ENGINE) build --target serve -t localhost/vulnfeed:local  \
-	--build-arg CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-  	--build-arg REVISION="$(git rev-parse --short HEAD)" \
-  	-f Dockerfile .
-	@$(ENGINE) build --target ingest -t localhost/vulnfeed-ingest:local \
-	--build-arg CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-  	--build-arg REVISION="$(git rev-parse --short HEAD)" \
-  	-f Dockerfile .
-	@$(ENGINE) build --target data -t localhost/vulnfeed-data:local \
-  	--build-arg CREATED="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-  	--build-arg REVISION="$(git rev-parse --short HEAD)" \
-  	-f Dockerfile ./data
-	@echo ""
-	@$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed
+# image builds serve and ingest only: the data image needs an export
+# (image-data). It replaces only its own two tags at IMAGE_TAG.
+image: clean-image ## image: build the serve and ingest images as localhost/vulnfeed{,-ingest}:$(IMAGE_TAG) (default local, what compose runs)
+	$(ENGINE) build --target serve -t $(SERVE_IMAGE) $(IMAGE_BUILD_ARGS) -f Dockerfile .
+	$(ENGINE) build --target ingest -t $(INGEST_IMAGE) $(IMAGE_BUILD_ARGS) -f Dockerfile .
+
+# The data stage copies an export into the image, so its build context is
+# DEST, which only `make export` fills (data/ is git-ignored). The stage
+# copies every item of a full export, plus the SHA256SUMS that
+# scripts/verify-export-data.sh writes. Building replaces only this tag.
+image-data: ## image-data: build localhost/vulnfeed-data:$(IMAGE_TAG) from the export in DEST (default ./data); run make export first
+	@if [ ! -d '$(DEST)' ] || [ -z "$$(ls -A '$(DEST)' 2>/dev/null)" ]; then \
+		echo "image-data: $(DEST) is missing or empty; run make export first (or set DEST)" >&2; exit 2; \
+	fi
+	$(ENGINE) build --target data -t $(DATA_IMAGE) $(IMAGE_BUILD_ARGS) -f $(CURDIR)/Dockerfile '$(DEST)'
+
+# The version tags the charts stack loads (0.1.2, not v0.1.2): the latest tag
+# reachable from HEAD, without its leading v.
+image-version: ## image-version: make image with IMAGE_TAG from the latest git tag (v0.1.2 builds :0.1.2)
+	@tag=$$(git describe --tags --abbrev=0) || { echo "image-version: no git tag is reachable from HEAD" >&2; exit 2; }; \
+		$(MAKE) --no-print-directory image IMAGE_TAG="$${tag#v}"
+
+# Checks image, image-data, image-version and clean-image against a stub
+# engine: no image is built or removed.
+image-targets-test: ## image-targets-test: check the image targets' tags and guards with a stub engine
+	scripts/image-targets.test.sh
 
 e2e: ## e2e: bring the compose deployment up and check it (TEST-017 in part, TEST-018)
 	deploy/e2e.sh
@@ -191,12 +213,15 @@ clean: ## clean: stop the stack and delete its data volume (vfdata, every publis
 	$(COMPOSE) down -v --remove-orphans
 	rm -rf bin
 
-# --force also removes any container that uses the images, so `make up` on a
-# running stack recreates serve. -r: GNU xargs would otherwise run rmi once
-# with no image when none exists; BSD xargs accepts it and skips anyway.
-clean-image: ## clean-image: remove the built vulnfeed images
-	@echo "Removing vulnfeed images..."
-	@$(ENGINE) image ls --format="{{.Repository}}:{{.Tag}}" | grep vulnfeed | xargs -r $(ENGINE) rmi --force
+# Removes only the two tags `make image` builds, never another tag or another
+# image whose name contains vulnfeed: the charts stack loads version tags, and
+# pulled GHCR images share the names. --force also removes a container that
+# uses them, so `make up` on a running stack recreates serve. A tag that does
+# not exist is skipped.
+clean-image: ## clean-image: remove localhost/vulnfeed{,-ingest}:$(IMAGE_TAG) only (default local)
+	@for ref in $(SERVE_IMAGE) $(INGEST_IMAGE); do \
+		if $(ENGINE) image inspect "$$ref" >/dev/null 2>&1; then $(ENGINE) rmi --force "$$ref" || exit 1; fi; \
+	done
 
 schemas: ## schemas: dump the database schemas into the host directory SCHEMA_OUT (default ./schemas)
 	./scripts/dump-schemas.sh $(DEST) $(SCHEMA_OUT)
