@@ -31,8 +31,13 @@ Defines how the local integration snapshot is built from the pinned `vulnfeed` i
 - **WHEN** `make fixtures` is run without `FROM`
 - **THEN** it exits non-zero before starting any container and names the missing ingest image
 
-#### Scenario: No registry login for a private image
-- **GIVEN** `spec/spec.lock` records source `release`, the ingest image is not in the local image store, and the container engine has no login for `ghcr.io`
+#### Scenario: Public image pulled without a login
+- **GIVEN** `spec/spec.lock` records source `release`, the ingest image is not in the local image store, the container engine has no login for `ghcr.io`, and the server's images are public
+- **WHEN** `make fixtures` is run
+- **THEN** it pulls the pinned image anonymously before starting any ingest
+
+#### Scenario: Registry refuses an anonymous pull
+- **GIVEN** `spec/spec.lock` records source `release`, the ingest image is not in the local image store, the container engine has no login for `ghcr.io`, and the registry refuses an anonymous pull, as it does for a fork whose images are private
 - **WHEN** `make fixtures` is run
 - **THEN** it exits non-zero before starting any ingest, names `ghcr.io`, and prints `podman login ghcr.io` as the fix
 

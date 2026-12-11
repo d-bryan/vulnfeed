@@ -125,7 +125,7 @@ func classify(sub, engine, image string, err error) error {
 	msg := strings.ToLower(err.Error())
 	switch {
 	case strings.Contains(msg, "unauthorized"), strings.Contains(msg, "authentication required"), strings.Contains(msg, "denied"):
-		return cli.Fail(sub, registry, fmt.Sprintf("no registry login; the server's images are private, run `%s login %s` with a token that can read the packages", engine, registry))
+		return cli.Fail(sub, registry, fmt.Sprintf("the registry refused an anonymous pull of %s; the server's images are public, so this is a fork with private images or a registry problem: for private images, run `%s login %s` with a token that can read the packages", image, engine, registry))
 	case strings.Contains(msg, "manifest unknown"), strings.Contains(msg, "not found"):
 		name, version := image, ""
 		if i := strings.LastIndex(image, ":"); i > 0 {
@@ -137,9 +137,10 @@ func classify(sub, engine, image string, err error) error {
 	}
 }
 
-// Ensure leaves ref alone when the local store has it, and pulls it otherwise;
-// a refused pull is reported for subcommand sub (capability integration-testing,
-// "No registry login for a private image").
+// Ensure leaves ref alone when the local store has it, and pulls it otherwise,
+// without a login since the images are public; a refused pull is reported for
+// subcommand sub (capability integration-testing, "Registry refuses an
+// anonymous pull").
 func Ensure(r run.Runner, engine, sub, ref string) error {
 	if _, err := r.Run(engine, []string{"image", "inspect", "--format", "{{.Id}}", ref}); err == nil {
 		return nil

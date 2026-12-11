@@ -85,13 +85,21 @@ func TestReleaseFailsWithoutTheIndexDigest(t *testing.T) {
 	}
 }
 
-// Scenario: No registry login for private images
+// Scenario: Registry refuses an anonymous pull
 func TestPullWithoutLoginAsksForALogin(t *testing.T) {
 	f := run.NewFake()
 	f.On("podman pull --quiet "+serve+":0.1.0", nil, errors.New("reading manifest 0.1.0: unauthorized: authentication required"))
 	_, _, err := Release(f, "podman", "0.1.0")
-	if err == nil || !strings.Contains(err.Error(), "ghcr.io") || !strings.Contains(err.Error(), "podman login ghcr.io") {
-		t.Fatalf("Release = %v", err)
+	if err == nil {
+		t.Fatal("Release = nil, want a failure")
+	}
+	for _, want := range []string{"ghcr.io", "refused an anonymous pull", "public", "podman login ghcr.io", "private"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("Release = %v, want it to say %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), "the server's images are private") {
+		t.Errorf("Release = %v, still says the images are private", err)
 	}
 }
 
@@ -107,7 +115,21 @@ func TestEnsureKeepsAnImageInTheStore(t *testing.T) {
 	}
 }
 
-// Scenario: No registry login for a private image
+// Scenario: Public image pulled without a login
+func TestEnsurePullsAMissingImageWithoutALogin(t *testing.T) {
+	f := run.NewFake()
+	ref := ingest + "@sha256:3d6d"
+	f.On("podman image inspect --format {{.Id}} "+ref, nil, errors.New("image not known"))
+	f.On("podman pull --quiet "+ref, []byte("abc\n"), nil)
+	if err := Ensure(f, "podman", "fixtures", ref); err != nil {
+		t.Fatal(err)
+	}
+	if calls := f.Calls(); len(calls) != 2 || calls[1] != "podman pull --quiet "+ref {
+		t.Fatalf("calls = %v, want the inspect and one anonymous pull", calls)
+	}
+}
+
+// Scenario: Registry refuses an anonymous pull
 func TestEnsurePullsAMissingImageAndAsksForALogin(t *testing.T) {
 	f := run.NewFake()
 	ref := ingest + "@sha256:3d6d"
