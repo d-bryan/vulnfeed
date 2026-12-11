@@ -19,6 +19,21 @@ RUN pnpm exec vite build
 
 # nginxinc/nginx-unprivileged:stable-alpine (nginx 1.30.6); runs as UID 101 on 8080
 FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:4d831b13e3a78d153ba888f43a784a519944cb8f65a0fad07219a42e5db59456 AS web
+# OCI labels. The release workflow passes the real values; the source label is
+# what links the ghcr.io package to this repository.
+ARG CREATED="unknown"
+ARG REVISION="unknown"
+ARG URL="https://github.com/d-bryan/vulnfeed-client"
+ARG VERSION="unknown"
+LABEL org.opencontainers.image.source="${URL}" \
+    org.opencontainers.image.url="${URL}" \
+    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.licenses="Apache-2.0" \
+    org.opencontainers.image.title="vulnfeed-client" \
+    org.opencontainers.image.description="React demo of the vulnfeed API through its generated TypeScript SDK, served by an unprivileged nginx" \
+    org.opencontainers.image.version="${VERSION}" \
+    org.opencontainers.image.revision="${REVISION}" \
+    org.opencontainers.image.created="${CREATED}"
 # Render the template into /tmp at start, with the container's DNS servers as
 # the resolver, substituting only NGINX_* variables. NGINX_VULNFEED_UPSTREAM
 # and NGINX_SERVER_NAMES default to what compose needs; a Kubernetes chart

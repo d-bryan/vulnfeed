@@ -11,6 +11,7 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 - Format check (no script for it): `pnpm exec prettier --check .` — `pnpm format` writes.
 - `make check`: every CI check (typecheck, oxlint, tests, Prettier, README links, script tests, build) — the static half of the done gate. `make help` lists targets.
 - `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR from a feature branch into `master`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
+- Releases: the owner pushes tag `vX.Y.Z` on `master` (`package.json`'s version); `.github/workflows/release.yml` checks it, pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z` and `:X.Y` and creates the Release. `make ci-release TAG=vX.Y.Z` runs its checks under act, from a clone (not a worktree). See CONTRIBUTING.md.
 - Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
 - See a change in the real stack (:3000): `podman compose up --build -d client` from the main checkout.
 - Refresh the SDK: `pnpm sdk:pack` (needs `../vulnfeed-sdk`; `scripts/sdk-pack.sh`). It rewrites the `file:vendor/...tgz` dependency itself; commit the new tarball, `package.json` and `pnpm-lock.yaml`.
