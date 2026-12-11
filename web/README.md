@@ -72,7 +72,7 @@ It holds those six loads except Palo Alto, whose terms don't allow redistributin
 
 `podman compose -f compose.published.yaml down` stops the stack; the data stays in the `vfdata` volume, and `-v` deletes it. The quick start uses the same container names and loopback ports (3000 and 18080) as the stack built from source below, so run one at a time.
 
-Checked 2026-12-11 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac, with the images already pulled and a client image built from this commit: about 1 s from `up` to an answering API, under 2 s for each load in step 2, and 3 s for the demo profile to fill its volume and start.
+Checked 2026-12-11 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac, with the published images (the server's already pulled, the client's pulled on `up`): about 2 s from `up` to an answering app, under 2 s for each load in step 2, and 3 s for the demo profile to fill its volume and start.
 
 ## Run it
 

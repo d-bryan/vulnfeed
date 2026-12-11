@@ -25,8 +25,7 @@ name: vulnfeed-client
 
 services:
   client:
-    # Digest pending: pinned after the v0.1.0 tag publishes the image (CLI-07).
-    image: ghcr.io/d-bryan/vulnfeed-client:0.1.0
+    image: ghcr.io/d-bryan/vulnfeed-client:0.1.0@sha256:983b49347ca890c76f63e05c77e35aa30fc5e30195589f757b79439d40cd7915
     container_name: vulnfeed-client-web
     hostname: vulnfeed-client-web
     # nginx serves the app and proxies /v1 to the vulnfeed service; the image's
