@@ -124,10 +124,10 @@ flowchart TB
         meta={['vulnfeed-charts', 'README', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0019-staging-branch-before-master.md"
-        title="Staging before master, in all four repos"
-        summary="master only receives work that was already integrated and checked together, and release tags are cut there and nowhere else."
-        meta={['vulnfeed-sdk', 'ADR-0019', 'GitHub']}
+        href="https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0023-feature-branches-merge-into-master.md"
+        title="Feature branches merge straight into master, in all five repos"
+        summary="Every change is one feature branch, merged into master with a merge commit. An integration branch before master ran CI twice and caught nothing the feature pull request had not already shown, so it went, and release tags are still cut on master only."
+        meta={['vulnfeed-sdk', 'ADR-0023', 'GitHub']}
       />
     </ul>
   </div>
