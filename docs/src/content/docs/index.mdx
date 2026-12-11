@@ -82,13 +82,13 @@ flowchart TB
         meta={['vulnfeed', 'ADR-004', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
+        href="https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
         title="The SDKs take the server's API as published"
         summary="The SDKs follow the server's API as released, never the other way round. Nothing in the SDK repo waits on server work, and its lock file records the server tag, its commit and the SHA-256 of both spec files."
         meta={['vulnfeed-sdk', 'ADR-0015', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0005-commit-generated-output-with-drift-checks.md"
+        href="https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/docs/adr/0005-commit-generated-output-with-drift-checks.md"
         title="Generated code is committed, and CI fails on drift"
         summary="Every line of generated SDK code is checked in, and CI proves it is current. CI regenerates all five SDKs from a clean checkout, so a reviewer sees exactly what a spec change or a generator upgrade does to each one."
         meta={['vulnfeed-sdk', 'ADR-0005', 'GitHub']}
@@ -112,7 +112,7 @@ flowchart TB
         meta={['vulnfeed', 'ADR-008', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-client/blob/516002f505f2b0c0223d134d905def56b2a65d0e/README.md#develop"
+        href="https://github.com/d-bryan/vulnfeed-client/blob/eb3f6b8a60091fa148c325564c0ac282edcfec45/README.md#develop"
         title="The client vendors the SDK as a tarball"
         summary="The client carries its own copy of the SDK, so it builds without a package registry. A packed tarball in vendor/ keeps the image build inside the repo and working with any builder, Podman's included."
         meta={['vulnfeed-client', 'README', 'GitHub']}
@@ -124,7 +124,7 @@ flowchart TB
         meta={['vulnfeed-charts', 'README', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-sdk/blob/05d26cda9595ead64f7c966124210613040a5770/docs/adr/0023-feature-branches-merge-into-master.md"
+        href="https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/docs/adr/0023-feature-branches-merge-into-master.md"
         title="Feature branches merge straight into master, in all five repos"
         summary="Every change is one feature branch, merged into master with a merge commit. An integration branch before master ran CI twice and caught nothing the feature pull request had not already shown, so it went, and release tags are still cut on master only."
         meta={['vulnfeed-sdk', 'ADR-0023', 'GitHub']}

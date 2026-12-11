@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { buildSdkMeta } from '../lib/sdk-meta.mjs';
 
 const EXPECTED = [
-  { id: 'typescript-fetch', label: 'TypeScript', package: '@d-bryan/vulnfeed-sdk-fetch', version: '0.1.3', import: '@d-bryan/vulnfeed-sdk-fetch' },
-  { id: 'typescript-angular', label: 'Angular', package: '@d-bryan/vulnfeed-sdk-angular', version: '0.1.3', import: '@d-bryan/vulnfeed-sdk-angular' },
+  { id: 'typescript-fetch', label: 'TypeScript', package: '@d-bryan/vulnfeed-sdk-fetch', version: '0.1.4', import: '@d-bryan/vulnfeed-sdk-fetch' },
+  { id: 'typescript-angular', label: 'Angular', package: '@d-bryan/vulnfeed-sdk-angular', version: '0.1.4', import: '@d-bryan/vulnfeed-sdk-angular' },
   { id: 'go', label: 'Go', package: 'github.com/d-bryan/vulnfeed-sdk/sdks/go', version: null, import: 'github.com/d-bryan/vulnfeed-sdk/sdks/go' },
-  { id: 'java', label: 'Java', package: 'io.github.dbryan:vulnfeed-sdk', version: '0.1.3', import: 'io.github.dbryan.vulnfeed' },
-  { id: 'python', label: 'Python', package: 'vulnfeed_sdk', version: '0.1.3', import: 'vulnfeed_sdk' },
+  { id: 'java', label: 'Java', package: 'io.github.dbryan:vulnfeed-sdk', version: '0.1.4', import: 'io.github.dbryan.vulnfeed' },
+  { id: 'python', label: 'Python', package: 'vulnfeed_sdk', version: '0.1.4', import: 'vulnfeed_sdk' },
 ];
 
 const POM = `<?xml version="1.0"?>
@@ -24,7 +24,7 @@ const POM = `<?xml version="1.0"?>
   <groupId>io.github.dbryan</groupId>
   <artifactId>vulnfeed-sdk</artifactId>
   <packaging>jar</packaging>
-  <version>0.1.3</version>
+  <version>0.1.4</version>
   <build>
     <plugins>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.3.0</version></plugin>
@@ -42,7 +42,7 @@ version = "9.9.9"
 
 [project]
 name = "vulnfeed_sdk"
-version = "0.1.3"
+version = "0.1.4"
 description = "vulnfeed"
 
 [project.urls]
@@ -50,8 +50,8 @@ name = "not-this-either"
 `;
 
 const FILES = {
-  'sdks/typescript-fetch/package.json': JSON.stringify({ name: '@d-bryan/vulnfeed-sdk-fetch', version: '0.1.3' }),
-  'sdks/typescript-angular/package.json': JSON.stringify({ name: '@d-bryan/vulnfeed-sdk-angular', version: '0.1.3' }),
+  'sdks/typescript-fetch/package.json': JSON.stringify({ name: '@d-bryan/vulnfeed-sdk-fetch', version: '0.1.4' }),
+  'sdks/typescript-angular/package.json': JSON.stringify({ name: '@d-bryan/vulnfeed-sdk-angular', version: '0.1.4' }),
   'sdks/go/go.mod': 'module github.com/d-bryan/vulnfeed-sdk/sdks/go\n\ngo 1.22\n',
   'sdks/java/pom.xml': POM,
   'sdks/python/pyproject.toml': PYPROJECT,
@@ -103,7 +103,7 @@ test('the committed sdk.json matches the real SDKs', async () => {
   const data = JSON.parse(text);
   assert.deepEqual(data.sdks, EXPECTED);
   assert.deepEqual(data.excludedOperations, ['health', 'ready']);
-  // The SDK 0.1.3 packages are generated from server v0.1.1's spec (spec/spec.lock at the pin).
+  // The SDK 0.1.4 packages are generated from server v0.1.1's spec (spec/spec.lock at the pin).
   assert.equal(data.apiVersion, '0.1.1');
 });
 

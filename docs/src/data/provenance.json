@@ -1,6 +1,6 @@
 {
   "vulnfeed": "4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a",
   "vulnfeed-charts": "a9c50de10821a94ff9493cf4449071abb3b96d8c",
-  "vulnfeed-client": "516002f505f2b0c0223d134d905def56b2a65d0e",
-  "vulnfeed-sdk": "05d26cda9595ead64f7c966124210613040a5770"
+  "vulnfeed-client": "eb3f6b8a60091fa148c325564c0ac282edcfec45",
+  "vulnfeed-sdk": "2638f55306e327c13e2efe095b03221f19d4dbf0"
 }
