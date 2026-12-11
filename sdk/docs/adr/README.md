@@ -27,5 +27,6 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0021](0021-superpowers-workflow-with-plain-requirement-docs.md) | The superpowers workflow, with requirements as plain documents in `docs/requirements/` | Accepted, amended by ADR-0023 |
 | [0022](0022-sqlite-data-directory-snapshots.md) | Integration snapshot as SQLite data directories, from the pinned ingest image or a server export, amending ADR-0014 and ADR-0017 | Accepted |
 | [0023](0023-feature-branches-merge-into-master.md) | `feature/<name>` branches merge straight into `master`, superseding ADR-0019 and amending ADR-0021 | Accepted |
+| [0024](0024-changelog-lists-requirement-changes.md) | The changelog lists requirement changes of the SDK-facing capabilities, amending ADR-0010 | Proposed |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.
