@@ -40,8 +40,8 @@ CI never starts a database (`simplify-ci-release`).
 
 - Pull requests into `master`, and pushes to `master`, run `lint`, then `test` (unit tests), plus `spec` (TEST-005), `sqlc` (`make sqlc-check`: the committed `sqlitedb` code matches the pinned sqlc and no generated file is untracked), `breaking-change` (TEST-006) and `secret-scan`.
 - Pull requests come from `feature/<name>` branches and merge with a merge commit, so the checks recorded on the branch's commits reach `master` unchanged.
-- A `v*` tag runs those checks and `tag-on-master`, which requires the tagged commit to be on `master`. Then come:
-  - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags, never `latest`;
+- A `v*` tag runs those checks and `tag-on-master`, which requires the tagged commit to be on `master` (push `master` before the tag; `v0.1.2` failed here and published nothing). Then come:
+  - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags, never `latest`. `fail-fast` is off, so one image failing does not cancel the other. The data image is not built here: its context is an export, which a checkout never has;
   - `release`: goreleaser's GitHub release. `release.disable` is false only under `GITHUB_ACTIONS`.
 - Integration tests and e2e run only locally.
 

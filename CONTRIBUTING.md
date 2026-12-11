@@ -52,6 +52,8 @@ A tag `vX.Y.Z` on `master` runs the six checks, then publishes:
 
 Before tagging, run `make check`, `make test-integration` and `make e2e` on `master`, since CI does not exercise the images. `make release-snapshot` builds the same archives locally without publishing.
 
+Push `master` first and let its run finish, then push the tag. A tag whose commit is not yet on `origin/master` fails `tag-on-master`, and nothing is published: that is why `v0.1.2` has no images or archives (its tag was pushed while the commit was only on the retired `staging` branch). Never move or re-push a published tag; cut the next patch version instead.
+
 ## GitHub settings
 
 The repository owner applies these once, after the first push of `master`:
