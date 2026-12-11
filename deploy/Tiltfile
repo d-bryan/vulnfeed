@@ -1,7 +1,7 @@
 # -*- mode: Python -*-
-# The local vulnfeed stack on kind: the vulnfeed chart's defaults (serve
-# reading the data image) and the client built from its checkout, both with
-# values/dev/, the API and the client port-forwarded to loopback, and smoke
+# The local vulnfeed stack on kind: the vulnfeed chart (serve reading the
+# data image) and the client built from its checkout, both with values/dev/
+# (local images, not the charts' published defaults), the API and the client port-forwarded to loopback, and smoke
 # checks once both are up.
 #
 #   make up     tilt up (creates the kind cluster first)
@@ -16,7 +16,7 @@
 #
 # Options (after --): --from-source  build serve from the vulnfeed checkout
 # instead of loading localhost/vulnfeed:<tag> (the data image is still loaded).
-# Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.2).
+# Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.3).
 #
 # On Podman, Tilt needs DOCKER_HOST (the machine's API socket) and
 # DOCKER_BUILDKIT=0; the make targets set both. See README.
@@ -34,7 +34,7 @@ config.define_bool('from-source')
 cfg = config.parse()
 FROM_SOURCE = cfg.get('from-source', False)
 
-TAG = os.getenv('VULNFEED_IMAGE_TAG', '0.1.2')
+TAG = os.getenv('VULNFEED_IMAGE_TAG', '0.1.3')
 SERVE_IMAGE = 'localhost/vulnfeed:%s' % TAG
 DATA_IMAGE = 'localhost/vulnfeed-data:%s' % TAG
 

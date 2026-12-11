@@ -1,6 +1,6 @@
 # vulnfeed
 
-![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.2](https://img.shields.io/badge/AppVersion-0.1.2-informational?style=flat-square)
+![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.3](https://img.shields.io/badge/AppVersion-0.1.3-informational?style=flat-square)
 
 The vulnfeed API (serve), reading its data from a versioned data image.
 
@@ -15,19 +15,20 @@ The chart runs:
 
 ## Install
 
-The defaults name the local images `localhost/vulnfeed:0.1.2` and
-`localhost/vulnfeed-data:0.1.2`, by tag until they are published. Load them
-into the cluster's nodes first, e.g. on kind:
+`serve.image` defaults to the published `ghcr.io/d-bryan/vulnfeed:0.1.3`,
+pinned by its index digest, which the nodes pull anonymously. `data.image`
+defaults to the local `localhost/vulnfeed-data:0.1.3`, built in the vulnfeed
+checkout; load it into the cluster's nodes first, e.g. on kind:
 
 ```sh
-kind load docker-image localhost/vulnfeed:0.1.2 localhost/vulnfeed-data:0.1.2 --name <cluster>
+kind load docker-image localhost/vulnfeed-data:0.1.3 --name <cluster>
 helm install vulnfeed charts/vulnfeed --wait
 helm test vulnfeed
 ```
 
-- On any other cluster, push both images to a registry the nodes can reach
-  and set `serve.image` and `data.image`; add `imagePullSecrets` for a
-  private one (the kubelet pulls the data image with them). Each node pulls
+- On any other cluster, push the data image to a registry the nodes can
+  reach and set `data.image`; add `imagePullSecrets` for a private one (the
+  kubelet pulls the data image with them). Each node pulls
   the multi-gigabyte data image before serve starts, so give `--wait` a
   `--timeout 30m` (Helm's default is 5m; the rollout's own deadline,
   `serve.progressDeadlineSeconds`, is 30 minutes).
@@ -75,7 +76,7 @@ Kubernetes: `>=1.36.0-0`
 | nameOverride | string | `""` | Overrides for the names of everything the chart creates. |
 | fullnameOverride | string | `""` |  |
 | imagePullSecrets | list | `[]` | Pull secrets for every pod. The kubelet also pulls the data image with them, so a private registry for data.image needs one here. |
-| serve.image | string | `"localhost/vulnfeed:0.1.2"` | The API, 0.1.2. A local tag, not a digest, until the images are published: `kind load` keeps the tag but not the multi-platform index digest. Pulled IfNotPresent (the default for a non-latest tag), so the node uses the loaded image. |
+| serve.image | string | `"ghcr.io/d-bryan/vulnfeed:0.1.3@sha256:3596c03d0c65694bab44e196639b3891e303086dc6239f2f2c858e1929671095"` | The API: vulnfeed 0.1.3 from GHCR, pinned by its multi-platform index digest (linux/amd64, linux/arm64) and pulled anonymously. Keep it at the vulnfeed version data.image was built with. The local stack sets a localhost/ tag instead (values/dev/vulnfeed.yaml): `kind load` keeps the tag but not the index digest. |
 | serve.replicas | int | `1` |  |
 | serve.allowedHosts | list | `[]` | Extra Host names serve answers to, appended to the Service's in-cluster names. serve returns 421 for any other Host that isn't localhost or an IP. |
 | serve.gomemlimit | string | `"1GiB"` | Go's soft memory limit. Keep resources.limits.memory above it. |
@@ -83,7 +84,7 @@ Kubernetes: `>=1.36.0-0`
 | serve.resources.requests.memory | string | `"256Mi"` |  |
 | serve.resources.limits.memory | string | `"1536Mi"` |  |
 | serve.progressDeadlineSeconds | int | `1800` | How long a rollout may take before Kubernetes marks it failed (ProgressDeadlineExceeded). A new data version means each node pulls a 12 GB image before the new pod starts, and Kubernetes' default of 600 s can pass on a slow link. `helm upgrade --wait` stops waiting at its own `--timeout` (default 5m), so give it at least as long: `--timeout 30m`. |
-| data.image | string | `"localhost/vulnfeed-data:0.1.2"` | Required. The data image serve mounts read-only as its storage.dir (an image volume): vulnfeed's SQLite files, built by the same vulnfeed version as serve. New data is a new reference: `helm upgrade --set data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag per data build; a reused tag changes nothing in the Deployment, so nothing restarts. A local tag until published, like serve.image. |
+| data.image | string | `"localhost/vulnfeed-data:0.1.3"` | Required. The data image serve mounts read-only as its storage.dir (an image volume): vulnfeed's SQLite files, built by the same vulnfeed version as serve. New data is a new reference: `helm upgrade --set data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag per data build; a reused tag changes nothing in the Deployment, so nothing restarts. A local tag: build it in the vulnfeed checkout and load it into the nodes (the README's "Data: the data image"). |
 | data.pullPolicy | string | `"IfNotPresent"` | Pull policy for the data image. IfNotPresent uses an image already on the node, e.g. one loaded with `kind load`. |
 | data.path | string | `"var/lib/vulnfeed"` | Where the storage.dir tree sits inside the data image, relative to its root. Only this directory is mounted. |
 | config | object | `{"stale_after":"432h"}` | vulnfeed's settings file, rendered verbatim as config.yaml and read by serve with --config. VULNFEED_* environment variables win over it. Your keys merge into this map; set a key to null to drop it. |

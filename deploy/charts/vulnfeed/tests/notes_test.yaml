@@ -14,10 +14,15 @@ tests:
       - matchRegexRaw:
           pattern: helm test vulnfeed
 
+  - it: names the vulnfeed version it runs
+    asserts:
+      - matchRegexRaw:
+          pattern: vulnfeed 0\.1\.3 is installed
+
   - it: names the mounted data image and points at /v1/sources
     asserts:
       - matchRegexRaw:
-          pattern: serves the data in localhost/vulnfeed-data:0\.1\.2
+          pattern: serves the data in localhost/vulnfeed-data:0\.1\.3
       - matchRegexRaw:
           pattern: /v1/sources
 

@@ -7,7 +7,7 @@
     "image": {
       "type": "string",
       "minLength": 1,
-      "description": "An image pinned by @sha256 digest, or a local image named localhost/<name>:<tag> (Tilt-built or loaded, and the chart's defaults until the images are published)."
+      "description": "An image pinned by @sha256 digest (the defaults), or a local image named localhost/<name>:<tag> (Tilt-built or loaded)."
     },
     "resources": {
       "type": "object",

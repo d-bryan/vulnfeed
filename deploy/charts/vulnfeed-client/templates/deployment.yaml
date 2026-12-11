@@ -24,7 +24,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: web
-          image: {{ required "image is required (Tilt sets it; for helm install pass --set image=...)" .Values.image | quote }}
+          image: {{ required "image is required: the vulnfeed-client image, pinned by digest or a localhost/<name>:<tag> build" .Values.image | quote }}
           ports:
             - name: http
               containerPort: 8080

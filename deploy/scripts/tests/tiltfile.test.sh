@@ -113,19 +113,21 @@ done
 for name in vulnfeed-postgresql vulnfeed-ingest vulnfeed-ingest-refresh vulnfeed-ingest-refresh-now; do
 	check "has no $name resource" lacks "\"$name\""
 done
-check "loads serve and the data image into kind" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed:0.1.2","localhost/vulnfeed-data:0.1.2"]'
+check "loads serve and the data image into kind" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed:0.1.3","localhost/vulnfeed-data:0.1.3"]'
 check "  … restarting serve in the namespace it deploys to" says "KUBE_NAMESPACE=default"
 check "builds the client" builds localhost/vulnfeed-client
-check "doesn't build serve by default (it loads the 0.1.2 image)" doesnt_build localhost/vulnfeed
+check "doesn't build serve by default (it loads the 0.1.3 image)" doesnt_build localhost/vulnfeed
 # Every object belongs to a named resource (e.g. the config ConfigMap).
 # shellcheck disable=SC2329
 no_uncategorized() { ! says '"uncategorized"'; }
 check "leaves no object uncategorized" no_uncategorized
+# The charts' defaults pull from GHCR by digest; the local stack must not.
+check "runs no published image (the charts' defaults)" lacks "ghcr.io/"
 
 evaluate "$tmp/kind.yaml" -- --from-source
 check "--from-source loads" loaded
 check "--from-source builds serve from the vulnfeed checkout" builds localhost/vulnfeed
-check "--from-source loads only the data image, not serve" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed-data:0.1.2"]'
+check "--from-source loads only the data image, not serve" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed-data:0.1.3"]'
 
 evaluate "$tmp/kind.yaml" VULNFEED_IMAGE_TAG=local
 check "VULNFEED_IMAGE_TAG picks the tag it loads" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed:local","localhost/vulnfeed-data:local"]'
