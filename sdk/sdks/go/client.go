@@ -654,21 +654,38 @@ func (e GenericOpenAPIError) Model() interface{} {
 }
 
 // format error message using title and detail when model implements rfc7807
+//
+// vulnfeed-sdk override (templates/go/client.mustache, SPEC-002 section 4.8):
+// Title and Detail are *string, so they are read through the pointer and left
+// out when nil. The stock template printed them with %s, which gave
+// "%!s(*string=0x78c14ef93e40)".
 func formatErrorMessage(status string, v interface{}) string {
-	str := ""
+	str := status
 	metaValue := reflect.ValueOf(v).Elem()
 
 	if metaValue.Kind() == reflect.Struct {
-		field := metaValue.FieldByName("Title")
-		if field != (reflect.Value{}) {
-			str = fmt.Sprintf("%s", field.Interface())
+		if title := formatErrorField(metaValue.FieldByName("Title")); title != "" {
+			str += " " + title
 		}
-
-		field = metaValue.FieldByName("Detail")
-		if field != (reflect.Value{}) {
-			str = fmt.Sprintf("%s (%s)", str, field.Interface())
+		if detail := formatErrorField(metaValue.FieldByName("Detail")); detail != "" {
+			str += " (" + detail + ")"
 		}
 	}
 
-	return strings.TrimSpace(fmt.Sprintf("%s %s", status, str))
+	return strings.TrimSpace(str)
+}
+
+// formatErrorField returns the text of a string or *string field, and "" for a
+// missing field, a nil pointer or any other type.
+func formatErrorField(field reflect.Value) string {
+	for field.IsValid() && (field.Kind() == reflect.Pointer || field.Kind() == reflect.Interface) {
+		if field.IsNil() {
+			return ""
+		}
+		field = field.Elem()
+	}
+	if !field.IsValid() || field.Kind() != reflect.String {
+		return ""
+	}
+	return field.String()
 }

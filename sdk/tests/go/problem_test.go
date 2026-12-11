@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
@@ -71,5 +72,37 @@ func TestProblemBodyThatIsNotAProblem(t *testing.T) {
 	status, model := vulnfeed.AsProblem(err, resp)
 	if status != 502 || model != nil {
 		t.Fatalf("AsProblem = %d, %+v", status, model)
+	}
+}
+
+// op: getCve
+// sdk-customization: Readable Go error text (Title and detail, Members missing)
+//
+// The stock 7.25.0 formatErrorMessage printed ErrorModel's *string fields with
+// %s, so err.Error() read "422 Unprocessable Entity %!s(*string=0x78c14ef93e40)" (SDK-13).
+func TestProblemErrorTextIsReadable(t *testing.T) {
+	cases := []struct {
+		name, body, want string
+	}{
+		{"title and detail", `{"title":"Invalid CVE ID","status":422,"detail":"cveId must look like CVE-2024-1234"}`,
+			"422 Unprocessable Entity Invalid CVE ID (cveId must look like CVE-2024-1234)"},
+		{"title only", `{"title":"Invalid CVE ID","status":422}`, "422 Unprocessable Entity Invalid CVE ID"},
+		{"detail only", `{"status":422,"detail":"cveId must look like CVE-2024-1234"}`,
+			"422 Unprocessable Entity (cveId must look like CVE-2024-1234)"},
+		{"neither", `{"status":422}`, "422 Unprocessable Entity"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			t.Cleanup(srv.Close)
+			err, _ := call(t, srv, "CVE-2024-0422")
+			if got := err.Error(); got != tc.want || strings.Contains(got, "%!") {
+				t.Fatalf("err.Error() = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
