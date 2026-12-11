@@ -37,6 +37,15 @@ Both need [act](https://github.com/nektos/act) and a container engine. They use 
 
 act copies the working tree, uncommitted changes included, and does not apply the workflow's `branches` filters: `make ci-pr` checks the job, not which pull requests trigger it.
 
+## Upgrading a local stack from PostgreSQL
+
+Versions of this stack before vulnfeed's SQLite storage (vulnfeed v0.1.1) ran PostgreSQL. Its data isn't migrated. With `VULNFEED_DATA` set, remove the old database container, then the old volume to free its space:
+
+```sh
+podman compose down --remove-orphans     # also removes vulnfeed-client-db
+podman volume rm vulnfeed-client_pgdata
+```
+
 ## GitHub settings
 
 The repository owner applies these once, after the first push:
