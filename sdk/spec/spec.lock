@@ -13,8 +13,8 @@ openapi30:
 images:
   serve:
     name: ghcr.io/d-bryan/vulnfeed
-    digest: "sha256:c144da551068eef877ae46e061e638e2344cf7f9d2f2b260903c7b34a6b9632f"
+    digest: "sha256:3c3453ce51f62eafa35156f1ebf5a17c723e41bc9de8bc6cb2bfaf969f9cd487"
   ingest:
     name: ghcr.io/d-bryan/vulnfeed-ingest
-    digest: "sha256:a65140ad5fe7829e3fb4231cdf8d6ecb6c62b483f5df01a8eff43771173cc13a"
-pinned_at: "2026-12-08"
+    digest: "sha256:0634fe377a109dd7562938d28c11020365b7fbaa6195b8382a894332780b685e"
+pinned_at: "2026-12-11"

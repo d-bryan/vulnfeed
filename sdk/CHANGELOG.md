@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.3 - 2026-12-11
+
+### API changes (server v0.1.1, from v0.1.1)
+
+No changes detected
+
+### Tooling
+
+- vulnfeed serve image digest c144da551068 to 3c3453ce51f6
+- vulnfeed ingest image digest a65140ad5fe7 to 0634fe377a10
+
 ## 0.1.2 - 2026-12-10
 
 ### API changes (server v0.1.1, from v0.1.0)

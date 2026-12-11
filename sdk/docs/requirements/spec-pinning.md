@@ -26,13 +26,18 @@ When `SERVER_REPO` is not set, `make pin TAG=<tag>` SHALL require the GitHub rel
 - **THEN** it exits non-zero, prints that the tag has no release and changes no committed file
 
 ### Requirement: Pin records the release
-When the spec files of a release are accepted, `make pin` SHALL write `spec/spec.lock` with source `release`, the server tag, its commit SHA, the SHA-256 and path of both spec files, the spec's `info.version`, and the digests of `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` for that tag.
+When the spec files of a release are accepted, `make pin` SHALL write `spec/spec.lock` with source `release`, the server tag, its commit SHA, the SHA-256 and path of both spec files, the spec's `info.version`, and the digests of `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` for that tag. Where the tag resolves to a multi-platform index, the recorded digest SHALL be the index's, never the manifest of the platform the container engine pulled.
 
 #### Scenario: Accepted spec
 - **GIVEN** the spec for `v0.1.0` passes the subset rules
 - **WHEN** `make pin TAG=v0.1.0` finishes
 - **THEN** `spec/spec.lock` holds source `release`, the tag, the commit SHA, both spec hashes, the `info.version` and both image digests
 - **AND** `spec/upstream/openapi.yaml` and `spec/upstream/openapi-3.0.yaml` are byte identical to the files at the tagged commit
+
+#### Scenario: Multi-platform image
+- **GIVEN** the tag's images are multi-platform indexes and the container engine pulls the manifest of its own platform
+- **WHEN** `make pin` is run for that tag
+- **THEN** `spec/spec.lock` records the digest of each index, so the pin resolves to the right image on every platform the index offers
 
 #### Scenario: Image missing for the tag
 - **GIVEN** `ghcr.io/d-bryan/vulnfeed-ingest` has no image for the tag's version

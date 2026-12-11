@@ -40,8 +40,14 @@ func server(f *run.Fake, tag string, openapi []byte) {
 
 func registryImages(f *run.Fake, version string) {
 	for _, img := range []string{"ghcr.io/d-bryan/vulnfeed", "ghcr.io/d-bryan/vulnfeed-ingest"} {
+		// A multi-platform index (sha256:<version>) and the arm64 manifest Podman pulled.
+		idx := []byte(`{"manifests":[{"digest":"sha256:amd64"},{"digest":"sha256:arm64"}]}`)
 		f.On("podman pull --quiet "+img+":"+version, []byte("x\n"), nil)
-		f.On("podman image inspect --format {{.Digest}} "+img+":"+version, []byte("sha256:"+version+"\n"), nil)
+		f.On("podman manifest inspect "+img+":"+version, idx, nil)
+		f.On("podman image inspect --format {{json .RepoDigests}} "+img+":"+version,
+			[]byte(`["`+img+`@sha256:arm64","`+img+`@sha256:`+version+`"]`), nil)
+		f.On("podman manifest inspect "+img+"@sha256:arm64", []byte(`{"layers":[]}`), nil)
+		f.On("podman manifest inspect "+img+"@sha256:"+version, idx, nil)
 	}
 }
 
