@@ -13,7 +13,7 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0007](0007-customization-order-of-preference.md) | Customization order of preference | Accepted |
 | [0008](0008-test-layers.md) | Two test layers: contract tests against Prism, integration tests against a fixture stack | Accepted, amended by ADR-0013, ADR-0017 and ADR-0021 |
 | [0009](0009-documentation-outputs.md) | API reference docs in HTML and AsciiDoc only | Accepted |
-| [0010](0010-no-publishing-versioning-and-changelog.md) | No package publishing; generated versioning, changelog and compatibility table | Accepted |
+| [0010](0010-no-publishing-versioning-and-changelog.md) | No package publishing; generated versioning, changelog and compatibility table | Accepted, amended by ADR-0024 |
 | [0011](0011-requirements-in-ears.md) | Write spec requirements in EARS | Superseded by ADR-0013 |
 | [0012](0012-openspec-for-requirements-and-changes.md) | OpenSpec holds the requirements of record and drives each change | Superseded by ADR-0013 |
 | [0013](0013-openspec-native-requirements.md) | OpenSpec native requirements, with the milestone plan written as changes | Superseded by ADR-0021 |
@@ -27,6 +27,6 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0021](0021-superpowers-workflow-with-plain-requirement-docs.md) | The superpowers workflow, with requirements as plain documents in `docs/requirements/` | Accepted, amended by ADR-0023 |
 | [0022](0022-sqlite-data-directory-snapshots.md) | Integration snapshot as SQLite data directories, from the pinned ingest image or a server export, amending ADR-0014 and ADR-0017 | Accepted |
 | [0023](0023-feature-branches-merge-into-master.md) | `feature/<name>` branches merge straight into `master`, superseding ADR-0019 and amending ADR-0021 | Accepted |
-| [0024](0024-changelog-lists-requirement-changes.md) | The changelog lists requirement changes of the SDK-facing capabilities, amending ADR-0010 | Proposed |
+| [0024](0024-changelog-lists-requirement-changes.md) | The changelog lists requirement changes of the SDK-facing capabilities, amending ADR-0010 | Accepted |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.

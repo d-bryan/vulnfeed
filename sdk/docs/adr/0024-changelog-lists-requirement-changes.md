@@ -1,6 +1,6 @@
 # ADR-0024: The changelog lists requirement changes, amending ADR-0010
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 - Amends: ADR-0010 (adds a third generated source to `CHANGELOG.md`)
 
