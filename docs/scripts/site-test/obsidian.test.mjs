@@ -109,3 +109,11 @@ test('vulnfeed components use tokens only', async () => {
     }
   }
 });
+
+test('no card on the home page is labelled a bare "Read"', () => {
+  // WCAG 2.4.4: the label names the destination (ProjectCard's readLabel), never just "Read".
+  const labels = [...markup(html[HOME]).matchAll(/<span class="ob-card-read"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1].trim());
+  assert.ok(labels.length > 0, 'no card labels on the home page');
+  for (const label of labels) assert.notEqual(label, 'Read', 'a card on the home page is labelled "Read"');
+  assert.doesNotMatch(markup(html[HOME]), />\s*Read\s*</, 'the home page shows a bare "Read"');
+});
