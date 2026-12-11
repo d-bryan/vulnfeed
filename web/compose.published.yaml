@@ -1,0 +1,131 @@
+# vulnfeed-client and the vulnfeed server from the published images, with no
+# checkout and no build (README, Quick start):
+#
+#   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed-client/master/compose.published.yaml
+#   podman compose -f compose.published.yaml up -d                 # or docker compose
+#   podman compose -f compose.published.yaml run --rm ingest cve --feed paloalto
+#   open http://127.0.0.1:3000
+#
+# Or, on a new volume, the demo data image instead of ingest: every feed the
+# demo uses except Palo Alto, about 1 GB to pull and 2.7 GB on disk:
+#
+#   podman compose -f compose.published.yaml --profile demo up -d
+#
+# Same project name, container names and loopback ports as compose.yaml (the
+# stack built from source), so run one or the other. The data is the vfdata
+# volume, or the host directory VULNFEED_DATA names (an absolute path), as in
+# vulnfeed's deploy/compose.published.yaml.
+#
+# serve and ingest repeat the hardening of vulnfeed's deploy/compose.yaml and
+# deploy/compose.published.yaml, and the client the hardening of compose.yaml;
+# `make compose-drift` compares them when ../vulnfeed is checked out. The
+# images are pinned by the digest of their multi-platform index (linux/amd64,
+# linux/arm64), read from ghcr.io; bump them only to released versions.
+name: vulnfeed-client
+
+services:
+  client:
+    # Digest pending: pinned after the v0.1.0 tag publishes the image (CLI-07).
+    image: ghcr.io/d-bryan/vulnfeed-client:0.1.0
+    container_name: vulnfeed-client-web
+    hostname: vulnfeed-client-web
+    # nginx serves the app and proxies /v1 to the vulnfeed service; the image's
+    # NGINX_* defaults are this file's names.
+    ports:
+      - '127.0.0.1:${VULNFEED_CLIENT_PORT:-3000}:8080'
+    depends_on:
+      - vulnfeed
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - vulnfeed
+
+  vulnfeed:
+    image: ghcr.io/d-bryan/vulnfeed:0.1.3@sha256:3596c03d0c65694bab44e196639b3891e303086dc6239f2f2c858e1929671095
+    container_name: vulnfeed-client-serve
+    hostname: vulnfeed-serve
+    # serve runs as UID 65532 and writes no file.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    volumes:
+      # What ingest (or the demo data image) published, read-only.
+      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed:ro
+    environment:
+      VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
+      # Inside the container serve listens on every interface; the port
+      # mapping below keeps it on loopback (the API has no authentication).
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_STALE_AFTER: ${VULNFEED_STALE_AFTER:-}
+      GOMEMLIMIT: ${VULNFEED_SERVE_GOMEMLIMIT:-1GiB}
+    # The API itself, for curl and `pnpm dev`; the client does not need it.
+    ports:
+      - '127.0.0.1:${VULNFEED_CLIENT_API_PORT:-18080}:8080'
+    depends_on:
+      # Only with --profile demo: fill vfdata before serve opens it.
+      demo-data:
+        condition: service_completed_successfully
+        required: false
+    restart: unless-stopped
+    networks:
+      - vulnfeed
+
+  # One-shot ingest, the only service that writes the data:
+  #   podman compose -f compose.published.yaml run --rm ingest <source>
+  # It needs outbound network access to fetch the feeds.
+  ingest:
+    profiles: ['ingest']
+    image: ghcr.io/d-bryan/vulnfeed-ingest:0.1.3@sha256:6e6244b3d25dbb2ea4601346a561e86ce9be81ad92cd6b7a1dfa7ccdf7a2b3a8
+    container_name: vulnfeed-client-ingest
+    hostname: vulnfeed-ingest
+    # The image's entry point is `vulnfeed ingest`; `run --rm ingest <source>`
+    # appends its arguments. UID 65532, no capability; the root filesystem
+    # stays writable because ingest writes several GiB under /tmp.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ${VULNFEED_DATA:-vfdata}:/var/lib/vulnfeed
+    environment:
+      VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
+      VULNFEED_INGEST_HTTP_PROXY: ${VULNFEED_INGEST_HTTP_PROXY:-}
+      GOMEMLIMIT: ${VULNFEED_INGEST_GOMEMLIMIT:-8GiB}
+    networks:
+      - vulnfeed
+
+  # --profile demo: vulnfeed's demo data image (SRV-05). Mounting a new, empty
+  # named volume over the image's /var/lib/vulnfeed copies the image's files
+  # into it, so this container only has to start once. Each feed keeps its
+  # publisher's terms (DATA-SOURCES.md in the image and in vulnfeed). The files
+  # are root-owned, so ingest cannot add feeds to this volume, and a volume
+  # that already holds data is not refilled: `down -v` first.
+  demo-data:
+    profiles: ['demo']
+    image: ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f
+    container_name: vulnfeed-client-demo-data
+    command: ['true']
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - vfdata:/var/lib/vulnfeed
+
+volumes:
+  vfdata:
+    driver: local
+
+networks:
+  vulnfeed:
+    driver: bridge

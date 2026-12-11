@@ -39,6 +39,41 @@ How the SDK's other features show up:
 
 Every input lives in the URL, and IDs link across screens, so you can follow a CVE through the whole API. The Sources screen has a **Start the tour** link to `CVE-2023-38545` (curl's SOCKS5 overflow). From there you can open its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it, and the updates that supersede those KBs.
 
+## Quick start
+
+No clone and no build: [`compose.published.yaml`](compose.published.yaml) runs the published images of the client (`ghcr.io/d-bryan/vulnfeed-client` 0.1.0) and the server (`vulnfeed` and `vulnfeed-ingest` 0.1.3), pinned by digest, for `linux/amd64` and `linux/arm64`. You need Podman or Docker with Compose 2.20 or later, and network access; Docker users type `docker compose` where these say `podman compose`.
+
+1. Download the compose file into an empty directory and start the app and the API:
+
+   ```sh
+   mkdir vulnfeed-client && cd vulnfeed-client
+   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed-client/master/compose.published.yaml
+   podman compose -f compose.published.yaml up -d
+   ```
+
+2. Load one CVE feed (Palo Alto, about 2 MB) and one OVAL release (Alpine 3.24):
+
+   ```sh
+   podman compose -f compose.published.yaml run --rm ingest cve --feed paloalto
+   podman compose -f compose.published.yaml run --rm ingest oval --family alpine --release 3.24
+   ```
+
+3. Open <http://127.0.0.1:3000>. **Sources** lists both feeds as `ok`.
+
+With only those two loaded, the CVE screens show Palo Alto's records, **CVEs by CPE** matches `cpe:/o:paloaltonetworks:pan-os`, and OVAL shows Alpine 3.24. CPE **Browse** and **Search** are empty (no CPE dictionary), and so are MSRC and Debian's OVAL, so the tour from `CVE-2023-38545` stops after its Palo Alto record. [Load the data](#load-the-data) lists the six loads that fill every screen; each one runs here as `run --rm ingest <source>`, for example `run --rm ingest cve --feed mitre`.
+
+Or skip step 2 and start on a new volume with vulnfeed's demo data image, about 1 GB to pull and 2.7 GB on disk:
+
+```sh
+podman compose -f compose.published.yaml --profile demo up -d
+```
+
+It holds those six loads except Palo Alto, whose terms don't allow redistributing its data ([`DATA-SOURCES.md`](https://github.com/d-bryan/vulnfeed/blob/master/DATA-SOURCES.md) lists each feed's terms), so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume.
+
+`podman compose -f compose.published.yaml down` stops the stack; the data stays in the `vfdata` volume, and `-v` deletes it. The quick start uses the same container names and loopback ports (3000 and 18080) as the stack built from source below, so run one at a time.
+
+Checked 2026-12-11 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac, with the images already pulled and a client image built from this commit: about 1 s from `up` to an answering API, under 2 s for each load in step 2, and 3 s for the demo profile to fill its volume and start.
+
 ## Run it
 
 You need sibling checkouts of the server and SDK next to this one, and Podman or Docker with Compose 2.20 or later:
