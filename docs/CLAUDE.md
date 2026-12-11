@@ -44,6 +44,6 @@ The site base is `/vulnfeed-docs`, set in `astro.config.mjs` and mirrored in `sc
 
 ## Git
 
-- `master` is the trunk; there is no `main`. Do feature work on branches in `.claude/worktrees/<name>`.
+- `master` is the trunk; there is no `main`. Branches are named `feature/<name>`, start from `master` and merge back into it with a merge commit, never a squash or a rebase. Do the work in `.claude/worktrees/<name>`.
 - Conventional commit prefixes: `feat:`, `feat(sync):`, `fix:`, `docs:`, `ci:`, `chore:`.
 - The remote is `github.com/d-bryan/vulnfeed-docs`, and pushing to its `master` deploys the site. The owner pushes. Agents never `git push`, add a remote, or change the GitHub repo.

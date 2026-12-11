@@ -29,7 +29,7 @@ flowchart TB
 
 ## What breaks when one moves alone
 
-**The server changes its API without a new tag.** Nothing downstream sees it: `make pin` reads the files at the tag, not at `master`. The server's own `breaking-change` job is the guard here, since a breaking change cannot land on `staging` without its version bump.
+**The server changes its API without a new tag.** Nothing downstream sees it: `make pin` reads the files at the tag, not at `master`. The server's own `breaking-change` job is the guard here, since a breaking change cannot land on `master` without its version bump.
 
 **The server tags a new release and the SDK stays put.** The SDKs keep talking to the old contract. Added fields still decode, because every object schema in both spec files sets `additionalProperties: true`. That keyword is there on purpose: without it the generated Go SDK rejects any field it does not know ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)). A breaking change is another matter, and the version rule in step 1 exists so that one always comes with a bump the SDK's next pin will see.
 
