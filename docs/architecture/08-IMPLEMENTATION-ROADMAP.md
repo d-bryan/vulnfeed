@@ -117,7 +117,7 @@ Update 2026-11-27, `bound-serve-database-access`:
 - **The serve-side database findings are fixed** (review CR-003, CR-004 serve half, CR-032, CR-033; NFR-005, NFR-006, NFR-007):
   - a default `connect_timeout` of 5 s;
   - drivers open outside their store's lock;
-  - at most 8 upstream calls per store and 4 connections per serve pgx pool, so `serve` holds at most 44;
+  - at most 8 upstream calls per store and 4 connections per serve pgx pool, so `serve` holds at most 44 (until `owned-sqlite-storage` removed PostgreSQL on 2026-12-05; see that update below);
   - the serve role has `CONNECTION LIMIT 50` and `statement_timeout` 60 s;
   - overload answers 503 and a cancelled request 499;
   - a CVE worker panic fails only its request;
@@ -300,6 +300,29 @@ Update 2026-11-28, `bound-ingest-memory`:
 - **TEST-019 measured again** (16 GiB machine): `ingest oval` 4.90 GiB `anon` peak (6.84 GiB before); a full `ingest all` exits 0 at 7.65 GiB. TEST-017 checks the new default.
 - **Also:** `fix-config-sample` restored the all-commented `deploy/config.yaml`, which the owner's 2026-11-27 edit had made active, failing two `internal/config` tests; no behaviour changed.
 - **No OpenAPI change.** `make e2e` passed (68).
+- **No gate moves.**
+
+Update 2026-12-04 to 2026-12-05, `owned-sqlite-storage` (ADR-009; `docs/superpowers/specs/2026-12-04-owned-sqlite-storage-design.md` and its plans):
+- **PostgreSQL is replaced by owned SQLite files** (owner decisions O1 to O5, 2026-12-04). Each source writes one SQLite generation per item and load under `storage.dir`; `serve` reads them read-only and immutable; no upstream `db` package, linkname or upstream table is used. ADR-009 supersedes ADR-002 and amends ADR-001 and ADR-005. It was built in phases, with the API unchanged in each: the only `make spec` diff was the `/readyz` description in phase 4, with `info.version` 0.1.0 to 0.1.1 (O5).
+- **Phases 0 and 1, the framework and `msrc`** (2026-12-04): `internal/store` (generations, `CURRENT`, the file lock), `tools/sqlc`, `storage.dir` and the `vfdata` volume; `ingest`'s lock and status move to files for every source; `msrc` moves into `msrc/msrc`. Evidence: 34 parity goldens, and `deploy/tests/compare.sh 960d501 msrc`, 0 of 4,000 requests differing. As built, the status files are one per source, and `msrc`'s `meta` holds the code pin in `upstream_version` and the data commit in `upstream_revision`.
+- **Phase 2, `oval`** (2026-12-04 to 2026-12-05): every family and release, with the OVAL-format families' source records stored. A release with all its roots is published whole, so a SUSE reload failing on one root keeps every root's earlier load (O4). Evidence: 13 parity files (419 requests), and `compare.sh d10a3f3 oval`, 0 of 12,892 differing.
+- **Phase 3, `cpe`** (2026-12-05): the three feeds. A row with a NUL byte or invalid UTF-8 is skipped and counted, never stored (owner decision, 2026-12-05), which lets `nvd` load past the one `hucommerce` CPE that PostgreSQL refused. Evidence: 5 parity files (624 requests), and `compare.sh 64b8220 cpe`, 0 of 6 differing (`vuls` only; `nvd` failed on both sides then).
+- **Phase 4, `cve`, then PostgreSQL removed** (2026-12-05): the eight feeds, NVD source records, and go-cve's CPE matching ported with hash tests. PostgreSQL left the configuration (a `database.*` setting is refused at load, owner decision D1), compose, e2e, `internal/db` and the role script, and the driver became `modernc.org/sqlite` v1.63.0 (D2). Evidence: 6 parity scenarios (1,104 requests); `compare.sh dc6c406 cve`, 1 of 2,816 differing, `mitre` drift between the two ingests and not counted; and `msrc`, `oval` and `cpe` compared again against `dc6c406`: 0 of 4,000, 0 of 12,157, and 4 of 6, all four from the skip-and-count decision.
+- **TEST-019 measured again** (8 vCPUs, 14.9 GiB; `deploy/tests/README.md`): `ingest cve` 476 s against a target of under 11 min; `ingest all` 1,158 s with a 5.70 GiB `anon` peak; `storage.dir` 11,986 MiB against 12,071 MiB; `getCve` p95 3.57 ms and `listOvalByPackage` p95 7.57 ms against 10 ms. `serve`'s memory missed its target of under 195 MB (294 MB after the CVE lists and both latency runs), and the owner accepted it on 2026-12-05 (NFR-003).
+- **Phase 4's `/readyz` schema-version check is done:** `/readyz` is 200 when `storage.dir` is readable and every enabled item's published schema is one this build reads (FR-013).
+- **No longer apply:** the bound of 44 connections (the `bound-serve-database-access` update above) and phase 0's fallback of one database per source (ADR-002).
+- **No gate moves.**
+
+Update 2026-12-10, wave 2 image and export targets (SRV-06, SRV-10):
+- **`make image` replaces only its own tags** (SRV-06): `IMAGE_TAG` (default `local`) names the tag; `clean-image` removes only `localhost/vulnfeed{,-ingest}:$(IMAGE_TAG)`; `image-data` builds `localhost/vulnfeed-data:$(IMAGE_TAG)` from an export in `DEST`; `image-version` takes the tag from the latest git tag. `image-targets-test` checks all four with a stub engine, in `make check`.
+- **`make export` works on Linux** (SRV-10): `ingest`'s compose user and data mount options come from `VULNFEED_UID`, `VULNFEED_GID` and `VULNFEED_DATA_MOUNT_OPTS`, which `make export` sets under a rootful engine or with SELinux enforcing; under rootless Podman it adds `deploy/compose.rootless.yaml`. `export-test` checks it with a stub engine, in `make check`.
+- **`make e2e` holds 82 checks**, all passed at `eee1034`.
+- **No OpenAPI change.**
+- **No gate moves.**
+
+Update 2026-12-10, the design brought up to date (owner, SRV-15):
+- **ADR-009 records the SQLite storage** decided on 2026-12-04, supersedes ADR-002, and amends ADR-001 and ADR-005. `01-PROBLEM-STATEMENT.md` to `09-VALIDATION-PLAN.md`, `diagrams/container.mmd` and `diagrams/ingest-flow.mmd` now describe the storage as built and the wave 2 image targets. The frozen snapshot in `docs/` and `machine-readable/` are unchanged.
+- **No OpenAPI change.**
 - **No gate moves.**
 
 Update 2026-12-10, branch flow (owner):

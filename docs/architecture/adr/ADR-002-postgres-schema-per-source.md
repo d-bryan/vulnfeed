@@ -1,6 +1,6 @@
 # ADR-002: PostgreSQL, one schema per source
 
-- Status: Accepted; mechanism validated by TEST-001 (2026-11-24)
+- Status: Superseded by ADR-009 (2026-12-10)
 - Date: 2026-11-24
 - Requirement IDs: CON-002, NFR-004, FR-013, NFR-003
 - Supersedes: none

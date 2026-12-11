@@ -5,10 +5,10 @@ Recommendation: **A, a modular monolith embedding the upstream libraries**. It i
 ## Architecturally significant requirements
 
 - **NFR-001, NFR-002:** the contract must survive upstream churn and generate five SDKs. This drives own DTOs and adapters.
-- **CON-002:** PostgreSQL with one schema per source, needed because upstream table names collide.
+- **CON-002:** SQLite files in `storage.dir`, one generation per item and load (ADR-009). At this evaluation (2026-11-24) it was PostgreSQL with one schema per source, needed because upstream table names collide (ADR-002, superseded).
 - **CON-003:** upstream code used as libraries. This rules out B and C.
 - **NFR-004:** one-command local run. This counts against C and D.
-- **NFR-006, BR-004:** skip-and-flag resilience. This drives a service-owned status table.
+- **NFR-006, BR-004:** skip-and-flag resilience. This drives service-owned status records, the status files `status/<source>.json` (a table until 2026-12-05).
 - **FR-012:** spec export without a database, so the API must be buildable with no DB.
 
 ## Hard-constraint feasibility
@@ -22,11 +22,11 @@ Recommendation: **A, a modular monolith embedding the upstream libraries**. It i
 
 ## Distinct architecture dimensions
 
-- **Deployment:** one binary, plus PostgreSQL via compose.
+- **Deployment:** one binary, with its data in `storage.dir` (a compose volume); no database service (ADR-009).
 - **Internal structure:** four source modules, each with an adapter (store and mapper) and its Huma operations, and no imports between them.
 - **Communication:** synchronous HTTP reads; `ingest` is a separate CLI run with no messaging.
-- **Data ownership:** upstream schemas are owned by upstream migrations; the `msrc` and status tables are owned by this service.
-- **Consistency:** per-feed replacement in upstream transactions; readers see the old or the new data.
+- **Data ownership:** every file under `storage.dir`, the status files included, is this service's: its schemas, written by `ingest` only. No upstream schema remains (ADR-009).
+- **Consistency:** each item is replaced whole, by publishing a new generation; readers see the old or the new data (ADR-009).
 
 ## Evaluated options
 
@@ -56,6 +56,8 @@ The script's built-in sensitivity check didn't run, because no candidate is conf
 Adopt A (ADR-001), on the condition that TEST-001 passes. The condition was met on 2026-11-24.
 
 Revisit if:
-- **TEST-001 fails and the fallback also fails.** The fallback is one database per source on the same server.
+- **TEST-001 fails and the fallback also fails.** The fallback is one database per source on the same server. (Moot since 2026-12-05: ADR-009 replaced PostgreSQL.)
 - **The copied goval fetch glue grows larger than the rest of the service.** That would favour B.
 - **The service ever needs independent deployment or scaling per source.** That would favour D, and it is not expected.
+
+*Note, 2026-12-10 (ADR-009):* the feasibility table and the scores above are the 2026-11-24 evaluation, when CON-002 was PostgreSQL. ADR-009 changed the storage inside candidate A, not the candidate: A stays the modular monolith embedding the upstream fetchers, converters and models, and needs no schema isolation now that each source writes its own SQLite files. The evaluation was not re-run.

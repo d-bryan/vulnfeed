@@ -16,7 +16,7 @@ Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest fr
 | `08-IMPLEMENTATION-ROADMAP.md` | Phases and gates |
 | `09-VALIDATION-PLAN.md` | Up-front validations, CI checks, unverified claims |
 | `10-OPEN-QUESTIONS.md` | Questions that could change a decision |
-| `adr/` | ADR-001 to ADR-008 |
+| `adr/` | ADR-001 to ADR-009 |
 | `diagrams/` | Mermaid sources: container, ingest flow, source status, roadmap |
 | `machine-readable/` | `requirements.json`, `decisions.json`, `architecture-evaluation.json`: a snapshot of the 2026-11-24 package, not updated since; the markdown is canonical |
 
@@ -24,14 +24,15 @@ Status: in implementation. Phase 0 is done. Phase 1's gate is met: the ingest fr
 
 | ADR | Decision | Status |
 |---|---|---|
-| ADR-001 | Embed upstream as libraries in one binary | Accepted |
-| ADR-002 | PostgreSQL, one schema per source | Accepted (validated by TEST-001) |
+| ADR-001 | Embed upstream as libraries in one binary | Accepted; amended by ADR-009 (2026-12-10) |
+| ADR-002 | PostgreSQL, one schema per source | Superseded by ADR-009 (2026-12-10) |
 | ADR-003 | Own versioned DTOs | Accepted |
 | ADR-004 | Server emits OpenAPI 3.1 and 3.0.3 | Accepted |
-| ADR-005 | Cursor pagination over cached sorted sets | Accepted |
+| ADR-005 | Cursor pagination over cached sorted sets | Accepted; amended by ADR-009 (2026-12-10) |
 | ADR-006 | Skip and flag unavailable feeds | Accepted |
 | ADR-007 | Pinned upstream versions; release scope in config | Accepted (`add-oval-module` O5) |
 | ADR-008 | No auth in the MVP; loopback by default, configurable | Accepted |
+| ADR-009 | Owned SQLite storage: one file per item, generations, read-only mount | Accepted (2026-12-10; decided 2026-12-04) |
 
 ## Checks run on this package
 
