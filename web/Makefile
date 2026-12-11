@@ -30,7 +30,7 @@ define act_run
 endef
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr nginx-test
+.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr ci-release nginx-test
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -55,8 +55,9 @@ links: ## links: no README or CONTRIBUTING link climbs out of the repo with ../ 
 	scripts/md-links.test.sh
 	scripts/md-links.sh README.md CONTRIBUTING.md
 
-scripts-test: ## scripts-test: the tests of the repo's shell scripts (sdk-pack.sh)
+scripts-test: ## scripts-test: the tests of the repo's shell scripts (sdk-pack.sh, release-check.sh)
 	scripts/sdk-pack.test.sh
+	scripts/release-check.test.sh
 
 build: ## build: tsc -b && vite build, into dist/
 	$(PNPM) build
@@ -66,8 +67,20 @@ check: typecheck lint test format-check links scripts-test build ## check: every
 nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
 	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
 
+# -W: act applies no branches or tags filters, so without it a push would also
+# run release.yml.
 ci: ## ci: the CI workflow under act, as a push (needs Podman or DOCKER_HOST)
-	$(call act_run,push)
+	$(call act_run,push -W .github/workflows/ci.yml)
 
 ci-pr: ## ci-pr: the CI workflow under act, as a pull request from a feature branch into master
-	$(call act_run,pull_request -e .github/act/pull_request.json)
+	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
+
+# The release workflow's verify job for an existing local tag; the event sets
+# "act": true, so the image and release jobs are skipped. Run it from a clone
+# with origin/master, not from a git worktree (act copies .git, and a
+# worktree's .git is a pointer to another directory).
+RELEASE_EVENT = $(or $(TMPDIR),/tmp)/vulnfeed-client-act-release.json
+ci-release: ## ci-release: the release workflow's checks under act for TAG=vX.Y.Z (a local tag); nothing is published
+	@case '$(TAG)' in v*.*.*) ;; *) echo "usage: make ci-release TAG=vX.Y.Z (an existing local tag)" >&2; exit 2 ;; esac
+	@printf '{"ref": "refs/tags/%s", "act": true}\n' '$(TAG)' >'$(RELEASE_EVENT)'
+	$(call act_run,push -W .github/workflows/release.yml -e $(RELEASE_EVENT))
