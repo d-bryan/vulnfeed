@@ -4,8 +4,7 @@
 # After an edit inside charts/<chart>/, or to values/{ci,dev}/<chart>.yaml,
 # runs `helm lint --strict` on that chart and reports failures to Claude
 # (exit 2). A chart is linted with values/ci/minimal-<chart>.yaml when it
-# exists (the client chart's defaults deliberately fail on its required
-# image); an edited values file is linted with that file.
+# exists; an edited values file is linted with that file.
 set -u
 . "$(dirname "$0")/lib.sh"
 
