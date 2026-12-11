@@ -54,19 +54,12 @@ func (s *service) enrich(next http.Handler) http.Handler {
 		defer cancel()
 		cve, resp, err := s.cve.GetCve(ctx, id).Execute()
 		if err != nil {
-			status, problem := vulnfeed.AsProblem(err, resp)
+			status, _ := vulnfeed.AsProblem(err, resp)
 			if status == http.StatusNotFound {
 				fail(w, http.StatusNotFound, id+" not found")
 				return
 			}
-			// The SDK's error string prints Title and Detail
-			// as pointers, so log the problem's own fields.
-			if problem != nil {
-				log.Printf("getCve: %d %s", status,
-					problem.GetDetail())
-			} else {
-				log.Println("getCve:", err)
-			}
+			log.Println("getCve:", err)
 			fail(w, http.StatusBadGateway,
 				"vulnfeed lookup failed")
 			return
