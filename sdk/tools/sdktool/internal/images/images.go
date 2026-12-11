@@ -3,7 +3,9 @@
 package images
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
@@ -42,14 +44,21 @@ func digest(r run.Runner, engine, image string) (string, error) {
 	if _, err := r.Run(engine, []string{"pull", "--quiet", image}); err != nil {
 		return "", classify(sub, engine, image, err)
 	}
-	// Podman's .Digest is the digest the tag resolved to (the multi-arch index);
-	// Docker has no such field, and its first RepoDigest is that index instead.
+	out, err := r.Run(engine, []string{"manifest", "inspect", image})
+	if err != nil {
+		return "", cli.Fail(sub, image, "cannot read the manifest: "+err.Error())
+	}
+	if want := platforms(out); want != nil {
+		return indexDigest(r, engine, image, want)
+	}
+	// A single-platform image: its manifest digest is the one to pin. Docker has
+	// no .Digest field; its first RepoDigest is that manifest instead.
 	if out, err := r.Run(engine, []string{"image", "inspect", "--format", "{{.Digest}}", image}); err == nil {
 		if d := strings.TrimSpace(string(out)); strings.HasPrefix(d, "sha256:") {
 			return d, nil
 		}
 	}
-	out, err := r.Run(engine, []string{"image", "inspect", "--format", "{{index .RepoDigests 0}}", image})
+	out, err = r.Run(engine, []string{"image", "inspect", "--format", "{{index .RepoDigests 0}}", image})
 	if err != nil {
 		return "", cli.Fail(sub, image, "cannot read the digest: "+err.Error())
 	}
@@ -58,6 +67,57 @@ func digest(r run.Runner, engine, image string) (string, error) {
 		return "", cli.Fail(sub, image, "no repository digest after pull")
 	}
 	return d, nil
+}
+
+// platforms returns the manifest digests a multi-platform index lists, in
+// order, or nil when doc is one platform's manifest.
+func platforms(doc []byte) []string {
+	var m struct {
+		Manifests []struct {
+			Digest string `json:"digest"`
+		} `json:"manifests"`
+	}
+	if json.Unmarshal(doc, &m) != nil || len(m.Manifests) == 0 {
+		return nil
+	}
+	out := make([]string, len(m.Manifests))
+	for i, e := range m.Manifests {
+		out[i] = e.Digest
+	}
+	return out
+}
+
+// indexDigest finds the digest of the index image resolves to. Podman's .Digest
+// is the manifest of the platform it pulled, not the index, and neither engine
+// says which repository digest is the index; it is the one whose manifest lists
+// the same platform manifests as the tag's.
+func indexDigest(r run.Runner, engine, image string, want []string) (string, error) {
+	name := image
+	if i := strings.LastIndex(image, ":"); i > strings.LastIndex(image, "/") {
+		name = image[:i]
+	}
+	out, err := r.Run(engine, []string{"image", "inspect", "--format", "{{json .RepoDigests}}", image})
+	if err != nil {
+		return "", cli.Fail(sub, image, "cannot read the repository digests: "+err.Error())
+	}
+	var refs []string
+	if err := json.Unmarshal(out, &refs); err != nil {
+		return "", cli.Fail(sub, image, "cannot read the repository digests: "+err.Error())
+	}
+	for _, ref := range refs {
+		n, d, ok := strings.Cut(ref, "@")
+		if !ok || n != name || !strings.HasPrefix(d, "sha256:") {
+			continue
+		}
+		doc, err := r.Run(engine, []string{"manifest", "inspect", ref})
+		if err != nil {
+			continue
+		}
+		if slices.Equal(platforms(doc), want) {
+			return d, nil
+		}
+	}
+	return "", cli.Fail(sub, image, "no repository digest is its multi-platform index; pull it again and check `"+engine+" image inspect "+image+"`")
 }
 
 // classify turns a pull failure of subcommand sub into the message the scenarios name.

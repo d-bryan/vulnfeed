@@ -57,7 +57,7 @@ Pin implementation notes:
 - The release must exist: `gh release view <tag> -R d-bryan/vulnfeed`.
 - The commit: `gh api repos/d-bryan/vulnfeed/commits/<tag> --jq .sha`.
 - The files, at the tagged commit: `gh api -H 'Accept: application/vnd.github.raw' repos/d-bryan/vulnfeed/contents/<path>?ref=<tag>`. The release does not attach the spec files; if a later release does (`DEPENDENCIES.md`, recommended), `make pin` may read the assets instead and check them against the release's `checksums.txt`.
-- The image digests: `skopeo inspect` or `$(ENGINE) manifest inspect` on `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, where `<version>` is the tag without its `v`. Both packages are private (owner decision, 2026-11-30), so this needs a `podman login ghcr.io` with a token that can read them; without it `make pin` stops and prints that command. CI never runs `make pin`.
+- The image digests: `skopeo inspect` or `$(ENGINE) manifest inspect` on `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, where `<version>` is the tag without its `v`. The lock records each image's multi-platform index digest: Podman reports the pulled platform's manifest as `.Digest`, so the index is the repository digest whose `manifest inspect` lists the same manifests as the tag. Both packages are private (owner decision, 2026-11-30), so this needs a `podman login ghcr.io` with a token that can read them; without it `make pin` stops and prints that command. CI never runs `make pin`.
 
 #### Local pin (ADR-0014, development only)
 
