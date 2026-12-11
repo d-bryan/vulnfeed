@@ -3,6 +3,13 @@
 vulnfeed {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}" in namespace "{{ $ns }}".
 It serves the data in {{ include "vulnfeed.dataImage" . }}, mounted read-only.
 
+serve needs a container runtime that supports image volumes (tested with
+containerd 2.3.4; see the chart's README). Helm can't see what the nodes'
+runtime supports, so the install succeeds either way. If serve's pod never
+becomes Ready, its status and Events say why:
+
+  kubectl --namespace {{ $ns }} describe pod -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=serve
+
 The API has no authentication: reach it through a port-forward on loopback,
 never a public Service.
 

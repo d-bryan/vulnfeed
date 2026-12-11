@@ -13,6 +13,21 @@ The chart runs:
   when serve starts. Nothing loads or writes data in the cluster; new data is
   a new image.
 
+## Requirements
+
+- Kubernetes 1.36 or later. Image volumes are stable from 1.36 (alpha in
+  1.31, beta from 1.33, on by default from 1.35), and the chart's
+  `kubeVersion` makes `helm install` refuse an older cluster.
+- A container runtime on the nodes that supports image volumes; the chart
+  mounts a `subPath` of one (`data.path`). CRI-O has supported image volumes
+  since 1.31 and containerd since 2.1, and containerd recommends 2.3.0 or
+  later for Kubernetes 1.36. Tested with containerd 2.3.4 (kind v0.33.0,
+  Kubernetes 1.37.0); no other runtime or version has been tried.
+- Helm can't see what the nodes' runtime supports, so on one without image
+  volumes the install succeeds and serve's pod never becomes Ready.
+  `kubectl describe pod` on it shows why; the install notes print the
+  command.
+
 ## Install
 
 The defaults are published on GHCR, pinned by their index digests, and the
@@ -36,11 +51,6 @@ helm test vulnfeed
   the multi-gigabyte data image before serve starts, so give `--wait` a
   `--timeout 30m` (Helm's default is 5m; the rollout's own deadline,
   `serve.progressDeadlineSeconds`, is 30 minutes).
-- Needs Kubernetes 1.36 or later: image volumes are on by default from 1.36.
-  The nodes' container runtime must support image volumes too (Kubernetes'
-  docs name no minimum version; kind's containerd 2.3.4 works). On one that
-  doesn't, the chart installs but serve's pod never starts (`--wait` times
-  out).
 - New data: `helm upgrade ... --reset-then-reuse-values --set
   data.image=<new image> --wait --timeout 30m` rolls serve with
   `maxUnavailable: 0`; `helm rollback` goes back. Use a new tag per data
@@ -88,7 +98,7 @@ Kubernetes: `>=1.36.0-0`
 | serve.resources.requests.memory | string | `"256Mi"` |  |
 | serve.resources.limits.memory | string | `"1536Mi"` |  |
 | serve.progressDeadlineSeconds | int | `1800` | How long a rollout may take before Kubernetes marks it failed (ProgressDeadlineExceeded). A new data version means each node pulls a 12 GB image before the new pod starts, and Kubernetes' default of 600 s can pass on a slow link. `helm upgrade --wait` stops waiting at its own `--timeout` (default 5m), so give it at least as long: `--timeout 30m`. |
-| data.image | string | `"ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f"` | Required. The data image serve mounts read-only as its storage.dir (an image volume): vulnfeed's SQLite files, built by the same vulnfeed version as serve. The default is vulnfeed's 0.1.3 demo set from GHCR, pinned by its index digest: five items (cve/mitre, oval/debian-12, oval/alpine-3.24, msrc/msrc, cpe/nvd), about 1.0 GB to pull and 2.9 GB unpacked. Palo Alto isn't in it: its terms forbid redistribution. Each feed keeps its own terms, listed in the image at /usr/share/doc/vulnfeed/DATA-SOURCES.md. For every source, build a full data image in the vulnfeed checkout (`make export`, then `make image-data`) and set this to it (the README's "Data: the data image"). New data is a new reference: `helm upgrade --set data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag per data build; a reused tag changes nothing in the Deployment, so nothing restarts. |
+| data.image | string | `"ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f"` | Required. The data image serve mounts read-only as its storage.dir (an image volume): vulnfeed's SQLite files, built by the same vulnfeed version as serve. The default is vulnfeed's 0.1.3 demo set from GHCR, pinned by its index digest: five items (cve/mitre, oval/debian-12, oval/alpine-3.24, msrc/msrc, cpe/nvd), about 1.0 GB to pull and 2.9 GB unpacked. Palo Alto isn't in it: its terms forbid redistribution. Each feed keeps its own terms, listed in the image at /usr/share/doc/vulnfeed/DATA-SOURCES.md. For every source, build a full data image in the vulnfeed checkout (`make export`, then `make image-data`) and set this to it (the README's "Data: the data image"). New data is a new reference: `helm upgrade --set data.image=...` rolls the pods, `helm rollback` goes back. Use a new tag per data build; a reused tag changes nothing in the Deployment, so nothing restarts. Image volumes need Kubernetes 1.36 or later (kubeVersion refuses older) and a node runtime that supports them, e.g. containerd 2.3 (see the chart's Requirements). |
 | data.pullPolicy | string | `"IfNotPresent"` | Pull policy for the data image. IfNotPresent uses an image already on the node, e.g. one loaded with `kind load`. |
 | data.path | string | `"var/lib/vulnfeed"` | Where the storage.dir tree sits inside the data image, relative to its root. Only this directory is mounted. |
 | config | object | `{"stale_after":"432h"}` | vulnfeed's settings file, rendered verbatim as config.yaml and read by serve with --config. VULNFEED_* environment variables win over it. Your keys merge into this map; set a key to null to drop it. |

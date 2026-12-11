@@ -26,6 +26,13 @@ tests:
       - matchRegexRaw:
           pattern: /v1/sources
 
+  - it: says how to spot a container runtime without image volumes
+    asserts:
+      - matchRegexRaw:
+          pattern: container runtime that supports image volumes
+      - matchRegexRaw:
+          pattern: kubectl --namespace default describe pod -l app\.kubernetes\.io/instance=vulnfeed,app\.kubernetes\.io/component=serve
+
   - it: says nothing about PostgreSQL, ingest or kept claims
     asserts:
       - notMatchRegexRaw:
