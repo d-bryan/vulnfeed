@@ -21,7 +21,7 @@ fit with the rest of the repository: the [server](../server), the
 | `charts/vulnfeed` | The server: serve (the API), reading its data from a data image mounted read-only |
 | `charts/vulnfeed-client` | The client: its nginx, proxying `/v1` to the server |
 | `values/dev/`, `values/ci/` | Values for the local stack, and the minimal ones the checks render |
-| `kind/`, and the `Tiltfile` at the repository root | The local stack: a kind cluster on Podman, driven by Tilt (`make up` works from anywhere) |
+| `kind/`, and the `Tiltfile` at the repository root | The local stack: a kind cluster on Podman, driven by Tilt (`make -C deploy up` works from anywhere) |
 | `compose/` | The full stack with Compose, from published images or built from source ([README](compose/README.md)) |
 | `scripts/` | The repo's checks and their tests, the smoke checks, act and Podman helpers |
 | `.github/workflows/` | CI: the `build → test → package` chain, and a release on a `vX.Y.Z` tag |
@@ -155,7 +155,8 @@ make ci-release        # the release chain for v<chart version>, as a dry run
 ## Run the stack
 
 Run it from this repository: `server/`, `web/` and `sdk/` are the directories
-next to this one. Tilt builds the client image from `web/`; serve and its data
+next to this one. Tilt builds the client image from the repository root
+with `web/Dockerfile`; serve and its data
 come from the local vulnfeed images (built in `server/`), which Tilt loads
 into the node.
 
@@ -207,7 +208,9 @@ make down   # tilt down, then delete the cluster
   (`git rev-parse --show-toplevel`), so they resolve the same from a
   worktree, which is a full tree of its own. Override them with
   `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` (or `REPO_ROOT` for the
-  repository root). Tilt stops at load time, naming the variable, if one is
+  repository root, which moves all three). The client image always builds
+  with the repository root as its context, so `CLIENT_SRC` only picks the
+  directory of the Dockerfile and its `.dockerignore`. Tilt stops at load time, naming the variable, if one is
   missing.
 - Tilt refuses any kube context other than `kind-vulnfeed`.
 

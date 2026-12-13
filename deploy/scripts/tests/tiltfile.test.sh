@@ -129,6 +129,22 @@ check "  … serve and smoke use server/ and sdk/ of that repository, not a dire
 check "  … the client builds from the repository root with the real web/Dockerfile.dockerignore" \
 	builds localhost/vulnfeed-client "$top" '!sdk/typescript-fetch/**'
 
+# CLIENT_SRC only picks the Dockerfile (and its .dockerignore): the client's
+# build context stays the repository root.
+mkdir -p "$tmp/altweb"
+printf 'FROM scratch\n# alt-client-dockerfile\n' >"$tmp/altweb/Dockerfile"
+evaluate "$tmp/kind.yaml" CLIENT_SRC="$tmp/altweb"
+check "CLIENT_SRC picks the client's Dockerfile" says "# alt-client-dockerfile"
+check "  … and the build context is still the repository root" builds localhost/vulnfeed-client "$vf"
+
+# make up runs this checkout's Tiltfile; REPO_ROOT (here, another tree) only
+# moves where the components are found.
+here_root=$(cd "$root" && pwd -P)
+(cd "$root/deploy" && make -n up REPO_ROOT="$tmp/vf" TILT_DOCKER_HOST=unix:///nonexistent) >"$tmp/out" 2>&1
+rc=$?
+check "make up passes this checkout's Tiltfile, whatever REPO_ROOT is" says "--file '$here_root/Tiltfile'"
+check "  … and not the one under REPO_ROOT" lacks "$tmp/vf/Tiltfile"
+
 evaluate "$tmp/other.yaml"
 check "a kube context other than kind-vulnfeed is refused" refused_with "refusing to deploy"
 

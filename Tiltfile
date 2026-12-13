@@ -1,6 +1,6 @@
 # -*- mode: Python -*-
 # The local vulnfeed stack on kind: the vulnfeed chart (serve reading the
-# data image) and the client built from web/, both with values/dev/
+# data image) and the client built from web/, both with deploy/values/dev/
 # (local images, not the charts' published defaults), the API and the client
 # port-forwarded to loopback, and smoke checks once both are up.
 #
@@ -22,9 +22,12 @@
 # instead of loading localhost/vulnfeed:<tag> (the data image is still loaded).
 # Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.3); REPO_ROOT,
 # VULNFEED_SRC, CLIENT_SRC, SDK_SRC  where the repository and its components are.
+# REPO_ROOT moves them all; the client image always builds with ROOT as its
+# context, so CLIENT_SRC only picks the directory of the Dockerfile (and its
+# .dockerignore), not the client's source.
 #
 # On Podman, Tilt needs DOCKER_HOST (the machine's API socket) and
-# DOCKER_BUILDKIT=0; the make targets set both. See README.
+# DOCKER_BUILDKIT=0; the make targets set both. See deploy/README.md.
 
 CONTEXT = 'kind-vulnfeed'
 CLUSTER = 'vulnfeed'
@@ -32,7 +35,7 @@ CLUSTER = 'vulnfeed'
 # Only ever the local kind cluster. Checked by name, so a work cluster that
 # Tilt would otherwise also refuse gets a clear message here.
 if k8s_context() != CONTEXT:
-    fail('refusing to deploy: the kube context is "%s", and this Tiltfile only deploys to "%s". Use make up / make e2e, or pass --context %s.' % (k8s_context(), CONTEXT, CONTEXT))
+    fail('refusing to deploy: the kube context is "%s", and this Tiltfile only deploys to "%s". Use make -C deploy up / make -C deploy e2e, or pass --context %s.' % (k8s_context(), CONTEXT, CONTEXT))
 allow_k8s_contexts(CONTEXT)
 
 config.define_bool('from-source')
@@ -71,8 +74,10 @@ docker_prune_settings(disable=True)
 if FROM_SOURCE:
     docker_build('localhost/vulnfeed', VULNFEED_SRC, target='serve')
 # The client builds from the repository root: its Dockerfile copies the
-# workspace files and the SDK package. Tilt reads web/Dockerfile.dockerignore,
-# the build context's allow-list, next to the Dockerfile (as Podman does).
+# workspace files and the SDK package, so the context is ROOT whatever
+# CLIENT_SRC says; CLIENT_SRC only locates the Dockerfile. Tilt reads
+# web/Dockerfile.dockerignore, the build context's allow-list, next to it (as
+# Podman does).
 docker_build('localhost/vulnfeed-client', ROOT, dockerfile=os.path.join(CLIENT_SRC, 'Dockerfile'))
 
 k8s_yaml(helm(

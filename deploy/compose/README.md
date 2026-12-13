@@ -68,7 +68,7 @@ You need Podman or Docker with Compose 2.20 or later. The server is the reposito
 
 On Linux, `make -C server export` maps the writer to your user and adds `:z` when SELinux is enforcing; the server's [export notes](../../server/deploy/README.md#export-to-a-host-directory) explain how. `:z` labels the directory for shared container use, so this stack's read-only bind reads it with no option of its own. Results (`make export SYNC="cve --feed paloalto"` into a new directory, then `up --build -d`: the app answered on port 3000, and `/v1/sources` and `/v1/cves/CVE-2024-3400`, through the client's nginx, returned the Palo Alto data):
 
-- **Podman 6.2.1 on macOS 27 (Apple silicon), `applehv` machine:** works (2026-12-11, and again 2026-12-13 from this layout: `podman compose -f deploy/compose/compose.yaml up --build -d` built both images, `/` and `/v1/sources` answered on port 3000 with a Palo Alto and an Alpine OVAL export bound read-only).
+- **Podman 6.2.1 on macOS 27 (Apple silicon), `applehv` machine:** works (2026-12-11, and again 2026-12-13 from this layout: `podman compose -f deploy/compose/compose.yaml up --build -d` built both images, and `/` and `/v1/sources` answered on port 3000. The bound data was a scratch export (Palo Alto and Alpine 3.23 OVAL) copied out of `localhost/vulnfeed-data:0.1.3` with `podman cp`, not a `make -C server export` directory).
 - **Rootful Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:** works (2026-12-11).
 - **Rootless Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:** works (2026-12-11). `make export` adds the server's `deploy/compose.rootless.yaml`; this stack needs nothing extra.
 - **Docker on Linux:** not tested.

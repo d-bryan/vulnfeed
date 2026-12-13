@@ -44,9 +44,10 @@ SHELL_FILES = $(shell git ls-files '*.sh')
 # the machine's API socket and BuildKit off (Podman's API has no BuildKit
 # session endpoint). Looked up only when a Tilt target runs.
 TILT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
-# The Tiltfile is at the repository root: its paths are relative to it (charts
-# and values are deploy/...), so make -C deploy up works from anywhere.
-TILTFILE ?= $(REPO_ROOT)/Tiltfile
+# This checkout's Tiltfile, at the repository root (its paths are relative to
+# it: charts and values are deploy/...), so make -C deploy up works from
+# anywhere. REPO_ROOT only moves where the components are found.
+TILTFILE ?= $(abspath $(CURDIR)/../Tiltfile)
 # Tiltfile options, e.g. make up TILT_ARGS=--from-source (build serve from
 # server/). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.3).
 TILT_ARGS ?=
