@@ -20,7 +20,7 @@ The query key is `['getCve', id]`, the operation and its one argument, so each C
 
 ## The card
 
-Three early returns handle the states, in the order the data arrives: `isPending`, then `error`, then `data === null`. After that `data` is a `CveDetail`. The summary and the date are not on it directly, they come from the first NVD record ([NvdRecord.ts](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/typescript-fetch/src/models/NvdRecord.ts)), and both are optional, so the card shows a fallback sentence and skips a missing date. The SDK parses `publishedDate` into a `Date`.
+Three early returns handle the states, in the order the data arrives: `isPending`, then `error`, then `data === null`. After that `data` is a `CveDetail`. The summary and the date are not on it directly, they come from the first NVD record ([NvdRecord.ts](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/typescript-fetch/src/models/NvdRecord.ts)), and both are optional, so the card shows a fallback sentence and skips a missing date. The SDK parses `publishedDate` into a `Date`.
 
 ## Same origin
 
