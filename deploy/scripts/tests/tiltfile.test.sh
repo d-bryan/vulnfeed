@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tests for the Tiltfile, evaluated with `tilt alpha tiltfile-result` (load
 # time only: no cluster and no image builds). Needs tilt and helm on PATH (run
-# through make, or mise exec). The sibling checkouts are stand-ins under a
-# temp directory, so the test runs the same in CI, where there are none.
+# through make, or mise exec). The component directories are stand-ins under a
+# temp directory (REPO_ROOT), so the test doesn't depend on what the real
+# server/, web/ and sdk/ contain; one case runs against the real repository.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -34,15 +35,16 @@ EOF
 kubeconfig "$tmp/kind.yaml" kind-vulnfeed
 kubeconfig "$tmp/other.yaml" other
 
-# Stand-in siblings: just the marker each checkout() call looks for.
+# Stand-in components: just the marker each checkout() call looks for.
 vf="$tmp/vf"
-mkdir -p "$vf/vulnfeed" "$vf/vulnfeed-client" "$vf/vulnfeed-sdk/examples/go/kb-superseded"
-printf 'FROM scratch AS serve\n' >"$vf/vulnfeed/Dockerfile"
-printf 'FROM scratch\n' >"$vf/vulnfeed-client/Dockerfile"
+mkdir -p "$vf/server" "$vf/web" "$vf/sdk/examples/go/kb-superseded"
+printf 'FROM scratch AS serve\n' >"$vf/server/Dockerfile"
+printf 'FROM scratch\n' >"$vf/web/Dockerfile"
 
 # evaluate <kubeconfig> [VAR=value...] [-- <Tiltfile args>]: runs
-# tiltfile-result against the stand-in siblings (any *_SRC or
-# VULNFEED_IMAGE_TAG from the caller's environment is dropped); the JSON in
+# tiltfile-result with REPO_ROOT at the stand-in components (any *_SRC or
+# VULNFEED_IMAGE_TAG from the caller's environment is dropped; REPO_ROOT= with
+# no value falls back to git's top level); the JSON in
 # $tmp/json, JSON and log together in $tmp/out, exit code in $rc.
 evaluate() {
 	local kc=$1
@@ -54,7 +56,7 @@ evaluate() {
 	done
 	[ $# -gt 0 ] && shift && args=(-- "$@")
 	(cd "$root" && env -u VULNFEED_SRC -u CLIENT_SRC -u SDK_SRC -u VULNFEED_IMAGE_TAG \
-		KUBECONFIG="$kc" VF_ROOT="$vf" ${vars[@]+"${vars[@]}"} tilt alpha tiltfile-result -f Tiltfile ${args[@]+"${args[@]}"}) >"$tmp/json" 2>"$tmp/log"
+		KUBECONFIG="$kc" REPO_ROOT="$vf" ${vars[@]+"${vars[@]}"} tilt alpha tiltfile-result -f Tiltfile ${args[@]+"${args[@]}"}) >"$tmp/json" 2>"$tmp/log"
 	rc=$?
 	cat "$tmp/json" "$tmp/log" >"$tmp/out"
 }
@@ -91,16 +93,28 @@ doesnt_build() { loaded && ! builds "$1"; }
 runs() { jq -e --arg n "$1" --argjson a "$2" '.Manifests[] | select(.Name == $n) | .DeployTarget.UpdateCmdSpec.args == $a' "$tmp/json" >/dev/null; }
 
 evaluate "$tmp/kind.yaml" VULNFEED_SRC=/nonexistent
-check "a missing vulnfeed checkout stops Tilt and names the override" \
-	refused_with "vulnfeed checkout not found at /nonexistent (set VULNFEED_SRC)"
+check "a missing server checkout stops Tilt and names the override" \
+	refused_with "server checkout not found at /nonexistent (set VULNFEED_SRC)"
 
 evaluate "$tmp/kind.yaml" CLIENT_SRC=/nonexistent
-check "a missing client checkout stops Tilt and names the override" \
-	refused_with "vulnfeed-client checkout not found at /nonexistent (set CLIENT_SRC)"
+check "a missing web checkout stops Tilt and names the override" \
+	refused_with "web checkout not found at /nonexistent (set CLIENT_SRC)"
 
 evaluate "$tmp/kind.yaml" SDK_SRC=/nonexistent
 check "a missing SDK checkout stops Tilt and names the override" \
-	refused_with "vulnfeed-sdk checkout not found at /nonexistent (set SDK_SRC)"
+	refused_with "sdk checkout not found at /nonexistent (set SDK_SRC)"
+
+evaluate "$tmp/kind.yaml" REPO_ROOT="$tmp/empty"
+check "a REPO_ROOT without the components stops Tilt, naming where it looked" \
+	refused_with "server checkout not found at $tmp/empty/server (set VULNFEED_SRC)"
+
+# Without REPO_ROOT the components are found from git's top level, i.e. inside
+# the repository this script is in (a worktree resolves to its own tree).
+top=$(cd "$root" && git rev-parse --show-toplevel)
+evaluate "$tmp/kind.yaml" REPO_ROOT=
+check "with no REPO_ROOT, loads from the repository's own server/, web/ and sdk/" loaded
+check "  … serve and smoke use server/ and sdk/ of that repository" says "VULNFEED_SRC=$top/server"
+check "  … and not a directory above the repository" lacks "$(dirname "$top")/vulnfeed"
 
 evaluate "$tmp/other.yaml"
 check "a kube context other than kind-vulnfeed is refused" refused_with "refusing to deploy"
@@ -126,7 +140,7 @@ check "runs no published image (the charts' defaults)" lacks "ghcr.io/"
 
 evaluate "$tmp/kind.yaml" -- --from-source
 check "--from-source loads" loaded
-check "--from-source builds serve from the vulnfeed checkout" builds localhost/vulnfeed
+check "--from-source builds serve from server/" builds localhost/vulnfeed
 check "--from-source loads only the data image, not serve" runs vulnfeed-images '["scripts/load-images.sh","vulnfeed","localhost/vulnfeed-data:0.1.3"]'
 
 evaluate "$tmp/kind.yaml" VULNFEED_IMAGE_TAG=local
