@@ -1,7 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 // Typed error access (vulnfeed-sdk, SPEC-002 section 4.6a). Generated from
-// templates/typescript-fetch/problem.mustache; do not edit.
+// codegen/templates/typescript-fetch/problem.mustache; do not edit.
 // Import it as @d-bryan/vulnfeed-sdk-fetch/dist/problem.js.
 import type { ErrorModel } from './models/ErrorModel.js';
 import { ErrorModelFromJSON } from './models/ErrorModel.js';

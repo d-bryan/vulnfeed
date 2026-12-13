@@ -655,7 +655,7 @@ func (e GenericOpenAPIError) Model() interface{} {
 
 // format error message using title and detail when model implements rfc7807
 //
-// vulnfeed-sdk override (templates/go/client.mustache, SPEC-002 section 4.8):
+// vulnfeed-sdk override (codegen/templates/go/client.mustache, SPEC-002 section 4.8):
 // Title and Detail are *string, so they are read through the pointer and left
 // out when nil. The stock template printed them with %s, which gave
 // "%!s(*string=0x78c14ef93e40)".

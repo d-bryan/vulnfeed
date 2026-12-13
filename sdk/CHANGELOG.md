@@ -4,7 +4,20 @@
 
 ### Requirements
 
+- sdk-generation: "Generate every SDK" changed
+- sdk-generation: "Generate one SDK" changed
+- sdk-generation: "Stale files are removed" changed
+- sdk-generation: "Generation failures name the target" changed
+- sdk-generation: "Package version follows VERSION" changed
+- sdk-generation: "No generated test stubs" changed
+- sdk-generation: "Java SDK uses the JDK HTTP client" changed
+- sdk-generation: "Go module path" changed
+- sdk-generation: "Reproducible SDKs" changed
+- sdk-generation: "SDK drift is checked" changed
+- sdk-customization: "A newly pinned operation is kept" changed
 - sdk-customization: "Spec version constants" changed
+- sdk-customization: "Readable Go error text" changed
+- sdk-customization: "Template overrides are registered and pinned" changed
 
 ### Tooling
 

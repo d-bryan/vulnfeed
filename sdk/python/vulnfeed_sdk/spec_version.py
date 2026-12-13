@@ -1,4 +1,4 @@
-# Spec version constants (vulnfeed-sdk, SPEC-002 section 4.6). Generated from templates/python/spec_version.mustache; do not edit.
+# Spec version constants (vulnfeed-sdk, SPEC-002 section 4.6). Generated from codegen/templates/python/spec_version.mustache; do not edit.
 """Which server contract and tools generated this SDK."""
 
 #: The server version the SDK was generated from: vX.Y.Z when the spec is that

@@ -1,5 +1,5 @@
 // Typed error access (vulnfeed-sdk, SPEC-002 section 4.6a). Generated from
-// templates/java/Problems.mustache; do not edit.
+// codegen/templates/java/Problems.mustache; do not edit.
 package io.github.dbryan.vulnfeed;
 
 import io.github.dbryan.vulnfeed.model.ErrorModel;

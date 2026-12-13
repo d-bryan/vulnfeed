@@ -1,5 +1,5 @@
 // Typed error access (vulnfeed-sdk, SPEC-002 section 4.6a). Generated from
-// templates/go/problem.mustache; do not edit.
+// codegen/templates/go/problem.mustache; do not edit.
 
 package vulnfeed
 

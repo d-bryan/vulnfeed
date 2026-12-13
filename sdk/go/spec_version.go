@@ -1,4 +1,4 @@
-// Spec version constants (vulnfeed-sdk, SPEC-002 section 4.6). Generated from templates/go/spec_version.mustache; do not edit.
+// Spec version constants (vulnfeed-sdk, SPEC-002 section 4.6). Generated from codegen/templates/go/spec_version.mustache; do not edit.
 
 package vulnfeed
 

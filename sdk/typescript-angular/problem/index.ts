@@ -1,5 +1,5 @@
 // Typed error access (vulnfeed-sdk, SPEC-002 section 4.6a). Generated from
-// templates/typescript-angular/problem.mustache; do not edit.
+// codegen/templates/typescript-angular/problem.mustache; do not edit.
 // A secondary entry point: import it as @d-bryan/vulnfeed-sdk-angular/problem.
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorModel } from '@d-bryan/vulnfeed-sdk-angular';
