@@ -6,7 +6,7 @@ sidebar:
   order: 0
 ---
 
-Every item vulnfeed loads (a CVE or CPE feed, an OVAL release, or MSRC) is one SQLite file under `storage.dir`, and the 28 items of a default ingest share four schemas between them. `storage.dir` is `./data` for a host binary and `/var/lib/vulnfeed` in compose, and it has to be on local disk, since the ingest lock and SQLite's own locking are unreliable on a network filesystem ([deploy README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/server/deploy/README.md)).
+Every item vulnfeed loads (a CVE or CPE feed, an OVAL release, or MSRC) is one SQLite file under `storage.dir`, and the 28 items of a default ingest share four schemas between them. `storage.dir` is `./data` for a host binary and `/var/lib/vulnfeed` in compose, and it has to be on local disk, since the ingest lock and SQLite's own locking are unreliable on a network filesystem ([deploy README](https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/deploy/README.md)).
 
 ## One file per item, published whole
 
@@ -21,11 +21,11 @@ Every item vulnfeed loads (a CVE or CPE feed, an OVAL release, or MSRC) is one S
     <source>.json          the last outcome of each of its items
 ```
 
-A load never touches the live file. `ingest` builds a new generation under a temporary name, syncs it, renames it, and only then rewrites `CURRENT` to point at it, so `serve` reads the old load or the new one and never half of either. An item that fails keeps its previous generation and is flagged `unavailable` ([feed states](/vulnfeed/server/feeds/#feed-states)). After a publish, `ingest` deletes the generations older than the previous one, which leaves a request that is still reading the old file time to finish ([deploy README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/server/deploy/README.md#export-to-a-host-directory)).
+A load never touches the live file. `ingest` builds a new generation under a temporary name, syncs it, renames it, and only then rewrites `CURRENT` to point at it, so `serve` reads the old load or the new one and never half of either. An item that fails keeps its previous generation and is flagged `unavailable` ([feed states](/vulnfeed/server/feeds/#feed-states)). After a publish, `ingest` deletes the generations older than the previous one, which leaves a request that is still reading the old file time to finish ([deploy README](https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/deploy/README.md#export-to-a-host-directory)).
 
 ## Who writes and who reads
 
-`ingest` is the only writer. It takes a file lock per source (`<source>/.lock`), so a second `ingest` of a source that is already loading exits at once. `serve` opens every file read-only and immutable (`mode=ro&immutable=1`, which tells SQLite the file cannot change, so it writes no journal and takes no locks), and that is why it runs on a read-only mount with no database server behind it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/server/deploy/README.md)). When it opens a file it checks the schema version in the file's [`meta` row](/vulnfeed/server/database/meta/) against the one the build reads, and an item in any other version answers 503 and keeps `/readyz` from going ready until it is reloaded.
+`ingest` is the only writer. It takes a file lock per source (`<source>/.lock`), so a second `ingest` of a source that is already loading exits at once. `serve` opens every file read-only and immutable (`mode=ro&immutable=1`, which tells SQLite the file cannot change, so it writes no journal and takes no locks), and that is why it runs on a read-only mount with no database server behind it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/deploy/README.md)). When it opens a file it checks the schema version in the file's [`meta` row](/vulnfeed/server/database/meta/) against the one the build reads, and an item in any other version answers 503 and keeps `/readyz` from going ready until it is reloaded.
 
 ## Four schemas for 28 items
 
@@ -44,6 +44,6 @@ Each count includes [`meta`](/vulnfeed/server/database/meta/), the one-row table
 
 ## Where the templates come from
 
-vulnfeed publishes them in [`schemas/`](https://github.com/d-bryan/vulnfeed/tree/8ac624873a30639a841fc80753b86694a462505d/server/schemas): per schema, its `CREATE` statements as a `.sql` file and its ER diagram as a `.mmd` file, plus `manifest.tsv`, which maps each item to the SHA-256 of its schema and to the template with that hash. `make schemas` in vulnfeed dumps them from the data directory of a real ingest, so they describe the files as written, not as intended.
+vulnfeed publishes them in [`schemas/`](https://github.com/d-bryan/vulnfeed/tree/b512a6b88fd471a252e7688aabb8a9108e362682/server/schemas): per schema, its `CREATE` statements as a `.sql` file and its ER diagram as a `.mmd` file, plus `manifest.tsv`, which maps each item to the SHA-256 of its schema and to the template with that hash. `make schemas` in vulnfeed dumps them from the data directory of a real ingest, so they describe the files as written, not as intended.
 
 `make sync` copies the templates into this site, and `make erd` refuses to build when a template's header and the manifest disagree on the hash or the items, and a test checks that each schema page names exactly the items in the manifest and that the counts above match it. Each diagram is vulnfeed's `.mmd` file as published. Open a table under a diagram for every column, its type and whether it can be NULL, parsed from the `.sql`.
