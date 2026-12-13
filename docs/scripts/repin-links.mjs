@@ -39,7 +39,9 @@ async function main(argv) {
 
   const manifest = JSON.parse(await readFile(join(SCRIPTS_DIR, 'sync-manifest.json'), 'utf8'));
   const repoRoot = await findRepoRoot();
-  const pages = await readAuthored(SITE_ROOT, manifest.pins);
+  // --verify also reads the generated reference pages, whose source links pin the synced commit too.
+  const authored = verify ? [...manifest.pins.authored, manifest.prefix] : manifest.pins.authored;
+  const pages = await readAuthored(SITE_ROOT, { ...manifest.pins, authored });
   if (pages.length === 0) throw new Error('no authored pages found: check "pins" in sync-manifest.json');
 
   if (legacy) {
@@ -73,7 +75,8 @@ async function main(argv) {
     return;
   }
   const total = Object.values(countByRepo(pages)).reduce((a, b) => a + b, 0);
-  console.log(`${total} pinned links in ${pages.length} pages: all pin ${commit.slice(0, 7)} and every path exists there`);
+  const linked = pages.filter(({ text }) => new RegExp(PIN.source).test(text)).length;
+  console.log(`${total} pinned links in ${linked} pages: all pin ${commit.slice(0, 7)} and every path exists there`);
 }
 
 main(process.argv.slice(2)).catch((err) => {
