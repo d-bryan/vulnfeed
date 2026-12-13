@@ -5,7 +5,7 @@ package vulnfeed
 // Spec version constants, named the same in every SDK.
 const (
 	// SERVER_TAG is the d-bryan/vulnfeed release the SDK was generated from.
-	SERVER_TAG = "v0.1.1"
+	SERVER_TAG = "v0.1.3+0a3515d"
 	// SPEC_SHA256 is the SHA-256 of the server's OpenAPI 3.0 file the SDK was generated from.
 	SPEC_SHA256 = "cbef65c7283e4ef7b7731f4f2df406c25e04c8c33147ead5c9ea8c220d4885de"
 	// SDK_VERSION is this SDK's version.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Tooling
+
+- vulnfeed serve image digest 3c3453ce51f6 to 3596c03d0c65
+- vulnfeed ingest image digest 0634fe377a10 to 6e6244b3d25d
+
 ## 0.1.4 - 2026-12-11
 
 ### Requirements
