@@ -1,6 +1,6 @@
 # Toolchain for this repo. Exact versions; install with `mise install`.
 [tools]
-pnpm = "12.11.2"
+pnpm = "12.22.0"
 
 # Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth.
 # make check expects make install first, as CI does.
