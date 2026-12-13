@@ -59,7 +59,9 @@ jobs:
         run: make links
       - name: Script tests
         run: make scripts-test
-      # Skips here: CI has no ../vulnfeed checkout to compare with.
+      # Skips here: web/compose.yaml includes the server's compose file through a
+      # sibling-checkout path, which CI does not have. Phase 3 moves the stack
+      # compose files to deploy/compose/ (MR-WEB-030, MR-DEP-040 to 042).
       - name: Compose drift (compose.published.yaml against vulnfeed's compose files)
         run: make compose-drift
       - name: Build
