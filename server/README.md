@@ -1,10 +1,10 @@
 # vulnfeed
 
-[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
-[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=server/v*)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
-vulnfeed serves CVE, CPE, OVAL and MSRC data from one self-hosted binary, through one versioned API. I built it because that data is spread across NVD, vendor advisories, distribution OVAL feeds and Microsoft's update guide, each in its own format, and every tool that needs it ends up writing its own fetchers. Here the fetching and parsing happen once, and clients get one contract (OpenAPI 3.1 and 3.0.3) with [SDKs generated from it in five languages](https://github.com/d-bryan/vulnfeed-sdk).
+vulnfeed serves CVE, CPE, OVAL and MSRC data from one self-hosted binary, through one versioned API. I built it because that data is spread across NVD, vendor advisories, distribution OVAL feeds and Microsoft's update guide, each in its own format, and every tool that needs it ends up writing its own fetchers. Here the fetching and parsing happen once, and clients get one contract (OpenAPI 3.1 and 3.0.3) with [SDKs generated from it in five languages](../sdk).
 
 Under the hood it collects the data into SQLite files under one data directory (`storage.dir`). It embeds the [vulsio](https://github.com/vulsio) dictionaries as libraries, so the data is fetched and parsed by the same code the vuls scanner relies on, while the API, the storage layout and the contract are its own.
 
@@ -13,7 +13,7 @@ Under the hood it collects the data into SQLite files under one data directory (
 - **OVAL**: distribution advisories for Debian, Ubuntu, Alpine, RHEL, Oracle Linux, Amazon Linux, Fedora, SUSE Linux Enterprise and openSUSE Leap (18 releases by default), looked up by package, CVE or advisory, through [goval-dictionary](https://github.com/vulsio/goval-dictionary).
 - **MSRC**: Microsoft's security updates and KB supersedence, from [windows-vuln-feed](https://github.com/vulsio/windows-vuln-feed).
 
-This server is one of five repositories, alongside the [generated SDKs](https://github.com/d-bryan/vulnfeed-sdk), a [React demo client](https://github.com/d-bryan/vulnfeed-client) and the [Helm charts](https://github.com/d-bryan/vulnfeed-charts); how they fit together is on the [docs site](https://d-bryan.github.io/vulnfeed-docs/).
+This server is one component of the vulnfeed monorepo, alongside the [generated SDKs](../sdk), a [React demo client](../web), the [deployment files and Helm chart](../deploy) and the [docs site source](../docs); how they fit together is in [`../docs`](../docs).
 
 ## How it works
 
@@ -48,7 +48,7 @@ No clone and no build: one compose file runs the released images, `ghcr.io/d-bry
 
    ```sh
    mkdir vulnfeed && cd vulnfeed
-   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/deploy/compose.published.yaml
+   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/server/deploy/compose.published.yaml
    podman compose -f compose.published.yaml up -d
    curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
    ```
@@ -80,10 +80,10 @@ Measured 2026-12-10 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac: 5
 
 ### From source
 
-The same steps with images built from a checkout, run from the repository root:
+The same steps with images built from a checkout, run from the `server/` directory:
 
 ```sh
-git clone https://github.com/d-bryan/vulnfeed.git && cd vulnfeed
+git clone https://github.com/d-bryan/vulnfeed.git && cd vulnfeed/server
 podman compose -f deploy/compose.yaml up --build -d
 curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
 podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto

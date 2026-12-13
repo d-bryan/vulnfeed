@@ -50,7 +50,7 @@ func TestFirstReleaseAddsItsHeadingAndVersion(t *testing.T) {
 
 func TestUnreleasedIsRenamed(t *testing.T) {
 	env := strings.Replace(envOld, "v7.25.0", "v7.26.0", 1)
-	r := toolRepo(t, env, lockOld, "# Changelog\n\n## Unreleased\n\n### API changes (server v0.2.0, from v0.1.0)\n\n- added a field\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	r := toolRepo(t, env, lockOld, "# Changelog\n\n## Unreleased\n\n### API changes (server v0.2.0, from v0.1.0)\n\n- added a field\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
 	if _, err := Prep(r, "0.2.0", "2026-12-10"); err != nil {
 		t.Fatal(err)
 	}

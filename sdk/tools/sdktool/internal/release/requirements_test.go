@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
 // The tests in this file cover capability changelog, "Requirement changes in
@@ -33,7 +33,7 @@ func withRequirements(t *testing.T, r Repo, tag string, atTag, current map[strin
 	for name, text := range atTag {
 		path := "docs/requirements/" + name + ".md"
 		listing = append(listing, path)
-		f.On("git -C "+r.Root+" show "+tag+":"+path, []byte(text), nil)
+		f.On("git -C "+r.Root+" show "+tag+":./"+path, []byte(text), nil)
 	}
 	f.On("git -C "+r.Root+" ls-tree --name-only "+tag+" docs/requirements/", []byte(strings.Join(listing, "\n")+"\n"), nil)
 }
@@ -50,8 +50,8 @@ var (
 
 // Scenario: Requirement added
 func TestRequirementAddedIsListed(t *testing.T) {
-	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
-	withRequirements(t, r, "v0.1.0",
+	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
+	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent)},
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent, readableGo)})
 	if err := ChangelogTooling(r); err != nil {
@@ -69,9 +69,9 @@ func TestRequirementAddedIsListed(t *testing.T) {
 
 // Scenario: Requirement changed
 func TestRequirementChangedIsListed(t *testing.T) {
-	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
 	changed := strings.Replace(typedErrors, "one way", "one documented way", 1)
-	withRequirements(t, r, "v0.1.0",
+	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"sdk-generation": capabilityFile("sdk-generation", typedErrors)},
 		map[string]string{"sdk-generation": capabilityFile("sdk-generation", changed)})
 	if err := ChangelogTooling(r); err != nil {
@@ -85,8 +85,8 @@ func TestRequirementChangedIsListed(t *testing.T) {
 
 // Scenario: Requirement removed
 func TestRequirementRemovedIsListed(t *testing.T) {
-	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
-	withRequirements(t, r, "v0.1.0",
+	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
+	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"api-docs": capabilityFile("api-docs", bothFormats, brokenLinks)},
 		map[string]string{"api-docs": capabilityFile("api-docs", bothFormats)})
 	if err := ChangelogTooling(r); err != nil {
@@ -100,8 +100,8 @@ func TestRequirementRemovedIsListed(t *testing.T) {
 
 // Scenario: Tooling capability not listed
 func TestToolingCapabilityIsNotListed(t *testing.T) {
-	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
-	withRequirements(t, r, "v0.1.0",
+	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
+	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"ci-pipeline": capabilityFile("ci-pipeline", pipelineRuns)},
 		map[string]string{"ci-pipeline": capabilityFile("ci-pipeline", pipelineRuns, pipelineLints)})
 	if err := ChangelogTooling(r); err != nil {
@@ -114,8 +114,8 @@ func TestToolingCapabilityIsNotListed(t *testing.T) {
 
 // A capability added after the tag lists each of its requirements as added.
 func TestNewCapabilityListsEveryRequirement(t *testing.T) {
-	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
-	withRequirements(t, r, "v0.1.0",
+	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
+	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{},
 		map[string]string{"sdk-scenarios": capabilityFile("sdk-scenarios", typedErrors, userAgent)})
 	if err := ChangelogTooling(r); err != nil {
@@ -131,8 +131,8 @@ func TestNewCapabilityListsEveryRequirement(t *testing.T) {
 // Requirements come before Tooling, and release preparation keeps both.
 func TestPrepListsRequirementsBeforeTooling(t *testing.T) {
 	env := strings.Replace(envOld, "v7.25.0", "v7.26.0", 1)
-	r := toolRepo(t, env, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
-	withRequirements(t, r, "v0.1.0",
+	r := toolRepo(t, env, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
+	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent)},
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent, readableGo)})
 	if _, err := Prep(r, "0.1.1", "2026-12-11"); err != nil {
@@ -150,9 +150,9 @@ func TestPrepListsRequirementsBeforeTooling(t *testing.T) {
 
 // Scenario: Release without changes
 func TestPrepWithoutChangesSaysSo(t *testing.T) {
-	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
 	same := map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent)}
-	withRequirements(t, r, "v0.1.0", same, same)
+	withRequirements(t, r, "sdk/v0.1.0", same, same)
 	if _, err := Prep(r, "0.1.1", "2026-12-11"); err != nil {
 		t.Fatal(err)
 	}
@@ -169,8 +169,8 @@ func TestPrepWithoutChangesSaysSo(t *testing.T) {
 // its tag drops the "No changes" line, and gets it back when the change goes.
 func TestPreparedReleaseWithoutChangesGainsRequirements(t *testing.T) {
 	noChange := "# Changelog\n\n## 0.1.1 - 2026-12-11\n\nNo changes since the previous release.\n\n## 0.1.0 - 2026-12-01\n"
-	r := toolRepo(t, envOld, lockOld, noChange, "0.1.1", "v0.1.0")
-	withRequirements(t, r, "v0.1.0",
+	r := toolRepo(t, envOld, lockOld, noChange, "0.1.1", "sdk/v0.1.0")
+	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent)},
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent, readableGo)})
 	if err := ChangelogTooling(r); err != nil {

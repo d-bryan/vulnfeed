@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
 )
 
 // Spec cpe-source, "List CPE vendor/product pairs": byte order by vendor,

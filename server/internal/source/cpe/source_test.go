@@ -7,8 +7,8 @@ import (
 
 	cpeconfig "github.com/vulsio/go-cpe-dictionary/config"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 // defaultCPE is sources.cpe with its defaults (06-ARCHITECTURE.md).

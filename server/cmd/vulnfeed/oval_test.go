@@ -14,12 +14,12 @@ import (
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	fetchutil "github.com/vulsio/goval-dictionary/fetcher/util"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/source/oval"
-	"github.com/d-bryan/vulnfeed/internal/status"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/source/oval"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // ovalSamples is the oval module's sample feed directory.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
 )
 
 const widget = "cpe:/a:acme:widget"

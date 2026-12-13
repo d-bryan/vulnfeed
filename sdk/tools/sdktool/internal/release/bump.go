@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
 )
 
 // BumpCheck fails when VERSION grew less than the changes since the latest
@@ -29,7 +29,7 @@ func BumpCheck(r Repo) (string, error) {
 	if tag == "" {
 		return fmt.Sprintf("no release tag yet; %s is the first release", now), nil
 	}
-	last, err := parse(tag)
+	last, err := parse(tagVersion(tag))
 	if err != nil {
 		return "", cli.Fail(sub, "git", "latest tag: "+err.Error())
 	}

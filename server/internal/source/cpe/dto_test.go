@@ -7,7 +7,7 @@ import (
 
 	"github.com/vulsio/go-cpe-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
 )
 
 // Spec cpe-source, "CPE responses use the service's own types": scenario

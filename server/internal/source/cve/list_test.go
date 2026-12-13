@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // listReader is a Reader whose lists come from fields: ids is the sorted

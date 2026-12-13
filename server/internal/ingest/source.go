@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // All is the reserved argument that runs every known source (design D8).

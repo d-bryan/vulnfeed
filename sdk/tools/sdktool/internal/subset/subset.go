@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
 // Ruleset is the ruleset path, relative to the repository root.

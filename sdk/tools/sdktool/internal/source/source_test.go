@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
 // serverRepo makes a git repository with api/openapi.yaml committed at tag v0.1.0.

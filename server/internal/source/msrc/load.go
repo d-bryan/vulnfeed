@@ -10,11 +10,11 @@ import (
 	"log/slog"
 	"regexp"
 
-	"github.com/d-bryan/vulnfeed/internal/buildinfo"
-	"github.com/d-bryan/vulnfeed/internal/cveid"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/source/msrc/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/buildinfo"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/source/msrc/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // storeItem is the one item's directory under <storage.dir>/msrc.

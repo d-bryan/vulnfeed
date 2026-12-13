@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed/tools/gitleaks
+module github.com/d-bryan/vulnfeed/server/tools/gitleaks
 
 go 1.27
 

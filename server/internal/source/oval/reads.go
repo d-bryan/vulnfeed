@@ -9,9 +9,9 @@ import (
 
 	"github.com/vulsio/goval-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/source/oval/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/source/oval/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // The three reads behind the OVAL operations (spec section 6): the matching

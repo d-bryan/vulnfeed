@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/linkcheck"
+	"github.com/d-bryan/vulnfeed/server/internal/linkcheck"
 )
 
 // httpPathHashes are the SHA-256 sums of go-cpe's functions that fetch over

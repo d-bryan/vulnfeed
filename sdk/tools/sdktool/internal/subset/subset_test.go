@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
 const cmd = "pnpm dlx @stoplight/spectral-cli@6.17.1 lint -r spec/rules/.spectral.yaml -f json --fail-severity error spec.yaml"

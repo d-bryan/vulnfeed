@@ -7,8 +7,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/d-bryan/vulnfeed/internal/api/internal/dupnames/a"
-	"github.com/d-bryan/vulnfeed/internal/api/internal/dupnames/b"
+	"github.com/d-bryan/vulnfeed/server/internal/api/internal/dupnames/a"
+	"github.com/d-bryan/vulnfeed/server/internal/api/internal/dupnames/b"
 )
 
 // bodyModule registers GET path returning a body of type T.

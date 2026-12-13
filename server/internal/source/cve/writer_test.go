@@ -10,7 +10,7 @@ import (
 
 	"github.com/vulsio/go-cve-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // RDBDriver.Get finds a record under its CveID (CVEMetadata.CVEID for

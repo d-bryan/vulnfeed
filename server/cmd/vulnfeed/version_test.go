@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/buildinfo"
+	"github.com/d-bryan/vulnfeed/server/internal/buildinfo"
 )
 
 func testBuildInfo(version string, settings map[string]string) *debug.BuildInfo {
 	info := &debug.BuildInfo{
 		GoVersion: "go1.27.4",
-		Main:      debug.Module{Path: "github.com/d-bryan/vulnfeed", Version: version},
+		Main:      debug.Module{Path: "github.com/d-bryan/vulnfeed/server", Version: version},
 		Deps: []*debug.Module{
 			{Path: "github.com/vulsio/go-cve-dictionary", Version: "v0.16.2"},
 			{Path: "github.com/vulsio/go-cpe-dictionary", Version: "v0.10.0"},

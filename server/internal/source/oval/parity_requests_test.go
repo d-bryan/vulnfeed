@@ -20,9 +20,9 @@ import (
 
 	"github.com/vulsio/goval-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // The storage-move parity check of owned-sqlite-storage phase 2. The goldens

@@ -9,3 +9,9 @@ maven = "3.10.2"
 node = "24.22.3"                    # current LTS, both TypeScript SDKs
 pnpm = "12.22.0"                    # JavaScript package manager (ADR-0020); also package.json packageManager
 python = "3.13.18"
+
+# Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth.
+# build and test need LANG=<target>, so run them with make directly.
+[tasks.check]
+description = "sdk: make check"
+run = "make check"

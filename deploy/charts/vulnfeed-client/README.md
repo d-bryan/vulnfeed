@@ -1,6 +1,6 @@
 # vulnfeed-client
 
-![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.3.1](https://img.shields.io/badge/Version-0.3.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 The vulnfeed web client (nginx), which proxies /v1 to the vulnfeed API.
 
@@ -21,7 +21,7 @@ helm test vulnfeed-client
 kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
 ```
 
-**Homepage:** <https://github.com/d-bryan/vulnfeed-charts>
+**Homepage:** <https://github.com/d-bryan/vulnfeed/tree/master/deploy>
 
 ## Maintainers
 
@@ -31,8 +31,8 @@ kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
 
 ## Source Code
 
-* <https://github.com/d-bryan/vulnfeed-charts>
-* <https://github.com/d-bryan/vulnfeed-client>
+* <https://github.com/d-bryan/vulnfeed/tree/master/deploy>
+* <https://github.com/d-bryan/vulnfeed/tree/master/web>
 
 ## Requirements
 

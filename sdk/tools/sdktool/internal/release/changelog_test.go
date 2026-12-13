@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
 const envOld = `GO_VERSION=1.27.4
@@ -34,12 +34,12 @@ func toolRepo(t *testing.T, env, lockText, changelog, version, tag string) Repo 
 	tags := ""
 	if tag != "" {
 		tags = tag + "\n"
-		f.On("git -C "+root+" show "+tag+":tools/versions.env", []byte(envOld), nil)
-		f.On("git -C "+root+" show "+tag+":spec/spec.lock", []byte(lockOld), nil)
+		f.On("git -C "+root+" show "+tag+":./tools/versions.env", []byte(envOld), nil)
+		f.On("git -C "+root+" show "+tag+":./spec/spec.lock", []byte(lockOld), nil)
 		// No requirement files at the tag unless a test says otherwise.
 		f.On("git -C "+root+" ls-tree --name-only "+tag+" docs/requirements/", nil, nil)
 	}
-	f.On("git -C "+root+" tag --merged HEAD --list v* --sort=-v:refname", []byte(tags), nil)
+	f.On("git -C "+root+" tag --merged HEAD --list sdk/v* --sort=-v:refname", []byte(tags), nil)
 	return Repo{Root: root, R: f}
 }
 
@@ -55,7 +55,7 @@ func read(t *testing.T, root string) string {
 // Scenario: Generator upgrade
 func TestGeneratorUpgradeIsListed(t *testing.T) {
 	env := strings.Replace(envOld, "v7.25.0", "v7.26.0", 1)
-	r := toolRepo(t, env, lockOld, "# Changelog\n\n## Unreleased\n\n### API changes (server v0.2.0, from v0.1.0)\n\n- added a field\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	r := toolRepo(t, env, lockOld, "# Changelog\n\n## Unreleased\n\n### API changes (server v0.2.0, from v0.1.0)\n\n- added a field\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
 	if err := ChangelogTooling(r); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestGeneratorUpgradeIsListed(t *testing.T) {
 
 // Scenario: No tooling change
 func TestNoToolingChangeWritesNoSection(t *testing.T) {
-	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## Unreleased\n\n### Tooling\n\n- Go 1.27.3 to 1.27.4\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	r := toolRepo(t, envOld, lockOld, "# Changelog\n\n## Unreleased\n\n### Tooling\n\n- Go 1.27.3 to 1.27.4\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
 	if err := ChangelogTooling(r); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestNoToolingChangeWritesNoSection(t *testing.T) {
 // A tool pinned by image and digest keys is one tool: removing it is one line.
 func TestRemovedImageToolIsListedOnce(t *testing.T) {
 	env := "GO_VERSION=1.27.4\n"
-	r := toolRepo(t, env, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	r := toolRepo(t, env, lockOld, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
 	if err := ChangelogTooling(r); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestNoTagAndNoFileWritesNothing(t *testing.T) {
 func TestDigestChangesAreListedAndUnreleasedIsCreated(t *testing.T) {
 	env := strings.Replace(envOld, "7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e", "1111111111112222222222223333333333334444444444445555555555556666", 1)
 	lockNew := strings.Replace(lockOld, "dd9f0c305c1ee38096edd6d47c875cb7dd5d65f515b76d652f4a295d4295cd24", "abcdefabcdef0000000000000000000000000000000000000000000000000000", 1)
-	r := toolRepo(t, env, lockNew, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "v0.1.0")
+	r := toolRepo(t, env, lockNew, "# Changelog\n\n## 0.1.0 - 2026-12-01\n", "0.1.0", "sdk/v0.1.0")
 	if err := ChangelogTooling(r); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestDigestChangesAreListedAndUnreleasedIsCreated(t *testing.T) {
 func TestPreparedReleaseIsTheTarget(t *testing.T) {
 	env := strings.Replace(envOld, "v7.25.0", "v7.26.0", 1)
 	text := "# Changelog\n\n## 0.2.0 - 2026-12-10\n\n### Tooling\n\n- openapi-generator 7.25.0 to 7.26.0\n\n## 0.1.0 - 2026-12-01\n"
-	r := toolRepo(t, env, lockOld, text, "0.2.0", "v0.1.0")
+	r := toolRepo(t, env, lockOld, text, "0.2.0", "sdk/v0.1.0")
 	if err := ChangelogTooling(r); err != nil {
 		t.Fatal(err)
 	}

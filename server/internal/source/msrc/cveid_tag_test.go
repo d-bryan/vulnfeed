@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // lift-shared-module-code design D5: struct tags must be literals, so this

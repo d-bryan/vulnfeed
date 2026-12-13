@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed/internal/cache"
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/source/cpe/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/cache"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cpe/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // ErrUnavailable means the cpe data cannot be read. The API answers it with

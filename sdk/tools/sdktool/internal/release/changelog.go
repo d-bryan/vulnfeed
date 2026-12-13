@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
 )
 
 const (
@@ -134,7 +134,7 @@ func (r Repo) targetHeading(text string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if tag != "v"+version {
+	if tag != TagPrefix+version {
 		for _, line := range strings.Split(text, "\n") {
 			if strings.HasPrefix(line, "## "+version+" - ") {
 				return line, nil
