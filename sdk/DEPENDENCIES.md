@@ -6,7 +6,7 @@ The server is `d-bryan/vulnfeed` (ADR-0015), taken as it publishes its API. Its 
 
 ## Server prerequisites (blocking)
 
-None. Everything runs against `vulnfeed` `v0.1.1` as published. `make pin TAG=<tag> SERVER_REPO=../vulnfeed` pins an unreleased local tag for development only (ADR-0014).
+None. Everything runs against `vulnfeed` `v0.1.1` as published. `make pin TAG=<tag> SERVER_REPO=<path>` pins an unreleased local tag for development only (ADR-0014).
 
 ## Local prerequisites
 

@@ -6,9 +6,9 @@
 
 Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
 
-Everything in this repo is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. This repo checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
+Everything in this directory is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. The SDK pipeline checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
 
-The [docs site](https://d-bryan.github.io/vulnfeed-docs/) covers how the five vulnfeed repos fit together: the server, these SDKs, the React demo client that calls the server through the TypeScript SDK, the Helm charts and the site itself.
+These SDKs are the `sdk/` directory of the vulnfeed monorepo, [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed). The [docs site](https://d-bryan.github.io/vulnfeed/) covers how its parts fit together: the server ([`server/`](../server/)), these SDKs, the React demo client that calls the server through the TypeScript SDK ([`web/`](../web/)), the Helm charts ([`deploy/`](../deploy/)) and the site itself ([`docs/`](../docs/)).
 
 One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design ([ADR-0010](docs/adr/0010-no-publishing-versioning-and-changelog.md)); use them from a checkout.
 
