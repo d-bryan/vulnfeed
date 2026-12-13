@@ -1,0 +1,6 @@
+# A standalone pnpm project with its own pnpm-lock.yaml (ADR-0018, ADR-0020).
+# @scarf/scarf only sends install telemetry; its install script stays off.
+packages:
+  - .
+allowBuilds:
+  '@scarf/scarf': false

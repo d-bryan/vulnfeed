@@ -1,0 +1,5 @@
+# OpenAPI 3.0 validation of spec/upstream/openapi-3.0.yaml (capability spec-intake;
+# add-spec-intake design D2): only the structural schema check, at error severity.
+extends: [["spectral:oas", "off"]]
+rules:
+  oas3-schema: error

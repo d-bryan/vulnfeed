@@ -1,0 +1,15 @@
+// Spec version constants (vulnfeed-sdk, SPEC-002 section 4.6). Generated from templates/go/spec_version.mustache; do not edit.
+
+package vulnfeed
+
+// Spec version constants, named the same in every SDK.
+const (
+	// SERVER_TAG is the d-bryan/vulnfeed release the SDK was generated from.
+	SERVER_TAG = "v0.1.1"
+	// SPEC_SHA256 is the SHA-256 of the server's OpenAPI 3.0 file the SDK was generated from.
+	SPEC_SHA256 = "cbef65c7283e4ef7b7731f4f2df406c25e04c8c33147ead5c9ea8c220d4885de"
+	// SDK_VERSION is this SDK's version.
+	SDK_VERSION = "0.1.4"
+	// GENERATOR_VERSION is the openapi-generator version that generated it.
+	GENERATOR_VERSION = "7.25.0"
+)

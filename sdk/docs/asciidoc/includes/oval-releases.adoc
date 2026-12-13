@@ -1,0 +1,30 @@
+// Handwritten (SPEC-004 section 4.2), included by intro.adoc.
+
+== OVAL families and releases
+
+The OVAL operations take a `family` and a `release` in the path.
+The families are `debian`, `ubuntu`, `alpine`, `redhat`, `oracle`, `amazon`, `fedora`, `suse-enterprise-server` and `opensuse-leap`.
+
+Only the releases the operator configures are served; any other release, and any family with no configured release, answers `404`.
+`listSources` lists the configured releases.
+Without settings, vulnfeed serves two releases per family:
+
+[cols="1,2",options="header"]
+|===
+| Family | Default releases
+
+| `debian` | `13`, `12`
+| `ubuntu` | `24.04`, `22.04`
+| `alpine` | `3.24`, `3.23`
+| `redhat` | `9`, `8`
+| `oracle` | `10`, `9`
+| `amazon` | `2023`, `2`
+| `fedora` | `45`, `44`
+| `suse-enterprise-server` | `15` (which also serves `15.1` to `15.7`), `12`
+| `opensuse-leap` | `16.0`, `15.6`
+|===
+
+`arch` filters packages by architecture for `amazon`, `oracle` and `fedora`, whose feeds give one; the other families ignore it.
+
+vulnfeed returns the package versions the advisories name.
+Comparing them with an installed version is left to the client, using the distribution's own version rules.

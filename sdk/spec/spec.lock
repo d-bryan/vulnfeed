@@ -1,0 +1,20 @@
+server:
+  repo: d-bryan/vulnfeed
+  source: release
+  tag: v0.1.1
+  commit: "5dc2f2bbad55a6c1becfbdd471c38343c5602da5"
+openapi:
+  path: spec/upstream/openapi.yaml
+  sha256: "e918834e945d81b3b9925fa208604361a2692ab546d293e3d3a7386d01488088"
+  info_version: "0.1.1"
+openapi30:
+  path: spec/upstream/openapi-3.0.yaml
+  sha256: "cbef65c7283e4ef7b7731f4f2df406c25e04c8c33147ead5c9ea8c220d4885de"
+images:
+  serve:
+    name: ghcr.io/d-bryan/vulnfeed
+    digest: "sha256:3c3453ce51f62eafa35156f1ebf5a17c723e41bc9de8bc6cb2bfaf969f9cd487"
+  ingest:
+    name: ghcr.io/d-bryan/vulnfeed-ingest
+    digest: "sha256:0634fe377a109dd7562938d28c11020365b7fbaa6195b8382a894332780b685e"
+pinned_at: "2026-12-11"

@@ -1,0 +1,8 @@
+{
+  "name": "vulnfeed-sdk-prism",
+  "private": true,
+  "description": "Prism mock of the pinned 3.1 contract for make test-contract (ADR-0018).",
+  "dependencies": {
+    "@stoplight/prism-cli": "5.16.0"
+  }
+}

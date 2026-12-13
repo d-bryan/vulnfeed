@@ -1,0 +1,9 @@
+# Settings for every generator target (SPEC-002 section 4.4).
+normalizer:
+  KEEP_ONLY_FIRST_TAG_IN_OPERATION: true
+enumNameMappings: {}
+additionalProperties:
+  appName: vulnfeed
+  infoUrl: https://github.com/d-bryan/vulnfeed
+  licenseInfo: Apache-2.0
+  licenseUrl: https://www.apache.org/licenses/LICENSE-2.0

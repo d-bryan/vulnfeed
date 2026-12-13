@@ -1,0 +1,134 @@
+# SPEC-005: Release tooling, sdktool and CI
+
+Status: Design reference
+Related: ADR-0004, ADR-0005, ADR-0010, ADR-0021, ADR-0015, ADR-0017, ADR-0018, ADR-0019, ADR-0020
+
+## 1. Purpose
+
+Keep versions, the changelog and the compatibility table generated, and run every check in CI on `master` and on pull requests into it.
+
+## 2. Capabilities
+
+| Capability | Created by change | Requirements |
+|---|---|---|
+| `ci-pipeline` | `add-ci-foundation` | `docs/requirements/ci-pipeline.md` |
+| `repo-tooling` | `add-ci-foundation` | `docs/requirements/repo-tooling.md` |
+| `release-versioning` | `add-release-tooling` | `docs/requirements/release-versioning.md` |
+| `changelog` | `add-release-tooling` | `docs/requirements/changelog.md` |
+| `compatibility-table` | `add-release-tooling` | `docs/requirements/compatibility-table.md` |
+
+## 3. Requirements
+
+Requirements live in `docs/requirements/`, not in this file (ADR-0021). This file holds the durable design that the requirements and the design docs in `docs/superpowers/specs/` refer to.
+
+## 4. Design
+
+### 4.1 `tools/versions.env`
+
+The values live only in `tools/versions.env`; this section says what each key pins and what reads it, so a version bump never makes it wrong. The Makefile includes the file, every CI job loads it into `$GITHUB_ENV`, and `sdktool changelog-tooling` turns each key changed since the latest release tag into a Tooling line of `CHANGELOG.md` (section 4.3). Images are pinned by the digest of their multi-platform image index (`docker buildx imagetools inspect <image:tag>`, the top-level `Digest`), never by one platform's manifest digest, which an amd64 CI runner cannot run; `make images-check` (`sdktool image-check`) requires every `*_DIGEST` to be an index offering `linux/amd64` and `linux/arm64` (capability `repo-tooling`, "Pinned images run on every platform"). A new key needs a row here (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
+
+| Key | Pins | Read by |
+|---|---|---|
+| `GO_VERSION` | Go toolchain | `mise.toml`; CI `actions/setup-go` |
+| `NODE_VERSION` | Node | `mise.toml` (locally and in CI through `jdx/mise-action`) |
+| `PNPM_VERSION` | pnpm (ADR-0020) | `mise.toml`; the root `package.json` `packageManager` |
+| `JDK_VERSION` | Temurin JDK | `mise.toml` |
+| `MAVEN_VERSION` | Maven | `mise.toml` |
+| `PYTHON_VERSION` | Python | `mise.toml` |
+| `MISE_VERSION` | mise itself | CI `jdx/mise-action` `version` |
+| `SPECTRAL_VERSION` | Spectral CLI (`@stoplight/spectral-cli`), run with `pnpm dlx` | Makefile: `sdktool pin`, `validate30` and `make rules-check` |
+| `PRISM_VERSION` | Prism mock (`@stoplight/prism-cli`); installed from `test/prism/pnpm-lock.yaml` (ADR-0018, ADR-0020) | repocheck keeps it equal to `test/prism/package.json` |
+| `OPENAPI_GENERATOR_IMAGE`, `OPENAPI_GENERATOR_DIGEST` | openapi-generator container (ADR-0004) | Makefile `generate` and `docs`; `sdktool render-config` and `compat` read the version from the image tag |
+| `OASDIFF_IMAGE`, `OASDIFF_DIGEST` | oasdiff container | Makefile `pin` and `bump-check` |
+| `ASCIIDOCTOR_IMAGE`, `ASCIIDOCTOR_DIGEST` | asciidoctor container, the AsciiDoc render check | Makefile `docs` |
+| `MYPY_VERSION`, `TYPES_DATEUTIL_VERSION`, `PYTEST_VERSION`, `PYYAML_VERSION` | Python gate and test tools | Makefile `build-python` |
+
+The toolchain lines (`GO_VERSION` to `PYTHON_VERSION` above, except `MISE_VERSION`) equal `mise.toml`, and `PNPM_VERSION` equals the root `packageManager` (repocheck `TestVersionsEnvMatchesMise`, `TestPackageManagerMatchesPnpmVersion`); a change to one changes the others in the same commit. golangci-lint is pinned in `tools/golangci-lint/go.mod`, not here.
+
+### 4.2 sdktool subcommands
+
+Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable state. `tools/sdktool/testdata/` holds the workflow-lint fixtures; the subset rule fixtures live in `spec/rules/testdata/`. `make sdktool-check` runs `go vet`, `golangci-lint` 2.15.0 (pinned in `tools/golangci-lint/go.mod`) with `tools/sdktool/.golangci.yml`, which keeps the default linters and enables the `gofmt` formatter (capability `repo-tooling`, "Go code is formatted"), and `go test ./...`. Every subcommand of the `subcommands` map in `tools/sdktool/main.go` has a row here (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
+
+| Subcommand | Serves capability |
+|---|---|
+| `pin` | `spec-pinning` (reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
+| `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses a local pin when `CI=true`) |
+| `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`, or a local pin's image ID) |
+| `check30` | `spec-intake` |
+| `parity` | `spec-intake` |
+| `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |
+| `derive` | `spec-intake` (writes `spec/derived/openapi-3.0.yaml`, the last step of `make spec`) |
+| `render-config` | `sdk-generation`, `sdk-customization` |
+| `scenarios-check` | `scenario-coverage`, `integration-testing` (scenarios from `docs/requirements/sdk-scenarios.md`) |
+| `contract-coverage` | `contract-testing` (every operation the SDKs expose has an `op:` marked contract test in each target) |
+| `fixtures` | `integration-testing` (builds the local snapshot, SPEC-003 section 4.4a) |
+| `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
+| `compat` | `compatibility-table` |
+| `changelog-tooling` | `changelog` |
+| `release-prep` | `changelog`, `release-versioning` (writes the release heading and `VERSION` for `make release-prep VERSION=x.y.z`; refuses a local pin; never tags) |
+| `bump-check` | `release-versioning` |
+| `release-notes` | `release-versioning` (for workflow `release`: the tag is `vX.Y.Z`, its commit is on `origin/master`, `VERSION` is `X.Y.Z`; writes the `## X.Y.Z - <date>` section of `CHANGELOG.md` without its heading) |
+| `docs-check` | `api-docs` (every internal link of the HTML reference and of the rendered AsciiDoc reference has its anchor; the rendered AsciiDoc has the handwritten sections) |
+| `branch-check` | `ci-pipeline` (a pull request into `master` must come from a `feature/<name>` or `dependabot/...` branch, and no pull request comes from `master`, ADR-0023) |
+| `image-check` | `repo-tooling` (every `*_DIGEST` of `tools/versions.env` is a multi-platform index with `linux/amd64` and `linux/arm64`; asks the registries anonymously) |
+| `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps, no write permissions, no `-latest` runner; the one exception is a release step with `--verify-tag`, and `contents: write` on its job, in a workflow that only tag pushes trigger) |
+| `drift` | `ci-pipeline` (regenerated files, tracked or untracked, must match the commit) |
+
+Repository checks that are tests rather than subcommands live in `tools/sdktool/repocheck/`: no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, pinned versions and the pnpm lockfiles, the Prism version, docs coverage, the CI workflow's shape and its parity with `make check`, and this document's completeness. They all run in `go test ./...`, so in `make sdktool-check` and the CI job `sdktool`.
+
+### 4.3 `CHANGELOG.md`
+
+```markdown
+# Changelog
+
+## Unreleased
+
+### API changes (server v0.2.0, from v0.1.0)
+<oasdiff changelog output, Markdown>
+
+### Requirements
+- sdk-customization: "Readable Go error text" added
+
+### Tooling
+- openapi-generator 7.25.0 to 7.26.0
+
+## 0.1.0 - 2026-12-01
+```
+
+API changes come from `make pin`. The Tooling lines come from `make changelog` (`sdktool changelog-tooling`): every key of `tools/versions.env` and each serve and ingest image digest of `spec/spec.lock` that changed since the latest `v*` tag, a version as `<name> <old> to <new>` and a digest as `<name> image digest <old> to <new>` (12 characters each). The Requirements lines (ADR-0024), from the same command, list each `### Requirement:` of capabilities `sdk-generation`, `sdk-customization`, `sdk-scenarios` and `api-docs` added, changed (its text differs) or removed since that tag, as `<capability>: "<requirement title>" added`, `changed` or `removed`, by comparing `docs/requirements/<capability>.md` at the tag with the working tree; the repository's own tooling capabilities are not listed. Both go under the prepared release's heading while that release is untagged, else under `## Unreleased`, Requirements before Tooling. `make release-prep VERSION=x.y.z` renames `## Unreleased` to `## x.y.z - <date>`, or adds that heading with one line for a release without API, tooling or requirement changes: "No changes since the previous release.", or "First release, generated from `d-bryan/vulnfeed` <tag>." when there is no tag yet. Only the Requirements and Tooling lines are rebuilt by `make check`, so a hand edit elsewhere is not caught; nobody edits `CHANGELOG.md` by hand.
+
+### 4.4 Compatibility table
+
+| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |
+|---|---|---|---|---|---|
+| typescript-fetch | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Node from `package.json` engines |
+| typescript-angular | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Angular range from `package.json` peer dependencies |
+| go | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Go from `go.mod` |
+| java | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Java from `pom.xml` (11 or later for `native`) |
+| python | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Python from `pyproject.toml` |
+
+Values come from `VERSION`, `spec/spec.lock` (`openapi.info_version` and `server.tag`), `tools/versions.env` and the generated build files: `go.mod`'s `go` line, `pom.xml`'s `maven.compiler.source`, `pyproject.toml`'s `requires-python`, the `@angular/core` peer range, and `engines.node` for typescript-fetch, which the generator does not write, so the table says "not declared". Only the current release is shown. `make compat` fails, writing nothing, when a marker is missing or an SDK's package version differs from `VERSION`.
+
+`make bump-check` takes the highest `v*` tag reachable from `HEAD` as the latest release. Without one, or with `VERSION` equal to it, it passes; so it runs in `make check` on every branch and judges only a branch that bumps `VERSION`. CI job `release-files` checks out the full history for the tags.
+
+### 4.5 CI jobs
+
+`.github/workflows/ci.yml` runs on pushes to `master` and on pull requests that target it (ADR-0023). Work happens on `feature/<name>` branches, which open pull requests against `master` and merge with a merge commit. Dependabot's `dependabot/...` branches may open pull requests against `master` too.
+
+All jobs run on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`) with `ENGINE=docker`, load `tools/versions.env` into `$GITHUB_ENV`, and then call exactly one `make` invocation; `make check` runs the same targets in the same order (`add-ci-foundation` design D1, repocheck `TestMakeCheckRunsWhatCIRuns`). No job has `needs:`: all jobs start in parallel, and each sets up only what its target uses. Every row's target is checked against the workflow (repocheck `TestSpec005NamesEveryPinSubcommandAndJob`).
+
+| Job | Runs | What the target does | Tools | Capability |
+|---|---|---|---|---|
+| `branch-flow` | `make branch-check` | `sdktool branch-check` with the pull request's target and source from step `env` (`github.base_ref`, `github.head_ref`); fails a pull request into `master` from a branch not named `feature/<name>` or `dependabot/...`, and any pull request from `master`; passes when there is no pull request | Go | `ci-pipeline` |
+| `images` | `make images-check` | `sdktool image-check`: asks Docker Hub for each pinned image digest and fails unless it is an index offering `linux/amd64` and `linux/arm64` (the runners are amd64) | Go | `repo-tooling` |
+| `workflows` | `make workflow-check` | `sdktool workflow-lint`: every third party action pinned by commit SHA, no `-latest` runner image | Go | `ci-pipeline` |
+| `sdktool` | `make sdktool-check` | `go vet`, `golangci-lint` with `tools/sdktool/.golangci.yml` (default linters plus the `gofmt` formatter), `go test ./...`, which includes every repocheck test | Go | `repo-tooling`, and every capability with a repocheck test |
+| `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses a local pin when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |
+| `generate` | `make generate-check` | `make generate` (the five SDKs, openapi-generator container), then `sdktool drift sdks` | Go, Docker | `sdk-generation`, `sdk-customization` |
+| `build` | `make build test-unit` | matrix of the five targets with `LANG=<target>`: the build gate (SPEC-003 section 4.1; the TypeScript gates install from the root `pnpm-lock.yaml`), then the unit tests | every `mise.toml` toolchain | `sdk-build-gates` |
+| `contract` | `make build test-contract` | matrix: the build gate, `sdktool contract-coverage`, then the contract tests against the Prism mock (`test/prism/with-mock.sh`, ADR-0018; includes the added-field tests, `vulnfeed` TEST-020) | every `mise.toml` toolchain | `contract-testing` |
+| `scenarios` | `make scenarios-check` | `sdktool scenarios-check` | Go | `scenario-coverage` |
+| `docs` | `make docs-check` | `make docs` (HTML and AsciiDoc from the openapi-generator container, the asciidoctor render with `--failure-level WARN`, `sdktool docs-check`), then `sdktool drift docs/api` | Go, Docker | `api-docs` |
+| `release-files` | `make release-files` | `compat`, `changelog` (`sdktool changelog-tooling`), `bump-check` (always; it passes without a release tag or when `VERSION` equals the latest), then `sdktool drift README.md CHANGELOG.md`; checks out the full history for the tags | Go, Docker (oasdiff) | `release-versioning`, `changelog`, `compatibility-table` |
+
+Drift is checked by `sdktool drift`, which fails when regenerated files, tracked or untracked, differ from the commit. No publish job, no tag job (`ci-pipeline`). The GitHub Release of a tag is the separate workflow `release` (`.github/workflows/release.yml`, SDK-08): only a pushed `vX.Y.Z` tag triggers it, its one job has `contents: write`, it runs `make release-notes TAG=<tag>` (the tag's commit is on `origin/master`, `VERSION` matches, the changelog section exists) and then creates the release of the existing tag with `--verify-tag` and those notes. It never tags and publishes no package; the owner still pushes every tag (ADR-0010). No integration job: integration tests run locally only (ADR-0017), because the snapshot needs live upstream feeds and a large machine.
