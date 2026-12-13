@@ -10,7 +10,7 @@ import SdkExample from '../../../../components/vulnfeed/SdkExample.astro';
 
 The CPE operations list the vendor and product pairs that have CPEs, the CPEs of one pair, and search CPEs by title. The [CPE routes page](/vulnfeed/server/routes/cpe/) has the curl commands and the paging rules they share.
 
-`listCpeVendorProducts` and `listCpes` are paged: each snippet fetches one page with `limit` set and prints the first item's key and `nextCursor`. `listCpes` takes the vendor and product exactly as the pair list returns them, and the `uri` it prints is the form `listCveIds` and `listCvesByCpe` accept ([CpeEntry.ts](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/sdk/typescript-fetch/src/models/CpeEntry.ts)). `searchCpes` is not paged, so its snippet caps the result with `limit` and prints the URI of the best match. `items` and `matches` can come back as JSON null, so every snippet guards them.
+`listCpeVendorProducts` and `listCpes` are paged: each snippet fetches one page with `limit` set and prints the first item's key and `nextCursor`. `listCpes` takes the vendor and product exactly as the pair list returns them, and the `uri` it prints is the form `listCveIds` and `listCvesByCpe` accept ([CpeEntry.ts](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/typescript-fetch/src/models/CpeEntry.ts)). `searchCpes` is not paged, so its snippet caps the result with `limit` and prints the URI of the best match. `items` and `matches` can come back as JSON null, so every snippet guards them.
 
 ## listCpeVendorProducts
 

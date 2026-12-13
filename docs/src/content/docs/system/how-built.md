@@ -15,17 +15,17 @@ Before any code, I wrote the requirements, the architecture decisions, the const
 ## The guardrails
 
 - `make check` in every repo runs what CI runs.
-- Hooks in `.claude/` refuse edits to generated or frozen files and keep commands inside the repo's own stack in the server and the charts, and they check pins and formatting after each edit ([the server's hooks](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/.claude/README.md)).
+- Hooks in `.claude/` refuse edits to generated or frozen files and keep commands inside the repo's own stack in the server and the charts, and they check pins and formatting after each edit ([the server's hooks](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/.claude/README.md)).
 - Toolchains are pinned with mise, and images and actions by digest or commit SHA.
 - Every change goes on a `feature/<name>` branch into `master`. The agents never push; I do.
 
 ## The record
 
-- The server's [map of its docs](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/docs/README.md): the architecture, the nine ADRs, a [spec and plan per change](https://github.com/d-bryan/vulnfeed/tree/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/docs/superpowers) and the earlier OpenSpec archive.
-- The server's [code review of 2026-11-26](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/docs/reviews/2026-11-26-full-code-review.md#resolution-as-of-2026-12-10) and where each finding stood on 2026-12-10: of 22, 17 fixed, 4 obsolete after the move to SQLite and 1 open.
-- The SDK's [24 ADRs](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/sdk/docs/adr/README.md), its [specs and plans](https://github.com/d-bryan/vulnfeed/tree/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/sdk/docs/superpowers) and its [OpenSpec history](https://github.com/d-bryan/vulnfeed/tree/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/sdk/docs/history/openspec).
-- The [client's](https://github.com/d-bryan/vulnfeed/tree/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/docs/superpowers) and the [charts'](https://github.com/d-bryan/vulnfeed/tree/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/docs/superpowers) specs and plans.
-- Each repo's own account: [server](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/README.md#how-this-was-built), [SDK](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/sdk/README.md#how-this-was-built), [client](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#how-this-was-built) and [charts](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/README.md#how-this-was-built).
+- The server's [map of its docs](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/docs/README.md): the architecture, the nine ADRs, a [spec and plan per change](https://github.com/d-bryan/vulnfeed/tree/245786022bd8d6b025c4993a03341fc21ea544a1/server/docs/superpowers) and the earlier OpenSpec archive.
+- The server's [code review of 2026-11-26](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/docs/reviews/2026-11-26-full-code-review.md#resolution-as-of-2026-12-10) and where each finding stood on 2026-12-10: of 22, 17 fixed, 4 obsolete after the move to SQLite and 1 open.
+- The SDK's [24 ADRs](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/docs/adr/README.md), its [specs and plans](https://github.com/d-bryan/vulnfeed/tree/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/docs/superpowers) and its [OpenSpec history](https://github.com/d-bryan/vulnfeed/tree/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/docs/history/openspec).
+- The [client's](https://github.com/d-bryan/vulnfeed/tree/245786022bd8d6b025c4993a03341fc21ea544a1/web/docs/superpowers) and the [charts'](https://github.com/d-bryan/vulnfeed/tree/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/docs/superpowers) specs and plans.
+- Each repo's own account: [server](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/README.md#how-this-was-built), [SDK](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/README.md#how-this-was-built), [client](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/web/README.md#how-this-was-built) and [charts](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/README.md#how-this-was-built).
 
 ## Why the history is long
 
