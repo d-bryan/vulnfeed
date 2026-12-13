@@ -14,7 +14,7 @@ This path is for anyone who wants to click through every API call in a browser. 
 
 - Podman or Docker with Compose 2.20 or later. Docker users type `docker compose` where the commands below say `podman compose`.
 - `curl`, plus network access for the image pulls and the feed downloads.
-- mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed/blob/1c430a10c4ace64474ac90b512fef7efec606239/web/README.md#develop).
+- mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/web/README.md#develop).
 
 The images are the client's `ghcr.io/d-bryan/vulnfeed-client` 0.1.0 and the server's `vulnfeed` and `vulnfeed-ingest` 0.1.3, pinned by digest, for `linux/amd64` and `linux/arm64`. All of them are public.
 
@@ -51,7 +51,7 @@ Skip step 2 and start on a new volume filled from vulnfeed's demo data image, ab
 podman compose -f compose.published.yaml --profile demo up -d
 ```
 
-It holds those six loads except Palo Alto, whose terms don't allow redistributing its data, so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume ([client README](https://github.com/d-bryan/vulnfeed/blob/1c430a10c4ace64474ac90b512fef7efec606239/web/README.md#quick-start)). Use the **Start the tour** link on **Sources**, which opens `CVE-2023-38545` (curl's SOCKS5 overflow) and leads on to its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it and the updates that supersede those KBs.
+It holds those six loads except Palo Alto, whose terms don't allow redistributing its data, so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume ([client README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/web/README.md#quick-start)). Use the **Start the tour** link on **Sources**, which opens `CVE-2023-38545` (curl's SOCKS5 overflow) and leads on to its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it and the updates that supersede those KBs.
 
 ## 3. Stop it
 
@@ -89,7 +89,7 @@ make -C ../vulnfeed export SYNC=msrc                                   # Microso
 make -C ../vulnfeed export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
 ```
 
-The NVD CPE dictionary is the heavy part: it unpacks about 8.7 GiB into the ingest container's `/tmp`, so give the Podman machine room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/1c430a10c4ace64474ac90b512fef7efec606239/server/deploy/README.md)). Or load every source in one go:
+The NVD CPE dictionary is the heavy part: it unpacks about 8.7 GiB into the ingest container's `/tmp`, so give the Podman machine room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/server/deploy/README.md)). Or load every source in one go:
 
 ```sh
 make -C ../vulnfeed export     # every source into ../vulnfeed/data
@@ -103,7 +103,7 @@ That downloads more than 3 GB and takes about 20 minutes. I chose the six for re
 
 Sanity check: `../vulnfeed/data` now holds a `status/` directory and, for each item you loaded, a `CURRENT` file naming its live generation.
 
-On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing, and the stack's read-only bind reads that directory with no option of its own. The client README records the whole path working with Podman 6.2.1 on macOS 27 and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, all on 2026-12-11, and Docker on Linux as not tested ([client README](https://github.com/d-bryan/vulnfeed/blob/1c430a10c4ace64474ac90b512fef7efec606239/web/README.md#run-it)).
+On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing, and the stack's read-only bind reads that directory with no option of its own. The client README records the whole path working with Podman 6.2.1 on macOS 27 and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, all on 2026-12-11, and Docker on Linux as not tested ([client README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/web/README.md#run-it)).
 
 ### 2. Point `VULNFEED_DATA` at it
 
@@ -159,4 +159,4 @@ Both ports are on loopback only, because the server has no authentication. The c
 
 ## Where to go next
 
-The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed/blob/1c430a10c4ace64474ac90b512fef7efec606239/web/README.md#quick-start), which also lists every environment variable and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/1c430a10c4ace64474ac90b512fef7efec606239/server/deploy/README.md#export-to-a-host-directory) has the export notes, and its [demo data image section](https://github.com/d-bryan/vulnfeed/blob/1c430a10c4ace64474ac90b512fef7efec606239/server/deploy/README.md#demo-data-image) says what the demo image holds. For how the app uses the SDK, read [the client page](/vulnfeed/system/client/).
+The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/web/README.md#quick-start), which also lists every environment variable and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/server/deploy/README.md#export-to-a-host-directory) has the export notes, and its [demo data image section](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/server/deploy/README.md#demo-data-image) says what the demo image holds. For how the app uses the SDK, read [the client page](/vulnfeed/system/client/).
