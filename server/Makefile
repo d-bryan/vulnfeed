@@ -69,9 +69,14 @@ spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 # and any history rewrite is the owner's decision. `make check` runs it (D5):
 # about 0.3 s over the ~950 commits of 2026-11-27, once the tool is built.
 # A CI job that runs it needs the full history (actions/checkout fetch-depth: 0).
-secret-scan: ## secret-scan: gitleaks over the whole git history (pinned in tools/gitleaks/go.mod)
+# In the monorepo it scans the repository root with the root .gitleaksignore
+# (MR-ROOT-014). go tool -modfile needs a go.mod in its working directory, so
+# the tool still runs from server/ and gets the root as its source.
+secret-scan: ## secret-scan: gitleaks over the whole monorepo git history (pinned in tools/gitleaks/go.mod)
+	root="$$(git rev-parse --show-toplevel)" && \
 	$(GITLEAKS) git --log-opts=--all --redact --no-banner --verbose \
-		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" .
+		--gitleaks-ignore-path "$$root/.gitleaksignore" \
+		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" "$$root"
 
 # One sqlc.yaml per module that owns a SQLite schema. Commit the result.
 sqlc: ## sqlc: regenerate internal/source/*/sqlitedb from each module's sqlc.yaml (pinned in tools/sqlc/go.mod)
@@ -127,8 +132,9 @@ release-snapshot: ## release-snapshot: build every release archive and checksums
 release-check: ## release-check: validate .goreleaser.yml
 	$(GORELEASER) check
 
-# The pre-commit rules (add-staging-branch-flow D5) live in .githooks/; this
-# points the clone's git at them. Undo: git config --unset core.hooksPath.
+# The pre-commit rules (add-staging-branch-flow D5) live in the repository
+# root's .githooks/ (MR-ROOT-052). core.hooksPath resolves from the top of the
+# working tree, so this works from server/. Undo: git config --unset core.hooksPath.
 git-hooks: ## git-hooks: enable the pre-commit rules in .githooks (staged secret scan, Go format, go mod tidy)
 	git config core.hooksPath .githooks
 
