@@ -138,8 +138,8 @@ release-check: ## release-check: validate .goreleaser.yml
 git-hooks: ## git-hooks: enable the pre-commit rules in .githooks (staged secret scan, Go format, go mod tidy)
 	git config core.hooksPath .githooks
 
-hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hooks
-	.claude/hooks/test/run.sh
+hooks-test: ## hooks-test: table tests for the Claude Code hooks in the repository root's .claude/hooks (MR-ROOT-050)
+	bash "$$(git rev-parse --show-toplevel)/.claude/hooks/test/run.sh"
 
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff

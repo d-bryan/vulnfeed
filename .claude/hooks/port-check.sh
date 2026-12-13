@@ -3,10 +3,11 @@
 #
 # Before `compose up`, checks that the API's host publish port is free
 # (CLAUDE.md: check ports before starting containers). The port is
-# VULNFEED_PUBLISH_PORT from the command, else from deploy/.env, else 8080;
-# for the vulnfeed-test project (-p vulnfeed-test or -f
-# deploy/tests/compose.yaml), VULNFEED_TEST_PORT from the command, else
-# 18080, which its override publishes instead.
+# VULNFEED_PUBLISH_PORT from the command, else from server/deploy/.env, else
+# 8080; for the vulnfeed-test project (-p vulnfeed-test or -f
+# [server/]deploy/tests/compose.yaml), VULNFEED_TEST_PORT from the command,
+# else 18080, which its override publishes instead. In the monorepo the
+# server's compose files live under server/ (MR-ROOT-050).
 # PostgreSQL is never published, so 5432 is not checked; `make e2e` is not
 # checked either, because deploy/e2e.sh refuses a busy port itself, nor is
 # deploy/tests/full-ingest.sh, for the same reason.
@@ -25,15 +26,15 @@ root=$(repo_root "${cwd:-.}")
 
 port=8080
 re='VULNFEED_PUBLISH_PORT=([0-9]+)'
-re_test='((-p|--project-name)([[:space:]]+|=)vulnfeed-test([[:space:]]|$|[;&|])|-f[[:space:]]+deploy/tests/compose\.yaml)'
+re_test='((-p|--project-name)([[:space:]]+|=)vulnfeed-test([[:space:]]|$|[;&|])|-f[[:space:]]+(server/)?deploy/tests/compose\.yaml)'
 re_test_port='VULNFEED_TEST_PORT=([0-9]+)'
 if [[ $cmd =~ $re_test ]]; then
 	port=18080
 	if [[ $cmd =~ $re_test_port ]]; then port=${BASH_REMATCH[1]}; fi
 elif [[ $cmd =~ $re ]]; then
 	port=${BASH_REMATCH[1]}
-elif [ -n "$root" ] && [ -f "$root/deploy/.env" ]; then
-	p=$(sed -n 's/^VULNFEED_PUBLISH_PORT=\([0-9][0-9]*\).*/\1/p' "$root/deploy/.env" | tail -n1)
+elif [ -n "$root" ] && [ -f "$root/server/deploy/.env" ]; then
+	p=$(sed -n 's/^VULNFEED_PUBLISH_PORT=\([0-9][0-9]*\).*/\1/p' "$root/server/deploy/.env" | tail -n1)
 	[ -z "$p" ] || port=$p
 fi
 

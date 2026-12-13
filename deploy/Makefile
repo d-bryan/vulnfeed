@@ -106,8 +106,8 @@ docs-check: ## The committed chart READMEs match what make docs generates
 	scripts/docs-check.sh
 
 .PHONY: hooks-test
-hooks-test: ## Run the Claude Code hooks' tests
-	bash .claude/hooks/test/run.sh
+hooks-test: ## Run the Claude Code hooks' tests (the repository root's .claude/hooks, MR-ROOT-050)
+	bash "$$(git rev-parse --show-toplevel)/.claude/hooks/test/run.sh"
 
 .PHONY: shell-lint
 shell-lint: ## shellcheck and shfmt -d every tracked .sh

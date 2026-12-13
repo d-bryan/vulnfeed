@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # Shared helpers for the hooks in .claude/hooks. Each hook sources this file
-# first; it reads the hook's JSON input from stdin once.
+# first; it reads the hook's JSON input from stdin once. Merged from the
+# server's and the charts (deploy/) repository's lib.sh (MR-ROOT-050); every
+# helper of both is kept.
 #
 # Hooks run with bash 3.2 on macOS: no associative arrays, mapfile or ${x,,}.
 # CLAUDE_PROJECT_DIR stays at the main checkout even when Claude works in a
@@ -72,13 +74,53 @@ in_project() {
 	[ "$mine" = "$theirs" ]
 }
 
+# physical <path>: path with symlinked directories resolved (/var ->
+# /private/var on macOS), so it can be compared with git's top level, which is
+# resolved. (From deploy.)
+physical() {
+	local d
+	d=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || {
+		printf '%s' "$1"
+		return
+	}
+	printf '%s/%s' "$d" "$(basename "$1")"
+}
+
+# repo_of <path>: the git top level that contains path ("" outside a repo).
+# (From deploy.)
+repo_of() {
+	local d=$1
+	[ -d "$d" ] || d=$(dirname "$d")
+	git -C "$d" rev-parse --show-toplevel 2>/dev/null
+}
+
+# same_project <root>: true when root is this hook's own repository or one of
+# its worktrees (same git common dir). Hooks only run code from such a repo,
+# never from whatever repo an edited file happens to live in. Unlike
+# in_project, it trusts the hook's own location, not CLAUDE_PROJECT_DIR.
+# (From deploy.)
+same_project() {
+	local mine theirs
+	mine=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+	theirs=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+	[ -n "$mine" ] && [ "$(cd "$mine" && pwd -P)" = "$(cd "$theirs" && pwd -P)" ]
+}
+
+# component_of <rel>: the top-level component directory of a repo-relative
+# path (server, sdk, web, deploy, docs), or "" for a root file.
+component_of() {
+	case $1 in
+	server/* | sdk/* | web/* | deploy/* | docs/*) printf '%s' "${1%%/*}" ;;
+	esac
+}
+
 # branch_of <path>: the branch checked out where path lives.
 branch_of() { git -C "$(nearest_dir "$1")" branch --show-current 2>/dev/null; }
 
 # segments <command>: the command split into simple commands, one per line:
 # at ; & | and newlines, and at ( ) ` { } so that a command substitution or
 # group is a segment of its own.
-segments() { printf '%s\n' "$1" | tr ';&|()`{}' '\n\n\n\n\n\n\n\n'; }
+segments() { printf '%s\n' "$1" | tr ';&|()`{}' '[\n*]'; }
 
 # ours_name <name>: true for a container, pod or network of this
 # repository's compose projects (vulnfeed-local, vulnfeed-e2e,
