@@ -1,3 +1,17 @@
 # Toolchain for this repo. Exact versions; install with `mise install`.
 [tools]
 pnpm = "12.11.2"
+
+# Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth.
+# make check expects make install first, as CI does.
+[tasks.check]
+description = "web: make install, then make check"
+run = ["make install", "make check"]
+
+[tasks.build]
+description = "web: make build"
+run = "make build"
+
+[tasks.test]
+description = "web: make test"
+run = "make test"

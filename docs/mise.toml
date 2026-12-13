@@ -2,3 +2,17 @@
 node = "24.22.3"
 pnpm = "12.22.0"
 actionlint = "1.7.12"
+
+# Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth. The
+# Makefile has no check target; this is the CI set (00-overview section 6).
+[tasks.check]
+description = "docs: pnpm install, then make test lint build sync-check erd-check"
+run = ["pnpm install --frozen-lockfile", "make test lint build sync-check erd-check"]
+
+[tasks.build]
+description = "docs: make build"
+run = "make build"
+
+[tasks.test]
+description = "docs: make test"
+run = "make test"

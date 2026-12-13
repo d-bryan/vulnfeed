@@ -1,0 +1,21 @@
+# vulnfeed monorepo root (MR-ROOT-020). Component tools live in each
+# component's mise.toml; the shared ones are pinned here too, and
+# scripts/toolchain-check.sh fails if any two pins disagree (MR-ROOT-021).
+monorepo_root = true
+
+[monorepo]
+config_roots = ["server", "sdk", "web", "deploy", "docs"]
+
+[settings]
+experimental = true # monorepo tasks are experimental in mise
+
+[tools]
+go = "1.27.4"
+node = "24.22.3"
+pnpm = "12.22.0"
+
+# The component checks run in parallel; use `mise run --jobs 1 check` if they
+# contend for Podman or ports.
+[tasks.check]
+description = "Every component's check"
+depends = ["//server:check", "//sdk:check", "//web:check", "//deploy:check", "//docs:check"]
