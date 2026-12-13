@@ -44,7 +44,7 @@ helm test vulnfeed
   2.9 GB unpacked. Each feed keeps its own terms, listed in the image at
   `/usr/share/doc/vulnfeed/DATA-SOURCES.md`. Palo Alto's terms forbid
   redistribution, so its advisories aren't in it.
-- For every source, build a full data image in the vulnfeed checkout
+- For every source, build a full data image in `server/`
   (`make export`, then `make image-data`), push it to a registry the nodes
   can reach and set `data.image`; add `imagePullSecrets` for a private one
   (the kubelet pulls the data image with them). Each node pulls

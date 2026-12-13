@@ -1,6 +1,6 @@
 # vulnfeed
 
-![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.3](https://img.shields.io/badge/AppVersion-0.1.3-informational?style=flat-square)
+![Version: 0.3.1](https://img.shields.io/badge/Version-0.3.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.3](https://img.shields.io/badge/AppVersion-0.1.3-informational?style=flat-square)
 
 The vulnfeed API (serve), reading its data from a versioned data image.
 
@@ -44,7 +44,7 @@ helm test vulnfeed
   2.9 GB unpacked. Each feed keeps its own terms, listed in the image at
   `/usr/share/doc/vulnfeed/DATA-SOURCES.md`. Palo Alto's terms forbid
   redistribution, so its advisories aren't in it.
-- For every source, build a full data image in the vulnfeed checkout
+- For every source, build a full data image in `server/`
   (`make export`, then `make image-data`), push it to a registry the nodes
   can reach and set `data.image`; add `imagePullSecrets` for a private one
   (the kubelet pulls the data image with them). Each node pulls
@@ -66,7 +66,7 @@ helm test vulnfeed
 The repository README covers the local kind + Tilt stack and publishing new
 data in detail.
 
-**Homepage:** <https://github.com/d-bryan/vulnfeed-charts>
+**Homepage:** <https://github.com/d-bryan/vulnfeed/tree/master/deploy>
 
 ## Maintainers
 
@@ -76,8 +76,8 @@ data in detail.
 
 ## Source Code
 
-* <https://github.com/d-bryan/vulnfeed-charts>
-* <https://github.com/d-bryan/vulnfeed>
+* <https://github.com/d-bryan/vulnfeed/tree/master/deploy>
+* <https://github.com/d-bryan/vulnfeed/tree/master/server>
 
 ## Requirements
 

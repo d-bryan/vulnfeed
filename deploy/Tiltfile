@@ -1,22 +1,23 @@
 # -*- mode: Python -*-
 # The local vulnfeed stack on kind: the vulnfeed chart (serve reading the
-# data image) and the client built from its checkout, both with values/dev/
-# (local images, not the charts' published defaults), the API and the client port-forwarded to loopback, and smoke
-# checks once both are up.
+# data image) and the client built from web/, both with values/dev/
+# (local images, not the charts' published defaults), the API and the client
+# port-forwarded to loopback, and smoke checks once both are up.
 #
 #   make up     tilt up (creates the kind cluster first)
 #   make e2e    tilt ci: the same, non-interactive, exits 0 when it's healthy
 #   make down   tilt down, then deletes the cluster
 #
 # serve and its data come from the local images localhost/vulnfeed:<tag> and
-# localhost/vulnfeed-data:<tag> (built in the vulnfeed checkout), which the
+# localhost/vulnfeed-data:<tag> (built in server/), which the
 # vulnfeed-images step loads into the kind node. Tilt doesn't build the data
-# image: its 12 GB of inputs live in another repo's git-ignored directory, and
+# image: its 12 GB of inputs live in server/'s git-ignored directory, and
 # a docker_build would rebuild and reload it whenever they changed.
 #
-# Options (after --): --from-source  build serve from the vulnfeed checkout
+# Options (after --): --from-source  build serve from server/
 # instead of loading localhost/vulnfeed:<tag> (the data image is still loaded).
-# Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.3).
+# Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.3); REPO_ROOT,
+# VULNFEED_SRC, CLIENT_SRC, SDK_SRC  where the repository and its components are.
 #
 # On Podman, Tilt needs DOCKER_HOST (the machine's API socket) and
 # DOCKER_BUILDKIT=0; the make targets set both. See README.
@@ -38,16 +39,10 @@ TAG = os.getenv('VULNFEED_IMAGE_TAG', '0.1.3')
 SERVE_IMAGE = 'localhost/vulnfeed:%s' % TAG
 DATA_IMAGE = 'localhost/vulnfeed-data:%s' % TAG
 
-# Sibling checkouts: found from git's common dir, so the same paths work from
-# the main checkout and from a worktree under .claude/worktrees/.
-def vf_root():
-    root = os.getenv('VF_ROOT', '')
-    if root:
-        return root
-    common = str(local('git rev-parse --path-format=absolute --git-common-dir', quiet=True, echo_off=True)).strip()
-    return os.path.dirname(os.path.dirname(common))
-
-ROOT = vf_root()
+# The components are directories of this repository: server/, web/ and sdk/
+# next to deploy/. The root is git's top level (each worktree is a full tree
+# with its own), or REPO_ROOT when set.
+ROOT = os.getenv('REPO_ROOT', '') or str(local('git rev-parse --show-toplevel', quiet=True, echo_off=True)).strip()
 
 def checkout(name, var, marker):
     path = os.getenv(var, os.path.join(ROOT, name))
@@ -55,11 +50,11 @@ def checkout(name, var, marker):
         fail('%s checkout not found at %s (set %s)' % (name, path, var))
     return path
 
-# vulnfeed: --from-source builds serve from it, and smoke runs its
+# server: --from-source builds serve from it, and smoke runs its
 # examples/check-sources.sh.
-VULNFEED_SRC = checkout('vulnfeed', 'VULNFEED_SRC', 'Dockerfile')
-CLIENT_SRC = checkout('vulnfeed-client', 'CLIENT_SRC', 'Dockerfile')
-SDK_SRC = checkout('vulnfeed-sdk', 'SDK_SRC', 'examples/go/kb-superseded')
+VULNFEED_SRC = checkout('server', 'VULNFEED_SRC', 'Dockerfile')
+CLIENT_SRC = checkout('web', 'CLIENT_SRC', 'Dockerfile')
+SDK_SRC = checkout('sdk', 'SDK_SRC', 'examples/go/kb-superseded')
 
 # Podman's Docker API has no build-cache prune endpoint.
 docker_prune_settings(disable=True)
