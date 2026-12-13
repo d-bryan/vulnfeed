@@ -46,7 +46,7 @@ func notesRepo(t *testing.T, version, changelog string, notOnMaster error) Repo 
 
 // Scenario: Prepared release
 func TestNotesAreTheVersionsChangelogSection(t *testing.T) {
-	got, err := Notes(notesRepo(t, "0.1.3", notesChangelog, nil), "v0.1.3")
+	got, err := Notes(notesRepo(t, "0.1.3", notesChangelog, nil), "sdk/v0.1.3")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,15 +58,15 @@ func TestNotesAreTheVersionsChangelogSection(t *testing.T) {
 
 // Scenario: Tag before release-prep
 func TestNotesRefuseATagVersionDoesNotMatch(t *testing.T) {
-	_, err := Notes(notesRepo(t, "0.1.0", notesChangelog, nil), "v0.1.1")
-	if err == nil || !strings.Contains(err.Error(), "0.1.0") || !strings.Contains(err.Error(), "v0.1.1") {
+	_, err := Notes(notesRepo(t, "0.1.0", notesChangelog, nil), "sdk/v0.1.1")
+	if err == nil || !strings.Contains(err.Error(), "0.1.0") || !strings.Contains(err.Error(), "sdk/v0.1.1") {
 		t.Fatalf("Notes = %v, want a refusal naming both versions", err)
 	}
 }
 
 // Scenario: Tag not on master
 func TestNotesRefuseACommitOffMaster(t *testing.T) {
-	_, err := Notes(notesRepo(t, "0.1.3", notesChangelog, errors.New("exit status 1")), "v0.1.3")
+	_, err := Notes(notesRepo(t, "0.1.3", notesChangelog, errors.New("exit status 1")), "sdk/v0.1.3")
 	if err == nil || !strings.Contains(err.Error(), "not on master") {
 		t.Fatalf("Notes = %v, want a refusal saying the commit is not on master", err)
 	}
@@ -74,14 +74,14 @@ func TestNotesRefuseACommitOffMaster(t *testing.T) {
 
 // Scenario: No changelog section
 func TestNotesRefuseAMissingSection(t *testing.T) {
-	_, err := Notes(notesRepo(t, "0.1.4", strings.Replace(notesChangelog, "0.1.3", "0.1.4-rc", 1), nil), "v0.1.4")
+	_, err := Notes(notesRepo(t, "0.1.4", strings.Replace(notesChangelog, "0.1.3", "0.1.4-rc", 1), nil), "sdk/v0.1.4")
 	if err == nil || !strings.Contains(err.Error(), "CHANGELOG.md") {
 		t.Fatalf("Notes = %v, want a refusal naming CHANGELOG.md", err)
 	}
 }
 
 func TestNotesRefuseATagThatIsNotAVersion(t *testing.T) {
-	for _, tag := range []string{"0.1.3", "v0.1", "v0.1.3-rc1", "release-1"} {
+	for _, tag := range []string{"0.1.3", "v0.1.3", "sdk/v0.1", "sdk/v0.1.3-rc1", "sdk/go/v0.1.3", "release-1"} {
 		if _, err := Notes(notesRepo(t, "0.1.3", notesChangelog, nil), tag); err == nil {
 			t.Errorf("Notes accepted tag %q", tag)
 		}
@@ -90,7 +90,7 @@ func TestNotesRefuseATagThatIsNotAVersion(t *testing.T) {
 
 func TestNotesRefuseAnEmptySection(t *testing.T) {
 	cl := "# Changelog\n\n## 0.1.3 - 2026-12-11\n\n## 0.1.2 - 2026-12-10\n\nsomething\n"
-	if _, err := Notes(notesRepo(t, "0.1.3", cl, nil), "v0.1.3"); err == nil || !strings.Contains(err.Error(), "CHANGELOG.md") {
+	if _, err := Notes(notesRepo(t, "0.1.3", cl, nil), "sdk/v0.1.3"); err == nil || !strings.Contains(err.Error(), "CHANGELOG.md") {
 		t.Fatalf("Notes = %v, want a refusal naming CHANGELOG.md", err)
 	}
 }

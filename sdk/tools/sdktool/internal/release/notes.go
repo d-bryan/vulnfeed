@@ -10,21 +10,21 @@ import (
 	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
 )
 
-// releaseTag is the only tag shape a release has, the same pattern the release
-// workflow triggers on.
-var releaseTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+// releaseTag is the only tag shape an SDK release has, the same pattern the
+// release workflow triggers on; an unprefixed vX.Y.Z is a server tag.
+var releaseTag = regexp.MustCompile(`^sdk/v[0-9]+\.[0-9]+\.[0-9]+$`)
 
 // Notes returns the release notes of tag: the body of its version's section of
 // CHANGELOG.md. It refuses a tag whose commit (HEAD) is not on origin/master, a
 // VERSION that is not the tag's, and a missing or empty section (capability
-// release-versioning, "Release workflow"; SDK-08). Tag v0.1.1 was cut before
+// release-versioning, "Release workflow"; SDK-08). Tag sdk/v0.1.1 was cut before
 // release-prep ran and reports 0.1.0; this check stops that from happening again.
 func Notes(r Repo, tag string) (string, error) {
 	const sub = "release-notes"
 	if !releaseTag.MatchString(tag) {
-		return "", cli.Fail(sub, tag, "is not a release tag vX.Y.Z")
+		return "", cli.Fail(sub, tag, "is not a release tag sdk/vX.Y.Z")
 	}
-	want := strings.TrimPrefix(tag, "v")
+	want := tagVersion(tag)
 	got, err := r.version()
 	if err != nil {
 		return "", cli.Fail(sub, VersionFile, err.Error())

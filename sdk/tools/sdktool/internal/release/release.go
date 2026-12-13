@@ -21,6 +21,10 @@ const (
 	// VersionFile holds the one repository version.
 	VersionFile = "VERSION"
 	baseSpec    = "build/release/base-openapi.yaml"
+	// TagPrefix starts every SDK release tag. In the monorepo each component
+	// tags its own releases, and the unprefixed v* tags are the server's
+	// legacy tags, never the SDK's (MR-SDK-011).
+	TagPrefix = "sdk/v"
 )
 
 // Repo is the repository the tools work on.
@@ -31,9 +35,10 @@ type Repo struct {
 	Oasdiff string // oasdiff image by digest
 }
 
-// latestTag returns the highest v* tag reachable from HEAD, or "".
+// latestTag returns the highest SDK release tag (sdk/v*) reachable from HEAD,
+// or "". The pattern does not match the Go module's sdk/go/v* tags.
 func (r Repo) latestTag() (string, error) {
-	out, err := r.R.Run("git", []string{"-C", r.Root, "tag", "--merged", "HEAD", "--list", "v*", "--sort=-v:refname"})
+	out, err := r.R.Run("git", []string{"-C", r.Root, "tag", "--merged", "HEAD", "--list", TagPrefix + "*", "--sort=-v:refname"})
 	if err != nil {
 		return "", fmt.Errorf("cannot list tags: %v", err)
 	}
@@ -45,9 +50,14 @@ func (r Repo) latestTag() (string, error) {
 	return "", nil
 }
 
-// atTag returns a file as the tag has it.
+// tagVersion returns the version a release tag names: sdk/v0.1.4 names 0.1.4.
+func tagVersion(tag string) string { return strings.TrimPrefix(tag, TagPrefix) }
+
+// atTag returns a file as the tag has it. The "./" makes git resolve rel from
+// r.Root rather than from the top of the repository, which in the monorepo is
+// the parent of the SDK.
 func (r Repo) atTag(tag, rel string) ([]byte, error) {
-	out, err := r.R.Run("git", []string{"-C", r.Root, "show", tag + ":" + rel})
+	out, err := r.R.Run("git", []string{"-C", r.Root, "show", tag + ":./" + rel})
 	if err != nil {
 		return nil, fmt.Errorf("%s at %s: %v", rel, tag, err)
 	}

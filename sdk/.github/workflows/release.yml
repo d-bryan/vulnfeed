@@ -1,7 +1,7 @@
 # GitHub Release of a version tag (capability release-versioning, "Release
-# workflow"; SDK-08). Only the owner pushes v* tags (ADR-0010); this workflow
+# workflow"; SDK-08). Only the owner pushes sdk/v* tags (ADR-0010); this workflow
 # never tags and publishes no package. It checks that the tagged commit is on
-# master and that VERSION matches the tag (tag v0.1.1 was cut before
+# master and that VERSION matches the tag (tag sdk/v0.1.1 was cut before
 # release-prep ran and reports 0.1.0), then creates the release of the existing
 # tag with its CHANGELOG.md section as the notes. The workflow lint allows the
 # release step only here: a workflow triggered by tag pushes alone, with
@@ -10,7 +10,7 @@ name: release
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['sdk/v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
