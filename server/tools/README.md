@@ -12,6 +12,8 @@ Every development tool is pinned in its own module file, `tools/<name>/go.mod`, 
 | goreleaser | `tools/goreleaser/go.mod` | `make release-check`, `make release-snapshot` |
 | sqlc | `tools/sqlc/go.mod` | `make sqlc`, `make sqlc-check` (`internal/source/*/sqlc.yaml`) |
 
+The `-modfile` paths are relative to the working directory, and `go tool` needs a `go.mod` there, so run the commands above from `server/`. From the monorepo root (CI, hooks) use `go -C server tool -modfile=tools/<name>/go.mod <name>`. Do not add a `go.work`: Go rejects `-modfile` in workspace mode.
+
 ## Why not the main `go.mod`
 
 A `tool` directive in the main `go.mod` puts the tool's dependencies in the same module graph as `vulnfeed`. Tested on 2026-11-27 (`uniform-tool-modules`):
