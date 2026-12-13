@@ -3,14 +3,15 @@
 # Tilt runs this (the smoke resource) once serve and the client are up;
 # `make e2e` fails if it fails.
 #
-#   1. vulnfeed's examples/check-sources.sh: every enabled source is usable.
-#   2. The SDK's Go kb-superseded example: KB5034441 is superseded (needs the
+#   1. server/examples/check-sources.sh: every enabled source is usable.
+#   2. sdk/examples/go/kb-superseded: KB5034441 is superseded (needs the
 #      msrc data in the data image).
 #   3. The client serves the app.
 #   4. The client proxies /v1 to the API (nginx -> serve, in-cluster).
 #
 # Env: API_URL (default http://127.0.0.1:18080), CLIENT_URL (default
-# http://127.0.0.1:3000), VULNFEED_SRC and SDK_SRC (the sibling checkouts).
+# http://127.0.0.1:3000), VULNFEED_SRC and SDK_SRC (server/ and sdk/ of this
+# repository; the Tiltfile resolves them, see REPO_ROOT there).
 # Needs bash, curl, jq and go.
 set -euo pipefail
 
