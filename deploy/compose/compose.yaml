@@ -1,29 +1,37 @@
-# vulnfeed-client with the vulnfeed server it talks to, built from source.
+# vulnfeed-client with the vulnfeed server it talks to, built from source. Run
+# from the repository root (the paths below are relative to this file, so any
+# directory works with -f):
 #
-#   (cd ../vulnfeed && make export)     # load data into ../vulnfeed/data; see README.md
-#   podman compose up --build -d        # or docker compose
+#   make -C server export                                  # load data into server/data; see README.md
+#   podman compose -f deploy/compose/compose.yaml up --build -d   # or docker compose
 #   open http://127.0.0.1:3000
 #
-# Needs the sibling checkout ../vulnfeed (the server is built from it) and
-# VULNFEED_DATA, the absolute path of a vulnfeed export, set in the shell,
-# this repo's .env or ../vulnfeed/deploy/.env (that order wins).
+# The server is built from server/ and the client from web/ of this
+# repository. VULNFEED_DATA, the absolute path of a vulnfeed export, is
+# required: set it in the shell, in deploy/compose/.env or in
+# server/deploy/.env (that order wins).
 # Compose 2.20 or later (include).
-# The SDK is the vendored tarball in vendor/ (pnpm sdk:pack refreshes it).
+# The SDK is the workspace package sdk/typescript-fetch, built inside the
+# client image (web/Dockerfile).
 name: vulnfeed-client
 
 include:
   # vulnfeed's own deployment (serve and the ingest profile), unchanged, with
   # compose.vulnfeed.yaml merged over it for this stack's names, port and data.
-  # Its paths resolve relative to ../vulnfeed/deploy, and its variables also
-  # come from ../vulnfeed/deploy/.env.
+  # Its paths resolve relative to server/deploy, and its variables also come
+  # from server/deploy/.env.
   - path:
-      - ../vulnfeed/deploy/compose.yaml
+      - ../../server/deploy/compose.yaml
       - ./compose.vulnfeed.yaml
 
 services:
   client:
+    # The repository root is the context, because the image needs the root
+    # workspace files and the SDK package; web/Dockerfile.dockerignore keeps
+    # the rest of the repository out of it.
     build:
-      context: .
+      context: ../..
+      dockerfile: web/Dockerfile
     image: localhost/vulnfeed-client:local
     container_name: vulnfeed-client-web
     hostname: vulnfeed-client-web
