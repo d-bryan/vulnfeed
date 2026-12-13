@@ -1,12 +1,16 @@
 # -*- mode: Python -*-
 # The local vulnfeed stack on kind: the vulnfeed chart (serve reading the
-# data image) and the client built from web/, both with values/dev/
+# data image) and the client built from web/, both with deploy/values/dev/
 # (local images, not the charts' published defaults), the API and the client
 # port-forwarded to loopback, and smoke checks once both are up.
 #
-#   make up     tilt up (creates the kind cluster first)
-#   make e2e    tilt ci: the same, non-interactive, exits 0 when it's healthy
-#   make down   tilt down, then deletes the cluster
+# This file is at the repository root, so the paths below are relative to it:
+# the charts, values and scripts are under deploy/. Run it through the deploy
+# Makefile (make -C deploy up works from anywhere), or with tilt from the root.
+#
+#   make -C deploy up     tilt up (creates the kind cluster first)
+#   make -C deploy e2e    tilt ci: the same, non-interactive, exits 0 when it's healthy
+#   make -C deploy down   tilt down, then deletes the cluster
 #
 # serve and its data come from the local images localhost/vulnfeed:<tag> and
 # localhost/vulnfeed-data:<tag> (built in server/), which the
@@ -18,9 +22,12 @@
 # instead of loading localhost/vulnfeed:<tag> (the data image is still loaded).
 # Env: VULNFEED_IMAGE_TAG  the tag of both images (default 0.1.3); REPO_ROOT,
 # VULNFEED_SRC, CLIENT_SRC, SDK_SRC  where the repository and its components are.
+# REPO_ROOT moves them all; the client image always builds with ROOT as its
+# context, so CLIENT_SRC only picks the directory of the Dockerfile (and its
+# .dockerignore), not the client's source.
 #
 # On Podman, Tilt needs DOCKER_HOST (the machine's API socket) and
-# DOCKER_BUILDKIT=0; the make targets set both. See README.
+# DOCKER_BUILDKIT=0; the make targets set both. See deploy/README.md.
 
 CONTEXT = 'kind-vulnfeed'
 CLUSTER = 'vulnfeed'
@@ -28,7 +35,7 @@ CLUSTER = 'vulnfeed'
 # Only ever the local kind cluster. Checked by name, so a work cluster that
 # Tilt would otherwise also refuse gets a clear message here.
 if k8s_context() != CONTEXT:
-    fail('refusing to deploy: the kube context is "%s", and this Tiltfile only deploys to "%s". Use make up / make e2e, or pass --context %s.' % (k8s_context(), CONTEXT, CONTEXT))
+    fail('refusing to deploy: the kube context is "%s", and this Tiltfile only deploys to "%s". Use make -C deploy up / make -C deploy e2e, or pass --context %s.' % (k8s_context(), CONTEXT, CONTEXT))
 allow_k8s_contexts(CONTEXT)
 
 config.define_bool('from-source')
@@ -41,7 +48,8 @@ DATA_IMAGE = 'localhost/vulnfeed-data:%s' % TAG
 
 # The components are directories of this repository: server/, web/ and sdk/
 # next to deploy/. The root is git's top level (each worktree is a full tree
-# with its own), or REPO_ROOT when set.
+# with its own), or REPO_ROOT when set. This file is at the root, so the two
+# are the same unless REPO_ROOT names another tree.
 ROOT = os.getenv('REPO_ROOT', '') or str(local('git rev-parse --show-toplevel', quiet=True, echo_off=True)).strip()
 
 def checkout(name, var, marker):
@@ -65,16 +73,21 @@ docker_prune_settings(disable=True)
 # image volume's reference alone, so the data image is always the loaded one.
 if FROM_SOURCE:
     docker_build('localhost/vulnfeed', VULNFEED_SRC, target='serve')
-docker_build('localhost/vulnfeed-client', CLIENT_SRC)
+# The client builds from the repository root: its Dockerfile copies the
+# workspace files and the SDK package, so the context is ROOT whatever
+# CLIENT_SRC says; CLIENT_SRC only locates the Dockerfile. Tilt reads
+# web/Dockerfile.dockerignore, the build context's allow-list, next to it (as
+# Podman does).
+docker_build('localhost/vulnfeed-client', ROOT, dockerfile=os.path.join(CLIENT_SRC, 'Dockerfile'))
 
 k8s_yaml(helm(
-    'charts/vulnfeed',
+    'deploy/charts/vulnfeed',
     name='vulnfeed',
     namespace='default',
-    values=['values/dev/vulnfeed.yaml'],
+    values=['deploy/values/dev/vulnfeed.yaml'],
     set=['serve.image=%s' % SERVE_IMAGE, 'data.image=%s' % DATA_IMAGE],
 ))
-k8s_yaml(helm('charts/vulnfeed-client', name='vulnfeed-client', namespace='default', values=['values/dev/vulnfeed-client.yaml']))
+k8s_yaml(helm('deploy/charts/vulnfeed-client', name='vulnfeed-client', namespace='default', values=['deploy/values/dev/vulnfeed-client.yaml']))
 
 # Loads the images serve needs into the node, skipping any the node already
 # has with the same image ID. A rebuild under the same tag changes nothing in
@@ -84,7 +97,7 @@ LOADED = [DATA_IMAGE] if FROM_SOURCE else [SERVE_IMAGE, DATA_IMAGE]
 local_resource(
     'vulnfeed-images',
     # A list runs the script directly: no shell to re-split VULNFEED_IMAGE_TAG.
-    cmd=['scripts/load-images.sh', CLUSTER] + LOADED,
+    cmd=['deploy/scripts/load-images.sh', CLUSTER] + LOADED,
     env={'KUBE_CONTEXT': CONTEXT, 'KUBE_NAMESPACE': 'default', 'RESTART_DEPLOYMENT': 'vulnfeed', 'KIND_EXPERIMENTAL_PROVIDER': 'podman'},
     labels=['server'],
 )
@@ -107,7 +120,7 @@ k8s_resource(
 # Once serve and the client are up.
 local_resource(
     'smoke',
-    cmd='scripts/smoke.sh',
+    cmd='deploy/scripts/smoke.sh',
     env={'VULNFEED_SRC': VULNFEED_SRC, 'SDK_SRC': SDK_SRC},
     resource_deps=['vulnfeed', 'vulnfeed-client'],
     labels=['checks'],

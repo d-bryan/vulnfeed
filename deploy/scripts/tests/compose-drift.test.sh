@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Tests for scripts/compose-drift.sh, run by `make scripts-test`. They feed the
+# Tests for scripts/compose-drift.sh, run by `make script-test`. They feed the
 # comparison already rendered JSON (the shape `compose config --format json`
-# prints), so neither compose nor ../vulnfeed is needed.
+# prints), so compose isn't needed, and check that a missing server file is an
+# error, not a skip.
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/.." && pwd)
-drift="$root/scripts/compose-drift.sh"
+here=$(cd "$(dirname "$0")" && pwd)
+drift="$here/../compose-drift.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fail=0
@@ -60,11 +61,27 @@ expect fail client-tmpfs "$serve" "$ingest" "$(with "$client" 'del(.tmpfs)')"
 expect fail client-cap-drop "$serve" "$ingest" "$(with "$client" '.cap_drop = ["NET_RAW"]')"
 expect fail client-missing "$serve" "$ingest" 'null'
 
-# Without a vulnfeed checkout the check skips and passes (CI has none).
-if (cd "$tmp" && "$drift" "$tmp/no-vulnfeed" >"$tmp/out" 2>&1) && grep -q skip "$tmp/out"; then
-	echo "ok   no-server-checkout-skips"
+# The server is always in the monorepo, so a missing file is an error that
+# names it, never a skip.
+if (cd "$tmp" && "$drift" "$tmp/no-server" >"$tmp/out" 2>&1); then
+	echo "FAIL no-server-directory-fails: passed: $(cat "$tmp/out")"
+	fail=1
+elif grep -q "$tmp/no-server/deploy/compose.yaml is missing" "$tmp/out" && ! grep -qi skip "$tmp/out"; then
+	echo "ok   no-server-directory-fails"
 else
-	echo "FAIL no-server-checkout-skips: $(cat "$tmp/out")"
+	echo "FAIL no-server-directory-fails: $(cat "$tmp/out")"
+	fail=1
+fi
+# A server directory with only one of its two files fails too.
+mkdir -p "$tmp/half/deploy"
+: >"$tmp/half/deploy/compose.yaml"
+if (cd "$tmp" && "$drift" "$tmp/half" >"$tmp/out" 2>&1); then
+	echo "FAIL half-server-directory-fails: passed"
+	fail=1
+elif grep -q "half/deploy/compose.published.yaml is missing" "$tmp/out"; then
+	echo "ok   half-server-directory-fails"
+else
+	echo "FAIL half-server-directory-fails: $(cat "$tmp/out")"
 	fail=1
 fi
 if "$drift" --compare "$tmp/server.json" >/dev/null 2>&1; then

@@ -1,7 +1,7 @@
 # vulnfeed-client and the vulnfeed server from the published images, with no
-# checkout and no build (README, Quick start):
+# checkout and no build (README.md, "From published images"):
 #
-#   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed-client/master/compose.published.yaml
+#   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/deploy/compose/compose.published.yaml
 #   podman compose -f compose.published.yaml up -d                 # or docker compose
 #   podman compose -f compose.published.yaml run --rm ingest cve --feed paloalto
 #   open http://127.0.0.1:3000
@@ -16,9 +16,9 @@
 # volume, or the host directory VULNFEED_DATA names (an absolute path), as in
 # vulnfeed's deploy/compose.published.yaml.
 #
-# serve and ingest repeat the hardening of vulnfeed's deploy/compose.yaml and
-# deploy/compose.published.yaml, and the client the hardening of compose.yaml;
-# `make compose-drift` compares them when ../vulnfeed is checked out. The
+# serve and ingest repeat the hardening of the server's deploy/compose.yaml and
+# deploy/compose.published.yaml (server/deploy/), and the client the hardening
+# of compose.yaml here; `make -C deploy compose-drift` compares them. The
 # images are pinned by the digest of their multi-platform index (linux/amd64,
 # linux/arm64), read from ghcr.io; bump them only to released versions.
 name: vulnfeed-client

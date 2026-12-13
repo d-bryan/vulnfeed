@@ -13,7 +13,7 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 - `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR from a feature branch into `master`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
 - Releases: the owner pushes tag `vX.Y.Z` on `master` (`package.json`'s version); `.github/workflows/release.yml` checks it, pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z` and `:X.Y` and creates the Release. `make ci-release TAG=vX.Y.Z` runs its checks under act, from a clone (not a worktree). See CONTRIBUTING.md.
 - Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
-- See a change in the real stack (:3000): the compose files are in `deploy/compose/`; `podman compose -f deploy/compose/compose.yaml up --build -d client` from the repository root.
+- See a change in the real stack (:3000): the compose files are in `deploy/compose/` (its README covers the data export `VULNFEED_DATA` names); from the repository root, `podman compose -f deploy/compose/compose.yaml up --build -d client` rebuilds and restarts the client.
 - The SDK is the workspace package `sdk/typescript-fetch` (`"@d-bryan/vulnfeed-sdk-fetch": "workspace:*"`): there is nothing to refresh or pack. Install from the repository root (`pnpm install`; `make install` here also builds the SDK's `dist/`). After changing the SDK, rebuild it with `pnpm --filter @d-bryan/vulnfeed-sdk-fetch run build`.
 - pnpm refuses package versions published less than a day ago (default `minimumReleaseAge`); an install picking an older patch than expected is that, not a bug.
 

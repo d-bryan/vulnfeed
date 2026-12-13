@@ -35,7 +35,7 @@ CHARTS := $(notdir $(wildcard charts/*))
 # What `make check` runs, and exactly the targets the jobs of the CI chain
 # (build.yml, test.yml, package.yml) call; scripts/parity-check.sh compares
 # them.
-CHECK_TARGETS := branch-check version-check lint render-check unit package repo-check
+CHECK_TARGETS := branch-check version-check lint render-check unit package repo-check compose-drift
 
 # Every tracked shell script.
 SHELL_FILES = $(shell git ls-files '*.sh')
@@ -44,6 +44,10 @@ SHELL_FILES = $(shell git ls-files '*.sh')
 # the machine's API socket and BuildKit off (Podman's API has no BuildKit
 # session endpoint). Looked up only when a Tilt target runs.
 TILT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
+# This checkout's Tiltfile, at the repository root (its paths are relative to
+# it: charts and values are deploy/...), so make -C deploy up works from
+# anywhere. REPO_ROOT only moves where the components are found.
+TILTFILE ?= $(abspath $(CURDIR)/../Tiltfile)
 # Tiltfile options, e.g. make up TILT_ARGS=--from-source (build serve from
 # server/). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.3).
 TILT_ARGS ?=
@@ -89,6 +93,10 @@ package: ## helm package each chart into dist/
 
 .PHONY: repo-check
 repo-check: pin-check parity-check script-test hooks-test shell-lint docs-check ## Pins, CI parity, script and hook tests, shell lint, chart READMEs
+
+.PHONY: compose-drift
+compose-drift: ## compose/compose.published.yaml keeps the hardening of server/deploy's compose files and compose/compose.yaml (needs podman or docker compose)
+	scripts/compose-drift.sh
 
 .PHONY: pin-check
 pin-check: ## Actions by SHA, images by digest, no -latest runners or :latest tags
@@ -165,16 +173,16 @@ ci-release: ## The release chain (release.yml) under act for the charts' version
 .PHONY: up
 up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--from-source builds serve)
 	$(tilt_env_check)
-	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt up --context $(KUBE_CONTEXT) $(tilt_args)
+	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt up --file '$(TILTFILE)' --context $(KUBE_CONTEXT) $(tilt_args)
 
 .PHONY: e2e
 e2e: cluster ## Create the cluster if needed and run tilt ci: exits 0 once the stack and smoke checks pass
 	$(tilt_env_check)
-	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt ci --context $(KUBE_CONTEXT) --timeout 45m $(tilt_args)
+	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt ci --file '$(TILTFILE)' --context $(KUBE_CONTEXT) --timeout 45m $(tilt_args)
 
 .PHONY: down
 down: ## tilt down, then delete the kind cluster
-	-tilt down --context $(KUBE_CONTEXT)
+	-tilt down --file '$(TILTFILE)' --context $(KUBE_CONTEXT)
 	$(MAKE) cluster-delete
 
 .PHONY: cluster
