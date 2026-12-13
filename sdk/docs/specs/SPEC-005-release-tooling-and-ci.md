@@ -74,7 +74,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `workflow-lint` | `ci-pipeline` (actions pinned by commit, no publish or tag steps, no write permissions, no `-latest` runner; the one exception is a release step with `--verify-tag`, and `contents: write` on its job, in a workflow that only tag pushes trigger) |
 | `drift` | `ci-pipeline` (regenerated files, tracked or untracked, must match the commit) |
 
-Repository checks that are tests rather than subcommands live in `tools/sdktool/repocheck/`: no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, pinned versions and the pnpm lockfiles, the Prism version, docs coverage, the CI workflow's shape and its parity with `make check`, and this document's completeness. They all run in `go test ./...`, so in `make sdktool-check` and the CI job `sdktool`.
+Repository checks that are tests rather than subcommands live in `tools/sdktool/repocheck/`: no `health` or `ready` operation in any SDK, no CI files or test stubs in SDKs, spec version files, pinned versions and the pnpm lockfiles, the Prism version, docs coverage, the CI workflow's shape and its parity with `make check`, and this document's completeness. They all run in `go test ./...`, so in `make sdktool-check` and the CI job `sdktool`. The checks read paths relative to the SDK's own directory (`sdk/` in the monorepo); the CI workflow they read is set once, in `repocheck/repo.go` (`ciWorkflowFile`, today `.github/workflows/ci.yml`; the monorepo's root `.github/workflows/sdk.yml` once the jobs move there).
 
 ### 4.3 `CHANGELOG.md`
 
