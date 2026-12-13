@@ -1,12 +1,13 @@
 ---
 paths:
   - ".github/**"
+  - "server/.github/**"
   - ".githooks/**"
-  - ".goreleaser.yml"
+  - "server/.goreleaser.yml"
   - ".gitleaksignore"
-  - ".golangci.yml"
-  - "tools/**"
-  - "CONTRIBUTING.md"
+  - "server/.golangci.yml"
+  - "server/tools/**"
+  - "server/CONTRIBUTING.md"
 ---
 
 # Tools, CI, release and licences
@@ -15,7 +16,7 @@ Loaded when you touch CI, git hooks, release, lint or tool-module files.
 
 ## Tool modules
 
-Every tool has its own module file and runs as `go tool -modfile=tools/<name>/go.mod <name>` (`tools/README.md`; `uniform-tool-modules`):
+Every tool has its own module file and runs as `go tool -modfile=tools/<name>/go.mod <name>` from `server/`, or `go -C server tool -modfile=tools/<name>/go.mod <name>` from the monorepo root (`-modfile` needs a `go.mod` in the working directory; DEV-21) (`tools/README.md`; `uniform-tool-modules`):
 
 | Tool | Version | Module dir | Used by |
 | --- | --- | --- | --- |

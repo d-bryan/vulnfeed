@@ -1,7 +1,7 @@
 ---
 paths:
-  - "internal/source/cve/**"
-  - "go.mod"
+  - "server/internal/source/cve/**"
+  - "server/go.mod"
 ---
 
 # The `cve` module and go-cve-dictionary

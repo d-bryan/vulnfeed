@@ -1,7 +1,7 @@
 ---
 paths:
-  - "internal/source/msrc/**"
-  - "go.mod"
+  - "server/internal/source/msrc/**"
+  - "server/go.mod"
 ---
 
 # The `msrc` module and windows-vuln-feed

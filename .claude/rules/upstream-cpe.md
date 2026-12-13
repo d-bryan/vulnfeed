@@ -1,7 +1,7 @@
 ---
 paths:
-  - "internal/source/cpe/**"
-  - "go.mod"
+  - "server/internal/source/cpe/**"
+  - "server/go.mod"
 ---
 
 # The `cpe` module and go-cpe-dictionary

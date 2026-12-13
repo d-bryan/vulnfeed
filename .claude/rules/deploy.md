@@ -1,10 +1,10 @@
 ---
 paths:
-  - "Dockerfile"
-  - ".dockerignore"
-  - "deploy/**"
-  - "examples/**"
-  - "Makefile"
+  - "server/Dockerfile"
+  - "server/.dockerignore"
+  - "server/deploy/**"
+  - "server/examples/**"
+  - "server/Makefile"
 ---
 
 # Images, compose, e2e and examples
