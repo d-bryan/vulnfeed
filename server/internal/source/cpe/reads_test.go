@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/source/cpe/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cpe/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // viewOf acquires a view of s, released when t ends.

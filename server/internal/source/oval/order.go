@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // sortAdvisories turns goval's advisory -> CVE IDs map into the list

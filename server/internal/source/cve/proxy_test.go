@@ -9,7 +9,7 @@ import (
 
 	"github.com/vulsio/go-cve-dictionary/fetcher"
 
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 // refusingProxy records the host of every request sent through it and

@@ -24,7 +24,7 @@ One module per tool keeps every tool on the graph its release was built with, an
 ## Adding or bumping a tool
 
 ```sh
-mkdir -p tools/<name>      # new tool: module github.com/d-bryan/vulnfeed/tools/<name>, go 1.27, toolchain go1.27.4
+mkdir -p tools/<name>      # new tool: module github.com/d-bryan/vulnfeed/server/tools/<name>, go 1.27, toolchain go1.27.4
 go get -modfile=tools/<name>/go.mod -tool <module path>@<version>
 go list -modfile=tools/<name>/go.mod -m <module path>     # prints the pinned version
 ```

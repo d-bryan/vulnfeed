@@ -11,9 +11,9 @@ import (
 	"github.com/knqyf263/go-cpe/naming"
 	"github.com/vulsio/go-cve-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/cveid"
-	"github.com/d-bryan/vulnfeed/internal/source/cve/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cve/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // The reads behind the CVE operations, each over the feeds of one view.

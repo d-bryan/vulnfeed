@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed/tools/gopls
+module github.com/d-bryan/vulnfeed/server/tools/gopls
 
 go 1.27.0
 

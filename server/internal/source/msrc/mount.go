@@ -3,8 +3,8 @@ package msrc
 import (
 	"log/slog"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
 )
 
 // Mount builds the store serve reads msrc's published generation under

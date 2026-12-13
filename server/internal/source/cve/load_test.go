@@ -22,10 +22,10 @@ import (
 
 	"github.com/vulsio/go-cve-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/cveid"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/status"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 var _ ingest.FileSource = (*Source)(nil)

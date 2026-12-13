@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
-	"github.com/d-bryan/vulnfeed/internal/status"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // testDSN is a connection string with credentials, for redaction: no test

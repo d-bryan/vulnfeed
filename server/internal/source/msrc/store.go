@@ -10,9 +10,9 @@ import (
 
 	vulnmodel "github.com/vulsio/windows-vuln-feed/pkg/vulnerability/model"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/source/msrc/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/source/msrc/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // ErrUnavailable means the msrc data cannot be read. The API answers 503

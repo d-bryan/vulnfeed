@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
 )
 
 var now = time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)

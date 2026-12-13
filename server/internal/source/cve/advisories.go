@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // AdvisoryCves is one advisory of an advisory feed and the CVEs it covers:

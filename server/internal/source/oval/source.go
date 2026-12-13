@@ -7,8 +7,8 @@ import (
 	amazonmodels "github.com/vulsio/goval-dictionary/models/amazon"
 	fedoramodels "github.com/vulsio/goval-dictionary/models/fedora"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 // Name is the source argument and the source column of its status records.

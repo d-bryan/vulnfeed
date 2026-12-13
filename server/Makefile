@@ -117,7 +117,7 @@ api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yam
 # decision O5).
 licences: ## licences: licence files of every linked module into build/licences (go-licenses, pinned in tools/go-licenses/go.mod)
 	$(GO_LICENSES) save ./cmd/vulnfeed --save_path=build/licences --force \
-		--ignore github.com/d-bryan/vulnfeed --ignore github.com/inconshreveable/log15
+		--ignore github.com/d-bryan/vulnfeed/server --ignore github.com/inconshreveable/log15
 	@d=$$(go list -m -f '{{.Dir}}' github.com/inconshreveable/log15) && \
 		mkdir -p build/licences/github.com/inconshreveable/log15 && \
 		cp "$$d/LICENSE" build/licences/github.com/inconshreveable/log15/LICENSE

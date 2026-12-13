@@ -7,7 +7,7 @@
 // leave this package: the API sees only the DTOs in dto.go (ADR-003).
 package msrc
 
-import "github.com/d-bryan/vulnfeed/internal/buildinfo"
+import "github.com/d-bryan/vulnfeed/server/internal/buildinfo"
 
 // upstreamModule is the module path of the embedded upstream (CON-003).
 const upstreamModule = "github.com/vulsio/windows-vuln-feed"

@@ -3,8 +3,8 @@ package cve
 import (
 	"log/slog"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
 )
 
 // Mount builds the store serve reads cve's published generations under

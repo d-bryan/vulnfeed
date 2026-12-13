@@ -12,7 +12,7 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 
 | Path | Holds |
 | --- | --- |
-| `go.mod` | Module `github.com/d-bryan/vulnfeed`; upstream pins (CON-003) |
+| `go.mod` | Module `github.com/d-bryan/vulnfeed/server`; upstream pins (CON-003) |
 | `cmd/vulnfeed/` | The binary. `modules.go` is the one place source modules are wired, into `internal/api.New` (`Mount` for `serve`, `Register` for `spec`) and `internal/ingest` (`newSources`) |
 | `internal/api/` | Huma builder, `Page[T]`/`Paginate` (`page.go`), `ReadError`/`Unavailable` (`readerror.go`), `Mount`, `CheckHost` (`host.go`) |
 | `internal/ingest/` | Ingest runs: selection, per-source lock, skip-and-flag, redaction; `upstream.go` sets upstream globals; `ingesttest/` is a fake source |

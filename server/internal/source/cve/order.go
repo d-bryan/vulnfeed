@@ -1,8 +1,8 @@
 package cve
 
 import (
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // cveOrder pages sorted CVE ID lists: a cursor carries a CVE ID, and only

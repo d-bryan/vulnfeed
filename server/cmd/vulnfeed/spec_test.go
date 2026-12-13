@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
 )
 
 var specFiles = []string{"openapi.yaml", "openapi-3.0.yaml"}
