@@ -70,61 +70,61 @@ flowchart TB
   <div class="ob-cq">
     <ul class="ob-articles not-content">
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/docs/architecture/adr/ADR-001-embed-upstream-libraries.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-001-embed-upstream-libraries.md"
         title="One Go binary embeds the upstream libraries"
         summary="The server is one program that fetches the data and serves it. The writer and the reader stay on one pinned upstream version, and the whole server still runs with one command."
         meta={['vulnfeed', 'ADR-001', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md"
         title="The server writes OpenAPI 3.1 and 3.0.3, and the SDKs generate from the 3.0.3 file"
         summary="The server publishes the description of its own API, in the two formats the tools need. The 3.0.3 conversion gets one owner, and both contract files are committed where a reviewer can diff them, so the SDK repo dropped its own converter."
         meta={['vulnfeed', 'ADR-004', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/sdk/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
         title="The SDKs take the server's API as published"
         summary="The SDKs follow the server's API as released, never the other way round. Nothing in the SDK repo waits on server work, and its lock file records the server tag, its commit and the SHA-256 of both spec files."
         meta={['vulnfeed-sdk', 'ADR-0015', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/sdk/docs/adr/0005-commit-generated-output-with-drift-checks.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0005-commit-generated-output-with-drift-checks.md"
         title="Generated code is committed, and CI fails on drift"
         summary="Every line of generated SDK code is checked in, and CI proves it is current. CI regenerates all five SDKs from a clean checkout, so a reviewer sees exactly what a spec change or a generator upgrade does to each one."
         meta={['vulnfeed-sdk', 'ADR-0005', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/docs/architecture/adr/ADR-009-owned-sqlite-storage.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-009-owned-sqlite-storage.md"
         title="SQLite files the server owns"
         summary="The server keeps its data in plain files it controls, with no database server to run. Each item is one SQLite file that a load replaces whole, so a reader never sees half a load and serve answers with no database server behind it."
         meta={['vulnfeed', 'ADR-009', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/docs/architecture/adr/ADR-005-cursor-pagination.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-005-cursor-pagination.md"
         title="Cursor pagination over cached sorted sets"
         summary="Long lists come back a page at a time, and the next page still works after the data reloads. Offset pages shift during a re-ingest. A cursor on the last sort key still resumes after a reload removes that key."
         meta={['vulnfeed', 'ADR-005', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/server/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md"
         title="No auth, so loopback by default"
         summary="The API has no login, so by default only the machine it runs on can reach it. serve listens on 127.0.0.1:8080 and answers 421 to any Host outside its allow list, a guard against DNS rebinding."
         meta={['vulnfeed', 'ADR-008', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/web/README.md#develop"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#develop"
         title="The client vendors the SDK as a tarball"
         summary="The client carries its own copy of the SDK, so it builds without a package registry. A packed tarball in vendor/ keeps the image build inside the repo and working with any builder, Podman's included."
         meta={['vulnfeed-client', 'README', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/deploy/README.md#data-the-data-image"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/deploy/README.md#data-the-data-image"
         title="serve reads its data from an image"
         summary="On Kubernetes, new data ships as a new image, not as a job that writes to a disk. The data image holds vulnfeed's SQLite files and is mounted read-only, so nothing in the cluster writes data and older data is a rollback away."
         meta={['vulnfeed-charts', 'README', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/b512a6b88fd471a252e7688aabb8a9108e362682/sdk/docs/adr/0023-feature-branches-merge-into-master.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0023-feature-branches-merge-into-master.md"
         title="Feature branches merge straight into master, in all five repos"
         summary="Every change is one feature branch, merged into master with a merge commit. An integration branch before master ran CI twice and caught nothing the feature pull request had not already shown, so it went, and release tags are still cut on master only."
         meta={['vulnfeed-sdk', 'ADR-0023', 'GitHub']}
