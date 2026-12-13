@@ -19,3 +19,7 @@ pnpm = "12.22.0"
 [tasks.check]
 description = "Every component's check"
 depends = ["//server:check", "//sdk:check", "//web:check", "//deploy:check", "//docs:check"]
+
+[tasks.git-hooks]
+description = "Enable the pre-commit rules in .githooks (MR-ROOT-052)"
+run = "git config core.hooksPath .githooks"
