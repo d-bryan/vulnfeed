@@ -19,9 +19,9 @@ Python 3.10+
 If the python package is hosted on a repository, you can install directly using:
 
 ```sh
-pip install git+https://github.com/d-bryan/vulnfeed-sdk.git
+pip install git+https://github.com/d-bryan/vulnfeed.git
 ```
-(you may need to run `pip` with root permission: `sudo pip install git+https://github.com/d-bryan/vulnfeed-sdk.git`)
+(you may need to run `pip` with root permission: `sudo pip install git+https://github.com/d-bryan/vulnfeed.git`)
 
 Then import the package:
 ```python
