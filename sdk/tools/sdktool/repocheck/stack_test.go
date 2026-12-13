@@ -339,6 +339,55 @@ func TestStackStopsWhenTheCommandFails(t *testing.T) {
 	}
 }
 
+// Scenario: Stack from images built from source
+func TestStackFromSourceStartsTheLocalServeImage(t *testing.T) {
+	r := runStack(t, 0, 0, 0, "FROM_SOURCE=1", "SERVER_IMAGE=localhost/vulnfeed:local")
+	var up string
+	for _, line := range strings.Split(r.calls, "\n") {
+		if strings.Contains(" "+line+" ", " up ") {
+			up = line
+		}
+	}
+	if r.code != 0 || !strings.HasSuffix(up, "| image=localhost/vulnfeed:local") {
+		t.Fatalf("exit %d, compose up ran with %q, want the image built from source\nstderr:\n%s", r.code, up, r.stderr)
+	}
+}
+
+// Scenario: Stack from images built from source (make builds both server
+// targets from ../server/Dockerfile, and passes them to the stack and fixtures)
+func TestMakeFromSourceBuildsTheServerImages(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(root(), "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	makefile := string(b)
+	want := []string{
+		"$(ENGINE) build --target serve -t $(SERVER_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)",
+		"$(ENGINE) build --target ingest -t $(SERVER_INGEST_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)",
+	}
+	if got := recipe(makefile, "server-images"); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("server-images recipe = %q, want %q", got, want)
+	}
+	for _, line := range []string{
+		"\nSERVER_DIR := ../server\n",
+		"\nSERVER_IMAGE ?= localhost/vulnfeed:local\n",
+		"\nSERVER_INGEST_IMAGE ?= localhost/vulnfeed-ingest:local\n",
+		"\nFROM_SOURCE_IMAGES := $(if $(filter 1,$(FROM_SOURCE)),server-images)\n",
+		"\ntest-integration: check-lang $(SDKTOOL) $(FROM_SOURCE_IMAGES)\n",
+		"\nfixtures: $(SDKTOOL) $(FROM_SOURCE_IMAGES)\n",
+	} {
+		if !strings.Contains(makefile, line) {
+			t.Errorf("Makefile lacks %q", strings.TrimSpace(line))
+		}
+	}
+	if fixtures := strings.Join(recipe(makefile, "fixtures"), "\n"); !strings.Contains(fixtures, "--serve-image $(SERVER_IMAGE) --ingest-image $(SERVER_INGEST_IMAGE)") {
+		t.Errorf("fixtures does not pass the images built from source: %s", fixtures)
+	}
+	if stack := strings.Join(recipe(makefile, "test-integration"), "\n"); !strings.Contains(stack, "FROM_SOURCE=$(FROM_SOURCE) SERVER_IMAGE=$(SERVER_IMAGE) test/stack.sh") {
+		t.Errorf("test-integration does not pass FROM_SOURCE and SERVER_IMAGE to test/stack.sh: %s", stack)
+	}
+}
+
 // Scenario: New pin (the stack runs the serve image spec/spec.lock records)
 func TestStackStartsThePinnedServeImage(t *testing.T) {
 	r := runStack(t, 0, 0, 0)

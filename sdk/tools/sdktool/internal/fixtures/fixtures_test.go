@@ -230,6 +230,31 @@ func cleanedUp(t *testing.T, r *runner) {
 	}
 }
 
+// Scenario: Snapshot from images built from source
+func TestImagesBuiltFromSourceReplaceThePublishedOnes(t *testing.T) {
+	root := repo(t, nil)
+	r := goodRunner(t, root, "podman")
+	o := options(root, sourcesOK)
+	o.ServeImage, o.IngestImage = "localhost/vulnfeed:local", "localhost/vulnfeed-ingest:local"
+	if err := Build(r, o); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range r.calls {
+		if strings.Contains(c, "ghcr.io") {
+			t.Errorf("ran a published image: %s", c)
+		}
+	}
+	if ing := r.calls[r.index(t, "--name vulnfeed-sdk-fixtures-ingest-cve")]; !strings.Contains(ing, " localhost/vulnfeed-ingest:local ") {
+		t.Errorf("ingest does not run the image built from source: %s", ing)
+	}
+	if srv := r.calls[r.index(t, "--name vulnfeed-sdk-fixtures-serve")]; !strings.Contains(srv, " localhost/vulnfeed:local") {
+		t.Errorf("serve check does not run the image built from source: %s", srv)
+	}
+	if s := readSnapshot(t, root); s.Image != "localhost/vulnfeed-ingest:local" {
+		t.Errorf("snapshot.json image = %q, want the image built from source", s.Image)
+	}
+}
+
 // Scenario: First build from the ingest image
 func TestIngestBuildRunsStepsInOrder(t *testing.T) {
 	root := repo(t, nil)

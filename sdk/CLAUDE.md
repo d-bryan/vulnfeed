@@ -67,7 +67,7 @@ Rules:
 | `make generate` | All SDKs. `LANG=<target>` for one |
 | `make build` | Build gates. `LANG=<target>` for one |
 | `make test-contract` | SDK tests against the mock server |
-| `make test-integration` | SDK tests and examples against the local fixture stack. Local only, never in CI or `make check` |
+| `make test-integration` | SDK tests and examples against the local fixture stack. Local only, never in CI or `make check`. `FROM_SOURCE=1` (also for `make fixtures`) builds the server images from `../server/Dockerfile` and runs those instead of the published ones |
 | `make scenarios-check` | Scenario coverage across targets, from `docs/requirements/sdk-scenarios.md` |
 | `make workflow-check` | CI workflow lint: actions pinned by commit, fixed runner images |
 | `make docs` | HTML and AsciiDoc references, render and link checks |

@@ -280,14 +280,16 @@ func lockSource(args []string, stdout io.Writer) error {
 
 // fixturesCmd builds the local integration snapshot (capability integration-testing).
 func fixturesCmd(args []string, stdout io.Writer) error {
-	const synopsis = "fixtures [--engine <engine>] [--from <export dir>] [--rebuild]"
+	const synopsis = "fixtures [--engine <engine>] [--from <export dir>] [--rebuild] [--serve-image <image> --ingest-image <image>]"
 	fs := flag.NewFlagSet("fixtures", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := fixtures.Options{Root: ".", Out: stdout}
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
 	fs.StringVar(&o.From, "from", "", "a server export (make export) to copy the enabled items from")
 	fs.BoolVar(&o.Rebuild, "rebuild", false, "replace an existing snapshot")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	fs.StringVar(&o.ServeImage, "serve-image", "", "serve image in place of the lock's (FROM_SOURCE=1)")
+	fs.StringVar(&o.IngestImage, "ingest-image", "", "ingest image in place of the lock's (FROM_SOURCE=1)")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || (o.ServeImage == "") != (o.IngestImage == "") {
 		return cli.Usage("fixtures", synopsis)
 	}
 	return fixtures.Build(cmdrun.Exec{Dir: "."}, o)

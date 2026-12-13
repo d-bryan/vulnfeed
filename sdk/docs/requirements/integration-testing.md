@@ -41,6 +41,19 @@ Defines how the local integration snapshot is built from the pinned `vulnfeed` i
 - **WHEN** `make fixtures` is run
 - **THEN** it exits non-zero before starting any ingest, names `ghcr.io`, and prints `podman login ghcr.io` as the fix
 
+### Requirement: Integration stack from source
+When `FROM_SOURCE=1` is given, `make fixtures` and `make test-integration` SHALL first build the `serve` and `ingest` targets of `../server/Dockerfile` as `SERVER_IMAGE` (default `localhost/vulnfeed:local`) and `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`), and use those images in place of the published images `spec/spec.lock` records; without it they SHALL use the recorded images (MR-SDK-025). It stays local only (ADR-0017).
+
+#### Scenario: Stack from images built from source
+- **GIVEN** `FROM_SOURCE=1`
+- **WHEN** `make test-integration` is run
+- **THEN** both server images are built from `../server/Dockerfile` and both API instances run `localhost/vulnfeed:local`
+
+#### Scenario: Snapshot from images built from source
+- **GIVEN** `FROM_SOURCE=1` and no `FROM`
+- **WHEN** `make fixtures` is run
+- **THEN** the ingest runs use `localhost/vulnfeed-ingest:local`, the serve check uses `localhost/vulnfeed:local`, and `snapshot.json` records `localhost/vulnfeed-ingest:local`
+
 ### Requirement: Export copies are checked first
 When `FROM` is given, `make fixtures` SHALL exit non-zero before writing under `test/fixtures/data/`, printing every problem, if the export lacks an enabled item's `CURRENT` file or the generation it names, if the generations of one source carry different `schema_version` values, if the `sqlite3` command is missing, or if the settings pin `sources.msrc.ref` to a commit SHA that differs from the MSRC generation's `upstream_revision`.
 
