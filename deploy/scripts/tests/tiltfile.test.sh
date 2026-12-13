@@ -113,8 +113,10 @@ check "a REPO_ROOT without the components stops Tilt, naming where it looked" \
 top=$(cd "$root" && git rev-parse --show-toplevel)
 evaluate "$tmp/kind.yaml" REPO_ROOT=
 check "with no REPO_ROOT, loads from the repository's own server/, web/ and sdk/" loaded
-check "  … serve and smoke use server/ and sdk/ of that repository" says "VULNFEED_SRC=$top/server"
-check "  … and not a directory above the repository" lacks "$(dirname "$top")/vulnfeed"
+# The quotes anchor the whole value: smoke's env holds exactly this path, so a
+# lookup above the repository (or a longer path) can't match.
+check "  … serve and smoke use server/ and sdk/ of that repository, not a directory above it" \
+	says "\"VULNFEED_SRC=$top/server\""
 
 evaluate "$tmp/other.yaml"
 check "a kube context other than kind-vulnfeed is refused" refused_with "refusing to deploy"
