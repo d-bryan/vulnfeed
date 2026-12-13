@@ -6,6 +6,7 @@
 #   - NGINX_SERVER_NAMES adds names nginx answers to;
 #   - NGINX_VULNFEED_UPSTREAM is the /v1 upstream; its default is
 #     http://vulnfeed:8080, the compose service.
+# The image builds with the repository root as its context (web/Dockerfile).
 # Needs Podman (or PODMAN pointing at a compatible CLI). Not part of
 # `make check` or CI: it builds and runs containers.
 set -euo pipefail
@@ -13,6 +14,7 @@ set -euo pipefail
 PODMAN=${PODMAN:-podman}
 image=localhost/vulnfeed-client:nginx-test
 root=$(cd "$(dirname "$0")/.." && pwd)
+repo=$(cd "$root/.." && pwd)
 fail=0
 
 # Every container this run starts carries this label, and cleanup removes by
@@ -36,7 +38,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "building $image"
-"$PODMAN" build -q -t "$image" "$root" >/dev/null
+"$PODMAN" build -q -f "$root/Dockerfile" -t "$image" "$repo" >/dev/null
 
 # start [NAME=value...]: runs the image and prints its container id once
 # nginx answers.

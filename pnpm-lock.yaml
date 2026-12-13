@@ -258,8 +258,8 @@ importers:
   web:
     dependencies:
       '@d-bryan/vulnfeed-sdk-fetch':
-        specifier: file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz
-        version: file:web/vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz
+        specifier: workspace:*
+        version: link:../sdk/typescript-fetch
       '@emotion/react':
         specifier: ^11.14.0
         version: 11.14.0(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2)
@@ -748,10 +748,6 @@ packages:
   '@ctrl/tinycolor@4.3.2':
     resolution: {integrity: sha512-2UDbkHfMvSXVPLkj7VEwS9NMtu/miOOwkHGn7loA8zxUROlwpJF1UYqXfaIHIaHD4o5a80ouir6QyXbimLk9fg==}
     engines: {node: '>=14'}
-
-  '@d-bryan/vulnfeed-sdk-fetch@file:web/vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz':
-    resolution: {integrity: sha512-2UUz8DM9gbG5eq+fMsKzOb0EkuJl9MO2QWHenZV69vJ2CFMTsw6hMPORxqQhFluNBOhoqm2s7O9+hpk2vyEkYQ==, tarball: file:web/vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz}
-    version: 0.1.4
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -4679,8 +4675,6 @@ snapshots:
       sisteransi: 2.0.1
 
   '@ctrl/tinycolor@4.3.2': {}
-
-  '@d-bryan/vulnfeed-sdk-fetch@file:web/vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz': {}
 
   '@emnapi/core@1.11.1':
     dependencies:

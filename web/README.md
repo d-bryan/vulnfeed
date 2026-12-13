@@ -40,10 +40,14 @@ How the SDK's other features show up:
 - **The SDK call card.** Every screen shows its call as code, for example `cveApi.getCve({ cveId: "CVE-2023-38545" })`, followed by the request it made: `GET /v1/cves/CVE-2023-38545 → 200 · 41 ms`. An SDK middleware attached to each call through `api.withMiddleware(...)` records the request ([`src/sdk/callLog.ts`](src/sdk/callLog.ts)).
 - **Cursor paging.** List screens load 25 or 50 items at a time. **Load more** passes the server's `nextCursor` back to the SDK until no cursor comes back. This is TanStack Query's `useInfiniteQuery` ([`src/query/useSdkInfiniteQuery.ts`](src/query/useSdkInfiniteQuery.ts)).
 - **Errors.** Failed calls go through the SDK's `toProblem()` and show the server's RFC 9457 problem document: status, title, detail and field errors. If the server can't be reached, the screen says so. A 404 that means "nothing found" shows as an empty result, not an error. Examples are a CVE no loaded feed has, or a KB nothing supersedes ([`src/sdk/errors.ts`](src/sdk/errors.ts)).
-- **Contract version.** The footer shows the SDK's `SDK_VERSION`, `SERVER_TAG`, `SPEC_SHA256` and `GENERATOR_VERSION`.
+- **Contract version.** The footer shows the SDK's `SDK_VERSION`, `SERVER_TAG`, `SPEC_SHA256` and `GENERATOR_VERSION`. `SERVER_TAG` links to the `server/vX.Y.Z` release when it is a release version, and to the spec's commit when it reads `vX.Y.Z+<sha>`.
 - **Raw JSON.** Every result has a **Raw JSON** toggle that shows the typed model the SDK returned.
 
 Every input lives in the URL, and IDs link across screens, so you can follow a CVE through the whole API. The Sources screen has a **Start the tour** link to `CVE-2023-38545` (curl's SOCKS5 overflow). From there you can open its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it, and the updates that supersede those KBs.
+
+## Run the full stack
+
+The compose files that run this client together with the server, from published images or built from source, are in `deploy/compose/` (see [`deploy/`](../deploy)). For local UI development, `pnpm dev` with the Vite proxy to `127.0.0.1:18080` (see [Develop](#develop)) needs only a running server.
 
 ## Quick start
 
@@ -175,11 +179,10 @@ VULNFEED_URL=http://127.0.0.1:18080 pnpm dev   # http://localhost:5173, /v1 prox
 | `pnpm typecheck` | `tsc -b`                                                                               |
 | `pnpm lint`      | oxlint                                                                                 |
 | `pnpm build`     | type-check and production build into `dist/`                                           |
-| `pnpm sdk:pack`  | refresh the vendored SDK from `../sdk`                                                 |
 
 `make check` runs every CI check locally and `make ci` runs the CI workflow itself under act; [CONTRIBUTING.md](CONTRIBUTING.md) covers the branch flow (`feature/<name>` into `master`) and CI.
 
-The SDK isn't published to a registry. `web/` vendors it as a `pnpm pack` tarball in [`vendor/`](vendor), and `package.json` depends on that file. The container build then needs nothing outside `web/`, and works with any builder, including Podman's. After changing or regenerating the SDK, run `pnpm sdk:pack`. It builds and packs the SDK, replaces the tarball in `vendor/`, and points `package.json` and `pnpm-lock.yaml` at the new file (the name carries the SDK version); commit all three.
+The SDK isn't published to a registry. `web/` depends on it as a workspace package (`"@d-bryan/vulnfeed-sdk-fetch": "workspace:*"`), so `node_modules/@d-bryan/vulnfeed-sdk-fetch` links to [`../sdk/typescript-fetch`](../sdk/typescript-fetch), and the repository root holds the one `pnpm-lock.yaml`. Install from the root; the SDK's `prepare` script builds its `dist/`, which `make install` also does for a clone whose `dist/` was deleted. After changing or regenerating the SDK, rebuild it with `pnpm --filter @d-bryan/vulnfeed-sdk-fetch run build`. The container image builds from the repository root (`docker build -f web/Dockerfile .`), because it needs the root workspace files and the SDK package.
 
 ## Layout
 

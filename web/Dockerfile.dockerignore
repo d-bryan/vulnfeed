@@ -1,0 +1,20 @@
+# Allow-list for `docker build -f web/Dockerfile .` from the repository root.
+# BuildKit, Podman and Tilt read <Dockerfile>.dockerignore next to the
+# Dockerfile, so no root .dockerignore is needed (only this image builds from
+# the root). Everything is excluded, then what the build needs is let back in.
+*
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!web/**
+!sdk/typescript-fetch/**
+# What web/.dockerignore excluded, under the new paths (it applied to web/ only).
+**/node_modules
+**/dist
+**/.env
+**/.remember
+**/.claude
+**/.superpowers
+**/.playwright-mcp
+**/*.log
+web/docs
