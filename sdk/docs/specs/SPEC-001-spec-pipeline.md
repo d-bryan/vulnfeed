@@ -87,6 +87,7 @@ pinned_at: "2026-12-13"
 - The spec's `info.version` is recorded and not compared with `version`: the server's spec says `0.1.1` while its latest release is `v0.1.3`.
 - `images` are the index digests of `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, found as for a release pin. They are kept from the previous lock while its server version (`version`, or `tag` of a release pin) equals the new `version`, so the registry is needed only when the server version moves.
 - An unchanged spec adds no API changes block to `CHANGELOG.md` (oasdiff prints only "No changes detected"), so a repeated intake changes nothing.
+- When the previous lock is a workspace lock, oasdiff compares the spec at that lock's commit (`git show <commit>:../server/api/openapi.yaml`, staged as `build/pin/base/openapi.yaml`) with the new one, not `spec/upstream/openapi.yaml`, and the block's "from" tag is the old lock's tag without `-dirty`. A dirty intake adds no block. So a dirty intake, the commit of its edit and a clean intake leave exactly one block under the clean tag; a dirty `spec/upstream/` never becomes the base.
 - After a new server release tag whose spec files are the workspace's, the next intake changes `tag` to the release; until then the lock names the previous release plus the commit.
 - `make check` with `CI=true` (`sdktool lock source`) and `make release-prep` accept only a workspace lock without `dirty`; they refuse `source: release` and a `source: local` lock left from before the monorepo (ADR-0025, amending ADR-0014).
 

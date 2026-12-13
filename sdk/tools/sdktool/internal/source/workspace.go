@@ -128,6 +128,15 @@ func (w Workspace) Read(names ...string) (Snapshot, error) {
 	return s, nil
 }
 
+// At returns a file of w.Dir as committed at commit.
+func (w Workspace) At(commit, name string) ([]byte, error) {
+	b, err := w.git("show", commit+":"+w.rel(name))
+	if err != nil {
+		return nil, cli.Fail(sub, w.rel(name), fmt.Sprintf("cannot be read at %s, the commit of the previous lock (a shallow checkout lacks it): %v", commit, err))
+	}
+	return b, nil
+}
+
 // latestRelease returns the highest server release tag merged into HEAD. A
 // server/v* tag wins over a legacy v* tag of the same version.
 func (w Workspace) latestRelease() (string, error) {

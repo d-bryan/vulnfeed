@@ -65,7 +65,15 @@ type input struct {
 	content map[string][]byte // by local path
 	version string            // the spec's info.version
 	date    string            // pinned_at
+	// base, when set, is the 3.1 spec the API changes are taken against, and
+	// previous its server tag; otherwise spec/upstream/openapi.yaml and the old
+	// lock's tag are.
+	base     []byte
+	previous string
 }
+
+// baseSpec is where a set base is staged for oasdiff, inside the mounted root.
+const baseSpec = staging + "/base/openapi.yaml"
 
 // Run pins o.Tag from src, a server release: kept only to rebuild an SDK from
 // an old server release (ADR-0025). r runs Spectral, the container engine and
@@ -125,6 +133,18 @@ func Intake(r run.Runner, ws source.Workspace, o Options, stdout io.Writer) erro
 	}
 	if in.version, err = infoVersion(in.content["spec/upstream/openapi.yaml"]); err != nil {
 		return err
+	}
+	// After a workspace intake the API changes are taken against the spec at
+	// the old lock's commit, not spec/upstream: a dirty intake leaves
+	// spec/upstream holding uncommitted edits that the old commit never had,
+	// and a commit-based base keeps the changelog block of the clean intake
+	// that follows complete and its heading free of "-dirty".
+	old, err := lock.Read(filepath.Join(o.Root, lock.Path))
+	if err == nil && old.Server.Source == Workspace && old.Server.Commit != "" {
+		if in.base, err = ws.At(string(old.Server.Commit), "openapi.yaml"); err != nil {
+			return err
+		}
+		in.previous = strings.TrimSuffix(old.Server.Tag, "-dirty")
 	}
 	return accept(r, o, in, stdout)
 }
@@ -187,22 +207,35 @@ func accept(r run.Runner, o Options, in input, stdout io.Writer) error {
 	}
 
 	var breakingReport []byte
-	if _, err := os.Stat(filepath.Join(o.Root, "spec/upstream/openapi.yaml")); err == nil {
+	base := "spec/upstream/openapi.yaml"
+	_, statErr := os.Stat(filepath.Join(o.Root, base))
+	if in.base != nil {
+		base = baseSpec
+		if err := writeFile(filepath.Join(o.Root, base), in.base); err != nil {
+			return cli.Fail(sub, base, err.Error())
+		}
+	}
+	if in.base != nil || statErr == nil {
 		previous := "unknown"
-		if oldErr == nil {
+		switch {
+		case in.previous != "":
+			previous = in.previous
+		case oldErr == nil:
 			previous = old.Server.Tag
 		}
-		breakingReport, err = oasdiffRun(r, o, "breaking")
+		breakingReport, err = oasdiffRun(r, o, base, "breaking")
 		if err != nil {
 			return err
 		}
-		md, err := oasdiffRun(r, o, "changelog", "--format", "markdown")
+		md, err := oasdiffRun(r, o, base, "changelog", "--format", "markdown")
 		if err != nil {
 			return err
 		}
 		// A workspace intake runs on every spec change and in CI; an unchanged
 		// spec adds no changelog block, so a repeated intake changes nothing.
-		if in.server.Source != Workspace || !noChanges(md) {
+		// A dirty intake adds none either: its edits are not a server version,
+		// and the clean intake after their commit records them.
+		if in.server.Source != Workspace || (!in.server.Dirty && !noChanges(md)) {
 			updated, err := withChangelog(filepath.Join(o.Root, changelog), in.server.Tag, previous, md)
 			if err != nil {
 				return cli.Fail(sub, changelog, err.Error())
@@ -276,18 +309,18 @@ func infoVersion(spec []byte) (string, error) {
 	return doc.Info.Version, nil
 }
 
-// oasdiffRun compares the pinned 3.1 spec with the staged one.
-func oasdiffRun(r run.Runner, o Options, command string, extra ...string) ([]byte, error) {
+// oasdiffRun compares base, a 3.1 spec under the root, with the staged one.
+func oasdiffRun(r run.Runner, o Options, base, command string, extra ...string) ([]byte, error) {
 	// A bind mount needs an absolute host path; make pin passes Root ".".
 	root, err := filepath.Abs(o.Root)
 	if err != nil {
 		return nil, cli.Fail(sub, o.Root, err.Error())
 	}
 	args := []string{"run", "--rm", "-v", root + ":/repo:ro", "-w", "/repo", o.Oasdiff, command,
-		"spec/upstream/openapi.yaml", filepath.ToSlash(filepath.Join(staging, "spec/upstream/openapi.yaml"))}
+		base, filepath.ToSlash(filepath.Join(staging, "spec/upstream/openapi.yaml"))}
 	out, err := r.Run(o.Engine, append(args, extra...))
 	if err != nil {
-		return nil, cli.Fail(sub, "spec/upstream/openapi.yaml", "oasdiff "+command+" failed: "+err.Error())
+		return nil, cli.Fail(sub, base, "oasdiff "+command+" failed: "+err.Error())
 	}
 	return out, nil
 }

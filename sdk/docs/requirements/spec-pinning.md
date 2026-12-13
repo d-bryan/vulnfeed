@@ -21,7 +21,7 @@ Defines how the server's spec is taken as the single input for every generated o
 - **THEN** the pinned file is the version committed at `HEAD`, not the working copy
 
 ### Requirement: Workspace intake records its source
-When the spec files of the workspace are accepted, `make spec-intake` SHALL write `spec/spec.lock` with source `workspace`; as `commit`, the last commit that changed either spec file (not `HEAD`: a committed lock cannot name the commit that holds it); as `version`, the highest server release tag merged into `HEAD` (`server/vX.Y.Z`, else the server's legacy `vX.Y.Z` tags); as `tag`, that version when the spec files at its tag are the files at `commit`, else the version and the first seven characters of `commit` joined by `+`; `dirty: true` with `-dirty` after the tag when the working tree files differ from `commit`; as `pinned_at`, the date of `commit`; the SHA-256, path and `info.version` of a release pin; and the image index digests of the server version's published images, kept from the previous lock while the server version is unchanged.
+When the spec files of the workspace are accepted, `make spec-intake` SHALL write `spec/spec.lock` with source `workspace`; as `commit`, the last commit that changed either spec file (not `HEAD`: a committed lock cannot name the commit that holds it); as `version`, the highest server release tag merged into `HEAD` (`server/vX.Y.Z`, else the server's legacy `vX.Y.Z` tags); as `tag`, that version when the spec files at its tag are the files at `commit`, else the version and the first seven characters of `commit` joined by `+`; `dirty: true` with `-dirty` after the tag when the working tree files differ from `commit`; as `pinned_at`, the date of `commit`; the SHA-256, path and `info.version` of a release pin; and the image index digests of the server version's published images, kept from the previous lock while the server version is unchanged. When the previous lock is a workspace lock, the breaking change comparison and the API changes SHALL be taken against the spec at that lock's commit; a dirty intake SHALL add no API changes entry.
 
 #### Scenario: Workspace intake records its source
 - **GIVEN** the server's latest release tag merged into `HEAD` is `v0.1.3`, and its spec files are not the workspace's
@@ -52,6 +52,16 @@ When the spec files of the workspace are accepted, `make spec-intake` SHALL writ
 - **GIVEN** a commit changed `../server/api/openapi.yaml` after the last intake
 - **WHEN** `make spec-intake` is run
 - **THEN** `CHANGELOG.md` gains an API changes entry under `## Unreleased` naming both server tags
+
+#### Scenario: Dirty intake, then the committed spec
+- **GIVEN** `make spec-intake` ran on an uncommitted edit of `../server/api/openapi.yaml`, and the edit was then committed
+- **WHEN** `make spec-intake` is run again
+- **THEN** the dirty run added no API changes entry, and the second adds exactly one, taken against the spec at the commit of the lock before the dirty run, under a heading without `-dirty`
+
+#### Scenario: Spec change merged without fast-forward
+- **GIVEN** a branch commit changed `../server/api/openapi.yaml` and was merged with `--no-ff` onto a line that did not
+- **WHEN** `make spec-intake` is run after the merge
+- **THEN** `spec/spec.lock` records the branch commit, and no committed file changes from the intake made on the branch
 
 ### Requirement: Pin reads the release's spec files
 `make pin TAG=<tag>`, kept only to rebuild an SDK from an old server release (ADR-0025), SHALL require the GitHub release `<tag>` of `d-bryan/vulnfeed` to exist and read `api/openapi.yaml` and `api/openapi-3.0.yaml` from the commit that tag points to. CI and `make release-prep` refuse the lock it writes; `make spec-intake` is the intake.
