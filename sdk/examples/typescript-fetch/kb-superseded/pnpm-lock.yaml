@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@d-bryan/vulnfeed-sdk-fetch':
-        specifier: file:../../../sdks/typescript-fetch
-        version: file:../../../sdks/typescript-fetch
+        specifier: file:../../../typescript-fetch
+        version: file:../../../typescript-fetch
 
 packages:
 
-  '@d-bryan/vulnfeed-sdk-fetch@file:../../../sdks/typescript-fetch':
-    resolution: {directory: ../../../sdks/typescript-fetch, type: directory}
+  '@d-bryan/vulnfeed-sdk-fetch@file:../../../typescript-fetch':
+    resolution: {directory: ../../../typescript-fetch, type: directory}
 
 snapshots:
 
-  '@d-bryan/vulnfeed-sdk-fetch@file:../../../sdks/typescript-fetch': {}
+  '@d-bryan/vulnfeed-sdk-fetch@file:../../../typescript-fetch': {}

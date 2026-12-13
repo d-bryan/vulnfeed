@@ -11,9 +11,16 @@ SDKTOOL := build/sdktool
 GOLANGCI := go tool -modfile=../golangci-lint/go.mod golangci-lint
 SDKTOOL_SOURCES := $(shell find tools/sdktool -name '*.go' -o -name go.mod -o -name go.sum)
 
-# Local pins (ADR-0014) record these locally built server images when present.
+# The server's API files, beside the SDK in the monorepo (MR-SDK-020).
+SERVER_API := ../server/api
+
+# FROM_SOURCE=1: make fixtures and make test-integration run images built from
+# the server's Dockerfile beside the SDK instead of the published images the lock
+# records (MR-SDK-025; local only, ADR-0017).
+SERVER_DIR := ../server
 SERVER_IMAGE ?= localhost/vulnfeed:local
 SERVER_INGEST_IMAGE ?= localhost/vulnfeed-ingest:local
+FROM_SOURCE_IMAGES := $(if $(filter 1,$(FROM_SOURCE)),server-images)
 
 # SDK targets (SPEC-002 section 4.1). LANG=<target> selects one, but only when given
 # on the command line: LANG is also the locale variable every shell exports.
@@ -47,7 +54,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := branch-check images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
+.PHONY: check $(CHECK_TARGETS) spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -71,7 +78,7 @@ workflow-check: $(SDKTOOL)
 sdktool-check:
 	cd tools/sdktool && go vet ./... && $(GOLANGCI) run ./... && go test ./...
 
-## spec-check: subset rule fixtures, local-pin guard, spec pipeline, drift (job spec)
+## spec-check: subset rule fixtures, lock source guard, spec pipeline, drift (job spec)
 spec-check: rules-check lock-source spec
 	$(SDKTOOL) drift spec CHANGELOG.md
 
@@ -79,7 +86,7 @@ spec-check: rules-check lock-source spec
 rules-check:
 	cd tools/sdktool && go test -count=1 -tags spectral ./internal/subset
 
-## lock-source: print the pin's source; with CI=true, refuse a local pin (ADR-0014)
+## lock-source: print the lock's source; with CI=true, refuse every lock but a clean workspace intake (ADR-0025)
 lock-source: $(SDKTOOL)
 	$(SDKTOOL) lock source
 
@@ -91,13 +98,19 @@ spec: $(SDKTOOL)
 	$(SDKTOOL) parity
 	$(SDKTOOL) derive
 
-## pin: pin a d-bryan/vulnfeed release, make pin TAG=vX.Y.Z, or a local tag with SERVER_REPO=<path>
-pin: $(SDKTOOL)
-	@test -n "$(TAG)" || { echo "usage: make pin TAG=vX.Y.Z [SERVER_REPO=<path>]" >&2; exit 2; }
-	$(SDKTOOL) pin --tag $(TAG) $(if $(SERVER_REPO),--server-repo $(SERVER_REPO)) \
+## spec-intake: take the server's spec from ../server/api in this checkout (FROM_HEAD=1: as committed at HEAD), check it, write spec/spec.lock, then run make spec (MR-SDK-020)
+spec-intake: $(SDKTOOL)
+	$(SDKTOOL) pin --workspace $(SERVER_API)$(if $(filter 1,$(FROM_HEAD)), --from-head) \
 		--engine $(ENGINE) --spectral-version $(SPECTRAL_VERSION) \
-		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST) \
-		--serve-image $(SERVER_IMAGE) --ingest-image $(SERVER_INGEST_IMAGE)
+		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
+	$(MAKE) spec
+
+## pin: historical rebuilds only: pin an old d-bryan/vulnfeed release, make pin TAG=vX.Y.Z; CI and release-prep refuse its lock (ADR-0025; the intake is make spec-intake)
+pin: $(SDKTOOL)
+	@test -n "$(TAG)" || { echo "usage: make pin TAG=vX.Y.Z (historical rebuilds only; the intake is make spec-intake)" >&2; exit 2; }
+	$(SDKTOOL) pin --tag $(TAG) \
+		--engine $(ENGINE) --spectral-version $(SPECTRAL_VERSION) \
+		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 	$(MAKE) spec
 
 ## check-lang: fail on a LANG that is not an SDK target
@@ -109,10 +122,10 @@ generate: $(SDKTOOL) check-lang
 	@mkdir -p build
 	@set -e; for t in $(SELECTED); do \
 		$(SDKTOOL) render-config $$t; \
-		mkdir -p sdks/$$t; \
-		find sdks/$$t -mindepth 1 -maxdepth 1 ! -name .openapi-generator-ignore -exec rm -rf {} +; \
+		mkdir -p $$t; \
+		find $$t -mindepth 1 -maxdepth 1 ! -name .openapi-generator-ignore -exec rm -rf {} +; \
 		$(ENGINE) run --rm $(USER_FLAG) -v $(CURDIR):/local -w /local $(GENERATOR) generate \
-			-i /local/spec/derived/openapi-3.0.yaml -o /local/sdks/$$t \
+			-i /local/spec/derived/openapi-3.0.yaml -o /local/$$t \
 			-c /local/build/config/$$t.yaml $$(cat build/config/$$t.args) > build/generate-$$t.log 2>&1 \
 			|| { tail -20 build/generate-$$t.log; echo "generate: $$t failed" >&2; exit 1; }; \
 		echo "generate: $$t"; \
@@ -128,26 +141,26 @@ build: check-lang
 # The TypeScript gates install from the root pnpm-lock.yaml (frozen: a generated
 # package.json the lockfile does not match fails here); --ignore-scripts skips the
 # SDK's own prepare script, and the root workspace sets verifyDepsBeforeRun: false,
-# so nothing is written under sdks/ (switch-to-pnpm design D1).
+# so nothing is written under the generated SDK directories (switch-to-pnpm design D1).
 build-typescript-fetch:
-	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./sdks/typescript-fetch
-	$(PNPM) -C sdks/typescript-fetch exec tsc --noEmit
-	$(PNPM) -C sdks/typescript-fetch run --silent build
+	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./typescript-fetch
+	$(PNPM) -C typescript-fetch exec tsc --noEmit
+	$(PNPM) -C typescript-fetch run --silent build
 
 build-typescript-angular:
-	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./sdks/typescript-angular
-	$(PNPM) -C sdks/typescript-angular run --silent build
+	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./typescript-angular
+	$(PNPM) -C typescript-angular run --silent build
 
 build-go:
-	cd sdks/go && $(MISE) go vet ./... && $(MISE) go build ./...
+	cd go && $(MISE) go vet ./... && $(MISE) go build ./...
 
 build-java:
-	cd sdks/java && $(MISE) mvn -B -q install -DskipTests
+	cd java && $(MISE) mvn -B -q install -DskipTests
 
 build-python:
 	$(MISE) python -m venv build/venv-python
-	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./sdks/python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION) pyyaml==$(PYYAML_VERSION)
-	build/venv-python/bin/mypy sdks/python/vulnfeed_sdk
+	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION) pyyaml==$(PYYAML_VERSION)
+	build/venv-python/bin/mypy python/vulnfeed_sdk
 	build/venv-python/bin/python -c "import vulnfeed_sdk"
 
 ## test-unit: the typed error helper tests in tests/<target>/ (LANG=<target> for one; after build)
@@ -195,10 +208,10 @@ test-contract-python:
 scenarios-check: $(SDKTOOL)
 	$(SDKTOOL) scenarios-check
 
-## test-integration: every scenario and example against the local stack (local only, ADR-0017; LANG=<target> for one; after build and fixtures)
-test-integration: check-lang $(SDKTOOL)
+## test-integration: every scenario and example against the local stack (local only, ADR-0017; LANG=<target> for one; after build and fixtures; FROM_SOURCE=1 runs the server built from ../server/Dockerfile)
+test-integration: check-lang $(SDKTOOL) $(FROM_SOURCE_IMAGES)
 	$(SDKTOOL) snapshot-check
-	@ENGINE=$(ENGINE) test/stack.sh sh -c 'set -e; for t in $(SELECTED); do \
+	@ENGINE=$(ENGINE) FROM_SOURCE=$(FROM_SOURCE) SERVER_IMAGE=$(SERVER_IMAGE) test/stack.sh sh -c 'set -e; for t in $(SELECTED); do \
 		$(MAKE) --no-print-directory test-integration-$$t || { echo "test-integration: $$t failed" >&2; exit 1; }; \
 		echo "test-integration: $$t"; \
 	done'
@@ -215,9 +228,14 @@ test-integration-java:
 test-integration-python:
 	build/venv-python/bin/pytest -q -m integration tests/python
 
-## fixtures: build the local integration snapshot (local only, ADR-0017, ADR-0022; FROM=<export dir> copies from a server export; REBUILD=1 replaces one)
-fixtures: $(SDKTOOL)
-	$(SDKTOOL) fixtures --engine $(ENGINE)$(if $(FROM), --from "$(FROM)")$(if $(filter 1,$(REBUILD)), --rebuild)
+## fixtures: build the local integration snapshot (local only, ADR-0017, ADR-0022; FROM=<export dir> copies from a server export; REBUILD=1 replaces one; FROM_SOURCE=1 runs the server built from ../server/Dockerfile)
+fixtures: $(SDKTOOL) $(FROM_SOURCE_IMAGES)
+	$(SDKTOOL) fixtures --engine $(ENGINE)$(if $(FROM), --from "$(FROM)")$(if $(filter 1,$(REBUILD)), --rebuild)$(if $(FROM_SOURCE_IMAGES), --serve-image $(SERVER_IMAGE) --ingest-image $(SERVER_INGEST_IMAGE))
+
+## server-images: build the server's serve and ingest images from ../server/Dockerfile as SERVER_IMAGE and SERVER_INGEST_IMAGE (FROM_SOURCE=1 runs it first; local only, ADR-0017)
+server-images:
+	$(ENGINE) build --target serve -t $(SERVER_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)
+	$(ENGINE) build --target ingest -t $(SERVER_INGEST_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)
 
 ## docs: the HTML and AsciiDoc API references from spec/derived/openapi-3.0.yaml (SPEC-004)
 docs: $(SDKTOOL)
@@ -274,7 +292,7 @@ release-notes: $(SDKTOOL)
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate
-	$(SDKTOOL) drift sdks
+	$(SDKTOOL) drift $(SDK_TARGETS)
 
 $(SDKTOOL): $(SDKTOOL_SOURCES)
 	cd tools/sdktool && go build -o ../../$(SDKTOOL) .

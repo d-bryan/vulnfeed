@@ -59,13 +59,18 @@ Defines how `CHANGELOG.md` is generated, never written by hand, and how a releas
 - **WHEN** `make release-prep VERSION=0.1.0` is run on `2026-12-01`
 - **THEN** `CHANGELOG.md` has a `## 0.1.0 - 2026-12-01` heading, `VERSION` is `0.1.0`, and every SDK declares `0.1.0`
 
-### Requirement: Release preparation refuses a local pin
-When `spec/spec.lock` records source `local`, `make release-prep` SHALL exit non-zero without changing any file, printing that a release needs a pin of a GitHub release.
+### Requirement: Release preparation needs a clean workspace intake
+When `spec/spec.lock` records a source other than `workspace`, or records `dirty: true`, `make release-prep` SHALL exit non-zero without changing any file, printing that only a workspace intake of committed files is accepted (ADR-0025).
 
-#### Scenario: Local pin at release time
-- **GIVEN** `spec/spec.lock` records source `local`
+#### Scenario: Release pin at release time
+- **GIVEN** `spec/spec.lock` records source `release` or `local`
 - **WHEN** `make release-prep VERSION=0.1.0` is run
-- **THEN** it exits non-zero, prints that a release needs a pin of a GitHub release, and `git status` shows no change
+- **THEN** it exits non-zero, prints that only a workspace intake is accepted, and `git status` shows no change
+
+#### Scenario: Dirty workspace intake at release time
+- **GIVEN** `spec/spec.lock` records source `workspace` and `dirty: true`
+- **WHEN** `make release-prep VERSION=0.1.0` is run
+- **THEN** it exits non-zero, prints that the intake is dirty, and `git status` shows no change
 
 ### Requirement: Release preparation reminds of the integration suite
 `make release-prep` SHALL print one line telling the owner to run `make test-integration` before tagging, and SHALL NOT run the integration suite itself.

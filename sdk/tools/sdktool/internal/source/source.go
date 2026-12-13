@@ -1,5 +1,7 @@
-// Package source reads the pinned server files at a tag, from a GitHub release
-// or from a local checkout (add-spec-pinning design D2).
+// Package source reads the server's spec files: from the workspace, the server
+// beside the SDK in the monorepo (MR-SDK-020), or, to rebuild an SDK from an old
+// server release, from a GitHub release at a tag (add-spec-pinning design D2,
+// ADR-0025). The local checkout source of ADR-0014 is removed (MR-SDK-022).
 package source
 
 import (
@@ -14,7 +16,7 @@ const sub = "pin"
 
 // Source reads files as committed at a tag.
 type Source interface {
-	// Kind is "release" or "local", as recorded in spec/spec.lock.
+	// Kind is the source recorded in spec/spec.lock: "release".
 	Kind() string
 	// Commit returns the full commit SHA the tag points to.
 	Commit(tag string) (string, error)
@@ -51,35 +53,6 @@ func (s release) File(tag, path string) ([]byte, error) {
 		"repos/" + s.repo + "/contents/" + path + "?ref=" + tag})
 	if err != nil {
 		return nil, cli.Fail(sub, path, fmt.Sprintf("missing at %s in %s", tag, s.repo))
-	}
-	return out, nil
-}
-
-type local struct {
-	r   run.Runner
-	dir string
-}
-
-// Local reads from the git repository at dir, ignoring uncommitted edits.
-func Local(r run.Runner, dir string) Source { return local{r: r, dir: dir} }
-
-func (s local) Kind() string { return "local" }
-
-func (s local) Commit(tag string) (string, error) {
-	if _, err := s.r.Run("git", []string{"-C", s.dir, "rev-parse", "--git-dir"}); err != nil {
-		return "", cli.Fail(sub, s.dir, "not a git repository")
-	}
-	out, err := s.r.Run("git", []string{"-C", s.dir, "rev-parse", "--verify", "--quiet", tag + "^{commit}"})
-	if err != nil {
-		return "", cli.Fail(sub, s.dir, fmt.Sprintf("no tag %s in %s", tag, s.dir))
-	}
-	return strings.TrimSpace(string(out)), nil
-}
-
-func (s local) File(tag, path string) ([]byte, error) {
-	out, err := s.r.Run("git", []string{"-C", s.dir, "show", tag + ":" + path})
-	if err != nil {
-		return nil, cli.Fail(sub, path, fmt.Sprintf("missing at %s in %s", tag, s.dir))
 	}
 	return out, nil
 }

@@ -70,13 +70,20 @@ func TestVerifyIgnoresRoleFilesOfAnOlderLock(t *testing.T) {
 	}
 }
 
-func TestLocalLockHasImageIDsAndMayLackAnImage(t *testing.T) {
+func TestWorkspaceLockFieldsAreWrittenOnlyWhenSet(t *testing.T) {
 	l := releaseLock()
-	l.Server.Source = "local"
-	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+	if text := string(Marshal(l)); strings.Contains(text, "\n  version:") || strings.Contains(text, "dirty:") {
+		t.Fatalf("a release lock writes workspace fields:\n%s", text)
+	}
+	l.Server.Source, l.Server.Tag, l.Server.Version, l.Server.Dirty = Workspace, "v0.1.3+0a3515d-dirty", "v0.1.3", true
 	text := string(Marshal(l))
-	if !strings.Contains(text, `id: "sha256:33"`) || strings.Contains(text, "ingest:") || strings.Contains(text, "digest:") {
-		t.Fatalf("unexpected local lock:\n%s", text)
+	want := "  source: workspace\n  tag: v0.1.3+0a3515d-dirty\n  version: \"v0.1.3\"\n  commit: \"efc64b598de8c5bff0836d06195494d6bfb46018\"\n  dirty: true\n"
+	if !strings.Contains(text, want) {
+		t.Fatalf("workspace lock:\n%s\nwant it to hold\n%s", text, want)
+	}
+	back, err := Unmarshal([]byte(text))
+	if err != nil || back.Server != l.Server {
+		t.Fatalf("round trip = %+v, %v", back.Server, err)
 	}
 }
 
@@ -116,21 +123,10 @@ func TestImageRefOfAReleasePinIsNameAtDigest(t *testing.T) {
 	}
 }
 
-func TestImageRefOfALocalPinIsTheImageID(t *testing.T) {
-	l := releaseLock()
-	l.Server.Source = "local"
-	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
-	got, err := l.ImageRef("serve")
-	if err != nil || got != "sha256:33" {
-		t.Fatalf("ImageRef(serve) = %q, %v", got, err)
-	}
-}
-
-// Scenario: Local pin without an ingest image
+// Scenario: Lock without an ingest image
 func TestImageRefWithoutAnEntryNamesTheImage(t *testing.T) {
 	l := releaseLock()
-	l.Server.Source = "local"
-	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+	l.Images = &Images{Serve: &Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:dd9f"}}
 	_, err := l.ImageRef("ingest")
 	if err == nil || !strings.Contains(err.Error(), "no ingest image") {
 		t.Fatalf("ImageRef(ingest) = %v", err)
@@ -169,21 +165,34 @@ func TestVerifyNamesAMissingLock(t *testing.T) {
 	}
 }
 
-// Scenarios: Local lock in CI; Release lock in CI; Local lock on a development machine
-func TestSourceRefusesALocalLockOnlyInCI(t *testing.T) {
+// Scenarios: Workspace lock in CI; Release or local lock in CI; Dirty workspace lock in CI; Any lock on a development machine
+func TestSourceInCIAcceptsOnlyACleanWorkspaceIntake(t *testing.T) {
 	root := repo(t)
-	if _, err := Source(root, true); err != nil {
-		t.Fatalf("release lock in CI: %v", err)
-	}
 	l, _ := Read(filepath.Join(root, Path))
-	l.Server.Source = "local"
-	write(t, filepath.Join(root, Path), Marshal(l))
-	if _, err := Source(root, false); err != nil {
-		t.Fatalf("local lock outside CI: %v", err)
+	set := func(source string, dirty bool) {
+		l.Server.Source, l.Server.Dirty = source, dirty
+		write(t, filepath.Join(root, Path), Marshal(l))
 	}
-	_, err := Source(root, true)
-	if err == nil || !strings.Contains(err.Error(), "local") || !strings.Contains(err.Error(), "v0.1.0") {
-		t.Fatalf("local lock in CI: %v, want a failure naming the source and the tag", err)
+	set("workspace", false)
+	if msg, err := Source(root, true); err != nil || msg != "pin of v0.1.0, source workspace" {
+		t.Fatalf("workspace lock in CI: %q, %v", msg, err)
+	}
+	for _, source := range []string{"release", "local"} {
+		set(source, false)
+		if _, err := Source(root, false); err != nil {
+			t.Fatalf("%s lock outside CI: %v", source, err)
+		}
+		_, err := Source(root, true)
+		if err == nil || !strings.Contains(err.Error(), "source "+source) || !strings.Contains(err.Error(), "v0.1.0") || !strings.Contains(err.Error(), "workspace") {
+			t.Fatalf("%s lock in CI: %v, want a failure naming the source, the tag and the workspace", source, err)
+		}
+	}
+	set("workspace", true)
+	if msg, err := Source(root, false); err != nil || !strings.HasSuffix(msg, ", dirty") {
+		t.Fatalf("dirty workspace lock outside CI: %q, %v", msg, err)
+	}
+	if _, err := Source(root, true); err == nil || !strings.Contains(err.Error(), "dirty") {
+		t.Fatalf("dirty workspace lock in CI: %v, want a failure", err)
 	}
 }
 

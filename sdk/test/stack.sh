@@ -7,7 +7,10 @@
 # machine that already serves something on 8080; the command gets VULNFEED_URL
 # and VULNFEED_PARTIAL_URL for whichever ports are used. STACK_READY_WITHIN
 # (seconds, default 120) is for tools/sdktool/repocheck/stack_test.go only, which
-# runs this script with a fake engine to test its timeout path.
+# runs this script with a fake engine to test its timeout path. FROM_SOURCE=1
+# runs SERVER_IMAGE (default localhost/vulnfeed:local, which make FROM_SOURCE=1
+# builds from ../server/Dockerfile) instead of the image spec/spec.lock records
+# (MR-SDK-025).
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,7 +27,11 @@ if [ $# -eq 0 ]; then
 	exit 2
 fi
 
-serve_image=$("$root/build/sdktool" lock image serve) || exit 1
+if [ "${FROM_SOURCE:-}" = 1 ]; then
+	serve_image=${SERVER_IMAGE:-localhost/vulnfeed:local}
+else
+	serve_image=$("$root/build/sdktool" lock image serve) || exit 1
+fi
 export VULNFEED_SERVE_IMAGE="$serve_image"
 
 compose() { "$engine" compose -f "$root/test/compose.yaml" "$@"; }

@@ -66,3 +66,24 @@ func TestMakePinRunsTheSpecPipelineLast(t *testing.T) {
 		t.Fatalf("last step of pin is %q, want $(MAKE) spec", lines[len(lines)-1])
 	}
 }
+
+// Scenario: Workspace intake runs the spec pipeline (MR-SDK-020)
+func TestMakeSpecIntakeReadsTheWorkspaceThenRunsTheSpecPipeline(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(root(), "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := recipe(string(b), "spec-intake")
+	if len(lines) != 2 {
+		t.Fatalf("spec-intake recipe = %q, want the intake and then make spec", lines)
+	}
+	if !strings.HasPrefix(lines[0], "$(SDKTOOL) pin --workspace $(SERVER_API)") {
+		t.Fatalf("spec-intake does not read the workspace first: %q", lines[0])
+	}
+	if lines[1] != "$(MAKE) spec" {
+		t.Fatalf("last step of spec-intake is %q, want $(MAKE) spec", lines[1])
+	}
+	if !strings.Contains(string(b), "\nSERVER_API := ../server/api\n") {
+		t.Fatal("SERVER_API is not ../server/api, the server's API directory beside the SDK")
+	}
+}

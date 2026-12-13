@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+	vulnfeed "github.com/d-bryan/vulnfeed/sdk/go"
 )
 
 // problemServer answers getCve with a declared 404 problem, an undeclared 418

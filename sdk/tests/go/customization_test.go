@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+	vulnfeed "github.com/d-bryan/vulnfeed/sdk/go"
 )
 
 // Capability sdk-customization (add-sdk-customization design D4, D5).

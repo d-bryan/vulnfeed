@@ -14,7 +14,17 @@ import (
 // The checks in this file keep the JavaScript packages on pnpm with committed
 // lockfiles (capability sdk-build-gates; switch-to-pnpm design D1 and D2, ADR-0020).
 
-var typeScriptSDKs = []string{"sdks/typescript-fetch", "sdks/typescript-angular"}
+var typeScriptSDKs = []string{"typescript-fetch", "typescript-angular"}
+
+// inGeneratedSDK reports a path inside one of the five generated SDK directories.
+func inGeneratedSDK(path string) bool {
+	for _, target := range sdkTargets {
+		if strings.HasPrefix(path, target+"/") {
+			return true
+		}
+	}
+	return false
+}
 
 // trackedFiles lists the files git tracks under the repository root.
 func trackedFiles(t *testing.T) []string {
@@ -41,7 +51,7 @@ func TestNoNpmLockfiles(t *testing.T) {
 		}
 	}
 	for _, f := range files {
-		if filepath.Base(f) != "package.json" || f == "package.json" || strings.HasPrefix(f, "sdks/") {
+		if filepath.Base(f) != "package.json" || f == "package.json" || inGeneratedSDK(f) {
 			continue
 		}
 		dir := filepath.Dir(f)
@@ -81,7 +91,7 @@ func TestTypeScriptGatesUseTheRootLockfile(t *testing.T) {
 
 	for _, f := range trackedFiles(t) {
 		base := filepath.Base(f)
-		if strings.HasPrefix(f, "sdks/") && (base == "pnpm-lock.yaml" || base == "package-lock.json") {
+		if inGeneratedSDK(f) && (base == "pnpm-lock.yaml" || base == "package-lock.json") {
 			t.Errorf("%s is tracked; the SDK lockfile is the root pnpm-lock.yaml", f)
 		}
 	}

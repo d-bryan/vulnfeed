@@ -226,30 +226,33 @@ func report(sub, file, what string, findings []string, stdout io.Writer) error {
 	return cli.Fail(sub, file, fmt.Sprintf("%d %s", len(findings), what))
 }
 
-// pinCmd pins a server tag from its GitHub release, or from a local checkout
-// with --server-repo (capability spec-pinning).
+// pinCmd takes the server's spec from the workspace with --workspace (the
+// server beside the SDK in this checkout; MR-SDK-020), or, with --tag, pins a
+// GitHub release of the server, kept only to rebuild an SDK from an old server
+// release (capability spec-pinning, ADR-0025).
 func pinCmd(args []string, stdout io.Writer) error {
-	const synopsis = "pin --tag <tag> [--server-repo <path>] [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
+	const synopsis = "pin (--workspace <server api dir> [--from-head] | --tag <tag>) [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
 	fs := flag.NewFlagSet("pin", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := pin.Options{Root: "."}
-	var serverRepo string
-	fs.StringVar(&o.Tag, "tag", "", "server tag")
-	fs.StringVar(&serverRepo, "server-repo", "", "local server checkout (local pin)")
+	var workspace string
+	var fromHead bool
+	fs.StringVar(&workspace, "workspace", "", "the server's API directory, relative to the SDK directory (workspace intake)")
+	fs.BoolVar(&fromHead, "from-head", false, "workspace intake: read the files as committed at HEAD")
+	fs.StringVar(&o.Tag, "tag", "", "server release tag (historical rebuilds only)")
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
 	fs.StringVar(&o.SpectralVersion, "spectral-version", "", "pinned Spectral CLI version")
 	fs.StringVar(&o.Oasdiff, "oasdiff", "", "pinned oasdiff image")
-	fs.StringVar(&o.ServeImage, "serve-image", "localhost/vulnfeed:local", "local serve image")
-	fs.StringVar(&o.IngestImage, "ingest-image", "localhost/vulnfeed-ingest:local", "local ingest image")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.Tag == "" || o.SpectralVersion == "" || o.Oasdiff == "" {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.SpectralVersion == "" || o.Oasdiff == "" ||
+		(workspace == "") == (o.Tag == "") || (fromHead && workspace == "") {
 		return cli.Usage("pin", synopsis)
 	}
-	o.Today = time.Now().UTC().Format("2006-01-02")
-	src := source.Release(cmdrun.Exec{}, "d-bryan/vulnfeed")
-	if serverRepo != "" {
-		src = source.Local(cmdrun.Exec{}, serverRepo)
+	if workspace != "" {
+		ws := source.Workspace{R: cmdrun.Exec{}, Root: o.Root, Dir: workspace, FromHead: fromHead}
+		return pin.Intake(cmdrun.Exec{Dir: o.Root}, ws, o, stdout)
 	}
-	return pin.Run(cmdrun.Exec{Dir: o.Root}, src, o, stdout)
+	o.Today = time.Now().UTC().Format("2006-01-02")
+	return pin.Run(cmdrun.Exec{Dir: o.Root}, source.Release(cmdrun.Exec{}, "d-bryan/vulnfeed"), o, stdout)
 }
 
 // lockVerify checks the pinned files under the current directory against spec/spec.lock.
@@ -260,7 +263,8 @@ func lockVerify(args []string, stdout io.Writer) error {
 	return lock.Verify(".")
 }
 
-// lockSource prints the pin's source and refuses a local pin when CI is true.
+// lockSource prints the lock's source; when CI is true it refuses every lock but
+// a clean workspace intake (ADR-0025).
 func lockSource(args []string, stdout io.Writer) error {
 	if len(args) != 0 {
 		return cli.Usage("lock source", "lock source")
@@ -276,14 +280,16 @@ func lockSource(args []string, stdout io.Writer) error {
 
 // fixturesCmd builds the local integration snapshot (capability integration-testing).
 func fixturesCmd(args []string, stdout io.Writer) error {
-	const synopsis = "fixtures [--engine <engine>] [--from <export dir>] [--rebuild]"
+	const synopsis = "fixtures [--engine <engine>] [--from <export dir>] [--rebuild] [--serve-image <image> --ingest-image <image>]"
 	fs := flag.NewFlagSet("fixtures", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := fixtures.Options{Root: ".", Out: stdout}
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
 	fs.StringVar(&o.From, "from", "", "a server export (make export) to copy the enabled items from")
 	fs.BoolVar(&o.Rebuild, "rebuild", false, "replace an existing snapshot")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	fs.StringVar(&o.ServeImage, "serve-image", "", "serve image in place of the lock's (FROM_SOURCE=1)")
+	fs.StringVar(&o.IngestImage, "ingest-image", "", "ingest image in place of the lock's (FROM_SOURCE=1)")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || (o.ServeImage == "") != (o.IngestImage == "") {
 		return cli.Usage("fixtures", synopsis)
 	}
 	return fixtures.Build(cmdrun.Exec{Dir: "."}, o)

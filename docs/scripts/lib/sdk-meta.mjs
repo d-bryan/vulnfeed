@@ -2,13 +2,13 @@ import { posix } from 'node:path';
 import { parse } from 'yaml';
 
 /** The directory `buildSdkMeta` needs listed, and the metadata files it reads, all repo-relative. */
-export const JAVA_SRC = 'sdks/java/src/main/java';
-const FETCH = 'sdks/typescript-fetch/package.json';
-const ANGULAR = 'sdks/typescript-angular/package.json';
-const GO = 'sdks/go/go.mod';
-const POM = 'sdks/java/pom.xml';
-const PYTHON = 'sdks/python/pyproject.toml';
-const CONFIG = 'config/sdk-common.yaml';
+export const JAVA_SRC = 'java/src/main/java';
+const FETCH = 'typescript-fetch/package.json';
+const ANGULAR = 'typescript-angular/package.json';
+const GO = 'go/go.mod';
+const POM = 'java/pom.xml';
+const PYTHON = 'python/pyproject.toml';
+const CONFIG = 'codegen/config/sdk-common.yaml';
 // The spec the SDKs are generated from, derived from the server release spec/spec.lock pins (00-INDEX rule 7).
 const SPEC = 'spec/derived/openapi-3.0.yaml';
 export const SDK_FILES = [FETCH, ANGULAR, GO, POM, PYTHON, CONFIG, SPEC];

@@ -53,10 +53,15 @@ type Options struct {
 	Engine  string
 	From    string // a server export to copy from; empty runs the pinned ingest image
 	Rebuild bool
-	Out     io.Writer                                             // progress lines
-	Sleep   func(time.Duration)                                   // between readiness polls
-	Get     func(url string) (status int, body []byte, err error) // HTTP GET
-	Copy    func(src, dst string) error                           // copies one file
+	// ServeImage and IngestImage, when set, replace the lock's published images:
+	// make fixtures FROM_SOURCE=1 passes the images it built from
+	// ../server/Dockerfile (MR-SDK-025).
+	ServeImage  string
+	IngestImage string
+	Out         io.Writer                                             // progress lines
+	Sleep       func(time.Duration)                                   // between readiness polls
+	Get         func(url string) (status int, body []byte, err error) // HTTP GET
+	Copy        func(src, dst string) error                           // copies one file
 }
 
 func (o *Options) defaults() {
@@ -136,15 +141,19 @@ func Build(r run.Runner, o Options) error {
 	var ingestRef, from string
 	var items []itemRecord
 	if o.From == "" {
-		if ingestRef, err = l.ImageRef("ingest"); err != nil {
-			return cli.Fail(sub, lock.Path, err.Error())
+		if ingestRef = o.IngestImage; ingestRef == "" {
+			if ingestRef, err = l.ImageRef("ingest"); err != nil {
+				return cli.Fail(sub, lock.Path, err.Error())
+			}
 		}
 	} else if from, items, err = checkExport(r, abs, o.From, cfg, b.say); err != nil {
 		return err
 	}
-	serveRef, err := l.ImageRef("serve")
-	if err != nil {
-		return cli.Fail(sub, lock.Path, err.Error())
+	serveRef := o.ServeImage
+	if serveRef == "" {
+		if serveRef, err = l.ImageRef("serve"); err != nil {
+			return cli.Fail(sub, lock.Path, err.Error())
+		}
 	}
 	for _, ref := range []string{ingestRef, serveRef} {
 		if ref == "" {

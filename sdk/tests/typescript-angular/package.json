@@ -10,7 +10,7 @@
     "@angular/compiler": "22.3.0",
     "@angular/core": "22.3.0",
     "@angular/platform-browser": "22.3.0",
-    "@d-bryan/vulnfeed-sdk-angular": "file:../../sdks/typescript-angular/dist",
+    "@d-bryan/vulnfeed-sdk-angular": "file:../../typescript-angular/dist",
     "rxjs": "7.8.2"
   },
   "devDependencies": {

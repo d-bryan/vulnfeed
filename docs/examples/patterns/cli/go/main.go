@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+	vulnfeed "github.com/d-bryan/vulnfeed/sdk/go"
 )
 
 const defaultURL = "http://127.0.0.1:8080"

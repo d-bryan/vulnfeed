@@ -17,7 +17,7 @@ const (
 	// Spec is the generation input; its operations are the ones the SDKs expose.
 	Spec = genconfig.Spec
 	// Common holds excludeOperations, the operations filtered out of the SDKs.
-	Common = "config/sdk-common.yaml"
+	Common = "codegen/config/sdk-common.yaml"
 )
 
 // Operations returns the operationIds of the derived spec minus excludeOperations, sorted.

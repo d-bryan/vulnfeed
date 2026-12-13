@@ -1,5 +1,5 @@
-// Package images reads the server images a pin records: registry digests for a
-// release pin, local image IDs for a local pin (add-spec-pinning design D3).
+// Package images reads the server images a pin records: the registry index
+// digests of the server's published images (add-spec-pinning design D3).
 package images
 
 import (
@@ -23,8 +23,7 @@ const (
 // Ref is one image as the lock records it.
 type Ref struct {
 	Name   string
-	Digest string // release pins
-	ID     string // local pins
+	Digest string
 }
 
 // Release pulls both images at version and returns their index digests.
@@ -149,24 +148,4 @@ func Ensure(r run.Runner, engine, sub, ref string) error {
 		return classify(sub, engine, ref, err)
 	}
 	return nil
-}
-
-// Local returns the local image IDs of serve and ingest; a missing image is nil
-// and listed in missing.
-func Local(r run.Runner, engine, serve, ingest string) (*Ref, *Ref, []string) {
-	var missing []string
-	get := func(name string) *Ref {
-		out, err := r.Run(engine, []string{"image", "inspect", "--format", "{{.Id}}", name})
-		if err != nil {
-			missing = append(missing, name)
-			return nil
-		}
-		id := strings.TrimSpace(string(out))
-		if !strings.HasPrefix(id, "sha256:") {
-			id = "sha256:" + id
-		}
-		return &Ref{Name: name, ID: id}
-	}
-	s, i := get(serve), get(ingest)
-	return s, i, missing
 }
