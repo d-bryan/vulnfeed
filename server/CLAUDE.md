@@ -6,9 +6,11 @@
 
 The prototype was a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, its own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
 
-Each rule's source decision is in `.claude/provenance.md`; read it only when you need the reason behind a rule.
+Each rule's source decision is in the repository root's `.claude/provenance.md`; read it only when you need the reason behind a rule.
 
 ## Repo map
+
+Paths are relative to `server/`. Rows marked **root** live at the monorepo root, shared with the other components (see the root `CLAUDE.md`).
 
 | Path | Holds |
 | --- | --- |
@@ -25,22 +27,23 @@ Each rule's source decision is in `.claude/provenance.md`; read it only when you
 | `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
 | `examples/` | Five bash + curl + jq client examples; `make e2e` runs them |
 | `tools/<name>/go.mod` | One module per pinned tool (`tools/README.md`); never in the main `go.mod` |
-| `.github/workflows/ci.yml`, `.githooks/`, `CONTRIBUTING.md` | CI, the pre-commit hook (`make git-hooks`), the branch flow |
+| `.github/workflows/ci.yml`, `CONTRIBUTING.md` | CI (inert in `server/.github/`; it moves to the root `.github/` in Phase 4 of the migration) and the server's contributor notes (shared rules in the root `CONTRIBUTING.md`) |
+| **root** `.githooks/`, `.gitleaksignore` | The pre-commit hook (`make git-hooks`) and the reviewed secret-scan findings |
 | `.golangci.yml` | Linters, depguard module boundaries, forbidigo `viper.*` ban |
-| `.claude/hooks/`, `.claude/settings.json` | Session, path, bash, port, format and pin hooks; `make hooks-test` |
-| `.claude/rules/` | Path-scoped detail, loaded when you touch a matching file (below) |
-| `.claude/lsp-marketplace/` | The `vulnfeed-gopls` plugin (Local environment) |
+| **root** `.claude/hooks/`, `.claude/settings.json` | Session, path, bash, port, format and pin hooks for every component, scoped by path; `make hooks-test` |
+| **root** `.claude/rules/` | Path-scoped detail, loaded when you touch a matching `server/` file (below) |
+| **root** `.claude/lsp-marketplace/` | The `vulnfeed-gopls` plugin (Local environment) |
 | `docs/architecture/` | The canonical design |
 | `docs/vulnerability-feed-unified-vulnerability-api-design-package.md` | Frozen review snapshot of the design |
 | `docs/superpowers/` | Per change: `specs/YYYY-MM-DD-<topic>-design.md` and `plans/YYYY-MM-DD-<topic>.md` |
 | `docs/archive/openspec/` | Read-only record of the OpenSpec process, retired 2026-12-04 (14 specs, 59 changes) |
 | `docs/reviews/` | Dated code reviews |
 | `README.md`, `LICENSE` | Public overview (quick start checked as written; "How this was built" is the owner's wording) and the unmodified Apache-2.0 licence |
-| `docs/README.md`, `.claude/README.md` | The map of `docs/` (design first, then the process record), and what each hook enforces; keep both in step when a directory or hook changes |
+| `docs/README.md`, **root** `.claude/README.md` | The map of `docs/` (design first, then the process record), and what each hook enforces; keep both in step when a directory or hook changes |
 
 ## Path-scoped rules
 
-These files in `.claude/rules/` load only when you read or edit a matching file. When a task touches one of these areas but you haven't opened a matching file, read the rule file first.
+These files in the root `.claude/rules/` load only when you read or edit a matching file under `server/`. When a task touches one of these areas but you haven't opened a matching file, read the rule file first.
 
 | File | Loads for | Holds |
 | --- | --- | --- |
@@ -100,7 +103,7 @@ make git-hooks                          # once per clone: enable the .githooks p
 make sqlc / sqlc-check                  # sqlc v1.31.1 (tools/sqlc): regenerate internal/source/*/sqlitedb from each sqlc.yaml / fail on a diff; sqlc-check is part of check
 make api-breaking BASE=<ref>            # TEST-006: oasdiff against <ref>'s api/openapi-3.0.yaml (default master)
 make hooks-test                         # table tests for .claude/hooks
-make secret-scan                        # gitleaks over every commit of every ref; a finding fails it (triage rule in .gitleaksignore)
+make secret-scan                        # gitleaks over every commit of every ref; a finding fails it (triage rule in the root .gitleaksignore)
 make licences                           # licence of every linked module into build/licences
 make release-check / release-snapshot   # goreleaser check / local archives in dist/, nothing published
 make image / image-data [IMAGE_TAG=x]   # serve and ingest as localhost/vulnfeed{,-ingest}:x (default local) / the data image from the export in DEST; image-version takes x from the latest git tag

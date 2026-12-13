@@ -1,27 +1,11 @@
 # Contributing
 
-## Branches
+The branch flow, commit format, pin rules and how to change an interface between components are shared by every component: see the root [`CONTRIBUTING.md`](../CONTRIBUTING.md). This file covers what is specific to `deploy/`.
 
-```
-feature/<name> --PR--> master --tag vX.Y.Z--> GitHub Release
-               (every check, protected, source of truth)
-```
+Until 2026-12-10 the charts repository's flow was `feature → staging → master`, so older
+history has `staging` merges. `staging` is retired.
 
-- Start every branch from `master` and name it `feature/<name>`. Open its
-  pull request into `master`. CI runs on the pull request, and again on
-  `master` after the merge. The pull request template carries the checklist.
-- Pull requests are merged with a merge commit, never squashed or rebased
-  onto `master`. The `build / branch-flow` check fails any pull request into
-  `master` whose head isn't `feature/<name>` or one of Dependabot's
-  `dependabot/...` branches.
-- Nothing is pushed to `master` directly.
-- Commits follow conventional commits (`feat:`, `fix:`, `docs:`, `ci:`,
-  `build:`, `chore:`), with a body that says why. Keep them small.
-- The owner pushes and tags.
-- Until 2026-12-10 the flow was `feature → staging → master`, so older
-  history has `staging` merges. `staging` is retired.
-
-### Versions and releases
+## Versions and releases
 
 - The charts are versioned together: every `Chart.yaml` carries the same
   SemVer `version:` (`X.Y.Z`), and `build / version` fails on any branch when

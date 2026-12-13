@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in `deploy/`, one component of the vulnfeed monorepo (shared rules: the root `CLAUDE.md`).
 
 Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQLite data from a data image mounted read-only) and client (`charts/vulnfeed-client`), a kind cluster on Podman driven by a Tiltfile, and CI that only checks the charts, run under `act` before any GitHub runners. The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`, with its server chart and data loading replaced by `docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md`; the task plans are `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md` and `docs/superpowers/plans/2026-12-09-sqlite-data-image.md`. Read them before changing scope or structure.
 

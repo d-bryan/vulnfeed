@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in `web/`, one component of the vulnfeed monorepo (shared rules: the root `CLAUDE.md`).
 
 React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed server, talking to it only through the generated TypeScript fetch SDK. README.md covers running the stack and loading data.
 
