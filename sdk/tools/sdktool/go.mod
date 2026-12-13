@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed-sdk/tools/sdktool
+module github.com/d-bryan/vulnfeed/sdk/tools/sdktool
 
 go 1.27
 

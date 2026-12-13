@@ -15,7 +15,7 @@ func TestIntegrationSuiteStaysOutOfCheckAndCI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	workflow, err := os.ReadFile(filepath.Join(root(), ".github", "workflows", "ci.yml"))
+	workflow, err := os.ReadFile(ciWorkflowPath())
 	if err != nil {
 		t.Fatal(err)
 	}

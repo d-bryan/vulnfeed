@@ -14,23 +14,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/branchflow"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/contract"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/docscheck"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/drift"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/fixtures"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/imagecheck"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/intake"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/pin"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/release"
-	cmdrun "github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/scenarios"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/snapshot"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/source"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/workflowlint"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/branchflow"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/contract"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/docscheck"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/drift"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/fixtures"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/genconfig"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/imagecheck"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/intake"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/pin"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/release"
+	cmdrun "github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/scenarios"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/snapshot"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/source"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/workflowlint"
 )
 
 // subcommand runs with the arguments after its name.
@@ -378,10 +378,10 @@ func releasePrepCmd(args []string, stdout io.Writer) error {
 func releaseNotesCmd(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("release-notes", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	tag := fs.String("tag", "", "release tag vX.Y.Z")
+	tag := fs.String("tag", "", "release tag sdk/vX.Y.Z")
 	out := fs.String("out", "", "notes file to write")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *tag == "" || *out == "" {
-		return cli.Usage("release-notes", "release-notes --tag <vX.Y.Z> --out <file>")
+		return cli.Usage("release-notes", "release-notes --tag <sdk/vX.Y.Z> --out <file>")
 	}
 	notes, err := release.Notes(release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}, *tag)
 	if err != nil {

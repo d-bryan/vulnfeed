@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
 // commitSHA is a full git commit SHA; any other sources.msrc.ref (a branch or a

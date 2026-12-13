@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/testutil"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/testutil"
 )
 
 func deriveRepo(t *testing.T) (string, []byte) {

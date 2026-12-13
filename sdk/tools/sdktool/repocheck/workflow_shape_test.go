@@ -17,7 +17,7 @@ type ciWorkflow struct {
 
 func readCI(t *testing.T) ciWorkflow {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root(), ".github", "workflows", "ci.yml"))
+	data, err := os.ReadFile(ciWorkflowPath())
 	if err != nil {
 		t.Fatal(err)
 	}

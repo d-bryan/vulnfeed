@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/genconfig"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/markers"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/genconfig"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/markers"
 	"gopkg.in/yaml.v3"
 )
 

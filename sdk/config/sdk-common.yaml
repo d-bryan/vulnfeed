@@ -9,7 +9,9 @@ globalProperties:
   apiDocs: true
   modelDocs: true
 # Repository coordinates for package metadata (repository URLs, the Go module path).
+# The SDKs live in the monorepo d-bryan/vulnfeed under sdk/; the npm and Python
+# templates have no field for that subdirectory. Go overrides repoId (sdk-go.yaml).
 git:
   host: github.com
   userId: d-bryan
-  repoId: vulnfeed-sdk
+  repoId: vulnfeed

@@ -244,7 +244,7 @@ docs: $(SDKTOOL)
 docs-check: docs
 	$(SDKTOOL) drift docs/api
 
-## bump-check: VERSION grew enough for the changes since the latest v* tag (ADR-0010)
+## bump-check: VERSION grew enough for the changes since the latest sdk/v* tag (ADR-0010)
 bump-check: $(SDKTOOL)
 	$(SDKTOOL) bump-check --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 
@@ -265,11 +265,11 @@ release-prep: $(SDKTOOL)
 	@test -n "$(RELEASE)" || { echo "usage: make release-prep VERSION=x.y.z" >&2; exit 2; }
 	$(SDKTOOL) release-prep --version $(RELEASE)$(if $(RELEASE_DATE), --date $(RELEASE_DATE))
 	$(MAKE) --no-print-directory generate docs compat
-	@echo "release-prep: $(RELEASE) prepared, not tagged; run make test-integration before tagging v$(RELEASE)"
+	@echo "release-prep: $(RELEASE) prepared, not tagged; run make test-integration before tagging sdk/v$(RELEASE)"
 
-## release-notes: check tag TAG=vX.Y.Z against VERSION and master and write its changelog section to build/release-notes.md (workflow release)
+## release-notes: check tag TAG=sdk/vX.Y.Z against VERSION and master and write its changelog section to build/release-notes.md (workflow release)
 release-notes: $(SDKTOOL)
-	@test -n "$(TAG)" || { echo "usage: make release-notes TAG=vX.Y.Z" >&2; exit 2; }
+	@test -n "$(TAG)" || { echo "usage: make release-notes TAG=sdk/vX.Y.Z" >&2; exit 2; }
 	$(SDKTOOL) release-notes --tag "$(TAG)" --out build/release-notes.md
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)

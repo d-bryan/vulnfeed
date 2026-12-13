@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
 )
 
 // runner answers each command line from the first rule whose prefix matches

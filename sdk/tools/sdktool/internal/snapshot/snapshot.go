@@ -11,8 +11,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/fixtures"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/fixtures"
 )
 
 const (

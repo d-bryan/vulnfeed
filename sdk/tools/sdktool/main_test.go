@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/docscheck"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/docscheck"
 )
 
 func TestUnknownSubcommandIsAUsageError(t *testing.T) {
