@@ -80,7 +80,7 @@ func checkTargets(t *testing.T, makefile []byte) []string {
 
 // Scenario: Local run before a pull request
 func TestMakeCheckRunsWhatCIRuns(t *testing.T) {
-	workflow, err := os.ReadFile(filepath.Join(root(), ".github", "workflows", "ci.yml"))
+	workflow, err := os.ReadFile(ciWorkflowPath())
 	if err != nil {
 		t.Fatal(err)
 	}

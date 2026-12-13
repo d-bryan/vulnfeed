@@ -23,7 +23,7 @@ import (
 
 	"github.com/vulsio/go-cve-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // feedModels maps each feed to a zero value of the upstream model its step

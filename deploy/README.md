@@ -12,8 +12,9 @@ PersistentVolumeClaim and no ingest Job, and going back to older data is a
 `maxUnavailable: 0`, every image and action is pinned by digest, and CI runs
 locally under act on Podman before it runs on GitHub.
 
-The [docs site](https://d-bryan.github.io/vulnfeed-docs/) covers how these
-charts fit with the other four vulnfeed repos: server, SDK, client and docs.
+The [docs site](https://d-bryan.github.io/vulnfeed/) covers how these charts
+fit with the rest of the repository: the [server](../server), the
+[SDKs](../sdk), the [web client](../web) and the docs.
 
 | Path | What |
 | --- | --- |
@@ -68,7 +69,7 @@ For the checks and the local stack:
   The Makefile puts those pinned versions first on its PATH, so `make` uses
   them even without `mise activate`.
 - To run the stack: the vulnfeed images `localhost/vulnfeed:0.1.3` and
-  `localhost/vulnfeed-data:0.1.3` in Podman, built in the vulnfeed checkout
+  `localhost/vulnfeed-data:0.1.3` in Podman, built in `server/`
   (see Run the stack), about 25 GB free on the Podman machine's disk for the node's copy of the
   data image, and about 12 GB free in the host's temp directory while it
   loads (see Data: the data image).
@@ -152,9 +153,10 @@ make ci-release        # the release chain for v<chart version>, as a dry run
 
 ## Run the stack
 
-The vulnfeed, vulnfeed-client and vulnfeed-sdk checkouts must sit next to
-this one. Tilt builds the client image from its checkout; serve and its data
-come from the local vulnfeed images, which Tilt loads into the node.
+Run it from this repository: `server/`, `web/` and `sdk/` are the directories
+next to this one. Tilt builds the client image from `web/`; serve and its data
+come from the local vulnfeed images (built in `server/`), which Tilt loads
+into the node.
 
 ```sh
 make up     # create the kind cluster if needed, then tilt up (UI on http://localhost:10350)
@@ -183,15 +185,15 @@ make down   # tilt down, then delete the cluster
 - After rebuilding an image under the same tag, re-run `vulnfeed-images` from
   the Tilt UI (or restart `make up`): it sees the new image ID, loads it and
   restarts serve, since the Deployment itself didn't change.
-- `make up TILT_ARGS=--from-source` builds serve from the vulnfeed checkout
+- `make up TILT_ARGS=--from-source` builds serve from `server/`
   instead of loading its image; the data image is still loaded.
 - `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.3`).
-- Build both images with vulnfeed's own targets. `image-data` packs the
-  export in the vulnfeed checkout's `data/`, so run `make export` there
-  first (every enabled source; it takes a while):
+- Build both images with the server's own targets. `image-data` packs the
+  export in `server/data/`, so run `make -C ../server export` first (every
+  enabled source; it takes a while):
 
   ```sh
-  make -C ../vulnfeed image image-data IMAGE_TAG=0.1.3
+  make -C ../server image image-data IMAGE_TAG=0.1.3
   ```
 
   `make image` builds `localhost/vulnfeed:<tag>` and
@@ -200,10 +202,12 @@ make down   # tilt down, then delete the cluster
   an export already there, both took 1 min 39 s on an Apple silicon Mac.
 - A missing image stops `vulnfeed-images` before anything loads, with its
   name and the make target that builds it.
-- The siblings are found from git's common dir, so they resolve the same from
-  a worktree. Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`
-  (or `VF_ROOT` for their parent directory). Tilt stops at load time, naming
-  the variable, if one is missing.
+- `server/`, `web/` and `sdk/` are found from git's top level
+  (`git rev-parse --show-toplevel`), so they resolve the same from a
+  worktree, which is a full tree of its own. Override them with
+  `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` (or `REPO_ROOT` for the
+  repository root). Tilt stops at load time, naming the variable, if one is
+  missing.
 - Tilt refuses any kube context other than `kind-vulnfeed`.
 
 ## Install with Helm
@@ -304,7 +308,7 @@ back empty. Each feed keeps its own terms, listed in the image at
 say how it is built.
 
 A full data image, with every enabled source, is about 12 GB and is built
-in the vulnfeed checkout from an export (the steps below). The local stack
+in `server/` from an export (the steps below). The local stack
 (`make up`) runs one, `localhost/vulnfeed-data:0.1.3`.
 
 - **Staleness:** `config.stale_after` is 18 days. A data image is meant to be
@@ -323,7 +327,7 @@ in the vulnfeed checkout from an export (the steps below). The local stack
 
 To build and publish full data by hand (until there is a pipeline):
 
-1. In the vulnfeed checkout, update the export and build the data image
+1. In `server/`, update the export and build the data image
    under a **new tag**:
 
    ```sh

@@ -26,7 +26,7 @@ import (
 )
 
 // Module is this repository's module path.
-const Module = "github.com/d-bryan/vulnfeed"
+const Module = "github.com/d-bryan/vulnfeed/server"
 
 // upstreamPrefixes start the import paths only source modules may use.
 var upstreamPrefixes = []string{"github.com/vulsio/", "gorm.io/"}

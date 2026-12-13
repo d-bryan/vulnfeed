@@ -19,7 +19,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/fixtures"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/fixtures"
 )
 
 // The tests in this file run the real test/stack.sh with a fake container engine

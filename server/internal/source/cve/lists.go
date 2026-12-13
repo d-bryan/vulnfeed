@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/d-bryan/vulnfeed/internal/cache"
+	"github.com/d-bryan/vulnfeed/server/internal/cache"
 )
 
 // cpeListsMax bounds the per-CPE ID lists kept at once; the least recently

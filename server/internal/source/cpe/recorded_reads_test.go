@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // The oracle for the CPE reads, replayed from a recording:

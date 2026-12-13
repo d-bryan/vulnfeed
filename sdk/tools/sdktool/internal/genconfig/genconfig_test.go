@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/testutil"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/testutil"
 )
 
 func tree(t *testing.T, files map[string]string) string {

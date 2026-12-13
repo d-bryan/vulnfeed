@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/testutil"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/testutil"
 )
 
 const clean30 = `openapi: 3.0.3

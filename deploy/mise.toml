@@ -13,3 +13,8 @@ kubectl = "1.37.2"
 shellcheck = "0.11.0"
 shfmt = "3.14.1"
 tilt = "0.37.9"
+
+# Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth.
+[tasks.check]
+description = "deploy: make check"
+run = "make check"

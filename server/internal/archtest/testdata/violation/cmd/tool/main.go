@@ -5,5 +5,5 @@ package main
 import (
 	_ "github.com/vulsio/go-cve-dictionary/db"
 
-	_ "github.com/d-bryan/vulnfeed/internal/source/a"
+	_ "github.com/d-bryan/vulnfeed/server/internal/source/a"
 )

@@ -11,7 +11,7 @@
 package oval
 
 import (
-	"github.com/d-bryan/vulnfeed/internal/buildinfo"
+	"github.com/d-bryan/vulnfeed/server/internal/buildinfo"
 
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 )

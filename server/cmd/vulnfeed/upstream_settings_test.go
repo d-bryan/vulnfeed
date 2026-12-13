@@ -16,8 +16,8 @@ import (
 	cveconfig "github.com/vulsio/go-cve-dictionary/config"
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 const settingsHelperEnv = "VULNFEED_TEST_SETTINGS_HELPER"

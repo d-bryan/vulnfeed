@@ -7,8 +7,8 @@ import (
 
 	cveconfig "github.com/vulsio/go-cve-dictionary/config"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 // defaultCVE is sources.cve with its defaults (06-ARCHITECTURE.md).

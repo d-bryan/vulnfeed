@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
 )
 
 // keySep joins the parts of a cursor key. The load skips a row with a value

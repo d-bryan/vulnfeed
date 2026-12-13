@@ -12,7 +12,7 @@ import (
 
 	fetchutil "github.com/vulsio/goval-dictionary/fetcher/util"
 
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // sourceRecord is one definition as published: its element bytes, zstd

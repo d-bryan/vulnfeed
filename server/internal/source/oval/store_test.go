@@ -19,9 +19,9 @@ import (
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	"github.com/vulsio/goval-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // testStore returns a store over root, closed when the test ends.

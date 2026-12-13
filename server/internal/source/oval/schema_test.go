@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/source/oval/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/source/oval/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 const goodSHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

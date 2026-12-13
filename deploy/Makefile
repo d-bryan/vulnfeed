@@ -4,12 +4,13 @@
 SHELL := bash
 .DEFAULT_GOAL := help
 
-# Sibling checkouts are found from git's common dir, so the paths are the same
-# from the main checkout and from any worktree under .claude/worktrees/.
-VF_ROOT ?= $(abspath $(shell git rev-parse --path-format=absolute --git-common-dir)/../..)
-VULNFEED_SRC ?= $(VF_ROOT)/vulnfeed
-CLIENT_SRC ?= $(VF_ROOT)/vulnfeed-client
-SDK_SRC ?= $(VF_ROOT)/vulnfeed-sdk
+# The components live in the same repository: server/, web/ and sdk/ next to
+# deploy/. The repository root is git's top level, so each worktree resolves to
+# its own tree. Override REPO_ROOT (or a single *_SRC) to point elsewhere.
+REPO_ROOT ?= $(shell git rev-parse --show-toplevel)
+VULNFEED_SRC ?= $(REPO_ROOT)/server
+CLIENT_SRC ?= $(REPO_ROOT)/web
+SDK_SRC ?= $(REPO_ROOT)/sdk
 
 KIND_CLUSTER := vulnfeed
 KUBE_CONTEXT := kind-$(KIND_CLUSTER)
@@ -43,8 +44,8 @@ SHELL_FILES = $(shell git ls-files '*.sh')
 # the machine's API socket and BuildKit off (Podman's API has no BuildKit
 # session endpoint). Looked up only when a Tilt target runs.
 TILT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
-# Tiltfile options, e.g. make up TILT_ARGS=--from-source (build serve from the
-# vulnfeed checkout). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.3).
+# Tiltfile options, e.g. make up TILT_ARGS=--from-source (build serve from
+# server/). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.3).
 TILT_ARGS ?=
 tilt_args = $(if $(strip $(TILT_ARGS)),-- $(TILT_ARGS))
 define tilt_env_check
@@ -106,8 +107,8 @@ docs-check: ## The committed chart READMEs match what make docs generates
 	scripts/docs-check.sh
 
 .PHONY: hooks-test
-hooks-test: ## Run the Claude Code hooks' tests
-	bash .claude/hooks/test/run.sh
+hooks-test: ## Run the Claude Code hooks' tests (the repository root's .claude/hooks, MR-ROOT-050)
+	bash "$$(git rev-parse --show-toplevel)/.claude/hooks/test/run.sh"
 
 .PHONY: shell-lint
 shell-lint: ## shellcheck and shfmt -d every tracked .sh

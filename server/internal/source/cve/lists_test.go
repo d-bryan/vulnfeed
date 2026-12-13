@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/cache"
+	"github.com/d-bryan/vulnfeed/server/internal/cache"
 )
 
 // counter is a build that counts its calls and returns value.

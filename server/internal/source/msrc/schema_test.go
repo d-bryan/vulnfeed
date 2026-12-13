@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/source/msrc/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/source/msrc/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // newSchemaDB opens a throwaway build file with the MSRC schema applied.

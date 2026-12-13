@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/source/cve/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cve/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // newSchemaDB opens a throwaway build file with the CVE schema applied.

@@ -41,36 +41,36 @@ linters:
           files:
             - "**/internal/source/cve/**"
           allow:
-            - github.com/d-bryan/vulnfeed/internal/source/cve
+            - github.com/d-bryan/vulnfeed/server/internal/source/cve
           deny:
-            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+            - pkg: github.com/d-bryan/vulnfeed/server/internal/source/
               desc: source modules never import each other (TEST-010)
         source-cpe:
           list-mode: lax
           files:
             - "**/internal/source/cpe/**"
           allow:
-            - github.com/d-bryan/vulnfeed/internal/source/cpe
+            - github.com/d-bryan/vulnfeed/server/internal/source/cpe
           deny:
-            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+            - pkg: github.com/d-bryan/vulnfeed/server/internal/source/
               desc: source modules never import each other (TEST-010)
         source-oval:
           list-mode: lax
           files:
             - "**/internal/source/oval/**"
           allow:
-            - github.com/d-bryan/vulnfeed/internal/source/oval
+            - github.com/d-bryan/vulnfeed/server/internal/source/oval
           deny:
-            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+            - pkg: github.com/d-bryan/vulnfeed/server/internal/source/
               desc: source modules never import each other (TEST-010)
         source-msrc:
           list-mode: lax
           files:
             - "**/internal/source/msrc/**"
           allow:
-            - github.com/d-bryan/vulnfeed/internal/source/msrc
+            - github.com/d-bryan/vulnfeed/server/internal/source/msrc
           deny:
-            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+            - pkg: github.com/d-bryan/vulnfeed/server/internal/source/
               desc: source modules never import each other (TEST-010)
         # Every shared package (internal/ outside internal/source; the set
         # internal/archtest derives) imports no source module and no upstream
@@ -84,7 +84,7 @@ linters:
             - "!**/internal/source/**"
             - "!$test"
           deny:
-            - pkg: github.com/d-bryan/vulnfeed/internal/source/
+            - pkg: github.com/d-bryan/vulnfeed/server/internal/source/
               desc: shared packages import no module; cmd/vulnfeed wires them (design D11; add-ingest-framework design D12)
             - pkg: github.com/vulsio/
               desc: only source modules import upstream packages (ADR-001, ADR-003)
@@ -135,4 +135,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/d-bryan/vulnfeed
+        - github.com/d-bryan/vulnfeed/server
