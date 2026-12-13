@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
 )
 
 // readyzCode answers GET /readyz from p, as serve's handler does.

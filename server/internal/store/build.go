@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/durable"
+	"github.com/d-bryan/vulnfeed/server/internal/durable"
 )
 
 const (

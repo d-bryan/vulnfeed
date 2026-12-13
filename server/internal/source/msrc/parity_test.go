@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
 )
 
 // TestParity is owner decision O2 of owned-sqlite-storage: with the data

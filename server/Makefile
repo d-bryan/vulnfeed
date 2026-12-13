@@ -69,9 +69,14 @@ spec: ## spec: regenerate api/openapi.yaml and api/openapi-3.0.yaml
 # and any history rewrite is the owner's decision. `make check` runs it (D5):
 # about 0.3 s over the ~950 commits of 2026-11-27, once the tool is built.
 # A CI job that runs it needs the full history (actions/checkout fetch-depth: 0).
-secret-scan: ## secret-scan: gitleaks over the whole git history (pinned in tools/gitleaks/go.mod)
+# In the monorepo it scans the repository root with the root .gitleaksignore
+# (MR-ROOT-014). go tool -modfile needs a go.mod in its working directory, so
+# the tool still runs from server/ and gets the root as its source.
+secret-scan: ## secret-scan: gitleaks over the whole monorepo git history (pinned in tools/gitleaks/go.mod)
+	root="$$(git rev-parse --show-toplevel)" && \
 	$(GITLEAKS) git --log-opts=--all --redact --no-banner --verbose \
-		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" .
+		--gitleaks-ignore-path "$$root/.gitleaksignore" \
+		--report-format json --report-path "$${TMPDIR:-/tmp}/vulnfeed-gitleaks-report.json" "$$root"
 
 # One sqlc.yaml per module that owns a SQLite schema. Commit the result.
 sqlc: ## sqlc: regenerate internal/source/*/sqlitedb from each module's sqlc.yaml (pinned in tools/sqlc/go.mod)
@@ -97,9 +102,14 @@ sqlc-check: sqlc ## sqlc-check: fail if the committed sqlitedb code differs from
 # CI passes BASE: a pull request's target branch (master), or the previous
 # master commit for a push to master or a tag. A BASE without the file has
 # nothing to compare and passes.
+# git show REF:PATH reads PATH from the repository root, not the current
+# directory. The first form (./ makes it relative to server/) reads a BASE in
+# the monorepo layout; the second reads a BASE from before the migration,
+# where the repository root was the server.
 api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yaml against BASE (default master) need a major version bump
 	@base=$$(mktemp) && trap 'rm -f "$$base"' EXIT; \
-	if ! git show "$(BASE):api/openapi-3.0.yaml" >"$$base" 2>/dev/null; then \
+	if ! git show "$(BASE):./api/openapi-3.0.yaml" >"$$base" 2>/dev/null \
+		&& ! git show "$(BASE):api/openapi-3.0.yaml" >"$$base" 2>/dev/null; then \
 		echo "api-breaking: $(BASE) has no api/openapi-3.0.yaml; nothing to compare"; exit 0; \
 	fi; \
 	$(OASDIFF) breaking "$$base" "$(REVISION)" --fail-on MISSING-VERSION-BUMP
@@ -112,7 +122,7 @@ api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yam
 # decision O5).
 licences: ## licences: licence files of every linked module into build/licences (go-licenses, pinned in tools/go-licenses/go.mod)
 	$(GO_LICENSES) save ./cmd/vulnfeed --save_path=build/licences --force \
-		--ignore github.com/d-bryan/vulnfeed --ignore github.com/inconshreveable/log15
+		--ignore github.com/d-bryan/vulnfeed/server --ignore github.com/inconshreveable/log15
 	@d=$$(go list -m -f '{{.Dir}}' github.com/inconshreveable/log15) && \
 		mkdir -p build/licences/github.com/inconshreveable/log15 && \
 		cp "$$d/LICENSE" build/licences/github.com/inconshreveable/log15/LICENSE
@@ -127,13 +137,14 @@ release-snapshot: ## release-snapshot: build every release archive and checksums
 release-check: ## release-check: validate .goreleaser.yml
 	$(GORELEASER) check
 
-# The pre-commit rules (add-staging-branch-flow D5) live in .githooks/; this
-# points the clone's git at them. Undo: git config --unset core.hooksPath.
+# The pre-commit rules (add-staging-branch-flow D5) live in the repository
+# root's .githooks/ (MR-ROOT-052). core.hooksPath resolves from the top of the
+# working tree, so this works from server/. Undo: git config --unset core.hooksPath.
 git-hooks: ## git-hooks: enable the pre-commit rules in .githooks (staged secret scan, Go format, go mod tidy)
 	git config core.hooksPath .githooks
 
-hooks-test: ## hooks-test: table tests for the Claude Code hooks in .claude/hooks
-	.claude/hooks/test/run.sh
+hooks-test: ## hooks-test: table tests for the Claude Code hooks in the repository root's .claude/hooks (MR-ROOT-050)
+	bash "$$(git rev-parse --show-toplevel)/.claude/hooks/test/run.sh"
 
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff

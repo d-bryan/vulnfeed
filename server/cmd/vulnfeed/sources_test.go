@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest/ingesttest"
 )
 
 // listSources calls GET /v1/sources on serve's handler for cfg.

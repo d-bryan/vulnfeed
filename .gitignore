@@ -1,0 +1,15 @@
+# Repo-wide entries every component repeated (MR-ROOT-013). Component
+# .gitignore files keep their own entries.
+
+# Claude Code personal files
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# Personal Go workspaces are allowed but never committed (D4, ADR-M004):
+# go tool -modfile does not work in workspace mode.
+go.work
+go.work.sum
+
+node_modules/
+.DS_Store

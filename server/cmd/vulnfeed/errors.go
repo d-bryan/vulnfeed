@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 // Exit codes (spec service-cli, "Exit codes"; Q-002 answered in

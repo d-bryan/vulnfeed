@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
-	"github.com/d-bryan/vulnfeed/internal/source/msrc"
-	"github.com/d-bryan/vulnfeed/internal/source/msrc/msrctest"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/server/internal/source/msrc"
+	"github.com/d-bryan/vulnfeed/server/internal/source/msrc/msrctest"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // Two commits of a fake windows-vuln-feed (hand-built fixtures).

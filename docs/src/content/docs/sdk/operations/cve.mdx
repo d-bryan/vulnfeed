@@ -8,11 +8,11 @@ sidebar:
 import Operation from '../../../../components/vulnfeed/Operation.astro';
 import SdkExample from '../../../../components/vulnfeed/SdkExample.astro';
 
-`getCve` and `getCvesBatch` return what each feed says about a CVE (one array per feed), and the other three return pages: bare IDs, advisories with the CVEs they cover, or full CVE objects for one CPE. The [CVE routes page](/vulnfeed-docs/server/routes/cve/) has the curl commands and the matching rules.
+`getCve` and `getCvesBatch` return what each feed says about a CVE (one array per feed), and the other three return pages: bare IDs, advisories with the CVEs they cover, or full CVE objects for one CPE. The [CVE routes page](/vulnfeed/server/routes/cve/) has the curl commands and the matching rules.
 
-Each paged snippet fetches one page with `limit` set and prints the first item's key and `nextCursor`, which is absent on the last page. The feed arrays and `items` can come back as JSON null ([CveDetail.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/sdks/typescript-fetch/src/models/CveDetail.ts), [PageString.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/sdks/typescript-fetch/src/models/PageString.ts)), so every snippet guards them. The argument values are the ones the curl commands use, and `getCve` prints how many NVD records it got back.
+Each paged snippet fetches one page with `limit` set and prints the first item's key and `nextCursor`, which is absent on the last page. The feed arrays and `items` can come back as JSON null ([CveDetail.ts](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/typescript-fetch/src/models/CveDetail.ts), [PageString.ts](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/typescript-fetch/src/models/PageString.ts)), so every snippet guards them. The argument values are the ones the curl commands use, and `getCve` prints how many NVD records it got back.
 
-How each SDK takes arguments, including why the Python batch request says `cveIds`, is on the [SDK overview](/vulnfeed-docs/sdk/overview/#how-the-sdks-take-arguments).
+How each SDK takes arguments, including why the Python batch request says `cveIds`, is on the [SDK overview](/vulnfeed/sdk/overview/#how-the-sdks-take-arguments).
 
 ## getCve
 

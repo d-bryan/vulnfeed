@@ -1,0 +1,7 @@
+# Root files only (MR-ROOT-012). Each component keeps its own .gitattributes;
+# git and GitHub linguist resolve nested files relative to their directory.
+pnpm-lock.yaml linguist-generated=true
+.release-please-manifest.json linguist-generated=true
+
+# Cross-component specs and plans (MR-ROOT-051)
+design/** linguist-documentation

@@ -14,15 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/ingest/ingesttest"
-	"github.com/d-bryan/vulnfeed/internal/source/cpe"
-	"github.com/d-bryan/vulnfeed/internal/source/cve"
-	"github.com/d-bryan/vulnfeed/internal/source/oval"
-	"github.com/d-bryan/vulnfeed/internal/status"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest/ingesttest"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cpe"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cve"
+	"github.com/d-bryan/vulnfeed/server/internal/source/oval"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // A source whose data lives in storage.dir gets a Published check on every

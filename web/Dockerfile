@@ -23,11 +23,11 @@ FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:4d831b13e3a78d15
 # what links the ghcr.io package to this repository.
 ARG CREATED="unknown"
 ARG REVISION="unknown"
-ARG URL="https://github.com/d-bryan/vulnfeed-client"
+ARG URL="https://github.com/d-bryan/vulnfeed"
 ARG VERSION="unknown"
 LABEL org.opencontainers.image.source="${URL}" \
     org.opencontainers.image.url="${URL}" \
-    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.documentation="${URL}/tree/master/web#readme" \
     org.opencontainers.image.licenses="Apache-2.0" \
     org.opencontainers.image.title="vulnfeed-client" \
     org.opencontainers.image.description="React demo of the vulnfeed API through its generated TypeScript SDK, served by an unprivileged nginx" \

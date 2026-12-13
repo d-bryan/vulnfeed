@@ -3,7 +3,7 @@ package oval
 import (
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
 )
 
 // family is one OVAL family: our name, which configuration keys, --family,

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 // Spec service-cli, "Exit codes": 0 success, 1 runtime failure, 2 usage

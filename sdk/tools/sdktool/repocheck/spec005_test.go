@@ -149,7 +149,11 @@ func TestSpec005NamesEveryPinSubcommandAndJob(t *testing.T) {
 	for _, m := range regexp.MustCompile(`"([a-z0-9 -]+)":`).FindAllSubmatch(block[1], -1) {
 		subcommands = append(subcommands, string(m[1]))
 	}
-	jobs := ciJobs(t, read(".github", "workflows", "ci.yml"))
+	workflow, err := os.ReadFile(ciWorkflowPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs := ciJobs(t, workflow)
 	if len(keys) == 0 || len(subcommands) == 0 || len(jobs) == 0 {
 		t.Fatalf("read %d keys, %d subcommands, %d jobs; expected all three", len(keys), len(subcommands), len(jobs))
 	}

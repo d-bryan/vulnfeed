@@ -6,9 +6,9 @@
 
 Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
 
-Everything in this repo is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. This repo checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
+Everything in this directory is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. The SDK pipeline checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
 
-The [docs site](https://d-bryan.github.io/vulnfeed-docs/) covers how the five vulnfeed repos fit together: the server, these SDKs, the React demo client that calls the server through the TypeScript SDK, the Helm charts and the site itself.
+These SDKs are the `sdk/` directory of the vulnfeed monorepo, [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed). The [docs site](https://d-bryan.github.io/vulnfeed/) covers how its parts fit together: the server ([`server/`](../server/)), these SDKs, the React demo client that calls the server through the TypeScript SDK ([`web/`](../web/)), the Helm charts ([`deploy/`](../deploy/)) and the site itself ([`docs/`](../docs/)).
 
 One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design ([ADR-0010](docs/adr/0010-no-publishing-versioning-and-changelog.md)); use them from a checkout.
 
@@ -119,16 +119,16 @@ Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md),
 
 ## Releases
 
-One version, in `VERSION`, covers all five SDKs (ADR-0010). Since the latest `v*` tag, a breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` enforces it. To prepare a release:
+One version, in `VERSION`, covers all five SDKs (ADR-0010). Since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's), a breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` enforces it. To prepare a release:
 
 ```sh
 make release-prep VERSION=x.y.z   # changelog heading, VERSION, SDKs, docs, compatibility table; never tags
 make test-integration             # local only; CI does not run it
 ```
 
-`make release-prep` refuses a local pin: a release is built from a GitHub release of `d-bryan/vulnfeed`. The owner commits the result and tags `vx.y.z` on `master`. The [`release` workflow](.github/workflows/release.yml) then checks that the tag is on `master` and matches `VERSION`, and creates the tag's GitHub Release with its changelog section as the notes (`make release-notes TAG=vx.y.z` runs the same checks locally). Nothing is published to a package registry.
+`make release-prep` refuses a local pin: a release is built from a GitHub release of `d-bryan/vulnfeed`. The owner commits the result and tags `sdk/vx.y.z` on `master`. The [`release` workflow](.github/workflows/release.yml) then checks that the tag is on `master` and matches `VERSION`, and creates the tag's GitHub Release with its changelog section as the notes (`make release-notes TAG=sdk/vx.y.z` runs the same checks locally). Nothing is published to a package registry.
 
-Tag `v0.1.1` was cut before `release-prep` ran, so its contents report version `0.1.0`. Use `0.1.2` or later.
+Tag `sdk/v0.1.1` (imported from `v0.1.1`) was cut before `release-prep` ran, so its contents report version `0.1.0`. Use `0.1.2` or later.
 
 ## How this was built
 

@@ -297,7 +297,8 @@ Every mode needs the owner's `vulnfeed-local` stack down, because
 
 1. it extracts `<old-git-ref>` with `git archive` into a directory under
    `build/` and builds that tree's images as `:cmp-old`, and the working
-   tree's as `:cmp-new`;
+   tree's as `:cmp-new` (a ref from before the monorepo migration is archived
+   from the repository root, a later ref from `server/`);
 2. it resolves `main` of windows-vuln-feed to a commit and pins
    `sources.msrc.ref` to it for both builds, through a settings file;
 3. it downloads the two data files at that commit and samples 2,000 CVE IDs

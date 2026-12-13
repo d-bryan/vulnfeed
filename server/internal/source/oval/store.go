@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/source/oval/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/source/oval/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // ErrUnavailable means the oval data cannot be read. The API answers it with

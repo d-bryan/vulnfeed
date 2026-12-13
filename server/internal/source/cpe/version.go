@@ -9,7 +9,7 @@
 package cpe
 
 import (
-	"github.com/d-bryan/vulnfeed/internal/buildinfo"
+	"github.com/d-bryan/vulnfeed/server/internal/buildinfo"
 )
 
 // upstreamModule is the module path of the embedded upstream (CON-003).

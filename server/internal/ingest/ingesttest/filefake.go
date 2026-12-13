@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // FileName is the name NewFileFake gives. It is a real module name because

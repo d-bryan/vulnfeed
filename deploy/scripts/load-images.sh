@@ -53,7 +53,7 @@ for image in "$@"; do
 		*/vulnfeed-data:*) build="make export && make image-data IMAGE_TAG=${image##*:}" ;;
 		*) build="make image IMAGE_TAG=${image##*:}" ;;
 		esac
-		echo "load-images: $image not found in Podman: build it in the vulnfeed checkout with: $build" >&2
+		echo "load-images: $image not found in Podman: build it in server/ with: $build" >&2
 		exit 1
 	fi
 done

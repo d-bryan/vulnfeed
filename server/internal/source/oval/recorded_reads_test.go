@@ -14,8 +14,8 @@ import (
 
 	"github.com/vulsio/goval-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // The exhaustive oracle for the package and CVE reads, replayed from a

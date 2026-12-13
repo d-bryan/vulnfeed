@@ -9,9 +9,9 @@ import RouteTable from '../../../../components/vulnfeed/RouteTable.astro';
 import Operation from '../../../../components/vulnfeed/Operation.astro';
 import CurlExample from '../../../../components/vulnfeed/CurlExample.astro';
 
-`getCve` returns one array per CVE feed, each as that feed states it, so NVD and Palo Alto can disagree about the same CVE and you see both. The feeds are NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN ([CVE spec](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/archive/openspec/specs/cve-source/spec.md)). Paging, errors, 404 versus an empty page and the default address are on the [route conventions](/vulnfeed-docs/server/routes/).
+`getCve` returns one array per CVE feed, each as that feed states it, so NVD and Palo Alto can disagree about the same CVE and you see both. The feeds are NVD, VulnCheck, EUVD, Cisco, Palo Alto, MITRE, Fortinet and JVN ([CVE spec](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/archive/openspec/specs/cve-source/spec.md)). Paging, errors, 404 versus an empty page and the default address are on the [route conventions](/vulnfeed/server/routes/).
 
-Matching a CVE to a CPE is the expensive read. Verified feeds (NVD, Fortinet, Palo Alto, Cisco) decide first, and VulnCheck and JVN count only for a CVE with no verified row. Going through upstream's per-CVE path took 114 s for `cpe:/o:linux:linux_kernel`, and SQL over the CPE rows took 0.42 s, held to upstream's answer by a test ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/architecture/adr/ADR-005-cursor-pagination.md)).
+Matching a CVE to a CPE is the expensive read. Verified feeds (NVD, Fortinet, Palo Alto, Cisco) decide first, and VulnCheck and JVN count only for a CVE with no verified row. Going through upstream's per-CVE path took 114 s for `cpe:/o:linux:linux_kernel`, and SQL over the CPE rows took 0.42 s, held to upstream's answer by a test ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-005-cursor-pagination.md)).
 
 <RouteTable tag="cve" />
 

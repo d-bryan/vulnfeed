@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // stubSource is a FileSource with fixed items and no loading.

@@ -7,7 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
 )
 
 // The CVE list operations (ADR-005; add-cursor-pagination design D6). Each

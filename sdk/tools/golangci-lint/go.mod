@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed-sdk/tools/golangci-lint
+module github.com/d-bryan/vulnfeed/sdk/tools/golangci-lint
 
 go 1.27
 

@@ -6,15 +6,15 @@ import (
 	"log/slog"
 	"path/filepath"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/source/cpe"
-	"github.com/d-bryan/vulnfeed/internal/source/cve"
-	"github.com/d-bryan/vulnfeed/internal/source/msrc"
-	"github.com/d-bryan/vulnfeed/internal/source/oval"
-	"github.com/d-bryan/vulnfeed/internal/status"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cpe"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cve"
+	"github.com/d-bryan/vulnfeed/server/internal/source/msrc"
+	"github.com/d-bryan/vulnfeed/server/internal/source/oval"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // newSources builds every source module's ingest.Source from the

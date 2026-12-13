@@ -31,11 +31,11 @@ func TestModuleBoundariesCatchesViolation(t *testing.T) {
 	}
 	want := []string{
 		"cmd/tool/main.go imports github.com/vulsio/go-cve-dictionary/db: only source modules import upstream packages (ADR-003)",
-		"internal/api/api.go imports github.com/d-bryan/vulnfeed/internal/source/a: internal/api imports no source module",
+		"internal/api/api.go imports github.com/d-bryan/vulnfeed/server/internal/source/a: internal/api imports no source module",
 		"internal/cache/cache.go imports gorm.io/gorm: only source modules import upstream packages (ADR-003)",
-		"internal/ingest/ingest.go imports github.com/d-bryan/vulnfeed/internal/source/a: internal/ingest imports no source module",
-		"internal/source/a/a.go imports github.com/d-bryan/vulnfeed/internal/source/b: source modules never import each other",
-		"internal/status/status.go imports github.com/d-bryan/vulnfeed/internal/source/b: internal/status imports no source module",
+		"internal/ingest/ingest.go imports github.com/d-bryan/vulnfeed/server/internal/source/a: internal/ingest imports no source module",
+		"internal/source/a/a.go imports github.com/d-bryan/vulnfeed/server/internal/source/b: source modules never import each other",
+		"internal/status/status.go imports github.com/d-bryan/vulnfeed/server/internal/source/b: internal/status imports no source module",
 	}
 	if !slices.Equal(v, want) {
 		t.Errorf("violations:\n got %q\nwant %q", v, want)

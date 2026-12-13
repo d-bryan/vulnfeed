@@ -11,7 +11,7 @@ const SDK = (...versions) => ({
 
 test('the badges name the server release, the SDK version and the API version', () => {
   const badges = heroBadges({
-    releases: { vulnfeed: 'v0.4.0' },
+    releases: { server: 'v0.4.0' },
     sdk: { ...SDK('1.2.0', '1.2.0', null, '1.2.0', '1.2.0'), apiVersion: '0.3.1' },
   });
   assert.deepEqual(badges, [
@@ -22,7 +22,7 @@ test('the badges name the server release, the SDK version and the API version', 
 });
 
 test('no server badge without a server release', () => {
-  const badges = heroBadges({ releases: { vulnfeed: null }, sdk: SDK('1.0.0') });
+  const badges = heroBadges({ releases: { server: null }, sdk: SDK('1.0.0') });
   assert.deepEqual(badges.map((b) => b.label), ['One SDK at 1.0.0 (API 1)', 'Four repos']);
 });
 

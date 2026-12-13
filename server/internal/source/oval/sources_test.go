@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // sourceCase is one family and release the capture tests run on. files

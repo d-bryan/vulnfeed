@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/d-bryan/vulnfeed/internal/cache"
+	"github.com/d-bryan/vulnfeed/server/internal/cache"
 )
 
 // The cache keys: two fixed entries, and one per pair.

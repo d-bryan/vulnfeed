@@ -392,7 +392,15 @@ echo "compare: extracting $OLD_REF ($OLD_SHA) into ${old_tree#"$repo_root"/}"
 # An old ref's compose bind-mounts deploy/initdb and deploy/sql into
 # PostgreSQL, whose entrypoint reads them as the postgres user, so the tree
 # must not inherit this script's umask 077.
-(umask 022 && git archive --format=tar "$OLD_SHA" | tar -x -C "$old_tree")
+# git archive without a path archives the current directory (server/) of the
+# ref, so a ref in the monorepo layout comes out rooted at the server. A ref
+# from before the migration has no server/ (the repository root was the
+# server), so it is archived from the repository root.
+old_archive_dir=.
+if ! git cat-file -e "$OLD_SHA:./deploy/compose.yaml" 2>/dev/null; then
+	old_archive_dir=$(git rev-parse --show-toplevel)
+fi
+(umask 022 && git -C "$old_archive_dir" archive --format=tar "$OLD_SHA" | tar -x -C "$old_tree")
 chmod -R u=rwX,go=rX "$old_tree"
 check_names "$old_tree/deploy/compose.yaml" || exit 1
 

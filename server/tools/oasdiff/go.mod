@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed/tools/oasdiff
+module github.com/d-bryan/vulnfeed/server/tools/oasdiff
 
 go 1.27
 

@@ -19,8 +19,8 @@ import sdk from '../../data/sdk.json';
   headline="One contract, four repos"
   subtitle="vulnfeed loads public CVE, CPE, OVAL and MSRC data into SQLite files under storage.dir and serves it over one REST API. I split it into four repos that hand that API's contract down the line: a Go server, five SDKs generated from its OpenAPI file, a React client and Helm charts that run the stack on kind."
   actions={[
-    { label: 'How it fits together', href: '/vulnfeed-docs/system/overview/', variant: 'primary' },
-    { label: 'Run it', href: '/vulnfeed-docs/getting-started/server/', variant: 'ghost' },
+    { label: 'How it fits together', href: '/vulnfeed/system/overview/', variant: 'primary' },
+    { label: 'Run it', href: '/vulnfeed/getting-started/server/', variant: 'ghost' },
   ]}
 />
 
@@ -42,7 +42,7 @@ flowchart TB
 <div class="ob-prose ob-home-paths">
   <p>Data takes one path: public feeds → <code>ingest</code> → SQLite files under <code>storage.dir</code> → <code>serve</code> → JSON over <code>/v1</code>. The contract takes another: <code>spec</code> writes the OpenAPI file, the SDK repo pins it and generates five clients, and the React app calls the server through the TypeScript one.</p>
   <p>vulnfeed-charts runs the server and the client together on a kind cluster, and its <code>make e2e</code> drives the server's checks, the SDK's Go example and the client against that one stack.</p>
-  <p>I set the design and the gates, and coding agents wrote the code. <a href="/vulnfeed-docs/system/how-built/">How this was built</a> says who did what and where the record of each change lives.</p>
+  <p>I set the design and the gates, and coding agents wrote the code. <a href="/vulnfeed/system/how-built/">How this was built</a> says who did what and where the record of each change lives.</p>
 </div>
 
 </Section>
@@ -50,14 +50,14 @@ flowchart TB
 <Section id="reference" eyebrow="Look it up" title="Server and SDK">
   <div class="ob-grid ob-home-repos">
     <ProjectCard
-      href="/vulnfeed-docs/server/feeds/"
+      href="/vulnfeed/server/feeds/"
       title="Server reference"
       summary="The server's feeds, routes, schemas, database tables and ingest config, with sources linked at the commit I synced from."
       stack={['Feeds', 'Routes', 'Schemas', 'Database', 'Ingest config']}
       readLabel="Read the server reference"
     />
     <ProjectCard
-      href="/vulnfeed-docs/sdk/overview/"
+      href="/vulnfeed/sdk/overview/"
       title="Using the SDKs"
       summary="How to install the SDKs, three patterns for using one, and a type-checked example of each of the 14 operations in all five languages."
       stack={['TypeScript', 'Angular', 'Go', 'Java', 'Python']}
@@ -70,61 +70,61 @@ flowchart TB
   <div class="ob-cq">
     <ul class="ob-articles not-content">
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/architecture/adr/ADR-001-embed-upstream-libraries.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-001-embed-upstream-libraries.md"
         title="One Go binary embeds the upstream libraries"
         summary="The server is one program that fetches the data and serves it. The writer and the reader stay on one pinned upstream version, and the whole server still runs with one command."
         meta={['vulnfeed', 'ADR-001', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md"
         title="The server writes OpenAPI 3.1 and 3.0.3, and the SDKs generate from the 3.0.3 file"
         summary="The server publishes the description of its own API, in the two formats the tools need. The 3.0.3 conversion gets one owner, and both contract files are committed where a reviewer can diff them, so the SDK repo dropped its own converter."
         meta={['vulnfeed', 'ADR-004', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0015-server-is-vulnfeed-taken-as-published.md"
         title="The SDKs take the server's API as published"
         summary="The SDKs follow the server's API as released, never the other way round. Nothing in the SDK repo waits on server work, and its lock file records the server tag, its commit and the SHA-256 of both spec files."
         meta={['vulnfeed-sdk', 'ADR-0015', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/docs/adr/0005-commit-generated-output-with-drift-checks.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0005-commit-generated-output-with-drift-checks.md"
         title="Generated code is committed, and CI fails on drift"
         summary="Every line of generated SDK code is checked in, and CI proves it is current. CI regenerates all five SDKs from a clean checkout, so a reviewer sees exactly what a spec change or a generator upgrade does to each one."
         meta={['vulnfeed-sdk', 'ADR-0005', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/architecture/adr/ADR-009-owned-sqlite-storage.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-009-owned-sqlite-storage.md"
         title="SQLite files the server owns"
         summary="The server keeps its data in plain files it controls, with no database server to run. Each item is one SQLite file that a load replaces whole, so a reader never sees half a load and serve answers with no database server behind it."
         meta={['vulnfeed', 'ADR-009', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/architecture/adr/ADR-005-cursor-pagination.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-005-cursor-pagination.md"
         title="Cursor pagination over cached sorted sets"
         summary="Long lists come back a page at a time, and the next page still works after the data reloads. Offset pages shift during a re-ingest. A cursor on the last sort key still resumes after a reload removes that key."
         meta={['vulnfeed', 'ADR-005', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md"
         title="No auth, so loopback by default"
         summary="The API has no login, so by default only the machine it runs on can reach it. serve listens on 127.0.0.1:8080 and answers 421 to any Host outside its allow list, a guard against DNS rebinding."
         meta={['vulnfeed', 'ADR-008', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-client/blob/eb3f6b8a60091fa148c325564c0ac282edcfec45/README.md#develop"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#develop"
         title="The client vendors the SDK as a tarball"
         summary="The client carries its own copy of the SDK, so it builds without a package registry. A packed tarball in vendor/ keeps the image build inside the repo and working with any builder, Podman's included."
         meta={['vulnfeed-client', 'README', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#data-the-data-image"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/deploy/README.md#data-the-data-image"
         title="serve reads its data from an image"
         summary="On Kubernetes, new data ships as a new image, not as a job that writes to a disk. The data image holds vulnfeed's SQLite files and is mounted read-only, so nothing in the cluster writes data and older data is a rollback away."
         meta={['vulnfeed-charts', 'README', 'GitHub']}
       />
       <ArticleRow
-        href="https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/docs/adr/0023-feature-branches-merge-into-master.md"
+        href="https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0023-feature-branches-merge-into-master.md"
         title="Feature branches merge straight into master, in all five repos"
         summary="Every change is one feature branch, merged into master with a merge commit. An integration branch before master ran CI twice and caught nothing the feature pull request had not already shown, so it went, and release tags are still cut on master only."
         meta={['vulnfeed-sdk', 'ADR-0023', 'GitHub']}
@@ -136,28 +136,28 @@ flowchart TB
 <Section id="repos" eyebrow="Repositories" title="Four repos" glow="green">
   <div class="ob-grid ob-home-repos">
     <ProjectCard
-      href="/vulnfeed-docs/system/server/"
+      href="/vulnfeed/system/server/"
       title="vulnfeed"
       summary="One Go binary that loads public vulnerability data into SQLite files, serves it over REST and writes its own OpenAPI contract."
       stack={['Go', 'SQLite', 'Huma', 'OpenAPI 3.1 + 3.0.3']}
       readLabel="Read about the server"
     />
     <ProjectCard
-      href="/vulnfeed-docs/system/sdk/"
+      href="/vulnfeed/system/sdk/"
       title="vulnfeed-sdk"
       summary="Five SDKs and an API reference in two formats, generated with openapi-generator from one pinned server release and committed so CI can catch drift."
       stack={['TypeScript', 'Angular', 'Go', 'Java', 'Python']}
       readLabel="Read about the SDKs"
     />
     <ProjectCard
-      href="/vulnfeed-docs/system/client/"
+      href="/vulnfeed/system/client/"
       title="vulnfeed-client"
       summary="A React demo that calls all 14 SDK operations and shows every call it makes."
       stack={['React 19', 'TypeScript', 'Vite', 'TanStack Query', 'Material UI']}
       readLabel="Read about the client"
     />
     <ProjectCard
-      href="/vulnfeed-docs/system/charts/"
+      href="/vulnfeed/system/charts/"
       title="vulnfeed-charts"
       summary="Two Helm charts and a kind cluster on Podman, driven by Tilt, that run the whole stack on loopback."
       stack={['Helm', 'kind', 'Tilt', 'Podman']}

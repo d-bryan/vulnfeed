@@ -1,15 +1,6 @@
 # Contributing
 
-## Branches
-
-```
-feature/<name> --PR, merge commit--> master
-               (every check)         (protected, releases)
-```
-
-- Start every branch from `master` as `feature/<name>`, and open its pull request into `master`. Every CI check runs on the pull request, and again on `master` after the merge.
-- Merge with a merge commit, never a squash or a rebase, so the branch's commits, and the checks recorded on them, reach `master` unchanged.
-- Nothing is pushed to `master` directly.
+The branch flow, commit format, pin rules and how to change an interface between components are shared by every component: see the root [`CONTRIBUTING.md`](../CONTRIBUTING.md). This file covers what is specific to `server/`.
 
 ## Before the first commit
 

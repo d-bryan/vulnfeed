@@ -5,3 +5,16 @@
 # `mise trust && mise install`.
 [tools]
 go = "1.27.4"
+
+# Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth.
+[tasks.check]
+description = "server: make check"
+run = "make check"
+
+[tasks.build]
+description = "server: make build"
+run = "make build"
+
+[tasks.test]
+description = "server: make test"
+run = "make test"

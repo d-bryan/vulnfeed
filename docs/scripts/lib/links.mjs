@@ -1,7 +1,6 @@
 import { posix } from 'node:path';
+import { OWNER, REPO } from './github.mjs';
 import { siteHref } from './routes.mjs';
-
-const OWNER = 'd-bryan';
 
 const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -31,13 +30,15 @@ function rewriteTarget(target, image, { file, sha, files, base }) {
   const anchor = hash === -1 ? '' : target.slice(hash);
   if (rawPath === '') return null;
 
+  // `repoPath` is relative to the repository root. The source wrote its links for a repository of its own, so a link that
+  // leaves the component's directory points at nothing the source meant, and stays as written.
   const path = posix.normalize(posix.join(posix.dirname(file.repoPath), rawPath)).replace(/\/+$/, '');
-  if (path === '..' || path.startsWith('../')) return null;
+  if (!path.startsWith(`${file.componentDir}/`)) return null;
 
-  const entry = files.find((f) => f.repo === file.repo && f.repoPath === path);
+  const entry = files.find((f) => f.component === file.component && f.repoPath === path);
   if (entry) return siteHref(base, entry.slug, anchor);
-  if (image) return `https://raw.githubusercontent.com/${OWNER}/${file.repo}/${sha}/${path}`;
-  return `https://github.com/${OWNER}/${file.repo}/blob/${sha}/${path}${anchor}`;
+  if (image) return `https://raw.githubusercontent.com/${OWNER}/${REPO}/${sha}/${path}`;
+  return `https://github.com/${OWNER}/${REPO}/blob/${sha}/${path}${anchor}`;
 }
 
 /** Rewrite a destination as written in the source, keeping `<...>` wrapping when present. */

@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/durable"
+	"github.com/d-bryan/vulnfeed/server/internal/durable"
 )
 
 func TestWriteFileCreatesAndReplaces(t *testing.T) {

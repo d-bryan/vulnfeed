@@ -1,0 +1,107 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Bash(git tag *)",
+      "Bash(gh pr create *)",
+      "Bash(gh release *)"
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/session-start.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/session-env.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/bash-guard.sh\"; [ -x \"$f\" ] || { echo \"Refused: bash guard not found at $f\" >&2; exit 2; }; exec \"$f\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/port-check.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/protected-paths.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/guard-readonly.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/pin-check.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 30,
+            "statusMessage": "pin check"
+          },
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/go-fmt.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 60,
+            "statusMessage": "go fmt"
+          },
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/helm-lint.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 60,
+            "statusMessage": "helm lint"
+          },
+          {
+            "type": "command",
+            "command": "p=$CLAUDE_PROJECT_DIR; c() { git -C \"$1\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }; r=$(git rev-parse --show-toplevel 2>/dev/null); [ -n \"$r\" ] && [ \"$(c \"$r\")\" = \"$(c \"$p\")\" ] || r=$p; f=\"$r/.claude/hooks/shell-lint.sh\"; [ -x \"$f\" ] || exit 0; exec \"$f\"",
+            "timeout": 30,
+            "statusMessage": "shell lint"
+          },
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_response.filePath // .tool_input.file_path // empty'); case \"$f\" in \"$CLAUDE_PROJECT_DIR\"/web/*) pnpm --dir \"$CLAUDE_PROJECT_DIR/web\" exec prettier --write --ignore-unknown --log-level warn \"$f\" ;; esac 2>/dev/null || true",
+            "timeout": 30,
+            "statusMessage": "Prettier (web)"
+          }
+        ]
+      }
+    ]
+  }
+}

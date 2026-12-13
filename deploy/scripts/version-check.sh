@@ -35,8 +35,13 @@ git rev-parse --verify -q "$base^{commit}" >/dev/null || {
 }
 
 # version <rev> <chart dir>: the chart's version at rev ("" when absent).
+# `rev:./path` is relative to the current directory, so it finds deploy/charts/*
+# when run from deploy/ in the monorepo (`rev:path` would look at the repository
+# root). The root path is the fallback for a base from before the charts moved
+# under deploy/ (the standalone charts repository's layout).
 version() {
-	{ git show "$1:$2/Chart.yaml" 2>/dev/null || true; } | sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p'
+	{ git show "$1:./$2/Chart.yaml" 2>/dev/null || git show "$1:$2/Chart.yaml" 2>/dev/null || true; } |
+		sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p'
 }
 
 # newer <a> <b>: a > b, comparing X.Y.Z numerically (a pre-release suffix is

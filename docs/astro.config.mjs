@@ -15,7 +15,7 @@ const dark = readTokens('dark');
 // https://astro.build/config
 export default defineConfig({
   site: 'https://d-bryan.github.io',
-  base: '/vulnfeed-docs',
+  base: '/vulnfeed',
   integrations: [
     // Must come before starlight() so Mermaid blocks are handled first.
     mermaid({

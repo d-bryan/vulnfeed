@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed
+module github.com/d-bryan/vulnfeed/server
 
 go 1.27
 
