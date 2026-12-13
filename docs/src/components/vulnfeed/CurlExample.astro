@@ -1,0 +1,17 @@
+---
+// The curl command for one operation, from examples/curl/<operationId>.sh. The build fails if the
+// file is missing.
+import { Code } from '@astrojs/starlight/components';
+import { curlPath } from '../../lib/examples.mjs';
+
+interface Props {
+	op: string;
+}
+
+const { op } = Astro.props;
+const files = import.meta.glob('/examples/curl/*.sh', { query: '?raw', import: 'default', eager: true });
+const code = files[`/${curlPath(op)}`];
+if (typeof code !== 'string') throw new Error(`CurlExample: ${curlPath(op)} is missing`);
+---
+
+<Code code={code.trim()} lang="sh" />

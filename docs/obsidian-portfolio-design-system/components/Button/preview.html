@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=88 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Button preview</title></head>
+<body>
+<div id="root" class="ob-root ob-pad"></div>
+<script>
+  var O = window.Obsidian, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'ob-row'},
+  h(O.Button,{variant:'primary',href:'#projects'},'View projects'),
+  h(O.Button,{variant:'ghost',href:'mailto:contact@dylanbryan.net',icon:'mail'},'contact@dylanbryan.net'),
+  h(O.Button,{variant:'outline'},'Contact'),
+  h(O.Button,{variant:'primary',pressed:true},'Pressed'),
+  h(O.Button,{variant:'ghost',disabled:true},'Disabled')));
+</script>
+</body>
+</html>

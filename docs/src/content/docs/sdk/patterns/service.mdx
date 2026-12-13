@@ -1,0 +1,50 @@
+---
+title: Service pattern
+description: An HTTP middleware that looks a CVE up in vulnfeed, attaches it to the request and maps a 404 to a 404 and any other failure to a 502, in Go and Node.
+sidebar:
+  order: 2
+---
+
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import ts from '../../../../../examples/patterns/service/typescript-fetch/server.ts?raw';
+import go from '../../../../../examples/patterns/service/go/main.go?raw';
+
+A service that needs vulnerability data does not want every handler to call the SDK, so the call goes in a middleware. `enrich(next)` reads the `cve` query parameter, calls `getCve` with a 5 second limit, attaches the answer to the request and calls the next handler, and `GET /triage?cve=` replies from what was attached. Go uses `net/http` and Node uses `node:http`, with nothing installed beyond the [SDK](/vulnfeed-docs/sdk/overview/#getting-them).
+
+<Tabs syncKey="sdk-lang">
+  <TabItem label="TypeScript">
+    <Code code={ts.trim()} lang="ts" title="server.ts" wrap />
+  </TabItem>
+  <TabItem label="Go">
+    <Code code={go.trim()} lang="go" title="main.go" wrap />
+  </TabItem>
+</Tabs>
+
+Start it next to a vulnfeed server (`node server.ts` or `go run .`), then ask it about a CVE:
+
+```sh
+curl -sS "http://127.0.0.1:9090/triage?cve=CVE-2024-3400"
+```
+
+The reply is `{ "cve", "summary", "published" }`.
+
+## Attaching the CVE
+
+Go puts it in the request's `context.Context` under a key of an unexported type, `ctxKey`, so no other package can read or replace it, and the handler gets it back with a checked type assertion. The middleware is a method on a small `service` struct that holds the SDK client, which keeps `enrich(next)` the shape of an ordinary handler wrapper. Node has no request context, so the TypeScript version keeps a `WeakMap` keyed by the request object, which drops the entry when the request is collected. The handler returns a 500 if nothing is attached, which can only mean the route was wired without the middleware.
+
+## Errors and the timeout
+
+- A 404 from vulnfeed means no feed has that CVE ([404 rules](/vulnfeed-docs/server/routes/#404-or-an-empty-page)), so the service answers 404 as well. Go reads the status with `AsProblem`, TypeScript from `ResponseError`.
+- Any other failure is a 502: a 5xx from vulnfeed, a refused connection or the timeout. I log the cause and return a fixed message, so nothing about the upstream leaks to the caller.
+- The 5 seconds is a `context.WithTimeout` in Go and an `AbortSignal.timeout` passed as the call's `signal` in TypeScript. The SDKs set no timeout of their own, as the [overview](/vulnfeed-docs/sdk/overview/#what-every-call-shares) says.
+- If the caller hangs up first, the vulnfeed call stops too. In Go that comes free, because the timeout context is derived from `r.Context()`. In Node the response's `close` event aborts an `AbortController`, and `AbortSignal.any` joins that signal with the timeout.
+- The Go server is an `http.Server` with a `ReadHeaderTimeout` instead of a bare `http.ListenAndServe`, so a client that never finishes its headers cannot hold a connection open.
+- A missing `cve` is a 400 from the service itself, before any call.
+
+A malformed CVE ID makes vulnfeed answer 422 ([error rules](/vulnfeed-docs/server/routes/#errors)), and this middleware turns that into a 502 like everything else. That is the wrong class for bad input, and if the route is public I would map 422 to a 400.
+
+## The fields
+
+`CveDetail` has no `summary` or `published` of its own. It holds one array per feed, so both come from the NVD record: the first description and `publishedDate` ([CveDetail.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/sdks/typescript-fetch/src/models/CveDetail.ts), [NvdRecord.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/sdks/typescript-fetch/src/models/NvdRecord.ts), [CveDescription.ts](https://github.com/d-bryan/vulnfeed-sdk/blob/2638f55306e327c13e2efe095b03221f19d4dbf0/sdks/typescript-fetch/src/models/CveDescription.ts)). A CVE with no NVD record gets an empty summary and a `null` date. Taking the first description is a shortcut, since a record can hold several languages.
+
+I ran both versions against a stub that answers 200, 404, 422 and a request that hangs, and they gave 200, 404, 502 and 502 after the 5 seconds. On 2026-12-11 I ran them against a loaded vulnfeed too, the client's published stack with the Palo Alto and NVD CVE feeds: in both languages `CVE-2024-3400` gave 200 with the NVD summary and date, a CVE no feed has gave 404, a malformed ID gave 502 for vulnfeed's 422, and no `cve` gave 400. With SDK 0.1.4 the Go service logs that 422 as `getCve: 422 Unprocessable Entity Unprocessable Entity (validation failed)`: the status line, then vulnfeed's problem title, which repeats the reason phrase, then its detail. The timeout is checked against the stub only, since a real server does not hang on cue.

@@ -1,0 +1,28 @@
+---
+title: The meta table and status files
+description: The one-row meta table every data file carries, and the status/<source>.json files behind GET /v1/sources.
+sidebar:
+  order: 5
+---
+
+import Erd from '../../../../components/vulnfeed/Erd.astro';
+
+Every data file carries a one-row `meta` table that says what the file is and how it got there, and the outcome of each load lives next to the data in `status/<source>.json`. Together they are what [`listSources`](/vulnfeed-docs/server/routes/meta/#listsources) (`GET /v1/sources`) reports.
+
+## The meta row
+
+`singleton` is the key, and a `CHECK` holds it to 1, so the table can never hold a second row. The rest describe the load:
+
+- `module` is `cve`, `cpe`, `oval` or `msrc`, held to those four by a `CHECK`, and `item` is the item, such as `cve/nvd`.
+- `schema_version` is the module's schema version. `serve` compares it with the version it reads when it opens the file, and an item in any other version answers 503 until it is reloaded.
+- `code_version` is the vulnfeed build that wrote the file.
+- `upstream_version` is the upstream library's version, or for MSRC the windows-vuln-feed commit. `upstream_revision` is the OCI digest or git commit of the fetched snapshot where the fetcher exposes one, and empty otherwise.
+- `generation`, `loaded_at` (UTC, RFC 3339) and `records` name the generation, when it loaded and how many records it holds.
+
+<Erd schema="meta" />
+
+## The status files
+
+`ingest` records each item's outcome in `status/<source>.json` under `storage.dir`, one file per source, with one record per feed or release: the last attempt, the last success, the last error and the upstream version loaded ([deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md)). It writes the file under the source's lock, through a temporary file and a rename, so a reader sees the old file or the new one, whole. A failure keeps the last success and the version, since the earlier data is still what `serve` answers from.
+
+The `disabled`, `never-loaded`, `unavailable`, `stale` and `ok` states are worked out from these records, the config and the clock when you call `GET /v1/sources`, and never stored ([feed states](/vulnfeed-docs/server/feeds/#feed-states)). A record whose item has no readable data, or data in a schema this build does not read, reports `unavailable`.

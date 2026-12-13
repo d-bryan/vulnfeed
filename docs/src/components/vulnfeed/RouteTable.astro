@@ -1,0 +1,41 @@
+---
+// The routes under one tag: method, path and summary. Each path links to its `## <operationId>`
+// section on the same page.
+import Badge from '../obsidian/Badge.astro';
+import { anchorFor, operationsFor } from '../../lib/api.mjs';
+
+interface Props {
+	tag: string;
+}
+
+const { tag } = Astro.props;
+const operations = operationsFor(tag);
+---
+
+<table>
+	<caption class="ob-sr">{tag === 'meta' ? 'Meta' : tag.toUpperCase()} routes</caption>
+	<thead>
+		<tr>
+			<th scope="col">Method</th>
+			<th scope="col">Path</th>
+			<th scope="col">Summary</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			operations.map((op) => (
+				<tr>
+					<td>
+						<Badge>{op.method}</Badge>
+					</td>
+					<th scope="row">
+						<a href={`#${anchorFor(op.id)}`}>
+							<code>{op.path}</code>
+						</a>
+					</th>
+					<td>{op.summary}</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>

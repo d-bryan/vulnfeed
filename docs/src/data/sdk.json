@@ -1,0 +1,44 @@
+{
+  "apiVersion": "0.1.1",
+  "sdks": [
+    {
+      "id": "typescript-fetch",
+      "label": "TypeScript",
+      "package": "@d-bryan/vulnfeed-sdk-fetch",
+      "version": "0.1.4",
+      "import": "@d-bryan/vulnfeed-sdk-fetch"
+    },
+    {
+      "id": "typescript-angular",
+      "label": "Angular",
+      "package": "@d-bryan/vulnfeed-sdk-angular",
+      "version": "0.1.4",
+      "import": "@d-bryan/vulnfeed-sdk-angular"
+    },
+    {
+      "id": "go",
+      "label": "Go",
+      "package": "github.com/d-bryan/vulnfeed-sdk/sdks/go",
+      "version": null,
+      "import": "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+    },
+    {
+      "id": "java",
+      "label": "Java",
+      "package": "io.github.dbryan:vulnfeed-sdk",
+      "version": "0.1.4",
+      "import": "io.github.dbryan.vulnfeed"
+    },
+    {
+      "id": "python",
+      "label": "Python",
+      "package": "vulnfeed_sdk",
+      "version": "0.1.4",
+      "import": "vulnfeed_sdk"
+    }
+  ],
+  "excludedOperations": [
+    "health",
+    "ready"
+  ]
+}

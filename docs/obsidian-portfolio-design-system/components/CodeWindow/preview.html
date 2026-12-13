@@ -1,0 +1,12 @@
+<!-- @dsCard group="Code" height=260 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CodeWindow preview</title></head>
+<body>
+<div id="root" class="ob-root ob-pad"></div>
+<script>
+  var O = window.Obsidian, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(O.CodeWindow,{label:'deploy',tabs:[{label:'deploy.go',code:[['kw','func '],['fn','rollout'],'(ctx context.Context) error {\n  ',['com','// wait for every replica'],'\n  return ',['fn','waitReady'],'(ctx, ',['str','\"api\"'],', ',['val','3'],')\n}']},{label:'values.yaml',code:[['fn','replicas'],': ',['val','3'],'\n',['fn','image'],': ',['str','\"registry.local/api:1.4\"']]}]}));
+</script>
+</body>
+</html>

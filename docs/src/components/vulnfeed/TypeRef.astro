@@ -1,0 +1,21 @@
+---
+// A type as the API data spells it (`CveDetail[]`, `string<date-time>`). The schema it names, if any,
+// becomes a link to the schemas page; the rest stays plain code.
+import { schemaHref } from '../../lib/api.mjs';
+
+interface Props {
+	type: string;
+	ref?: string | null;
+}
+
+const { type, ref = null } = Astro.props;
+const at = ref ? type.indexOf(ref) : -1;
+const before = at === -1 ? type : type.slice(0, at);
+const after = at === -1 ? '' : type.slice(at + (ref as string).length);
+// A break opportunity before each `<`, so `integer<int64>` can wrap there but is never split mid-word.
+const wrap = (text: string) => text.split('<');
+---
+
+<code
+	>{wrap(before).map((part, i) => (<>{i > 0 && <><wbr />&lt;</>}{part}</>))}{at !== -1 && <a href={schemaHref(import.meta.env.BASE_URL, ref as string)}>{ref}</a>}{wrap(after).map((part, i) => (<>{i > 0 && <><wbr />&lt;</>}{part}</>))}</code
+>

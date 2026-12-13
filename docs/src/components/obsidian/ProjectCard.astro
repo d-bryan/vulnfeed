@@ -1,0 +1,43 @@
+---
+// A level 1 card (surface-card, hairline-strong, radius-lg): date, heading-md title, summary, up to
+// five stack badges and a "Read" label. The title link covers the whole card. Hover changes the
+// border only. Lay cards out in a `.ob-grid`.
+import Badge from './Badge.astro';
+
+interface Props {
+	href: string;
+	title: string;
+	summary: string;
+	stack: string[];
+	date?: string;
+	readLabel?: string;
+}
+
+const { href, title, summary, stack, date, readLabel = 'Read' } = Astro.props;
+const shown = stack.slice(0, 5);
+---
+
+<article class="ob-card not-content">
+	{date && <p class="ob-caption ob-mono ob-card-date">{date}</p>}
+	<h3 class="ob-h-md"><a class="ob-card-link" href={href}>{title}</a></h3>
+	<p class="ob-card-summary">{summary}</p>
+	{
+		shown.length > 0 && (
+			<ul class="ob-tags" aria-label="Stack">
+				{shown.map((item) => (
+					<li>
+						<Badge>{item}</Badge>
+					</li>
+				))}
+			</ul>
+		)
+	}
+	<span class="ob-card-read" aria-hidden="true">{readLabel}</span>
+</article>
+
+<style>
+	.ob-card-date {
+		margin: 0;
+		color: var(--mute);
+	}
+</style>

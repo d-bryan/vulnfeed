@@ -1,0 +1,5 @@
+src/data/**                         linguist-generated=true
+public/openapi/**                   linguist-generated=true
+src/content/docs/reference/**       linguist-generated=true
+obsidian-portfolio-design-system/** linguist-vendored=true
+docs/superpowers/**                 linguist-documentation=true

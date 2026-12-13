@@ -1,0 +1,18 @@
+---
+// Building a client in all five languages, as tabs, from examples/setup/<lang>/. Same tabs and
+// syncKey as SdkExample. The build fails if a file is missing.
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { LANGS, setupPath } from '../../lib/examples.mjs';
+
+const files = import.meta.glob('/examples/setup/*/*.{ts,go,java,py}', { query: '?raw', import: 'default', eager: true });
+const tabs = LANGS.map((lang) => {
+	const path = setupPath(lang.id);
+	const code = files[`/${path}`];
+	if (typeof code !== 'string') throw new Error(`SdkSetup: ${path} is missing`);
+	return { label: lang.label, lang: lang.lang, title: path.split('/').pop(), code: code.trim() };
+});
+---
+
+<Tabs syncKey="sdk-lang">
+	{tabs.map((t) => <TabItem label={t.label}><Code code={t.code} lang={t.lang} title={t.title} /></TabItem>)}
+</Tabs>
