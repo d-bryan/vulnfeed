@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
 )
 
 var enabled = []string{"cve/nvd", "cve/paloalto", "cpe/nvd", "oval/debian-12", "msrc/msrc"}

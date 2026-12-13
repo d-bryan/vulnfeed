@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/source"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/source"
 )
 
 const (

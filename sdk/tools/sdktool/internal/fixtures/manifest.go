@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
 )
 
 // Manifest is the identity of a snapshot data directory (ADR-0022): the

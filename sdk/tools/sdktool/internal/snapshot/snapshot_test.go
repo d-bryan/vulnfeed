@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/fixtures"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/fixtures"
 )
 
 func write(t *testing.T, root, rel, body string) {

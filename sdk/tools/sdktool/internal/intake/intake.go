@@ -7,9 +7,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/subset"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/subset"
 )
 
 // Repository paths, relative to the root.

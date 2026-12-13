@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
 )
 
 const name = "drift"

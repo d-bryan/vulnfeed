@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
 )
 
 // releaseTag is the only tag shape an SDK release has, the same pattern the

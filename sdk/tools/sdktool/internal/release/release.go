@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
 const (

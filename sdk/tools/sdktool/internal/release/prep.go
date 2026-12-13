@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
 )
 
 // Prep prepares the release of version on date: CHANGELOG.md gets its heading

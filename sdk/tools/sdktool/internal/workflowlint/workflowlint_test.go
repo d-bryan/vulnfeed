@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/testutil"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/testutil"
 )
 
 func fixture(name string) string {

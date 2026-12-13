@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
 )
 
 // BumpCheck fails when VERSION grew less than the changes since the latest

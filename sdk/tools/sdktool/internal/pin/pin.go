@@ -16,12 +16,12 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/cli"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/images"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/lock"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/run"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/source"
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/subset"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/images"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/lock"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/source"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/subset"
 )
 
 const (

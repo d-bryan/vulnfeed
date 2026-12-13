@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed-sdk/tools/sdktool/internal/testutil"
+	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/testutil"
 )
 
 // repo makes a git repository with gen/a.txt committed and enters it.
