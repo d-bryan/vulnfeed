@@ -431,13 +431,13 @@ test('releases: a component the manifest does not map is refused', async (t) => 
 });
 
 const SDK_FILES = {
-  'zeta/sdks/typescript-fetch/package.json': JSON.stringify({ name: '@x/fetch', version: '1.0.0' }),
-  'zeta/sdks/typescript-angular/package.json': JSON.stringify({ name: '@x/angular', version: '1.0.0' }),
-  'zeta/sdks/go/go.mod': 'module example.com/x/go\n',
-  'zeta/sdks/java/pom.xml': '<project><groupId>g</groupId><artifactId>a</artifactId><version>1.0.0</version></project>',
-  'zeta/sdks/java/src/main/java/g/a/ApiClient.java': 'class ApiClient {}\n',
-  'zeta/sdks/python/pyproject.toml': '[project]\nname = "x"\nversion = "1.0.0"\n',
-  'zeta/config/sdk-common.yaml': 'excludeOperations: []\n',
+  'zeta/typescript-fetch/package.json': JSON.stringify({ name: '@x/fetch', version: '1.0.0' }),
+  'zeta/typescript-angular/package.json': JSON.stringify({ name: '@x/angular', version: '1.0.0' }),
+  'zeta/go/go.mod': 'module example.com/x/go\n',
+  'zeta/java/pom.xml': '<project><groupId>g</groupId><artifactId>a</artifactId><version>1.0.0</version></project>',
+  'zeta/java/src/main/java/g/a/ApiClient.java': 'class ApiClient {}\n',
+  'zeta/python/pyproject.toml': '[project]\nname = "x"\nversion = "1.0.0"\n',
+  'zeta/codegen/config/sdk-common.yaml': 'excludeOperations: []\n',
   'zeta/spec/derived/openapi-3.0.yaml': 'openapi: 3.0.3\ninfo:\n  title: x\n  version: 0.4.0\npaths: {}\n',
 };
 const sdkManifest = { ...manifest, data: { sdk: { component: 'zeta', out: 'src/data/sdk.json' } } };
