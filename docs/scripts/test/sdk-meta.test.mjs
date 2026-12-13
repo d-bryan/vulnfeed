@@ -7,7 +7,7 @@ import { buildSdkMeta } from '../lib/sdk-meta.mjs';
 const EXPECTED = [
   { id: 'typescript-fetch', label: 'TypeScript', package: '@d-bryan/vulnfeed-sdk-fetch', version: '0.1.4', import: '@d-bryan/vulnfeed-sdk-fetch' },
   { id: 'typescript-angular', label: 'Angular', package: '@d-bryan/vulnfeed-sdk-angular', version: '0.1.4', import: '@d-bryan/vulnfeed-sdk-angular' },
-  { id: 'go', label: 'Go', package: 'github.com/d-bryan/vulnfeed-sdk/sdks/go', version: null, import: 'github.com/d-bryan/vulnfeed-sdk/sdks/go' },
+  { id: 'go', label: 'Go', package: 'github.com/d-bryan/vulnfeed/sdk/go', version: null, import: 'github.com/d-bryan/vulnfeed/sdk/go' },
   { id: 'java', label: 'Java', package: 'io.github.dbryan:vulnfeed-sdk', version: '0.1.4', import: 'io.github.dbryan.vulnfeed' },
   { id: 'python', label: 'Python', package: 'vulnfeed_sdk', version: '0.1.4', import: 'vulnfeed_sdk' },
 ];
@@ -52,7 +52,7 @@ name = "not-this-either"
 const FILES = {
   'typescript-fetch/package.json': JSON.stringify({ name: '@d-bryan/vulnfeed-sdk-fetch', version: '0.1.4' }),
   'typescript-angular/package.json': JSON.stringify({ name: '@d-bryan/vulnfeed-sdk-angular', version: '0.1.4' }),
-  'go/go.mod': 'module github.com/d-bryan/vulnfeed-sdk/sdks/go\n\ngo 1.22\n',
+  'go/go.mod': 'module github.com/d-bryan/vulnfeed/sdk/go\n\ngo 1.22\n',
   'java/pom.xml': POM,
   'python/pyproject.toml': PYPROJECT,
   'codegen/config/sdk-common.yaml': 'normalizer:\n  KEEP_ONLY_FIRST_TAG_IN_OPERATION: true\nexcludeOperations: [ready, health]\n',
