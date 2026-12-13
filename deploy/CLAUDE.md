@@ -31,9 +31,9 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
   - Only touch the kind cluster `vulnfeed` / context `kind-vulnfeed`. Never stop, prune or remove other projects' containers, volumes or clusters.
   - Every `kubectl` command, and every helm command that reaches a cluster, names the context: `--context kind-vulnfeed` / `--kube-context kind-vulnfeed`. Never rely on the current context; the Bash guard refuses commands that do.
   - The guard also refuses any Bash call that mentions kubectl, helm or kind together with `$(` or a backtick. That includes heredoc commit messages, so write such a message to a file and use `git commit -F <file>`.
-- **Sibling checkouts** (`vulnfeed`, `vulnfeed-client`, `vulnfeed-sdk`) are found from git's common dir (`git rev-parse --git-common-dir`), never `../`, because `../` is wrong inside `.claude/worktrees/`.
+- **Components** (`server/`, `web/`, `sdk/`) are directories of this repository, found from git's top level (`git rev-parse --show-toplevel`, or `REPO_ROOT`), never `../`, because `../` is wrong inside `.claude/worktrees/`.
   - Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`.
-  - Tilt builds the client image from its checkout. serve and the data image are the owner's local `localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3` (built in the vulnfeed checkout), which the `vulnfeed-images` step loads into the node with `scripts/load-images.sh`; `--from-source` builds serve instead. The stack never uses the charts' published defaults: `kind load` keeps a tag, not an index digest.
+  - Tilt builds the client image from `web/`. serve and the data image are the owner's local `localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3` (built in `server/`), which the `vulnfeed-images` step loads into the node with `scripts/load-images.sh`; `--from-source` builds serve instead. The stack never uses the charts' published defaults: `kind load` keeps a tag, not an index digest.
 - **Access:**
   - Access is loopback only: Tilt port-forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. The API has no authentication.
   - No NodePort, LoadBalancer, Ingress or kind `extraPortMappings`.
