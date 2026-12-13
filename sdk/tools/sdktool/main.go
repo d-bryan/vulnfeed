@@ -226,14 +226,19 @@ func report(sub, file, what string, findings []string, stdout io.Writer) error {
 	return cli.Fail(sub, file, fmt.Sprintf("%d %s", len(findings), what))
 }
 
-// pinCmd pins a server tag from its GitHub release, or from a local checkout
-// with --server-repo (capability spec-pinning).
+// pinCmd takes the server's spec from the workspace with --workspace (the
+// server beside the SDK in this checkout; MR-SDK-020), or pins a server tag from
+// its GitHub release, or from a local checkout with --server-repo (capability
+// spec-pinning).
 func pinCmd(args []string, stdout io.Writer) error {
-	const synopsis = "pin --tag <tag> [--server-repo <path>] [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
+	const synopsis = "pin (--workspace <server api dir> [--from-head] | --tag <tag> [--server-repo <path>]) [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
 	fs := flag.NewFlagSet("pin", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := pin.Options{Root: "."}
-	var serverRepo string
+	var serverRepo, workspace string
+	var fromHead bool
+	fs.StringVar(&workspace, "workspace", "", "the server's API directory, relative to the SDK directory (workspace intake)")
+	fs.BoolVar(&fromHead, "from-head", false, "workspace intake: read the files as committed at HEAD")
 	fs.StringVar(&o.Tag, "tag", "", "server tag")
 	fs.StringVar(&serverRepo, "server-repo", "", "local server checkout (local pin)")
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
@@ -241,8 +246,13 @@ func pinCmd(args []string, stdout io.Writer) error {
 	fs.StringVar(&o.Oasdiff, "oasdiff", "", "pinned oasdiff image")
 	fs.StringVar(&o.ServeImage, "serve-image", "localhost/vulnfeed:local", "local serve image")
 	fs.StringVar(&o.IngestImage, "ingest-image", "localhost/vulnfeed-ingest:local", "local ingest image")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.Tag == "" || o.SpectralVersion == "" || o.Oasdiff == "" {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.SpectralVersion == "" || o.Oasdiff == "" ||
+		(workspace == "") == (o.Tag == "") || (fromHead && workspace == "") || (serverRepo != "" && o.Tag == "") {
 		return cli.Usage("pin", synopsis)
+	}
+	if workspace != "" {
+		ws := source.Workspace{R: cmdrun.Exec{}, Root: o.Root, Dir: workspace, FromHead: fromHead}
+		return pin.Intake(cmdrun.Exec{Dir: o.Root}, ws, o, stdout)
 	}
 	o.Today = time.Now().UTC().Format("2006-01-02")
 	src := source.Release(cmdrun.Exec{}, "d-bryan/vulnfeed")

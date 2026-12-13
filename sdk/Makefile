@@ -11,6 +11,9 @@ SDKTOOL := build/sdktool
 GOLANGCI := go tool -modfile=../golangci-lint/go.mod golangci-lint
 SDKTOOL_SOURCES := $(shell find tools/sdktool -name '*.go' -o -name go.mod -o -name go.sum)
 
+# The server's API files, beside the SDK in the monorepo (MR-SDK-020).
+SERVER_API := ../server/api
+
 # Local pins (ADR-0014) record these locally built server images when present.
 SERVER_IMAGE ?= localhost/vulnfeed:local
 SERVER_INGEST_IMAGE ?= localhost/vulnfeed-ingest:local
@@ -47,7 +50,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # Append a target here and a matching CI job in .github/workflows/ci.yml together.
 CHECK_TARGETS := branch-check images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
+.PHONY: check $(CHECK_TARGETS) spec-intake pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -90,6 +93,13 @@ spec: $(SDKTOOL)
 	$(SDKTOOL) check30
 	$(SDKTOOL) parity
 	$(SDKTOOL) derive
+
+## spec-intake: take the server's spec from ../server/api in this checkout (FROM_HEAD=1: as committed at HEAD), check it, write spec/spec.lock, then run make spec (MR-SDK-020)
+spec-intake: $(SDKTOOL)
+	$(SDKTOOL) pin --workspace $(SERVER_API)$(if $(filter 1,$(FROM_HEAD)), --from-head) \
+		--engine $(ENGINE) --spectral-version $(SPECTRAL_VERSION) \
+		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
+	$(MAKE) spec
 
 ## pin: pin a d-bryan/vulnfeed release, make pin TAG=vX.Y.Z, or a local tag with SERVER_REPO=<path>
 pin: $(SDKTOOL)

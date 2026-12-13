@@ -2,9 +2,56 @@
 
 ## Purpose
 
-Defines how one tagged `d-bryan/vulnfeed` release is pinned as the single input for every generated output, and what the pin records about its spec files, its images and its source.
+Defines how the server's spec is taken as the single input for every generated output, from the server beside the SDK in the monorepo (workspace intake, MR-SDK-020) or from one tagged `d-bryan/vulnfeed` release, and what the lock records about its spec files, its images and its source.
 
 ## Requirements
+
+### Requirement: Workspace intake reads the server beside the SDK
+`make spec-intake` SHALL read `openapi.yaml` and `openapi-3.0.yaml` from `../server/api/`, the server's API directory in the same checkout as the SDK, from the working tree, or as committed at `HEAD` when `FROM_HEAD=1` is set; it SHALL apply the subset rules of a release pin, write the API changes and breaking change comparison of a release pin, and then run `make spec` and exit with its result. It SHALL NOT compare the spec's `info.version` with the server version (MR-SDK-020).
+
+#### Scenario: Workspace intake runs the spec pipeline
+- **GIVEN** the server's spec files under `../server/api/` pass the subset rules
+- **WHEN** `make spec-intake` is run
+- **THEN** both files under `spec/upstream/` are byte identical to the server's files
+- **AND** `make spec` runs and its exit code is the exit code of `make spec-intake`
+
+#### Scenario: Intake from HEAD ignores uncommitted edits
+- **GIVEN** `../server/api/openapi-3.0.yaml` has uncommitted edits
+- **WHEN** `make spec-intake FROM_HEAD=1` is run
+- **THEN** the pinned file is the version committed at `HEAD`, not the working copy
+
+### Requirement: Workspace intake records its source
+When the spec files of the workspace are accepted, `make spec-intake` SHALL write `spec/spec.lock` with source `workspace`; as `commit`, the last commit that changed either spec file (not `HEAD`: a committed lock cannot name the commit that holds it); as `version`, the highest server release tag merged into `HEAD` (`server/vX.Y.Z`, else the server's legacy `vX.Y.Z` tags); as `tag`, that version when the spec files at its tag are the files at `commit`, else the version and the first seven characters of `commit` joined by `+`; `dirty: true` with `-dirty` after the tag when the working tree files differ from `commit`; as `pinned_at`, the date of `commit`; the SHA-256, path and `info.version` of a release pin; and the image index digests of the server version's published images, kept from the previous lock while the server version is unchanged.
+
+#### Scenario: Workspace intake records its source
+- **GIVEN** the server's latest release tag merged into `HEAD` is `v0.1.3`, and its spec files are not the workspace's
+- **WHEN** `make spec-intake` finishes
+- **THEN** `spec/spec.lock` holds source `workspace`, version `v0.1.3`, tag `v0.1.3+<short commit>`, both spec hashes, the `info.version`, and the digests of `ghcr.io/d-bryan/vulnfeed:0.1.3` and `ghcr.io/d-bryan/vulnfeed-ingest:0.1.3`
+
+#### Scenario: Workspace intake records the last commit that changed the spec
+- **GIVEN** the last commit that changed `../server/api/openapi.yaml` or `../server/api/openapi-3.0.yaml` is not `HEAD`
+- **WHEN** `make spec-intake` finishes
+- **THEN** `spec/spec.lock` records that commit, not `HEAD`
+
+#### Scenario: Released server spec
+- **GIVEN** the spec files at the server's latest release tag `server/v0.2.0` are the files of the last commit that changed them
+- **WHEN** `make spec-intake` finishes
+- **THEN** `spec/spec.lock` records tag `v0.2.0`
+
+#### Scenario: Uncommitted server edits are marked dirty
+- **GIVEN** `../server/api/openapi-3.0.yaml` has uncommitted edits
+- **WHEN** `make spec-intake` finishes
+- **THEN** the pinned file is the working copy and `spec/spec.lock` records `dirty: true` and a tag ending in `-dirty`
+
+#### Scenario: Repeated intake of an unchanged spec
+- **GIVEN** a workspace intake was committed and only files outside `../server/api/` changed since
+- **WHEN** `make spec-intake` is run again
+- **THEN** no committed file changes, the changelog gains no API changes block, and no image is pulled
+
+#### Scenario: Changed server spec
+- **GIVEN** a commit changed `../server/api/openapi.yaml` after the last intake
+- **WHEN** `make spec-intake` is run
+- **THEN** `CHANGELOG.md` gains an API changes entry under `## Unreleased` naming both server tags
 
 ### Requirement: Pin reads the release's spec files
 When `SERVER_REPO` is not set, `make pin TAG=<tag>` SHALL require the GitHub release `<tag>` of `d-bryan/vulnfeed` to exist and read `api/openapi.yaml` and `api/openapi-3.0.yaml` from the commit that tag points to.

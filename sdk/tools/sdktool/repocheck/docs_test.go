@@ -40,7 +40,9 @@ func TestReferencesDocumentEveryOperationOfThePinnedRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	release := strings.TrimPrefix(l.Server.Tag, "v")
+	// The references show the spec's info.version. A workspace intake's
+	// server tag (vX.Y.Z+<commit>) is not in them (MR-SDK-020).
+	release := string(l.OpenAPI.InfoVersion)
 	for _, rel := range references {
 		b, err := os.ReadFile(filepath.Join(root(), rel))
 		if err != nil {

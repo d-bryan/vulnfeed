@@ -38,12 +38,22 @@ type Lock struct {
 	PinnedAt  Quoted  `yaml:"pinned_at"`
 }
 
-// Server identifies the pinned server release or local tag.
+// Server identifies the server the spec came from: a release or local tag, or
+// the workspace (the server beside the SDK in the same checkout).
 type Server struct {
 	Repo   string `yaml:"repo"`
 	Source string `yaml:"source"`
-	Tag    string `yaml:"tag"`
+	// Tag is the release or local tag; for a workspace intake, the server
+	// version the SDKs report as SERVER_TAG: vX.Y.Z when the spec is that
+	// release's, vX.Y.Z+<short commit> otherwise (MR-SDK-023).
+	Tag string `yaml:"tag"`
+	// Version is the highest server release tag merged into HEAD (workspace only).
+	Version Quoted `yaml:"version,omitempty"`
+	// Commit is the tagged commit; for a workspace intake, the last commit that
+	// changed the spec files.
 	Commit Quoted `yaml:"commit"`
+	// Dirty marks a workspace intake of uncommitted spec edits.
+	Dirty bool `yaml:"dirty,omitempty"`
 }
 
 // File is one pinned file and its SHA-256.
