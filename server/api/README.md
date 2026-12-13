@@ -20,6 +20,6 @@ This file is hand-written and sits beside the generated ones on purpose: a comme
 |---|---|---|
 | `sdk` | Both files, as its spec intake (replaces the old copy under `sdk/spec/upstream`) | Re-run intake, regenerate, and run the build, unit and contract tests and the docs check. A new operation also needs a scenario in every language target and examples where the SDK has them. |
 | `web` | Nothing directly: it consumes the generated TypeScript SDK | After the SDK is regenerated, run typecheck, tests and build, and update screens that use changed fields. |
-| `docs` | Both files, copied into `public/openapi` and rendered into `src/data/api.json` | Run `make sync` (and `make examples-check` for affected examples), then commit the output. `sync-check` stays red until that sync commit. |
+| `docs` | Both files, copied into `public/openapi` and rendered into `src/data/api.json` | Run `make -C docs sync` (and `make -C docs examples-check` for affected examples), then commit the output. `sync-check` stays red until that sync commit. |
 
 The root [`CLAUDE.md`](../../CLAUDE.md), section "Changing an interface between components", holds the table of what else changes with a server change, and the root [`CONTRIBUTING.md`](../../CONTRIBUTING.md) says to make those changes in the same pull request. The monorepo's architecture decision records, written in a later phase of the migration, will hold the full rules.
