@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed-sdk/sdks/go
+module github.com/d-bryan/vulnfeed/sdk/go
 
 go 1.23
 

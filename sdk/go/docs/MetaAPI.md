@@ -25,7 +25,7 @@ import (
 	"context"
 	"fmt"
 	"os"
-	openapiclient "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+	openapiclient "github.com/d-bryan/vulnfeed/sdk/go"
 )
 
 func main() {

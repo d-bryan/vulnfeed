@@ -16,7 +16,7 @@ For more information, please visit [https://github.com/d-bryan/vulnfeed](https:/
 Import the package in a go file in your project and run `go mod tidy`:
 
 ```go
-import vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+import vulnfeed "github.com/d-bryan/vulnfeed/sdk/go"
 ```
 
 To use a proxy, set the environment variable `HTTP_PROXY`:
