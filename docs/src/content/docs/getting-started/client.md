@@ -74,25 +74,25 @@ git clone https://github.com/d-bryan/vulnfeed-client.git
 git clone https://github.com/d-bryan/vulnfeed-charts.git
 ```
 
-The server has to be v0.1.1 or later, because the client's compose file includes the server's and builds it from `../vulnfeed`. The SDK checkout is only needed to refresh the vendored copy in `vendor/`. Run the commands below from the `vulnfeed-client` directory.
+The server has to be v0.1.1 or later, because the client's compose file includes the server's and builds it from `../vulnfeed`. The SDK checkout is only needed to refresh the vendored copy in `vendor/`. Run steps 1 and 2 from the repository root and the rest from `web/`.
 
 ### 1. Load the data into a host directory
 
-The server serves only what has been ingested, so an empty directory means empty screens. vulnfeed's Makefile fills the directory without a running stack, and `make -C` runs it in `../vulnfeed` and leaves you here for the next steps. These six loads are the minimum that lights up every screen and every link between them, and each run adds to the same directory:
+The server serves only what has been ingested, so an empty directory means empty screens. vulnfeed's Makefile fills the directory without a running stack, and `make -C server` runs it in `server/` without leaving the repository root. These six loads are the minimum that lights up every screen and every link between them, and each run adds to the same directory:
 
 ```sh
-make -C ../vulnfeed export SYNC="cve --feed paloalto"                  # Palo Alto advisories
-make -C ../vulnfeed export SYNC="cve --feed mitre"                     # the CVE Program's records
-make -C ../vulnfeed export SYNC="oval --family debian --release 12"    # Debian 12 advisories
-make -C ../vulnfeed export SYNC="oval --family alpine --release 3.24"  # Alpine 3.24
-make -C ../vulnfeed export SYNC=msrc                                   # Microsoft
-make -C ../vulnfeed export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
+make -C server export SYNC="cve --feed paloalto"                  # Palo Alto advisories
+make -C server export SYNC="cve --feed mitre"                     # the CVE Program's records
+make -C server export SYNC="oval --family debian --release 12"    # Debian 12 advisories
+make -C server export SYNC="oval --family alpine --release 3.24"  # Alpine 3.24
+make -C server export SYNC=msrc                                   # Microsoft
+make -C server export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
 ```
 
 The NVD CPE dictionary is the heavy part: it unpacks about 8.7 GiB into the ingest container's `/tmp`, so give the Podman machine room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/deploy/README.md)). Or load every source in one go:
 
 ```sh
-make -C ../vulnfeed export     # every source into ../vulnfeed/data
+make -C server export     # every source into server/data
 ```
 
 That downloads more than 3 GB and takes about 20 minutes. I chose the six for reasons that show up on screen:
@@ -101,19 +101,19 @@ That downloads more than 3 GB and takes about 20 minutes. I chose the six for re
 - Debian names its advisories and Alpine names none, so the Alpine Advisories tab is always empty.
 - Palo Alto's records carry CPE rows, which is what **CVEs by CPE** matches against. Try `cpe:/o:paloaltonetworks:pan-os`.
 
-Sanity check: `../vulnfeed/data` now holds a `status/` directory and, for each item you loaded, a `CURRENT` file naming its live generation.
+Sanity check: `server/data` now holds a `status/` directory and, for each item you loaded, a `CURRENT` file naming its live generation.
 
 On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing, and the stack's read-only bind reads that directory with no option of its own. The client README records the whole path working with Podman 6.2.1 on macOS 27 and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, all on 2026-12-11, and Docker on Linux as not tested ([client README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#run-it)).
 
 ### 2. Point `VULNFEED_DATA` at it
 
-Set `VULNFEED_DATA` to that directory as an absolute path. Set it in the shell, in a `.env` here, or in `../vulnfeed/deploy/.env`; that order wins.
+Set `VULNFEED_DATA` to that directory as an absolute path. Set it in the shell, in `web/.env`, or in `server/deploy/.env`; that order wins.
 
 ```sh
-echo "VULNFEED_DATA=$(cd ../vulnfeed/data && pwd)" >> .env
+echo "VULNFEED_DATA=$(cd server/data && pwd)" >> web/.env
 ```
 
-The variable is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `../vulnfeed/deploy`, not this repo, so use an absolute one. The directory must exist before `up`, and on macOS it must be somewhere the Podman machine shares, such as under your home directory.
+The variable is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `server/deploy`, not `web/`, so use an absolute one. The directory must exist before `up`, and on macOS it must be somewhere the Podman machine shares, such as under your home directory.
 
 Sanity check: the last line of `.env` is `VULNFEED_DATA=` followed by a path that starts with `/`.
 
@@ -127,7 +127,7 @@ Then open `http://127.0.0.1:3000`.
 
 Sanity check: `podman compose ps` lists `vulnfeed-client-web` and `vulnfeed-client-serve`. The first build takes a while, because the server image builds from `../vulnfeed`. The **Sources** screen shows `ok` for each feed you loaded, and everything else reads `never-loaded`.
 
-Don't load data through this stack's own `ingest` service. It binds the same directory as the server and would write into your export. Rerun the `make -C ../vulnfeed export` commands from step 1 to refresh the data instead.
+Don't load data through this stack's own `ingest` service. It binds the same directory as the server and would write into your export. Rerun the `make -C server export` commands from step 1 to refresh the data instead.
 
 ### 4. Stop it
 

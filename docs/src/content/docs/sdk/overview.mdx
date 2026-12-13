@@ -23,21 +23,21 @@ The SDKs leave out {sdk.excludedOperations.flatMap((id, i) => [i ? ' and ' : '',
 
 ## Getting them
 
-The SDKs are not published to any package registry, by decision ([ADR-0010](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0010-no-publishing-versioning-and-changelog.md)), and the README says to use them from a local checkout. Each SDK folder's README shows how for its language, and the commands below come from those READMEs, from the SDK's own `Makefile` and `go.mod`, from the client's `package.json` and from the [testing spec](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/specs/SPEC-003-testing.md) for Python. I use `../vulnfeed-sdk` for the checkout, so adjust the path to wherever yours sits.
+The SDKs are not published to any package registry, by decision ([ADR-0010](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0010-no-publishing-versioning-and-changelog.md)), and the README says to use them from a local checkout. Each SDK folder's README shows how for its language, and the commands below come from those READMEs, from the SDK's own `Makefile` and `go.mod`, from the client's `package.json` and from the [testing spec](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/specs/SPEC-003-testing.md) for Python. The SDKs are in the `sdk/` directory of the vulnfeed repository, and `<vulnfeed>` below is the path to your clone of it.
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
     `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise trust && mise install` in the SDK checkout, per the README). Then pack and add the tarball.
 
     ```sh
-    make -C ../vulnfeed-sdk build LANG=typescript-fetch
+    make -C <vulnfeed>/sdk build LANG=typescript-fetch
     mkdir -p vendor
-    pnpm --dir ../vulnfeed-sdk/sdks/typescript-fetch pack \
+    pnpm --dir <vulnfeed>/sdk/sdks/typescript-fetch pack \
       --pack-destination "$PWD/vendor"
-    pnpm add ./vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz
+    pnpm add ./vendor/*vulnfeed-sdk-fetch-0.1.4.tgz
     ```
 
-    `pnpm add` of a local tarball writes the same `file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz` dependency that the client commits, and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I ran these four commands on 2026-12-11 from a new project next to an SDK checkout at 0.1.4: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
+    `pnpm add` of a local tarball writes the same `file:` dependency on a tarball under `vendor/` that the client commits, and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I ran these four commands on 2026-12-11 from a new project next to an SDK checkout at 0.1.4: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
 
     The fetch folder's [README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
   </TabItem>
@@ -45,8 +45,8 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then link the built package into your project with `npm link`. That is the route the [README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/typescript-angular/README.md) describes, and I ran it on 2026-12-11 against the 0.1.4 SDK with a new Angular 22.3 app. Its `dist.tgz` route has no step that creates the tarball, so I skip that one.
 
     ```sh
-    make -C ../vulnfeed-sdk build LANG=typescript-angular
-    (cd ../vulnfeed-sdk/sdks/typescript-angular/dist && npm link)
+    make -C <vulnfeed>/sdk build LANG=typescript-angular
+    (cd <vulnfeed>/sdk/sdks/typescript-angular/dist && npm link)
     npm link @d-bryan/vulnfeed-sdk-angular
     ```
 
@@ -58,7 +58,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     Import the package, point `replace` at the checkout in your `go.mod`, and run `go mod tidy` ([Go README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/go/README.md)). The SDK's own [kb-superseded example](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/examples/go/kb-superseded/go.mod) does the same with a relative path.
 
     ```text wrap
-    replace github.com/d-bryan/vulnfeed-sdk/sdks/go => ../vulnfeed-sdk/sdks/go
+    replace github.com/d-bryan/vulnfeed-sdk/sdks/go => <vulnfeed>/sdk/sdks/go
     ```
 
     ```sh
@@ -69,7 +69,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     Install it into your local Maven repository, then depend on `io.github.dbryan:vulnfeed-sdk` ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/java/README.md)). It needs Java 11 or later.
 
     ```sh
-    cd ../vulnfeed-sdk/sdks/java
+    cd <vulnfeed>/sdk/sdks/java
     mvn clean install
     ```
   </TabItem>
@@ -77,7 +77,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     An editable install from the checkout ([testing spec](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/specs/SPEC-003-testing.md), which uses it for its own tests). The package README offers `pip install git+https://github.com/d-bryan/vulnfeed-sdk.git`, which does not work as written even for a reachable repo: the Python package is in `sdks/python` and the repo root has none, so that URL would need `#subdirectory=sdks/python`.
 
     ```sh
-    pip install -e ../vulnfeed-sdk/sdks/python
+    pip install -e <vulnfeed>/sdk/sdks/python
     ```
   </TabItem>
 </Tabs>

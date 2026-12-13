@@ -79,7 +79,7 @@ git clone https://github.com/d-bryan/vulnfeed-sdk.git
 git clone https://github.com/d-bryan/vulnfeed-client.git
 ```
 
-The siblings are found from git's common dir, so the same layout works from a worktree. `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` override where each one is, and `VF_ROOT` sets their parent directory.
+The Tiltfile finds the components from the repository root (`git rev-parse --show-toplevel`, or `REPO_ROOT` when set), so the same layout works from a worktree. `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` default to `server`, `web` and `sdk` under that root, and override where each one is.
 
 It also needs about 25 GB free on the Podman machine's disk, for the node's copy of a full data image, and about 12 GB free in the host's temp directory while that image loads.
 
@@ -94,10 +94,10 @@ scripts/verify-export-data.sh
 
 The full export downloads more than 3 GB and takes about 20 minutes, and the NVD CPE feed unpacks about 8.7 GiB into the ingest container's `/tmp`, so the Podman machine needs room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/server/deploy/README.md)). `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
 
-Then build both images with vulnfeed's own targets, from the `vulnfeed-charts` directory:
+Then build both images with vulnfeed's own targets, from the repository root:
 
 ```sh
-make -C ../vulnfeed image image-data IMAGE_TAG=0.1.3
+make -C server image image-data IMAGE_TAG=0.1.3
 ```
 
 `make image` builds `localhost/vulnfeed:<tag>` and `localhost/vulnfeed-ingest:<tag>`, `make image-data` builds `localhost/vulnfeed-data:<tag>`, and each replaces only its own tags. With an export already there, both took 1 min 39 s on an Apple silicon Mac ([charts README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/deploy/README.md#run-the-stack)).
