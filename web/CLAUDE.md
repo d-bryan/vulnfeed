@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed server, talking to it only through the generated TypeScript fetch SDK. README.md covers running the stack and loading data.
+
+## Commands
+
+- Package manager is **pnpm 12** (pinned in `mise.toml` and `packageManager`). Never use npm/npx or create `package-lock.json`. Use `pnpm exec <bin>` for tools.
+- Single test file / test: `pnpm exec vitest run src/features/cve/CveListPages.test.tsx -t "refuses invalid IDs"`
+- Format check (no script for it): `pnpm exec prettier --check .` — `pnpm format` writes.
+- `make check`: every CI check (typecheck, oxlint, tests, Prettier, README links, script tests, compose drift, build) — the static half of the done gate. `make help` lists targets.
+- `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR from a feature branch into `master`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
+- Releases: the owner pushes tag `vX.Y.Z` on `master` (`package.json`'s version); `.github/workflows/release.yml` checks it, pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z` and `:X.Y` and creates the Release. `make ci-release TAG=vX.Y.Z` runs its checks under act, from a clone (not a worktree). See CONTRIBUTING.md.
+- Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
+- See a change in the real stack (:3000): `podman compose up --build -d client` from the main checkout.
+- Refresh the SDK: `pnpm sdk:pack` (needs `../vulnfeed-sdk`; `scripts/sdk-pack.sh`). It rewrites the `file:vendor/...tgz` dependency itself; commit the new tarball, `package.json` and `pnpm-lock.yaml`.
+- pnpm refuses package versions published less than a day ago (default `minimumReleaseAge`); an install picking an older patch than expected is that, not a bug.
+
+## Done gate
+
+A change is done only when typecheck, oxlint, all tests, `prettier --check .`, `make links` and `pnpm build` pass (`make check`) **and** UI changes have been checked in a browser against the running stack. Use `/verify-change`.
+
+## Git
+
+- Branch `feature/<name>` from `master` and open its PR into `master`; it merges with a merge commit. `master` is the source of truth: never commit or push to it directly. The user reviews and merges. See CONTRIBUTING.md.
+- Conventional commits (`feat:`, `fix:`, `docs:`, `style:`, `chore:`) with a body explaining why.
+- In a new worktree under `.claude/worktrees/`, run `pnpm install` first (`mise trust` if mise asks). `../vulnfeed` and `../vulnfeed-sdk` don't resolve there: run compose and `sdk:pack` from the main checkout.
+
+## Stack quirks
+
+- The SDK is a vendored tarball (`file:vendor/...tgz`), not a `file:../` link, so the container build needs only this repo. Linting is oxlint, not ESLint.
+- Routing is the `react-router` package (v8), not `react-router-dom`.
+- `verbatimModuleSyntax` + `erasableSyntaxOnly`: use `import type`, no enums or parameter properties.
+- Vitest globals are on: don't import `vi`/`describe`/`it`.
+
+## App rules
+
+- Every request goes through an SDK `*Api` from `useApis()`, via `useSdkQuery`/`useSdkInfiniteQuery` (they record the call for `SdkCallCard`). Never hand-written `fetch`. vulnfeed has no CORS, so `basePath` stays `''`.
+- Every result offers Raw JSON.
+- Form inputs live in the URL; forms are keyed on the URL value (`key={cpe}`) so Try chips and Back/Forward refill them.
+- URL builders live only in `src/paths.ts`. Try-chip values live in `src/examples.ts` and must exist in the README's data set.
+- Treat every `T[] | null` from the SDK as empty.
+- `notFoundAsEmpty` only for `getCve`, `getMsrcVulnerability`, `getKbSupersedence`.
+- MSRC HTML is rendered as plain text (`htmlToText`), never `dangerouslySetInnerHTML`.
+- CVE IDs are upper-cased; KB IDs lose the `KB` prefix. CPE links pass the 2.2 `uri`; WFN-escaped names (`pan\-os`) go to the SDK unchanged and are unescaped (`unescapeWfn`) only for display.
+- OVAL links and pickers default to a release that has data loaded.
+- Adding a screen: follow the `new-sdk-screen` skill.
+
+## nginx / compose
+
+- `nginx/vulnfeed-client.conf.template` is rendered into `/tmp` at start (read-only root fs).
+- Keep `resolver` + `proxy_pass` through a variable: it re-resolves vulnfeed per request, so a server restart doesn't cause 504s.
+- Keep the Host allowlist (`NGINX_SERVER_NAMES`, default localhost/127.0.0.1/[::1], else 421): it preserves vulnfeed's DNS-rebinding protection.
+- The upstream is `NGINX_VULNFEED_UPSTREAM` (default `http://vulnfeed:8080`, the compose service). Both defaults live in the Dockerfile's `ENV` and must keep matching compose; vulnfeed-charts sets both.
+- `NGINX_ENVSUBST_FILTER=^NGINX_` stops envsubst from eating nginx's own `$vars`.
+- After changing the template or those `ENV`s, run `make nginx-test` (needs Podman).

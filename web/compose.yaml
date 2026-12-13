@@ -1,0 +1,44 @@
+# vulnfeed-client with the vulnfeed server it talks to, built from source.
+#
+#   (cd ../vulnfeed && make export)     # load data into ../vulnfeed/data; see README.md
+#   podman compose up --build -d        # or docker compose
+#   open http://127.0.0.1:3000
+#
+# Needs the sibling checkout ../vulnfeed (the server is built from it) and
+# VULNFEED_DATA, the absolute path of a vulnfeed export, set in the shell,
+# this repo's .env or ../vulnfeed/deploy/.env (that order wins).
+# Compose 2.20 or later (include).
+# The SDK is the vendored tarball in vendor/ (pnpm sdk:pack refreshes it).
+name: vulnfeed-client
+
+include:
+  # vulnfeed's own deployment (serve and the ingest profile), unchanged, with
+  # compose.vulnfeed.yaml merged over it for this stack's names, port and data.
+  # Its paths resolve relative to ../vulnfeed/deploy, and its variables also
+  # come from ../vulnfeed/deploy/.env.
+  - path:
+      - ../vulnfeed/deploy/compose.yaml
+      - ./compose.vulnfeed.yaml
+
+services:
+  client:
+    build:
+      context: .
+    image: localhost/vulnfeed-client:local
+    container_name: vulnfeed-client-web
+    hostname: vulnfeed-client-web
+    # nginx serves the app and proxies /v1 to the vulnfeed service.
+    ports:
+      - '127.0.0.1:${VULNFEED_CLIENT_PORT:-3000}:8080'
+    depends_on:
+      - vulnfeed
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - vulnfeed
