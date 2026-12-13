@@ -51,7 +51,7 @@ Skip step 2 and start on a new volume filled from vulnfeed's demo data image, ab
 podman compose -f compose.published.yaml --profile demo up -d
 ```
 
-It holds those six loads except Palo Alto, whose terms don't allow redistributing its data, so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume ([compose README]({B}deploy/compose/README.md#from-published-images)). Use the **Start the tour** link on **Sources**, which opens `CVE-2023-38545` (curl's SOCKS5 overflow) and leads on to its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it and the updates that supersede those KBs.
+It holds those six loads except Palo Alto, whose terms don't allow redistributing its data, so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume ([compose README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/compose/README.md#from-published-images)). Use the **Start the tour** link on **Sources**, which opens `CVE-2023-38545` (curl's SOCKS5 overflow) and leads on to its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it and the updates that supersede those KBs.
 
 ## 3. Stop it
 
