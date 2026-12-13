@@ -6,14 +6,6 @@ const MAX_BUFFER = 64 * 1024 * 1024;
 
 const git = (repoDir, ...args) => run('git', ['-C', repoDir, ...args], { maxBuffer: MAX_BUFFER, encoding: 'utf8' });
 
-/**
- * Update origin/master and the tags in the source repo (the only network call the sync makes).
- * The tags give the latest release (`releases.json`); a fetch of one branch does not bring them.
- */
-export async function fetchMaster(repoDir) {
-  await git(repoDir, 'fetch', '--quiet', '--tags', 'origin', 'master');
-}
-
 /** Full 40-hex SHA of `ref`, or a "ref not found" error. */
 export async function resolveCommit(repoDir, ref) {
   try {
@@ -34,7 +26,7 @@ export async function hasCommit(repoDir, sha) {
   }
 }
 
-/** Sorted repo-relative paths of the blobs directly inside `dir` at commit `sha`. Subdirectories are skipped. */
+/** Sorted paths (relative to the repository root, like every path here) of the blobs directly inside `dir` at commit `sha`. Subdirectories are skipped. */
 export async function listFiles(repoDir, sha, dir) {
   const { stdout } = await git(repoDir, 'ls-tree', '-z', sha, '--', `${dir.replace(/\/+$/, '')}/`);
   return stdout
@@ -49,13 +41,13 @@ export async function listFiles(repoDir, sha, dir) {
     .sort();
 }
 
-/** Sorted repo-relative paths of every blob under `dir` at commit `sha`, at any depth. */
+/** Sorted root-relative paths of every blob under `dir` at commit `sha`, at any depth. */
 export async function listTree(repoDir, sha, dir) {
   const { stdout } = await git(repoDir, 'ls-tree', '-r', '-z', '--name-only', sha, '--', `${dir.replace(/\/+$/, '')}/`);
   return stdout.split('\0').filter(Boolean).sort();
 }
 
-/** File content at commit `sha`, read from the object database (never the working tree). */
+/** File content of the root-relative `path` at commit `sha`, read from the object database (never the working tree). */
 export async function readFile(repoDir, sha, path) {
   const { stdout } = await git(repoDir, 'show', `${sha}:${path}`);
   return stdout;
@@ -65,4 +57,25 @@ export async function readFile(repoDir, sha, path) {
 export async function tagsMergedInto(repoDir, sha) {
   const { stdout } = await git(repoDir, 'for-each-ref', `--merged=${sha}`, '--format=%(refname:short)', 'refs/tags/');
   return stdout.split('\n').filter(Boolean).sort();
+}
+
+/**
+ * The newest commit reachable from `ref` that changed any of the root-relative `paths` (a path may be a
+ * directory), or null when none did. Paths are literal, never globs. A committed file cannot name its own
+ * commit, so the sync records this commit instead of `ref`: it stays put while unrelated commits land.
+ */
+export async function lastCommitTouching(repoDir, ref, paths) {
+  if (paths.length === 0) return null;
+  const { stdout } = await git(repoDir, '--literal-pathspecs', 'log', '-1', '--format=%H', ref, '--', ...paths);
+  return stdout.trim() || null;
+}
+
+/** The root-relative `paths` that do not exist (as a file or a directory) at commit `sha`, in input order. */
+export async function missingPaths(repoDir, sha, paths) {
+  if (paths.length === 0) return [];
+  const child = run('git', ['-C', repoDir, 'cat-file', '--batch-check'], { maxBuffer: MAX_BUFFER, encoding: 'utf8' });
+  child.child.stdin.end(paths.map((p) => `${sha}:${p}\n`).join(''));
+  const { stdout } = await child;
+  const lines = stdout.split('\n');
+  return paths.filter((_, i) => lines[i].endsWith(' missing'));
 }

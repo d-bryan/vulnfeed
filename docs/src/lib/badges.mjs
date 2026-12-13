@@ -6,7 +6,7 @@ const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eig
 
 export function heroBadges({ releases, sdk }) {
   const badges = [];
-  if (releases.vulnfeed) badges.push({ label: `Server ${releases.vulnfeed} released`, status: 'healthy' });
+  if (releases.server) badges.push({ label: `Server ${releases.server} released`, status: 'healthy' });
 
   // Go modules carry no version of their own, so only the packages that do are compared.
   const versions = [...new Set(sdk.sdks.map((s) => s.version).filter(Boolean))];
