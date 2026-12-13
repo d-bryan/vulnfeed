@@ -26,7 +26,7 @@ The charts' own defaults are the published images instead, pinned by digest: the
 
 ### 1. Two independent charts, not an umbrella
 
-I picked two independent charts, one for the server and one for the client, that Tilt installs in order, the client after the server ([Tiltfile](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/Tiltfile)). Both also install with plain Helm, and the client chart finds the server through the server chart's Service by name, so the two only have to share a namespace ([values.yaml](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/charts/vulnfeed-client/values.yaml)).
+I picked two independent charts, one for the server and one for the client, that Tilt installs in order, the client after the server ([Tiltfile](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/Tiltfile)). Both also install with plain Helm, and the client chart finds the server through the server chart's Service by name, so the two only have to share a namespace ([values.yaml](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/charts/vulnfeed-client/values.yaml)).
 
 The cost is two installs instead of one, and an order a plain Helm user keeps by hand ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/README.md#install-with-helm)).
 

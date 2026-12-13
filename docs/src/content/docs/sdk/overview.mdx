@@ -27,7 +27,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
-    `vulnfeed-client` packs the SDK into a tarball it commits and depends on that file (the `sdk:pack` script in its [package.json](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/package.json)). The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/sdk/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise trust && mise install` in the SDK checkout, per the README). Then pack and add the tarball.
+    `vulnfeed-client` depends on the SDK as a pnpm workspace link (`workspace:*` in its [package.json](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/package.json), so it needs no tarball); a project outside this repository packs one. The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/sdk/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise trust && mise install` in the SDK checkout, per the README). Then pack and add the tarball.
 
     ```sh
     make -C <vulnfeed>/sdk build LANG=typescript-fetch

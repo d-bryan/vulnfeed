@@ -6,11 +6,11 @@ sidebar:
   label: Full stack
 ---
 
-The full stack runs the server and the client on Kubernetes, from vulnfeed-charts. There are two ways in. The published charts install on a kind cluster in about a minute, with every image pulled from GHCR and vulnfeed's demo data set mounted as an image. The source build has Tilt build and load the images from the four checkouts, install both charts and run the smoke checks: that is the one end-to-end check of all four repos together, and it runs on your machine, never in CI.
+The full stack runs the server and the client on Kubernetes, from the charts in `deploy/`. There are two ways in. The published charts install on a kind cluster in about a minute, with every image pulled from GHCR and vulnfeed's demo data set mounted as an image. The source build has Tilt build and load the images from the `server/`, `web/` and `sdk/` directories, install both charts and run the smoke checks: that is the one end-to-end check of the server, the client, the SDK and the charts together, and it runs on your machine, never in CI.
 
 There is no load step either way. The server reads its data from a data image, mounted read-only, so the data is there when it starts.
 
-This is the largest path. It is for anyone who wants to see the four repos work together on Kubernetes. For less, [the server path](/vulnfeed/getting-started/server/) and [the client path](/vulnfeed/getting-started/client/) need no cluster.
+This is the largest path. It is for anyone who wants to see the components work together on Kubernetes. For less, [the server path](/vulnfeed/getting-started/server/) and [the client path](/vulnfeed/getting-started/client/) need no cluster.
 
 ## Prerequisites
 
@@ -18,10 +18,11 @@ This is the largest path. It is for anyone who wants to see the four repos work 
 - [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml` (kind, Tilt, Helm, kubectl and the rest). The Makefile puts those versions first on its PATH, so `make` uses them even without `mise activate`.
 - Kubernetes 1.36 or later with a container runtime that supports image volumes, because the server mounts its data as one. The kind node in this repo runs Kubernetes v1.37.0 with containerd 2.3.4, which supports it, so the local cluster has what it needs.
 
-Clone the charts, then install the pinned tools from the `vulnfeed-charts` directory:
+Clone the repository, then install the pinned tools from its `deploy/` directory:
 
 ```sh
-git clone https://github.com/d-bryan/vulnfeed-charts.git
+git clone https://github.com/d-bryan/vulnfeed.git
+cd vulnfeed/deploy
 ```
 
 ```sh
@@ -52,7 +53,7 @@ Then open `http://127.0.0.1:3000`.
 
 `--wait` returns once the server is ready with all its data, which means after the node pulls the demo data image (about 1.0 GB). On a fresh kind node, Kubernetes v1.37.0 on a Podman machine on Apple silicon, the charts README records 45 s for the server install, 41 s of it pulling the data image, and 5 s for the client ([charts README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/README.md#quick-install)).
 
-The charts are also published to GHCR as OCI charts from 0.3.0, so the clone is only needed for `make cluster` and the pinned tools. kind switches your current kube context to `kind-vulnfeed` when it creates the cluster, and these two lines install into the current context:
+The charts are also published to GHCR as OCI charts from 0.3.0, so the clone is only needed for `make cluster` and the pinned tools; run every command on this page from `deploy/`, unless it says otherwise. kind switches your current kube context to `kind-vulnfeed` when it creates the cluster, and these two lines install into the current context:
 
 ```sh
 helm install vulnfeed oci://ghcr.io/d-bryan/charts/vulnfeed --version 0.3.0 --wait --timeout 10m
@@ -71,25 +72,20 @@ make cluster-delete   # delete it
 
 ## From source with Tilt
 
-This way builds the client image from its checkout, runs the server and the data from images you build in the vulnfeed checkout, and finishes with the smoke checks. It needs all four repos in one directory: Tilt runs the smoke checks from the server's and the SDK's checkouts, and it stops at load time, naming the variable, if one is missing.
+This way builds the client image from `web/`, runs the server and the data from images you build from `server/`, and finishes with the smoke checks. It needs nothing beyond the clone you made above: Tilt runs the smoke checks from `server/` and `sdk/`, and it stops at load time, naming the variable, if one is missing.
 
-```sh
-git clone https://github.com/d-bryan/vulnfeed.git
-git clone https://github.com/d-bryan/vulnfeed-sdk.git
-git clone https://github.com/d-bryan/vulnfeed-client.git
-```
-
-The Tiltfile finds the components from the repository root (`git rev-parse --show-toplevel`, or `REPO_ROOT` when set), so the same layout works from a worktree. `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` default to `server`, `web` and `sdk` under that root, and override where each one is.
+The Tiltfile is at the repository root and finds the components from there (`git rev-parse --show-toplevel`, or `REPO_ROOT` when set), so the same layout works from a worktree. `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` default to `server`, `web` and `sdk` under that root, and override where each one is.
 
 It also needs about 25 GB free on the Podman machine's disk, for the node's copy of a full data image, and about 12 GB free in the host's temp directory while that image loads.
 
 ### 1. Build the server and data images
 
-The stack runs `localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3`. The data image is built from the `vulnfeed` checkout's `data/` directory, and it needs a full export there: `make export` with every default item, then [`scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/scripts/verify-export-data.sh), both run from the `vulnfeed` checkout.
+The stack runs `localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3`. The data image is built from `server/data`, and it needs a full export there: `make -C server export` with every default item, then [`server/scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/scripts/verify-export-data.sh), both run from the repository root.
 
 ```sh
-make export
-scripts/verify-export-data.sh
+cd ..    # the repository root, if you are still in deploy/
+make -C server export
+server/scripts/verify-export-data.sh
 ```
 
 The full export downloads more than 3 GB and takes about 20 minutes, and the NVD CPE feed unpacks about 8.7 GiB into the ingest container's `/tmp`, so the Podman machine needs room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/deploy/README.md)). `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
@@ -104,7 +100,7 @@ make -C server image image-data IMAGE_TAG=0.1.3
 
 ### 2. Bring the stack up
 
-Run everything below from the `vulnfeed-charts` directory. Pick one of the next two. `make up` is for poking around, and `make e2e` is for the single yes or no.
+Run everything below from the `deploy/` directory (`make -C deploy <target>` from the repository root does the same, and so does `mise run stack:up` at the root). Pick one of the next two. `make up` is for poking around, and `make e2e` is for the single yes or no.
 
 ```sh
 make up     # create the kind cluster if needed, then tilt up (UI on http://localhost:10350)
@@ -120,7 +116,7 @@ Both create the cluster if it is not there, and both set the three variables tha
 
 Both run the charts with the dev values, not their published defaults: the server and its data come from the two images you built, and the `vulnfeed-images` step loads them into the node. `kind load` keeps an image's tag but not its multi-platform index digest, which is why the local stack stays on local tags. The step skips any image the node already has with the same image ID. The first load of the 12 GB data image takes about two minutes, and later runs skip it. Nothing is ingested: the smoke checks run as soon as the server and the client are up.
 
-`make up TILT_ARGS=--from-source` builds the server image from the vulnfeed checkout instead of loading it. The data image is still loaded. `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.3`).
+`make up TILT_ARGS=--from-source` builds the server image from `server/` instead of loading it. The data image is still loaded. `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.3`).
 
 Sanity check with `make up`: the Tilt UI on `http://localhost:10350` shows `vulnfeed-images` going green first, then the server and the client, and the app and the API appear at these addresses.
 
@@ -147,7 +143,7 @@ make down   # tilt down, then delete the cluster
 - **Image builds fail with `failed to dial gRPC: unable to upgrade to h2c, received 404`.** BuildKit is on. Podman's API has no BuildKit session endpoint, and `make up` and `make e2e` set `DOCKER_BUILDKIT=0` for you, so this shows up when you run Tilt by hand.
 - **Tilt refuses to start.** It accepts only the `kind-vulnfeed` kube context. kind switches to it when it creates the cluster, and every command in the repo names the context explicitly.
 - **`[Docker Prune] ... Not Found` in the Tilt log.** Harmless. Podman does not implement the build-cache prune endpoint.
-- **`vulnfeed-images` stops and names an image.** That image is missing from Podman. It prints the make target that builds it, and it stops before anything loads. Run it in the vulnfeed checkout.
+- **`vulnfeed-images` stops and names an image.** That image is missing from Podman. It prints the make target that builds it, and it stops before anything loads. Run it from the repository root.
 - **The load runs out of disk.** The data image needs about 12 GB free in the host's temp directory while `kind load` runs, and about 25 GB on the Podman machine. `make down` frees the node's copy.
 - **A rebuilt image changes nothing.** The same tag with new content changes nothing in the Deployment. Re-run `vulnfeed-images` from the Tilt UI, or restart `make up`: it sees the new image ID, loads it and restarts the server.
 - **On another cluster the server pod never becomes ready.** Image volumes need Kubernetes 1.36 or later and a runtime that supports them: CRI-O since 1.31, containerd since 2.1. Helm cannot see the runtime, so on one without image volumes the chart installs, the pod never becomes ready and `--wait` times out. `kubectl describe pod` on it shows why ([chart requirements](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/charts/vulnfeed/README.md#requirements)).

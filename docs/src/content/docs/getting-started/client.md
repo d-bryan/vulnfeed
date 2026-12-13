@@ -6,7 +6,7 @@ sidebar:
   label: Server and client
 ---
 
-The client publishes a compose file that runs its own image and the server's, so one command starts the browser app and the API together, with nothing to clone or build. There is no database container: the server reads a data directory, filled by `ingest` or by vulnfeed's demo data image.
+The repository publishes a compose file, `deploy/compose/compose.published.yaml`, that runs the client's image and the server's, so one command starts the browser app and the API together, with nothing to clone or build. There is no database container: the server reads a data directory, filled by `ingest` or by vulnfeed's demo data image.
 
 This path is for anyone who wants to click through every API call in a browser. If you only want curl, [the server path](/vulnfeed/getting-started/server/) is smaller. If you want it on Kubernetes, that is [the full stack](/vulnfeed/getting-started/full-stack/).
 
@@ -22,7 +22,7 @@ The images are the client's `ghcr.io/d-bryan/vulnfeed-client` 0.1.0 and the serv
 
 ```sh
 mkdir vulnfeed-client && cd vulnfeed-client
-curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed-client/master/compose.published.yaml
+curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/deploy/compose/compose.published.yaml
 podman compose -f compose.published.yaml up -d
 ```
 
@@ -51,7 +51,7 @@ Skip step 2 and start on a new volume filled from vulnfeed's demo data image, ab
 podman compose -f compose.published.yaml --profile demo up -d
 ```
 
-It holds those six loads except Palo Alto, whose terms don't allow redistributing its data, so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume ([client README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#quick-start)). Use the **Start the tour** link on **Sources**, which opens `CVE-2023-38545` (curl's SOCKS5 overflow) and leads on to its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it and the updates that supersede those KBs.
+It holds those six loads except Palo Alto, whose terms don't allow redistributing its data, so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume ([compose README]({B}deploy/compose/README.md#from-published-images)). Use the **Start the tour** link on **Sources**, which opens `CVE-2023-38545` (curl's SOCKS5 overflow) and leads on to its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it and the updates that supersede those KBs.
 
 ## 3. Stop it
 
@@ -61,20 +61,18 @@ podman compose -f compose.published.yaml down
 
 The data stays in the `vfdata` volume, and `-v` deletes it.
 
-The README checked this path on 2026-12-11 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac: about 2 s from `up` to an answering app, under 2 s for each load in step 2, and 3 s for the demo profile to fill its volume and start.
+The compose README checked this path on 2026-12-11 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac: about 2 s from `up` to an answering app, under 2 s for each load in step 2, and 3 s for the demo profile to fill its volume and start.
 
 ## From source
 
-The second option builds the client and the server from sibling checkouts and serves a data directory you export to the host. It needs `make` as well, and the four repos side by side:
+The second option builds the client and the server from one clone of the repository, the `web/` and `server/` directories, and serves a data directory you export to the host. It needs `make` as well:
 
 ```sh
 git clone https://github.com/d-bryan/vulnfeed.git
-git clone https://github.com/d-bryan/vulnfeed-sdk.git
-git clone https://github.com/d-bryan/vulnfeed-client.git
-git clone https://github.com/d-bryan/vulnfeed-charts.git
+cd vulnfeed
 ```
 
-The server has to be v0.1.1 or later, because the client's compose file includes the server's and builds it from `../vulnfeed`. The SDK checkout is only needed to refresh the vendored copy in `vendor/`. Run steps 1 and 2 from the repository root and the rest from `web/`.
+The compose files are in `deploy/compose/`. The client's compose file includes the server's own from `server/deploy/`, so nothing else has to be checked out, and the SDK comes from the same clone. Run every command below from the repository root.
 
 ### 1. Load the data into a host directory
 
@@ -103,36 +101,36 @@ That downloads more than 3 GB and takes about 20 minutes. I chose the six for re
 
 Sanity check: `server/data` now holds a `status/` directory and, for each item you loaded, a `CURRENT` file naming its live generation.
 
-On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing, and the stack's read-only bind reads that directory with no option of its own. The client README records the whole path working with Podman 6.2.1 on macOS 27 and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, all on 2026-12-11, and Docker on Linux as not tested ([client README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#run-it)).
+On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing, and the stack's read-only bind reads that directory with no option of its own. The client README records the whole path working with Podman 6.2.1 on macOS 27 and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, all on 2026-12-11, and Docker on Linux as not tested ([compose README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/compose/README.md#from-source)).
 
 ### 2. Point `VULNFEED_DATA` at it
 
-Set `VULNFEED_DATA` to that directory as an absolute path. Set it in the shell, in `web/.env`, or in `server/deploy/.env`; that order wins.
+Set `VULNFEED_DATA` to that directory as an absolute path. Set it in the shell, in `deploy/compose/.env`, or in `server/deploy/.env`; that order wins.
 
 ```sh
-echo "VULNFEED_DATA=$(cd server/data && pwd)" >> web/.env
+echo "VULNFEED_DATA=$(cd server/data && pwd)" >> deploy/compose/.env
 ```
 
-The variable is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `server/deploy`, not `web/`, so use an absolute one. The directory must exist before `up`, and on macOS it must be somewhere the Podman machine shares, such as under your home directory.
+The variable is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `server/deploy`, not `deploy/compose/`, so use an absolute one. The directory must exist before `up`, and on macOS it must be somewhere the Podman machine shares, such as under your home directory.
 
-Sanity check: the last line of `web/.env` is `VULNFEED_DATA=` followed by a path that starts with `/`.
+Sanity check: the last line of `deploy/compose/.env` is `VULNFEED_DATA=` followed by a path that starts with `/`.
 
 ### 3. Build and start the stack
 
 ```sh
-podman compose up --build -d      # or: docker compose up --build -d
+podman compose -f deploy/compose/compose.yaml up --build -d      # or: docker compose ...
 ```
 
 Then open `http://127.0.0.1:3000`.
 
-Sanity check: `podman compose ps` lists `vulnfeed-client-web` and `vulnfeed-client-serve`. The first build takes a while, because the server image builds from `../vulnfeed`. The **Sources** screen shows `ok` for each feed you loaded, and everything else reads `never-loaded`.
+Sanity check: `podman compose -f deploy/compose/compose.yaml ps` lists `vulnfeed-client-web` and `vulnfeed-client-serve`. The first build takes a while, because both images build from this clone: the server from `server/` and the client from `web/`. The **Sources** screen shows `ok` for each feed you loaded, and everything else reads `never-loaded`.
 
 Don't load data through this stack's own `ingest` service. It binds the same directory as the server and would write into your export. Rerun the `make -C server export` commands from step 1 to refresh the data instead.
 
 ### 4. Stop it
 
 ```sh
-podman compose down
+podman compose -f deploy/compose/compose.yaml down
 ```
 
 That stops the stack and never touches the export, because the stack has no data volume of its own.
@@ -141,7 +139,7 @@ That stops the stack and never touches the export, because the stack has no data
 
 Both ways of running the client use the same project name, container names and loopback ports, so run one at a time. They are named so they can run beside the server's own compose stack without a clash.
 
-| | The client's stacks | The server's own `deploy/compose.yaml` |
+| | The client's stacks | The server's own `server/deploy/compose.yaml` |
 | --- | --- | --- |
 | App | `127.0.0.1:3000` | none |
 | API | `127.0.0.1:18080` | `127.0.0.1:8080` |
@@ -151,12 +149,12 @@ Both ports are on loopback only, because the server has no authentication. The c
 
 ## When it breaks
 
-- **Compose refuses to start the source build.** `VULNFEED_DATA` is not set, or the server is not checked out as `../vulnfeed`. The client's compose file includes the server's from that path.
+- **Compose refuses to start the source build.** `VULNFEED_DATA` is not set, or you ran the command from somewhere other than the repository root, so `deploy/compose/compose.yaml` was not found. The compose file includes the server's own from `server/deploy/`, which only exists in a clone of the repository.
 - **Podman refuses a missing directory.** The data directory has to exist before `up`. Run step 1 first, and on macOS keep it under a path the Podman machine shares.
-- **Every feed reads `never-loaded`.** Nothing is loaded yet, or `VULNFEED_DATA` was a relative path and compose bound `deploy/data` instead. Set an absolute one.
+- **Every feed reads `never-loaded`.** Nothing is loaded yet, or `VULNFEED_DATA` was a relative path and compose bound `server/deploy/data` instead. Set an absolute one.
 - **The page answers 421.** The client only answers to a `localhost`, `127.0.0.1` or `[::1]` `Host`, to keep the server's protection against DNS rebinding. Open it by one of those names.
 - **A screen says nothing found.** That feed has not been loaded, or a 404 that means no result is showing as an empty state on purpose. Check **Sources**.
 
 ## Where to go next
 
-The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#quick-start), which also lists every environment variable and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/deploy/README.md#export-to-a-host-directory) has the export notes, and its [demo data image section](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/deploy/README.md#demo-data-image) says what the demo image holds. For how the app uses the SDK, read [the client page](/vulnfeed/system/client/).
+The commands here come from [the compose README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/deploy/compose/README.md), which also lists the settings in its `.env.example` and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/deploy/README.md#export-to-a-host-directory) has the export notes, and its [demo data image section](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/server/deploy/README.md#demo-data-image) says what the demo image holds. For how the app uses the SDK, read [the client page](/vulnfeed/system/client/).
