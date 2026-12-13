@@ -51,7 +51,7 @@ openapi30: {path: spec/upstream/openapi-3.0.yaml, sha256: "bbbb"}
 	"tools/versions.env": "GO_VERSION=1.27.4\nOPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0\n",
 	"codegen/config/sdk-go.yaml": `generator: go
 additionalProperties: {packageName: vulnfeed, packageVersion: "${VERSION}", appName: vulnfeed-go}
-git: {host: github.com, userId: d-bryan, repoId: vulnfeed-sdk/sdks/go}
+git: {host: github.com, userId: d-bryan, repoId: vulnfeed/sdk/go}
 `,
 	"codegen/config/sdk-java.yaml": `generator: java
 additionalProperties: {library: native, artifactVersion: "${VERSION}"}
@@ -84,7 +84,7 @@ func TestGoRendersMergedFileAndArgs(t *testing.T) {
 		"-g", "go",
 		"--global-property", "apiDocs=true,apiTests=false,modelTests=false",
 		"--openapi-normalizer", "FILTER=operationId:getCve|listSources,KEEP_ONLY_FIRST_TAG_IN_OPERATION=true",
-		"--git-host", "github.com", "--git-user-id", "d-bryan", "--git-repo-id", "vulnfeed-sdk/sdks/go",
+		"--git-host", "github.com", "--git-user-id", "d-bryan", "--git-repo-id", "vulnfeed/sdk/go",
 	}
 	if strings.Join(args, " ") != strings.Join(wantArgs, " ") {
 		t.Fatalf("args = %q\nwant  %q", args, wantArgs)

@@ -1,8 +1,8 @@
 # vulnfeed-sdk
 
-[![ci](https://github.com/d-bryan/vulnfeed-sdk/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed-sdk/actions/workflows/ci.yml?query=branch%3Amaster)
-[![tag](https://img.shields.io/github/v/tag/d-bryan/vulnfeed-sdk?sort=semver)](https://github.com/d-bryan/vulnfeed-sdk/tags)
-[![license](https://img.shields.io/github/license/d-bryan/vulnfeed-sdk)](LICENSE)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/sdk.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/sdk.yml?query=branch%3Amaster)
+[![tag](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=sdk%2Fv*&sort=semver)](https://github.com/d-bryan/vulnfeed/tags)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
 Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
 

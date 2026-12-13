@@ -8,7 +8,7 @@ import (
 	"log"
 	"os"
 
-	vulnfeed "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+	vulnfeed "github.com/d-bryan/vulnfeed/sdk/go"
 )
 
 func main() {

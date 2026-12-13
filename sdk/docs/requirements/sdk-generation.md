@@ -125,11 +125,11 @@ Each generated SDK SHALL offer one documented way to obtain, from any failed cal
 - **THEN** it obtains status `502` and no `ErrorModel`, without a second error being raised
 
 ### Requirement: Go module path
-The Go SDK's `go.mod` SHALL declare the module `github.com/d-bryan/vulnfeed-sdk/sdks/go`.
+The Go SDK's `go.mod` SHALL declare the module `github.com/d-bryan/vulnfeed/sdk/go`.
 
 #### Scenario: Module line after generation
 - **WHEN** the Go SDK is generated
-- **THEN** the first line of `go/go.mod` is `module github.com/d-bryan/vulnfeed-sdk/sdks/go`
+- **THEN** the first line of `go/go.mod` is `module github.com/d-bryan/vulnfeed/sdk/go`
 - **AND** no file under `go/` contains `GIT_USER_ID` or `GIT_REPO_ID`
 
 ### Requirement: Reproducible SDKs

@@ -22,7 +22,7 @@ openapi: {path: spec/upstream/openapi.yaml, sha256: "aaaa", info_version: "0.1.0
 `,
 		"typescript-fetch/package.json":   `{"name": "@d-bryan/vulnfeed-sdk-fetch", "version": "` + version + `"}`,
 		"typescript-angular/package.json": `{"name": "@d-bryan/vulnfeed-sdk-angular", "version": "` + version + `", "peerDependencies": {"@angular/core": "^22.0.0", "rxjs": "^7.4.0"}}`,
-		"go/go.mod":                       "module github.com/d-bryan/vulnfeed-sdk/sdks/go\n\ngo 1.23\n",
+		"go/go.mod":                       "module github.com/d-bryan/vulnfeed/sdk/go\n\ngo 1.23\n",
 		"go/README.md":                    "- API version: 0.1.0\n- Package version: " + version + "\n",
 		"java/pom.xml":                    "<project>\n  <artifactId>vulnfeed-sdk</artifactId>\n  <version>" + version + "</version>\n  <properties>\n    <maven.compiler.source>11</maven.compiler.source>\n  </properties>\n  <dependency><version>2.21.5</version></dependency>\n</project>\n",
 		"python/pyproject.toml":           "[project]\nname = \"vulnfeed_sdk\"\nversion = \"" + version + "\"\nrequires-python = \">=3.10\"\n",

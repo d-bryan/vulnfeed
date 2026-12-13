@@ -128,7 +128,7 @@ func TestJavaDependencies(t *testing.T) {
 // Scenario: Module line after generation
 func TestGoModulePath(t *testing.T) {
 	first := strings.SplitN(sdkFile(t, "go", "go.mod"), "\n", 2)[0]
-	if first != "module github.com/d-bryan/vulnfeed-sdk/sdks/go" {
+	if first != "module github.com/d-bryan/vulnfeed/sdk/go" {
 		t.Fatalf("go.mod first line = %q", first)
 	}
 	for _, target := range sdkTargets {
