@@ -45,6 +45,10 @@ How the SDK's other features show up:
 
 Every input lives in the URL, and IDs link across screens, so you can follow a CVE through the whole API. The Sources screen has a **Start the tour** link to `CVE-2023-38545` (curl's SOCKS5 overflow). From there you can open its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it, and the updates that supersede those KBs.
 
+## Run the full stack
+
+The compose files that run this client together with the server, from published images or built from source, are in `deploy/compose/` (see [`deploy/`](../deploy)). For local UI development, `pnpm dev` with the Vite proxy to `127.0.0.1:18080` (see [Develop](#develop)) needs only a running server.
+
 ## Quick start
 
 No clone and no build: [`compose.published.yaml`](compose.published.yaml) runs the published images of the client (`ghcr.io/d-bryan/vulnfeed-client` 0.1.0) and the server (`vulnfeed` and `vulnfeed-ingest` 0.1.3), pinned by digest, for `linux/amd64` and `linux/arm64`. You need Podman or Docker with Compose 2.20 or later, and network access; Docker users type `docker compose` where these say `podman compose`.
