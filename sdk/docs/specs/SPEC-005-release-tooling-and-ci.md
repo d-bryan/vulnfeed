@@ -51,9 +51,9 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 
 | Subcommand | Serves capability |
 |---|---|
-| `pin` | `spec-pinning` (reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
+| `pin` | `spec-pinning` (`--workspace <dir>` for `make spec-intake`, or `--tag` for a historical release pin; reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
 | `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses every lock but a clean workspace intake when `CI=true`, ADR-0025) |
-| `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`, or a local pin's image ID) |
+| `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`) |
 | `check30` | `spec-intake` |
 | `parity` | `spec-intake` |
 | `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |

@@ -153,17 +153,3 @@ func TestMissingImageNamesImageAndVersion(t *testing.T) {
 		t.Fatalf("Release = %v", err)
 	}
 }
-
-// Scenarios: Both local images present; Local ingest image missing
-func TestLocalIDsAndAMissingImage(t *testing.T) {
-	f := run.NewFake()
-	f.On("podman image inspect --format {{.Id}} localhost/vulnfeed:local", []byte("f046\n"), nil)
-	f.On("podman image inspect --format {{.Id}} localhost/vulnfeed-ingest:local", nil, errors.New("image not known"))
-	s, i, missing := Local(f, "podman", "localhost/vulnfeed:local", "localhost/vulnfeed-ingest:local")
-	if s == nil || s.ID != "sha256:f046" || i != nil {
-		t.Fatalf("serve %+v, ingest %+v", s, i)
-	}
-	if len(missing) != 1 || missing[0] != "localhost/vulnfeed-ingest:local" {
-		t.Fatalf("missing = %v", missing)
-	}
-}

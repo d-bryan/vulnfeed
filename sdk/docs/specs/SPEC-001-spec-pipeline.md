@@ -88,46 +88,14 @@ pinned_at: "2026-12-13"
 - `images` are the index digests of `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, found as for a release pin. They are kept from the previous lock while its server version (`version`, or `tag` of a release pin) equals the new `version`, so the registry is needed only when the server version moves.
 - An unchanged spec adds no API changes block to `CHANGELOG.md` (oasdiff prints only "No changes detected"), so a repeated intake changes nothing.
 - After a new server release tag whose spec files are the workspace's, the next intake changes `tag` to the release; until then the lock names the previous release plus the commit.
-- `make check` with `CI=true` (`sdktool lock source`) and `make release-prep` accept only a workspace lock without `dirty`; they refuse `source: release` and `source: local` (ADR-0025, amending ADR-0014).
+- `make check` with `CI=true` (`sdktool lock source`) and `make release-prep` accept only a workspace lock without `dirty`; they refuse `source: release` and a `source: local` lock left from before the monorepo (ADR-0025, amending ADR-0014).
 
-Pin implementation notes:
+Release pin implementation notes (`make pin TAG=<tag>`, kept only to rebuild an SDK from an old server release, ADR-0025; the local pin mode of ADR-0014 is removed):
 
 - The release must exist: `gh release view <tag> -R d-bryan/vulnfeed`.
 - The commit: `gh api repos/d-bryan/vulnfeed/commits/<tag> --jq .sha`.
 - The files, at the tagged commit: `gh api -H 'Accept: application/vnd.github.raw' repos/d-bryan/vulnfeed/contents/<path>?ref=<tag>`. The release does not attach the spec files; if a later release does (`DEPENDENCIES.md`, recommended), `make pin` may read the assets instead and check them against the release's `checksums.txt`.
 - The image digests: `skopeo inspect` or `$(ENGINE) manifest inspect` on `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, where `<version>` is the tag without its `v`. The lock records each image's multi-platform index digest: Podman reports the pulled platform's manifest as `.Digest`, so the index is the repository digest whose `manifest inspect` lists the same manifests as the tag. Both packages are public (since 2026-12-10; private from 2026-11-30 until then), so this needs no login. When the registry refuses an anonymous pull, as for a fork whose images are private, `make pin` stops and prints `podman login ghcr.io` with a token that can read them as the fix. CI never runs `make pin`.
-
-#### Local pin (ADR-0014, development only)
-
-`make pin TAG=<tag> SERVER_REPO=<path>` writes a lock with `source: local`:
-
-```yaml
-server:
-  repo: d-bryan/vulnfeed
-  source: local
-  tag: v0.2.0
-  commit: "<40 hex>"
-openapi:
-  path: spec/upstream/openapi.yaml
-  sha256: "<64 hex>"
-  info_version: "0.2.0"
-openapi30:
-  path: spec/upstream/openapi-3.0.yaml
-  sha256: "<64 hex>"
-images:
-  serve:
-    name: localhost/vulnfeed:local
-    id: "sha256:<64 hex>"
-  ingest:
-    name: localhost/vulnfeed-ingest:local
-    id: "sha256:<64 hex>"
-pinned_at: "2026-11-30"
-```
-
-- Each image holds a local image ID (`id`), not a registry `digest`. An image is left out when the container engine has no image named by `SERVER_IMAGE` (default `localhost/vulnfeed:local`) or `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`), the tags the server's `make image` builds.
-- The local path is not recorded.
-- Implementation notes: `git -C <path> rev-parse <tag>^{commit}` for the commit, `git -C <path> show <tag>:<file>` for each of the four files, `$(ENGINE) image inspect --format '{{.Id}}' <image>` for each image ID.
-- `make check` with `CI=true` and `make release-prep` refuse a lock with `source: local`.
 
 ### 4.2 Subset ruleset
 

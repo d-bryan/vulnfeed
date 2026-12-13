@@ -2,11 +2,11 @@
 
 Last reviewed: 2026-12-08 (vulnfeed v0.1.1: SQLite storage, ADR-0022)
 
-The server is `d-bryan/vulnfeed` (ADR-0015), taken as it publishes its API. Its releases (`v0.1.0`, and `v0.1.1`, which replaced PostgreSQL with SQLite files the server owns) have GitHub releases and serve and ingest images on `ghcr.io`. This repo is pinned to `v0.1.1`.
+The server is `d-bryan/vulnfeed` (ADR-0015), taken as it publishes its API. Its releases (`v0.1.0`, and `v0.1.1`, which replaced PostgreSQL with SQLite files the server owns) have GitHub releases and serve and ingest images on `ghcr.io`. Since the monorepo, the SDK reads the spec from `../server/api/` instead of a release (ADR-0025).
 
 ## Server prerequisites (blocking)
 
-None. Everything runs against `vulnfeed` `v0.1.1` as published. `make pin TAG=<tag> SERVER_REPO=<path>` pins an unreleased local tag for development only (ADR-0014).
+None. The SDK is generated from the server's spec in the same checkout (`make spec-intake`, ADR-0025), so a server change needs no release first.
 
 ## Local prerequisites
 

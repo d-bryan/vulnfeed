@@ -14,10 +14,6 @@ SDKTOOL_SOURCES := $(shell find tools/sdktool -name '*.go' -o -name go.mod -o -n
 # The server's API files, beside the SDK in the monorepo (MR-SDK-020).
 SERVER_API := ../server/api
 
-# Local pins (ADR-0014) record these locally built server images when present.
-SERVER_IMAGE ?= localhost/vulnfeed:local
-SERVER_INGEST_IMAGE ?= localhost/vulnfeed-ingest:local
-
 # SDK targets (SPEC-002 section 4.1). LANG=<target> selects one, but only when given
 # on the command line: LANG is also the locale variable every shell exports.
 SDK_TARGETS := typescript-fetch typescript-angular go java python
@@ -101,13 +97,12 @@ spec-intake: $(SDKTOOL)
 		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 	$(MAKE) spec
 
-## pin: pin a d-bryan/vulnfeed release, make pin TAG=vX.Y.Z, or a local tag with SERVER_REPO=<path>
+## pin: historical rebuilds only: pin an old d-bryan/vulnfeed release, make pin TAG=vX.Y.Z; CI and release-prep refuse its lock (ADR-0025; the intake is make spec-intake)
 pin: $(SDKTOOL)
-	@test -n "$(TAG)" || { echo "usage: make pin TAG=vX.Y.Z [SERVER_REPO=<path>]" >&2; exit 2; }
-	$(SDKTOOL) pin --tag $(TAG) $(if $(SERVER_REPO),--server-repo $(SERVER_REPO)) \
+	@test -n "$(TAG)" || { echo "usage: make pin TAG=vX.Y.Z (historical rebuilds only; the intake is make spec-intake)" >&2; exit 2; }
+	$(SDKTOOL) pin --tag $(TAG) \
 		--engine $(ENGINE) --spectral-version $(SPECTRAL_VERSION) \
-		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST) \
-		--serve-image $(SERVER_IMAGE) --ingest-image $(SERVER_INGEST_IMAGE)
+		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 	$(MAKE) spec
 
 ## check-lang: fail on a LANG that is not an SDK target

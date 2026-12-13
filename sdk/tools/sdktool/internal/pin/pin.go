@@ -44,20 +44,18 @@ var pinned = []struct{ server, local string }{
 	{"openapi-3.0.yaml", "spec/upstream/openapi-3.0.yaml"},
 }
 
-// ReleaseAPI is the server's API directory in a release or local tag of the
-// server's own repository, before the monorepo.
+// ReleaseAPI is the server's API directory in a release of the server's own
+// repository, before the monorepo.
 const ReleaseAPI = "api"
 
 // Options configure one pin.
 type Options struct {
 	Root            string // repository root
-	Tag             string // server tag, for example v0.1.0 (release and local pins)
+	Tag             string // server tag, for example v0.1.0 (release pins)
 	ServerAPI       string // the server's API directory; ReleaseAPI when empty
 	Engine          string // podman or docker
 	SpectralVersion string
 	Oasdiff         string // oasdiff image reference, pinned by digest
-	ServeImage      string // local pins only
-	IngestImage     string // local pins only
 	Today           string // pinned_at, YYYY-MM-DD
 }
 
@@ -69,7 +67,9 @@ type input struct {
 	date    string            // pinned_at
 }
 
-// Run pins o.Tag from src. r runs Spectral, the container engine and oasdiff.
+// Run pins o.Tag from src, a server release: kept only to rebuild an SDK from
+// an old server release (ADR-0025). r runs Spectral, the container engine and
+// oasdiff.
 func Run(r run.Runner, src source.Source, o Options, stdout io.Writer) error {
 	dir := o.ServerAPI
 	if dir == "" {
@@ -180,25 +180,9 @@ func accept(r run.Runner, o Options, in input, stdout io.Writer) error {
 		if l.Images, err = releaseImages(r, o.Engine, strings.TrimPrefix(version, "v")); err != nil {
 			return err
 		}
-	case "release":
+	default:
 		if l.Images, err = releaseImages(r, o.Engine, in.version); err != nil {
 			return err
-		}
-	default:
-		serve, ingest, missing := images.Local(r, o.Engine, o.ServeImage, o.IngestImage)
-		for _, name := range missing {
-			if _, err := fmt.Fprintf(stdout, "local image %s not found; the lock records no entry for it\n", name); err != nil {
-				return cli.Fail(sub, "stdout", err.Error())
-			}
-		}
-		if serve != nil || ingest != nil {
-			l.Images = &lock.Images{}
-			if serve != nil {
-				l.Images.Serve = &lock.Image{Name: serve.Name, ID: lock.Quoted(serve.ID)}
-			}
-			if ingest != nil {
-				l.Images.Ingest = &lock.Image{Name: ingest.Name, ID: lock.Quoted(ingest.ID)}
-			}
 		}
 	}
 

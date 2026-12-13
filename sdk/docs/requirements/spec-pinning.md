@@ -54,7 +54,7 @@ When the spec files of the workspace are accepted, `make spec-intake` SHALL writ
 - **THEN** `CHANGELOG.md` gains an API changes entry under `## Unreleased` naming both server tags
 
 ### Requirement: Pin reads the release's spec files
-When `SERVER_REPO` is not set, `make pin TAG=<tag>` SHALL require the GitHub release `<tag>` of `d-bryan/vulnfeed` to exist and read `api/openapi.yaml` and `api/openapi-3.0.yaml` from the commit that tag points to.
+`make pin TAG=<tag>`, kept only to rebuild an SDK from an old server release (ADR-0025), SHALL require the GitHub release `<tag>` of `d-bryan/vulnfeed` to exist and read `api/openapi.yaml` and `api/openapi-3.0.yaml` from the commit that tag points to. CI and `make release-prep` refuse the lock it writes; `make spec-intake` is the intake.
 
 #### Scenario: Existing release tag
 - **GIVEN** release `v0.1.0` of `d-bryan/vulnfeed` exists
@@ -127,52 +127,6 @@ If the `info.version` of `api/openapi.yaml` differs from the tag without its lea
 - **GIVEN** tag `v0.1.0` whose `api/openapi.yaml` declares `info.version` `0.1.0`
 - **WHEN** `make pin TAG=v0.1.0` is run
 - **THEN** the version check passes
-
-### Requirement: Local pin reads a local server checkout
-When `SERVER_REPO=<path>` is set, `make pin TAG=<tag>` SHALL read `api/openapi.yaml` and `api/openapi-3.0.yaml` as committed at tag `<tag>` in the git repository at `<path>`, instead of reading a release, and then apply the same subset rules, version check and spec pipeline as a release pin.
-
-#### Scenario: Existing local tag
-- **GIVEN** the git repository `../vulnfeed` has tag `v0.1.0`
-- **WHEN** `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` is run
-- **THEN** the spec is checked against the subset rules
-- **AND** once accepted, both files under `spec/upstream/` are byte identical to the files at tag `v0.1.0`
-
-#### Scenario: Uncommitted server edits are ignored
-- **GIVEN** the server checkout has uncommitted edits to `api/openapi.yaml`
-- **WHEN** `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` is run
-- **THEN** the pinned file is the version committed at tag `v0.1.0`, not the working copy
-
-#### Scenario: Unknown local tag
-- **GIVEN** the git repository at `SERVER_REPO` has no tag `v9.9.9`
-- **WHEN** `make pin TAG=v9.9.9 SERVER_REPO=../vulnfeed` is run
-- **THEN** it exits non-zero, names the tag and the path, and changes no committed file
-
-#### Scenario: Path is not a git repository
-- **GIVEN** `SERVER_REPO` names a directory that is not a git repository
-- **WHEN** `make pin` is run
-- **THEN** it exits non-zero, names the path, and changes no committed file
-
-### Requirement: Local pin records its source
-When files read from a local checkout are accepted, `make pin` SHALL write `spec/spec.lock` with source `local`, the server tag, the full commit SHA the tag points to, the SHA-256 of both spec files, and the spec's `info.version`.
-
-#### Scenario: Accepted local spec
-- **GIVEN** the spec at local tag `v0.1.0` passes the subset rules
-- **WHEN** `make pin TAG=v0.1.0 SERVER_REPO=../vulnfeed` finishes
-- **THEN** `spec/spec.lock` holds source `local`, the tag, the commit SHA, both spec hashes and the `info.version`
-
-### Requirement: Local pin records local images
-When `make pin` reads a local checkout, it SHALL record the name and local image ID of each image named by `SERVER_IMAGE` (default `localhost/vulnfeed:local`) and `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`) that the container engine holds.
-
-#### Scenario: Both local images present
-- **GIVEN** the container engine holds `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`
-- **WHEN** a local pin is accepted
-- **THEN** `spec/spec.lock` holds both image names with their local image IDs
-
-#### Scenario: Local ingest image missing
-- **GIVEN** the container engine holds `localhost/vulnfeed:local` but no image named by `SERVER_INGEST_IMAGE`
-- **WHEN** a local pin is accepted
-- **THEN** `spec/spec.lock` has a serve image entry and no ingest image entry
-- **AND** `make pin` prints one line naming the missing image and still exits zero
 
 ### Requirement: CI accepts only a workspace intake
 When the environment variable `CI` is `true`, `make check` SHALL exit non-zero, printing the source and the tag, if `spec/spec.lock` records a source other than `workspace` (`release` or `local`), or records `dirty: true` (ADR-0025, amending ADR-0014).

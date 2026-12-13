@@ -38,12 +38,12 @@ type Lock struct {
 	PinnedAt  Quoted  `yaml:"pinned_at"`
 }
 
-// Server identifies the server the spec came from: a release or local tag, or
-// the workspace (the server beside the SDK in the same checkout).
+// Server identifies the server the spec came from: the workspace (the server
+// beside the SDK in the same checkout), or a release tag.
 type Server struct {
 	Repo   string `yaml:"repo"`
 	Source string `yaml:"source"`
-	// Tag is the release or local tag; for a workspace intake, the server
+	// Tag is the release tag; for a workspace intake, the server
 	// version the SDKs report as SERVER_TAG: vX.Y.Z when the spec is that
 	// release's, vX.Y.Z+<short commit> otherwise (MR-SDK-023).
 	Tag string `yaml:"tag"`
@@ -69,15 +69,14 @@ type Images struct {
 	Ingest *Image `yaml:"ingest,omitempty"`
 }
 
-// Image is a registry image by digest, or a local image by ID.
+// Image is a registry image by digest.
 type Image struct {
 	Name   string `yaml:"name"`
 	Digest Quoted `yaml:"digest,omitempty"`
-	ID     Quoted `yaml:"id,omitempty"`
 }
 
 // ImageRef returns the runnable reference of the "serve" or "ingest" image:
-// name@digest for a release pin, the image ID for a local pin.
+// name@digest.
 func (l Lock) ImageRef(which string) (string, error) {
 	var img *Image
 	if l.Images != nil {
@@ -94,13 +93,11 @@ func (l Lock) ImageRef(which string) (string, error) {
 	}
 	switch {
 	case img == nil:
-		return "", fmt.Errorf("records no %s image; pin a tag whose %s image exists (make pin)", which, which)
+		return "", fmt.Errorf("records no %s image; run make spec-intake", which)
 	case img.Digest != "":
 		return img.Name + "@" + string(img.Digest), nil
-	case img.ID != "":
-		return string(img.ID), nil
 	default:
-		return "", fmt.Errorf("records the %s image %s without a digest or ID", which, img.Name)
+		return "", fmt.Errorf("records the %s image %s without a digest", which, img.Name)
 	}
 }
 

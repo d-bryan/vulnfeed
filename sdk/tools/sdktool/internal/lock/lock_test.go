@@ -70,13 +70,20 @@ func TestVerifyIgnoresRoleFilesOfAnOlderLock(t *testing.T) {
 	}
 }
 
-func TestLocalLockHasImageIDsAndMayLackAnImage(t *testing.T) {
+func TestWorkspaceLockFieldsAreWrittenOnlyWhenSet(t *testing.T) {
 	l := releaseLock()
-	l.Server.Source = "local"
-	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+	if text := string(Marshal(l)); strings.Contains(text, "\n  version:") || strings.Contains(text, "dirty:") {
+		t.Fatalf("a release lock writes workspace fields:\n%s", text)
+	}
+	l.Server.Source, l.Server.Tag, l.Server.Version, l.Server.Dirty = Workspace, "v0.1.3+0a3515d-dirty", "v0.1.3", true
 	text := string(Marshal(l))
-	if !strings.Contains(text, `id: "sha256:33"`) || strings.Contains(text, "ingest:") || strings.Contains(text, "digest:") {
-		t.Fatalf("unexpected local lock:\n%s", text)
+	want := "  source: workspace\n  tag: v0.1.3+0a3515d-dirty\n  version: \"v0.1.3\"\n  commit: \"efc64b598de8c5bff0836d06195494d6bfb46018\"\n  dirty: true\n"
+	if !strings.Contains(text, want) {
+		t.Fatalf("workspace lock:\n%s\nwant it to hold\n%s", text, want)
+	}
+	back, err := Unmarshal([]byte(text))
+	if err != nil || back.Server != l.Server {
+		t.Fatalf("round trip = %+v, %v", back.Server, err)
 	}
 }
 
@@ -116,21 +123,10 @@ func TestImageRefOfAReleasePinIsNameAtDigest(t *testing.T) {
 	}
 }
 
-func TestImageRefOfALocalPinIsTheImageID(t *testing.T) {
-	l := releaseLock()
-	l.Server.Source = "local"
-	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
-	got, err := l.ImageRef("serve")
-	if err != nil || got != "sha256:33" {
-		t.Fatalf("ImageRef(serve) = %q, %v", got, err)
-	}
-}
-
-// Scenario: Local pin without an ingest image
+// Scenario: Lock without an ingest image
 func TestImageRefWithoutAnEntryNamesTheImage(t *testing.T) {
 	l := releaseLock()
-	l.Server.Source = "local"
-	l.Images = &Images{Serve: &Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+	l.Images = &Images{Serve: &Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:dd9f"}}
 	_, err := l.ImageRef("ingest")
 	if err == nil || !strings.Contains(err.Error(), "no ingest image") {
 		t.Fatalf("ImageRef(ingest) = %v", err)

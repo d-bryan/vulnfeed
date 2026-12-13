@@ -380,11 +380,10 @@ func TestRebuildReplacesTheSnapshot(t *testing.T) {
 	}
 }
 
-// Scenario: Local pin without an ingest image
-func TestLocalPinWithoutIngestImageStopsBeforeAnyContainer(t *testing.T) {
+// Scenario: Lock without an ingest image
+func TestLockWithoutIngestImageStopsBeforeAnyContainer(t *testing.T) {
 	root := repo(t, func(l *lock.Lock) {
-		l.Server.Source = "local"
-		l.Images = &lock.Images{Serve: &lock.Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+		l.Images = &lock.Images{Serve: &lock.Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:33"}}
 	})
 	r := goodRunner(t, root, "podman")
 	err := Build(r, options(root, sourcesOK))

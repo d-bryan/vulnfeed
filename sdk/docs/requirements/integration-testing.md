@@ -26,8 +26,8 @@ Defines how the local integration snapshot is built from the pinned `vulnfeed` i
 - **WHEN** `make fixtures` has built the snapshot
 - **THEN** `test/fixtures/data/partial/` holds every file of `test/fixtures/data/full/` except those under `oval/` and `status/oval.json`
 
-#### Scenario: Local pin without an ingest image
-- **GIVEN** `spec/spec.lock` records source `local` and has no ingest image entry
+#### Scenario: Lock without an ingest image
+- **GIVEN** `spec/spec.lock` has no ingest image entry
 - **WHEN** `make fixtures` is run without `FROM`
 - **THEN** it exits non-zero before starting any container and names the missing ingest image
 

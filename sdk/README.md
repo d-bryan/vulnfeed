@@ -16,7 +16,7 @@ One version covers all five SDKs; [Compatibility](#compatibility) shows the curr
 
 The generated code is the least interesting part. The pipeline around it is the point:
 
-- **One pinned, hash-checked server release.** `make pin` records the server tag, its commit, the SHA-256 of both spec files and the image index digests in `spec/spec.lock`, and `make spec` checks those hashes before anything is generated ([ADR-0001](docs/adr/0001-separate-repo-pinned-to-a-server-release.md), [ADR-0015](docs/adr/0015-server-is-vulnfeed-taken-as-published.md)).
+- **One hash-checked spec, from the server beside it.** `make spec-intake` reads the server's spec from `../server/api/` and records the server version, the commit that last changed the spec, the SHA-256 of both spec files and the image index digests in `spec/spec.lock`, and `make spec` checks those hashes before anything is generated ([ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)).
 - **No drift.** CI regenerates all five SDKs and both API references and fails when the result differs from what is committed ([ADR-0005](docs/adr/0005-commit-generated-output-with-drift-checks.md)).
 - **Two test layers.** In CI every SDK is contract-tested against a Prism mock of the spec; before a release, every SDK runs the same client scenarios against the real server image on a local data snapshot ([ADR-0008](docs/adr/0008-test-layers.md), [ADR-0017](docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)).
 - **One version, enforced.** A generated changelog and compatibility table, and `make bump-check` refuses a version that grew less than the changes since the latest tag require ([ADR-0010](docs/adr/0010-no-publishing-versioning-and-changelog.md)).
@@ -83,9 +83,9 @@ GitHub's preview does not process includes, so it shows the operations without t
 ## How it is built
 
 ```
-d-bryan/vulnfeed release (tag)
-  api/openapi.yaml (3.1)     --make pin--> spec/upstream/openapi.yaml
-  api/openapi-3.0.yaml (3.0) --make pin--> spec/upstream/openapi-3.0.yaml
+server in this checkout
+  ../server/api/openapi.yaml (3.1)     --make spec-intake--> spec/upstream/openapi.yaml
+  ../server/api/openapi-3.0.yaml (3.0) --make spec-intake--> spec/upstream/openapi-3.0.yaml
                                              |
                        make spec: hashes, 3.0 validation, residual and parity checks
                                              v
@@ -104,7 +104,7 @@ d-bryan/vulnfeed release (tag)
 `test/` holds the shared harness (the Prism mock, the fixture compose stack and the expected data), and `tests/<target>/` holds each SDK's handwritten tests.
 
 - **In CI** (on pushes to `master` and pull requests into it; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
-- **Setup:** `mise trust && mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are public, so `make pin` and `make fixtures` need no login. A fork with private images needs `podman login ghcr.io` with a token that can read them.
+- **Setup:** `mise trust && mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are public, so `make spec-intake` and `make fixtures` need no login. A fork with private images needs `podman login ghcr.io` with a token that can read them.
 - **Locally only:** `make fixtures` builds a data snapshot by running the pinned `vulnfeed-ingest` image against live upstream feeds (network access and a machine that can run the ingest are needed), and `make test-integration` runs every client scenario in every SDK against it. Run it before preparing a release.
 
 **Commands:** after `make build`, `make test-unit` runs the typed error helper tests, `make test-contract` the contract and added-field tests against a Prism mock it starts and stops itself, and `make scenarios-check` prints which client scenario each SDK implements. Locally, `make fixtures` (about 13 minutes) and then `make test-integration` run every scenario and example against the pinned server. `LANG=<target>` runs one SDK. [tests/README.md](tests/README.md) explains the layout, the markers and where the SDKs differ.
@@ -115,7 +115,7 @@ Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md),
 
 ## Changelog
 
-[CHANGELOG.md](CHANGELOG.md) is generated: `make pin` adds the API changes between pinned server specs, and `make changelog` the Requirements lines (each SDK requirement added, changed or removed, [ADR-0024](docs/adr/0024-changelog-lists-requirement-changes.md)) and the Tooling lines (tool versions and image digests), both since the latest tag. Nobody edits it by hand.
+[CHANGELOG.md](CHANGELOG.md) is generated: `make spec-intake` adds the API changes between server specs, and `make changelog` the Requirements lines (each SDK requirement added, changed or removed, [ADR-0024](docs/adr/0024-changelog-lists-requirement-changes.md)) and the Tooling lines (tool versions and image digests), both since the latest tag. Nobody edits it by hand.
 
 ## Releases
 

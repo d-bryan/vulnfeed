@@ -119,7 +119,7 @@ Rules:
 
 - `test/fixtures/data/` and `test/fixtures/snapshot.json` are ignored by version control: they describe the local snapshot only. `make fixtures` refuses to replace an existing snapshot unless `REBUILD=1` is given, and a failed build keeps none.
 - `test/fixtures/vulnfeed-config.yaml` is handwritten and committed, and is the one settings file for the snapshot build and the stack's API instances. MSRC is pinned to a commit SHA through `sources.msrc.ref`; exactly one OVAL family with one release is enabled, and every other OVAL family is set to `[]` (`vulnfeed` enables nine families by default, and only the file can turn one off); the CVE and CPE feeds are the smallest set that still gives a CVE with records in at least two feeds, a CPE matched by at least three CVEs, and a KB with supersedence. M0 measured a set that meets these needs: CVE feeds `nvd` and `paloalto`, CPE feed `nvd`, OVAL `debian` `["12"]`, MSRC at a pinned commit (`docs/m0-findings.md` section 9). CVE, CPE and OVAL data come from rolling upstream sources, so every rebuild can differ. Measured times and sizes are in `tests/README.md`.
-- From a local pin (ADR-0014), the ingest path uses the local ingest and serve images recorded in the lock, and exits non-zero, naming the image, when the lock has no entry for one it needs. The export path needs no ingest image.
+- The ingest path exits non-zero, naming the image, when the lock has no entry for one it needs. The export path needs no ingest image.
 
 ### 4.5 Scenario source and expected values
 

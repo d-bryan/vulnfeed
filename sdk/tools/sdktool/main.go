@@ -227,27 +227,24 @@ func report(sub, file, what string, findings []string, stdout io.Writer) error {
 }
 
 // pinCmd takes the server's spec from the workspace with --workspace (the
-// server beside the SDK in this checkout; MR-SDK-020), or pins a server tag from
-// its GitHub release, or from a local checkout with --server-repo (capability
-// spec-pinning).
+// server beside the SDK in this checkout; MR-SDK-020), or, with --tag, pins a
+// GitHub release of the server, kept only to rebuild an SDK from an old server
+// release (capability spec-pinning, ADR-0025).
 func pinCmd(args []string, stdout io.Writer) error {
-	const synopsis = "pin (--workspace <server api dir> [--from-head] | --tag <tag> [--server-repo <path>]) [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
+	const synopsis = "pin (--workspace <server api dir> [--from-head] | --tag <tag>) [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
 	fs := flag.NewFlagSet("pin", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := pin.Options{Root: "."}
-	var serverRepo, workspace string
+	var workspace string
 	var fromHead bool
 	fs.StringVar(&workspace, "workspace", "", "the server's API directory, relative to the SDK directory (workspace intake)")
 	fs.BoolVar(&fromHead, "from-head", false, "workspace intake: read the files as committed at HEAD")
-	fs.StringVar(&o.Tag, "tag", "", "server tag")
-	fs.StringVar(&serverRepo, "server-repo", "", "local server checkout (local pin)")
+	fs.StringVar(&o.Tag, "tag", "", "server release tag (historical rebuilds only)")
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
 	fs.StringVar(&o.SpectralVersion, "spectral-version", "", "pinned Spectral CLI version")
 	fs.StringVar(&o.Oasdiff, "oasdiff", "", "pinned oasdiff image")
-	fs.StringVar(&o.ServeImage, "serve-image", "localhost/vulnfeed:local", "local serve image")
-	fs.StringVar(&o.IngestImage, "ingest-image", "localhost/vulnfeed-ingest:local", "local ingest image")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.SpectralVersion == "" || o.Oasdiff == "" ||
-		(workspace == "") == (o.Tag == "") || (fromHead && workspace == "") || (serverRepo != "" && o.Tag == "") {
+		(workspace == "") == (o.Tag == "") || (fromHead && workspace == "") {
 		return cli.Usage("pin", synopsis)
 	}
 	if workspace != "" {
@@ -255,11 +252,7 @@ func pinCmd(args []string, stdout io.Writer) error {
 		return pin.Intake(cmdrun.Exec{Dir: o.Root}, ws, o, stdout)
 	}
 	o.Today = time.Now().UTC().Format("2006-01-02")
-	src := source.Release(cmdrun.Exec{}, "d-bryan/vulnfeed")
-	if serverRepo != "" {
-		src = source.Local(cmdrun.Exec{}, serverRepo)
-	}
-	return pin.Run(cmdrun.Exec{Dir: o.Root}, src, o, stdout)
+	return pin.Run(cmdrun.Exec{Dir: o.Root}, source.Release(cmdrun.Exec{}, "d-bryan/vulnfeed"), o, stdout)
 }
 
 // lockVerify checks the pinned files under the current directory against spec/spec.lock.
