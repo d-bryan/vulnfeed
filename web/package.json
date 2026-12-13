@@ -11,11 +11,10 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "lint": "oxlint",
-    "format": "prettier --write .",
-    "sdk:pack": "scripts/sdk-pack.sh"
+    "format": "prettier --write ."
   },
   "dependencies": {
-    "@d-bryan/vulnfeed-sdk-fetch": "file:vendor/d-bryan-vulnfeed-sdk-fetch-0.1.4.tgz",
+    "@d-bryan/vulnfeed-sdk-fetch": "workspace:*",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",

@@ -175,11 +175,10 @@ VULNFEED_URL=http://127.0.0.1:18080 pnpm dev   # http://localhost:5173, /v1 prox
 | `pnpm typecheck` | `tsc -b`                                                                               |
 | `pnpm lint`      | oxlint                                                                                 |
 | `pnpm build`     | type-check and production build into `dist/`                                           |
-| `pnpm sdk:pack`  | refresh the vendored SDK from `../sdk`                                                 |
 
 `make check` runs every CI check locally and `make ci` runs the CI workflow itself under act; [CONTRIBUTING.md](CONTRIBUTING.md) covers the branch flow (`feature/<name>` into `master`) and CI.
 
-The SDK isn't published to a registry. `web/` vendors it as a `pnpm pack` tarball in [`vendor/`](vendor), and `package.json` depends on that file. The container build then needs nothing outside `web/`, and works with any builder, including Podman's. After changing or regenerating the SDK, run `pnpm sdk:pack`. It builds and packs the SDK, replaces the tarball in `vendor/`, and points `package.json` and `pnpm-lock.yaml` at the new file (the name carries the SDK version); commit all three.
+The SDK isn't published to a registry. `web/` depends on it as a workspace package (`"@d-bryan/vulnfeed-sdk-fetch": "workspace:*"`), so `node_modules/@d-bryan/vulnfeed-sdk-fetch` links to [`../sdk/typescript-fetch`](../sdk/typescript-fetch), and the repository root holds the one `pnpm-lock.yaml`. Install from the root; the SDK's `prepare` script builds its `dist/`, which `make install` also does for a clone whose `dist/` was deleted. After changing or regenerating the SDK, rebuild it with `pnpm --filter @d-bryan/vulnfeed-sdk-fetch run build`. The container image builds from the repository root (`docker build -f web/Dockerfile .`), because it needs the root workspace files and the SDK package.
 
 ## Layout
 

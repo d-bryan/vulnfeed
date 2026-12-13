@@ -36,8 +36,13 @@ help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
 
-install: ## install: dependencies from pnpm-lock.yaml; fails if the lockfile is stale
+# The SDK is a workspace package whose dist/ web imports. A first or frozen
+# install builds it through the SDK's `prepare` script, but a no-op install
+# (node_modules intact, dist/ deleted) does not, and typecheck then fails; so
+# build it here too. It needs npm on PATH (it comes with node).
+install: ## install: dependencies from the root pnpm-lock.yaml (fails if stale), then the workspace SDK's dist/
 	$(PNPM) install --frozen-lockfile
+	$(PNPM) --filter @d-bryan/vulnfeed-sdk-fetch run build
 
 typecheck: ## typecheck: tsc -b
 	$(PNPM) typecheck
@@ -55,8 +60,7 @@ links: ## links: README and CONTRIBUTING ../ links stay inside the repo and poin
 	scripts/md-links.test.sh
 	scripts/md-links.sh README.md CONTRIBUTING.md
 
-scripts-test: ## scripts-test: the tests of the repo's shell scripts (sdk-pack.sh, release-check.sh, compose-drift.sh)
-	scripts/sdk-pack.test.sh
+scripts-test: ## scripts-test: the tests of the repo's shell scripts (release-check.sh, compose-drift.sh)
 	scripts/release-check.test.sh
 	scripts/compose-drift.test.sh
 
