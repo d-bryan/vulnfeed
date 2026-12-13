@@ -1,0 +1,294 @@
+suite: serve
+templates:
+  - serve-deployment.yaml
+  - serve-service.yaml
+  - configmap.yaml
+release:
+  name: vulnfeed
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed.yaml
+tests:
+  - it: runs serve with the mounted config file
+    template: serve-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: ["--config=/etc/vulnfeed/config.yaml", "serve"]
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: config
+            mountPath: /etc/vulnfeed/config.yaml
+            subPath: config.yaml
+            readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: config
+            configMap:
+              name: vulnfeed-config
+
+  - it: runs the published vulnfeed 0.1.3 image, pinned by its index digest
+    template: serve-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/d-bryan/vulnfeed:0.1.3@sha256:3596c03d0c65694bab44e196639b3891e303086dc6239f2f2c858e1929671095
+
+  - it: takes another serve image
+    template: serve-deployment.yaml
+    set:
+      serve.image: localhost/vulnfeed:dev
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: localhost/vulnfeed:dev
+
+  - it: listens on every interface inside the pod
+    template: serve-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_SERVER_LISTEN
+            value: 0.0.0.0:8080
+
+  - it: allows the Service's in-cluster names
+    template: serve-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_SERVER_ALLOWED_HOSTS
+            value: vulnfeed,vulnfeed.default,vulnfeed.default.svc,vulnfeed.default.svc.cluster.local
+
+  - it: appends serve.allowedHosts to the in-cluster names
+    template: serve-deployment.yaml
+    set:
+      serve.allowedHosts: [api.lan]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_SERVER_ALLOWED_HOSTS
+            value: vulnfeed,vulnfeed.default,vulnfeed.default.svc,vulnfeed.default.svc.cluster.local,api.lan
+
+  - it: mounts the published 0.1.3 demo data image, by digest, read-only as storage.dir
+    template: serve-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            image:
+              reference: ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f
+              pullPolicy: IfNotPresent
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: data
+            mountPath: /var/lib/vulnfeed
+            subPath: var/lib/vulnfeed
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_STORAGE_DIR
+            value: /var/lib/vulnfeed
+
+  - it: has no database settings
+    template: serve-deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGPASSWORD
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VULNFEED_DATABASE_SERVE_DSN
+          any: true
+
+  - it: rolls out a new data image without dropping capacity
+    template: serve-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxUnavailable: 0
+              maxSurge: 1
+      - equal:
+          path: spec.progressDeadlineSeconds
+          value: 1800
+
+  - it: follows data.image, data.pullPolicy and data.path
+    template: serve-deployment.yaml
+    set:
+      data.image: registry.example/vulnfeed-data@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      data.pullPolicy: Always
+      data.path: srv/data
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            image:
+              reference: registry.example/vulnfeed-data@sha256:0000000000000000000000000000000000000000000000000000000000000000
+              pullPolicy: Always
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: data
+            mountPath: /var/lib/vulnfeed
+            subPath: srv/data
+            readOnly: true
+
+  - it: fails at render time naming data.image when it is set empty
+    template: serve-deployment.yaml
+    set:
+      data.image: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
+  - it: fails naming data.image when data.image is only whitespace
+    template: serve-deployment.yaml
+    set:
+      data.image: " "
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
+  - it: fails naming data.image when the whole data block is removed
+    template: serve-deployment.yaml
+    set:
+      data: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "data.image is required"
+
+  - it: passes imagePullSecrets to the pod that pulls the data image
+    template: serve-deployment.yaml
+    set:
+      imagePullSecrets: [{name: regcred}]
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value: [{name: regcred}]
+
+  - it: rejects an absolute data.path
+    template: serve-deployment.yaml
+    set:
+      data.path: /var/lib/vulnfeed
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
+
+  - it: rejects a data.path with ..
+    template: serve-deployment.yaml
+    set:
+      data.path: ../etc
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
+
+  - it: rejects a data.path ending in ..
+    template: serve-deployment.yaml
+    set:
+      data.path: var/..
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
+
+  - it: rejects an empty data.path
+    template: serve-deployment.yaml
+    set:
+      data.path: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "/data/path"
+
+  - it: sets Go's soft memory limit
+    template: serve-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 1GiB
+
+  - it: probes /healthz and /readyz with Host localhost
+    template: serve-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /healthz
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.httpHeaders
+          value: [{name: Host, value: localhost}]
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /readyz
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.httpHeaders
+          value: [{name: Host, value: localhost}]
+
+  - it: runs locked down
+    template: serve-deployment.yaml
+    asserts:
+      - isSubset:
+          path: spec.template.spec.containers[0].securityContext
+          content:
+            runAsNonRoot: true
+            runAsUser: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+
+  - it: exposes serve on a ClusterIP Service at 8080
+    template: serve-service.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - equal:
+          path: spec.ports[0].port
+          value: 8080
+
+  - it: starts without an init container, the data being in the image
+    template: serve-deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: marks data stale after 18 days by default, past the publishing cadence
+    template: configmap.yaml
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          value: |
+            stale_after: 432h
+
+  - it: renders the config values block as config.yaml
+    template: configmap.yaml
+    set:
+      config:
+        stale_after: 72h
+    asserts:
+      - equal:
+          path: metadata.name
+          value: vulnfeed-config
+      - equal:
+          path: data["config.yaml"]
+          value: |
+            stale_after: 72h

@@ -1,0 +1,63 @@
+suite: helm test
+templates:
+  - tests/test-readyz.yaml
+release:
+  name: vulnfeed
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed.yaml
+tests:
+  - it: is a helm test hook pod, removed once it passes
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: metadata.name
+          value: vulnfeed-test-readyz
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - equal:
+          path: metadata.annotations["helm.sh/hook-delete-policy"]
+          value: before-hook-creation,hook-succeeded
+      - equal:
+          path: spec.restartPolicy
+          value: Never
+
+  - it: fetches http://vulnfeed:8080/readyz with Host localhost (the server checks it)
+    asserts:
+      - equal:
+          path: spec.containers[0].command
+          value: [wget, -q, -O, /dev/null, -T, "10", --header, "Host: localhost", http://vulnfeed:8080/readyz]
+
+  - it: runs the pinned busybox image
+    asserts:
+      - equal:
+          path: spec.containers[0].image
+          value: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+
+  - it: takes another test image
+    set:
+      tests.image: registry.example/busybox@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    asserts:
+      - equal:
+          path: spec.containers[0].image
+          value: registry.example/busybox@sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+  - it: runs as nobody with a read-only root and no service account token
+    asserts:
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.containers[0].securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.runAsUser
+          value: 65534
+      - equal:
+          path: spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.capabilities.drop
+          value: [ALL]

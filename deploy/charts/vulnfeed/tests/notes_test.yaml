@@ -1,0 +1,49 @@
+suite: notes
+templates:
+  - NOTES.txt
+release:
+  name: vulnfeed
+  namespace: default
+values:
+  - ../../../values/ci/minimal-vulnfeed.yaml
+tests:
+  - it: says how to reach the API on loopback
+    asserts:
+      - matchRegexRaw:
+          pattern: kubectl --namespace default port-forward svc/vulnfeed 18080:8080
+      - matchRegexRaw:
+          pattern: helm test vulnfeed
+
+  - it: names the vulnfeed version it runs
+    asserts:
+      - matchRegexRaw:
+          pattern: vulnfeed 0\.1\.3 is installed
+
+  - it: names the mounted data image and points at /v1/sources
+    asserts:
+      - matchRegexRaw:
+          pattern: serves the data in ghcr\.io/d-bryan/vulnfeed-data:0\.1\.3-demo@sha256:9350ebf009387b86d52a4901c2404d3a5c0b913acd397cbf1896ef1542df7f4f
+      - matchRegexRaw:
+          pattern: /v1/sources
+
+  - it: says how to spot a container runtime without image volumes
+    asserts:
+      - matchRegexRaw:
+          pattern: container runtime that supports image volumes
+      - matchRegexRaw:
+          pattern: kubectl --namespace default describe pod -l app\.kubernetes\.io/instance=vulnfeed,app\.kubernetes\.io/component=serve
+
+  - it: says nothing about PostgreSQL, ingest or kept claims
+    asserts:
+      - notMatchRegexRaw:
+          pattern: (?i)postgres|ingest|persistentvolumeclaim
+
+  - it: tells how to change the data
+    asserts:
+      - matchRegexRaw:
+          pattern: --set data.image=
+
+  - it: waits for a new data image as long as the rollout deadline, not Helm's 5m default
+    asserts:
+      - matchRegexRaw:
+          pattern: --set data.image=<new image> --wait --timeout 30m

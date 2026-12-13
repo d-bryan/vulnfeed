@@ -1,0 +1,2 @@
+serve:
+  image: ghcr.io/d-bryan/vulnfeed:latest@sha256:04fe7ab299f790022f845706e1f4459d9c093004388f9c81a6e945a0528c3cc1

@@ -1,0 +1,32 @@
+{{- $fullname := include "vulnfeed.fullname" . -}}
+{{- $ns := .Release.Namespace -}}
+vulnfeed {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}" in namespace "{{ $ns }}".
+It serves the data in {{ include "vulnfeed.dataImage" . }}, mounted read-only.
+
+serve needs a container runtime that supports image volumes (tested with
+containerd 2.3.4; see the chart's README). Helm can't see what the nodes'
+runtime supports, so the install succeeds either way. If serve's pod never
+becomes Ready, its status and Events say why:
+
+  kubectl --namespace {{ $ns }} describe pod -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=serve
+
+The API has no authentication: reach it through a port-forward on loopback,
+never a public Service.
+
+  kubectl --namespace {{ $ns }} port-forward svc/{{ $fullname }} 18080:8080
+  curl http://127.0.0.1:18080/v1/sources
+
+/v1/sources shows each source's data and marks it stale once it is older
+than config.stale_after ({{ .Values.config.stale_after | default "vulnfeed's default" }}).
+
+New data is a new data image (use a new tag per build). Roll it out with
+the following; each node may first pull a multi-gigabyte image, so wait
+longer than Helm's 5m default:
+
+  helm upgrade {{ .Release.Name }} <chart> --namespace {{ $ns }} --reset-then-reuse-values --set data.image=<new image> --wait --timeout 30m
+
+and go back with `helm rollback {{ .Release.Name }} --namespace {{ $ns }}`.
+
+Check the release:
+
+  helm test {{ .Release.Name }} --namespace {{ $ns }}

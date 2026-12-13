@@ -1,0 +1,15 @@
+# Keeps the actions' SHA pins (and their version comments) current. Updates
+# arrive as one grouped pull request a week into master, the default branch,
+# so CI checks them like any feature branch (branch-check accepts
+# Dependabot's dependabot/... branches).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
