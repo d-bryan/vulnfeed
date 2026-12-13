@@ -3,6 +3,8 @@ name: obsidian-design
 description: Obsidian design system rules for the vulnfeed-docs site. Use when writing or reviewing CSS, Starlight theme overrides, Astro components, layouts, colours, typography, code blocks, or any visual or interaction change to the site.
 ---
 
+Monorepo: this skill came from the docs repository (MR-ROOT-050). Its paths are relative to `docs/`.
+
 The site is skinned with `obsidian-portfolio-design-system/` (read-only; import, never copy or edit).
 
 ## Read first

@@ -3,6 +3,8 @@ name: new-sdk-screen
 description: Recipe for adding or extending a screen (or tab) that calls a vulnfeed SDK operation — hook, components, URL state, paths/examples, nav, and tests. Use when adding a page, tab or lookup to this app, or wiring a new SDK operation into the UI.
 ---
 
+Monorepo: this skill came from the client repository (MR-ROOT-050). Its paths are relative to `web/`, and its commands run there.
+
 Model screen: `src/features/cve/CveBrowsePage.tsx` (paged) and `src/features/cve/CveLookupPage.tsx` (single result). Copy their shape; don't invent a new one.
 
 ## 1. URL first

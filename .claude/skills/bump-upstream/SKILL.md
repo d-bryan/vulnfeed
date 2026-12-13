@@ -1,13 +1,15 @@
 ---
 name: bump-upstream
-description: Re-pin vulnfeed-charts to a new vulnfeed release (the serve and data image references, appVersion). Use when the owner asks to bump vulnfeed in the charts.
+description: Re-pin the charts in deploy/ to a new server release (the serve and data image references, appVersion). Use when the owner asks to bump vulnfeed in the charts.
 disable-model-invocation: true
 argument-hint: "<vulnfeed tag, e.g. v0.2.0>"
 ---
 
 # bump-upstream $ARGUMENTS
 
-Work on a feature branch off `master` named `feature/bump-vulnfeed-<version>`. Sibling checkouts come from `VULNFEED_SRC` and `SDK_SRC` (default: found from `git rev-parse --git-common-dir`).
+Monorepo: this skill came from the charts repository (MR-ROOT-050). Its paths are relative to `deploy/`, and its `make` targets run there (`make -C deploy <target>`).
+
+Work on a feature branch off `master` named `feature/bump-vulnfeed-<version>`. The server and SDK are the `server/` and `sdk/` directories of this repository (`VULNFEED_SRC` and `SDK_SRC` in `deploy/Makefile` default to them; MR-DEP-010).
 
 The chart has two images: `serve.image` (vulnfeed's `serve` target) and `data.image` (its `data` target: the exported SQLite files). Both come from the same vulnfeed version, so every data file's schema matches serve's.
 
@@ -24,7 +26,7 @@ The chart has two images: `serve.image` (vulnfeed's `serve` target) and `data.im
 
 ## 2. Read what changed upstream
 
-`git -C "$VULNFEED_SRC" diff <old tag> <new tag> -- deploy/ internal/config/ internal/store/ cmd/ Dockerfile`
+`git diff <old tag> <new tag> -- server/deploy/ server/internal/config/ server/internal/store/ server/cmd/ server/Dockerfile` (legacy tags `v0.1.0` to `v0.1.3` predate the monorepo and hold these paths without the `server/` prefix)
 
 Look for:
 - new, renamed or removed `VULNFEED_*` settings or config keys;

@@ -1,9 +1,11 @@
 ---
 name: verify-charts
-description: The done gate for vulnfeed-charts. Run it before calling any change finished, before merging a feature branch into master, or when asked to verify. It runs make check, the CI workflow under act and, when runtime behaviour changed, the full kind + Tilt end-to-end run, and stops at the first failure.
+description: The done gate for the charts in deploy/ (formerly vulnfeed-charts). Run it before calling any change finished, before merging a feature branch into master, or when asked to verify. It runs make check, the CI workflow under act and, when runtime behaviour changed, the full kind + Tilt end-to-end run, and stops at the first failure.
 ---
 
 # verify-charts
+
+Monorepo: this skill came from the charts repository (MR-ROOT-050). Its paths are relative to `deploy/`, and its `make` targets run there (`make -C deploy <target>`).
 
 Prove the change works and report the evidence. Never say a step passed without its command output in front of you.
 
