@@ -7,7 +7,7 @@ import (
 	"github.com/vulsio/go-cve-dictionary/fetcher"
 	"github.com/vulsio/go-cve-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
 )
 
 // parityStores publishes each parity scenario that loads a feed into its

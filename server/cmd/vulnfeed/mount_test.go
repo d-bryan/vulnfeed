@@ -10,8 +10,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
 )
 
 // closeLog records the order mounts are closed in.

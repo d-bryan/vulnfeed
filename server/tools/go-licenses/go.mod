@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed/tools/go-licenses
+module github.com/d-bryan/vulnfeed/server/tools/go-licenses
 
 go 1.27
 

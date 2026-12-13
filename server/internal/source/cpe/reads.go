@@ -3,7 +3,7 @@ package cpe
 import (
 	"context"
 
-	"github.com/d-bryan/vulnfeed/internal/source/cpe/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cpe/sqlitedb"
 )
 
 // pairRow is one distinct vendor/product pair, as upstream stores the

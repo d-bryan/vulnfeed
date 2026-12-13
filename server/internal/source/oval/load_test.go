@@ -25,10 +25,10 @@ import (
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	"github.com/vulsio/goval-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/status"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 var _ ingest.FileSource = (*Source)(nil)

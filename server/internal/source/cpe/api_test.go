@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
 )
 
 // fakeReader answers from its fields, or fails with err.

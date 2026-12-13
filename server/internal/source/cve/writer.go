@@ -13,8 +13,8 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/d-bryan/vulnfeed/internal/source/cve/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/source/cve/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // insertBatch is how many emitted records the writer buffers before it

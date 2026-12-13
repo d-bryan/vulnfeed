@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // StoreItem implements ingest.FileSource: each feed is its own item file.

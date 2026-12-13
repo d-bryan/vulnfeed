@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-bryan/vulnfeed/internal/status"
+	"github.com/d-bryan/vulnfeed/server/internal/status"
 )
 
 var (

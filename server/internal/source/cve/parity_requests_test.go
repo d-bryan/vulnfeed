@@ -27,10 +27,10 @@ import (
 	"github.com/vulsio/go-cve-dictionary/fetcher/nvd"
 	"github.com/vulsio/go-cve-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/api"
-	"github.com/d-bryan/vulnfeed/internal/config"
-	"github.com/d-bryan/vulnfeed/internal/cveid"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/api"
+	"github.com/d-bryan/vulnfeed/server/internal/config"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
 )
 
 // The storage-move parity check of owned-sqlite-storage phase 4. The goldens

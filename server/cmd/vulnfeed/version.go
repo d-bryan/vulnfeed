@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/d-bryan/vulnfeed/internal/buildinfo"
+	"github.com/d-bryan/vulnfeed/server/internal/buildinfo"
 )
 
 // upstreamModules names the four embedded upstreams by the short name the

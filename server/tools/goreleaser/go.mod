@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed/tools/goreleaser
+module github.com/d-bryan/vulnfeed/server/tools/goreleaser
 
 go 1.27.4
 

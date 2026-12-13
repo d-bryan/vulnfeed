@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/d-bryan/vulnfeed/internal/linkcheck"
+	"github.com/d-bryan/vulnfeed/server/internal/linkcheck"
 )
 
 // fedoraPortHashes are the SHA-256 sums of the upstream declarations

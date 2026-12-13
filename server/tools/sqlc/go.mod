@@ -1,4 +1,4 @@
-module github.com/d-bryan/vulnfeed/tools/sqlc
+module github.com/d-bryan/vulnfeed/server/tools/sqlc
 
 go 1.27
 

@@ -1,6 +1,6 @@
 # vulnfeed from the published images, with no checkout and no build:
 #
-#   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/deploy/compose.published.yaml
+#   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/server/deploy/compose.published.yaml
 #   podman compose -f compose.published.yaml up -d          # or docker compose
 #   podman compose -f compose.published.yaml run --rm ingest cve --feed paloalto
 #

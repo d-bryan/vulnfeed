@@ -15,10 +15,10 @@ import (
 	ovalconfig "github.com/vulsio/goval-dictionary/config"
 	"github.com/vulsio/goval-dictionary/models"
 
-	"github.com/d-bryan/vulnfeed/internal/cveid"
-	"github.com/d-bryan/vulnfeed/internal/ingest"
-	"github.com/d-bryan/vulnfeed/internal/source/oval/sqlitedb"
-	"github.com/d-bryan/vulnfeed/internal/store"
+	"github.com/d-bryan/vulnfeed/server/internal/cveid"
+	"github.com/d-bryan/vulnfeed/server/internal/ingest"
+	"github.com/d-bryan/vulnfeed/server/internal/source/oval/sqlitedb"
+	"github.com/d-bryan/vulnfeed/server/internal/store"
 )
 
 // insertBatch bounds the rows of one build transaction (store.Batcher). It
