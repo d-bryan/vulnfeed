@@ -1,0 +1,26 @@
+{
+  "cveId": "CVE-2024-3400",
+  "nvd": [
+    {
+      "cveId": "CVE-2024-3400",
+      "descriptions": [],
+      "cvss2": [],
+      "cvss3": [],
+      "cvss40": [],
+      "cwes": [],
+      "cpes": [],
+      "references": [],
+      "certs": [],
+      "publishedDate": "2024-04-12T08:15:06Z",
+      "lastModifiedDate": "2024-04-12T08:15:06Z",
+      "addedLater": "a record field the pinned spec does not declare"
+    }
+  ],
+  "vulncheck": [],
+  "euvd": [],
+  "cisco": [],
+  "paloalto": [],
+  "mitre": [],
+  "fortinet": [],
+  "jvn": []
+}

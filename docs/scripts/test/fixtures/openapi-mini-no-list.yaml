@@ -1,0 +1,112 @@
+openapi: 3.1.0
+info:
+  title: Mini API
+  version: 1.2.3
+paths:
+  /v1/things/{id}:
+    get:
+      operationId: getThing
+      summary: Get a thing
+      description: Returns one thing by its ID.
+      tags:
+        - alpha
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The thing's ID.
+          schema:
+            type: string
+            description: Repeated description, not preferred.
+            examples:
+              - t1
+        - name: limit
+          in: query
+          description: At most this many tags.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/things:
+    post:
+      operationId: makeThing
+      summary: Make a thing
+      description: Creates a thing.
+      tags:
+        - beta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewThing"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+components:
+  schemas:
+    Thing:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: The thing's ID.
+        tags:
+          type:
+            - array
+            - "null"
+          items:
+            $ref: "#/components/schemas/Tag"
+        seen:
+          type: string
+          format: date-time
+        extra:
+          type: object
+          additionalProperties:
+            type: integer
+    Tag:
+      type: object
+      properties:
+        label:
+          type: string
+    NewThing:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: The new thing's name.
+    ErrorModel:
+      type: object
+      description: An RFC 9457 problem.
+      properties:
+        title:
+          type: string
+        status:
+          type: integer
+          format: int64

@@ -1,0 +1,15 @@
+{{- $fullname := include "vulnfeed-client.fullname" . -}}
+{{- $ns := .Release.Namespace -}}
+vulnfeed-client is installed as "{{ .Release.Name }}" in namespace "{{ $ns }}".
+It proxies /v1 to {{ include "vulnfeed-client.upstream" . }}.
+
+Open it through a port-forward on loopback:
+
+  kubectl --namespace {{ $ns }} port-forward svc/{{ $fullname }} 3000:8080
+
+then browse to http://127.0.0.1:3000. Any Host other than localhost,
+127.0.0.1, [::1] and serverNames gets 421.
+
+Check the release:
+
+  helm test {{ .Release.Name }} --namespace {{ $ns }}

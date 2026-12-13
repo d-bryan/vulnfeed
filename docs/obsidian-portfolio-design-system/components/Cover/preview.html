@@ -1,0 +1,49 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Obsidian Portfolio</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--canvas); color:var(--ink); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .primary { fill:var(--primary); }
+  .blue { fill:var(--accent-blue); }
+  .green { fill:var(--accent-green); }
+  .rule { stroke:var(--hairline-strong); stroke-width:1; }
+  .blk { rx:var(--radius-lg); }
+  .pill { rx:16px; }
+  .words { position:absolute; left:var(--space-xxl); bottom:var(--space-xxl); max-width:440px; }
+  .name { margin:0; font-family:var(--font-display); font-weight:400; font-size:88px; line-height:.95; letter-spacing:-0.01em; font-variation-settings:'opsz' 144, 'SOFT' 0, 'WONK' 0; color:var(--ink); }
+  .tag { margin:var(--space-md) 0 0 2px; font-family:var(--font-sans); font-size:14px; line-height:20px; color:var(--mute); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      primary 192x252 bled off the top (the one high-contrast solid, as button-primary is) / accent-blue 144x144 (links, the main glow) / accent-green 64x32 pill once (status only) / ground canvas, about a third of 960x288
+  arrangement one tall slab with satellites, bottoms on one line space-xxxl above the edge, space-lg gutters
+  pattern     hairline rules, from "depth from translucent hairlines, no shadows": four hairline-strong rules at a space-section-mobile pitch running behind the blocks
+  scales      sides in space-lg multiples; gutters space-lg; pitch space-section-mobile (64); corners radius-lg, pill radius-full (half of 32)
+-->
+<line class="rule" x1="0" y1="32.5" x2="480" y2="32.5"/>
+<line class="rule" x1="0" y1="96.5" x2="480" y2="96.5"/>
+<line class="rule" x1="0" y1="160.5" x2="480" y2="160.5"/>
+<line class="rule" x1="0" y1="224.5" x2="480" y2="224.5"/>
+<rect class="primary blk" x="32" y="-12" width="192" height="252" rx="12"/>
+<rect class="blue blk" x="240" y="96" width="144" height="144" rx="12"/>
+<rect class="green pill" x="400" y="208" width="64" height="32" rx="16"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Obsidian Portfolio</h1>
+<p class="tag">Type, code and quiet light.</p>
+</div>
+</div>
+</body>
+</html>

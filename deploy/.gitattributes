@@ -1,0 +1,5 @@
+# helm-docs writes these from README.md.gotmpl, Chart.yaml and values.yaml
+# (make docs), so GitHub folds them in diffs.
+charts/*/README.md       linguist-generated=true
+# The design record: kept out of the language bar, not out of the repo.
+docs/superpowers/**      linguist-documentation=true

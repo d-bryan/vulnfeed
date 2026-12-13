@@ -1,0 +1,49 @@
+---
+// An ER diagram for one SQLite schema from db.json: the owner's Mermaid source as a <pre> that
+// astro-mermaid renders in the dark well, then a closed <details> per table with every column.
+import { db, tablesFor } from '../../lib/erd.mjs';
+
+interface Props {
+	schema: 'cve' | 'cpe' | 'oval' | 'msrc' | 'meta';
+}
+
+const { schema } = Astro.props;
+const tables = tablesFor(db, schema).map((name) => ({ name, ...db.schemas[schema].tables[name] }));
+const source = db.schemas[schema].mermaid;
+---
+
+<pre class="mermaid">{source}</pre>
+{
+	tables.map((t) => (
+		<details>
+			<summary>
+				<code>{t.name}</code> ({t.columns.length} columns)
+			</summary>
+			<table>
+				<caption class="ob-sr">Columns of {schema}.{t.name}</caption>
+				<thead>
+					<tr>
+						<th scope="col">Name</th>
+						<th scope="col">Type</th>
+						<th scope="col">Nullable</th>
+						<th scope="col">Default</th>
+					</tr>
+				</thead>
+				<tbody>
+					{t.columns.map((c) => (
+						<tr>
+							<th scope="row">
+								<code>{c.name}</code>
+							</th>
+							<td>
+								<code>{c.type}</code>
+							</td>
+							<td>{c.nullable ? 'yes' : 'no'}</td>
+							<td>{c.default === null ? 'none' : <code>{c.default}</code>}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</details>
+	))
+}

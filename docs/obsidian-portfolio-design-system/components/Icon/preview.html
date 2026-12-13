@@ -1,0 +1,12 @@
+<!-- @dsCard group="Foundations" height=72 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Icon preview</title></head>
+<body>
+<div id="root" class="ob-root ob-pad"></div>
+<script>
+  var O = window.Obsidian, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'ob-row',style:{color:'var(--ink)'}},['mail','download','print','copy','globe','chevron-down','arrow-right','arrow-outward','monitor','sun','moon','menu','close'].map(function(n){return h(O.Icon,{key:n,name:n,size:20,label:n})})));
+</script>
+</body>
+</html>

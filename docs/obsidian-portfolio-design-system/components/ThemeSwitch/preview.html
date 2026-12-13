@@ -1,0 +1,12 @@
+<!-- @dsCard group="Navigation" height=72 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ThemeSwitch preview</title></head>
+<body>
+<div id="root" class="ob-root ob-pad"></div>
+<script>
+  var O = window.Obsidian, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'ob-row'},h(O.ThemeSwitch,{value:'system'}),h(O.ThemeSwitch,{value:'dark'})));
+</script>
+</body>
+</html>

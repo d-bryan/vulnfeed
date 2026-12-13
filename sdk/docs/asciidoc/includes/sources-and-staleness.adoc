@@ -1,0 +1,30 @@
+// Handwritten (SPEC-004 section 4.2), included by intro.adoc.
+
+== Sources and staleness
+
+`GET /v1/sources` (`listSources`) lists every configured source, CVE and CPE feed and OVAL release with its state:
+
+[cols="1,3",options="header"]
+|===
+| Status | Meaning
+
+| `ok`
+| The last load succeeded, recently enough.
+
+| `stale`
+| The last successful load is older than the stale threshold (`stale_after`, 168 hours unless the operator changes it).
+
+| `unavailable`
+| The last load failed; the data of the load before it is still served.
+
+| `never-loaded`
+| The item is enabled but has not been loaded yet.
+
+| `disabled`
+| The operator's settings turn the item off.
+|===
+
+Data changes only when the operator runs `vulnfeed ingest`; nothing refreshes on a timer.
+
+A disabled CVE or CPE feed is not an error: its array in a CVE record is empty or `null`, and its pages are empty.
+A disabled OVAL family has no configured release, so requests for it answer `404`.

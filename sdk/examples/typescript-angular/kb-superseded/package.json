@@ -1,0 +1,16 @@
+{
+  "name": "vulnfeed-sdk-example-typescript-angular-kb-superseded",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.ts"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.0",
+    "@angular/compiler": "22.3.0",
+    "@angular/core": "22.3.0",
+    "@angular/platform-browser": "22.3.0",
+    "@d-bryan/vulnfeed-sdk-angular": "file:../../../sdks/typescript-angular/dist",
+    "rxjs": "7.8.2"
+  }
+}

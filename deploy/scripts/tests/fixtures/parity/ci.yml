@@ -1,0 +1,6 @@
+jobs:
+  build:
+    uses: ./.github/workflows/chain-a.yml
+  test:
+    needs: build
+    uses: ./.github/workflows/chain-b.yml

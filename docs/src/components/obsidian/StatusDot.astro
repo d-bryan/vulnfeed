@@ -1,0 +1,15 @@
+---
+// An 8px status circle. Healthy is green with the glow-status-dot halo (the system's only shadow) and
+// a slow pulse that stops under reduced motion. Pair it with a visible word: hue alone doesn't
+// separate the states. `label` is screen-reader text.
+interface Props {
+	tone: 'healthy' | 'warning' | 'error';
+	label?: string;
+}
+
+const { tone, label } = Astro.props;
+---
+
+<span class:list={['ob-dot', `ob-dot-${tone}`]} aria-hidden="true"></span>{
+	label && <span class="ob-sr">{label}</span>
+}

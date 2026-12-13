@@ -1,0 +1,90 @@
+# vulnfeed-client: the checks CI runs, one target each. `make check` runs
+# them all, in the order .github/workflows/ci.yml does. The browser check of
+# the done gate (/verify-change) needs the vulnfeed stack and stays manual.
+
+PNPM ?= pnpm
+ACT ?= act
+PODMAN ?= podman
+
+# act needs a Docker API socket. DOCKER_HOST wins when set. Otherwise: the
+# running Podman machine's local API socket (macOS; plain `podman machine
+# inspect` assumes a machine named podman-machine-default), else Podman's own
+# socket when it exists (Linux). Recursively expanded, so only `make ci` and
+# `make ci-pr` ask Podman. .actrc maps ubuntu-latest to the runner image.
+# --container-daemon-socket=- stops act bind-mounting the socket path into
+# the job (on macOS that path does not exist inside the Podman VM); it is
+# passed here because act ignores host-reaching flags in a project .actrc.
+podman_socket = $(shell \
+	m=$$($(PODMAN) machine list --format '{{.Name}} {{.Running}}' 2>/dev/null | awk '$$2 == "true" { sub(/\*$$/, "", $$1); print $$1; exit }'); \
+	if [ -n "$$m" ]; then p=$$($(PODMAN) machine inspect "$$m" --format '{{.ConnectionInfo.PodmanSocket.Path}}' 2>/dev/null); \
+	else p=$$($(PODMAN) info --format '{{if .Host.RemoteSocket.Exists}}{{.Host.RemoteSocket.Path}}{{end}}' 2>/dev/null); fi; \
+	if [ -n "$$p" ]; then echo "unix://$$p" | sed 's|^unix://unix://|unix://|'; fi)
+ACT_DOCKER_HOST = $(or $(DOCKER_HOST),$(podman_socket))
+
+# $(call act_run,<act arguments>)
+define act_run
+	@host='$(ACT_DOCKER_HOST)'; \
+	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
+	echo "$(ACT) $(1)  (DOCKER_HOST=$$host)"; \
+	DOCKER_HOST="$$host" $(ACT) $(1) --container-daemon-socket=-
+endef
+
+.DEFAULT_GOAL := help
+.PHONY: help install typecheck lint test format-check links scripts-test compose-drift build check ci ci-pr ci-release nginx-test
+
+help: ## Display available targets in alphabetical order
+	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
+	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
+
+install: ## install: dependencies from pnpm-lock.yaml; fails if the lockfile is stale
+	$(PNPM) install --frozen-lockfile
+
+typecheck: ## typecheck: tsc -b
+	$(PNPM) typecheck
+
+lint: ## lint: oxlint
+	$(PNPM) lint
+
+test: ## test: vitest run
+	$(PNPM) test
+
+format-check: ## format-check: prettier --check . (pnpm format writes)
+	$(PNPM) exec prettier --check .
+
+links: ## links: no README or CONTRIBUTING link climbs out of the repo with ../ (404s on GitHub)
+	scripts/md-links.test.sh
+	scripts/md-links.sh README.md CONTRIBUTING.md
+
+scripts-test: ## scripts-test: the tests of the repo's shell scripts (sdk-pack.sh, release-check.sh, compose-drift.sh)
+	scripts/sdk-pack.test.sh
+	scripts/release-check.test.sh
+	scripts/compose-drift.test.sh
+
+compose-drift: ## compose-drift: compose.published.yaml keeps the hardening of vulnfeed's compose files and compose.yaml (skips without ../vulnfeed)
+	scripts/compose-drift.sh
+
+build: ## build: tsc -b && vite build, into dist/
+	$(PNPM) build
+
+check: typecheck lint test format-check links scripts-test compose-drift build ## check: every CI check, in CI's order (run make install first)
+
+nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
+	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
+
+# -W: act applies no branches or tags filters, so without it a push would also
+# run release.yml.
+ci: ## ci: the CI workflow under act, as a push (needs Podman or DOCKER_HOST)
+	$(call act_run,push -W .github/workflows/ci.yml)
+
+ci-pr: ## ci-pr: the CI workflow under act, as a pull request from a feature branch into master
+	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
+
+# The release workflow's verify job for an existing local tag; the event sets
+# "act": true, so the image and release jobs are skipped. Run it from a clone
+# with origin/master, not from a git worktree (act copies .git, and a
+# worktree's .git is a pointer to another directory).
+RELEASE_EVENT = $(or $(TMPDIR),/tmp)/vulnfeed-client-act-release.json
+ci-release: ## ci-release: the release workflow's checks under act for TAG=vX.Y.Z (a local tag); nothing is published
+	@case '$(TAG)' in v*.*.*) ;; *) echo "usage: make ci-release TAG=vX.Y.Z (an existing local tag)" >&2; exit 2 ;; esac
+	@printf '{"ref": "refs/tags/%s", "act": true}\n' '$(TAG)' >'$(RELEASE_EVENT)'
+	$(call act_run,push -W .github/workflows/release.yml -e $(RELEASE_EVENT))

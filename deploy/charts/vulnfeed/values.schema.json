@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "vulnfeed chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "image": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An image pinned by @sha256 digest (the defaults), or a local image named localhost/<name>:<tag> (Tilt-built or loaded)."
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": { "type": "object" },
+        "limits": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "image": { "$ref": "#/definitions/image" } }
+    },
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 1 } },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    "serve": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": { "$ref": "#/definitions/image" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "allowedHosts": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "gomemlimit": { "type": "string", "minLength": 1 },
+        "resources": { "$ref": "#/definitions/resources" },
+        "progressDeadlineSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "type": "string",
+          "description": "The data image serve mounts as its storage.dir. Required (checked when the chart renders, with a message naming it)."
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$",
+          "not": { "pattern": "(^|/)\\.\\.(/|$)" },
+          "description": "A relative path inside the data image, without .. segments. Helm validates with Go's RE2, which has no lookahead, hence the not."
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "description": "vulnfeed's settings file, rendered verbatim as config.yaml."
+    }
+  }
+}

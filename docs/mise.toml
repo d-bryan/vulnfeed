@@ -1,0 +1,4 @@
+[tools]
+node = "24.22.3"
+pnpm = "12.22.0"
+actionlint = "1.7.12"

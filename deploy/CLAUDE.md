@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQLite data from a data image mounted read-only) and client (`charts/vulnfeed-client`), a kind cluster on Podman driven by a Tiltfile, and CI that only checks the charts, run under `act` before any GitHub runners. The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`, with its server chart and data loading replaced by `docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md`; the task plans are `docs/superpowers/plans/2026-12-01-vulnfeed-charts.md` and `docs/superpowers/plans/2026-12-09-sqlite-data-image.md`. Read them before changing scope or structure.
+
+## Git
+
+- Branch flow: `feature/<name>` off `master` → pull request into `master`, merged with a merge commit (`--no-ff`). Never commit directly to `master`.
+  - `build / branch-flow` refuses any other head into `master`, except Dependabot's `dependabot/...` branches.
+  - Every such pull request bumps the version of each chart whose packaged files changed (`version-check`).
+  - Merging is the owner's step: a pull request, or a local `git merge --no-ff` into `master` when the owner asks for one. `staging` is retired.
+- Never push, tag, create the remote, open PRs or create releases. The owner does those. `.claude/settings.json` denies them.
+- Conventional commits (`feat:`, `fix:`, `docs:`, `ci:`, `build:`, `chore:`) with a body explaining why. Keep commits small and reviewable.
+
+## Rules
+
+- **Pin everything:**
+  - Actions by 40-hex SHA with a `# vX.Y.Z` comment.
+  - Images by `@sha256:` digest (the multi-platform index digest).
+  - Tools in `mise.toml`.
+  - No `latest`, and no `*-latest` runners (`runs-on: ubuntu-24.04`).
+  - The only exception: local images named `localhost/<name>:<tag>`: Tilt's builds and the images Tilt loads (`values/dev/`). The charts' defaults are the published GHCR images, pinned by index digest. `render-check` holds image-volume references to the same rule.
+- **CI parity:** every CI job calls exactly one `make` target, and `make check` runs the same list. Change both together.
+- **Verify against primary sources:** check every version, flag, Helm/Tilt/kind/act behaviour and Kubernetes field against `--help`, release notes or Context7 before relying on it. Helm here is v4, so v3-era advice and plugins may not apply.
+
+## Environment
+
+- **Containers:** the engine is Podman on macOS (`docker` is Podman).
+  - kind needs `KIND_EXPERIMENTAL_PROVIDER=podman`; the SessionStart hook exports it, together with `DOCKER_HOST`.
+  - Only touch the kind cluster `vulnfeed` / context `kind-vulnfeed`. Never stop, prune or remove other projects' containers, volumes or clusters.
+  - Every `kubectl` command, and every helm command that reaches a cluster, names the context: `--context kind-vulnfeed` / `--kube-context kind-vulnfeed`. Never rely on the current context; the Bash guard refuses commands that do.
+  - The guard also refuses any Bash call that mentions kubectl, helm or kind together with `$(` or a backtick. That includes heredoc commit messages, so write such a message to a file and use `git commit -F <file>`.
+- **Sibling checkouts** (`vulnfeed`, `vulnfeed-client`, `vulnfeed-sdk`) are found from git's common dir (`git rev-parse --git-common-dir`), never `../`, because `../` is wrong inside `.claude/worktrees/`.
+  - Override them with `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC`.
+  - Tilt builds the client image from its checkout. serve and the data image are the owner's local `localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3` (built in the vulnfeed checkout), which the `vulnfeed-images` step loads into the node with `scripts/load-images.sh`; `--from-source` builds serve instead. The stack never uses the charts' published defaults: `kind load` keeps a tag, not an index digest.
+- **Access:**
+  - Access is loopback only: Tilt port-forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. The API has no authentication.
+  - No NodePort, LoadBalancer, Ingress or kind `extraPortMappings`.
+- **Host checks (HTTP 421):**
+  - vulnfeed `serve` answers 421 to a `Host` that is not `localhost`, an IP, or listed in `VULNFEED_SERVER_ALLOWED_HOSTS`. The client's nginx does the same against `NGINX_SERVER_NAMES`.
+  - Probes send `Host: localhost`. In-cluster callers need their DNS name listed.
+- **act** runs the working tree, including uncommitted changes, and ignores the workflow's `branches` filters.

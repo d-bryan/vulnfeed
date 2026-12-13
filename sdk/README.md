@@ -1,0 +1,139 @@
+# vulnfeed-sdk
+
+[![ci](https://github.com/d-bryan/vulnfeed-sdk/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed-sdk/actions/workflows/ci.yml?query=branch%3Amaster)
+[![tag](https://img.shields.io/github/v/tag/d-bryan/vulnfeed-sdk?sort=semver)](https://github.com/d-bryan/vulnfeed-sdk/tags)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed-sdk)](LICENSE)
+
+Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
+
+Everything in this repo is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. This repo checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
+
+The [docs site](https://d-bryan.github.io/vulnfeed-docs/) covers how the five vulnfeed repos fit together: the server, these SDKs, the React demo client that calls the server through the TypeScript SDK, the Helm charts and the site itself.
+
+One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design ([ADR-0010](docs/adr/0010-no-publishing-versioning-and-changelog.md)); use them from a checkout.
+
+## Why this repo exists
+
+The generated code is the least interesting part. The pipeline around it is the point:
+
+- **One pinned, hash-checked server release.** `make pin` records the server tag, its commit, the SHA-256 of both spec files and the image index digests in `spec/spec.lock`, and `make spec` checks those hashes before anything is generated ([ADR-0001](docs/adr/0001-separate-repo-pinned-to-a-server-release.md), [ADR-0015](docs/adr/0015-server-is-vulnfeed-taken-as-published.md)).
+- **No drift.** CI regenerates all five SDKs and both API references and fails when the result differs from what is committed ([ADR-0005](docs/adr/0005-commit-generated-output-with-drift-checks.md)).
+- **Two test layers.** In CI every SDK is contract-tested against a Prism mock of the spec; before a release, every SDK runs the same client scenarios against the real server image on a local data snapshot ([ADR-0008](docs/adr/0008-test-layers.md), [ADR-0017](docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)).
+- **One version, enforced.** A generated changelog and compatibility table, and `make bump-check` refuses a version that grew less than the changes since the latest tag require ([ADR-0010](docs/adr/0010-no-publishing-versioning-and-changelog.md)).
+
+## SDKs
+
+| SDK | Folder | Example |
+|---|---|---|
+| TypeScript (fetch) | [sdks/typescript-fetch](sdks/typescript-fetch) | [kb-superseded](examples/typescript-fetch/kb-superseded) |
+| TypeScript (Angular) | [sdks/typescript-angular](sdks/typescript-angular) | [kb-superseded](examples/typescript-angular/kb-superseded) |
+| Go | [sdks/go](sdks/go) | [kb-superseded](examples/go/kb-superseded) |
+| Java | [sdks/java](sdks/java) | [kb-superseded](examples/java/kb-superseded) |
+| Python | [sdks/python](sdks/python) | [kb-superseded](examples/python/kb-superseded) |
+
+Each example does the same thing: ask whether a Microsoft KB has been superseded, and print the newest KB that supersedes it, for a KB number given as its one argument (for example `go run . 5034441` in `examples/go/kb-superseded`, against `VULNFEED_URL`, default `http://127.0.0.1:8080`). Read them side by side to compare the SDKs.
+
+The SDKs are not published to package registries. Use them from a local checkout; each SDK folder's README shows how. `make generate` regenerates them from the pinned spec and `make build` runs each SDK's build gate (`LANG=<target>` for one).
+
+### Contract version
+
+Every SDK exposes `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`: the `d-bryan/vulnfeed` release, the SHA-256 of its OpenAPI 3.0 file, the SDK version and the openapi-generator version it was generated from (Go `vulnfeed.SERVER_TAG`, Java `SpecVersion.SERVER_TAG`, Python `vulnfeed_sdk.spec_version`, fetch `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`, Angular `@d-bryan/vulnfeed-sdk-angular/spec-version`). The SDKs leave out the server's `health` and `ready` probes.
+
+### Errors
+
+Every SDK has one way to read a failed call as its HTTP status plus the server's `ErrorModel`, for any status, declared or not; a body that is not a problem document gives a status and no model:
+
+| SDK | Helper |
+|---|---|
+| TypeScript (fetch) | `import { toProblem } from '@d-bryan/vulnfeed-sdk-fetch/dist/problem.js'`; `await toProblem(e)` returns `{ status, error? }` |
+| TypeScript (Angular) | `import { toProblem } from '@d-bryan/vulnfeed-sdk-angular/problem'`; `toProblem(e: HttpErrorResponse)` returns `{ status, error? }` |
+| Go | `status, model := vulnfeed.AsProblem(err, resp)` with the error and `*http.Response` from `Execute()` |
+| Java | `Problems.status(e)` and `Problems.errorModel(e)` (an `Optional<ErrorModel>`) for an `ApiException e` |
+| Python | `status, model = to_problem(e)` from `vulnfeed_sdk.problem`, for an `ApiException e` |
+
+### Generated docs
+
+The fetch, Go, Java and Python SDKs include generated Markdown docs under `docs/`. The `typescript-angular` generator writes none; for Angular, use the API reference (HTML and AsciiDoc, capability `api-docs`).
+
+## Compatibility
+
+<!-- compat:start -->
+| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |
+|---|---|---|---|---|---|
+| typescript-fetch | 0.1.4 | 0.1.1 | v0.1.1 | 7.25.0 | not declared |
+| typescript-angular | 0.1.4 | 0.1.1 | v0.1.1 | 7.25.0 | Angular ^22.0.0 |
+| go | 0.1.4 | 0.1.1 | v0.1.1 | 7.25.0 | Go 1.23 |
+| java | 0.1.4 | 0.1.1 | v0.1.1 | 7.25.0 | Java 11 |
+| python | 0.1.4 | 0.1.1 | v0.1.1 | 7.25.0 | Python >=3.10 |
+<!-- compat:end -->
+
+## API reference
+
+- AsciiDoc: [docs/api/asciidoc/index.adoc](docs/api/asciidoc/index.adoc)
+- HTML: [docs/api/html/index.html](docs/api/html/index.html)
+
+Both document every operation of the pinned server release, including the `health` and `ready` probes the SDKs leave out. `make docs` regenerates them and checks them. The AsciiDoc reference includes handwritten sections from `docs/asciidoc/includes/` (sources and staleness, paging, errors, OVAL releases) through attributes that hold the generator's container path, so render it with them set, from `docs/api/asciidoc/`:
+
+```sh
+asciidoctor -a specDir=../../asciidoc/includes/ -a snippetDir=../../asciidoc/includes/ index.adoc
+```
+
+GitHub's preview does not process includes, so it shows the operations without the handwritten sections.
+
+## How it is built
+
+```
+d-bryan/vulnfeed release (tag)
+  api/openapi.yaml (3.1)     --make pin--> spec/upstream/openapi.yaml
+  api/openapi-3.0.yaml (3.0) --make pin--> spec/upstream/openapi-3.0.yaml
+                                             |
+                       make spec: hashes, 3.0 validation, residual and parity checks
+                                             v
+                                  spec/derived/openapi-3.0.yaml
+                                             |
+                     make generate and make docs (openapi-generator 7.25.0)
+                                             v
+          sdks/* (5 SDKs, make generate)               docs/api/* (HTML, AsciiDoc, make docs)
+                |
+     make test-contract (Prism on the 3.1 spec; in CI)
+     make test-integration (pinned server image on a local snapshot; local only)
+```
+
+## Testing
+
+`test/` holds the shared harness (the Prism mock, the fixture compose stack and the expected data), and `tests/<target>/` holds each SDK's handwritten tests.
+
+- **In CI** (on pushes to `master` and pull requests into it; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
+- **Setup:** `mise trust && mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are public, so `make pin` and `make fixtures` need no login. A fork with private images needs `podman login ghcr.io` with a token that can read them.
+- **Locally only:** `make fixtures` builds a data snapshot by running the pinned `vulnfeed-ingest` image against live upstream feeds (network access and a machine that can run the ingest are needed), and `make test-integration` runs every client scenario in every SDK against it. Run it before preparing a release.
+
+**Commands:** after `make build`, `make test-unit` runs the typed error helper tests, `make test-contract` the contract and added-field tests against a Prism mock it starts and stops itself, and `make scenarios-check` prints which client scenario each SDK implements. Locally, `make fixtures` (about 13 minutes) and then `make test-integration` run every scenario and example against the pinned server. `LANG=<target>` runs one SDK. [tests/README.md](tests/README.md) explains the layout, the markers and where the SDKs differ.
+
+**Checks:** `make check` runs exactly what CI runs, in the same order; run it before opening a pull request.
+
+Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md), [design](docs/specs/README.md), [design docs and plans](docs/superpowers/), [project structure](docs/PROJECT_STRUCTURE.md).
+
+## Changelog
+
+[CHANGELOG.md](CHANGELOG.md) is generated: `make pin` adds the API changes between pinned server specs, and `make changelog` the Requirements lines (each SDK requirement added, changed or removed, [ADR-0024](docs/adr/0024-changelog-lists-requirement-changes.md)) and the Tooling lines (tool versions and image digests), both since the latest tag. Nobody edits it by hand.
+
+## Releases
+
+One version, in `VERSION`, covers all five SDKs (ADR-0010). Since the latest `v*` tag, a breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` enforces it. To prepare a release:
+
+```sh
+make release-prep VERSION=x.y.z   # changelog heading, VERSION, SDKs, docs, compatibility table; never tags
+make test-integration             # local only; CI does not run it
+```
+
+`make release-prep` refuses a local pin: a release is built from a GitHub release of `d-bryan/vulnfeed`. The owner commits the result and tags `vx.y.z` on `master`. The [`release` workflow](.github/workflows/release.yml) then checks that the tag is on `master` and matches `VERSION`, and creates the tag's GitHub Release with its changelog section as the notes (`make release-notes TAG=vx.y.z` runs the same checks locally). Nothing is published to a package registry.
+
+Tag `v0.1.1` was cut before `release-prep` ran, so its contents report version `0.1.0`. Use `0.1.2` or later.
+
+## How this was built
+
+I set the design before any code: the requirements in [`docs/requirements/`](docs/requirements/README.md), the decisions in [`docs/adr/`](docs/adr/README.md), and the gates `make check` runs. Coding agents (Claude Code) wrote the implementation, one change at a time, each planned as a design doc and then a plan: OpenSpec changes until 2026-12-08 (kept in [`docs/history/openspec/`](docs/history/openspec/)), Superpowers designs and plans since ([`docs/superpowers/`](docs/superpowers/)). Every change had to pass the same gates CI runs: the branch flow check, the workflow lint, the spec pipeline, the drift checks on generated output, the build gates, the unit and contract tests, the scenario coverage check and the release files. [`CLAUDE.md`](CLAUDE.md) holds the instructions the agents work from, and [`.claude/`](.claude/settings.json) enables the Superpowers plugin for the project. The commit history is the agents' task-level record, about 170 commits between 2026-11-20 and 2026-12-10.
+
+## License
+
+Apache-2.0. Vulnerability data served by the API comes from third party sources; see the server's README for attribution and terms.

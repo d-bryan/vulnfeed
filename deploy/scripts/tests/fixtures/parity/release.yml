@@ -1,0 +1,4 @@
+jobs:
+  release:
+    steps:
+      - run: make release

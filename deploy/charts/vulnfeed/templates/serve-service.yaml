@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vulnfeed.fullname" . }}
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "serve") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "serve") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

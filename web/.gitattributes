@@ -1,0 +1,3 @@
+vendor/*.tgz            binary linguist-vendored=true
+pnpm-lock.yaml          linguist-generated=true
+docs/superpowers/**     linguist-documentation=true

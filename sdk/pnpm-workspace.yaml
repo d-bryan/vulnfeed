@@ -1,0 +1,14 @@
+# The root pnpm workspace holds only the two generated TypeScript SDKs, so the
+# root pnpm-lock.yaml pins their build dependencies without a file inside sdks/
+# (ADR-0020; switch-to-pnpm design D1). Every other JavaScript package is its own
+# pnpm project with its own pnpm-workspace.yaml and pnpm-lock.yaml.
+packages:
+  - sdks/typescript-fetch
+  - sdks/typescript-angular
+# The generated Angular package.json does not declare tslib, which ng-packagr's
+# output imports; npm's flat node_modules supplied it by accident.
+publicHoistPattern:
+  - tslib
+# pnpm run and pnpm exec would otherwise install first and write a lockfile into
+# the generated SDK directory.
+verifyDepsBeforeRun: false

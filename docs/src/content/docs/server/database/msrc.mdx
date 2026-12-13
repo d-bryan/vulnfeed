@@ -1,0 +1,18 @@
+---
+title: The msrc schema
+description: The three tables of the MSRC file, Microsoft's vulnerability records, KB supersedence and the meta row.
+sidebar:
+  order: 4
+---
+
+import Erd from '../../../../components/vulnfeed/Erd.astro';
+
+MSRC is the one source with no vulsio library behind it, so vulnfeed's own loader fills this file from windows-vuln-feed, and one item has the layout: `msrc/msrc` ([feeds](/vulnfeed-docs/server/feeds/#why-msrc-has-its-own-loader)).
+
+- `vulnerability` holds one record per CVE, keyed by its ID, as JSON compressed with zstd, for [`getMsrcVulnerability`](/vulnfeed-docs/server/routes/msrc/#getmsrcvulnerability).
+- `kb_supersedence` holds one row per KB, for [`getKbSupersedence`](/vulnfeed-docs/server/routes/msrc/#getkbsupersedence). A `CHECK` holds `kb_id` to five to eight digits, and `superseded_by` is a JSON array of the KBs that replace it, which a second `CHECK` holds to a valid JSON array.
+- `meta` is the one-row table every file carries, described on [its own page](/vulnfeed-docs/server/database/meta/). For MSRC, its `upstream_version` is the windows-vuln-feed commit the load read.
+
+There are no relations to draw.
+
+<Erd schema="msrc" />

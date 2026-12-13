@@ -1,0 +1,34 @@
+{{ template "chart.header" . }}
+
+{{ template "chart.badgesSection" . }}
+
+{{ template "chart.description" . }}
+
+The client is a static app served by nginx, which proxies `/v1` to the
+vulnfeed API (the `vulnfeed` chart's Service in the same namespace by
+default). Any `Host` other than localhost, `127.0.0.1`, `[::1]` and
+`serverNames` gets 421.
+
+## Install
+
+`image` defaults to the published `ghcr.io/d-bryan/vulnfeed-client:0.1.0`,
+pinned by its index digest, which the nodes pull anonymously. Set it to
+another digest-pinned reference, or to a local build loaded into the cluster.
+
+```sh
+helm install vulnfeed-client charts/vulnfeed-client --wait
+helm test vulnfeed-client
+kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
+```
+
+{{ template "chart.homepageLine" . }}
+
+{{ template "chart.maintainersSection" . }}
+
+{{ template "chart.sourcesSection" . }}
+
+{{ template "chart.requirementsSection" . }}
+
+{{ template "chart.valuesSection" . }}
+
+{{ template "helm-docs.versionFooter" . }}

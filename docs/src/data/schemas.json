@@ -1,0 +1,163 @@
+{
+  "repo": "vulnfeed",
+  "items": [
+    {
+      "item": "cpe/nvd",
+      "sha256": "049c3c64ba8d679a7e66a837a08fb05159cf74233e996438ce3ba59dd11ec9a7",
+      "template": "cpe_shared_049c3c64"
+    },
+    {
+      "item": "cpe/vuls",
+      "sha256": "049c3c64ba8d679a7e66a837a08fb05159cf74233e996438ce3ba59dd11ec9a7",
+      "template": "cpe_shared_049c3c64"
+    },
+    {
+      "item": "cve/cisco",
+      "sha256": "0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932",
+      "template": "cve_shared_0a1dd382"
+    },
+    {
+      "item": "cve/euvd",
+      "sha256": "0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932",
+      "template": "cve_shared_0a1dd382"
+    },
+    {
+      "item": "cve/fortinet",
+      "sha256": "0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932",
+      "template": "cve_shared_0a1dd382"
+    },
+    {
+      "item": "cve/mitre",
+      "sha256": "0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932",
+      "template": "cve_shared_0a1dd382"
+    },
+    {
+      "item": "cve/nvd",
+      "sha256": "0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932",
+      "template": "cve_shared_0a1dd382"
+    },
+    {
+      "item": "cve/paloalto",
+      "sha256": "0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932",
+      "template": "cve_shared_0a1dd382"
+    },
+    {
+      "item": "cve/vulncheck",
+      "sha256": "0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932",
+      "template": "cve_shared_0a1dd382"
+    },
+    {
+      "item": "msrc/msrc",
+      "sha256": "ee2dd319a5ac9ffbd710a036acb82a7312f8662a680d37585dc986fc01fc0f98",
+      "template": "msrc_msrc_ee2dd319"
+    },
+    {
+      "item": "oval/alpine-3.23",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/alpine-3.24",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/amazon-2",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/amazon-2023",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/debian-12",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/debian-13",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/fedora-44",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/fedora-45",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/opensuse-leap-15.6",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/opensuse-leap-16.0",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/oracle-10",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/oracle-9",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/redhat-8",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/redhat-9",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/suse-enterprise-server-12",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/suse-enterprise-server-15",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/ubuntu-22.04",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    },
+    {
+      "item": "oval/ubuntu-24.04",
+      "sha256": "887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438",
+      "template": "oval_shared_88722628"
+    }
+  ],
+  "templates": {
+    "cpe_shared_049c3c64": {
+      "sql": "-- Schema SHA256: 049c3c64ba8d679a7e66a837a08fb05159cf74233e996438ce3ba59dd11ec9a7\n-- Matching sources (2):\n--   cpe/nvd\n--   cpe/vuls\n\nCREATE TABLE cpe(\n  vendor TEXT NOT NULL,\n  product TEXT NOT NULL,\n  cpe_uri TEXT NOT NULL,\n  cpe_fs TEXT NOT NULL,\n  title TEXT NOT NULL,\n  deprecated INTEGER NOT NULL CHECK(deprecated IN(0, 1))\n) STRICT;\nCREATE TABLE meta(\n  singleton INTEGER PRIMARY KEY CHECK(singleton = 1),\n  module TEXT NOT NULL CHECK(module IN('cve','cpe','oval','msrc')),\n  item TEXT NOT NULL,\n  schema_version INTEGER NOT NULL,\n  code_version TEXT NOT NULL,\n  upstream_version TEXT NOT NULL,\n  upstream_revision TEXT NOT NULL,\n  generation TEXT NOT NULL,\n  loaded_at TEXT NOT NULL, -- RFC 3339, UTC\n  records INTEGER NOT NULL\n) STRICT;\nCREATE INDEX cpe_vendor_product ON cpe(vendor, product);\nCREATE INDEX cpe_title ON cpe(title);\n",
+      "mmd": "erDiagram\n    cpe {\n        TEXT vendor \"NOT NULL\"\n        TEXT product \"NOT NULL\"\n        TEXT cpe_uri \"NOT NULL\"\n        TEXT cpe_fs \"NOT NULL\"\n        TEXT title \"NOT NULL\"\n        INTEGER deprecated \"NOT NULL\"\n    }\n    meta {\n        INTEGER singleton PK\n        TEXT module \"NOT NULL\"\n        TEXT item \"NOT NULL\"\n        INTEGER schema_version \"NOT NULL\"\n        TEXT code_version \"NOT NULL\"\n        TEXT upstream_version \"NOT NULL\"\n        TEXT upstream_revision \"NOT NULL\"\n        TEXT generation \"NOT NULL\"\n        TEXT loaded_at \"NOT NULL\"\n        INTEGER records \"NOT NULL\"\n    }\n"
+    },
+    "cve_shared_0a1dd382": {
+      "sql": "-- Schema SHA256: 0a1dd382a74a6c6cb892c724c08a2b31498ad8de2e601847f35bdc6f41976932\n-- Matching sources (7):\n--   cve/cisco\n--   cve/euvd\n--   cve/fortinet\n--   cve/mitre\n--   cve/nvd\n--   cve/paloalto\n--   cve/vulncheck\n\nCREATE TABLE record(\n  cve_id TEXT PRIMARY KEY CHECK(cve_id GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND substr(cve_id, 10) NOT GLOB '*[^0-9]*'),\n  model BLOB NOT NULL,\n  source BLOB,\n  source_sha256 TEXT CHECK(source_sha256 IS NULL OR(length(source_sha256) = 64 AND source_sha256 NOT GLOB '*[^0-9a-f]*')),\n  CHECK((source IS NULL) =(source_sha256 IS NULL))\n) STRICT, WITHOUT ROWID;\nCREATE TABLE cpe_row(\n  part TEXT NOT NULL CHECK(part IN('a', 'o', 'h')),\n  vendor TEXT NOT NULL,\n  product TEXT NOT NULL,\n  cve_id TEXT NOT NULL REFERENCES record(cve_id),\n  seq INTEGER NOT NULL,\n  uri TEXT NOT NULL,\n  fs TEXT NOT NULL,\n  wfn TEXT NOT NULL,\n  version TEXT NOT NULL,\n  cpe_update TEXT NOT NULL,\n  edition TEXT NOT NULL,\n  language TEXT NOT NULL,\n  software_edition TEXT NOT NULL,\n  target_sw TEXT NOT NULL,\n  target_hw TEXT NOT NULL,\n  other TEXT NOT NULL,\n  version_start_including TEXT NOT NULL,\n  version_start_excluding TEXT NOT NULL,\n  version_end_including TEXT NOT NULL,\n  version_end_excluding TEXT NOT NULL,\n  env BLOB,\n  PRIMARY KEY(part, vendor, product, cve_id, seq)\n) STRICT, WITHOUT ROWID;\nCREATE TABLE advisory(\n  advisory_id TEXT NOT NULL,\n  cve_id TEXT NOT NULL CHECK(cve_id GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND substr(cve_id, 10) NOT GLOB '*[^0-9]*'),\n  PRIMARY KEY(advisory_id, cve_id)\n) STRICT, WITHOUT ROWID;\nCREATE TABLE meta(\n  singleton INTEGER PRIMARY KEY CHECK(singleton = 1),\n  module TEXT NOT NULL CHECK(module IN('cve','cpe','oval','msrc')),\n  item TEXT NOT NULL,\n  schema_version INTEGER NOT NULL,\n  code_version TEXT NOT NULL,\n  upstream_version TEXT NOT NULL,\n  upstream_revision TEXT NOT NULL,\n  generation TEXT NOT NULL,\n  loaded_at TEXT NOT NULL, -- RFC 3339, UTC\n  records INTEGER NOT NULL\n) STRICT;\n",
+      "mmd": "erDiagram\n    advisory {\n        TEXT advisory_id PK \"NOT NULL\"\n        TEXT cve_id PK \"NOT NULL\"\n    }\n    cpe_row {\n        TEXT part PK \"NOT NULL\"\n        TEXT vendor PK \"NOT NULL\"\n        TEXT product PK \"NOT NULL\"\n        TEXT cve_id PK,FK \"NOT NULL\"\n        INTEGER seq PK \"NOT NULL\"\n        TEXT uri \"NOT NULL\"\n        TEXT fs \"NOT NULL\"\n        TEXT wfn \"NOT NULL\"\n        TEXT version \"NOT NULL\"\n        TEXT cpe_update \"NOT NULL\"\n        TEXT edition \"NOT NULL\"\n        TEXT language \"NOT NULL\"\n        TEXT software_edition \"NOT NULL\"\n        TEXT target_sw \"NOT NULL\"\n        TEXT target_hw \"NOT NULL\"\n        TEXT other \"NOT NULL\"\n        TEXT version_start_including \"NOT NULL\"\n        TEXT version_start_excluding \"NOT NULL\"\n        TEXT version_end_including \"NOT NULL\"\n        TEXT version_end_excluding \"NOT NULL\"\n        BLOB env\n    }\n    meta {\n        INTEGER singleton PK\n        TEXT module \"NOT NULL\"\n        TEXT item \"NOT NULL\"\n        INTEGER schema_version \"NOT NULL\"\n        TEXT code_version \"NOT NULL\"\n        TEXT upstream_version \"NOT NULL\"\n        TEXT upstream_revision \"NOT NULL\"\n        TEXT generation \"NOT NULL\"\n        TEXT loaded_at \"NOT NULL\"\n        INTEGER records \"NOT NULL\"\n    }\n    record {\n        TEXT cve_id PK \"NOT NULL\"\n        BLOB model \"NOT NULL\"\n        BLOB source\n        TEXT source_sha256\n    }\n\n    record ||--o{ cpe_row : \"cve_id\"\n"
+    },
+    "msrc_msrc_ee2dd319": {
+      "sql": "-- Schema SHA256: ee2dd319a5ac9ffbd710a036acb82a7312f8662a680d37585dc986fc01fc0f98\n-- Matching sources (1):\n--   msrc/msrc\n\nCREATE TABLE vulnerability(\n  cve_id TEXT PRIMARY KEY CHECK(cve_id GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND substr(cve_id, 10) NOT GLOB '*[^0-9]*'),\n  record BLOB NOT NULL\n) STRICT, WITHOUT ROWID;\nCREATE TABLE kb_supersedence(\n  kb_id TEXT PRIMARY KEY CHECK(length(kb_id) BETWEEN 5 AND 8 AND kb_id NOT GLOB '*[^0-9]*'),\n  superseded_by TEXT NOT NULL CHECK(json_valid(superseded_by) AND json_type(superseded_by) = 'array')\n) STRICT, WITHOUT ROWID;\nCREATE TABLE meta(\n  singleton INTEGER PRIMARY KEY CHECK(singleton = 1),\n  module TEXT NOT NULL CHECK(module IN('cve','cpe','oval','msrc')),\n  item TEXT NOT NULL,\n  schema_version INTEGER NOT NULL,\n  code_version TEXT NOT NULL,\n  upstream_version TEXT NOT NULL,\n  upstream_revision TEXT NOT NULL,\n  generation TEXT NOT NULL,\n  loaded_at TEXT NOT NULL, -- RFC 3339, UTC\n  records INTEGER NOT NULL\n) STRICT;\n",
+      "mmd": "erDiagram\n    kb_supersedence {\n        TEXT kb_id PK \"NOT NULL\"\n        TEXT superseded_by \"NOT NULL\"\n    }\n    meta {\n        INTEGER singleton PK\n        TEXT module \"NOT NULL\"\n        TEXT item \"NOT NULL\"\n        INTEGER schema_version \"NOT NULL\"\n        TEXT code_version \"NOT NULL\"\n        TEXT upstream_version \"NOT NULL\"\n        TEXT upstream_revision \"NOT NULL\"\n        TEXT generation \"NOT NULL\"\n        TEXT loaded_at \"NOT NULL\"\n        INTEGER records \"NOT NULL\"\n    }\n    vulnerability {\n        TEXT cve_id PK \"NOT NULL\"\n        BLOB record \"NOT NULL\"\n    }\n"
+    },
+    "oval_shared_88722628": {
+      "sql": "-- Schema SHA256: 887226285d6cabe3eb0f542f9a0c8b9dbadd5ccf525ec96fb19da53b8970e438\n-- Matching sources (18):\n--   oval/alpine-3.23\n--   oval/alpine-3.24\n--   oval/amazon-2\n--   oval/amazon-2023\n--   oval/debian-12\n--   oval/debian-13\n--   oval/fedora-44\n--   oval/fedora-45\n--   oval/opensuse-leap-15.6\n--   oval/opensuse-leap-16.0\n--   oval/oracle-10\n--   oval/oracle-9\n--   oval/redhat-8\n--   oval/redhat-9\n--   oval/suse-enterprise-server-12\n--   oval/suse-enterprise-server-15\n--   oval/ubuntu-22.04\n--   oval/ubuntu-24.04\n\nCREATE TABLE definition(\n  os_version TEXT NOT NULL,\n  def_id TEXT NOT NULL,\n  model BLOB NOT NULL,\n  source BLOB,\n  source_sha256 TEXT CHECK(source_sha256 IS NULL OR(length(source_sha256) = 64 AND source_sha256 NOT GLOB '*[^0-9a-f]*')),\n  CHECK((source IS NULL) =(source_sha256 IS NULL)),\n  PRIMARY KEY(os_version, def_id)\n) STRICT, WITHOUT ROWID;\nCREATE TABLE package(\n  os_version TEXT NOT NULL,\n  name TEXT NOT NULL,\n  def_id TEXT NOT NULL,\n  arch TEXT NOT NULL,\n  PRIMARY KEY(os_version, name, def_id, arch),\n  FOREIGN KEY(os_version, def_id) REFERENCES definition(os_version, def_id)\n) STRICT, WITHOUT ROWID;\nCREATE TABLE cve(\n  os_version TEXT NOT NULL,\n  cve_id TEXT NOT NULL CHECK(cve_id GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND substr(cve_id, 10) NOT GLOB '*[^0-9]*'),\n  def_id TEXT NOT NULL,\n  PRIMARY KEY(os_version, cve_id, def_id),\n  FOREIGN KEY(os_version, def_id) REFERENCES definition(os_version, def_id)\n) STRICT, WITHOUT ROWID;\nCREATE TABLE advisory(\n  os_version TEXT NOT NULL,\n  advisory_id TEXT NOT NULL,\n  cve_id TEXT NOT NULL,\n  PRIMARY KEY(os_version, advisory_id, cve_id)\n) STRICT, WITHOUT ROWID;\nCREATE TABLE meta(\n  singleton INTEGER PRIMARY KEY CHECK(singleton = 1),\n  module TEXT NOT NULL CHECK(module IN('cve','cpe','oval','msrc')),\n  item TEXT NOT NULL,\n  schema_version INTEGER NOT NULL,\n  code_version TEXT NOT NULL,\n  upstream_version TEXT NOT NULL,\n  upstream_revision TEXT NOT NULL,\n  generation TEXT NOT NULL,\n  loaded_at TEXT NOT NULL, -- RFC 3339, UTC\n  records INTEGER NOT NULL\n) STRICT;\n",
+      "mmd": "erDiagram\n    advisory {\n        TEXT os_version PK \"NOT NULL\"\n        TEXT advisory_id PK \"NOT NULL\"\n        TEXT cve_id PK \"NOT NULL\"\n    }\n    cve {\n        TEXT os_version PK,FK \"NOT NULL\"\n        TEXT cve_id PK \"NOT NULL\"\n        TEXT def_id PK,FK \"NOT NULL\"\n    }\n    definition {\n        TEXT os_version PK \"NOT NULL\"\n        TEXT def_id PK \"NOT NULL\"\n        BLOB model \"NOT NULL\"\n        BLOB source\n        TEXT source_sha256\n    }\n    meta {\n        INTEGER singleton PK\n        TEXT module \"NOT NULL\"\n        TEXT item \"NOT NULL\"\n        INTEGER schema_version \"NOT NULL\"\n        TEXT code_version \"NOT NULL\"\n        TEXT upstream_version \"NOT NULL\"\n        TEXT upstream_revision \"NOT NULL\"\n        TEXT generation \"NOT NULL\"\n        TEXT loaded_at \"NOT NULL\"\n        INTEGER records \"NOT NULL\"\n    }\n    package {\n        TEXT os_version PK,FK \"NOT NULL\"\n        TEXT name PK \"NOT NULL\"\n        TEXT def_id PK,FK \"NOT NULL\"\n        TEXT arch PK \"NOT NULL\"\n    }\n\n    definition ||--o{ cve : \"def_id\"\n    definition ||--o{ cve : \"os_version\"\n    definition ||--o{ package : \"def_id\"\n    definition ||--o{ package : \"os_version\"\n"
+    }
+  }
+}

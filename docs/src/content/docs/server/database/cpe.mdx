@@ -1,0 +1,17 @@
+---
+title: The cpe schema
+description: The two tables of a CPE feed file, the CPE dictionary rows and the meta row, shared by the nvd and vuls feeds.
+sidebar:
+  order: 2
+---
+
+import Erd from '../../../../components/vulnfeed/Erd.astro';
+
+Each CPE feed is a file of its own, and both feeds of a default ingest share this layout: `cpe/nvd` and `cpe/vuls` ([feeds](/vulnfeed-docs/server/feeds/)).
+
+- `cpe` holds the dictionary rows as fetched: vendor, product, the CPE as a URI and as a formatted string, its title, and whether it is deprecated, which a `CHECK` holds to 0 or 1. It is the one table here without a natural key, since one URI can carry several titles, so it keeps SQLite's rowid and gets two indexes instead, on vendor and product and on title. All three CPE routes read it: [`listCpeVendorProducts`](/vulnfeed-docs/server/routes/cpe/#listcpevendorproducts) for the vendor and product pairs, [`listCpes`](/vulnfeed-docs/server/routes/cpe/#listcpes) for the CPEs of one pair and [`searchCpes`](/vulnfeed-docs/server/routes/cpe/#searchcpes) for the titles.
+- `meta` is the one-row table every file carries, described on [its own page](/vulnfeed-docs/server/database/meta/).
+
+There are no relations to draw.
+
+<Erd schema="cpe" />

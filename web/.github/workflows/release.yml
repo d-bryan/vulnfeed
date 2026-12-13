@@ -1,0 +1,109 @@
+# Release (CLI-07): a version tag vX.Y.Z on master publishes the client image
+# ghcr.io/<owner>/vulnfeed-client, tagged X.Y.Z and X.Y and never latest, for
+# linux/amd64 and linux/arm64, then a GitHub Release with generated notes.
+# Only the owner pushes v* tags (tag ruleset); push master first and let its
+# CI run, then the tag. A tag that fails here is never moved: cut the next
+# patch version.
+#
+# verify runs before anything is published: scripts/release-check.sh (the tag
+# is on master and package.json's version equals it), then every make check
+# target. Locally, `make ci-release TAG=vX.Y.Z` runs verify under act; its
+# event sets "act": true, which skips the image and release jobs.
+#
+# Actions are pinned by commit SHA, with the release in a comment (the same
+# pins as ci.yml here and the server's image job).
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+# A release is never cancelled half-way.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # origin/master and the tag, for release-check.sh.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: The tag is on master and matches package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/release-check.sh "$TAG"
+      - name: pnpm at package.json's packageManager version (corepack)
+        run: corepack enable pnpm
+      - name: Install (frozen lockfile)
+        run: make install
+      - name: Every CI check
+        run: make check
+
+  image:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v') && !github.event.act
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/vulnfeed-client
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          flavor: |
+            latest=false
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CREATED=${{ steps.meta.outputs.created }}
+            REVISION=${{ github.sha }}
+            URL=${{ github.server_url }}/${{ github.repository }}
+            VERSION=${{ steps.meta.outputs.version }}
+
+  release:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v') && !github.event.act
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: GitHub Release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes

@@ -1,0 +1,19 @@
+# go SDK (SPEC-002 section 4.5). The module path needs the git CLI flags (M0):
+# repoId includes the folder, giving github.com/d-bryan/vulnfeed-sdk/sdks/go.
+generator: go
+additionalProperties:
+  packageName: vulnfeed
+  packageVersion: ${VERSION}
+  httpUserAgent: vulnfeed-sdk-go/${VERSION}
+  enumUnknownDefaultCase: true
+git:
+  repoId: vulnfeed-sdk/sdks/go
+# Typed error helper (SPEC-002 section 4.6a).
+templateDir: templates/go
+files:
+  problem.mustache:
+    templateType: SupportingFiles
+    destinationFilename: problem.go
+  spec_version.mustache:
+    templateType: SupportingFiles
+    destinationFilename: spec_version.go
