@@ -24,6 +24,19 @@ depends = ["//server:check", "//sdk:check", "//web:check", "//deploy:check", "//
 description = "Enable the pre-commit rules in .githooks (MR-ROOT-052)"
 run = "git config core.hooksPath .githooks"
 
+# The local stack on kind with Tilt (MR-DEP-021); deploy/README.md covers it.
+[tasks."stack:up"]
+description = "The local stack on kind with Tilt (TILT_ARGS=--from-source builds serve from server/)"
+run = "make -C deploy up"
+
+[tasks."stack:down"]
+description = "tilt down, then delete the kind cluster"
+run = "make -C deploy down"
+
+[tasks."stack:e2e"]
+description = "The local stack, non-interactive: exits 0 once the smoke checks pass"
+run = "make -C deploy e2e"
+
 [tasks.toolchain-check]
 description = "Fail if any tool is pinned to two versions (MR-ROOT-021); runs its tests first"
 run = ["scripts/toolchain-check.test.sh", "scripts/toolchain-check.sh"]
