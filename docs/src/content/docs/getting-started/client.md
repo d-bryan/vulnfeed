@@ -101,7 +101,7 @@ That downloads more than 3 GB and takes about 20 minutes. I chose the six for re
 
 Sanity check: `server/data` now holds a `status/` directory and, for each item you loaded, a `CURRENT` file naming its live generation.
 
-On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing, and the stack's read-only bind reads that directory with no option of its own. The client README records the whole path working with Podman 6.2.1 on macOS 27 and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, all on 2026-12-11, and Docker on Linux as not tested ([compose README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/compose/README.md#from-source)).
+On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing, and the stack's read-only bind reads that directory with no option of its own. The compose README records the whole path working with Podman 6.2.1 on macOS 27 and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, all on 2026-12-11, and Docker on Linux as not tested ([compose README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/compose/README.md#from-source)).
 
 ### 2. Point `VULNFEED_DATA` at it
 

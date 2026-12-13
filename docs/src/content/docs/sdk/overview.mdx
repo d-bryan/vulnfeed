@@ -74,7 +74,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     ```
   </TabItem>
   <TabItem label="Python">
-    An editable install from the checkout ([testing spec](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/docs/specs/SPEC-003-testing.md), which uses it for its own tests). The package README offers `pip install git+https://github.com/d-bryan/vulnfeed-sdk.git`, which does not work as written even for a reachable repo: the Python package is in `sdks/python` and the repo root has none, so that URL would need `#subdirectory=sdks/python`.
+    An editable install from the checkout ([testing spec](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/docs/specs/SPEC-003-testing.md), which uses it for its own tests). The package README offers `pip install git+https://github.com/d-bryan/vulnfeed.git`, which does not work as written: the Python package is in `sdk/python` and the repository root has none, so that URL would need `#subdirectory=sdk/python`.
 
     ```sh
     pip install -e <vulnfeed>/sdk/python
