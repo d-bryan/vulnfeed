@@ -44,6 +44,9 @@ SHELL_FILES = $(shell git ls-files '*.sh')
 # the machine's API socket and BuildKit off (Podman's API has no BuildKit
 # session endpoint). Looked up only when a Tilt target runs.
 TILT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
+# The Tiltfile is at the repository root: its paths are relative to it (charts
+# and values are deploy/...), so make -C deploy up works from anywhere.
+TILTFILE ?= $(REPO_ROOT)/Tiltfile
 # Tiltfile options, e.g. make up TILT_ARGS=--from-source (build serve from
 # server/). VULNFEED_IMAGE_TAG picks the local images' tag (0.1.3).
 TILT_ARGS ?=
@@ -165,16 +168,16 @@ ci-release: ## The release chain (release.yml) under act for the charts' version
 .PHONY: up
 up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--from-source builds serve)
 	$(tilt_env_check)
-	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt up --context $(KUBE_CONTEXT) $(tilt_args)
+	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt up --file '$(TILTFILE)' --context $(KUBE_CONTEXT) $(tilt_args)
 
 .PHONY: e2e
 e2e: cluster ## Create the cluster if needed and run tilt ci: exits 0 once the stack and smoke checks pass
 	$(tilt_env_check)
-	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt ci --context $(KUBE_CONTEXT) --timeout 45m $(tilt_args)
+	DOCKER_HOST='$(TILT_DOCKER_HOST)' DOCKER_BUILDKIT=0 tilt ci --file '$(TILTFILE)' --context $(KUBE_CONTEXT) --timeout 45m $(tilt_args)
 
 .PHONY: down
 down: ## tilt down, then delete the kind cluster
-	-tilt down --context $(KUBE_CONTEXT)
+	-tilt down --file '$(TILTFILE)' --context $(KUBE_CONTEXT)
 	$(MAKE) cluster-delete
 
 .PHONY: cluster
