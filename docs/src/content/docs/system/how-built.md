@@ -15,7 +15,7 @@ Before any code, I wrote the requirements, the architecture decisions, the const
 ## The guardrails
 
 - `make check` in every repo runs what CI runs.
-- Hooks in `.claude/` refuse edits to generated or frozen files and keep commands inside the repo's own stack in the server and the charts, and they check pins and formatting after each edit ([the server's hooks](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/server/.claude/README.md)).
+- Hooks in `.claude/` refuse edits to generated or frozen files and keep commands inside the repo's own stack in the server and the charts, and they check pins and formatting after each edit ([the server's hooks](https://github.com/d-bryan/vulnfeed/blob/8ac624873a30639a841fc80753b86694a462505d/.claude/README.md)).
 - Toolchains are pinned with mise, and images and actions by digest or commit SHA.
 - Every change goes on a `feature/<name>` branch into `master`. The agents never push; I do.
 
