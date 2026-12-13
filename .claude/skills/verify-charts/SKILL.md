@@ -13,7 +13,7 @@ Prove the change works and report the evidence. Never say a step passed without 
 
 Run `git status --short` and `git diff --name-only master...HEAD`. Sort the changed paths:
 
-- **runtime:** `charts/*/templates/**`, `charts/*/values.yaml`, `charts/*/files/**`, `values/dev/**`, `Tiltfile`, `kind/**`, `scripts/smoke.sh`
+- **runtime:** `charts/*/templates/**`, `charts/*/values.yaml`, `charts/*/files/**`, `values/dev/**`, `kind/**`, `scripts/smoke.sh`, `compose/**`, and the root `Tiltfile` (`../Tiltfile` from `deploy/`; it moved to the repository root in MR-DEP-020)
 - **ci:** `.github/**`, `.actrc`, `Makefile`, `scripts/*-check.sh`, `mise.toml`
 - **docs only:** `*.md`, `docs/**`
 

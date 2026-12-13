@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# compose-drift.sh [server-checkout]: `make compose-drift`. compose.published.yaml
-# repeats the hardening of vulnfeed's own compose files for serve and ingest,
-# and of this repo's compose.yaml for the client, so it can drift from them.
-# This renders each file with `compose config` and compares, per service:
-# security_opt, cap_drop, read_only, tmpfs, user (unset means the image's
-# 65532:65532), environment, the host address of every published port, and
-# whether /var/lib/vulnfeed is mounted read-only. serve and ingest are compared
-# with vulnfeed's deploy/compose.yaml and deploy/compose.published.yaml.
+# compose-drift.sh [server-dir]: `make compose-drift`. deploy/compose/
+# compose.published.yaml repeats the hardening of the server's own compose
+# files for serve and ingest, and of deploy/compose/compose.yaml for the
+# client, so it can drift from them. This renders each file with
+# `compose config` and compares, per service: security_opt, cap_drop,
+# read_only, tmpfs, user (unset means the image's 65532:65532), environment,
+# the host address of every published port, and whether /var/lib/vulnfeed is
+# mounted read-only. serve and ingest are compared with the server's
+# deploy/compose.yaml and deploy/compose.published.yaml.
 #
-# The server checkout defaults to ../vulnfeed; without it (CI) the check is
-# skipped. COMPOSE names the compose command (default: podman compose, else
-# docker compose). Shell VULNFEED_* variables and .env files are left out of
-# the rendering, so only the files' own defaults are compared.
+# The server directory defaults to server/ of this repository (git's top
+# level). It is always there in the monorepo, so a missing file is an error,
+# never a skip. COMPOSE names the compose command (default: podman compose,
+# else docker compose). Shell VULNFEED_* variables and .env files are left out
+# of the rendering, so only the files' own defaults are compared.
 #
 # compose-drift.sh --compare <ours.json> <client-src.json> <server.json>...
 # compares already rendered files (the tests use this).
@@ -69,11 +71,23 @@ if [[ ${1:-} == --compare ]]; then
 	exit
 fi
 
-server=${1:-../vulnfeed}
-if [[ ! -f $server/deploy/compose.yaml || ! -f $server/deploy/compose.published.yaml ]]; then
-	echo "compose-drift: skip, no vulnfeed checkout at $server (the check needs its deploy/ files)"
-	exit 0
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ours_dir=$here/../compose
+if [[ -n ${1:-} ]]; then
+	server=$1
+else
+	top=$(git -C "$here" rev-parse --show-toplevel) || {
+		echo "compose-drift: not in a git checkout, and no server directory given" >&2
+		exit 1
+	}
+	server=$top/server
 fi
+for f in "$server/deploy/compose.yaml" "$server/deploy/compose.published.yaml" "$ours_dir/compose.yaml" "$ours_dir/compose.published.yaml"; do
+	if [[ ! -f $f ]]; then
+		echo "compose-drift: $f is missing; the check needs the server's and the stack's compose files" >&2
+		exit 1
+	fi
+done
 if [[ -z ${COMPOSE:-} ]]; then
 	if command -v podman >/dev/null; then COMPOSE="podman compose"; else COMPOSE="docker compose"; fi
 fi
@@ -96,21 +110,21 @@ render() {
 	done
 	env ${unset_args[@]+"${unset_args[@]}"} ${set_args[@]+"${set_args[@]}"} "${compose[@]}" \
 		--env-file /dev/null --profile ingest "$@" config --format json >"$out" 2>"$tmp/err" || {
-			echo "compose-drift: $COMPOSE config failed for $*:" >&2
-			cat "$tmp/err" >&2
-			exit 1
-		}
+		echo "compose-drift: $COMPOSE config failed for $*:" >&2
+		cat "$tmp/err" >&2
+		exit 1
+	}
 }
-render "$tmp/ours.json" -f compose.published.yaml
-# compose.yaml includes ../vulnfeed and requires VULNFEED_DATA; only its client
-# service is compared.
-render "$tmp/client-src.json" VULNFEED_DATA=/nonexistent -f compose.yaml
+render "$tmp/ours.json" -f "$ours_dir/compose.published.yaml"
+# compose.yaml includes the server's compose file and requires VULNFEED_DATA;
+# only its client service is compared.
+render "$tmp/client-src.json" VULNFEED_DATA=/nonexistent -f "$ours_dir/compose.yaml"
 render "$tmp/compose.yaml" -f "$server/deploy/compose.yaml"
 render "$tmp/compose.published.yaml" -f "$server/deploy/compose.published.yaml"
 
 if compare "$tmp/ours.json" "$tmp/client-src.json" "$tmp/compose.yaml" "$tmp/compose.published.yaml"; then
-	echo "compose-drift: compose.published.yaml matches the hardening of $server/deploy/compose.yaml, $server/deploy/compose.published.yaml and compose.yaml"
+	echo "compose-drift: deploy/compose/compose.published.yaml matches the hardening of $server/deploy/compose.yaml, $server/deploy/compose.published.yaml and deploy/compose/compose.yaml"
 else
-	echo "compose-drift: compose.published.yaml differs (above); copy the change, or explain it here" >&2
+	echo "compose-drift: deploy/compose/compose.published.yaml differs (above); copy the change, or explain it here" >&2
 	exit 1
 fi
