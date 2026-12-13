@@ -45,8 +45,9 @@ MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 # and tests/java/pom.xml names none: a copy there would go stale at the next
 # release-prep and test an old jar.
 JAVA_TESTS = cd tests/java && $(MISE) mvn -B -q -Dvulnfeed-sdk.version=$(shell cat VERSION)
-# pnpm from mise.toml (ADR-0020). The generated TypeScript SDKs install from the root
-# workspace lockfile; every other JavaScript package from its own pnpm-lock.yaml.
+# pnpm from mise.toml (ADR-0020). The generated TypeScript SDKs install from the
+# monorepo's root workspace lockfile (ADR-0026); every other JavaScript package
+# under sdk/ from its own pnpm-lock.yaml.
 PNPM := $(MISE) pnpm
 # Docker writes as root unless told otherwise; rootless Podman maps to the caller.
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
@@ -138,7 +139,7 @@ build: check-lang
 		echo "build: $$t"; \
 	done
 
-# The TypeScript gates install from the root pnpm-lock.yaml (frozen: a generated
+# The TypeScript gates install from the monorepo's root pnpm-lock.yaml (frozen: a generated
 # package.json the lockfile does not match fails here); --ignore-scripts skips the
 # SDK's own prepare script, and the root workspace sets verifyDepsBeforeRun: false,
 # so nothing is written under the generated SDK directories (switch-to-pnpm design D1).
