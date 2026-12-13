@@ -74,7 +74,7 @@ workflow-check: $(SDKTOOL)
 sdktool-check:
 	cd tools/sdktool && go vet ./... && $(GOLANGCI) run ./... && go test ./...
 
-## spec-check: subset rule fixtures, local-pin guard, spec pipeline, drift (job spec)
+## spec-check: subset rule fixtures, lock source guard, spec pipeline, drift (job spec)
 spec-check: rules-check lock-source spec
 	$(SDKTOOL) drift spec CHANGELOG.md
 
@@ -82,7 +82,7 @@ spec-check: rules-check lock-source spec
 rules-check:
 	cd tools/sdktool && go test -count=1 -tags spectral ./internal/subset
 
-## lock-source: print the pin's source; with CI=true, refuse a local pin (ADR-0014)
+## lock-source: print the lock's source; with CI=true, refuse every lock but a clean workspace intake (ADR-0025)
 lock-source: $(SDKTOOL)
 	$(SDKTOOL) lock source
 

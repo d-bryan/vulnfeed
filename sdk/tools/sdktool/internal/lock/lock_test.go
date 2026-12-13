@@ -169,21 +169,34 @@ func TestVerifyNamesAMissingLock(t *testing.T) {
 	}
 }
 
-// Scenarios: Local lock in CI; Release lock in CI; Local lock on a development machine
-func TestSourceRefusesALocalLockOnlyInCI(t *testing.T) {
+// Scenarios: Workspace lock in CI; Release or local lock in CI; Dirty workspace lock in CI; Any lock on a development machine
+func TestSourceInCIAcceptsOnlyACleanWorkspaceIntake(t *testing.T) {
 	root := repo(t)
-	if _, err := Source(root, true); err != nil {
-		t.Fatalf("release lock in CI: %v", err)
-	}
 	l, _ := Read(filepath.Join(root, Path))
-	l.Server.Source = "local"
-	write(t, filepath.Join(root, Path), Marshal(l))
-	if _, err := Source(root, false); err != nil {
-		t.Fatalf("local lock outside CI: %v", err)
+	set := func(source string, dirty bool) {
+		l.Server.Source, l.Server.Dirty = source, dirty
+		write(t, filepath.Join(root, Path), Marshal(l))
 	}
-	_, err := Source(root, true)
-	if err == nil || !strings.Contains(err.Error(), "local") || !strings.Contains(err.Error(), "v0.1.0") {
-		t.Fatalf("local lock in CI: %v, want a failure naming the source and the tag", err)
+	set("workspace", false)
+	if msg, err := Source(root, true); err != nil || msg != "pin of v0.1.0, source workspace" {
+		t.Fatalf("workspace lock in CI: %q, %v", msg, err)
+	}
+	for _, source := range []string{"release", "local"} {
+		set(source, false)
+		if _, err := Source(root, false); err != nil {
+			t.Fatalf("%s lock outside CI: %v", source, err)
+		}
+		_, err := Source(root, true)
+		if err == nil || !strings.Contains(err.Error(), "source "+source) || !strings.Contains(err.Error(), "v0.1.0") || !strings.Contains(err.Error(), "workspace") {
+			t.Fatalf("%s lock in CI: %v, want a failure naming the source, the tag and the workspace", source, err)
+		}
+	}
+	set("workspace", true)
+	if msg, err := Source(root, false); err != nil || !strings.HasSuffix(msg, ", dirty") {
+		t.Fatalf("dirty workspace lock outside CI: %q, %v", msg, err)
+	}
+	if _, err := Source(root, true); err == nil || !strings.Contains(err.Error(), "dirty") {
+		t.Fatalf("dirty workspace lock in CI: %v, want a failure", err)
 	}
 }
 

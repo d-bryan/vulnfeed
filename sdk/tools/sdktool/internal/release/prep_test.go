@@ -7,18 +7,26 @@ import (
 	"testing"
 )
 
-// Scenario: Local pin at release time
-func TestLocalPinRefusesAndChangesNothing(t *testing.T) {
-	r := toolRepo(t, envOld, strings.Replace(lockOld, "source: release", "source: local", 1), "# Changelog\n\n## Unreleased\n\n### API changes\n", "0.0.9", "")
-	_, err := Prep(r, "0.1.0", "2026-12-01")
-	if err == nil || !strings.Contains(err.Error(), "GitHub release") {
-		t.Fatalf("Prep = %v, want a refusal naming a GitHub release", err)
-	}
-	if v, _ := os.ReadFile(filepath.Join(r.Root, "VERSION")); string(v) != "0.0.9\n" {
-		t.Fatalf("VERSION = %q", v)
-	}
-	if got := read(t, r.Root); got != "# Changelog\n\n## Unreleased\n\n### API changes\n" {
-		t.Fatalf("CHANGELOG.md changed:\n%s", got)
+// Scenarios: Release pin at release time; Dirty workspace intake at release time
+func TestPrepRefusesAnythingButACleanWorkspaceIntakeAndChangesNothing(t *testing.T) {
+	for name, c := range map[string]struct{ from, to, want string }{
+		"release": {"source: workspace", "source: release", "only a workspace intake"},
+		"local":   {"source: workspace", "source: local", "only a workspace intake"},
+		"dirty":   {"source: workspace", "source: workspace, dirty: true", "is dirty"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := toolRepo(t, envOld, strings.Replace(lockOld, c.from, c.to, 1), "# Changelog\n\n## Unreleased\n\n### API changes\n", "0.0.9", "")
+			_, err := Prep(r, "0.1.0", "2026-12-01")
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("Prep = %v, want a refusal saying %q", err, c.want)
+			}
+			if v, _ := os.ReadFile(filepath.Join(r.Root, "VERSION")); string(v) != "0.0.9\n" {
+				t.Fatalf("VERSION = %q", v)
+			}
+			if got := read(t, r.Root); got != "# Changelog\n\n## Unreleased\n\n### API changes\n" {
+				t.Fatalf("CHANGELOG.md changed:\n%s", got)
+			}
+		})
 	}
 }
 

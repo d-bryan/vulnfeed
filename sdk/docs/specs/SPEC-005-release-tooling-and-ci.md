@@ -52,7 +52,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | Subcommand | Serves capability |
 |---|---|
 | `pin` | `spec-pinning` (reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
-| `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses a local pin when `CI=true`) |
+| `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses every lock but a clean workspace intake when `CI=true`, ADR-0025) |
 | `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`, or a local pin's image ID) |
 | `check30` | `spec-intake` |
 | `parity` | `spec-intake` |
@@ -65,7 +65,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
 | `compat` | `compatibility-table` |
 | `changelog-tooling` | `changelog` |
-| `release-prep` | `changelog`, `release-versioning` (writes the release heading and `VERSION` for `make release-prep VERSION=x.y.z`; refuses a local pin; never tags) |
+| `release-prep` | `changelog`, `release-versioning` (writes the release heading and `VERSION` for `make release-prep VERSION=x.y.z`; refuses every lock but a clean workspace intake; never tags) |
 | `bump-check` | `release-versioning` |
 | `release-notes` | `release-versioning` (for workflow `release`: the tag is `sdk/vX.Y.Z`, its commit is on `origin/master`, `VERSION` is `X.Y.Z`; writes the `## X.Y.Z - <date>` section of `CHANGELOG.md` without its heading) |
 | `docs-check` | `api-docs` (every internal link of the HTML reference and of the rendered AsciiDoc reference has its anchor; the rendered AsciiDoc has the handwritten sections) |
@@ -123,7 +123,7 @@ All jobs run on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`
 | `images` | `make images-check` | `sdktool image-check`: asks Docker Hub for each pinned image digest and fails unless it is an index offering `linux/amd64` and `linux/arm64` (the runners are amd64) | Go | `repo-tooling` |
 | `workflows` | `make workflow-check` | `sdktool workflow-lint`: every third party action pinned by commit SHA, no `-latest` runner image | Go | `ci-pipeline` |
 | `sdktool` | `make sdktool-check` | `go vet`, `golangci-lint` with `tools/sdktool/.golangci.yml` (default linters plus the `gofmt` formatter), `go test ./...`, which includes every repocheck test | Go | `repo-tooling`, and every capability with a repocheck test |
-| `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses a local pin when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |
+| `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses every lock but a clean workspace intake when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |
 | `generate` | `make generate-check` | `make generate` (the five SDKs, openapi-generator container), then `sdktool drift sdks` | Go, Docker | `sdk-generation`, `sdk-customization` |
 | `build` | `make build test-unit` | matrix of the five targets with `LANG=<target>`: the build gate (SPEC-003 section 4.1; the TypeScript gates install from the root `pnpm-lock.yaml`), then the unit tests | every `mise.toml` toolchain | `sdk-build-gates` |
 | `contract` | `make build test-contract` | matrix: the build gate, `sdktool contract-coverage`, then the contract tests against the Prism mock (`test/prism/with-mock.sh`, ADR-0018; includes the added-field tests, `vulnfeed` TEST-020) | every `mise.toml` toolchain | `contract-testing` |

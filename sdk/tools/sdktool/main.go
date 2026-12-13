@@ -270,7 +270,8 @@ func lockVerify(args []string, stdout io.Writer) error {
 	return lock.Verify(".")
 }
 
-// lockSource prints the pin's source and refuses a local pin when CI is true.
+// lockSource prints the lock's source; when CI is true it refuses every lock but
+// a clean workspace intake (ADR-0025).
 func lockSource(args []string, stdout io.Writer) error {
 	if len(args) != 0 {
 		return cli.Usage("lock source", "lock source")

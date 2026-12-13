@@ -14,7 +14,7 @@ OPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0
 OPENAPI_GENERATOR_DIGEST=sha256:7e9378b58c055ad0efb6d93e364ddbf1584c2eb91bdfe1ac3f1b08362a76002e
 `
 
-const lockOld = `server: {repo: d-bryan/vulnfeed, source: release, tag: v0.1.0, commit: "efc6"}
+const lockOld = `server: {repo: d-bryan/vulnfeed, source: workspace, tag: v0.1.0, commit: "efc6"}
 images:
   serve: {name: ghcr.io/d-bryan/vulnfeed, digest: "sha256:dd9f0c305c1ee38096edd6d47c875cb7dd5d65f515b76d652f4a295d4295cd24"}
   ingest: {name: ghcr.io/d-bryan/vulnfeed-ingest, digest: "sha256:3d6d0292d06119492b2a40ba5ae8b5829d36cf2a9de8d6a153a7cbe0fd6b58d9"}

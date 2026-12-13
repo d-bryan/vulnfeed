@@ -174,21 +174,26 @@ When `make pin` reads a local checkout, it SHALL record the name and local image
 - **THEN** `spec/spec.lock` has a serve image entry and no ingest image entry
 - **AND** `make pin` prints one line naming the missing image and still exits zero
 
-### Requirement: Local pins are refused in CI
-When the environment variable `CI` is `true`, `make check` SHALL exit non-zero if `spec/spec.lock` records source `local`, printing the source and the tag.
+### Requirement: CI accepts only a workspace intake
+When the environment variable `CI` is `true`, `make check` SHALL exit non-zero, printing the source and the tag, if `spec/spec.lock` records a source other than `workspace` (`release` or `local`), or records `dirty: true` (ADR-0025, amending ADR-0014).
 
-#### Scenario: Local lock in CI
-- **GIVEN** `spec/spec.lock` records source `local`
-- **WHEN** `make check` runs with `CI=true`
-- **THEN** it exits non-zero and prints that the pin of the tag is local
-
-#### Scenario: Release lock in CI
-- **GIVEN** `spec/spec.lock` records source `release`
+#### Scenario: Workspace lock in CI
+- **GIVEN** `spec/spec.lock` records source `workspace` without `dirty`
 - **WHEN** `make check` runs with `CI=true`
 - **THEN** the source check passes
 
-#### Scenario: Local lock on a development machine
-- **GIVEN** `spec/spec.lock` records source `local`
+#### Scenario: Release or local lock in CI
+- **GIVEN** `spec/spec.lock` records source `release` or `local`
+- **WHEN** `make check` runs with `CI=true`
+- **THEN** it exits non-zero and prints the source, the tag, and that only a workspace intake is accepted
+
+#### Scenario: Dirty workspace lock in CI
+- **GIVEN** `spec/spec.lock` records source `workspace` and `dirty: true`
+- **WHEN** `make check` runs with `CI=true`
+- **THEN** it exits non-zero and prints that the intake is dirty
+
+#### Scenario: Any lock on a development machine
+- **GIVEN** `spec/spec.lock` records any source
 - **WHEN** `make check` runs with `CI` unset
 - **THEN** the source check passes
 

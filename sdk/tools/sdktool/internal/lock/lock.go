@@ -163,8 +163,23 @@ func Verify(root string) error {
 	return nil
 }
 
-// Source reports the pin's source and tag; in CI it refuses a local pin.
-// Without a lock there is nothing to refuse.
+// Workspace is the source of an intake from the server beside the SDK.
+const Workspace = "workspace"
+
+// Refusal says why CI and a release refuse l, or returns "": they accept only
+// a workspace intake of committed spec files (ADR-0025, amending ADR-0014).
+func Refusal(l Lock) string {
+	switch {
+	case l.Server.Source != Workspace:
+		return fmt.Sprintf("the pin of %s has source %s; only a workspace intake is accepted (make spec-intake, ADR-0025)", l.Server.Tag, l.Server.Source)
+	case l.Server.Dirty:
+		return fmt.Sprintf("the intake of %s is dirty (uncommitted server spec edits); only an intake of committed files is accepted (ADR-0025)", l.Server.Tag)
+	}
+	return ""
+}
+
+// Source reports the lock's source and tag; in CI it refuses every lock but a
+// clean workspace intake. Without a lock there is nothing to refuse.
 func Source(root string, ci bool) (string, error) {
 	const sub = "lock source"
 	l, err := Read(filepath.Join(root, Path))
@@ -175,8 +190,11 @@ func Source(root string, ci bool) (string, error) {
 		return "", cli.Fail(sub, Path, "cannot be read: "+err.Error())
 	}
 	msg := fmt.Sprintf("pin of %s, source %s", l.Server.Tag, l.Server.Source)
-	if ci && l.Server.Source == "local" {
-		return msg, cli.Fail(sub, Path, fmt.Sprintf("the pin of %s is local; CI accepts only release pins (ADR-0014)", l.Server.Tag))
+	if l.Server.Dirty {
+		msg += ", dirty"
+	}
+	if reason := Refusal(l); ci && reason != "" {
+		return msg, cli.Fail(sub, Path, "CI refuses it: "+reason)
 	}
 	return msg, nil
 }

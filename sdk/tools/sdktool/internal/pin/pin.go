@@ -130,7 +130,7 @@ func Intake(r run.Runner, ws source.Workspace, o Options, stdout io.Writer) erro
 }
 
 // Workspace is the lock's source for an intake from the workspace.
-const Workspace = "workspace"
+const Workspace = lock.Workspace
 
 // accept checks what a pin read and, when every check passes, writes it.
 func accept(r run.Runner, o Options, in input, stdout io.Writer) error {
