@@ -25,11 +25,11 @@ The generated code is the least interesting part. The pipeline around it is the 
 
 | SDK | Folder | Example |
 |---|---|---|
-| TypeScript (fetch) | [sdks/typescript-fetch](sdks/typescript-fetch) | [kb-superseded](examples/typescript-fetch/kb-superseded) |
-| TypeScript (Angular) | [sdks/typescript-angular](sdks/typescript-angular) | [kb-superseded](examples/typescript-angular/kb-superseded) |
-| Go | [sdks/go](sdks/go) | [kb-superseded](examples/go/kb-superseded) |
-| Java | [sdks/java](sdks/java) | [kb-superseded](examples/java/kb-superseded) |
-| Python | [sdks/python](sdks/python) | [kb-superseded](examples/python/kb-superseded) |
+| TypeScript (fetch) | [typescript-fetch](typescript-fetch) | [kb-superseded](examples/typescript-fetch/kb-superseded) |
+| TypeScript (Angular) | [typescript-angular](typescript-angular) | [kb-superseded](examples/typescript-angular/kb-superseded) |
+| Go | [go](go) | [kb-superseded](examples/go/kb-superseded) |
+| Java | [java](java) | [kb-superseded](examples/java/kb-superseded) |
+| Python | [python](python) | [kb-superseded](examples/python/kb-superseded) |
 
 Each example does the same thing: ask whether a Microsoft KB has been superseded, and print the newest KB that supersedes it, for a KB number given as its one argument (for example `go run . 5034441` in `examples/go/kb-superseded`, against `VULNFEED_URL`, default `http://127.0.0.1:8080`). Read them side by side to compare the SDKs.
 
@@ -93,7 +93,7 @@ server in this checkout
                                              |
                      make generate and make docs (openapi-generator 7.25.0)
                                              v
-          sdks/* (5 SDKs, make generate)               docs/api/* (HTML, AsciiDoc, make docs)
+   go/ java/ python/ typescript-*/ (5 SDKs, make generate)   docs/api/* (HTML, AsciiDoc, make docs)
                 |
      make test-contract (Prism on the 3.1 spec; in CI)
      make test-integration (pinned server image on a local snapshot; local only)

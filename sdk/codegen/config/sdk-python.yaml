@@ -6,7 +6,7 @@ additionalProperties:
   packageVersion: ${VERSION}
   httpUserAgent: vulnfeed-sdk-python/${VERSION}
 # Typed error helper (SPEC-002 section 4.6a).
-templateDir: templates/python
+templateDir: codegen/templates/python
 files:
   problem.mustache:
     templateType: SupportingFiles

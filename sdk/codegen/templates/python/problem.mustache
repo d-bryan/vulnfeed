@@ -1,5 +1,5 @@
 # Typed error access (vulnfeed-sdk, SPEC-002 section 4.6a). Generated from
-# templates/python/problem.mustache; do not edit.
+# codegen/templates/python/problem.mustache; do not edit.
 """The HTTP status of a failed call and, when the body is a problem document, its ErrorModel."""
 
 import json

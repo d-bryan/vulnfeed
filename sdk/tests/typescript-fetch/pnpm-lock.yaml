@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@d-bryan/vulnfeed-sdk-fetch':
-        specifier: file:../../sdks/typescript-fetch
-        version: file:../../sdks/typescript-fetch
+        specifier: file:../../typescript-fetch
+        version: file:../../typescript-fetch
     devDependencies:
       vitest:
         specifier: 3.2.7
@@ -21,8 +21,8 @@ importers:
 
 packages:
 
-  '@d-bryan/vulnfeed-sdk-fetch@file:../../sdks/typescript-fetch':
-    resolution: {directory: ../../sdks/typescript-fetch, type: directory}
+  '@d-bryan/vulnfeed-sdk-fetch@file:../../typescript-fetch':
+    resolution: {directory: ../../typescript-fetch, type: directory}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -585,7 +585,7 @@ packages:
 
 snapshots:
 
-  '@d-bryan/vulnfeed-sdk-fetch@file:../../sdks/typescript-fetch': {}
+  '@d-bryan/vulnfeed-sdk-fetch@file:../../typescript-fetch': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true

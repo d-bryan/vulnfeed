@@ -9,7 +9,7 @@ additionalProperties:
   httpUserAgent: vulnfeed-sdk-typescript-fetch/${VERSION}
   enumUnknownDefaultCase: true
 # Typed error helper (SPEC-002 section 4.6a).
-templateDir: templates/typescript-fetch
+templateDir: codegen/templates/typescript-fetch
 files:
   problem.mustache:
     templateType: SupportingFiles

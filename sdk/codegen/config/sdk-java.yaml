@@ -16,7 +16,7 @@ additionalProperties:
   httpUserAgent: vulnfeed-sdk-java/${VERSION}
   enumUnknownDefaultCase: true
 # Typed error helper (SPEC-002 section 4.6a).
-templateDir: templates/java
+templateDir: codegen/templates/java
 files:
   Problems.mustache:
     templateType: SupportingFiles

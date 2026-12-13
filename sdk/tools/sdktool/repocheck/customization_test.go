@@ -17,7 +17,7 @@ import (
 // Scenario: Probes absent
 func TestNoSDKHasTheProbeOperations(t *testing.T) {
 	for _, target := range sdkTargets {
-		dir := filepath.Join(root(), "sdks", target)
+		dir := filepath.Join(root(), target)
 		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err

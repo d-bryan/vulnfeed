@@ -20,12 +20,12 @@ func compatRepo(t *testing.T, version string) string {
 		"spec/spec.lock": `server: {repo: d-bryan/vulnfeed, source: release, tag: v0.1.0, commit: "efc6"}
 openapi: {path: spec/upstream/openapi.yaml, sha256: "aaaa", info_version: "0.1.0"}
 `,
-		"sdks/typescript-fetch/package.json":   `{"name": "@d-bryan/vulnfeed-sdk-fetch", "version": "` + version + `"}`,
-		"sdks/typescript-angular/package.json": `{"name": "@d-bryan/vulnfeed-sdk-angular", "version": "` + version + `", "peerDependencies": {"@angular/core": "^22.0.0", "rxjs": "^7.4.0"}}`,
-		"sdks/go/go.mod":                       "module github.com/d-bryan/vulnfeed-sdk/sdks/go\n\ngo 1.23\n",
-		"sdks/go/README.md":                    "- API version: 0.1.0\n- Package version: " + version + "\n",
-		"sdks/java/pom.xml":                    "<project>\n  <artifactId>vulnfeed-sdk</artifactId>\n  <version>" + version + "</version>\n  <properties>\n    <maven.compiler.source>11</maven.compiler.source>\n  </properties>\n  <dependency><version>2.21.5</version></dependency>\n</project>\n",
-		"sdks/python/pyproject.toml":           "[project]\nname = \"vulnfeed_sdk\"\nversion = \"" + version + "\"\nrequires-python = \">=3.10\"\n",
+		"typescript-fetch/package.json":   `{"name": "@d-bryan/vulnfeed-sdk-fetch", "version": "` + version + `"}`,
+		"typescript-angular/package.json": `{"name": "@d-bryan/vulnfeed-sdk-angular", "version": "` + version + `", "peerDependencies": {"@angular/core": "^22.0.0", "rxjs": "^7.4.0"}}`,
+		"go/go.mod":                       "module github.com/d-bryan/vulnfeed-sdk/sdks/go\n\ngo 1.23\n",
+		"go/README.md":                    "- API version: 0.1.0\n- Package version: " + version + "\n",
+		"java/pom.xml":                    "<project>\n  <artifactId>vulnfeed-sdk</artifactId>\n  <version>" + version + "</version>\n  <properties>\n    <maven.compiler.source>11</maven.compiler.source>\n  </properties>\n  <dependency><version>2.21.5</version></dependency>\n</project>\n",
+		"python/pyproject.toml":           "[project]\nname = \"vulnfeed_sdk\"\nversion = \"" + version + "\"\nrequires-python = \">=3.10\"\n",
 	}
 	for rel, body := range files {
 		write(t, root, rel, body)
@@ -81,7 +81,7 @@ func TestMissingMarkerLeavesReadmeUnchanged(t *testing.T) {
 // Scenario: Stale Python version
 func TestStaleSDKVersionIsNamed(t *testing.T) {
 	root := compatRepo(t, "0.1.0")
-	write(t, root, "sdks/python/pyproject.toml", "[project]\nversion = \"0.0.9\"\nrequires-python = \">=3.10\"\n")
+	write(t, root, "python/pyproject.toml", "[project]\nversion = \"0.0.9\"\nrequires-python = \">=3.10\"\n")
 	err := Compat(root)
 	if err == nil || !strings.Contains(err.Error(), "python") || !strings.Contains(err.Error(), "0.0.9") {
 		t.Fatalf("Compat = %v", err)

@@ -34,7 +34,7 @@ Requirements live in `docs/requirements/`, not in this file (ADR-0021). This fil
 | `java` | `mvn -B install -DskipTests` (install, so `tests/java` resolves the SDK from the local Maven repository) |
 | `python` | install in a fresh virtual environment with `mypy` and `types-python-dateutil`, `mypy` on the package, `python -c "import vulnfeed_sdk"` |
 
-The generator writes no lockfile, and nothing handwritten goes under `sdks/`, so the two TypeScript SDKs form the root pnpm workspace and the root `pnpm-lock.yaml` pins their build dependencies (ADR-0020). A generated `package.json` that the lockfile does not match fails the gate; refresh it with `pnpm install --lockfile-only` in the same change. The workspace hoists `tslib`, which the generated Angular `package.json` does not declare. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
+The generator writes no lockfile, and nothing handwritten goes under the generated SDK directories, so the two TypeScript SDKs form the root pnpm workspace and the root `pnpm-lock.yaml` pins their build dependencies (ADR-0020). A generated `package.json` that the lockfile does not match fails the gate; refresh it with `pnpm install --lockfile-only` in the same change. The workspace hoists `tslib`, which the generated Angular `package.json` does not declare. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
 
 Toolchain versions are pinned in `tools/versions.env` and, for local work, in `mise.toml` (`mise trust && mise install`). These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
 
@@ -44,11 +44,11 @@ Handwritten tests live outside the generated folders and use the SDK through a l
 
 | Target | Folder | Framework | SDK reference |
 |---|---|---|---|
-| `typescript-fetch` | `tests/typescript-fetch/` | Vitest | `file:../../sdks/typescript-fetch` |
-| `typescript-angular` | `tests/typescript-angular/` | Vitest with `@angular/core/testing` and `provideHttpClient(withFetch())` | `file:../../sdks/typescript-angular` build output |
-| `go` | `tests/go/` | `go test`, build tags `contract` and `integration` | `replace` directive to `../../sdks/go` |
+| `typescript-fetch` | `tests/typescript-fetch/` | Vitest | `file:../../typescript-fetch` |
+| `typescript-angular` | `tests/typescript-angular/` | Vitest with `@angular/core/testing` and `provideHttpClient(withFetch())` | `file:../../typescript-angular` build output |
+| `go` | `tests/go/` | `go test`, build tags `contract` and `integration` | `replace` directive to `../../go` |
 | `java` | `tests/java/` | JUnit 5, Maven profiles `contract` and `integration` | SDK installed in the local Maven repository by `make build` |
-| `python` | `tests/python/` | pytest, markers `contract` and `integration` | `pip install -e ../../sdks/python` |
+| `python` | `tests/python/` | pytest, markers `contract` and `integration` | `pip install -e ../../python` |
 
 Contract tests sit in a `contract` folder of each test project (Java: package `io.github.dbryan.vulnfeed.tests.contract`), and the frameworks keep the layers apart: Vitest `--exclude 'contract/**'` for unit runs and `vitest run contract/` for contract runs, Go build tag `contract`, Maven profile `contract`, pytest marker `contract` registered in `tests/python/pytest.ini` (`add-contract-testing` design D3).
 

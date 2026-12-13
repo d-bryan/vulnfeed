@@ -43,14 +43,14 @@ Rules:
 
 ## Hard rules
 
-- **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec in `../server/` (then `make spec-intake`), `config/`, or `templates/`.
+- **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec in `../server/` (then `make spec-intake`), `codegen/config/`, or `codegen/templates/`.
 - **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make spec-intake`. `make pin TAG=<server tag>` exists only to rebuild an SDK from an old server release; CI and releases refuse its lock (ADR-0025).
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. An image digest is the one of its multi-platform index, never one platform's manifest (`make images-check`). No `latest` tags, no unpinned GitHub Actions.
 - **Branch flow** (ADR-0023, superseding ADR-0019): branch `feature/<name>` from `master`; the owner opens the pull request against `master` and merges it with a merge commit, never a squash or a rebase. Nothing is pushed straight to `master`. CI job `branch-flow` fails a pull request into `master` from a branch not named `feature/<name>` or Dependabot's `dependabot/...`, and any pull request from `master`. `master` is the default branch, the source of truth and the only branch release tags are cut from. CI runs on pushes to `master` and on pull requests into it.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
 - **Every scenario in `docs/requirements/sdk-scenarios.md` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
-- **Handwritten code stays out of `sdks/`.** Tests go in `tests/<target>/`, examples in `examples/<target>/`.
+- **Handwritten code stays out of the generated SDK directories** (`go/`, `java/`, `python/`, `typescript-fetch/`, `typescript-angular/`). Tests go in `tests/<target>/`, examples in `examples/<target>/`.
 - **No ellipses** in prose, code comments, commit messages or docs. **ASCII file names only.**
 - **Never push, and never open, merge or close pull requests.** No `git push` of any branch or tag, no `gh pr create`, `gh pr merge` or other pull request actions. Work ends as local commits on the feature branch; the owner pushes, opens and merges every pull request, and creates release tags. Do not publish anything.
 - When a finding contradicts an ADR or a requirement, stop and propose the change (superseding ADR, revised design doc and requirement). Do not diverge silently.

@@ -25,11 +25,11 @@ func tree(t *testing.T, files map[string]string) string {
 }
 
 var base = map[string]string{
-	"config/common.yaml": `normalizer: {KEEP_ONLY_FIRST_TAG_IN_OPERATION: true}
+	"codegen/config/common.yaml": `normalizer: {KEEP_ONLY_FIRST_TAG_IN_OPERATION: true}
 enumNameMappings: {}
 additionalProperties: {appName: vulnfeed, licenseInfo: Apache-2.0}
 `,
-	"config/sdk-common.yaml": `excludeOperations: [health, ready]
+	"codegen/config/sdk-common.yaml": `excludeOperations: [health, ready]
 globalProperties: {apiTests: false, modelTests: false, apiDocs: true}
 `,
 	"spec/derived/openapi-3.0.yaml": `openapi: 3.0.3
@@ -49,13 +49,13 @@ openapi: {path: spec/upstream/openapi.yaml, sha256: "aaaa"}
 openapi30: {path: spec/upstream/openapi-3.0.yaml, sha256: "bbbb"}
 `,
 	"tools/versions.env": "GO_VERSION=1.27.4\nOPENAPI_GENERATOR_IMAGE=docker.io/openapitools/openapi-generator-cli:v7.25.0\n",
-	"config/sdk-go.yaml": `generator: go
+	"codegen/config/sdk-go.yaml": `generator: go
 additionalProperties: {packageName: vulnfeed, packageVersion: "${VERSION}", appName: vulnfeed-go}
 git: {host: github.com, userId: d-bryan, repoId: vulnfeed-sdk/sdks/go}
 `,
-	"config/sdk-java.yaml": `generator: java
+	"codegen/config/sdk-java.yaml": `generator: java
 additionalProperties: {library: native, artifactVersion: "${VERSION}"}
-templateDir: templates/java
+templateDir: codegen/templates/java
 files:
   Problems.mustache: {templateType: SupportingFiles, destinationFilename: Problems.java}
 `,
@@ -97,7 +97,7 @@ func TestJavaKeepsTemplateDirAndFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"artifactVersion: 0.1.0", "templateDir: templates/java", "Problems.mustache:", "destinationFilename: Problems.java"} {
+	for _, want := range []string{"artifactVersion: 0.1.0", "templateDir: codegen/templates/java", "Problems.mustache:", "destinationFilename: Problems.java"} {
 		if !strings.Contains(string(cfg), want) {
 			t.Fatalf("config does not contain %q:\n%s", want, cfg)
 		}
@@ -106,16 +106,16 @@ func TestJavaKeepsTemplateDirAndFiles(t *testing.T) {
 
 func TestUnknownTargetNamesItsConfigFile(t *testing.T) {
 	_, _, err := Render(tree(t, copyBase()), "rust")
-	if err == nil || !strings.Contains(err.Error(), "config/sdk-rust.yaml") {
+	if err == nil || !strings.Contains(err.Error(), "codegen/config/sdk-rust.yaml") {
 		t.Fatalf("Render = %v", err)
 	}
 }
 
 func TestInvalidYAMLNamesTheFile(t *testing.T) {
 	files := copyBase()
-	files["config/sdk-common.yaml"] = "globalProperties: [unclosed\n"
+	files["codegen/config/sdk-common.yaml"] = "globalProperties: [unclosed\n"
 	_, _, err := Render(tree(t, files), "go")
-	if err == nil || !strings.Contains(err.Error(), "config/sdk-common.yaml") {
+	if err == nil || !strings.Contains(err.Error(), "codegen/config/sdk-common.yaml") {
 		t.Fatalf("Render = %v", err)
 	}
 }
@@ -139,7 +139,7 @@ func TestWriteIsReproducible(t *testing.T) {
 // the operation filter does not apply (add-api-docs design D1).
 func TestDocsTargetsSkipTheSDKLayer(t *testing.T) {
 	files := copyBase()
-	files["config/docs-asciidoc.yaml"] = "generator: asciidoc\nadditionalProperties: {useMethodAndPath: true}\n"
+	files["codegen/config/docs-asciidoc.yaml"] = "generator: asciidoc\nadditionalProperties: {useMethodAndPath: true}\n"
 	cfg, args, err := Render(tree(t, files), "docs-asciidoc")
 	if err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestNewOperationIsKeptByTheFilter(t *testing.T) {
 // Scenario: Exclusion names an unknown operation
 func TestExclusionOfAnUnknownOperationFails(t *testing.T) {
 	files := copyBase()
-	files["config/sdk-common.yaml"] = "excludeOperations: [health, getMetrics]\n"
+	files["codegen/config/sdk-common.yaml"] = "excludeOperations: [health, getMetrics]\n"
 	_, _, err := Render(tree(t, files), "go")
 	if err == nil || !strings.Contains(err.Error(), "getMetrics") {
 		t.Fatalf("Render = %v, want getMetrics named", err)
@@ -192,7 +192,7 @@ func TestExcludeOperationsIsNotPassedToTheGenerator(t *testing.T) {
 
 func TestNoExclusionListMeansNoFilter(t *testing.T) {
 	files := copyBase()
-	files["config/sdk-common.yaml"] = "globalProperties: {apiTests: false}\n"
+	files["codegen/config/sdk-common.yaml"] = "globalProperties: {apiTests: false}\n"
 	_, args, err := Render(tree(t, files), "go")
 	if err != nil {
 		t.Fatal(err)

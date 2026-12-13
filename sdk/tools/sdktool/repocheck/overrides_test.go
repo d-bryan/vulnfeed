@@ -41,7 +41,7 @@ func overrideRegister(t *testing.T) map[string]overrideRow {
 	for _, line := range strings.Split(section, "\n") {
 		cells := strings.Split(line, "|")
 		// | target | template | copied from | reason | requirement and tests |
-		if len(cells) < 7 || !strings.HasPrefix(strings.TrimSpace(cells[2]), "`templates/") {
+		if len(cells) < 7 || !strings.HasPrefix(strings.TrimSpace(cells[2]), "`codegen/templates/") {
 			continue
 		}
 		path := strings.Trim(strings.TrimSpace(cells[2]), "`")
@@ -65,7 +65,7 @@ func pinnedGenerator(t *testing.T) string {
 	return tag
 }
 
-// templateConfig is the part of a config/*.yaml file that names templates.
+// templateConfig is the part of a codegen/config/*.yaml file that names templates.
 type templateConfig struct {
 	TemplateDir string               `yaml:"templateDir"`
 	Files       map[string]yaml.Node `yaml:"files"`
@@ -75,9 +75,9 @@ type templateConfig struct {
 // its config does not list under files, so that it replaces a stock template.
 func overrideTemplates(t *testing.T) []string {
 	t.Helper()
-	configs, err := filepath.Glob(filepath.Join(root(), "config", "*.yaml"))
+	configs, err := filepath.Glob(filepath.Join(root(), "codegen", "config", "*.yaml"))
 	if err != nil || len(configs) == 0 {
-		t.Fatalf("config/*.yaml: none found (%v)", err)
+		t.Fatalf("codegen/config/*.yaml: none found (%v)", err)
 	}
 	var out []string
 	for _, path := range configs {

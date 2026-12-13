@@ -1,4 +1,4 @@
-# HTML API reference (SPEC-004 section 4.1). Merged over config/common.yaml only,
+# HTML API reference (SPEC-004 section 4.1). Merged over codegen/config/common.yaml only,
 # so the operation filter does not apply and health and ready are documented.
 generator: html2
 additionalProperties:

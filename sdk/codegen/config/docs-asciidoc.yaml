@@ -1,4 +1,4 @@
-# AsciiDoc API reference (SPEC-004 section 4.1). Merged over config/common.yaml
+# AsciiDoc API reference (SPEC-004 section 4.1). Merged over codegen/config/common.yaml
 # only, so the operation filter does not apply and health and ready are documented.
 generator: asciidoc
 additionalProperties:
@@ -17,4 +17,4 @@ additionalProperties:
   snippetDir: /local/docs/asciidoc/includes/
 # Override of the stock model.mustache: cross-reference only types that have a
 # section (template override register, SPEC-002 section 4.8).
-templateDir: templates/docs-asciidoc
+templateDir: codegen/templates/docs-asciidoc

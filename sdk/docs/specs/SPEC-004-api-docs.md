@@ -24,9 +24,9 @@ Requirements live in `docs/requirements/`, not in this file (ADR-0021). This fil
 | Target | `additionalProperties` |
 |---|---|
 | `html2` | `infoEmail: ""`, which keeps the generator's own address out of the page (`vulnfeed` has no `info.contact`); `packageName` and `pythonPackageName` set to the SDK names in SPEC-002 section 4.5, in case the output shows snippets. `appDescription` is not set: without `info.description` openapi-generator 7.25.0 writes its placeholder whatever the setting says (found in M5; recommended server work in `DEPENDENCIES.md`) |
-| `asciidoc` | `useMethodAndPath: true`, `useIntroduction: true`, `useTableTitles: true`, `headerAttributes: true`, `skipExamples: false`, `infoEmail: ""`, `snippetDir` and `specDir` set to `/local/docs/asciidoc/includes/`, the path inside the generator container (layout confirmed in M0). Outside `additionalProperties`, `templateDir: templates/docs-asciidoc` holds one template override, `model.mustache`, which cross-references a property type only when it is a component schema (SPEC-002 section 4.8) |
+| `asciidoc` | `useMethodAndPath: true`, `useIntroduction: true`, `useTableTitles: true`, `headerAttributes: true`, `skipExamples: false`, `infoEmail: ""`, `snippetDir` and `specDir` set to `/local/docs/asciidoc/includes/`, the path inside the generator container (layout confirmed in M0). Outside `additionalProperties`, `templateDir: codegen/templates/docs-asciidoc` holds one template override, `model.mustache`, which cross-references a property type only when it is a component schema (SPEC-002 section 4.8) |
 
-Both inherit `config/common.yaml` (SPEC-002 section 4.4) but not `config/sdk-common.yaml`, so the operation filter does not apply and `health` and `ready` are documented: `sdktool render-config docs-html2` and `docs-asciidoc` merge two layers, not three.
+Both inherit `codegen/config/common.yaml` (SPEC-002 section 4.4) but not `codegen/config/sdk-common.yaml`, so the operation filter does not apply and `health` and `ready` are documented: `sdktool render-config docs-html2` and `docs-asciidoc` merge two layers, not three.
 
 ### 4.2 Handwritten AsciiDoc sections
 

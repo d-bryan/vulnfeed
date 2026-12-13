@@ -21,8 +21,8 @@ importers:
         specifier: 22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))
       '@d-bryan/vulnfeed-sdk-angular':
-        specifier: file:../../sdks/typescript-angular/dist
-        version: file:../../sdks/typescript-angular/dist(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2)
+        specifier: file:../../typescript-angular/dist
+        version: file:../../typescript-angular/dist(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2)
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
@@ -71,8 +71,8 @@ packages:
       '@angular/animations':
         optional: true
 
-  '@d-bryan/vulnfeed-sdk-angular@file:../../sdks/typescript-angular/dist':
-    resolution: {directory: ../../sdks/typescript-angular/dist, type: directory}
+  '@d-bryan/vulnfeed-sdk-angular@file:../../typescript-angular/dist':
+    resolution: {directory: ../../typescript-angular/dist, type: directory}
     peerDependencies:
       '@angular/core': ^22.0.0
       rxjs: ^7.4.0
@@ -667,7 +667,7 @@ snapshots:
       '@angular/core': 22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)
       tslib: 2.9.1
 
-  '@d-bryan/vulnfeed-sdk-angular@file:../../sdks/typescript-angular/dist(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2)':
+  '@d-bryan/vulnfeed-sdk-angular@file:../../typescript-angular/dist(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2)':
     dependencies:
       '@angular/core': 22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)
       rxjs: 7.8.2

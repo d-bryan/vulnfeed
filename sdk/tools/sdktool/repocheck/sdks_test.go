@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// The tests in this file check the generated SDKs under sdks/ against capability
+// The tests in this file check the five generated SDK directories against capability
 // sdk-generation. They read what `make generate` wrote and never edit it.
 
 var sdkTargets = []string{"typescript-fetch", "typescript-angular", "go", "java", "python"}
@@ -27,7 +27,7 @@ func buildOutput(name string) bool {
 
 func sdkFile(t *testing.T, target, rel string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root(), "sdks", target, rel))
+	b, err := os.ReadFile(filepath.Join(root(), target, rel))
 	if err != nil {
 		t.Fatalf("%s/%s: %v", target, rel, err)
 	}
@@ -42,7 +42,7 @@ func TestNoForeignCIFilesOrTestStubs(t *testing.T) {
 		"tox.ini": true, "test-requirements.txt": true, "test": true, "tests": true,
 	}
 	for _, target := range sdkTargets {
-		dir := filepath.Join(root(), "sdks", target)
+		dir := filepath.Join(root(), target)
 		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -120,7 +120,7 @@ func TestJavaDependencies(t *testing.T) {
 	pom := sdkFile(t, "java", "pom.xml")
 	for _, banned := range []string{"okhttp", "org.apache.httpcomponents"} {
 		if strings.Contains(pom, banned) {
-			t.Errorf("sdks/java/pom.xml depends on %s", banned)
+			t.Errorf("java/pom.xml depends on %s", banned)
 		}
 	}
 }
@@ -131,28 +131,30 @@ func TestGoModulePath(t *testing.T) {
 	if first != "module github.com/d-bryan/vulnfeed-sdk/sdks/go" {
 		t.Fatalf("go.mod first line = %q", first)
 	}
-	err := filepath.WalkDir(filepath.Join(root(), "sdks"), func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			if d != nil && (d.Name() == "node_modules" || d.Name() == "target") {
-				return filepath.SkipDir
+	for _, target := range sdkTargets {
+		err := filepath.WalkDir(filepath.Join(root(), target), func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				if d != nil && (d.Name() == "node_modules" || d.Name() == "target") {
+					return filepath.SkipDir
+				}
+				return err
 			}
-			return err
+			b, _ := os.ReadFile(p)
+			if strings.Contains(string(b), "GIT_USER_ID") || strings.Contains(string(b), "GIT_REPO_ID") {
+				t.Errorf("%s still holds a git placeholder", p)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		b, _ := os.ReadFile(p)
-		if strings.Contains(string(b), "GIT_USER_ID") || strings.Contains(string(b), "GIT_REPO_ID") {
-			t.Errorf("%s still holds a git placeholder", p)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }
 
 // Scenario: Built output (source side: relative imports carry .js)
 func TestFetchRelativeImportsCarryJS(t *testing.T) {
 	re := regexp.MustCompile(`from '(\.[^']*)'`)
-	dir := filepath.Join(root(), "sdks", "typescript-fetch", "src")
+	dir := filepath.Join(root(), "typescript-fetch", "src")
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".ts") {
 			return err

@@ -122,10 +122,10 @@ generate: $(SDKTOOL) check-lang
 	@mkdir -p build
 	@set -e; for t in $(SELECTED); do \
 		$(SDKTOOL) render-config $$t; \
-		mkdir -p sdks/$$t; \
-		find sdks/$$t -mindepth 1 -maxdepth 1 ! -name .openapi-generator-ignore -exec rm -rf {} +; \
+		mkdir -p $$t; \
+		find $$t -mindepth 1 -maxdepth 1 ! -name .openapi-generator-ignore -exec rm -rf {} +; \
 		$(ENGINE) run --rm $(USER_FLAG) -v $(CURDIR):/local -w /local $(GENERATOR) generate \
-			-i /local/spec/derived/openapi-3.0.yaml -o /local/sdks/$$t \
+			-i /local/spec/derived/openapi-3.0.yaml -o /local/$$t \
 			-c /local/build/config/$$t.yaml $$(cat build/config/$$t.args) > build/generate-$$t.log 2>&1 \
 			|| { tail -20 build/generate-$$t.log; echo "generate: $$t failed" >&2; exit 1; }; \
 		echo "generate: $$t"; \
@@ -141,26 +141,26 @@ build: check-lang
 # The TypeScript gates install from the root pnpm-lock.yaml (frozen: a generated
 # package.json the lockfile does not match fails here); --ignore-scripts skips the
 # SDK's own prepare script, and the root workspace sets verifyDepsBeforeRun: false,
-# so nothing is written under sdks/ (switch-to-pnpm design D1).
+# so nothing is written under the generated SDK directories (switch-to-pnpm design D1).
 build-typescript-fetch:
-	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./sdks/typescript-fetch
-	$(PNPM) -C sdks/typescript-fetch exec tsc --noEmit
-	$(PNPM) -C sdks/typescript-fetch run --silent build
+	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./typescript-fetch
+	$(PNPM) -C typescript-fetch exec tsc --noEmit
+	$(PNPM) -C typescript-fetch run --silent build
 
 build-typescript-angular:
-	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./sdks/typescript-angular
-	$(PNPM) -C sdks/typescript-angular run --silent build
+	$(PNPM) install --frozen-lockfile --ignore-scripts --silent --filter ./typescript-angular
+	$(PNPM) -C typescript-angular run --silent build
 
 build-go:
-	cd sdks/go && $(MISE) go vet ./... && $(MISE) go build ./...
+	cd go && $(MISE) go vet ./... && $(MISE) go build ./...
 
 build-java:
-	cd sdks/java && $(MISE) mvn -B -q install -DskipTests
+	cd java && $(MISE) mvn -B -q install -DskipTests
 
 build-python:
 	$(MISE) python -m venv build/venv-python
-	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./sdks/python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION) pyyaml==$(PYYAML_VERSION)
-	build/venv-python/bin/mypy sdks/python/vulnfeed_sdk
+	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION) pyyaml==$(PYYAML_VERSION)
+	build/venv-python/bin/mypy python/vulnfeed_sdk
 	build/venv-python/bin/python -c "import vulnfeed_sdk"
 
 ## test-unit: the typed error helper tests in tests/<target>/ (LANG=<target> for one; after build)
@@ -292,7 +292,7 @@ release-notes: $(SDKTOOL)
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate
-	$(SDKTOOL) drift sdks
+	$(SDKTOOL) drift $(SDK_TARGETS)
 
 $(SDKTOOL): $(SDKTOOL_SOURCES)
 	cd tools/sdktool && go build -o ../../$(SDKTOOL) .

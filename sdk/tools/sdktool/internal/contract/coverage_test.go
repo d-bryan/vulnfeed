@@ -39,8 +39,8 @@ func tree(t *testing.T, files map[string]string) string {
 // full marks health, getCve and getAdvisory in every target's contract folder.
 func full() map[string]string {
 	files := map[string]string{
-		"spec/derived/openapi-3.0.yaml": spec,
-		"config/sdk-common.yaml":        "globalProperties: {}\n",
+		"spec/derived/openapi-3.0.yaml":  spec,
+		"codegen/config/sdk-common.yaml": "globalProperties: {}\n",
 	}
 	for _, target := range []string{"typescript-fetch", "typescript-angular", "go", "java", "python"} {
 		files["tests/"+target+"/contract/c.go"] = "// op: health\n// op: getCve\n// op: getAdvisory\n"
@@ -50,7 +50,7 @@ func full() map[string]string {
 
 func TestOperationsAreTheSpecsMinusExcluded(t *testing.T) {
 	files := full()
-	files["config/sdk-common.yaml"] = "excludeOperations: [health]\n"
+	files["codegen/config/sdk-common.yaml"] = "excludeOperations: [health]\n"
 	got, err := Operations(tree(t, files))
 	if err != nil {
 		t.Fatal(err)

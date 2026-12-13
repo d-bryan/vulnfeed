@@ -4,4 +4,4 @@ go 1.27
 
 require github.com/d-bryan/vulnfeed-sdk/sdks/go v0.0.0
 
-replace github.com/d-bryan/vulnfeed-sdk/sdks/go => ../../../sdks/go
+replace github.com/d-bryan/vulnfeed-sdk/sdks/go => ../../../go
