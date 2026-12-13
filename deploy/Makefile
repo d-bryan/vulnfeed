@@ -35,7 +35,7 @@ CHARTS := $(notdir $(wildcard charts/*))
 # What `make check` runs, and exactly the targets the jobs of the CI chain
 # (build.yml, test.yml, package.yml) call; scripts/parity-check.sh compares
 # them.
-CHECK_TARGETS := branch-check version-check lint render-check unit package repo-check
+CHECK_TARGETS := branch-check version-check lint render-check unit package repo-check compose-drift
 
 # Every tracked shell script.
 SHELL_FILES = $(shell git ls-files '*.sh')
@@ -92,6 +92,10 @@ package: ## helm package each chart into dist/
 
 .PHONY: repo-check
 repo-check: pin-check parity-check script-test hooks-test shell-lint docs-check ## Pins, CI parity, script and hook tests, shell lint, chart READMEs
+
+.PHONY: compose-drift
+compose-drift: ## compose/compose.published.yaml keeps the hardening of server/deploy's compose files and compose/compose.yaml (needs podman or docker compose)
+	scripts/compose-drift.sh
 
 .PHONY: pin-check
 pin-check: ## Actions by SHA, images by digest, no -latest runners or :latest tags
