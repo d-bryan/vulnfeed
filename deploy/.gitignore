@@ -8,3 +8,6 @@ dist/
 .claude/worktrees/
 .claude/settings.local.json
 CLAUDE.local.md
+
+# The compose stack's local settings (copy compose/.env.example)
+compose/.env

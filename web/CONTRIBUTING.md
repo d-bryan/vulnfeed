@@ -45,7 +45,7 @@ A tag that fails a check is never moved or deleted: fix `master` and cut the nex
 Versions of this stack before vulnfeed's SQLite storage (vulnfeed v0.1.1) ran PostgreSQL. Its data isn't migrated. With `VULNFEED_DATA` set, remove the old database container, then the old volume to free its space:
 
 ```sh
-podman compose down --remove-orphans     # also removes vulnfeed-client-db
+podman compose -f deploy/compose/compose.yaml down --remove-orphans     # from the repository root; also removes vulnfeed-client-db
 podman volume rm vulnfeed-client_pgdata
 ```
 
