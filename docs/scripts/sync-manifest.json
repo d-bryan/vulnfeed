@@ -1,6 +1,6 @@
 {
   "ref": "origin/master",
-  "base": "/vulnfeed-docs",
+  "base": "/vulnfeed",
   "prefix": "reference",
   "outDir": "src/content/docs/reference",
   "sources": [

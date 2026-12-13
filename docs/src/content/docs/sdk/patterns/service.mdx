@@ -9,7 +9,7 @@ import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
 import ts from '../../../../../examples/patterns/service/typescript-fetch/server.ts?raw';
 import go from '../../../../../examples/patterns/service/go/main.go?raw';
 
-A service that needs vulnerability data does not want every handler to call the SDK, so the call goes in a middleware. `enrich(next)` reads the `cve` query parameter, calls `getCve` with a 5 second limit, attaches the answer to the request and calls the next handler, and `GET /triage?cve=` replies from what was attached. Go uses `net/http` and Node uses `node:http`, with nothing installed beyond the [SDK](/vulnfeed-docs/sdk/overview/#getting-them).
+A service that needs vulnerability data does not want every handler to call the SDK, so the call goes in a middleware. `enrich(next)` reads the `cve` query parameter, calls `getCve` with a 5 second limit, attaches the answer to the request and calls the next handler, and `GET /triage?cve=` replies from what was attached. Go uses `net/http` and Node uses `node:http`, with nothing installed beyond the [SDK](/vulnfeed/sdk/overview/#getting-them).
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
@@ -34,14 +34,14 @@ Go puts it in the request's `context.Context` under a key of an unexported type,
 
 ## Errors and the timeout
 
-- A 404 from vulnfeed means no feed has that CVE ([404 rules](/vulnfeed-docs/server/routes/#404-or-an-empty-page)), so the service answers 404 as well. Go reads the status with `AsProblem`, TypeScript from `ResponseError`.
+- A 404 from vulnfeed means no feed has that CVE ([404 rules](/vulnfeed/server/routes/#404-or-an-empty-page)), so the service answers 404 as well. Go reads the status with `AsProblem`, TypeScript from `ResponseError`.
 - Any other failure is a 502: a 5xx from vulnfeed, a refused connection or the timeout. I log the cause and return a fixed message, so nothing about the upstream leaks to the caller.
-- The 5 seconds is a `context.WithTimeout` in Go and an `AbortSignal.timeout` passed as the call's `signal` in TypeScript. The SDKs set no timeout of their own, as the [overview](/vulnfeed-docs/sdk/overview/#what-every-call-shares) says.
+- The 5 seconds is a `context.WithTimeout` in Go and an `AbortSignal.timeout` passed as the call's `signal` in TypeScript. The SDKs set no timeout of their own, as the [overview](/vulnfeed/sdk/overview/#what-every-call-shares) says.
 - If the caller hangs up first, the vulnfeed call stops too. In Go that comes free, because the timeout context is derived from `r.Context()`. In Node the response's `close` event aborts an `AbortController`, and `AbortSignal.any` joins that signal with the timeout.
 - The Go server is an `http.Server` with a `ReadHeaderTimeout` instead of a bare `http.ListenAndServe`, so a client that never finishes its headers cannot hold a connection open.
 - A missing `cve` is a 400 from the service itself, before any call.
 
-A malformed CVE ID makes vulnfeed answer 422 ([error rules](/vulnfeed-docs/server/routes/#errors)), and this middleware turns that into a 502 like everything else. That is the wrong class for bad input, and if the route is public I would map 422 to a 400.
+A malformed CVE ID makes vulnfeed answer 422 ([error rules](/vulnfeed/server/routes/#errors)), and this middleware turns that into a 502 like everything else. That is the wrong class for bad input, and if the route is public I would map 422 to a 400.
 
 ## The fields
 

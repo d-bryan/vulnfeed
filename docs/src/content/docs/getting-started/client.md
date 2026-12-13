@@ -8,7 +8,7 @@ sidebar:
 
 The client publishes a compose file that runs its own image and the server's, so one command starts the browser app and the API together, with nothing to clone or build. There is no database container: the server reads a data directory, filled by `ingest` or by vulnfeed's demo data image.
 
-This path is for anyone who wants to click through every API call in a browser. If you only want curl, [the server path](/vulnfeed-docs/getting-started/server/) is smaller. If you want it on Kubernetes, that is [the full stack](/vulnfeed-docs/getting-started/full-stack/).
+This path is for anyone who wants to click through every API call in a browser. If you only want curl, [the server path](/vulnfeed/getting-started/server/) is smaller. If you want it on Kubernetes, that is [the full stack](/vulnfeed/getting-started/full-stack/).
 
 ## Prerequisites
 
@@ -147,7 +147,7 @@ Both ways of running the client use the same project name, container names and l
 | API | `127.0.0.1:18080` | `127.0.0.1:8080` |
 | Data | the `vfdata` volume (published images), or `VULNFEED_DATA`, read-only (from source) | the `vfdata` volume, or `VULNFEED_DATA` |
 
-Both ports are on loopback only, because the server has no authentication. The client's container is an unprivileged nginx that serves the app and proxies `/v1` to the server, so the browser only ever talks to one origin. The server has no CORS, which is why the proxy exists. Port 3000 and port 18080 are also what [the full stack](/vulnfeed-docs/getting-started/full-stack/) forwards, so stop one before you start the other.
+Both ports are on loopback only, because the server has no authentication. The client's container is an unprivileged nginx that serves the app and proxies `/v1` to the server, so the browser only ever talks to one origin. The server has no CORS, which is why the proxy exists. Port 3000 and port 18080 are also what [the full stack](/vulnfeed/getting-started/full-stack/) forwards, so stop one before you start the other.
 
 ## When it breaks
 
@@ -159,4 +159,4 @@ Both ports are on loopback only, because the server has no authentication. The c
 
 ## Where to go next
 
-The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed-client/blob/eb3f6b8a60091fa148c325564c0ac282edcfec45/README.md#quick-start), which also lists every environment variable and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md#export-to-a-host-directory) has the export notes, and its [demo data image section](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md#demo-data-image) says what the demo image holds. For how the app uses the SDK, read [the client page](/vulnfeed-docs/system/client/).
+The commands here come from [the client's README](https://github.com/d-bryan/vulnfeed-client/blob/eb3f6b8a60091fa148c325564c0ac282edcfec45/README.md#quick-start), which also lists every environment variable and the two ports. [The server's deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md#export-to-a-host-directory) has the export notes, and its [demo data image section](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md#demo-data-image) says what the demo image holds. For how the app uses the SDK, read [the client page](/vulnfeed/system/client/).

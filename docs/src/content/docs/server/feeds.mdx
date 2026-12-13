@@ -15,7 +15,7 @@ vulnfeed loads four sources: CVE from eight feeds, CPE from three, OVAL for nine
 | OVAL | Debian, Ubuntu, Alpine, RHEL, Oracle Linux, Amazon Linux, Fedora, SUSE Linux Enterprise Server, openSUSE Leap | [goval-dictionary](https://github.com/vulsio/goval-dictionary) v0.15.3 |
 | MSRC | Microsoft security updates and KB supersedence | vulnfeed's own loader, from [windows-vuln-feed](https://github.com/vulsio/windows-vuln-feed) |
 
-The versions are the ones in [`go.mod`](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/go.mod), and the feed lists are the [README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/README.md)'s. The routes that read them are the [CVE](/vulnfeed-docs/server/routes/cve/), [CPE](/vulnfeed-docs/server/routes/cpe/), [OVAL](/vulnfeed-docs/server/routes/oval/) and [MSRC](/vulnfeed-docs/server/routes/msrc/) pages.
+The versions are the ones in [`go.mod`](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/go.mod), and the feed lists are the [README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/README.md)'s. The routes that read them are the [CVE](/vulnfeed/server/routes/cve/), [CPE](/vulnfeed/server/routes/cpe/), [OVAL](/vulnfeed/server/routes/oval/) and [MSRC](/vulnfeed/server/routes/msrc/) pages.
 
 ## Why MSRC has its own loader
 
@@ -43,7 +43,7 @@ Each family lists its releases in load order, 18 in all. Quote a release in the 
 
 ## Feed states
 
-`GET /v1/sources` ([`listSources`](/vulnfeed-docs/server/routes/meta/#listsources)) reports one of five states per feed. The state is worked out when you ask and never stored, from the last recorded attempt, the config and the clock ([source-status spec](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/archive/openspec/specs/source-status/spec.md)).
+`GET /v1/sources` ([`listSources`](/vulnfeed/server/routes/meta/#listsources)) reports one of five states per feed. The state is worked out when you ask and never stored, from the last recorded attempt, the config and the clock ([source-status spec](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/archive/openspec/specs/source-status/spec.md)).
 
 | State | Meaning |
 |---|---|
@@ -53,7 +53,7 @@ Each family lists its releases in load order, 18 in all. Quote a release in the 
 | `stale` | The last success is older than the threshold, 168h (7 days) by default ([deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md)). |
 | `ok` | None of the above. |
 
-`disabled` wins over everything else, then `never-loaded`, `unavailable` and `stale`, in that order. The [state diagram](/vulnfeed-docs/reference/server/diagrams/source-status/) draws the transitions.
+`disabled` wins over everything else, then `never-loaded`, `unavailable` and `stale`, in that order. The [state diagram](/vulnfeed/reference/server/diagrams/source-status/) draws the transitions.
 
 ### A failed feed is skipped and flagged
 

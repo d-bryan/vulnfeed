@@ -8,13 +8,13 @@ sidebar:
 import { Code } from '@astrojs/starlight/components';
 import tsx from '../../../../../examples/patterns/ui-component/CveCard.tsx?raw';
 
-`useCve(id)` is `useQuery` around `getCve`, and `CveCard` renders its four outcomes: loading, an error, a CVE nobody has, and the summary. It is plain JSX with no component library, so the file shows the SDK and query parts without styling in the way. Get the SDK first from the [overview](/vulnfeed-docs/sdk/overview/#getting-them).
+`useCve(id)` is `useQuery` around `getCve`, and `CveCard` renders its four outcomes: loading, an error, a CVE nobody has, and the summary. It is plain JSX with no component library, so the file shows the SDK and query parts without styling in the way. Get the SDK first from the [overview](/vulnfeed/sdk/overview/#getting-them).
 
 <Code code={tsx.trim()} lang="tsx" title="CveCard.tsx" wrap />
 
 ## The hook
 
-The query key is `['getCve', id]`, the operation and its one argument, so each CVE caches on its own and a card for the same ID elsewhere shares the result. `queryFn` calls the SDK and catches one case: a 404, which means no feed has the CVE ([404 rules](/vulnfeed-docs/server/routes/#404-or-an-empty-page)), becomes `null`. Everything else is rethrown and, once any retries are done, lands in `error`. TanStack Query retries a failed query three times by default, which helps with a dropped connection or a 502 and does nothing for a 4xx, because the same request gets the same answer, so `isClientError` turns retries off for any 4xx and keeps the default three for everything else.
+The query key is `['getCve', id]`, the operation and its one argument, so each CVE caches on its own and a card for the same ID elsewhere shares the result. `queryFn` calls the SDK and catches one case: a 404, which means no feed has the CVE ([404 rules](/vulnfeed/server/routes/#404-or-an-empty-page)), becomes `null`. Everything else is rethrown and, once any retries are done, lands in `error`. TanStack Query retries a failed query three times by default, which helps with a dropped connection or a 502 and does nothing for a 4xx, because the same request gets the same answer, so `isClientError` turns retries off for any 4xx and keeps the default three for everything else.
 
 `vulnfeed-client` does the same thing in `useSdkQuery`, with a `notFoundAsEmpty` option and a call log around it ([useSdkQuery.ts](https://github.com/d-bryan/vulnfeed-client/blob/eb3f6b8a60091fa148c325564c0ac282edcfec45/src/query/useSdkQuery.ts), [errors.ts](https://github.com/d-bryan/vulnfeed-client/blob/eb3f6b8a60091fa148c325564c0ac282edcfec45/src/sdk/errors.ts)). The client reads the status through `toProblem`, and I read it off `ResponseError`, which the package exports from its root, so this file needs no deep import.
 

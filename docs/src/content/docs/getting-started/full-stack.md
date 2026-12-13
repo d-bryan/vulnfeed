@@ -10,7 +10,7 @@ The full stack runs the server and the client on Kubernetes, from vulnfeed-chart
 
 There is no load step either way. The server reads its data from a data image, mounted read-only, so the data is there when it starts.
 
-This is the largest path. It is for anyone who wants to see the four repos work together on Kubernetes. For less, [the server path](/vulnfeed-docs/getting-started/server/) and [the client path](/vulnfeed-docs/getting-started/client/) need no cluster.
+This is the largest path. It is for anyone who wants to see the four repos work together on Kubernetes. For less, [the server path](/vulnfeed/getting-started/server/) and [the client path](/vulnfeed/getting-started/client/) need no cluster.
 
 ## Prerequisites
 
@@ -131,7 +131,7 @@ Sanity check with `make up`: the Tilt UI on `http://localhost:10350` shows `vuln
 
 Both are Tilt port-forwards on loopback only. The API has no authentication. The client path uses the same two ports, so stop that stack before starting this one.
 
-Sanity check with `make e2e`: the command exits 0. It waits up to 45 minutes before it gives up. What it runs is described on [the charts page](/vulnfeed-docs/system/charts/), and it runs the server's `check-sources.sh`, the SDK's Go example and two requests through the client against the live cluster.
+Sanity check with `make e2e`: the command exits 0. It waits up to 45 minutes before it gives up. What it runs is described on [the charts page](/vulnfeed/system/charts/), and it runs the server's `check-sources.sh`, the SDK's Go example and two requests through the client against the live cluster.
 
 ### 3. Tear it down
 
@@ -154,4 +154,4 @@ make down   # tilt down, then delete the cluster
 
 ## Where to go next
 
-The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#install-with-helm) and its [Makefile](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/Makefile). The README also covers the kind cluster, the data image, [running without image volumes](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#without-image-volumes) and the chart checks. For why the data is an image and how the charts are checked, read [the charts page](/vulnfeed-docs/system/charts/).
+The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#install-with-helm) and its [Makefile](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/Makefile). The README also covers the kind cluster, the data image, [running without image volumes](https://github.com/d-bryan/vulnfeed-charts/blob/a9c50de10821a94ff9493cf4449071abb3b96d8c/README.md#without-image-volumes) and the chart checks. For why the data is an image and how the charts are checked, read [the charts page](/vulnfeed/system/charts/).

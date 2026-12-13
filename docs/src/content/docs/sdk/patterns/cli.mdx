@@ -9,7 +9,7 @@ import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
 import ts from '../../../../../examples/patterns/cli/typescript-fetch/main.ts?raw';
 import go from '../../../../../examples/patterns/cli/go/main.go?raw';
 
-`cves-for-cpe` takes one CPE name, walks every page of `listCvesByCpe` and prints one line per CVE: the ID, then its NVD CVSS v3 base score when there is one. It is the smallest useful consumer of a paged call, so I use it to compare how TypeScript and Go write the same loop. Get the SDK first from the [overview](/vulnfeed-docs/sdk/overview/#getting-them).
+`cves-for-cpe` takes one CPE name, walks every page of `listCvesByCpe` and prints one line per CVE: the ID, then its NVD CVSS v3 base score when there is one. It is the smallest useful consumer of a paged call, so I use it to compare how TypeScript and Go write the same loop. Get the SDK first from the [overview](/vulnfeed/sdk/overview/#getting-them).
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
@@ -20,7 +20,7 @@ import go from '../../../../../examples/patterns/cli/go/main.go?raw';
   </TabItem>
 </Tabs>
 
-Run it with a CPE name (the one the [curl example](/vulnfeed-docs/server/routes/cve/#listcvesbycpe) uses):
+Run it with a CPE name (the one the [curl example](/vulnfeed/server/routes/cve/#listcvesbycpe) uses):
 
 ```sh
 node main.ts 'cpe:/a:paloaltonetworks:pan-os'
@@ -38,7 +38,7 @@ The conventions come from the SDK's own `kb-superseded` example ([Go](https://gi
 
 ## The paging loop
 
-The server pages by cursor, so one call is rarely the whole answer: IDs default to 50 per page and full CVE objects to 25, which is what `listCvesByCpe` returns ([paging rules](/vulnfeed-docs/server/routes/#paging)). The loop passes no `limit`, takes the default, and ends when `nextCursor` is absent. TypeScript uses `do ... while (cursor)` so the first request goes out with an undefined cursor, and Go starts with an empty string and has a small `page` function that builds the request each time, adding `.Cursor()` only once it has one. `items` can be `null` on an empty page, so TypeScript reads it with `?? []` and Go ranges over a nil slice, which does nothing.
+The server pages by cursor, so one call is rarely the whole answer: IDs default to 50 per page and full CVE objects to 25, which is what `listCvesByCpe` returns ([paging rules](/vulnfeed/server/routes/#paging)). The loop passes no `limit`, takes the default, and ends when `nextCursor` is absent. TypeScript uses `do ... while (cursor)` so the first request goes out with an undefined cursor, and Go starts with an empty string and has a small `page` function that builds the request each time, adding `.Cursor()` only once it has one. `items` can be `null` on an empty page, so TypeScript reads it with `?? []` and Go ranges over a nil slice, which does nothing.
 
 ## The score
 
@@ -48,4 +48,4 @@ TypeScript models accept any property, so `tsc` cannot catch a misspelled field.
 
 ## Failures and timeouts
 
-The SDKs set no timeout, so each page request here gets 10 seconds, the way the [overview](/vulnfeed-docs/sdk/overview/#what-every-call-shares) says to: an `AbortSignal.timeout` passed to the call in TypeScript, a `context.WithTimeout` inside `page` in Go. A hung server then ends the run with a lookup failure instead of leaving the tool waiting. TypeScript reads the status off `ResponseError`, which the package exports, and prints the error itself when there is no response (a refused connection, say). Go prints the error, whose text already carries the status. Either way the answer is the same exit code. A tool that wants the problem body can use the [per-language helpers](/vulnfeed-docs/sdk/overview/#what-every-call-shares).
+The SDKs set no timeout, so each page request here gets 10 seconds, the way the [overview](/vulnfeed/sdk/overview/#what-every-call-shares) says to: an `AbortSignal.timeout` passed to the call in TypeScript, a `context.WithTimeout` inside `page` in Go. A hung server then ends the run with a lookup failure instead of leaving the tool waiting. TypeScript reads the status off `ResponseError`, which the package exports, and prints the error itself when there is no response (a refused connection, say). Go prints the error, whose text already carries the status. Either way the answer is the same exit code. A tool that wants the problem body can use the [per-language helpers](/vulnfeed/sdk/overview/#what-every-call-shares).

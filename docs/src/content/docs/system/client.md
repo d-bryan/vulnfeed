@@ -35,7 +35,7 @@ The cost is two dependencies. Tables stay plain MUI with a **Load more** button 
 
 The SDK is on no registry, so the client commits a `pnpm pack` tarball in `vendor/`. The container build then needs nothing outside the repo, and it works with any builder, including Podman's ([README](https://github.com/d-bryan/vulnfeed-client/blob/eb3f6b8a60091fa148c325564c0ac282edcfec45/README.md#develop)).
 
-The cost is a manual step: after the SDK changes, `pnpm sdk:pack` rebuilds the tarball, and someone commits it. The [version contract](/vulnfeed-docs/system/contract/) page covers what happens if nobody does.
+The cost is a manual step: after the SDK changes, `pnpm sdk:pack` rebuilds the tarball, and someone commits it. The [version contract](/vulnfeed/system/contract/) page covers what happens if nobody does.
 
 ### 4. One origin, with the server's Host check kept intact
 

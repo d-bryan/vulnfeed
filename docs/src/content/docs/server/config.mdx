@@ -15,7 +15,7 @@ The settings file has 28 settings, and every one is commented out, so the file a
 
 ## What each setting does
 
-A feed switched off is not loaded. Its earlier file stays under `storage.dir`, the API treats it as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed-docs/server/feeds/#feed-states)). Defaults and meanings come from the file's own comments. Effects come from the [deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md), the [feeds](/vulnfeed-docs/server/feeds/) page and the links in each row.
+A feed switched off is not loaded. Its earlier file stays under `storage.dir`, the API treats it as absent, and `GET /v1/sources` reports the feed as `disabled` ([feeds](/vulnfeed/server/feeds/#feed-states)). Defaults and meanings come from the file's own comments. Effects come from the [deploy README](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/deploy/README.md), the [feeds](/vulnfeed/server/feeds/) page and the links in each row.
 
 ### Storage
 
@@ -31,7 +31,7 @@ A feed switched off is not loaded. Its earlier file stays under `storage.dir`, t
 
 ### CVE feeds
 
-Each switch is one feed, and its tables are in the [cve schema diagram](/vulnfeed-docs/server/database/cve/). Four feeds also have an advisories route, [`listCveAdvisories`](/vulnfeed-docs/server/routes/cve/#listcveadvisories): euvd, fortinet, paloalto and cisco ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/api/openapi.yaml)).
+Each switch is one feed, and its tables are in the [cve schema diagram](/vulnfeed/server/database/cve/). Four feeds also have an advisories route, [`listCveAdvisories`](/vulnfeed/server/routes/cve/#listcveadvisories): euvd, fortinet, paloalto and cisco ([api/openapi.yaml](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/api/openapi.yaml)).
 
 | Setting | Meaning | Default | Effect |
 |---|---|---|---|
@@ -76,7 +76,7 @@ One list per family, in load order. Quote each release (`"16.0"`, not `16.0`), b
 | Setting | Meaning | Default | Effect |
 |---|---|---|---|
 | `sources.msrc.enabled` | The MSRC source as a whole | `true` | Off: both MSRC routes answer 404, even if its data remains ([MSRC proposal](https://github.com/d-bryan/vulnfeed/blob/4e8bc7d7e7e620e12bebbae5dc438c5bca67b50a/docs/archive/openspec/changes/archive/2026-11-26-add-msrc-module/proposal.md)) |
-| `sources.msrc.ref` | The branch, tag or commit of windows-vuln-feed to load | `main` | A branch moves with each ingest. A commit SHA pins the data, which is the rollback ([feeds](/vulnfeed-docs/server/feeds/#why-msrc-has-its-own-loader)). |
+| `sources.msrc.ref` | The branch, tag or commit of windows-vuln-feed to load | `main` | A branch moves with each ingest. A commit SHA pins the data, which is the rollback ([feeds](/vulnfeed/server/feeds/#why-msrc-has-its-own-loader)). |
 | `sources.msrc.stale_after` | Age after which MSRC reports `stale` | unset, so the global value (`168h`) | Overrides the global threshold for MSRC only |
 
 ## Environment variables win
