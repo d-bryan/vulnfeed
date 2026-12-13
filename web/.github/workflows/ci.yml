@@ -55,7 +55,7 @@ jobs:
         run: make test
       - name: Format (prettier --check)
         run: make format-check
-      - name: Links (no ../ links in README or CONTRIBUTING)
+      - name: Links (../ links in README and CONTRIBUTING resolve inside the repo)
         run: make links
       - name: Script tests
         run: make scripts-test

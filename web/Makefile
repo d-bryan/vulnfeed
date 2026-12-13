@@ -51,7 +51,7 @@ test: ## test: vitest run
 format-check: ## format-check: prettier --check . (pnpm format writes)
 	$(PNPM) exec prettier --check .
 
-links: ## links: no README or CONTRIBUTING link climbs out of the repo with ../ (404s on GitHub)
+links: ## links: README and CONTRIBUTING ../ links stay inside the repo and point at something that exists
 	scripts/md-links.test.sh
 	scripts/md-links.sh README.md CONTRIBUTING.md
 
