@@ -2,7 +2,7 @@
 
 ## What this is
 
-`vulnfeed` replaced an earlier prototype, `vulnerability-feed`; its lessons are recorded in the next paragraph. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. All four are stored as SQLite generations under `storage.dir`, one per item and load, written by `ingest` and read by `serve` (owned-sqlite-storage); there is no PostgreSQL. They are served through one Huma v2 REST API. `../vulnfeed-sdk` consumes the OpenAPI 3.0.3 output; never edit that repo from here.
+`vulnfeed` replaced an earlier prototype, `vulnerability-feed`; its lessons are recorded in the next paragraph. One Go binary (`serve`, `ingest`, `spec`, `version`) embeds four vulsio upstreams as libraries: go-cve-dictionary, go-cpe-dictionary, goval-dictionary and windows-vuln-feed. All four are stored as SQLite generations under `storage.dir`, one per item and load, written by `ingest` and read by `serve` (owned-sqlite-storage); there is no PostgreSQL. They are served through one Huma v2 REST API. `../sdk` consumes the OpenAPI 3.0.3 output. It is another component of the monorepo: a change to `api/` is followed by the SDK, web and docs updates in their own components, not made from a server-only change.
 
 The prototype was a source of lessons and reusable code (golden tests, Podman setup, Huma notes). Its architecture (Redis, its own sync pipeline, staging-schema swap) is **not** this design; do not port it wholesale.
 
