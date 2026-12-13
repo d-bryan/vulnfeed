@@ -6,9 +6,9 @@ sidebar:
   label: Client
 ---
 
-`vulnfeed-client` is a React demo whose real subject is the generated TypeScript SDK. It calls all 14 operations the SDK exposes, each on a screen of its own, and every screen shows which SDK method it called and what came back ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md)).
+`vulnfeed-client` is a React demo whose real subject is the generated TypeScript SDK. It calls all 14 operations the SDK exposes, each on a screen of its own, and every screen shows which SDK method it called and what came back ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md)).
 
-It is React 19, TypeScript, Material UI, TanStack Query and React Router, built with Vite, and it runs locally only. A plain vulnerability browser would hide the SDK, so every screen shows the call it made ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#what-it-shows)).
+It is React 19, TypeScript, Material UI, TanStack Query and React Router, built with Vite, and it runs locally only. A plain vulnerability browser would hide the SDK, so every screen shows the call it made ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#what-it-shows)).
 
 ```mermaid
 flowchart TB
@@ -21,41 +21,41 @@ flowchart TB
 
 ### 1. Every request goes through the SDK, and says so
 
-No screen calls the API with a hand-written `fetch`: every call goes through the SDK. An SDK middleware records each call, and every screen shows it as code followed by the request it made, for example `GET /v1/cves/CVE-2023-38545 → 200 · 41 ms`. A Raw JSON toggle shows the typed model the SDK returned, and the footer prints the SDK's contract constants ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#what-it-shows)).
+No screen calls the API with a hand-written `fetch`: every call goes through the SDK. An SDK middleware records each call, and every screen shows it as code followed by the request it made, for example `GET /v1/cves/CVE-2023-38545 → 200 · 41 ms`. A Raw JSON toggle shows the typed model the SDK returned, and the footer prints the SDK's contract constants ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#what-it-shows)).
 
 The cost is one more thing to wire: the middleware cannot see which SDK method made a request, so each query hook passes its own label into the call record.
 
 ### 2. TanStack Query and React Router, not plain hooks
 
-I didn't want to write loading, error and caching state by hand for 14 operations: in a demo people read, that is more code and more places for the screens to disagree. TanStack Query's `useInfiniteQuery` maps directly onto vulnfeed's cursor paging, where **Load more** passes `nextCursor` back until none comes back, and React Router puts every input in the URL, so a screenshot or a link lands on one view and IDs link across screens ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#what-it-shows)). A reader can follow one CVE from CPE → its CVEs → CVE detail → OVAL fix → MSRC KB.
+I didn't want to write loading, error and caching state by hand for 14 operations: in a demo people read, that is more code and more places for the screens to disagree. TanStack Query's `useInfiniteQuery` maps directly onto vulnfeed's cursor paging, where **Load more** passes `nextCursor` back until none comes back, and React Router puts every input in the URL, so a screenshot or a link lands on one view and IDs link across screens ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#what-it-shows)). A reader can follow one CVE from CPE → its CVEs → CVE detail → OVAL fix → MSRC KB.
 
 The cost is two dependencies. Tables stay plain MUI with a **Load more** button rather than MUI X DataGrid, whose numbered pages fit cursor paging poorly.
 
 ### 3. The SDK vendored as a tarball
 
-The SDK is on no registry, so the client commits a `pnpm pack` tarball in `vendor/`. The container build then needs nothing outside the repo, and it works with any builder, including Podman's ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#develop)).
+The SDK is on no registry, so the client commits a `pnpm pack` tarball in `vendor/`. The container build then needs nothing outside the repo, and it works with any builder, including Podman's ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#develop)).
 
 The cost is a manual step: after the SDK changes, `pnpm sdk:pack` rebuilds the tarball, and someone commits it. The [version contract](/vulnfeed/system/contract/) page covers what happens if nobody does.
 
 ### 4. One origin, with the server's Host check kept intact
 
-The server has no CORS, so whatever serves the app also proxies `/v1` to the server: nginx in the container, Vite in dev mode. nginx answers only `localhost`, `127.0.0.1` and `[::1]`, and returns 421 to anything else, which keeps the server's protection against DNS rebinding ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#run-it)).
+The server has no CORS, so whatever serves the app also proxies `/v1` to the server: nginx in the container, Vite in dev mode. nginx answers only `localhost`, `127.0.0.1` and `[::1]`, and returns 421 to anything else, which keeps the server's protection against DNS rebinding ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#run-it)).
 
 The cost is configuration for other deployments: two `NGINX_*` variables set the upstream and the allowed names, which is how the Helm chart points it at the server in Kubernetes.
 
 ### 5. Include the server's compose file, never copy it
 
-The client's `compose.yaml` includes vulnfeed's own `deploy/compose.yaml` and adds one `client` service, so the hardening and the ingest service are exactly the server's. The stack runs no database and has no data volume of its own: `serve` reads a vulnfeed export from the host directory in `VULNFEED_DATA`, bound read-only, so `podman compose down` never touches the data ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#run-it)).
+The client's `compose.yaml` includes vulnfeed's own `deploy/compose.yaml` and adds one `client` service, so the hardening and the ingest service are exactly the server's. The stack runs no database and has no data volume of its own: `serve` reads a vulnfeed export from the host directory in `VULNFEED_DATA`, bound read-only, so `podman compose down` never touches the data ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#run-it)).
 
-The cost is a second file, `compose.vulnfeed.yaml`, merged over the included one to rename containers, move the API to `127.0.0.1:18080` and swap the server's data volume for that read-only bind, so this stack runs next to the server's own without a clash ([compose.vulnfeed.yaml](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/compose.vulnfeed.yaml)). `VULNFEED_DATA` is required and has to be an absolute path: without it compose stops and names it, rather than starting on an empty volume.
+The cost is a second file, `compose.vulnfeed.yaml`, merged over the included one to rename containers, move the API to `127.0.0.1:18080` and swap the server's data volume for that read-only bind, so this stack runs next to the server's own without a clash ([compose.vulnfeed.yaml](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/compose.vulnfeed.yaml)). `VULNFEED_DATA` is required and has to be an absolute path: without it compose stops and names it, rather than starting on an empty volume.
 
-That stack builds from source. To run with nothing cloned or built, `compose.published.yaml` runs the published client image, `ghcr.io/d-bryan/vulnfeed-client` 0.1.0, beside the server's 0.1.3 images, all pinned by digest, and keeps the same container names and loopback ports. It stores data in its own volume, and its `demo` profile fills that volume from vulnfeed's demo data image ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#quick-start)). A `vX.Y.Z` tag builds that image for `linux/amd64` and `linux/arm64` and publishes it with a GitHub Release ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/CONTRIBUTING.md#releases)).
+That stack builds from source. To run with nothing cloned or built, `compose.published.yaml` runs the published client image, `ghcr.io/d-bryan/vulnfeed-client` 0.1.0, beside the server's 0.1.3 images, all pinned by digest, and keeps the same container names and loopback ports. It stores data in its own volume, and its `demo` profile fills that volume from vulnfeed's demo data image ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#quick-start)). A `vX.Y.Z` tag builds that image for `linux/amd64` and `linux/arm64` and publishes it with a GitHub Release ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/CONTRIBUTING.md#releases)).
 
 ## Data and checks
 
-The data is loaded outside the stack, with vulnfeed's own Makefile: `make -C server export` writes every source into `server/data`, which downloads more than 3 GB and takes about 20 minutes. Six scoped loads (`SYNC=` with one feed, release or source each) are the minimum that lights up every screen and every cross-link ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#load-the-data)). The README records the source build working on 2026-12-11 with Podman 6.2.1 on macOS and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, where `make export` maps the writer to your user and labels the directory; Docker on Linux is not tested ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#run-it)). CI runs the same `make` targets a developer runs, and `make check` runs every one of them locally ([README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#develop)). The browser check against a running server stays manual, because CI cannot run the stack.
+The data is loaded outside the stack, with vulnfeed's own Makefile: `make -C server export` writes every source into `server/data`, which downloads more than 3 GB and takes about 20 minutes. Six scoped loads (`SYNC=` with one feed, release or source each) are the minimum that lights up every screen and every cross-link ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#load-the-data)). The README records the source build working on 2026-12-11 with Podman 6.2.1 on macOS and with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, where `make export` maps the writer to your user and labels the directory; Docker on Linux is not tested ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#run-it)). CI runs the same `make` targets a developer runs, and `make check` runs every one of them locally ([README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#develop)). The browser check against a running server stays manual, because CI cannot run the stack.
 
 ## Read more
 
-- [Client README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md), with every screen, how to run it and how to load the data.
-- [Loading the data](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/web/README.md#load-the-data), how the client runs on a vulnfeed export.
+- [Client README](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md), with every screen, how to run it and how to load the data.
+- [Loading the data](https://github.com/d-bryan/vulnfeed/blob/600d8fb46bf5d2c0b70bd90b662d7f782fc09f45/web/README.md#load-the-data), how the client runs on a vulnfeed export.
