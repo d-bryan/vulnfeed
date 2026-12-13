@@ -1,12 +1,12 @@
 # vulnfeed-client
 
-[![ci](https://github.com/d-bryan/vulnfeed-client/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed-client/actions/workflows/ci.yml?query=branch%3Amaster)
-[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed-client?sort=semver)](https://github.com/d-bryan/vulnfeed-client/releases)
-[![license](https://img.shields.io/github/license/d-bryan/vulnfeed-client)](LICENSE)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=web%2F*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases?q=web%2F)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
-A React demo for [vulnfeed](https://github.com/d-bryan/vulnfeed), a service that serves CVE, CPE, OVAL and Microsoft (MSRC) vulnerability data through one REST API. The demo shows that API used through its generated TypeScript SDK, [vulnfeed-sdk](https://github.com/d-bryan/vulnfeed-sdk). Every screen calls the server through `@d-bryan/vulnfeed-sdk-fetch` and shows which SDK method it called and what came back.
+A React demo for [vulnfeed](../server), a service that serves CVE, CPE, OVAL and Microsoft (MSRC) vulnerability data through one REST API. The demo shows that API used through its generated TypeScript SDK, [vulnfeed-sdk](../sdk). Every screen calls the server through `@d-bryan/vulnfeed-sdk-fetch` and shows which SDK method it called and what came back.
 
-The docs site, <https://d-bryan.github.io/vulnfeed-docs/>, covers how the five vulnfeed repos fit together: the server, the SDKs, this client, the Helm charts and the site itself.
+The docs site, <https://d-bryan.github.io/vulnfeed/>, covers how the vulnfeed components fit together: the server ([`server/`](../server)), the SDKs ([`sdk/`](../sdk)), this client, the Helm charts and stack ([`deploy/`](../deploy)) and the site itself ([`docs/`](../docs)).
 
 A working reference for consuming vulnfeed through the generated SDK: every operation, paging and error path, visible on screen.
 
@@ -53,7 +53,7 @@ No clone and no build: [`compose.published.yaml`](compose.published.yaml) runs t
 
    ```sh
    mkdir vulnfeed-client && cd vulnfeed-client
-   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed-client/master/compose.published.yaml
+   curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/web/compose.published.yaml
    podman compose -f compose.published.yaml up -d
    ```
 
@@ -74,7 +74,7 @@ Or skip step 2 and start on a new volume with vulnfeed's demo data image, about 
 podman compose -f compose.published.yaml --profile demo up -d
 ```
 
-It holds those six loads except Palo Alto, whose terms don't allow redistributing its data ([`DATA-SOURCES.md`](https://github.com/d-bryan/vulnfeed/blob/master/DATA-SOURCES.md) lists each feed's terms), so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume.
+It holds those six loads except Palo Alto, whose terms don't allow redistributing its data ([`DATA-SOURCES.md`](../server/DATA-SOURCES.md) lists each feed's terms), so every screen fills except **CVE → Advisories** and the PAN-OS example of **CVEs by CPE**. Its files are root-owned, so `ingest` can't add feeds to that volume.
 
 `podman compose -f compose.published.yaml down` stops the stack; the data stays in the `vfdata` volume, and `-v` deletes it. The quick start uses the same container names and loopback ports (3000 and 18080) as the stack built from source below, so run one at a time.
 
@@ -82,21 +82,14 @@ Checked 2026-12-11 with Podman 6.2.1 (Compose 5.6.1) on an Apple silicon Mac, wi
 
 ## Run it
 
-You need sibling checkouts of the server and SDK next to this one, and Podman or Docker with Compose 2.20 or later:
+You need Podman or Docker with Compose 2.20 or later. The server is the monorepo's [`server/`](../server) directory, next to this one; the compose stack builds it from there.
 
-```
-lab/
-  vulnfeed/          the server, v0.1.1 or later (the compose stack builds it from here)
-  vulnfeed-sdk/      the SDK (only needed to refresh vendor/, see below)
-  vulnfeed-client/   this repo
-```
+1. Export vulnfeed's data to a host directory (next section). vulnfeed stores it as SQLite files; `make -C ../server export` fills `../server/data`.
 
-1. Export vulnfeed's data to a host directory (next section). vulnfeed stores it as SQLite files; `make -C ../vulnfeed export` fills `../vulnfeed/data`.
-
-2. Point `VULNFEED_DATA` at that directory, as an absolute path. Set it in the shell, in a `.env` here, or in `../vulnfeed/deploy/.env`; that order wins.
+2. Point `VULNFEED_DATA` at that directory, as an absolute path. Set it in the shell, in a `.env` here, or in `../server/deploy/.env`; that order wins.
 
    ```sh
-   echo "VULNFEED_DATA=$(cd ../vulnfeed/data && pwd)" >> .env
+   echo "VULNFEED_DATA=$(cd ../server/data && pwd)" >> .env
    ```
 
 3. Build and start the client and the server, then open <http://127.0.0.1:3000>:
@@ -105,9 +98,9 @@ lab/
    podman compose up --build -d      # or: docker compose up --build -d
    ```
 
-`VULNFEED_DATA` is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `../vulnfeed/deploy`, not this repo, so use an absolute one. The directory must exist before `up`. On macOS it must be somewhere the Podman machine shares, such as under your home directory.
+`VULNFEED_DATA` is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `../server/deploy`, not this directory, so use an absolute one. The directory must exist before `up`. On macOS it must be somewhere the Podman machine shares, such as under your home directory.
 
-On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing; vulnfeed's [export notes](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#export-to-a-host-directory) explain how. `:z` labels the directory for shared container use, so this stack's read-only bind reads it with no option of its own. Results (`make -C ../vulnfeed export SYNC="cve --feed paloalto"` into a new directory, then `up --build -d`: the app answered on port 3000, and `/v1/sources` and `/v1/cves/CVE-2024-3400`, through the client's nginx, returned the Palo Alto data):
+On Linux, `make export` maps the writer to your user and adds `:z` when SELinux is enforcing; vulnfeed's [export notes](../server/deploy/README.md#export-to-a-host-directory) explain how. `:z` labels the directory for shared container use, so this stack's read-only bind reads it with no option of its own. Results (`make -C ../server export SYNC="cve --feed paloalto"` into a new directory, then `up --build -d`: the app answered on port 3000, and `/v1/sources` and `/v1/cves/CVE-2024-3400`, through the client's nginx, returned the Palo Alto data):
 
 - **Podman 6.2.1 on macOS 27 (Apple silicon), `applehv` machine:** works (2026-12-11).
 - **Rootful Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:** works (2026-12-11).
@@ -141,21 +134,21 @@ Two environment variables change that for other deployments, such as a Kubernete
 
 ## Load the data
 
-vulnfeed serves only what has been ingested, and this stack serves the export in `VULNFEED_DATA`. Load it with vulnfeed's Makefile, which needs no running stack. `make -C` runs it in `../vulnfeed` and leaves you in this repo for the next steps:
+vulnfeed serves only what has been ingested, and this stack serves the export in `VULNFEED_DATA`. Load it with vulnfeed's Makefile, which needs no running stack. `make -C` runs it in `../server` and leaves you in `web/` for the next steps:
 
 ```sh
-make -C ../vulnfeed export     # every source into ../vulnfeed/data
+make -C ../server export     # every source into ../server/data
 ```
 
-That downloads more than 3 GB and takes about 20 minutes; [vulnfeed's deploy README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#export-to-a-host-directory) has the figures and every source. These six loads are the minimum that lights up every screen and every link between them. Each run adds to the same directory:
+That downloads more than 3 GB and takes about 20 minutes; [vulnfeed's deploy README](../server/deploy/README.md#export-to-a-host-directory) has the figures and every source. These six loads are the minimum that lights up every screen and every link between them. Each run adds to the same directory:
 
 ```sh
-make -C ../vulnfeed export SYNC="cve --feed paloalto"                  # Palo Alto advisories
-make -C ../vulnfeed export SYNC="cve --feed mitre"                     # the CVE Program's records
-make -C ../vulnfeed export SYNC="oval --family debian --release 12"    # Debian 12 advisories
-make -C ../vulnfeed export SYNC="oval --family alpine --release 3.24"  # Alpine 3.24
-make -C ../vulnfeed export SYNC=msrc                                   # Microsoft
-make -C ../vulnfeed export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
+make -C ../server export SYNC="cve --feed paloalto"                  # Palo Alto advisories
+make -C ../server export SYNC="cve --feed mitre"                     # the CVE Program's records
+make -C ../server export SYNC="oval --family debian --release 12"    # Debian 12 advisories
+make -C ../server export SYNC="oval --family alpine --release 3.24"  # Alpine 3.24
+make -C ../server export SYNC=msrc                                   # Microsoft
+make -C ../server export SYNC="cpe --feed nvd"                       # NVD CPE dictionary
 ```
 
 Rerun them to refresh the data; **Sources** shows each feed's state. Don't load data through this stack's `ingest` service: it binds the same directory and would write into your export.
@@ -182,11 +175,11 @@ VULNFEED_URL=http://127.0.0.1:18080 pnpm dev   # http://localhost:5173, /v1 prox
 | `pnpm typecheck` | `tsc -b`                                                                               |
 | `pnpm lint`      | oxlint                                                                                 |
 | `pnpm build`     | type-check and production build into `dist/`                                           |
-| `pnpm sdk:pack`  | refresh the vendored SDK from `../vulnfeed-sdk`                                        |
+| `pnpm sdk:pack`  | refresh the vendored SDK from `../sdk`                                                 |
 
 `make check` runs every CI check locally and `make ci` runs the CI workflow itself under act; [CONTRIBUTING.md](CONTRIBUTING.md) covers the branch flow (`feature/<name>` into `master`) and CI.
 
-The SDK isn't published to a registry. This repo vendors it as a `pnpm pack` tarball in [`vendor/`](vendor), and `package.json` depends on that file. The container build then needs nothing outside this repo, and works with any builder, including Podman's. After changing or regenerating the SDK, run `pnpm sdk:pack`. It builds and packs the SDK, replaces the tarball in `vendor/`, and points `package.json` and `pnpm-lock.yaml` at the new file (the name carries the SDK version); commit all three.
+The SDK isn't published to a registry. `web/` vendors it as a `pnpm pack` tarball in [`vendor/`](vendor), and `package.json` depends on that file. The container build then needs nothing outside `web/`, and works with any builder, including Podman's. After changing or regenerating the SDK, run `pnpm sdk:pack`. It builds and packs the SDK, replaces the tarball in `vendor/`, and points `package.json` and `pnpm-lock.yaml` at the new file (the name carries the SDK version); commit all three.
 
 ## Layout
 

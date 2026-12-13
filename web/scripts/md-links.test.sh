@@ -35,7 +35,7 @@ expect() {
 expect pass clean 'See [CONTRIBUTING.md](CONTRIBUTING.md) and <https://github.com/d-bryan/vulnfeed>.'
 expect pass absolute-url '[deploy README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#export-to-a-host-directory)'
 # shellcheck disable=SC2016 # the backticks are markdown, not a command substitution
-expect pass local-path-in-prose 'Run `make -C ../vulnfeed export` to fill ../vulnfeed/data.'
+expect pass local-path-in-prose 'Run `make -C ../server export` to fill ../server/data.'
 # shellcheck disable=SC2016 # the backticks are markdown, not a command substitution
 expect pass inline-code 'A `](../` link 404s, and so does `[x](../missing)`.'
 # shellcheck disable=SC2016 # the backticks are markdown, not a command substitution
