@@ -3,7 +3,10 @@ package {{{invokerPackage}}};
 
 /** Which server contract and tools generated this SDK. */
 public final class SpecVersion {
-  /** The d-bryan/vulnfeed release the SDK was generated from. */
+  /**
+   * The server version the SDK was generated from: vX.Y.Z when the spec is that server release's,
+   * else vX.Y.Z+&lt;short commit&gt; of the last commit that changed the spec.
+   */
   public static final String SERVER_TAG = "{{{vulnfeedServerTag}}}";
 
   /** SHA-256 of the server's OpenAPI 3.0 file the SDK was generated from. */

@@ -73,7 +73,7 @@ func Compat(root string) error {
 	}
 
 	var b strings.Builder
-	b.WriteString("| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |\n")
+	b.WriteString("| SDK | SDK version | Spec version | Server version | Generator | Minimum runtime |\n")
 	b.WriteString("|---|---|---|---|---|---|\n")
 	for _, target := range []string{"typescript-fetch", "typescript-angular", "go", "java", "python"} {
 		_, _ = fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", target, facts[target].version, l.OpenAPI.InfoVersion, l.Server.Tag, generator, facts[target].runtime)

@@ -37,7 +37,7 @@ The SDKs are not published to package registries. Use them from a local checkout
 
 ### Contract version
 
-Every SDK exposes `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`: the `d-bryan/vulnfeed` release, the SHA-256 of its OpenAPI 3.0 file, the SDK version and the openapi-generator version it was generated from (Go `vulnfeed.SERVER_TAG`, Java `SpecVersion.SERVER_TAG`, Python `vulnfeed_sdk.spec_version`, fetch `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`, Angular `@d-bryan/vulnfeed-sdk-angular/spec-version`). The SDKs leave out the server's `health` and `ready` probes.
+Every SDK exposes `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`: the server version (`vX.Y.Z` when the spec is that server release's, else `vX.Y.Z+<short commit>` of the last commit that changed the spec, such as `v0.1.3+0a3515d`; a string, not strict semver), the SHA-256 of its OpenAPI 3.0 file, the SDK version and the openapi-generator version it was generated from (Go `vulnfeed.SERVER_TAG`, Java `SpecVersion.SERVER_TAG`, Python `vulnfeed_sdk.spec_version`, fetch `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`, Angular `@d-bryan/vulnfeed-sdk-angular/spec-version`). The SDKs leave out the server's `health` and `ready` probes.
 
 ### Errors
 

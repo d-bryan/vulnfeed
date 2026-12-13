@@ -4,7 +4,9 @@ package {{{packageName}}}
 
 // Spec version constants, named the same in every SDK.
 const (
-	// SERVER_TAG is the d-bryan/vulnfeed release the SDK was generated from.
+	// SERVER_TAG is the server version the SDK was generated from: vX.Y.Z when
+	// the spec is that server release's, else vX.Y.Z+<short commit> of the last
+	// commit that changed the spec.
 	SERVER_TAG = "{{{vulnfeedServerTag}}}"
 	// SPEC_SHA256 is the SHA-256 of the server's OpenAPI 3.0 file the SDK was generated from.
 	SPEC_SHA256 = "{{{vulnfeedSpecSha256}}}"

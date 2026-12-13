@@ -145,7 +145,7 @@ files:
     destinationFilename: spec_version.go
 ```
 
-Each file declares `SERVER_TAG` (`server.tag` in `spec/spec.lock`), `SPEC_SHA256` (`openapi30.sha256`, the 3.0 file the SDK is generated from), `SDK_VERSION` (`VERSION`) and `GENERATOR_VERSION` (the tag of `OPENAPI_GENERATOR_IMAGE`). `sdktool render-config` passes them to the templates as the `additionalProperties` `vulnfeedServerTag`, `vulnfeedSpecSha256`, `vulnfeedSdkVersion` and `vulnfeedGeneratorVersion`, so a pin, a version bump or a generator update shows in the next generation. typescript-fetch's file is imported as `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`.
+Each file declares `SERVER_TAG` (`server.tag` in `spec/spec.lock`: the server version, `vX.Y.Z` when the spec is that server release's, else `vX.Y.Z+<short commit>` of the last commit that changed the spec, SPEC-001 section 4.1; MR-SDK-023), `SPEC_SHA256` (`openapi30.sha256`, the 3.0 file the SDK is generated from), `SDK_VERSION` (`VERSION`) and `GENERATOR_VERSION` (the tag of `OPENAPI_GENERATOR_IMAGE`). `sdktool render-config` passes them to the templates as the `additionalProperties` `vulnfeedServerTag`, `vulnfeedSpecSha256`, `vulnfeedSdkVersion` and `vulnfeedGeneratorVersion`, so an intake, a version bump or a generator update shows in the next generation. typescript-fetch's file is imported as `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`.
 
 Template file names must not match a default template name, or they replace it.
 

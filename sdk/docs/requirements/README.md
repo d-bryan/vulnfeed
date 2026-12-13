@@ -15,7 +15,7 @@ The requirements of record: what the repo does, one file per capability (ADR-002
 |---|---|---|
 | [`ci-pipeline`](ci-pipeline.md) | When CI runs, what it always checks, what it never does | SPEC-005 section 4.5 |
 | [`repo-tooling`](repo-tooling.md) | Output and error conventions of `sdktool` | SPEC-005 section 4.2 |
-| [`spec-pinning`](spec-pinning.md) | Pinning a `d-bryan/vulnfeed` release, or a local server tag for development | SPEC-001 section 4.1 |
+| [`spec-pinning`](spec-pinning.md) | Taking the server's spec from `../server/api/` (workspace intake), or pinning an old `d-bryan/vulnfeed` release for a historical rebuild | SPEC-001 section 4.1 |
 | [`spec-subset-rules`](spec-subset-rules.md) | Rules a server spec must meet before it is accepted | SPEC-001 section 4.2 |
 | [`spec-intake`](spec-intake.md) | The OpenAPI 3.0 document taken from the server, and its checks | SPEC-001 sections 4.3 to 4.7 |
 | [`sdk-generation`](sdk-generation.md) | Generating the five SDKs and what they contain | SPEC-002 sections 4.1 to 4.5, 4.7 |

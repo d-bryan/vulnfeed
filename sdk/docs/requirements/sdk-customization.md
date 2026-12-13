@@ -53,12 +53,17 @@ Each SDK whose generator supports a user agent option SHALL send `vulnfeed-sdk-<
 - **THEN** the request carries `User-Agent: vulnfeed-sdk-go/0.1.0`
 
 ### Requirement: Spec version constants
-Each SDK SHALL expose the constants `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`, equal to the values in `spec/spec.lock`, `VERSION` and `tools/versions.env` at generation time.
+Each SDK SHALL expose the constants `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`, equal to the values in `spec/spec.lock`, `VERSION` and `tools/versions.env` at generation time. `SERVER_TAG` is the server version: `vX.Y.Z` when the spec is that server release's, else `vX.Y.Z+<short commit>` of the last commit that changed the spec.
 
 #### Scenario: Constants after a pin
 - **GIVEN** server tag `v0.1.0` is pinned and `VERSION` is `0.1.0`
 - **WHEN** the SDKs are generated
 - **THEN** each SDK's `SERVER_TAG` is `v0.1.0` and `SDK_VERSION` is `0.1.0`
+
+#### Scenario: Constants after a workspace intake of an unreleased spec
+- **GIVEN** the latest server release is `v0.1.3` and the spec was last changed by commit `0a3515d…`, after that release
+- **WHEN** `make spec-intake` runs and the SDKs are generated
+- **THEN** each SDK's `SERVER_TAG` is `v0.1.3+0a3515d`
 
 ### Requirement: Readable Go error text
 When a Go SDK call fails with a status the operation declares and the body is a problem document, `err.Error()` SHALL read `<status> <title> (<detail>)`, leaving out a member the body lacks, and SHALL hold no Go format error (`%!`) and no pointer address. The stock 7.25.0 template prints `ErrorModel`'s `*string` fields with `%s`; the fix is the template override `templates/go/client.mustache` (SPEC-002 section 4.8).
