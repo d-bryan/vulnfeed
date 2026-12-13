@@ -1,6 +1,6 @@
 // Authored pages link GitHub sources pinned to the commit recorded in src/data/provenance.json.
-// After `make sync` moves a repo to a new commit, this fails on every authored link that still
-// pins the old one, so the authored copy gets rechecked against the new source.
+// `make sync` moves every link to the new commit; this fails on a link that still pins another one,
+// or points at a repository the sync does not read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -35,33 +35,34 @@ async function files(targets) {
 
 const rel = (path) => relative(ROOT, path).split(sep).join('/');
 
-const SDK = '9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993';
+const COMMIT = '9a2f9e0f6f71325413ef6c9f9aaccf8d9ffa3993';
 const OLD = '1111111111111111111111111111111111111111';
 
 test('flags a pinned link whose SHA is not the synced one, and only that link', () => {
   const text = [
-    'Current: [lock](https://github.com/d-bryan/vulnfeed-sdk/blob/' + SDK + '/spec/spec.lock).',
-    'Stale: [readme](https://github.com/d-bryan/vulnfeed-sdk/tree/' + OLD + '/docs).',
-    'Unpinned: [repo](https://github.com/d-bryan/vulnfeed-sdk) is not a pin.',
-    'Unsynced: [x](https://github.com/d-bryan/vulnfeed-other/blob/' + OLD + '/a.md).',
+    'Current: [lock](https://github.com/d-bryan/vulnfeed/blob/' + COMMIT + '/sdk/spec/spec.lock).',
+    'Stale: [readme](https://github.com/d-bryan/vulnfeed/tree/' + OLD + '/sdk/docs).',
+    'Unpinned: [repo](https://github.com/d-bryan/vulnfeed) is not a pin.',
+    'Other repository: [x](https://github.com/d-bryan/vulnfeed-sdk/blob/' + COMMIT + '/a.md).',
+    'Short SHA: [x](https://github.com/d-bryan/vulnfeed/blob/' + COMMIT.slice(0, 12) + '/web/README.md).',
   ].join('\n');
-  assert.deepEqual(pinMismatches(text, 'page.md', { 'vulnfeed-sdk': SDK }), [
-    { file: 'page.md', line: 2, repo: 'vulnfeed-sdk', expected: SDK, actual: OLD },
-    { file: 'page.md', line: 4, repo: 'vulnfeed-other', expected: '(not synced)', actual: OLD },
+  assert.deepEqual(pinMismatches(text, 'page.md', COMMIT), [
+    { file: 'page.md', line: 2, repo: 'vulnfeed', expected: COMMIT, actual: OLD },
+    { file: 'page.md', line: 4, repo: 'vulnfeed-sdk', expected: '(not synced)', actual: COMMIT },
   ]);
 });
 
-test('authored pages pin the SHAs recorded in provenance.json', async () => {
-  const shas = JSON.parse(await readFile(join(ROOT, 'src', 'data', 'provenance.json'), 'utf8'));
-  assert.ok(Object.keys(shas).length > 0, 'no SHAs in src/data/provenance.json');
+test('authored pages pin the commit recorded in provenance.json', async () => {
+  const { commit } = JSON.parse(await readFile(join(ROOT, 'src', 'data', 'provenance.json'), 'utf8'));
+  assert.match(commit, /^[0-9a-f]{40}$/, 'no commit in src/data/provenance.json');
 
   const problems = [];
   for (const path of await files(AUTHORED)) {
-    problems.push(...pinMismatches(await readFile(path, 'utf8'), rel(path), shas));
+    problems.push(...pinMismatches(await readFile(path, 'utf8'), rel(path), commit));
   }
   assert.deepEqual(
     problems.map(({ file, line, repo, expected, actual }) => `${file}:${line} ${repo} expected ${expected} actual ${actual}`),
     [],
-    'authored pages pin an old SHA; recheck their copy against the synced source and update the links',
+    'authored pages pin another commit; run make sync, then recheck the copy beside any link whose source changed',
   );
 });

@@ -1,27 +1,29 @@
 {
-  "ref": "origin/master",
+  "ref": "HEAD",
   "base": "/vulnfeed",
   "prefix": "reference",
   "outDir": "src/content/docs/reference",
+  "components": { "server": "server", "sdk": "sdk", "web": "web", "charts": "deploy" },
+  "pins": { "content": "src/content/docs", "authored": ["index.mdx", "system", "getting-started", "server", "sdk"] },
   "sources": [
-    { "repo": "vulnfeed",        "dir": "docs/architecture/diagrams","match": "^(roadmap|source-status)\\.mmd$", "dest": "server/diagrams" }
+    { "component": "server", "dir": "docs/architecture/diagrams", "match": "^(roadmap|source-status)\\.mmd$", "dest": "server/diagrams" }
   ],
   "data": {
-    "provenance": { "out": "src/data/provenance.json", "repos": ["vulnfeed", "vulnfeed-sdk", "vulnfeed-client", "vulnfeed-charts"] },
-    "releases":   { "out": "src/data/releases.json",   "repos": ["vulnfeed", "vulnfeed-sdk", "vulnfeed-client", "vulnfeed-charts"] },
+    "provenance": { "out": "src/data/provenance.json" },
+    "releases":   { "out": "src/data/releases.json", "components": ["server", "sdk", "web", "charts"], "legacyUnprefixed": ["server"] },
     "copies": [
-      { "repo": "vulnfeed", "path": "api/openapi.yaml",     "out": "public/openapi/openapi.yaml" },
-      { "repo": "vulnfeed", "path": "api/openapi-3.0.yaml", "out": "public/openapi/openapi-3.0.yaml" },
-      { "repo": "vulnfeed", "path": "deploy/config.yaml",   "out": "src/data/config.yaml" }
+      { "component": "server", "path": "api/openapi.yaml",     "out": "public/openapi/openapi.yaml" },
+      { "component": "server", "path": "api/openapi-3.0.yaml", "out": "public/openapi/openapi-3.0.yaml" },
+      { "component": "server", "path": "deploy/config.yaml",   "out": "src/data/config.yaml" }
     ],
     "api": {
-      "repo": "vulnfeed",
+      "component": "server",
       "spec": "api/openapi.yaml",
-      "sdkRepo": "vulnfeed-sdk",
+      "sdkComponent": "sdk",
       "sdkSpec": "spec/derived/openapi-3.0.yaml",
       "out": "src/data/api.json"
     },
-    "sdk": { "repo": "vulnfeed-sdk", "out": "src/data/sdk.json" },
-    "schemas": { "repo": "vulnfeed", "manifest": "schemas/manifest.tsv", "templates": "schemas/templates", "out": "src/data/schemas.json" }
+    "sdk": { "component": "sdk", "out": "src/data/sdk.json" },
+    "schemas": { "component": "server", "manifest": "schemas/manifest.tsv", "templates": "schemas/templates", "out": "src/data/schemas.json" }
   }
 }

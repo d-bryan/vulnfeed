@@ -1,17 +1,17 @@
 // Checks that every example under examples/ compiles against the SDK at its synced commit.
-// Local only: it needs the sibling vulnfeed-sdk checkout and the toolchains in mise.examples.toml
+// Local only: it needs the toolchains in mise.examples.toml
 // (run `MISE_ENV=examples mise install` once). Usage: node scripts/examples-check.mjs [--lang=<group>]
 //
-// The SDK repo is read through `git archive` of the commit pinned in src/data/provenance.json into a temp dir; its
-// working tree is never touched. If origin/master has moved on, the pin is still what gets checked.
+// The SDK (`sdk/sdks` of this repository) is read through `git archive` of the commit pinned in
+// src/data/provenance.json into a temp dir; the working tree is never touched.
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { findVfRoot } from './lib/vf-root.mjs';
-import { hasCommit, resolveCommit } from './lib/git.mjs';
+import { findRepoRoot } from './lib/repo-root.mjs';
+import { hasCommit } from './lib/git.mjs';
 import { extractArchive } from './lib/extract-archive.mjs';
 
 const run = promisify(execFile);
@@ -59,9 +59,9 @@ async function tool(cmd, args, opts = {}) {
 
 const usage = (message) => Object.assign(new Error(`examples-check: ${message}`), { reported: true });
 
-/** Unpack `sdks/` at `sha` into `dir`: `git archive` streams a tar into `tar -x`. Only the object database is read. */
-const unpackSdk = (sdk, sha, dir) =>
-  extractArchive({ archiveCmd: ['git', '-C', sdk, 'archive', sha, 'sdks'], extractCmd: ['tar', '-x'], dir }).catch((err) => {
+/** Unpack `sdk/sdks/` at `sha` into `dir/sdks/`: `git archive` streams a tar into `tar -x`. Only the object database is read. */
+const unpackSdk = (repo, sha, dir) =>
+  extractArchive({ archiveCmd: ['git', '-C', repo, 'archive', sha, 'sdk/sdks'], extractCmd: ['tar', '-x', '--strip-components=1'], dir }).catch((err) => {
     throw usage(err.message);
   });
 
@@ -205,16 +205,14 @@ async function main() {
     return;
   }
 
-  const sdk = join(await findVfRoot(), 'vulnfeed-sdk');
-  const sha = JSON.parse(await readFile(join(ROOT, 'src/data/provenance.json'), 'utf8'))['vulnfeed-sdk'];
-  if (!(await hasCommit(sdk, sha))) {
-    throw usage(`the pinned vulnfeed-sdk commit ${sha} is not in ${sdk}; run git -C ${sdk} fetch origin`);
+  const repo = await findRepoRoot();
+  const sha = JSON.parse(await readFile(join(ROOT, 'src/data/provenance.json'), 'utf8')).commit;
+  if (!(await hasCommit(repo, sha))) {
+    throw usage(`the pinned commit ${sha} is not in ${repo}; fetch the history (git -C ${repo} fetch --unshallow)`);
   }
-  const head = await resolveCommit(sdk, 'origin/master');
-  if (head !== sha) console.log(`examples-check: vulnfeed-sdk origin/master is ${head}; checking the pinned ${sha}`);
   const tmp = await mkdtemp(join(tmpdir(), 'vulnfeed-examples-'));
   try {
-    await unpackSdk(sdk, sha, tmp);
+    await unpackSdk(repo, sha, tmp);
     await stat(join(tmp, 'sdks'));
     // The SDK sources sit outside examples/, so their own imports (rxjs, @angular/*) resolve through this link.
     await symlink(join(EXAMPLES, 'node_modules'), join(tmp, 'node_modules'), 'dir');

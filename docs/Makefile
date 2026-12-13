@@ -32,7 +32,7 @@ erd: ## Build src/data/db.json from the synced src/data/schemas.json
 erd-check: ## Fail if src/data/db.json is stale
 	node scripts/erd.mjs --check
 
-# Local only: needs the sibling vulnfeed-sdk checkout and `MISE_ENV=examples mise install` once.
+# Local only: needs `MISE_ENV=examples mise install` once.
 # LANG=<group> runs one group. LANG is also a shell locale variable, so only a command-line value counts.
 examples-check: ## Check the SDK examples against the SDK (local only; LANG=<group> for one)
 	MISE_ENV=examples mise exec -- node scripts/examples-check.mjs $(if $(filter command line,$(origin LANG)),--lang=$(LANG))
