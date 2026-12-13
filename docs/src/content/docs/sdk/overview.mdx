@@ -34,10 +34,10 @@ The SDKs are not published to any package registry, by decision ([ADR-0010](http
     mkdir -p vendor
     pnpm --dir <vulnfeed>/sdk/sdks/typescript-fetch pack \
       --pack-destination "$PWD/vendor"
-    pnpm add ./vendor/*vulnfeed-sdk-fetch-0.1.4.tgz
+    pnpm add ./vendor/<file>.tgz
     ```
 
-    `pnpm add` of a local tarball writes the same `file:` dependency on a tarball under `vendor/` that the client commits, and installs it, which is what the client's `sdk:pack` does with `pnpm install` after the pack. I ran these four commands on 2026-12-11 from a new project next to an SDK checkout at 0.1.4: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
+    `<file>.tgz` is the tarball that `pnpm pack` just printed. `pnpm add` of a local tarball writes a `file:` dependency on it to your `package.json` and installs it. I ran these four commands on 2026-12-11 from a new project next to an SDK checkout at 0.1.4: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
 
     The fetch folder's [README](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/sdks/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed/blob/19994ae40273af9fd9548c497d54067c99b2b63a/sdk/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
   </TabItem>

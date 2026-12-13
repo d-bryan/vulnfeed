@@ -115,7 +115,7 @@ echo "VULNFEED_DATA=$(cd server/data && pwd)" >> web/.env
 
 The variable is required. Without it, compose stops with a message naming it, rather than starting on an empty volume. A relative path resolves against `server/deploy`, not `web/`, so use an absolute one. The directory must exist before `up`, and on macOS it must be somewhere the Podman machine shares, such as under your home directory.
 
-Sanity check: the last line of `.env` is `VULNFEED_DATA=` followed by a path that starts with `/`.
+Sanity check: the last line of `web/.env` is `VULNFEED_DATA=` followed by a path that starts with `/`.
 
 ### 3. Build and start the stack
 
