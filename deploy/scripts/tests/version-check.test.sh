@@ -32,10 +32,13 @@ branch() {
 }
 
 # check_case <description> <expected rc> <expected output or ""> <branch> [BASE_REF]
+# Runs in $repo/$subdir (the monorepo case: the charts are under deploy/, the
+# script runs from there, but git's root is the repository).
+subdir=
 check_case() {
 	local desc=$1 want=$2 msg=$3 br=$4 base=${5-master} out rc
 	git -C "$repo" switch -q "$br"
-	out=$(cd "$repo" && BASE_REF=$base bash "$script" 2>&1)
+	out=$(cd "$repo/$subdir" && BASE_REF=$base bash "$script" 2>&1)
 	rc=$?
 	if [ "$rc" -ne "$want" ]; then
 		echo "FAIL $desc: exit $rc, want $want"
@@ -82,5 +85,65 @@ check_case "  … naming each version" 1 "charts/b: 0.1.0" split ""
 check_case "  … and on a pull request into master" 1 "versioned together" split
 check_case "a pull request into another branch is skipped" 0 "skipped" no-bump feature/a
 check_case "a push (no base) is skipped" 0 "skipped" no-bump ""
+
+# The monorepo layout: the charts are in deploy/charts, the script runs from
+# deploy/, and master's history (the base) has them there too. `git show
+# <base>:charts/...` would look at the repository root and find nothing, so
+# without the cwd-relative form every chart would read as new and a change
+# without a bump would pass.
+repo="$tmp/mono"
+subdir=deploy
+git init -q -b master "$repo"
+git -C "$repo" config user.email test@example.invalid
+git -C "$repo" config user.name test
+mkdir -p "$repo/deploy/charts/a/templates" "$repo/deploy/charts/b" "$repo/server"
+printf 'apiVersion: v2\nname: a\nversion: 0.1.0\n' >"$repo/deploy/charts/a/Chart.yaml"
+printf 'kind: ConfigMap\n' >"$repo/deploy/charts/a/templates/cm.yaml"
+printf 'apiVersion: v2\nname: b\nversion: 0.1.0\n' >"$repo/deploy/charts/b/Chart.yaml"
+git -C "$repo" add -A
+git -C "$repo" commit -qm base
+
+# branch_in_deploy <name> <script…>: like branch, with the edits run from deploy/.
+branch_in_deploy() {
+	local name=$1
+	shift
+	git -C "$repo" switch -q -c "$name" master
+	(cd "$repo/deploy" && eval "$*")
+	git -C "$repo" add -A
+	git -C "$repo" commit -qm "$name" --allow-empty
+}
+branch_in_deploy m-no-bump 'printf "kind: Secret\n" >charts/a/templates/cm.yaml'
+branch_in_deploy m-bumped 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; set_version 0.1.1 a b'
+branch_in_deploy m-downgraded 'printf "kind: Secret\n" >charts/a/templates/cm.yaml; set_version 0.0.9 a b'
+branch_in_deploy m-other-component 'printf "x\n" >../server/file'
+
+check_case "monorepo: a changed chart without a version bump fails, naming it" 1 "charts/a changed since master but its version didn't go up (0.1.0 -> 0.1.0)" m-no-bump
+check_case "monorepo: a bumped version passes, reporting the old and new version" 0 "charts/a 0.1.0 -> 0.1.1" m-bumped
+check_case "monorepo: a lower version fails" 1 "0.1.0 -> 0.0.9" m-downgraded
+check_case "monorepo: a change outside deploy/charts needs no bump" 0 "" m-other-component
+
+# A base from before the charts moved under deploy/: master has them at the
+# repository root (the standalone charts repository). The cwd-relative path
+# finds nothing there, so the root path is the fallback.
+repo="$tmp/premove"
+subdir=
+git init -q -b master "$repo"
+git -C "$repo" config user.email test@example.invalid
+git -C "$repo" config user.name test
+mkdir -p "$repo/charts/a"
+printf 'apiVersion: v2\nname: a\nversion: 0.1.0\n' >"$repo/charts/a/Chart.yaml"
+git -C "$repo" add -A
+git -C "$repo" commit -qm base
+git -C "$repo" switch -q -c moved master
+mkdir -p "$repo/deploy"
+git -C "$repo" mv charts deploy/charts
+printf 'kind: Secret\n' >"$repo/deploy/charts/a/cm.yaml"
+git -C "$repo" add -A
+git -C "$repo" commit -qm moved
+subdir=deploy
+check_case "a base from before the move: the root path is the fallback, so a missing bump fails" 1 "(0.1.0 -> 0.1.0)" moved
+(cd "$repo/deploy" && set_version 0.1.1 a)
+git -C "$repo" commit -qam bumped
+check_case "  … and a bump passes" 0 "charts/a 0.1.0 -> 0.1.1" moved
 
 exit $fail
