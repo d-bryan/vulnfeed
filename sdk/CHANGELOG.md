@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Requirements
+
+- sdk-customization: "Spec version constants" changed
+
 ### Tooling
 
 - vulnfeed serve image digest 3c3453ce51f6 to 3596c03d0c65

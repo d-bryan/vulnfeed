@@ -58,7 +58,7 @@ The fetch, Go, Java and Python SDKs include generated Markdown docs under `docs/
 ## Compatibility
 
 <!-- compat:start -->
-| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |
+| SDK | SDK version | Spec version | Server version | Generator | Minimum runtime |
 |---|---|---|---|---|---|
 | typescript-fetch | 0.1.4 | 0.1.1 | v0.1.3+0a3515d | 7.25.0 | not declared |
 | typescript-angular | 0.1.4 | 0.1.1 | v0.1.3+0a3515d | 7.25.0 | Angular ^22.0.0 |
