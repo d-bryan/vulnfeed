@@ -102,9 +102,14 @@ sqlc-check: sqlc ## sqlc-check: fail if the committed sqlitedb code differs from
 # CI passes BASE: a pull request's target branch (master), or the previous
 # master commit for a push to master or a tag. A BASE without the file has
 # nothing to compare and passes.
+# git show REF:PATH reads PATH from the repository root, not the current
+# directory. The first form (./ makes it relative to server/) reads a BASE in
+# the monorepo layout; the second reads a BASE from before the migration,
+# where the repository root was the server.
 api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yaml against BASE (default master) need a major version bump
 	@base=$$(mktemp) && trap 'rm -f "$$base"' EXIT; \
-	if ! git show "$(BASE):api/openapi-3.0.yaml" >"$$base" 2>/dev/null; then \
+	if ! git show "$(BASE):./api/openapi-3.0.yaml" >"$$base" 2>/dev/null \
+		&& ! git show "$(BASE):api/openapi-3.0.yaml" >"$$base" 2>/dev/null; then \
 		echo "api-breaking: $(BASE) has no api/openapi-3.0.yaml; nothing to compare"; exit 0; \
 	fi; \
 	$(OASDIFF) breaking "$$base" "$(REVISION)" --fail-on MISSING-VERSION-BUMP
