@@ -29,7 +29,7 @@ go run . 'cpe:/a:paloaltonetworks:pan-os'
 
 ## Exit codes and the address
 
-The conventions come from the SDK's own `kb-superseded` example ([Go](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/examples/go/kb-superseded/main.go), [TypeScript](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/examples/typescript-fetch/kb-superseded/main.ts)), so the two read the same.
+The conventions come from the SDK's own `kb-superseded` example ([Go](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/examples/go/kb-superseded/main.go), [TypeScript](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/examples/typescript-fetch/kb-superseded/main.ts)), so the two read the same.
 
 - Wrong number of arguments: usage on stderr, exit 2.
 - An argument that is not a CPE name: a message on stdout, exit 1. The check only looks for the `cpe:` prefix and leaves the rest to the server.
@@ -42,7 +42,7 @@ The server pages by cursor, so one call is rarely the whole answer: IDs default 
 
 ## The score
 
-A CVE here is the whole object, with one array per feed. I read the first CVSS v3 score of the first NVD record and print nothing when the arrays are empty or `null` ([CveDetail.ts](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/typescript-fetch/src/models/CveDetail.ts), [NvdRecord.ts](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/typescript-fetch/src/models/NvdRecord.ts), [CveCvss3.ts](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/typescript-fetch/src/models/CveCvss3.ts)). A record can carry more than one v3 score, with `type` and `source` telling them apart (primary or secondary, where the feed says). I take the first and do not filter, which is fine for a listing and wrong for anything that gates on severity.
+A CVE here is the whole object, with one array per feed. I read the first CVSS v3 score of the first NVD record and print nothing when the arrays are empty or `null` ([CveDetail.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/CveDetail.ts), [NvdRecord.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/NvdRecord.ts), [CveCvss3.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/CveCvss3.ts)). A record can carry more than one v3 score, with `type` and `source` telling them apart (primary or secondary, where the feed says). I take the first and do not filter, which is fine for a listing and wrong for anything that gates on severity.
 
 TypeScript models accept any property, so `tsc` cannot catch a misspelled field. I checked `cvss3`, `baseScore` and `cveId` against the generated models by hand, and `make examples-check` only proves the rest compiles.
 
