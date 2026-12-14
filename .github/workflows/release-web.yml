@@ -56,7 +56,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # origin/master and the tag, for release-check.sh.
+          # The tagged commit, the one `image` builds, so make check runs on it;
+          # full history for origin/master and the tag (release-check.sh).
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false

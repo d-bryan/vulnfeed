@@ -31,10 +31,6 @@ jobs:
     # The most this workflow needs; the calling job grants it.
     permissions:
       contents: read
-    # A newer run for the same pull request or branch supersedes this one.
-    concurrency:
-      group: web-check-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
     steps:
