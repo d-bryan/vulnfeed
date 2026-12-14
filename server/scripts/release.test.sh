@@ -128,6 +128,17 @@ expect "the zip holds the same, with vulnfeed.exe" \
 mkdir "$tmp/x" "$tmp/y"
 tar -xzf "$d/vulnfeed_0.1.4_linux_amd64.tar.gz" -C "$tmp/x"
 unzip -q "$d/vulnfeed_0.1.4_windows_amd64.zip" -d "$tmp/y"
+# Entry modes and owners, as GoReleaser wrote them (root-owned, 0 and 0), read
+# from the listing; GNU tar prints uid/gid as "0/0", bsdtar as two columns.
+entries() {
+	tar -tvzf "$1" --numeric-owner | awk '{ if ($2 ~ /\//) { split($2, o, "/"); print $1, o[1], o[2], $NF } else { print $1, $3, $4, $NF } }'
+}
+expect "entry modes and owners: 0644 and 0:0 for LICENSE and README.md, 0444 for licence files, 0755 for the binary" \
+	is "$(entries "$d/vulnfeed_0.1.4_linux_amd64.tar.gz" | tr '\n' ';')" \
+	"-rw-r--r-- 0 0 LICENSE;-rw-r--r-- 0 0 README.md;-r--r--r-- 0 0 licences/example.com/mod/LICENSE;-rwxr-xr-x 0 0 vulnfeed;"
+expect "the zip's modes: the binary is executable, the licence read-only" \
+	is "$(unzip -Z "$d/vulnfeed_0.1.4_windows_amd64.zip" | awk '$NF ~ /^(LICENSE|licences|vulnfeed)/ { print $1, $NF }' | tr '\n' ';')" \
+	"-rw-r--r-- LICENSE;-r--r--r-- licences/example.com/mod/LICENSE;-rwxr-xr-x vulnfeed.exe;"
 expect "the linux binary is an ELF executable" is "$(magic "$tmp/x/vulnfeed")" "7f454c46"
 expect "and is executable" test -x "$tmp/x/vulnfeed"
 expect "the windows binary is a PE file (MZ)" is "$(magic "$tmp/y/vulnfeed.exe" | cut -c1-4)" "4d5a"
@@ -149,6 +160,14 @@ expect "and says to use --clean" has "$tmp/out.log" "--clean"
 archives "$d" --clean server/v0.1.5
 expect "--clean replaces dist, and a server/v prefix is dropped" test -f "$d/vulnfeed_0.1.5_linux_amd64.tar.gz"
 refuse "--clean removed the old archives" test -e "$d/vulnfeed_0.1.4_linux_amd64.tar.gz"
+
+# File times are the commit's, whatever the local time zone (touch -t reads local time).
+mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
+mkdir "$tmp/z"
+PLATFORMS="linux/amd64" TZ=Pacific/Auckland SOURCE_DATE_EPOCH=1700000000 archives "$tmp/epoch" 0.1.4
+tar -xzf "$tmp/epoch/vulnfeed_0.1.4_linux_amd64.tar.gz" -C "$tmp/z"
+expect "SOURCE_DATE_EPOCH is the mtime of the files, in any time zone" is "$(mtime "$tmp/z/LICENSE")" 1700000000
+expect "and of the binary" is "$(mtime "$tmp/z/vulnfeed")" 1700000000
 
 # --snapshot names the next patch, like GoReleaser's {{ incpatch .Version }}-snapshot.
 PLATFORMS="linux/amd64" archives "$tmp/snap" --snapshot --base 0.1.99

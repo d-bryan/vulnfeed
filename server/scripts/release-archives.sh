@@ -122,7 +122,8 @@ licences=$(cd "$licences" && pwd)
 # File time inside the archives: the commit's, like GoReleaser's mod_timestamp,
 # so two runs of one commit differ only in what the compiler stamps.
 epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
-# touch -t wants [[CC]YY]MMDDhhmm[.SS]; GNU date reads @epoch, BSD date -r.
+# touch -t wants [[CC]YY]MMDDhhmm[.SS] in local time, so touch runs with TZ=UTC
+# like this stamp; GNU date reads @epoch, BSD date -r.
 stamp=$(TZ=UTC date -d "@$epoch" +%Y%m%d%H%M.%S 2>/dev/null || TZ=UTC date -r "$epoch" +%Y%m%d%H%M.%S)
 
 if command -v sha256sum >/dev/null 2>&1; then
@@ -168,7 +169,7 @@ for platform in $platforms; do
 	find "$stage/licences" -type d -exec chmod 0755 {} +
 	find "$stage/licences" -type f -exec chmod 0444 {} +
 	chmod 0755 "$stage/$bin"
-	find "$stage" -exec touch -t "$stamp" {} +
+	find "$stage" -exec env TZ=UTC touch -t "$stamp" {} +
 
 	# The order GoReleaser wrote: LICENSE, README.md, licences/, the binary.
 	(
