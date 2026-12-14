@@ -106,9 +106,12 @@ jobs:
     environment: release
     permissions:
       contents: read
-    # One bump per component at a time: two would branch from the same master.
+    # One group per tag: a shared group keeps only one pending run, so a
+    # newer bump could be replaced by an older one that then skips. The
+    # re-check below and open-bump-pr.sh, which branches from master as it
+    # is then, keep overlapping bumps in order.
     concurrency:
-      group: bump-${{ needs.gate.outputs.component }}
+      group: bump-${{ needs.gate.outputs.component }}-${{ needs.gate.outputs.version }}
       cancel-in-progress: false
     env:
       COMPONENT: ${{ needs.gate.outputs.component }}
