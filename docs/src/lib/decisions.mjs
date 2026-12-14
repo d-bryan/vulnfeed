@@ -13,6 +13,17 @@ const INLINE_CODE = /(`+)(?!`).+?(?<!`)\1(?!`)/g;
 /** A link whose target is a fragment of this page or of a sibling file: the links validator cannot check it. */
 const ANCHOR_LINK = /\]\((#[^)\s]*|(?:ADR-M\d+-[A-Za-z0-9-]+|README)\.md#[^)\s]*)\)/;
 
+/** `line` with `fn` applied to the text between inline code spans, the spans themselves untouched. */
+function mapOutsideCode(line, fn) {
+  let out = '';
+  let last = 0;
+  for (const m of line.matchAll(INLINE_CODE)) {
+    out += fn(line.slice(last, m.index)) + m[0];
+    last = m.index + m[0].length;
+  }
+  return out + fn(line.slice(last));
+}
+
 /** The text of a heading without its inline Markdown: code spans, links, emphasis. Page titles and sidebar labels are plain text. */
 export function plainTitle(markdown) {
   return markdown
@@ -67,10 +78,13 @@ export function prepareDecision(fileName, text, base = '') {
           `${fileName}:${i + 1 + (i >= first ? removed : 0)}: the link target ${anchor[1]} points at a heading in a decisions page; the site's links validator rejects those. Link the page without the #anchor.`,
         );
       }
-      return line.replace(SIBLING_LINK, (_, name, anchor = '') => {
-        const sibling = slugForDecision(`${name}.md`);
-        return `](${prefix}${sibling === 'index' ? '' : `${sibling}/`}${anchor})`;
-      });
+      // Inline code stays as written: an example link in a code span is text, not a link.
+      return mapOutsideCode(line, (text) =>
+        text.replace(SIBLING_LINK, (_, name, anchor = '') => {
+          const sibling = slugForDecision(`${name}.md`);
+          return `](${prefix}${sibling === 'index' ? '' : `${sibling}/`}${anchor})`;
+        }),
+      );
     })
     .join('\n');
 

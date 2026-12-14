@@ -73,6 +73,16 @@ test('the title of a heading with inline code comes out as plain text', () => {
   assert.throws(() => prepareDecision('ADR-M009-x.md', '# [](x)\n'), /heading is empty/);
 });
 
+test('links inside inline code are not rewritten, the links beside them are', () => {
+  // The example sentence from docs/decisions/README.md, which contains an #anchor link in a code span.
+  const readme = 'Do not link with an `#anchor`, as in `[x](ADR-M005-propagation-matrix.md#decision)`: see [M005](ADR-M005-propagation-matrix.md).';
+  const { body } = prepareDecision('README.md', `# T\n\n${readme}\n`, '/vulnfeed');
+  assert.ok(body.includes('`[x](ADR-M005-propagation-matrix.md#decision)`'), body);
+  assert.ok(body.includes('[M005](/vulnfeed/decisions/adr-m005-propagation-matrix/)'), body);
+  const double = '# T\n\n``[a](README.md)`` then [b](README.md) and `[c](README.md)`\n';
+  assert.equal(prepareDecision('README.md', double, '/vulnfeed').body, '``[a](README.md)`` then [b](/vulnfeed/decisions/) and `[c](README.md)`\n');
+});
+
 test('links inside a code fence are not rewritten', () => {
   const text = '# T\n\n```md\n[M001](ADR-M001-monorepo.md)\n```\n';
   assert.match(prepareDecision('README.md', text, '/vulnfeed').body, /\]\(ADR-M001-monorepo\.md\)/);
