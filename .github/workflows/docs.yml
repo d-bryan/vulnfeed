@@ -1,5 +1,6 @@
-# The docs job: builds and checks the site, and when docs-pages.yml calls it publishes it to
-# the gh-pages branch (served at https://d-bryan.github.io/vulnfeed/).
+# The docs job: builds and checks the site. When docs-pages.yml calls it, it also uploads the
+# built site, which docs-pages.yml publishes to the gh-pages branch
+# (served at https://d-bryan.github.io/vulnfeed/).
 # Action SHAs checked 2026-12-03 (as in the old docs repo's pages.yml).
 #
 # The site is decoupled from everything else (DEV-56): it generates its data from the
@@ -8,12 +9,14 @@
 # site's own files change (scripts/ci-paths.sh) and on pushes to master; docs-pages.yml calls
 # it after each release-please run on master, so the deployed site includes the release tags
 # that run created. Inside a called workflow github.event_name and github.ref are the
-# caller's, so the deploy condition below holds for docs-pages.yml's call and nowhere else. A
+# caller's, so the upload condition below holds for docs-pages.yml's call and nowhere else. A
 # manual run (workflow_dispatch) builds and checks but never deploys.
 #
-# Two jobs: build runs third-party code (pnpm, node) with a read-only token and no persisted
-# credentials; only deploy holds contents: write, and it runs no repo code. The calling job
-# must grant contents: write for deploy to get it; build needs only contents: read.
+# One job, with a read-only token and no persisted credentials: it runs third-party code
+# (pnpm, node). It requests no write permission, so every caller can grant contents: read;
+# GitHub refuses a call whose nested jobs ask for more than the caller grants, even jobs
+# that would be skipped. The deploy job, the only one with contents: write, is in
+# docs-pages.yml and runs no repo code.
 name: docs
 
 on:
@@ -61,26 +64,3 @@ jobs:
         with:
           name: docs-site
           path: docs/dist
-
-  deploy:
-    needs: build
-    # Downloads an artifact and pushes one commit.
-    timeout-minutes: 10
-    if: github.event_name == 'workflow_run' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    # Queue rather than cancel: cancelling mid-run could stop a gh-pages push halfway. The group
-    # is job-level and docs-prefixed: github.workflow in a called workflow is the caller's name.
-    concurrency:
-      group: docs-pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: docs-site
-          path: dist
-      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
