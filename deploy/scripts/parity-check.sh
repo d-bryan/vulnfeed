@@ -7,7 +7,8 @@
 #     `make tools <target>` (tools is setup, not a check); a run: block
 #     (| or >), any other command, or a second make call fails, naming the
 #     line;
-#   - the Makefile's check: rule runs $(CHECK_TARGETS);
+#   - the Makefile's check: rule is exactly $(CHECK_TARGETS) (a ## comment
+#     may follow);
 #   - `make release` appears only in release-charts.yml, and isn't a check;
 #   - every other target the workflows call, together, equals CHECK_TARGETS.
 #     A call to `make check` counts as all of CHECK_TARGETS, which holds only
@@ -90,7 +91,9 @@ if [ "$calls_check" -eq 1 ]; then
 	ci+="$check"$'\n'
 fi
 ci=$(printf '%s' "$ci" | sort -u)
-if ! grep -qE '^check:.*[$][(]CHECK_TARGETS[)]' "$makefile"; then
+# The whole rule, not a mention: check: $(filter-out x,$(CHECK_TARGETS)) or a
+# $(CHECK_TARGETS) in its ## comment would let CI's make check skip a target.
+if ! grep -qE '^check:[[:space:]]*[$][(]CHECK_TARGETS[)][[:space:]]*(##.*)?$' "$makefile"; then
 	echo "parity-check: $makefile: check: does not run \$(CHECK_TARGETS)" >&2
 	bad=1
 fi

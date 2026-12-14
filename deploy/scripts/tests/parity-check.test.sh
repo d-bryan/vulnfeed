@@ -81,6 +81,34 @@ check_case "make check beside a target outside CHECK_TARGETS fails and names it"
 	"$fx/Makefile" "$tmp/check-and-extra.yml"
 check_case "make check with a check: rule that doesn't run \$(CHECK_TARGETS) fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
 	"$fx/Makefile-no-check-rule" "$fx/workflow-check.yml"
+# A check: rule that names $(CHECK_TARGETS) but doesn't run all of it: CI's
+# make check would skip the dropped target while the sets still agree.
+# with_check_rule <file> <check: line>: the fixture Makefile with that rule.
+with_check_rule() {
+	grep -v '^check:' "$fx/Makefile" >"$1"
+	printf '%s\n' "$2" >>"$1"
+}
+with_check_rule "$tmp/Makefile-filter-out" "$(
+	cat <<'EOF'
+check: $(filter-out unit,$(CHECK_TARGETS))
+EOF
+)"
+check_case "a check: rule that filters CHECK_TARGETS fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
+	"$tmp/Makefile-filter-out" "$fx/workflow-check.yml"
+with_check_rule "$tmp/Makefile-comment-only" "$(
+	cat <<'EOF'
+check: version-check ## $(CHECK_TARGETS)
+EOF
+)"
+check_case "a check: rule that names \$(CHECK_TARGETS) only in its comment fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
+	"$tmp/Makefile-comment-only" "$fx/workflow-check.yml"
+with_check_rule "$tmp/Makefile-help" "$(
+	cat <<'EOF'
+check: $(CHECK_TARGETS) ## Run every check CI runs
+EOF
+)"
+check_case "a check: rule of \$(CHECK_TARGETS) with a ## help comment passes" 0 "" \
+	"$tmp/Makefile-help" "$fx/workflow-check.yml"
 
 # The defaults: the charts' workflows in the repository root's
 # .github/workflows/ (deploy.yml, release-charts.yml), read from the
