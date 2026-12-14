@@ -76,7 +76,19 @@ expect "builds serve as :0.1.2" has "$log" "build --target serve -t localhost/vu
 expect "builds ingest as :0.1.2" has "$log" "build --target ingest -t localhost/vulnfeed-ingest:0.1.2"
 refuse "does not build the data target" has "$log" "--target data"
 refuse "CREATED and REVISION are not empty" empty_label "$log"
-expect "the VERSION label is the tag" has "$log" "--build-arg VERSION=0.1.2"
+# The binary in the serve and ingest images reports BUILD_VERSION, a SemVer
+# snapshot of this tree (the Dockerfile's build stage links it in with -X, and
+# the OCI version label says the same); the image tag is only the tag.
+snapshot_arg() { grep -cE -- '--build-arg VERSION=[0-9]+\.[0-9]+\.[0-9]+-snapshot(\+[0-9a-f]{12}(\.dirty)?)?( |$)' "$1"; }
+expect "both builds pass VERSION as a SemVer snapshot" is "$(snapshot_arg "$log")" 2
+refuse "and not the tag, which is not what the binary reports" has "$log" "--build-arg VERSION=0.1.2"
+log=$tmp/build-version.log
+run "$log" image BUILD_VERSION=0.5.0-snapshot+abcdef012345
+expect "BUILD_VERSION overrides the snapshot (serve and ingest)" is "$(grep -cF -- '--build-arg VERSION=0.5.0-snapshot+abcdef012345' "$log")" 2
+log=$tmp/build.log
+run "$log" -n build BUILD_VERSION=0.5.0-snapshot+abcdef012345
+expect "make build links the version in with -X" has "$log.out" "-X github.com/d-bryan/vulnfeed/server/internal/buildinfo.version=0.5.0-snapshot+abcdef012345"
+log=$tmp/image.log
 
 # The default tag stays local, what deploy/compose.yaml runs.
 log=$tmp/default.log
@@ -102,6 +114,7 @@ log=$tmp/data.log
 run "$log" image-data DEST="$tmp/export" IMAGE_TAG=0.1.2
 expect "image-data with an export exits 0" is "$code" 0
 expect "builds vulnfeed-data as :0.1.2" has "$log" "build --target data -t localhost/vulnfeed-data:0.1.2"
+expect "the data image's VERSION label stays the tag" has "$log" "--build-arg VERSION=0.1.2"
 expect "its context is DEST and its file the repo's Dockerfile" has "$log" "-f $root/Dockerfile $tmp/export"
 refuse "image-data removes nothing" has "$log" "rmi "
 

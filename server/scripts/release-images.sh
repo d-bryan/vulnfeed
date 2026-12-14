@@ -28,6 +28,9 @@ if [[ -z "$RAW_TAG" || ! "$RAW_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-
   exit 1
 fi
 
+# Release images: the binary inside reports exactly this X.Y.Z (the Dockerfile
+# feeds the VERSION build argument into -ldflags -X) and the OCI label says the
+# same. A pre-release (X.Y.Z-rc.1) keeps its suffix and any +build metadata.
 VERSION="${RAW_TAG#v}"
 MINOR_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
 REVISION="$(git rev-parse HEAD)"

@@ -15,8 +15,16 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
+# The version `vulnfeed version` reports, linked in with -X: the build has no
+# .git, so Go stamps nothing. A release passes X.Y.Z (release-server.yml,
+# release-images.sh); the make targets pass a snapshot such as
+# 0.1.4-snapshot+4c21f38aaaa0 (scripts/snapshot-version.sh). The default is
+# for a build with no build argument (Tilt's --from-source): a valid SemVer,
+# not the label default below. The ingest, data and serve stages declare their
+# own ARG VERSION for the OCI label; one --build-arg VERSION feeds both.
+ARG VERSION="0.0.0-snapshot"
 # Static binary: modernc.org/sqlite is pure Go, so no cgo is needed.
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/vulnfeed ./cmd/vulnfeed
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/d-bryan/vulnfeed/server/internal/buildinfo.version=${VERSION}" -o /out/vulnfeed ./cmd/vulnfeed
 # The licence files of every module linked into the binary, generated from
 # the module graph by the pinned go-licenses (untrack-spikes-generate-licences
 # D2; `make licences`, the same target a release uses).

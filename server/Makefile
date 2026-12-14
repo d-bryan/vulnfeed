@@ -35,10 +35,22 @@ IMAGE_TAG ?= local
 SERVE_IMAGE = localhost/vulnfeed:$(IMAGE_TAG)
 INGEST_IMAGE = localhost/vulnfeed-ingest:$(IMAGE_TAG)
 DATA_IMAGE = localhost/vulnfeed-data:$(IMAGE_TAG)
+# BUILD_VERSION: what `vulnfeed version` reports in a build made here, a
+# SemVer snapshot such as 0.1.4-snapshot+4c21f38aaaa0 (.dirty after the
+# revision when the tree is modified), set with -ldflags -X. Only a release
+# (release-server.yml, scripts/release-images.sh) reports a bare X.Y.Z. Lazy
+# (?=), so git runs only when a build uses it.
+BUILD_VERSION ?= $(shell scripts/snapshot-version.sh)
+VERSION_VAR = github.com/d-bryan/vulnfeed/server/internal/buildinfo.version
 # Image labels. Recursive (=), so date and git run only when a build uses them:
-# the Dockerfile's build stage runs `make licences` with no .git.
-IMAGE_BUILD_ARGS = --build-arg CREATED="$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
-	--build-arg REVISION="$(shell git rev-parse --short HEAD)" --build-arg VERSION="$(IMAGE_TAG)"
+# the Dockerfile's build stage runs `make licences` with no .git. IMAGE_BUILD_ARGS
+# labels the data images with the tag; the serve and ingest images carry the
+# binary, so their VERSION is BUILD_VERSION (the Dockerfile's build stage links
+# it in and the label says the same).
+IMAGE_LABEL_ARGS = --build-arg CREATED="$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
+	--build-arg REVISION="$(shell git rev-parse --short HEAD)"
+IMAGE_BUILD_ARGS = $(IMAGE_LABEL_ARGS) --build-arg VERSION="$(IMAGE_TAG)"
+BINARY_BUILD_ARGS = $(IMAGE_LABEL_ARGS) --build-arg VERSION="$(BUILD_VERSION)"
 # DEFAULTS
 .DEFAULT_GOAL := help
 .PHONY: build test test-integration lint spec tidy check image image-data image-version image-targets-test e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-test up sync export down clean clean-image schemas
@@ -47,8 +59,8 @@ help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
 
-build: ## build: compile the single binary to bin/vulnfeed (NFR-004)
-	go build -o bin/vulnfeed ./cmd/vulnfeed
+build: ## build: compile the single binary to bin/vulnfeed (NFR-004), reporting the snapshot version (BUILD_VERSION)
+	go build -ldflags "-X $(VERSION_VAR)=$(BUILD_VERSION)" -o bin/vulnfeed ./cmd/vulnfeed
 
 test: ## test: run every unit test with the race detector
 	go test -race ./...
@@ -158,8 +170,8 @@ check: lint test hooks-test image-targets-test release-test export-test spec api
 # image builds serve and ingest only: the data image needs an export
 # (image-data). It replaces only its own two tags at IMAGE_TAG.
 image: clean-image ## image: build the serve and ingest images as localhost/vulnfeed{,-ingest}:$(IMAGE_TAG) (default local, what compose runs)
-	$(ENGINE) build --target serve -t $(SERVE_IMAGE) $(IMAGE_BUILD_ARGS) -f Dockerfile .
-	$(ENGINE) build --target ingest -t $(INGEST_IMAGE) $(IMAGE_BUILD_ARGS) -f Dockerfile .
+	$(ENGINE) build --target serve -t $(SERVE_IMAGE) $(BINARY_BUILD_ARGS) -f Dockerfile .
+	$(ENGINE) build --target ingest -t $(INGEST_IMAGE) $(BINARY_BUILD_ARGS) -f Dockerfile .
 
 # The data stage copies an export into the image, so its build context is
 # DEST, which only `make export` fills (data/ is git-ignored). The stage
@@ -199,7 +211,9 @@ data-demo: data-demo-export ## data-demo: build localhost/vulnfeed-data:$(IMAGE_
 # The version tags the charts stack loads (0.1.2, not v0.1.2): the latest
 # server tag reachable from HEAD, without its server/ and v prefixes. The
 # monorepo also holds sdk/, web/ and charts/ tags, which
-# scripts/latest-version.sh leaves out (DEV-26).
+# scripts/latest-version.sh leaves out (DEV-26). The binary inside still
+# reports BUILD_VERSION, a snapshot of the commit built: only a release build
+# reports the bare tag.
 image-version: ## image-version: make image with IMAGE_TAG from the latest server tag (server/v0.1.2 or v0.1.2 builds :0.1.2)
 	@tag=$$(scripts/latest-version.sh) || exit 2; \
 		$(MAKE) --no-print-directory image IMAGE_TAG="$$tag"

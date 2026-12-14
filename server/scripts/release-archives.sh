@@ -9,8 +9,11 @@
 #   checksums.txt                           SHA-256, `<sum>  <file>`, sorted
 #
 # for linux, darwin and windows on amd64 and arm64, built with CGO off,
-# -trimpath and -s -w. The version comes from Go's own VCS stamping, the same
-# as in a plain `go build` (`vulnfeed version`), so no -X flag is set.
+# -trimpath and -s -w. `vulnfeed version` reports a SemVer set with -X (DEV-SRV-2:
+# Go stamps no module version when go.mod is not at the repository root):
+# exactly X.Y.Z for a release, and for a snapshot X.Y.Z-snapshot+<12-char
+# revision>[.dirty] (snapshot-version.sh), where the archive name keeps
+# X.Y.Z-snapshot, as GoReleaser named it.
 #
 #   release-archives.sh <version>               e.g. 0.1.4 (a server/v or v prefix is dropped)
 #   release-archives.sh --snapshot [--base V]   <incpatch of V>-snapshot; V defaults to
@@ -27,6 +30,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 dist=${DIST:-dist}
 platforms=${PLATFORMS:-"linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"}
+version_var=github.com/d-bryan/vulnfeed/server/internal/buildinfo.version
 semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 
 usage() {
@@ -84,6 +88,8 @@ if [ "$snapshot" -eq 1 ]; then
 	fi
 	# GoReleaser's `{{ incpatch .Version }}-snapshot`.
 	version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))-snapshot"
+	# What the binary reports: the same, with the revision as build metadata.
+	binary_version=$("$here/snapshot-version.sh" --base "$base")
 else
 	[ -n "$version" ] || usage
 	[ -z "$base" ] || usage
@@ -92,6 +98,7 @@ else
 		echo "release-archives: version must be X.Y.Z, got '$version'" >&2
 		exit 2
 	fi
+	binary_version=$version
 fi
 
 case "$dist" in
@@ -161,7 +168,7 @@ for platform in $platforms; do
 	mkdir -p "$stage"
 
 	echo "==> $name.$ext" >&2
-	CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags '-s -w' -o "$stage/$bin" ./cmd/vulnfeed
+	CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X $version_var=$binary_version" -o "$stage/$bin" ./cmd/vulnfeed
 
 	cp LICENSE README.md "$stage/"
 	cp -R "$licences" "$stage/licences"
