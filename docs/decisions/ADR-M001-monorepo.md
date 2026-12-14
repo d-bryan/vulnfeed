@@ -11,7 +11,7 @@ They are coupled through the API contract and through published artifacts. The S
 
 ## Options
 
-**A. Keep five repositories (polyrepo).** Each repository keeps its own history, CI and release. Cross-repository changes stay sequential, and the sibling-checkout lookups (`VF_ROOT`, `git rev-parse --git-common-dir`, `../vulnfeed`, `vendor/*.tgz`) stay, with their failure mode: a stale sibling makes a check pass on code that is not the one being merged.
+**A. Keep five repositories (polyrepo).** Each repository keeps its own history, CI and release. Cross-repository changes stay sequential, and the sibling-checkout lookups stay (a variable naming the checkouts' root, paths derived from git's common directory, relative paths into a neighbouring clone, a vendored SDK tarball), with their failure mode: a stale sibling makes a check pass on code that is not the one being merged.
 
 **B. An umbrella repository with git submodules.** One checkout holds all five at pinned commits. A cross-component change is still five commits in five repositories plus a submodule bump, CI still cannot test one pull request across components, and every clone and branch switch has to manage submodule state.
 
