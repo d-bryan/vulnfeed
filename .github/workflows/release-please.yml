@@ -67,9 +67,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release
+    # The push uses RELEASE_TOKEN; the job token only reads and comments.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: write # the changelog comment
     concurrency:
       group: sdk-release-pr
       cancel-in-progress: false
@@ -97,11 +98,8 @@ jobs:
           cache-dependency-path: sdk/tools/sdktool/go.sum
       - name: regenerate the SDKs, docs and compatibility table for the new VERSION
         run: make release-pr
-      # A commit pushed with the workflow token starts no CI, so this push uses
-      # the release token, handed to git for this one command only.
-      - name: commit the regeneration to the release pull request
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      - name: commit the regeneration
+        id: commit
         run: |
           git add -A .
           if git diff --cached --quiet; then
@@ -110,7 +108,16 @@ jobs:
           fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "chore(sdk): regenerate for the release (ADR-0027)"
-          git -c credential.helper= -c "credential.helper=!f() { echo username=x-access-token; echo \"password=\$GH_TOKEN\"; }; f" \
+          echo "push=true" >>"$GITHUB_OUTPUT"
+      # A commit pushed with the workflow token starts no CI, so this push uses
+      # the release token, handed to git for this one command only. No hooks:
+      # make release-pr ran generators in this clone, which could plant one.
+      - name: push the regeneration to the release pull request
+        if: steps.commit.outputs.push == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          git -c core.hooksPath=/dev/null -c credential.helper= -c "credential.helper=!f() { echo username=x-access-token; echo \"password=\$GH_TOKEN\"; }; f" \
             push origin "HEAD:$BRANCH"
       - name: post the SDK's lines as the pull request's comment
         env:
