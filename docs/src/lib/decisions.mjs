@@ -13,6 +13,21 @@ const INLINE_CODE = /(`+)(?!`).+?(?<!`)\1(?!`)/g;
 /** A link whose target is a fragment of this page or of a sibling file: the links validator cannot check it. */
 const ANCHOR_LINK = /\]\((#[^)\s]*|(?:ADR-M\d+-[A-Za-z0-9-]+|README)\.md#[^)\s]*)\)/;
 
+/** `text` without fenced code blocks and inline code spans: what is left is the prose a link can sit in. */
+export function withoutCode(text) {
+  let fenced = false;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (FENCE.test(line)) {
+        fenced = !fenced;
+        return '';
+      }
+      return fenced ? '' : line.replace(INLINE_CODE, '');
+    })
+    .join('\n');
+}
+
 /** `line` with `fn` applied to the text between inline code spans, the spans themselves untouched. */
 function mapOutsideCode(line, fn) {
   let out = '';

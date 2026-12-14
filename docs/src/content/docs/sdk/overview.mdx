@@ -23,7 +23,7 @@ The SDKs leave out {sdk.excludedOperations.flatMap((id, i) => [i ? ' and ' : '',
 
 ## Getting them
 
-The SDKs are not published to any package registry, by decision ([ADR-0010](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/sdk/docs/adr/0010-no-publishing-versioning-and-changelog.md)), and the README says to use them from a local checkout. Each SDK folder's README shows how for its language, and the commands below come from those READMEs, from the SDK's own `Makefile` and `go.mod`, from the client's `package.json` and from the [testing spec](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/sdk/docs/specs/SPEC-003-testing.md) for Python. The SDKs are in the `sdk/` directory of the vulnfeed repository, and `<vulnfeed>` below is the path to your clone of it.
+The SDKs are not published to any package registry, by decision ([ADR-0027](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/sdk/docs/adr/0027-release-please-owns-versions-changelog-and-tags.md), which restates ADR-0010), and the README says to use them from a local checkout. Each SDK folder's README shows how for its language, and the commands below come from those READMEs, from the SDK's own `Makefile` and `go.mod`, from the client's `package.json` and from the [testing spec](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/sdk/docs/specs/SPEC-003-testing.md) for Python. The SDKs are in the `sdk/` directory of the vulnfeed repository, and `<vulnfeed>` below is the path to your clone of it.
 
 <Tabs syncKey="sdk-lang">
   <TabItem label="TypeScript">
