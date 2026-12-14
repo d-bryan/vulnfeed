@@ -22,7 +22,7 @@ I kept the branch naming rule rather than going back to any branch name. A check
 
 ## How the repository holds it
 
-One check holds the flow for the whole repository: the `branch-flow` job, which the root `ci.yml` calls on every run, runs `scripts/branch-check.sh` ([branch-flow.yml](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/.github/workflows/branch-flow.yml), [branch-check.sh](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/scripts/branch-check.sh)). It fails a pull request into `master` from anything but `feature/<name>`, `dependabot/...` or release-please's release branch, and any pull request from `master`. Each component's own workflow then checks what a pull request changed in it, so a pull request that touches only `docs/` runs only the docs job.
+One check holds the flow for the whole repository: the `branch-flow` job, which the root `ci.yml` calls on every run, runs `scripts/branch-check.sh` ([branch-flow.yml](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/.github/workflows/branch-flow.yml), [branch-check.sh](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/scripts/branch-check.sh)). It fails a pull request into `master` from anything but `feature/<name>`, `dependabot/...` or release-please's release branch, and any pull request from `master`. Each component's own workflow then checks what a pull request changed in it, so a pull request that touches only `docs/` runs only the docs component's workflow, beside the shared `changes`, `repo-checks`, `branch-flow` and `ci-ok` jobs.
 
 Sources: [the root CONTRIBUTING, Branches](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/CONTRIBUTING.md#branches), [vulnfeed CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/CONTRIBUTING.md), [ADR-0023](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/0023-feature-branches-merge-into-master.md), [client CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/CONTRIBUTING.md), [charts CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/CONTRIBUTING.md).
 
@@ -35,7 +35,7 @@ On GitHub, the repository has two rulesets. `master` cannot be deleted or force-
 - Start every branch from `master` as `feature/<name>`.
 - Merge it into `master` with a merge commit, never a squash or a rebase, so the branch's commits and the checks recorded on them reach `master` unchanged.
 - Push nothing to `master` except those merges. Coding agents push nothing at all; I do.
-- Cut release tags on `master` only. Each component's release workflow refuses a tag whose commit is not on `master`, and the server's job for it is `tag-on-master`.
+- Cut release tags on `master` only. The server's, the client's and the charts' release workflows each refuse a tag whose commit is not on `master`, and the server's job for it is `tag-on-master`.
 - `make check` runs what CI runs, so a branch can be checked before it is pushed. The client and the charts also run their workflows locally under act.
 
 Older history keeps its merges through the integration branch, and the archived plans and design docs still describe it: they record how the repos worked at the time.

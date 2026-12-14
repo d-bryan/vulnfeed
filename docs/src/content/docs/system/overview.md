@@ -6,7 +6,7 @@ sidebar:
   label: Overview
 ---
 
-vulnfeed is one repository with four components that pass one API contract down a line. A Go server loads public vulnerability data into SQLite files and serves it over REST, an SDK generates five clients from the server's OpenAPI file, a React app calls the server through one of those clients, and two Helm charts run the whole stack on a local Kubernetes cluster.
+vulnfeed is one repository whose four components pass one API contract down a line (a fifth directory holds this site). A Go server loads public vulnerability data into SQLite files and serves it over REST, an SDK generates five clients from the server's OpenAPI file, a React app calls the server through one of those clients, and two Helm charts run the whole stack on a local Kubernetes cluster.
 
 ```mermaid
 flowchart TB

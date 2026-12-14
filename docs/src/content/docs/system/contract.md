@@ -29,7 +29,7 @@ flowchart TB
 
 ## What breaks when one moves alone
 
-**The server changes its API without a new tag.** The SDK does not see it until someone runs `make -C sdk spec-intake`, which reads the files in the working tree, not a tag; until then it generates from its copy in `sdk/spec/upstream/`. The server's own `breaking-change` job is the guard here, since a breaking change cannot land on `master` without its version bump.
+**The server changes its API without a new tag.** The SDK takes it in when someone runs `make -C sdk spec-intake`, which reads the files in the working tree, not a tag; until then it generates from its copy in `sdk/spec/upstream/`. A pull request that changes `server/api/` or `sdk/` runs the intake again in the `contract` workflow (`sdk-regen`) and fails when the committed lock, derived spec or SDKs differ from what it produces. The server's own `breaking-change` job is the guard on the other side, since a breaking change cannot land on `master` without its version bump.
 
 **The server changes its spec and the SDK stays put.** The SDKs keep talking to the old contract. Added fields still decode, because every object schema in both spec files sets `additionalProperties: true`. That keyword is there on purpose: without it the generated Go SDK rejects any field it does not know ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)). A breaking change is another matter, and the version rule in step 1 exists so that one always comes with a bump the SDK's next intake will see.
 
@@ -43,4 +43,4 @@ flowchart TB
 
 ## The open gap
 
-The weak link is the last one. Each component checks its own side of a pin, but no CI job compares the pins across components. Nothing reruns the SDK intake and fails when `sdk/spec/upstream/` differs from `server/api/`, so after a server spec change the intake is a manual step, and so is moving the chart's image tags. The obvious next step is one check that reads `spec.lock`, the spec files and the chart, and fails when they disagree. It has to compare API versions, not release numbers: today the chart runs 0.1.3 while the lock names server version v0.1.3 and both carry API 0.1.1.
+The weak link is the last one. Each component checks its own side of a pin, and the `contract` workflow reruns the SDK intake and fails when `sdk/spec/upstream/` or the lock differs from `server/api/`. But no CI job compares the chart's image pins with the contract: they move only through the bump pull request that opens after a server or web release (`scripts/bump-images.sh`), so between a release and that merge they can lag. The obvious next step is one check that reads `spec.lock`, the spec files and the chart, and fails when they disagree. It has to compare API versions, not release numbers: today the chart runs 0.1.3 while the lock names server version v0.1.3 and both carry API 0.1.1.
