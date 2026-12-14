@@ -71,6 +71,17 @@ export async function readAuthored(siteRoot, pins) {
   return out;
 }
 
+/** The distinct root-relative paths that `tree` links to this repository in `pages` target (directories), sorted. */
+export function pinDirPaths(pages) {
+  const dirs = new Set();
+  for (const { text } of pages) {
+    for (const [, repo, kind, , path = ''] of text.matchAll(PIN)) {
+      if (repo === REPO && kind === 'tree') dirs.add(path.replace(/^\/|\/+$/g, ''));
+    }
+  }
+  return [...dirs].filter(Boolean).sort();
+}
+
 /** The distinct root-relative paths the pinned links in `pages` target, sorted. */
 export function pinPaths(pages) {
   return [...new Set(pages.flatMap(({ text }) => pinTargets(text).map((t) => t.path)).filter(Boolean))].sort();
