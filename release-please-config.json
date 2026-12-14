@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "tag-separator": "/",
+  "include-v-in-tag": true,
+  "separate-pull-requests": true,
+  "bootstrap-sha": "14a189b314076d72e27fc0f4eb4b858dbab41080",
+  "packages": {
+    "server": { "component": "server", "release-type": "go" },
+    "sdk": { "component": "sdk", "release-type": "simple", "version-file": "VERSION" },
+    "web": { "component": "web", "release-type": "node" },
+    "deploy": {
+      "component": "charts",
+      "release-type": "simple",
+      "extra-files": [
+        { "type": "generic", "path": "charts/vulnfeed/Chart.yaml" },
+        { "type": "generic", "path": "charts/vulnfeed-client/Chart.yaml" }
+      ]
+    }
+  }
+}
