@@ -1,9 +1,9 @@
 # Chart checks, called by ci.yml when scripts/ci-paths.sh says a change
-# affects deploy/, and by release-charts.yml before it publishes. One job
-# runs `make tools check`, the local command, so CI and make check cannot
-# drift: deploy/scripts/parity-check.sh holds every run: to one make call and
-# check to $(CHECK_TARGETS). The checks are minutes each, so one runner beats
-# a chain of jobs that each install the same tools.
+# affects deploy/, and on every master commit, whose ci-ok a charts release
+# waits for. One job runs `make tools check`, the local command, so CI and
+# make check cannot drift: deploy/scripts/parity-check.sh holds every run:
+# to one make call and check to $(CHECK_TARGETS). The checks are minutes
+# each, so one runner beats a chain of jobs that each install the same tools.
 name: deploy
 
 on:

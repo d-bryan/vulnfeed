@@ -1,39 +1,30 @@
-# release-charts: publish the charts for a release-please release. A reusable
-# workflow, called by release.yml with `secrets: inherit` when the charts'
-# release PR was merged (release-please keys the outputs by package path:
-# `deploy--release_created`, `deploy--tag_name`, `deploy--version`):
-# release-please has already created the tag (charts/vX.Y.Z) and the GitHub
-# Release. First the same checks CI runs (deploy.yml: build, test, package),
-# then the release job packages the tagged commit, pushes both charts to GHCR
-# as OCI artifacts (oci://ghcr.io/d-bryan/charts) and attaches the packages
-# to the existing Release.
-#
-# Nothing here tags or pushes git refs. make release (which runs make package
-# first) refuses unless the tag equals every chart's version and the tagged
-# commit is on master (deploy/scripts/release.sh). GitHub allows ten levels of
-# nested reusable workflows (Reusing workflow configurations, "Limitations of
-# reusable workflows"); this chain is release-please.yml -> release.yml ->
-# release-charts.yml -> deploy.yml -> deploy-build.yml, five.
-#
-# Permissions: the release job asks for contents: write (the Release's
-# assets) and packages: write (GHCR); the calling job in release.yml must
-# grant at least those.
+# Charts release: push both charts to GHCR as OCI artifacts
+# (oci://ghcr.io/d-bryan/charts) and attach the packages to the GitHub
+# Release release-please created. The charts/v* tag release-please pushes
+# with RELEASE_TOKEN (a user token, so it starts workflows) starts this; a
+# dispatch from master with the tag runs it again. release-gate.yml checks
+# the tag (every Chart.yaml and the manifest say its version) and waits for
+# master's ci-ok on its commit, which ran deploy.yml: no checks run again.
+# make release (deploy/scripts/release.sh) checks the tag once more.
 name: release-charts
 
 on:
-  workflow_call:
+  push:
+    tags: ["charts/v*"]
+  workflow_dispatch:
     inputs:
       tag:
-        description: The release tag, charts/vX.Y.Z (release-please's `deploy--tag_name`)
-        type: string
-        required: true
-      version:
-        description: The version without the component prefix, X.Y.Z (`deploy--version`)
+        description: An existing release tag, charts/vX.Y.Z
         type: string
         required: true
 
 permissions:
   contents: read
+
+# A release is never cancelled half-way; a second run of the tag waits.
+concurrency:
+  group: release-charts-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 env:
   # mise itself; the tools' versions come from deploy/mise.toml.
@@ -44,41 +35,41 @@ defaults:
     working-directory: deploy
 
 jobs:
-  # The gate: the checks CI runs, on the commit the release came from.
-  checks:
-    uses: ./.github/workflows/deploy.yml
+  gate:
+    permissions:
+      contents: read
+      checks: read # release-gate.yml waits for ci-ok
+    uses: ./.github/workflows/release-gate.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      components: charts
 
   release:
-    needs: checks
+    needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: write
-      packages: write
-    # A tag is released once at a time; a second run waits, never cancels.
-    concurrency:
-      group: deploy-release-${{ inputs.tag }}
-      cancel-in-progress: false
+      contents: write # the Release's assets
+      packages: write # push to GHCR
     steps:
-      # The tagged commit, with full history so master is there to check it
-      # against.
+      # The commit the gate checked, with full history so release.sh finds
+      # origin/master to check it against.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.gate.outputs.sha }}
       - name: tools from deploy/mise.toml
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: deploy
           monorepo: false
-      # The inputs reach the script only as environment variables, never
-      # inside run (script injection).
+      # The tag reaches the script only as an environment variable.
       - name: package the tagged commit; push the charts to GHCR; attach them to the Release
         env:
-          TAG: ${{ inputs.tag }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: make release
