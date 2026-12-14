@@ -109,7 +109,7 @@ function fromSpec(file, text) {
 
 /**
  * The API version the SDKs were generated against, the SDK table and the excluded operations, from the packages' own metadata, in tab order.
- * `read(path)` returns the text of a repo-relative path at the synced commit; `paths` lists every blob under `JAVA_SRC`.
+ * `read(path)` returns the text of a repo-relative path at the commit the sync read; `paths` lists every blob under `JAVA_SRC`.
  */
 export function buildSdkMeta(read, paths) {
   const sdks = [
