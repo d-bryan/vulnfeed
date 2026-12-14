@@ -8,15 +8,15 @@ sidebar:
 
 import SchemaList from '../../../components/vulnfeed/SchemaList.astro';
 
-The server writes two OpenAPI files from the same registered operations, and both are committed ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)):
+The server writes two OpenAPI files from the same registered operations, and both are committed ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)):
 
 - [openapi.yaml](/vulnfeed/openapi/openapi.yaml) is OpenAPI 3.1, the source of truth.
-- [openapi-3.0.yaml](/vulnfeed/openapi/openapi-3.0.yaml) is 3.0.3, the file the five SDKs are generated from ([vulnfeed-sdk README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/sdk/README.md#sdks)).
+- [openapi-3.0.yaml](/vulnfeed/openapi/openapi-3.0.yaml) is 3.0.3, the file the five SDKs are generated from ([vulnfeed-sdk README](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/sdk/README.md#sdks)).
 
 Two files because the SDK generator reads 3.0, and I wanted one place to own the conversion. It is the server's, through Huma (the Go API framework), and the cost is trusting how well Huma downgrades the spec.
 
-Every object schema below sets `additionalProperties: true`, so an older SDK accepts a field added later. The Go generator treats a missing keyword as `false` and would reject that field. The cost is that TypeScript models get an index signature, which weakens compile-time checks on property names. Arrays are nullable too, because a nil slice encodes as `null`, so a list can arrive as `null` instead of `[]` ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)).
+Every object schema below sets `additionalProperties: true`, so an older SDK accepts a field added later. The Go generator treats a missing keyword as `false` and would reject that field. The cost is that TypeScript models get an index signature, which weakens compile-time checks on property names. Arrays are nullable too, because a nil slice encodes as `null`, so a list can arrive as `null` instead of `[]` ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)).
 
-Each schema is collapsed until you open it. A paged answer is `Page` plus its item type, for example `PageCveDetail` ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/docs/architecture/adr/ADR-005-cursor-pagination.md)). The routes that return them are on the [server routes pages](/vulnfeed/server/routes/cpe/).
+Each schema is collapsed until you open it. A paged answer is `Page` plus its item type, for example `PageCveDetail` ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/server/docs/architecture/adr/ADR-005-cursor-pagination.md)). The routes that return them are on the [server routes pages](/vulnfeed/server/routes/cpe/).
 
 <SchemaList />

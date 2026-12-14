@@ -51,7 +51,7 @@ kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
 
 Then open `http://127.0.0.1:3000`.
 
-`--wait` returns once the server is ready with all its data, which means after the node pulls the demo data image (about 1.0 GB). On a fresh kind node, Kubernetes v1.37.0 on a Podman machine on Apple silicon, the charts README records 45 s for the server install, 41 s of it pulling the data image, and 5 s for the client ([charts README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/README.md#quick-install)).
+`--wait` returns once the server is ready with all its data, which means after the node pulls the demo data image (about 1.0 GB). On a fresh kind node, Kubernetes v1.37.0 on a Podman machine on Apple silicon, the charts README records 45 s for the server install, 41 s of it pulling the data image, and 5 s for the client ([charts README](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/deploy/README.md#quick-install)).
 
 The charts are also published to GHCR as OCI charts from 0.3.0, so the clone is only needed for `make cluster` and the pinned tools; run every command on this page from `deploy/`, unless it says otherwise. kind switches your current kube context to `kind-vulnfeed` when it creates the cluster, and these two lines install into the current context:
 
@@ -80,7 +80,7 @@ It also needs about 25 GB free on the Podman machine's disk, for the node's copy
 
 ### 1. Build the server and data images
 
-The stack runs `localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3`. The data image is built from `server/data`, and it needs a full export there: `make -C server export` with every default item, then [`server/scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/scripts/verify-export-data.sh), both run from the repository root.
+The stack runs `localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3`. The data image is built from `server/data`, and it needs a full export there: `make -C server export` with every default item, then [`server/scripts/verify-export-data.sh`](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/server/scripts/verify-export-data.sh), both run from the repository root.
 
 ```sh
 cd ..    # the repository root, if you are still in deploy/
@@ -88,7 +88,7 @@ make -C server export
 server/scripts/verify-export-data.sh
 ```
 
-The full export downloads more than 3 GB and takes about 20 minutes, and the NVD CPE feed unpacks about 8.7 GiB into the ingest container's `/tmp`, so the Podman machine needs room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/server/deploy/README.md)). `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
+The full export downloads more than 3 GB and takes about 20 minutes, and the NVD CPE feed unpacks about 8.7 GiB into the ingest container's `/tmp`, so the Podman machine needs room for it ([deploy README](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/server/deploy/README.md)). `make export` does not write the `SHA256SUMS` file the image copies in. The script does: it compacts each SQLite file, checks every `CURRENT` pointer, then writes `data/SHA256SUMS`. It needs the `sqlite3` and `sha256sum` commands on the host.
 
 Then build both images with vulnfeed's own targets, from the repository root:
 
@@ -96,7 +96,7 @@ Then build both images with vulnfeed's own targets, from the repository root:
 make -C server image image-data IMAGE_TAG=0.1.3
 ```
 
-`make image` builds `localhost/vulnfeed:<tag>` and `localhost/vulnfeed-ingest:<tag>`, `make image-data` builds `localhost/vulnfeed-data:<tag>`, and each replaces only its own tags. With an export already there, both took 1 min 39 s on an Apple silicon Mac ([charts README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/README.md#run-the-stack)).
+`make image` builds `localhost/vulnfeed:<tag>` and `localhost/vulnfeed-ingest:<tag>`, `make image-data` builds `localhost/vulnfeed-data:<tag>`, and each replaces only its own tags. With an export already there, both took 1 min 39 s on an Apple silicon Mac ([charts README](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/deploy/README.md#run-the-stack)).
 
 ### 2. Bring the stack up
 
@@ -146,8 +146,8 @@ make down   # tilt down, then delete the cluster
 - **`vulnfeed-images` stops and names an image.** That image is missing from Podman. It prints the make target that builds it, and it stops before anything loads. Run that target in `server/` (or with `make -C server ...` from the repository root).
 - **The load runs out of disk.** The data image needs about 12 GB free in the host's temp directory while `kind load` runs, and about 25 GB on the Podman machine. `make down` frees the node's copy.
 - **A rebuilt image changes nothing.** The same tag with new content changes nothing in the Deployment. Re-run `vulnfeed-images` from the Tilt UI, or restart `make up`: it sees the new image ID, loads it and restarts the server.
-- **On another cluster the server pod never becomes ready.** Image volumes need Kubernetes 1.36 or later and a runtime that supports them: CRI-O since 1.31, containerd since 2.1. Helm cannot see the runtime, so on one without image volumes the chart installs, the pod never becomes ready and `--wait` times out. `kubectl describe pod` on it shows why ([chart requirements](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/charts/vulnfeed/README.md#requirements)).
+- **On another cluster the server pod never becomes ready.** Image volumes need Kubernetes 1.36 or later and a runtime that supports them: CRI-O since 1.31, containerd since 2.1. Helm cannot see the runtime, so on one without image volumes the chart installs, the pod never becomes ready and `--wait` times out. `kubectl describe pod` on it shows why ([chart requirements](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/deploy/charts/vulnfeed/README.md#requirements)).
 
 ## Where to go next
 
-The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/README.md#install-with-helm) and its [Makefile](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/Makefile). The README also covers the kind cluster, the data image, [running without image volumes](https://github.com/d-bryan/vulnfeed/blob/245786022bd8d6b025c4993a03341fc21ea544a1/deploy/README.md#without-image-volumes) and the chart checks. For why the data is an image and how the charts are checked, read [the charts page](/vulnfeed/system/charts/).
+The commands here come from [the charts README](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/deploy/README.md#install-with-helm) and its [Makefile](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/deploy/Makefile). The README also covers the kind cluster, the data image, [running without image volumes](https://github.com/d-bryan/vulnfeed/blob/fa4431c182375eb2b80b9959aa4e444ed4641c45/deploy/README.md#without-image-volumes) and the chart checks. For why the data is an image and how the charts are checked, read [the charts page](/vulnfeed/system/charts/).
