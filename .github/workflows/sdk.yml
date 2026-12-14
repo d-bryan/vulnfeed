@@ -25,6 +25,7 @@ defaults:
 jobs:
   images:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,6 +43,7 @@ jobs:
 
   workflows:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +61,7 @@ jobs:
 
   sdktool:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,6 +81,7 @@ jobs:
 
   spec:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # Only node and pnpm come from mise.toml here; mise exec must not install the rest.
     env:
       MISE_EXEC_AUTO_INSTALL: "false"
@@ -108,6 +112,7 @@ jobs:
 
   generate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,6 +130,7 @@ jobs:
 
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -162,6 +168,7 @@ jobs:
 
   contract:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -199,6 +206,7 @@ jobs:
 
   scenarios:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -216,6 +224,7 @@ jobs:
 
   docs:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -233,6 +242,7 @@ jobs:
 
   release-files:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: checkout with tags
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
