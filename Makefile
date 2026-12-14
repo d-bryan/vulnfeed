@@ -68,7 +68,7 @@ release-web:
 release-deploy release-charts:
 	$(MAKE) -C deploy ci-release
 release-docs:
-	@echo 'docs are not released: docs.yml deploys the site on every merge to master' >&2
+	@echo 'docs are not released: docs-pages.yml builds and deploys the site daily from master, or by hand' >&2
 	@exit 2
 
 %-server:

@@ -1,25 +1,26 @@
-# docs-pages: build and deploy the docs site after each release-please run on master
-# (DEV-56). release-please runs on every push to master and creates the release tags, so
-# deploying after it keeps the site's release list current. Nothing waits on this workflow:
-# a docs failure here stops only the Pages deploy, never a release.
-# To redeploy by hand, re-run the latest docs-pages run.
+# docs-pages: build and deploy the docs site from master once a day, or by hand. The site
+# comes last: no master suite and no release runs or waits on it, and a docs failure stops
+# only the Pages deploy. The daily build picks up the release tags created since the last one.
 name: docs-pages
 
 on:
-  workflow_run:
-    workflows: [release-please]
-    types: [completed]
-    branches: [master]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
-  # docs.yml builds and checks the site with a read-only token and, for this event,
-  # uploads docs/dist as the artifact docs-site.
+  # docs.yml builds and checks the site with a read-only token and uploads docs/dist as
+  # the artifact docs-site. Only master deploys: a dispatch from another branch does nothing.
   docs:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
     uses: ./.github/workflows/docs.yml
+    with:
+      upload: true
 
   deploy:
     needs: docs
