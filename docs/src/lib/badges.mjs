@@ -16,6 +16,6 @@ export function heroBadges({ releases, sdk }) {
   const noun = count === 1 ? 'SDK' : 'SDKs';
   badges.push({ label: `${WORDS[count] ?? count} ${noun} at ${versions[0]} (API ${sdk.apiVersion})` });
 
-  badges.push({ label: 'Four repos' });
+  badges.push({ label: 'One monorepo' });
   return badges;
 }

@@ -1,16 +1,16 @@
 ---
-title: Five SDKs generated from one pinned release
-description: What vulnfeed-sdk does, and the five design choices behind it, each with what it cost.
+title: Five SDKs generated from one pinned spec
+description: What the SDK component does, and the five design choices behind it, each with what it cost.
 sidebar:
   order: 5
   label: SDKs
 ---
 
-`vulnfeed-sdk` holds five client SDKs and two formats of API reference, all generated from one pinned server release. The SDK folders hold only generated code plus each one's `.openapi-generator-ignore` ([ADR-0005](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/0005-commit-generated-output-with-drift-checks.md)). A handwritten part of the output is a few sections the AsciiDoc reference pulls in: sources and staleness, paging, errors, and OVAL releases. Nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md#api-reference)).
+`sdk/` holds five client SDKs and two formats of API reference, all generated from the server's spec in this repository, pinned by hash. The SDK folders hold only generated code plus each one's `.openapi-generator-ignore` ([ADR-0005](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/0005-commit-generated-output-with-drift-checks.md)). A handwritten part of the output is a few sections the AsciiDoc reference pulls in: sources and staleness, paging, errors, and OVAL releases. Nothing is published to a package registry ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md#api-reference)).
 
 ```mermaid
 flowchart TB
-  rel["vulnfeed release tag"] -->|make pin| up["spec/upstream/<br/>3.1 + 3.0.3"]
+  rel["server/api/<br/>3.1 + 3.0.3"] -->|make spec-intake| up["spec/upstream/<br/>3.1 + 3.0.3"]
   up -->|make spec| derived["spec/derived/openapi‑3.0.yaml"]
   derived -->|"make generate<br/>openapi‑generator 7.25.0"| sdks["sdk/*: 5 SDKs"]
   derived -->|make docs| docs["HTML + AsciiDoc"]
@@ -23,9 +23,9 @@ Each SDK ships the same small example, which asks whether a Microsoft KB has bee
 
 ### 1. Take the server's API as it is published
 
-This repo was first planned against an older server that would change to meet the SDK's rules. When `vulnfeed` replaced it, with its own contract already frozen at v0.1.0, I had three options: take the API as published, list server changes as prerequisites, or take the shape but demand release assets and a fixture dump. I took it as published, so nothing here waits on server work ([ADR-0015](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)).
+The SDK was first planned as its own repository, against an older server that would change to meet the SDK's rules. When `vulnfeed` replaced it, with its own contract already frozen at v0.1.0, I had three options: take the API as published, list server changes as prerequisites, or take the shape but demand release assets and a fixture dump. I took it as published, so nothing here waits on server work ([ADR-0015](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)).
 
-The cost is that this repo's own rules, scenarios and names were rewritten to match the server. The pin and the data snapshot below also pull the server's images from `ghcr.io`. Those are public, so neither needs a registry login, and only a fork with private images needs `podman login ghcr.io` ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md#testing)). CI runs neither the pin nor the data snapshot.
+The cost is that the SDK's own rules, scenarios and names were rewritten to match the server. The spec intake and the data snapshot below also pull the server's images from `ghcr.io`. Those are public, so neither needs a registry login, and only a fork with private images needs `podman login ghcr.io` ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md#testing)). CI runs neither the intake nor the data snapshot.
 
 ### 2. Generate from the server's 3.0.3 file, test against 3.1
 
@@ -63,7 +63,7 @@ One version covers all five SDKs. A breaking API change needs a major bump (a mi
 
 ## Read more
 
-- [All 24 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/README.md), with their status and what superseded what.
+- [All 27 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/README.md), with their status and what superseded what.
 - [The five specs on GitHub](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/specs/README.md): the spec pipeline, generation, testing, API docs, and release tooling and CI.
 - [The requirements on GitHub](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/requirements/README.md): one file per capability in `docs/requirements/`, each requirement a `SHALL` sentence with its scenarios.
 - [Early change history](https://github.com/d-bryan/vulnfeed/tree/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/history/openspec/changes): every OpenSpec change made until 2026-12-08, archived with its proposal, design and tasks.

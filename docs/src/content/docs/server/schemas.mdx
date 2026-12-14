@@ -11,7 +11,7 @@ import SchemaList from '../../../components/vulnfeed/SchemaList.astro';
 The server writes two OpenAPI files from the same registered operations, and both are committed ([ADR-004](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/docs/architecture/adr/ADR-004-server-emits-openapi-3-0.md)):
 
 - [openapi.yaml](/vulnfeed/openapi/openapi.yaml) is OpenAPI 3.1, the source of truth.
-- [openapi-3.0.yaml](/vulnfeed/openapi/openapi-3.0.yaml) is 3.0.3, the file the five SDKs are generated from ([vulnfeed-sdk README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md#sdks)).
+- [openapi-3.0.yaml](/vulnfeed/openapi/openapi-3.0.yaml) is 3.0.3, the file the five SDKs are generated from ([sdk README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md#sdks)).
 
 Two files because the SDK generator reads 3.0, and I wanted one place to own the conversion. It is the server's, through Huma (the Go API framework), and the cost is trusting how well Huma downgrades the spec.
 

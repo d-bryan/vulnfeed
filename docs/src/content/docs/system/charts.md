@@ -1,12 +1,12 @@
 ---
 title: Two Helm charts and a kind cluster on Podman
-description: What vulnfeed-charts does, and the five design choices behind it, each with what it cost.
+description: What the deploy component does, and the five design choices behind it, each with what it cost.
 sidebar:
   order: 7
   label: Charts
 ---
 
-`vulnfeed-charts` runs the server and the client on Kubernetes. It holds a Helm chart for the server (`serve`, reading its SQLite files from a data image mounted read-only), a chart for the client, and a local kind cluster on Podman that Tilt drives from sibling checkouts of the other repos ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/README.md)).
+`deploy/` runs the server and the client on Kubernetes. It holds a Helm chart for the server (`serve`, reading its SQLite files from a data image mounted read-only), a chart for the client, and a local kind cluster on Podman that Tilt drives from the other components in this repository ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/README.md)).
 
 ```mermaid
 flowchart TB
@@ -48,11 +48,11 @@ The cost: refreshing is by hand until there is a pipeline (export in the vulnfee
 
 Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Only local images named `localhost/<name>:<tag>` are exempt: Tilt's builds and the images Tilt loads. The charts' defaults are the published images, pinned by index digest. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/CONTRIBUTING.md)).
 
-The cost is upkeep: Dependabot opens a weekly pull request into `master` to keep the action pins current, and `build / branch-flow` accepts its `dependabot/...` branch.
+The cost is upkeep: Dependabot opens a weekly pull request into `master` to keep the action pins current, and the root `branch-flow` job accepts its `dependabot/...` branch.
 
 ### 5. CI checks the charts, never a cluster
 
-CI lints, renders against the cluster's Kubernetes version with kubeconform, unit-tests with helm-unittest and packages both charts. Each job calls exactly one `make` target, and `parity-check` fails if the workflows and `make check` drift apart. Everything runs locally first, under act on Podman, before any GitHub runner. A pushed `vX.Y.Z` tag runs the same chain, then pushes both packaged charts to GHCR as OCI charts and attaches them to a GitHub Release ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/README.md#ci)).
+CI lints, renders against the cluster's Kubernetes version with kubeconform, unit-tests with helm-unittest and packages both charts. Each job calls exactly one `make` target, and `parity-check` fails if the workflows and `make check` drift apart. Everything runs locally first, under act on Podman, before any GitHub runner. A `charts/vX.Y.Z` tag, which release-please creates when its charts release pull request merges, packages the charts, pushes both to GHCR as OCI charts and attaches them to a GitHub Release ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/README.md#ci)).
 
 The cost is that CI never installs the charts. That evidence comes from `make e2e`, which runs the server's `check-sources.sh`, the SDK's Go example and two requests through the client against the stack in kind ([smoke.sh](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/scripts/smoke.sh)).
 

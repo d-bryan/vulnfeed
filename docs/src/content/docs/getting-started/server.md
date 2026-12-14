@@ -24,7 +24,7 @@ Download the compose file into an empty directory and start the API. Every setti
 
 ```sh
 mkdir vulnfeed && cd vulnfeed
-curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/deploy/compose.published.yaml
+curl -fsSLO https://raw.githubusercontent.com/d-bryan/vulnfeed/master/server/deploy/compose.published.yaml
 podman compose -f compose.published.yaml up -d
 curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
 ```
@@ -66,10 +66,10 @@ The README measured this path on 2026-12-10 with Podman 6.2.1 on an Apple silico
 
 ## From source
 
-The same steps with images built from a checkout, run from the repository root:
+The same steps with images built from a checkout, run from the `server/` directory:
 
 ```sh
-git clone https://github.com/d-bryan/vulnfeed.git && cd vulnfeed
+git clone https://github.com/d-bryan/vulnfeed.git && cd vulnfeed/server
 podman compose -f deploy/compose.yaml up --build -d
 curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
 podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto
@@ -77,11 +77,11 @@ podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --rel
 podman compose -f deploy/compose.yaml down
 ```
 
-`deploy/.env.example` lists the settings you can change. The client and full-stack paths expect all four repos in one directory, so clone `vulnfeed-sdk`, `vulnfeed-client` and `vulnfeed-charts` next to this one when you get to them.
+`deploy/.env.example` lists the settings you can change. The client and full-stack paths build from this same clone, so there is nothing else to clone when you get to them.
 
 ## Keeping the data on the host
 
-Each item is one SQLite file under a single data directory, and a load swaps in a whole new file, so the server never reads half a load. Compose keeps that directory in the `vfdata` volume. If you would rather have it in a folder you can see, `make export` in the checkout runs the same `ingest` through the same image but writes into a host directory (`./data` by default) and needs no running stack. Then `VULNFEED_DATA`, set to that directory as an absolute path, makes compose bind it in place of the volume, still read-only for the API. The client path uses exactly this.
+Each item is one SQLite file under a single data directory, and a load swaps in a whole new file, so the server never reads half a load. Compose keeps that directory in the `vfdata` volume. If you would rather have it in a folder you can see, `make export` in `server/` runs the same `ingest` through the same image but writes into a host directory (`./data` by default) and needs no running stack. Then `VULNFEED_DATA`, set to that directory as an absolute path, makes compose bind it in place of the volume, still read-only for the API. The client path uses exactly this.
 
 ```sh
 make export                                  # ingest all into ./data
@@ -98,4 +98,4 @@ make export SYNC=msrc DEST=/srv/vulnfeed     # one source, another directory
 
 ## Where to go next
 
-In a checkout, `make up` starts the same stack from source, `make sync` loads every enabled source and `make down` stops it. A full CVE ingest downloads about 3 GB and takes about 8 minutes. [The server's README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/README.md#quick-start) has the quick start these steps come from, and [its deploy README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/deploy/README.md) covers every source, the settings file, resource needs and the [demo data image](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/deploy/README.md#demo-data-image), a small prebuilt data set that the client and the charts can use without a sync. For how the binary is put together, read [the server page](/vulnfeed/system/server/).
+In `server/`, `make up` starts the same stack from source, `make sync` loads every enabled source and `make down` stops it. A full CVE ingest downloads about 3 GB and takes about 8 minutes. [The server's README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/README.md#quick-start) has the quick start these steps come from, and [its deploy README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/deploy/README.md) covers every source, the settings file, resource needs and the [demo data image](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/server/deploy/README.md#demo-data-image), a small prebuilt data set that the client and the charts can use without a sync. For how the binary is put together, read [the server page](/vulnfeed/system/server/).
