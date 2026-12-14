@@ -9,7 +9,7 @@
 # repository out of the context.
 
 # node:24-alpine
-FROM docker.io/library/node:24-alpine@sha256:199238858e367555d672fd76710f86c08a9209bca9d12913053979aa16eb8d3f AS build
+FROM docker.io/library/node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS build
 WORKDIR /src
 # pnpm at the version package.json's packageManager names, through corepack.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
