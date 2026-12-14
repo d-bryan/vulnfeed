@@ -5,11 +5,12 @@
 #
 #   ci-paths.sh [path...]        decide from the given paths
 #   ci-paths.sh                  decide from paths on stdin, one per line
-#   ci-paths.sh --all            every workflow (manual runs, unknown diffs)
+#   ci-paths.sh --all            every component workflow but docs (pushes,
+#                                manual runs, unknown diffs)
 #   ci-paths.sh --git <base> <head>
 #                                decide from `git diff --name-only --no-renames base...head`
 #                                (a rename counts its old and its new path);
-#                                every workflow when base is empty, all zeros
+#                                what --all prints when base is empty, all zeros
 #                                (a new branch), not a commit here, or has no
 #                                merge base with head
 #
@@ -17,14 +18,16 @@
 # server sdk web deploy docs: append it to $GITHUB_OUTPUT.
 # A path can match several rows; each row adds its workflows.
 #
-# The docs workflow runs for the docs site's own files only (DEV-56): the
-# site reads the other components when it is built, so their changes never
-# wait on it. The root pnpm files count too: docs is a workspace member.
+# The docs workflow runs for the docs site's own inputs only, never in --all:
+# the site reads the other components when it is built, and docs-pages.yml
+# builds it from master on its own schedule, so their changes never wait on
+# it. Its inputs are docs/, the root pnpm files (docs is a workspace member),
+# the root mise.toml and its two workflows.
 set -euo pipefail
 
 server=false sdk=false web=false deploy=false docs=false
 
-all() { server=true sdk=true web=true deploy=true docs=true; }
+all() { server=true sdk=true web=true deploy=true; }
 
 mark() {
 	local p=$1
@@ -46,6 +49,7 @@ mark() {
 	# The server's secret-scan job reads the root ignore file (MR-ROOT-014).
 	case "$p" in .gitleaksignore) server=true ;; esac
 	case "$p" in mise.toml | .github/* | scripts/*) all ;; esac
+	case "$p" in mise.toml | .github/workflows/docs.yml | .github/workflows/docs-pages.yml) docs=true ;; esac
 	return 0
 }
 

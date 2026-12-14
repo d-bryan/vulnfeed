@@ -50,8 +50,11 @@ check rp-config "deploy" release-please-config.json
 check root-tiltfile "deploy" Tiltfile
 check gitleaksignore "server" .gitleaksignore
 check mise "server sdk web deploy docs" mise.toml
-check workflow "server sdk web deploy docs" .github/workflows/ci.yml
-check scripts "server sdk web deploy docs" scripts/ci-paths.sh
+check workflow "server sdk web deploy" .github/workflows/ci.yml
+# The docs site's own workflows run it too.
+check docs-workflow "server sdk web deploy docs" .github/workflows/docs.yml
+check docs-pages-workflow "server sdk web deploy docs" .github/workflows/docs-pages.yml
+check scripts "server sdk web deploy" scripts/ci-paths.sh
 check readme "none" README.md
 check nothing "none"
 # Look-alikes must not match: only the exact root files and directories count.
@@ -66,7 +69,7 @@ if [ "$got" = "web docs " ]; then echo "ok   stdin → web docs"; else
 	echo "FAIL stdin: got '$got'"
 	fail=1
 fi
-check all "server sdk web deploy docs" --all
+check all "server sdk web deploy" --all
 # ci.yml reads exactly these five outputs.
 lines=$(bash "$script" --all | sed -n 's/=.*//p' | tr '\n' ' ')
 if [ "$lines" = "server sdk web deploy docs " ]; then echo "ok   five outputs"; else
@@ -114,12 +117,12 @@ gitcase docs-commit "docs" HEAD~3 HEAD~2
 # A pure rename counts both paths: moving a file out of server/api/ is a
 # contract change (rename detection would show only the new path).
 gitcase rename-out-of-api "server sdk web" HEAD~1 HEAD
-gitcase empty-base "server sdk web deploy docs" "" HEAD
-gitcase zero-base "server sdk web deploy docs" 0000000000000000000000000000000000000000 HEAD
-gitcase unknown-base "server sdk web deploy docs" 1234567890abcdef1234567890abcdef12345678 HEAD
+gitcase empty-base "server sdk web deploy" "" HEAD
+gitcase zero-base "server sdk web deploy" 0000000000000000000000000000000000000000 HEAD
+gitcase unknown-base "server sdk web deploy" 1234567890abcdef1234567890abcdef12345678 HEAD
 # A commit with no merge base (an unrelated history) cannot be diffed with
 # three dots.
-gitcase unrelated-base "server sdk web deploy docs" "$(cat "$tmp/orphan.sha")" HEAD
+gitcase unrelated-base "server sdk web deploy" "$(cat "$tmp/orphan.sha")" HEAD
 if (cd "$tmp" && bash "$script" --git HEAD >/dev/null 2>&1); then
 	echo "FAIL git usage: want exit 2"
 	fail=1

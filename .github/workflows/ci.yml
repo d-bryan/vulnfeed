@@ -129,9 +129,9 @@ jobs:
 
   docs:
     needs: changes
-    # Checks the site: on pull requests that change its own files, and on
-    # every push to master. docs-pages.yml deploys it (DEV-56).
-    if: needs.changes.outputs.docs == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    # Checks the site only when its own inputs change; docs-pages.yml builds
+    # and deploys it from master.
+    if: needs.changes.outputs.docs == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/docs.yml
