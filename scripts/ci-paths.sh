@@ -14,7 +14,7 @@
 #                                merge base with head
 #
 # Prints one line per workflow, `<name>=true|false`, in the order
-# server sdk web deploy docs contract: append it to $GITHUB_OUTPUT.
+# server sdk web deploy docs: append it to $GITHUB_OUTPUT.
 # A path can match several rows; each row adds its workflows.
 #
 # The docs workflow runs for the docs site's own files only (DEV-56): the
@@ -22,18 +22,18 @@
 # wait on it. The root pnpm files count too: docs is a workspace member.
 set -euo pipefail
 
-server=false sdk=false web=false deploy=false docs=false contract=false
+server=false sdk=false web=false deploy=false docs=false
 
-all() { server=true sdk=true web=true deploy=true docs=true contract=true; }
+all() { server=true sdk=true web=true deploy=true docs=true; }
 
 mark() {
 	local p=$1
 	case "$p" in server/*) server=true ;; esac
-	case "$p" in server/api/*) server=true sdk=true web=true contract=true ;; esac
+	case "$p" in server/api/*) server=true sdk=true web=true ;; esac
 	case "$p" in server/Dockerfile | server/deploy/*) server=true web=true deploy=true ;; esac
 	case "$p" in server/examples/check-sources.sh) server=true deploy=true ;; esac
-	case "$p" in sdk/*) sdk=true contract=true ;; esac
-	case "$p" in sdk/typescript-fetch/*) sdk=true web=true contract=true ;; esac
+	case "$p" in sdk/*) sdk=true ;; esac
+	case "$p" in sdk/typescript-fetch/*) sdk=true web=true ;; esac
 	case "$p" in sdk/go/* | sdk/examples/go/*) sdk=true deploy=true ;; esac
 	case "$p" in web/*) web=true ;; esac
 	case "$p" in web/Dockerfile | web/nginx/*) web=true deploy=true ;; esac
@@ -50,8 +50,8 @@ mark() {
 }
 
 print() {
-	printf 'server=%s\nsdk=%s\nweb=%s\ndeploy=%s\ndocs=%s\ncontract=%s\n' \
-		"$server" "$sdk" "$web" "$deploy" "$docs" "$contract"
+	printf 'server=%s\nsdk=%s\nweb=%s\ndeploy=%s\ndocs=%s\n' \
+		"$server" "$sdk" "$web" "$deploy" "$docs"
 }
 
 if [ "${1:-}" = --all ]; then

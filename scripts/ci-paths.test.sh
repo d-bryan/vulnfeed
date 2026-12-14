@@ -27,16 +27,16 @@ check() {
 }
 
 check server-code "server" server/internal/api/handler.go
-check server-spec "server sdk web contract" server/api/openapi-3.0.yaml
+check server-spec "server sdk web" server/api/openapi-3.0.yaml
 check server-dockerfile "server web deploy" server/Dockerfile
 check server-compose "server web deploy" server/deploy/compose.yaml
 check check-sources "server deploy" server/examples/check-sources.sh
 check diagrams "server" server/docs/architecture/diagrams/roadmap.mmd
 check schemas "server" server/schemas/vulnfeed.sql
-check sdk "sdk contract" sdk/tools/sdktool/main.go
-check sdk-ts-fetch "sdk web contract" sdk/typescript-fetch/src/index.ts
-check sdk-go "sdk deploy contract" sdk/go/client.go
-check sdk-go-example "sdk deploy contract" sdk/examples/go/kb-superseded/main.go
+check sdk "sdk" sdk/tools/sdktool/main.go
+check sdk-ts-fetch "sdk web" sdk/typescript-fetch/src/index.ts
+check sdk-go "sdk deploy" sdk/go/client.go
+check sdk-go-example "sdk deploy" sdk/examples/go/kb-superseded/main.go
 check web "web" web/src/App.tsx
 check web-dockerfile "web deploy" web/Dockerfile
 check web-nginx "web deploy" web/nginx/default.conf.template
@@ -49,9 +49,9 @@ check manifest "deploy" .release-please-manifest.json
 check rp-config "deploy" release-please-config.json
 check root-tiltfile "deploy" Tiltfile
 check gitleaksignore "server" .gitleaksignore
-check mise "server sdk web deploy docs contract" mise.toml
-check workflow "server sdk web deploy docs contract" .github/workflows/ci.yml
-check scripts "server sdk web deploy docs contract" scripts/ci-paths.sh
+check mise "server sdk web deploy docs" mise.toml
+check workflow "server sdk web deploy docs" .github/workflows/ci.yml
+check scripts "server sdk web deploy docs" scripts/ci-paths.sh
 check readme "none" README.md
 check nothing "none"
 # Look-alikes must not match: only the exact root files and directories count.
@@ -66,7 +66,13 @@ if [ "$got" = "web docs " ]; then echo "ok   stdin → web docs"; else
 	echo "FAIL stdin: got '$got'"
 	fail=1
 fi
-check all "server sdk web deploy docs contract" --all
+check all "server sdk web deploy docs" --all
+# ci.yml reads exactly these five outputs.
+lines=$(bash "$script" --all | sed -n 's/=.*//p' | tr '\n' ' ')
+if [ "$lines" = "server sdk web deploy docs " ]; then echo "ok   five outputs"; else
+	echo "FAIL five outputs: got '$lines'"
+	fail=1
+fi
 
 # Release and docs-input paths no longer run docs (DEV-56): the site reads
 # them when it is built.
@@ -89,7 +95,7 @@ trap 'rm -rf "$tmp"' EXIT
 		mkdir -p server/api && printf 'openapi: 3.0.3\npaths: {}\n' >server/api/spec.yaml &&
 		git add . && git commit -q -m three &&
 		mv server/api/spec.yaml server/spec.yaml && git add -A && git commit -q -m four &&
-		git commit-tree -m orphan "$(git hash-object -t tree /dev/null)" >orphan
+		git commit-tree -m unrelated "$(git hash-object -t tree /dev/null)" >orphan.sha
 ) || {
 	echo "FAIL git fixture"
 	fail=1
@@ -107,13 +113,13 @@ gitcase() {
 gitcase docs-commit "docs" HEAD~3 HEAD~2
 # A pure rename counts both paths: moving a file out of server/api/ is a
 # contract change (rename detection would show only the new path).
-gitcase rename-out-of-api "server sdk web contract" HEAD~1 HEAD
-gitcase empty-base "server sdk web deploy docs contract" "" HEAD
-gitcase zero-base "server sdk web deploy docs contract" 0000000000000000000000000000000000000000 HEAD
-gitcase unknown-base "server sdk web deploy docs contract" 1234567890abcdef1234567890abcdef12345678 HEAD
+gitcase rename-out-of-api "server sdk web" HEAD~1 HEAD
+gitcase empty-base "server sdk web deploy docs" "" HEAD
+gitcase zero-base "server sdk web deploy docs" 0000000000000000000000000000000000000000 HEAD
+gitcase unknown-base "server sdk web deploy docs" 1234567890abcdef1234567890abcdef12345678 HEAD
 # A commit with no merge base (an unrelated history) cannot be diffed with
 # three dots.
-gitcase unrelated-base "server sdk web deploy docs contract" "$(cat "$tmp/orphan")" HEAD
+gitcase unrelated-base "server sdk web deploy docs" "$(cat "$tmp/orphan.sha")" HEAD
 if (cd "$tmp" && bash "$script" --git HEAD >/dev/null 2>&1); then
 	echo "FAIL git usage: want exit 2"
 	fail=1

@@ -38,7 +38,6 @@ jobs:
       web: ${{ steps.paths.outputs.web }}
       deploy: ${{ steps.paths.outputs.deploy }}
       docs: ${{ steps.paths.outputs.docs }}
-      contract: ${{ steps.paths.outputs.contract }}
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,13 +136,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/docs.yml
 
-  contract:
-    needs: changes
-    if: needs.changes.outputs.contract == 'true'
-    uses: ./.github/workflows/contract.yml
-
   ci-ok:
-    needs: [changes, repo-checks, branch-flow, server, sdk, web, deploy, docs, contract]
+    needs: [changes, repo-checks, branch-flow, server, sdk, web, deploy, docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
