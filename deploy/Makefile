@@ -33,9 +33,10 @@ export HELM_UNITTEST_SHA256 := cc13dc1d4a50327f99472d9b058dda56024aa846e418358cc
 CHARTS := $(notdir $(wildcard charts/*))
 
 # What `make check` runs, and exactly the targets the jobs of the CI chain
-# (build.yml, test.yml, package.yml) call; scripts/parity-check.sh compares
-# them.
-CHECK_TARGETS := branch-check version-check lint render-check unit package repo-check compose-drift
+# (deploy.yml, deploy-build.yml, deploy-test.yml, deploy-package.yml) call;
+# scripts/parity-check.sh compares them. The branch rule is not here: it is
+# the repository-wide job in the root branch-flow.yml (MR-DEP-013).
+CHECK_TARGETS := version-check lint render-check unit package repo-check compose-drift
 
 # Every tracked shell script.
 SHELL_FILES = $(shell git ls-files '*.sh')
@@ -74,10 +75,6 @@ tools: ## Install the pinned tools (mise.toml) and Helm plugins
 
 .PHONY: check
 check: $(CHECK_TARGETS) ## Run every check CI runs
-
-.PHONY: branch-check
-branch-check: ## Only feature/<name> branches (and Dependabot's) merge into master (BASE_REF/HEAD_REF from CI's env)
-	scripts/branch-check.sh
 
 .PHONY: version-check
 version-check: ## A pull request into master bumps every changed chart's version (BASE_REF from CI's env)
