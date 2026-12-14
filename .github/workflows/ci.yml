@@ -82,6 +82,7 @@ jobs:
           scripts/ci-paths.test.sh
           scripts/contract-breaking.test.sh
           scripts/bump-images.test.sh
+          scripts/docs-sync-commit.test.sh
       - name: shellcheck the root scripts
         run: shellcheck scripts/*.sh
 

@@ -7,6 +7,9 @@
 #   sdk:    the sdk/go/vX.Y.Z tag on the same commit, for the Go module
 #   web:    release-web.yml (image), then the pin bump PR
 #   charts: release-charts.yml (OCI push, packages attached)
+#   docs:   a docs sync commit after the new tags (DEV-45): in the bump pull
+#           request for a server or web release, else in a pull request of
+#           its own (docs-sync)
 # The bump PRs come from feature/bump-<component>-<version> and are opened
 # with RELEASE_TOKEN (environment release), so their CI runs.
 name: release
@@ -63,6 +66,8 @@ jobs:
         with:
           ref: master
           token: ${{ secrets.RELEASE_TOKEN }}
+          # The docs sync reads history and tags (DEV-10).
+          fetch-depth: 0
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       - name: tools from deploy/mise.toml
@@ -78,17 +83,37 @@ jobs:
         env:
           VERSION: ${{ inputs.server_version }}
         run: scripts/bump-images.sh server "$VERSION" | tee "$RUNNER_TEMP/bump.md"
+      - name: commit the bump
+        env:
+          VERSION: ${{ inputs.server_version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "feature/bump-server-$VERSION"
+          git add -A
+          git commit -m "fix(charts): bump server images to $VERSION"
+      # The docs sync names the last commit of its source paths (DEV-10), so
+      # it runs after the bump commit and is committed on its own (DEV-45).
+      - name: node and pnpm from docs/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: docs
+          monorepo: false
+          install: true
+      - name: docs workspace install (frozen lockfile)
+        run: pnpm install --frozen-lockfile --filter vulnfeed-docs...
+      - name: docs sync commit
+        env:
+          VERSION: ${{ inputs.server_version }}
+        run: |
+          scripts/docs-sync-commit.sh "chore(docs): sync after the server $VERSION bump"
       - name: open the bump pull request
         env:
           VERSION: ${{ inputs.server_version }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           branch="feature/bump-server-$VERSION"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git add -A
-          git commit -m "fix(charts): bump server images to $VERSION"
           git push origin "$branch"
           gh pr create --base master --head "$branch" \
             --title "fix(charts): bump server images to $VERSION" --body-file "$RUNNER_TEMP/bump.md"
@@ -148,6 +173,8 @@ jobs:
         with:
           ref: master
           token: ${{ secrets.RELEASE_TOKEN }}
+          # The docs sync reads history and tags (DEV-10).
+          fetch-depth: 0
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       - name: tools from deploy/mise.toml
@@ -163,17 +190,36 @@ jobs:
         env:
           VERSION: ${{ inputs.web_version }}
         run: scripts/bump-images.sh web "$VERSION" | tee "$RUNNER_TEMP/bump.md"
+      - name: commit the bump
+        env:
+          VERSION: ${{ inputs.web_version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "feature/bump-web-$VERSION"
+          git add -A
+          git commit -m "fix(charts): bump web image to $VERSION"
+      # As in bump-server: the docs sync is its own commit after the bump.
+      - name: node and pnpm from docs/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: docs
+          monorepo: false
+          install: true
+      - name: docs workspace install (frozen lockfile)
+        run: pnpm install --frozen-lockfile --filter vulnfeed-docs...
+      - name: docs sync commit
+        env:
+          VERSION: ${{ inputs.web_version }}
+        run: |
+          scripts/docs-sync-commit.sh "chore(docs): sync after the web $VERSION bump"
       - name: open the bump pull request
         env:
           VERSION: ${{ inputs.web_version }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           branch="feature/bump-web-$VERSION"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git add -A
-          git commit -m "fix(charts): bump web image to $VERSION"
           git push origin "$branch"
           gh pr create --base master --head "$branch" \
             --title "fix(charts): bump web image to $VERSION" --body-file "$RUNNER_TEMP/bump.md"
@@ -189,3 +235,52 @@ jobs:
       tag: ${{ inputs.charts_tag }}
       version: ${{ inputs.charts_version }}
     secrets: inherit
+
+  # The docs' releases.json reads the release tags, so every release needs a
+  # docs sync commit (DEV-45). A server or web release gets it in its bump
+  # pull request; a release with no bump (sdk or charts only) gets a pull
+  # request of its own.
+  docs-sync:
+    needs: repo-checks
+    if: inputs.server_tag == '' && inputs.web_tag == '' && (inputs.sdk_tag != '' || inputs.charts_tag != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - name: checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: node and pnpm from docs/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: docs
+          monorepo: false
+          install: true
+      - name: docs workspace install (frozen lockfile)
+        run: pnpm install --frozen-lockfile --filter vulnfeed-docs...
+      - name: docs sync commit and pull request
+        env:
+          SDK_TAG: ${{ inputs.sdk_tag }}
+          CHARTS_TAG: ${{ inputs.charts_tag }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          tags=$(printf '%s %s' "$SDK_TAG" "$CHARTS_TAG" | sed 's/^ *//; s/ *$//')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          head=$(git rev-parse HEAD)
+          git switch -c "feature/docs-sync-${head:0:12}"
+          scripts/docs-sync-commit.sh "chore(docs): sync after $tags"
+          if [ "$(git rev-parse HEAD)" = "$head" ]; then
+            echo "the docs are already in sync; no pull request"
+            exit 0
+          fi
+          git push origin "feature/docs-sync-${head:0:12}"
+          gh pr create --base master --head "feature/docs-sync-${head:0:12}" \
+            --title "chore(docs): sync after $tags" \
+            --body "make -C docs sync after the release of $tags: the docs' releases.json reads the release tags (DEV-45)."
