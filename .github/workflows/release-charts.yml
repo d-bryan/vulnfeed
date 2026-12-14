@@ -1,16 +1,19 @@
 # release-charts: publish the charts for a release-please release. A reusable
-# workflow, called by release.yml with `secrets: inherit` when the `charts`
-# component's release PR was merged (the `charts--release_created` output):
+# workflow, called by release.yml with `secrets: inherit` when the charts'
+# release PR was merged (release-please keys the outputs by package path:
+# `deploy--release_created`, `deploy--tag_name`, `deploy--version`):
 # release-please has already created the tag (charts/vX.Y.Z) and the GitHub
-# Release, so this packages the tagged commit, pushes both charts to GHCR as
-# OCI artifacts (oci://ghcr.io/d-bryan/charts) and attaches the packages to
-# the existing Release.
+# Release. First the same checks CI runs (deploy.yml: build, test, package),
+# then the release job packages the tagged commit, pushes both charts to GHCR
+# as OCI artifacts (oci://ghcr.io/d-bryan/charts) and attaches the packages
+# to the existing Release.
 #
-# Nothing here tags or pushes git refs. The checks (deploy.yml) ran on this
-# commit when it was pushed to master, and are not repeated here: that would
-# nest reusable workflows deeper than release.yml already does. make release
-# (which runs make package first) refuses unless the tag equals every chart's
-# version and the tagged commit is on master (deploy/scripts/release.sh).
+# Nothing here tags or pushes git refs. make release (which runs make package
+# first) refuses unless the tag equals every chart's version and the tagged
+# commit is on master (deploy/scripts/release.sh). GitHub allows ten levels of
+# nested reusable workflows (Reusing workflow configurations, "Limitations of
+# reusable workflows"); this chain is release-please.yml -> release.yml ->
+# release-charts.yml -> deploy.yml -> deploy-build.yml, five.
 #
 # Permissions: the release job asks for contents: write (the Release's
 # assets) and packages: write (GHCR); the calling job in release.yml must
@@ -21,11 +24,11 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: The release tag, charts/vX.Y.Z (release-please's `charts--tag_name`)
+        description: The release tag, charts/vX.Y.Z (release-please's `deploy--tag_name`)
         type: string
         required: true
       version:
-        description: The version without the component prefix, X.Y.Z (`charts--version`)
+        description: The version without the component prefix, X.Y.Z (`deploy--version`)
         type: string
         required: true
 
@@ -41,7 +44,12 @@ defaults:
     working-directory: deploy
 
 jobs:
+  # The gate: the checks CI runs, on the commit the release came from.
+  checks:
+    uses: ./.github/workflows/deploy.yml
+
   release:
+    needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
