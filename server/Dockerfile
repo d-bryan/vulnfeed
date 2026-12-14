@@ -61,7 +61,7 @@ LABEL org.opencontainers.image.source="${URL}" \
     org.opencontainers.image.description="${DESCRIPTION}" \
     org.opencontainers.image.version="${VERSION}" \
     org.opencontainers.image.url="${URL}" \
-    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.documentation="${URL}/tree/master/server#readme" \
     org.opencontainers.image.created="${CREATED}" \
     org.opencontainers.image.revision="${REVISION}"
 
@@ -118,7 +118,7 @@ LABEL org.opencontainers.image.source="${URL}" \
     org.opencontainers.image.description="${DESCRIPTION}" \
     org.opencontainers.image.version="${VERSION}" \
     org.opencontainers.image.url="${URL}" \
-    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.documentation="${URL}/tree/master/server#readme" \
     org.opencontainers.image.created="${CREATED}" \
     org.opencontainers.image.revision="${REVISION}"
 
@@ -184,7 +184,7 @@ LABEL org.opencontainers.image.source="${URL}" \
     org.opencontainers.image.description="A small vulnfeed storage.dir for trying the API; each feed under its own terms, see /usr/share/doc/vulnfeed/DATA-SOURCES.md" \
     org.opencontainers.image.version="${VERSION}" \
     org.opencontainers.image.url="${URL}" \
-    org.opencontainers.image.documentation="${URL}/blob/master/DATA-SOURCES.md" \
+    org.opencontainers.image.documentation="${URL}/blob/master/server/DATA-SOURCES.md" \
     org.opencontainers.image.created="${CREATED}" \
     org.opencontainers.image.revision="${REVISION}"
 
@@ -210,7 +210,7 @@ LABEL org.opencontainers.image.source="${URL}" \
     org.opencontainers.image.description="${DESCRIPTION}" \
     org.opencontainers.image.version="${VERSION}" \
     org.opencontainers.image.url="${URL}" \
-    org.opencontainers.image.documentation="${URL}#readme" \
+    org.opencontainers.image.documentation="${URL}/tree/master/server#readme" \
     org.opencontainers.image.created="${CREATED}" \
     org.opencontainers.image.revision="${REVISION}"
 

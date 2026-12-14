@@ -1,11 +1,6 @@
 # vulnfeed
 
-[![server](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml?query=branch%3Amaster)
-[![sdk](https://github.com/d-bryan/vulnfeed/actions/workflows/sdk.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/sdk.yml?query=branch%3Amaster)
-[![web](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml?query=branch%3Amaster)
-[![deploy](https://github.com/d-bryan/vulnfeed/actions/workflows/deploy.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/deploy.yml?query=branch%3Amaster)
-[![docs](https://github.com/d-bryan/vulnfeed/actions/workflows/docs.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/docs.yml?query=branch%3Amaster)
-[![contract](https://github.com/d-bryan/vulnfeed/actions/workflows/contract.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/contract.yml?query=branch%3Amaster)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
 [![docs site](https://img.shields.io/badge/docs-d--bryan.github.io%2Fvulnfeed-blue)](https://d-bryan.github.io/vulnfeed/)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
