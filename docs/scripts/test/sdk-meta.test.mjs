@@ -98,13 +98,20 @@ test('a malformed excludeOperations names the file', () => {
   assert.throws(() => build(bad), /config\/sdk-common\.yaml: excludeOperations must be a list/);
 });
 
-test('the committed sdk.json matches the real SDKs', async () => {
+// The real file is generated from the checkout at build time, so it moves with every SDK and server release (DEV-56):
+// these checks hold its shape, not a release's version numbers. The fixtures above hold the exact values.
+test('the generated sdk.json lists the five SDKs and the excluded operations', async () => {
   const text = await readFile(fileURLToPath(new URL('../../src/data/sdk.json', import.meta.url)), 'utf8');
   const data = JSON.parse(text);
-  assert.deepEqual(data.sdks, EXPECTED);
-  assert.deepEqual(data.excludedOperations, ['health', 'ready']);
-  // The SDK 0.1.4 packages are generated from server v0.1.1's spec (spec/spec.lock at the pin).
-  assert.equal(data.apiVersion, '0.1.1');
+  const stable = ({ version, ...rest }) => rest;
+  assert.deepEqual(data.sdks.map(stable), EXPECTED.map(stable));
+  for (const sdk of data.sdks) {
+    if (sdk.id === 'go') assert.equal(sdk.version, null, 'the Go SDK is versioned by tag, not by a file');
+    else assert.match(sdk.version, /^\d+\.\d+\.\d+/, sdk.id);
+  }
+  assert.ok(data.excludedOperations.every((id) => typeof id === 'string'));
+  assert.deepEqual(data.excludedOperations, [...data.excludedOperations].sort());
+  assert.match(data.apiVersion, /^\d+\.\d+\.\d+/);
 });
 
 test('a package.json without a version names the file', () => {

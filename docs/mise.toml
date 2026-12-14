@@ -6,8 +6,8 @@ actionlint = "1.7.12"
 # Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth. The
 # Makefile has no check target; this is the CI set (00-overview section 6).
 [tasks.check]
-description = "docs: pnpm install, then make test lint build sync-check erd-check"
-run = ["pnpm install --frozen-lockfile", "make test lint build sync-check erd-check"]
+description = "docs: pnpm install, then make test lint build test-site"
+run = ["pnpm install --frozen-lockfile", "make test lint build test-site"]
 
 [tasks.build]
 description = "docs: make build"

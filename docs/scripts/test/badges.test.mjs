@@ -44,7 +44,7 @@ test('SDK data without an apiVersion is refused', () => {
   assert.throws(() => heroBadges({ releases: {}, sdk }), /sdk\.json has no apiVersion/);
 });
 
-test('the committed data gives a server release and one SDK version', () => {
+test('the generated data gives a server release and one SDK version', () => {
   const labels = heroBadges({ releases, sdk }).map((b) => b.label);
   assert.match(labels[0], /^Server v\d+\.\d+\.\d+ released$/);
   assert.match(labels[1], /^Five SDKs at \d+\.\d+\.\d+ \(API \d+\.\d+\.\d+\)$/);
