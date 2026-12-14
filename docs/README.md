@@ -2,7 +2,7 @@
 
 The docs site of the vulnfeed monorepo (Astro Starlight). It explains how the components fit together: `server/` (Go server), `sdk/` (generated SDKs), `web/` (React/Vite demo) and `deploy/` (Helm charts, kind, Tilt). It is written for hiring managers and engineers. The root [`README.md`](../README.md) has the component map and the dependency graph.
 
-The authored pages live in `src/content/docs/`: `system/` and `getting-started/` explain how the components fit together, `server/` is the server reference (feeds, routes, schemas, database, ingest config) and `sdk/` covers installing and calling the SDKs (overview, patterns, one page per tag of operations). The pages under `src/content/docs/reference/` are synced from this repository at `HEAD`.
+The authored pages live in `src/content/docs/`: `system/` and `getting-started/` explain how the components fit together, `server/` is the server reference (feeds, routes, schemas, database, ingest config) and `sdk/` covers installing and calling the SDKs (overview, patterns, one page per tag of operations).
 
 `src/data/` and `public/openapi/` feed the `server/` and `sdk/` pages. They are generated and never hand-edited.
 
@@ -23,7 +23,7 @@ mise trust && mise install && pnpm install
 | `make dev` | Start the dev server. |
 | `make build` | Build the site into `dist/`. |
 | `make preview` | Serve the built site. |
-| `make sync` | Refresh the reference pages from the monorepo's components at `HEAD` (`--ref <ref>` for another commit). It also repoints the pinned GitHub links in the authored pages to the synced commit, and writes `src/data/{provenance,releases,api,sdk,schemas}.json`, `src/data/config.yaml` and `public/openapi/*` (`releases.json` is each component's latest `vX.Y.Z` tag, for the landing page badges), and stops if the server's and the SDK's operations differ. |
+| `make sync` | Refresh the generated data from the monorepo's components at `HEAD` (`--ref <ref>` for another commit). It also repoints the pinned GitHub links in the authored pages to the synced commit, and writes `src/data/{provenance,releases,api,sdk,schemas}.json`, `src/data/config.yaml` and `public/openapi/*` (`releases.json` is each component's latest `vX.Y.Z` tag, for the landing page badges), and stops if the server's and the SDK's operations differ. |
 | `make sync-check` | Fail if any of the synced output is stale. `provenance.json` and the pinned links name the last commit that touched the synced source paths, so an unrelated commit does not turn the check red; a change to a synced source, or a new release tag, does until the next `make sync`. |
 | `node scripts/repin-links.mjs --verify` | Check that every pinned GitHub link in the authored pages names the commit in `src/data/provenance.json` and that its path exists at that commit (`git cat-file -e`). `make sync` and `make sync-check` run the same check. |
 | `make erd` | Build `src/data/db.json` from the synced `src/data/schemas.json` (the server's schema templates). It fails when a template's header and the server's manifest disagree. |
@@ -35,7 +35,7 @@ mise trust && mise install && pnpm install
 
 ## Rules
 
-- Never edit `src/content/docs/reference/`, `src/data/` or `public/openapi/`. They are generated: refresh them with `make sync` (and `make erd` for `src/data/db.json`) and check them with `make sync-check` and `make erd-check`. CI never runs the sync, it builds the committed content.
+- Never edit `src/data/` or `public/openapi/`. They are generated: refresh them with `make sync` (and `make erd` for `src/data/db.json`) and check them with `make sync-check` and `make erd-check`. CI never runs the sync, it builds the committed content.
 - The Database pages come from the server's `schemas/` templates: `make sync` copies them into `src/data/schemas.json`, then `make erd` builds `src/data/db.json` from that file. Run both after the server's schemas change.
 - Every line in `examples/sdk/`, `examples/setup/` and `examples/patterns/` is at most 66 columns (tab = 2), the rendered code width. `make test` enforces it. `examples/package.json` has its own lockfile.
 - Authored pages link their GitHub sources pinned to the commit the sync used, as `github.com/d-bryan/vulnfeed/blob/<sha>/<component>/<path>`. `make sync` moves those links to the new commit; recheck the copy beside any link whose source changed. `make test` flags a link that pins another SHA.
@@ -60,7 +60,7 @@ Last checked on 2026-12-11.
 - Selectors and attributes in `src/styles/obsidian-starlight.css` and the overrides: `.content-panel:has(> .sl-container:empty)`, `.content-panel:has(.ob-home)`, `.header .right-group`, `.social-icons:empty`, `.main-pane` (in `PageTitle.astro`), and the `data-has-sidebar` attribute (also in `SiteTitle.astro`). The same file also restyles `.sl-menu-button`, `.sl-badge`, `.sidebar-pane`, `starlight-toc`, `.starlight-aside` and the `--sl-*` variables.
 - The `starlight-theme` localStorage key and its values, which `ThemeSelect.astro` reads and writes.
 - The four component overrides in `src/components/overrides/`: `Head`, `PageTitle`, `SiteTitle` and `ThemeSelect`. `Head` and `PageTitle` wrap Starlight's own components and read `Astro.locals.starlightRoute`.
-- The reference-diagram legibility script in `PageTitle.astro`. It rides on the `PageTitle` override to reach reference pages only, and it reads astro-mermaid's `pre.mermaid[data-processed]` output.
+- The database-diagram legibility script in `PageTitle.astro`. It rides on the `PageTitle` override to reach the database pages only, and it reads astro-mermaid's `pre.mermaid[data-processed]` output.
 
 ## License
 

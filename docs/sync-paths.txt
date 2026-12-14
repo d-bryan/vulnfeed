@@ -92,7 +92,7 @@ server/docs/architecture/adr/ADR-005-cursor-pagination.md
 server/docs/architecture/adr/ADR-006-skip-and-flag-unavailable-feeds.md
 server/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md
 server/docs/architecture/adr/ADR-009-owned-sqlite-storage.md
-server/docs/architecture/diagrams/
+server/docs/architecture/diagrams/source-status.mmd
 server/docs/archive/openspec/changes/archive/
 server/docs/archive/openspec/specs/cve-source/spec.md
 server/docs/archive/openspec/specs/oval-source/spec.md

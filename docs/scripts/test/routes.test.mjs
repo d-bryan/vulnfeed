@@ -5,7 +5,6 @@ import { destPathFor, slugFor, siteHref } from '../lib/routes.mjs';
 test('destPathFor', () => {
   assert.equal(destPathFor('server/adr', 'ADR-001-embed-upstream-libraries.md'), 'server/adr/adr-001-embed-upstream-libraries.md');
   assert.equal(destPathFor('server/architecture', 'README.md'), 'server/architecture/index.md');
-  assert.equal(destPathFor('server/diagrams', 'container.mmd'), 'server/diagrams/container.md');
 });
 
 test('slugFor', () => {

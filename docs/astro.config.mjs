@@ -92,12 +92,6 @@ export default defineConfig({
             { label: 'Operations', items: [{ autogenerate: { directory: 'sdk/operations' } }] },
           ],
         },
-        {
-          label: 'Reference',
-          items: [
-            { label: 'Server diagrams', items: [{ autogenerate: { directory: 'reference/server/diagrams' } }] },
-          ],
-        },
       ],
     }),
   ],
