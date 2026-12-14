@@ -43,14 +43,14 @@ Run the checks of every component your change touches, and of every component do
 | sdk | `make -C sdk check` |
 | web | `make -C web install check` |
 | deploy | `make -C deploy tools check` |
-| docs | `pnpm -C docs install --frozen-lockfile && make -C docs test lint build sync-check erd-check` |
+| docs | `pnpm -C docs install --frozen-lockfile && make -C docs test lint build test-site` |
 | root | `mise run toolchain-check`, `bash .claude/hooks/test/run.sh` |
 
 `make -C server secret-scan` scans the whole repository history. Some checks run only locally because CI never starts the stacks they need: the server's `make test-integration` and `make e2e`, the SDK's `make test-integration`, the charts' `make e2e`, and the docs' `make examples-check`. Run them when your change reaches what they cover.
 
 ## Changing an interface between components
 
-One pull request changes the contract and everything built from it. If you change the API (a handler, DTO, route, parameter or error shape), regenerate the spec (`make -C server spec`), regenerate and test the SDKs, type-check and test the web client, and re-sync the docs, all in the same pull request. Config keys, ports, image names, the TypeScript SDK's exports, web's nginx contract and toolchain versions have their own rows; [`CLAUDE.md`](CLAUDE.md) lists them. Work that crosses components gets one spec and one plan in [`design/`](design/README.md).
+One pull request changes the contract and everything built from it. If you change the API (a handler, DTO, route, parameter or error shape), regenerate the spec (`make -C server spec`), regenerate and test the SDKs, and type-check and test the web client, all in the same pull request. The docs site reads the change when it is next built (ADR-M007). Config keys, ports, image names, the TypeScript SDK's exports, web's nginx contract and toolchain versions have their own rows; [`CLAUDE.md`](CLAUDE.md) lists them. Work that crosses components gets one spec and one plan in [`design/`](design/README.md).
 
 ## Pins
 

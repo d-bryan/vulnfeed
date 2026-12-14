@@ -42,7 +42,7 @@ A change in one component can force changes in another in the same pull request,
 
 | If you change | Also update, in the same PR |
 |---|---|
-| A server handler, DTO, route, parameter or error shape | `make -C server spec` (and `api-breaking`); SDK intake, `generate`, build and tests; web `typecheck test build`; docs `make sync` |
+| A server handler, DTO, route, parameter or error shape | `make -C server spec` (and `api-breaking`); SDK intake, `generate`, build and tests; web `typecheck test build`; docs: nothing to commit, the site reads it at build (ADR-M007) |
 | Server config keys, ports, health endpoints, image names or targets | the charts (`deploy/charts/vulnfeed`), the compose files, the Tiltfile, the SDK integration stack, the docs pages |
 | SDK templates, generator version or the TypeScript package's exports | every SDK target's checks; web imports (`src/sdk/versions.ts`, `vite.config.ts`); docs `sync` and `examples-check` |
 | web's nginx variables, port or Dockerfile | `deploy/charts/vulnfeed-client` templates, values and tests; the Tiltfile |
