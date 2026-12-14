@@ -49,5 +49,7 @@ jobs:
     uses: ./.github/workflows/images.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}
-    # RELEASE_TOKEN, for the bump pull request.
+    # RELEASE_TOKEN for the bump pull request. It is a secret of the release
+    # environment, which images.yml's bump job names, but a called workflow
+    # still sees only the secrets its caller passes.
     secrets: inherit
