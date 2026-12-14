@@ -93,13 +93,6 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Monorepo',
-          items: [
-            'monorepo/layout',
-            { label: 'Decisions', items: [{ autogenerate: { directory: 'decisions' } }] },
-          ],
-        },
-        {
           label: 'Reference',
           items: [
             { label: 'Server diagrams', items: [{ autogenerate: { directory: 'reference/server/diagrams' } }] },
