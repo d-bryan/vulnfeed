@@ -9,7 +9,7 @@ argument-hint: "<vulnfeed tag, e.g. v0.2.0>"
 
 Monorepo: this skill came from the charts repository (MR-ROOT-050). Its paths are relative to `deploy/`, and its `make` targets run there (`make -C deploy <target>`).
 
-Work on a feature branch off `master` named `feature/bump-vulnfeed-<version>`. The server and SDK are the `server/` and `sdk/` directories of this repository (`VULNFEED_SRC` and `SDK_SRC` in `deploy/Makefile` default to them; MR-DEP-010).
+Work on a feature branch off `master` named `feature/bump-server-<version>` (the name `release.yml` uses). The server and SDK are the `server/` and `sdk/` directories of this repository (`VULNFEED_SRC` and `SDK_SRC` in `deploy/Makefile` default to them; MR-DEP-010).
 
 The chart has two images: `serve.image` (vulnfeed's `serve` target) and `data.image` (its `data` target: the exported SQLite files). Both come from the same vulnfeed version, so every data file's schema matches serve's.
 
