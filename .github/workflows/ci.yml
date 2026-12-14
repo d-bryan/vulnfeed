@@ -111,6 +111,9 @@ jobs:
           install: true
           install_args: shellcheck
       - name: shellcheck the root scripts
+        env:
+          # Only the shellcheck installed above, not deploy's other tools.
+          MISE_EXEC_AUTO_INSTALL: "false"
         run: |
           mise exec -C deploy -- shellcheck --version
           mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
@@ -124,7 +127,10 @@ jobs:
         run: |
           mise install -C docs actionlint
           mise exec -C docs -- actionlint --version
-          mise exec -C docs -- actionlint -shellcheck "$(mise which -C deploy shellcheck)" "$GITHUB_WORKSPACE"/.github/workflows/*.yml
+          # Its own line: a failure inside "$(...)" in an argument would not
+          # stop the step, and actionlint would run without shellcheck.
+          sc=$(mise which -C deploy shellcheck)
+          mise exec -C docs -- actionlint -shellcheck "$sc" "$GITHUB_WORKSPACE"/.github/workflows/*.yml
 
   server:
     needs: changes
