@@ -33,6 +33,7 @@ sdk/docs/adr/0018-prism-from-npm-pinned-by-lockfile.md
 sdk/docs/adr/0022-sqlite-data-directory-snapshots.md
 sdk/docs/adr/0023-feature-branches-merge-into-master.md
 sdk/docs/adr/0025-monorepo-in-tree-spec-intake.md
+sdk/docs/adr/0027-release-please-owns-versions-changelog-and-tags.md
 sdk/docs/adr/README.md
 sdk/docs/history/openspec/
 sdk/docs/requirements/README.md
