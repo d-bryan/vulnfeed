@@ -54,7 +54,7 @@ func BumpCheck(r Repo) (string, error) {
 		minimum = semver{last[0], last[1], last[2] + 1}
 	}
 	if now.less(minimum) {
-		return "", cli.Fail(sub, VersionFile, fmt.Sprintf("%s after %s: a %s bump is required (%s), to %s or later", now, tag, need, why, minimum))
+		return "", cli.Fail(sub, VersionFile, fmt.Sprintf("%s after %s: a %s bump is required (%s), to %s or later; release-please takes the bump from the commit types since the tag, so land a commit with the footer \"Release-As: %s\" (ADR-0027)", now, tag, need, why, minimum, minimum))
 	}
 	return fmt.Sprintf("%s after %s: a %s bump is enough (%s)", now, tag, need, why), nil
 }
@@ -72,11 +72,7 @@ func (r Repo) required(tag string, last semver) (string, string, error) {
 	if bytes.Equal(old, current) {
 		return "patch", "the contract did not change", nil
 	}
-	base := filepath.Join(r.Root, baseSpec)
-	if err := os.MkdirAll(filepath.Dir(base), 0o755); err != nil {
-		return "", "", err
-	}
-	if err := os.WriteFile(base, old, 0o644); err != nil {
+	if err := r.stageBase(old); err != nil {
 		return "", "", err
 	}
 	abs, err := filepath.Abs(r.Root)
@@ -101,4 +97,14 @@ func firstLine(b []byte) string {
 		return "see oasdiff breaking"
 	}
 	return string(line)
+}
+
+// stageBase writes the spec of the latest tag where oasdiff, with the
+// repository mounted, can read it.
+func (r Repo) stageBase(spec []byte) error {
+	base := filepath.Join(r.Root, baseSpec)
+	if err := os.MkdirAll(filepath.Dir(base), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(base, spec, 0o644)
 }

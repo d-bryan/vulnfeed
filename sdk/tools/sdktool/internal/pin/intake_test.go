@@ -63,11 +63,10 @@ func ws(sdk string) source.Workspace {
 	return source.Workspace{R: run.Exec{}, Root: sdk, Dir: "../server/api"}
 }
 
-func oasdiffAnswers(f *run.Fake, root, breaking, changelog string) {
+func oasdiffAnswers(f *run.Fake, root, breaking string) {
 	mount := "podman run --rm -v " + root + ":/repo:ro -w /repo " + oasdiff + " "
 	// After a workspace intake the base is the spec at the old lock's commit.
 	f.On(mount+"breaking "+baseSpec+" build/pin/spec/upstream/openapi.yaml", []byte(breaking), nil)
-	f.On(mount+"changelog "+baseSpec+" build/pin/spec/upstream/openapi.yaml --format markdown", []byte(changelog), nil)
 }
 
 // firstIntake runs an intake into an SDK directory with no pin yet.
@@ -122,7 +121,7 @@ func TestRepeatedIntakeChangesNothingAndPullsNothing(t *testing.T) {
 	commitTree(t, filepath.Dir(sdk), "sdk change")
 	f := run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "No changes detected\n", "# API Changelog 0.1.1 vs. 0.1.1\n\nNo changes detected\n\n\n")
+	oasdiffAnswers(f, sdk, "No changes detected\n")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("Intake = %v", err)
 	}
@@ -134,10 +133,15 @@ func TestRepeatedIntakeChangesNothingAndPullsNothing(t *testing.T) {
 	}
 }
 
-// Scenario: Changed server spec
-func TestIntakeOfAChangedSpecAddsTheChangelogBlock(t *testing.T) {
-	sdk, short := firstIntake(t)
+// Scenario: Changed server spec. The lock moves to the spec's new commit;
+// CHANGELOG.md is release-please's (ADR-0027) and stays as it was.
+func TestIntakeOfAChangedSpecMovesTheLockAndLeavesTheChangelog(t *testing.T) {
+	sdk, _ := firstIntake(t)
 	top := filepath.Dir(sdk)
+	const text = "# Changelog\n\n## [0.1.4](https://example.invalid) (2026-12-11)\n"
+	if err := os.WriteFile(filepath.Join(sdk, "CHANGELOG.md"), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(top, "server/api/openapi.yaml"), spec("0.1.1", "x-new: 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -145,14 +149,20 @@ func TestIntakeOfAChangedSpecAddsTheChangelogBlock(t *testing.T) {
 	next := strings.TrimSpace(git(t, top, "rev-parse", "--short=7", "HEAD"))
 	f := run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "", "# API Changelog 0.1.1 vs. 0.1.1\n\n- added GET /v1/new\n")
+	oasdiffAnswers(f, sdk, "")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("Intake = %v", err)
 	}
-	b, _ := os.ReadFile(filepath.Join(sdk, "CHANGELOG.md"))
-	want := "### API changes (server v0.1.3+" + next + ", from v0.1.3+" + short + ")\n\n- added GET /v1/new\n"
-	if !strings.Contains(string(b), want) {
-		t.Fatalf("CHANGELOG.md =\n%s\nwant it to hold\n%s", b, want)
+	if l, _ := lock.Read(filepath.Join(sdk, lock.Path)); l.Server.Tag != "v0.1.3+"+next {
+		t.Fatalf("lock server = %+v, want the tag of %s", l.Server, next)
+	}
+	if b, _ := os.ReadFile(filepath.Join(sdk, "CHANGELOG.md")); string(b) != text {
+		t.Fatalf("CHANGELOG.md =\n%s\nwant it unchanged", b)
+	}
+	for _, c := range f.Calls() {
+		if strings.Contains(c, " changelog ") {
+			t.Errorf("ran %q; the API changes are listed by make changelog, not the intake", c)
+		}
 	}
 }
 
@@ -164,7 +174,7 @@ func TestIntakeOfAnUncommittedEditIsDirty(t *testing.T) {
 	}
 	f := run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "", "# API Changelog\n\nNo changes detected\n")
+	oasdiffAnswers(f, sdk, "")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("Intake = %v", err)
 	}
@@ -204,17 +214,13 @@ func (b *baseRecorder) Run(name string, args []string) ([]byte, error) {
 	return b.Fake.Run(name, args)
 }
 
-// Scenario: Dirty intake, then the committed spec. A dirty intake writes no
-// changelog block; the clean intake after the edit is
-// committed writes one, against the spec of the old lock's commit, under a
-// heading without -dirty.
-func TestDirtyThenCommittedIntakeLeavesOneCleanBlock(t *testing.T) {
-	sdk, first := firstIntake(t)
+// Scenario: Dirty intake, then the committed spec. The clean intake after the
+// edit is committed takes the breaking changes against the spec of the old
+// lock's commit, not the dirty spec/upstream, and records a lock without
+// -dirty.
+func TestCleanIntakeAfterADirtyOneComparesWithTheOldLocksCommit(t *testing.T) {
+	sdk, _ := firstIntake(t)
 	top := filepath.Dir(sdk)
-	changelogPath := filepath.Join(sdk, "CHANGELOG.md")
-	if err := os.WriteFile(changelogPath, []byte("# Changelog\n\n## Unreleased\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	commitTree(t, top, "first intake")
 	edited := spec("0.1.1", "x-new: 1\n")
 	if err := os.WriteFile(filepath.Join(top, "server/api/openapi.yaml"), edited, 0o644); err != nil {
@@ -223,38 +229,30 @@ func TestDirtyThenCommittedIntakeLeavesOneCleanBlock(t *testing.T) {
 
 	f := run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "", "# API Changelog 0.1.1 vs. 0.1.1\n\n- added GET /v1/new\n")
+	oasdiffAnswers(f, sdk, "")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("dirty Intake = %v", err)
-	}
-	if b, _ := os.ReadFile(changelogPath); strings.Contains(string(b), "### API changes") {
-		t.Fatalf("a dirty intake wrote a changelog block:\n%s", b)
 	}
 
 	commitTree(t, top, "spec change and the dirty intake")
 	next := strings.TrimSpace(git(t, top, "rev-parse", "--short=7", "HEAD"))
 	rec := &baseRecorder{Fake: run.NewFake(), root: sdk}
 	rec.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(rec.Fake, sdk, "", "# API Changelog 0.1.1 vs. 0.1.1\n\n- added GET /v1/new\n")
+	oasdiffAnswers(rec.Fake, sdk, "")
 	if err := Intake(rec, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("clean Intake = %v", err)
 	}
 	if !bytes.Equal(rec.base, spec("0.1.1", "")) {
 		t.Fatalf("diff base = %q, want the spec at the old lock's commit, not the dirty spec/upstream", rec.base)
 	}
-	b, _ := os.ReadFile(changelogPath)
-	want := "## Unreleased\n\n### API changes (server v0.1.3+" + next + ", from v0.1.3+" + first + ")\n\n- added GET /v1/new\n"
-	if !strings.Contains(string(b), want) || strings.Count(string(b), "### API changes") != 1 || strings.Contains(string(b), "-dirty") {
-		t.Fatalf("CHANGELOG.md =\n%s\nwant exactly one block\n%s", b, want)
-	}
 	if l, _ := lock.Read(filepath.Join(sdk, lock.Path)); l.Server.Dirty || l.Server.Tag != "v0.1.3+"+next {
 		t.Fatalf("lock server = %+v, want a clean intake of %s", l.Server, next)
 	}
 }
 
-// A dirty intake whose edit is then reverted leaves no block once a clean
-// intake runs, and spec/upstream back at the committed spec.
-func TestRevertedDirtyIntakeLeavesNoBlock(t *testing.T) {
+// A dirty intake whose edit is then reverted leaves spec/upstream back at the
+// committed spec once a clean intake runs, and CHANGELOG.md untouched.
+func TestRevertedDirtyIntakeRestoresTheCommittedSpec(t *testing.T) {
 	sdk, _ := firstIntake(t)
 	top := filepath.Dir(sdk)
 	changelogPath := filepath.Join(sdk, "CHANGELOG.md")
@@ -268,14 +266,14 @@ func TestRevertedDirtyIntakeLeavesNoBlock(t *testing.T) {
 	}
 	f := run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "", "# API Changelog\n\n- added GET /v1/new\n")
+	oasdiffAnswers(f, sdk, "")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("dirty Intake = %v", err)
 	}
 	git(t, top, "checkout", "--", "server/api/openapi.yaml")
 	f = run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "No changes detected\n", "# API Changelog\n\nNo changes detected\n")
+	oasdiffAnswers(f, sdk, "No changes detected\n")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("clean Intake = %v", err)
 	}
@@ -305,7 +303,7 @@ func TestIntakeAfterANoFastForwardMergeIsUnchanged(t *testing.T) {
 	branch := strings.TrimSpace(git(t, top, "rev-parse", "HEAD"))
 	f := run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "", "# API Changelog\n\n- added GET /v1/new\n")
+	oasdiffAnswers(f, sdk, "")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("branch Intake = %v", err)
 	}
@@ -325,7 +323,7 @@ func TestIntakeAfterANoFastForwardMergeIsUnchanged(t *testing.T) {
 	before := snapshot(t, sdk)
 	f = run.NewFake()
 	f.On(spectral, []byte("[]"), nil)
-	oasdiffAnswers(f, sdk, "No changes detected\n", "# API Changelog\n\nNo changes detected\n")
+	oasdiffAnswers(f, sdk, "No changes detected\n")
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("Intake after the merge = %v", err)
 	}

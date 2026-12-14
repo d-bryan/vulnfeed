@@ -6,10 +6,8 @@
 package pin
 
 import (
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -26,11 +24,10 @@ import (
 )
 
 const (
-	sub       = "pin"
-	repoName  = "d-bryan/vulnfeed"
-	staging   = "build/pin"
-	breaking  = "build/breaking.txt"
-	changelog = "CHANGELOG.md"
+	sub      = "pin"
+	repoName = "d-bryan/vulnfeed"
+	staging  = "build/pin"
+	breaking = "build/breaking.txt"
 	// roles held the server's PostgreSQL role files until vulnfeed v0.1.1,
 	// which has none (ADR-0022); an accepted pin removes what an earlier one left.
 	roles = "spec/upstream/roles"
@@ -65,11 +62,9 @@ type input struct {
 	content map[string][]byte // by local path
 	version string            // the spec's info.version
 	date    string            // pinned_at
-	// base, when set, is the 3.1 spec the API changes are taken against, and
-	// previous its server tag; otherwise spec/upstream/openapi.yaml and the old
-	// lock's tag are.
-	base     []byte
-	previous string
+	// base, when set, is the 3.1 spec the breaking changes are taken against;
+	// otherwise spec/upstream/openapi.yaml is.
+	base []byte
 }
 
 // baseSpec is where a set base is staged for oasdiff, inside the mounted root.
@@ -134,17 +129,14 @@ func Intake(r run.Runner, ws source.Workspace, o Options, stdout io.Writer) erro
 	if in.version, err = infoVersion(in.content["spec/upstream/openapi.yaml"]); err != nil {
 		return err
 	}
-	// After a workspace intake the API changes are taken against the spec at
-	// the old lock's commit, not spec/upstream: a dirty intake leaves
-	// spec/upstream holding uncommitted edits that the old commit never had,
-	// and a commit-based base keeps the changelog block of the clean intake
-	// that follows complete and its heading free of "-dirty".
+	// After a workspace intake the breaking changes are taken against the spec
+	// at the old lock's commit, not spec/upstream: a dirty intake leaves
+	// spec/upstream holding uncommitted edits that the old commit never had.
 	old, err := lock.Read(filepath.Join(o.Root, lock.Path))
 	if err == nil && old.Server.Source == Workspace && old.Server.Commit != "" {
 		if in.base, err = ws.At(string(old.Server.Commit), "openapi.yaml"); err != nil {
 			return err
 		}
-		in.previous = strings.TrimSuffix(old.Server.Tag, "-dirty")
 	}
 	return accept(r, o, in, stdout)
 }
@@ -215,34 +207,12 @@ func accept(r run.Runner, o Options, in input, stdout io.Writer) error {
 			return cli.Fail(sub, base, err.Error())
 		}
 	}
+	// CHANGELOG.md is release-please's (ADR-0027): a pin writes only the
+	// breaking change report; make changelog lists the API changes since the
+	// latest release for the release pull request.
 	if in.base != nil || statErr == nil {
-		previous := "unknown"
-		switch {
-		case in.previous != "":
-			previous = in.previous
-		case oldErr == nil:
-			previous = old.Server.Tag
-		}
-		breakingReport, err = oasdiffRun(r, o, base, "breaking")
-		if err != nil {
+		if breakingReport, err = oasdiffRun(r, o, base, "breaking"); err != nil {
 			return err
-		}
-		md, err := oasdiffRun(r, o, base, "changelog", "--format", "markdown")
-		if err != nil {
-			return err
-		}
-		// A workspace intake runs on every spec change and in CI; an unchanged
-		// spec adds no changelog block, so a repeated intake changes nothing.
-		// A dirty intake adds none either: its edits are not a server version,
-		// and the clean intake after their commit records them.
-		if in.server.Source != Workspace || (!in.server.Dirty && !noChanges(md)) {
-			updated, err := withChangelog(filepath.Join(o.Root, changelog), in.server.Tag, previous, md)
-			if err != nil {
-				return cli.Fail(sub, changelog, err.Error())
-			}
-			if err := writeFile(filepath.Join(stage, changelog), updated); err != nil {
-				return cli.Fail(sub, changelog, err.Error())
-			}
 		}
 	}
 	if err := writeFile(filepath.Join(stage, lock.Path), lock.Marshal(l)); err != nil {
@@ -277,17 +247,6 @@ func imagesVersion(l lock.Lock) string {
 
 func hasDigests(i *lock.Images) bool {
 	return i != nil && i.Serve != nil && i.Serve.Digest != "" && i.Ingest != nil && i.Ingest.Digest != ""
-}
-
-// noChanges reports an oasdiff changelog that lists no change.
-func noChanges(md []byte) bool {
-	for _, line := range strings.Split(string(md), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "# ") && line != "No changes detected" {
-			return false
-		}
-	}
-	return true
 }
 
 func lockFile(path string, content map[string][]byte, version string) lock.File {
@@ -325,48 +284,12 @@ func oasdiffRun(r run.Runner, o Options, base, command string, extra ...string) 
 	return out, nil
 }
 
-// withChangelog adds an API changes block under "## Unreleased".
-func withChangelog(path, tag, previous string, md []byte) ([]byte, error) {
-	text := "# Changelog\n\n## Unreleased\n"
-	if b, err := os.ReadFile(path); err == nil {
-		text = string(b)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	// oasdiff opens with its own "# API Changelog" title; the block has its own
-	// heading. Its section headings ("## Info") move down two levels to nest
-	// under "### API changes": a "## " line would read as a release heading.
-	var body []string
-	for _, line := range strings.Split(string(md), "\n") {
-		switch {
-		case strings.HasPrefix(line, "# "):
-			continue
-		case strings.HasPrefix(line, "#"):
-			line = "##" + line
-		}
-		body = append(body, line)
-	}
-	changes := strings.Trim(strings.Join(body, "\n"), "\n")
-	block := fmt.Sprintf("\n### API changes (server %s, from %s)\n\n%s\n", tag, previous, changes)
-	const heading = "## Unreleased\n"
-	i := strings.Index(text, heading)
-	if i < 0 {
-		title, rest, _ := strings.Cut(text, "\n")
-		return []byte(title + "\n\n" + heading + block + rest), nil
-	}
-	at := i + len(heading)
-	return []byte(text[:at] + block + text[at:]), nil
-}
-
 // commitStage moves the staged files into place, spec/spec.lock last.
 func commitStage(root string, breakingReport []byte) error {
 	stage := filepath.Join(root, staging)
 	moves := []string{}
 	for _, f := range pinned {
 		moves = append(moves, f.local)
-	}
-	if _, err := os.Stat(filepath.Join(stage, changelog)); err == nil {
-		moves = append(moves, changelog)
 	}
 	if err := os.RemoveAll(filepath.Join(root, roles)); err != nil {
 		return cli.Fail(sub, roles, err.Error())

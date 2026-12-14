@@ -60,8 +60,8 @@ Rules:
 | Command | Does |
 |---|---|
 | `mise trust && mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, pnpm, Python) |
-| `make spec-intake` | Read both spec files from `../server/api/` (`FROM_HEAD=1`: as committed at `HEAD`), check them, record the server version, the last commit that changed them, their hashes and the server version's image digests in `spec/spec.lock`, update the changelog, run `make spec` (ADR-0025). Run it after every server spec change and commit the result with the regenerated SDKs. The server's images are public, so no login is needed |
-| `make pin TAG=vX.Y.Z` | Historical rebuilds only: read both spec files of an old `d-bryan/vulnfeed` release at its tag. CI and `make release-prep` refuse the result |
+| `make spec-intake` | Read both spec files from `../server/api/` (`FROM_HEAD=1`: as committed at `HEAD`), check them, record the server version, the last commit that changed them, their hashes and the server version's image digests in `spec/spec.lock`, run `make spec` (ADR-0025). Run it after every server spec change and commit the result with the regenerated SDKs. The server's images are public, so no login is needed |
+| `make pin TAG=vX.Y.Z` | Historical rebuilds only: read both spec files of an old `d-bryan/vulnfeed` release at its tag. CI and `make release-pr` refuse the result |
 | `make fixtures` | Build the local integration snapshot (ADR-0017, ADR-0022) with the pinned ingest image, which needs network access to the upstream feeds (and `podman login ghcr.io` only for a fork with private images), or `FROM=<export dir>` to copy from a server export (needs `sqlite3`). `REBUILD=1` to replace an existing one |
 | `make spec` | Verify both spec files, validate the 3.0 file, residual and parity checks, write `spec/derived/` |
 | `make generate` | All SDKs. `LANG=<target>` for one |
@@ -72,10 +72,9 @@ Rules:
 | `make workflow-check` | Lint of every root workflow in `../.github/workflows/`: actions pinned by commit, fixed runner images, no tag pushes; `sdk.yml` also publishes nothing and grants no write permission |
 | `make docs` | HTML and AsciiDoc references, render and link checks |
 | `make compat` | Regenerate the README compatibility table |
-| `make changelog` | Regenerate the Requirements and Tooling lines in `CHANGELOG.md` (ADR-0024) |
-| `make bump-check` | Check `VERSION` against the version rules |
-| `make release-prep VERSION=x.y.z` | Prepare a release commit (no tag) |
-| `make release-notes TAG=sdk/vX.Y.Z` | What workflow `release` runs on a pushed `sdk/vX.Y.Z` tag (the unprefixed `v*` tags are the server's): checks the tag is on `master` and matches `VERSION`, and writes its changelog section to `build/release-notes.md` |
+| `make -s changelog` | Print the release pull request's SDK lines since the latest `sdk/v*` tag: API changes, Requirements (ADR-0024), Tooling; writes no file. release-please writes `CHANGELOG.md` and `VERSION` (ADR-0027) |
+| `make bump-check` | Check `VERSION` against the version rules (the minimum for release-please's bump) |
+| `make release-pr` | On the release pull request: regenerate every SDK, the docs and the compatibility table from the `VERSION` release-please set (no tag) |
 | `make branch-check BASE_REF=master HEAD_REF=<branch>` | The SDK's copy of the branch flow rule (the root workflow `branch-flow` is the required check; not in `make check`): fails when `BASE_REF` is `master` and `HEAD_REF` is neither `feature/<name>` nor `dependabot/...`, and when `HEAD_REF` is `master`. Without both, passes |
 | `make check` | Everything CI runs, including drift checks |
 

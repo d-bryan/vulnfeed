@@ -142,7 +142,7 @@ Where SDKs cannot behave the same (for example a generator that rejects a malfor
 
 ### 4.8 Release reminder
 
-`make release-prep` does not run the integration suite. It prints one line reminding the owner to run `make test-integration` before tagging.
+No release step runs the integration suite. `make changelog`, whose output the release pull request's comment holds, ends with one line reminding the owner to run `make test-integration` locally before merging the release pull request (ADR-0027).
 
 ## 5. Answers from M0
 

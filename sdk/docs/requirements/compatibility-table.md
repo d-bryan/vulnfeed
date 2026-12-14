@@ -9,7 +9,7 @@ Defines the generated README table that tells readers which server release, gene
 ### Requirement: Generated compatibility table
 `make compat` SHALL replace the content between `<!-- compat:start -->` and `<!-- compat:end -->` in `README.md` with one row per SDK showing SDK version, spec version, server release, generator version and minimum runtime.
 
-#### Scenario: Table after a release prep
+#### Scenario: Table after a release pull request
 - **GIVEN** `VERSION` is `0.1.0` and server tag `v0.1.0` is pinned
 - **WHEN** `make compat` is run
 - **THEN** the README shows five rows, each with `0.1.0` and `v0.1.0`

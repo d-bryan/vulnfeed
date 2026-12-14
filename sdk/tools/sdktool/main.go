@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -44,9 +43,7 @@ var subcommands = map[string]subcommand{
 	"lock image":        lockImage,
 	"fixtures":          fixturesCmd,
 	"bump-check":        bumpCheckCmd,
-	"changelog-tooling": changelogToolingCmd,
-	"release-prep":      releasePrepCmd,
-	"release-notes":     releaseNotesCmd,
+	"changelog":         changelogCmd,
 	"compat":            compatCmd,
 	"docs-check":        docsCheckCmd,
 	"snapshot-check":    snapshotCheckCmd,
@@ -352,55 +349,24 @@ func bumpCheckCmd(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// changelogToolingCmd writes the Tooling lines into CHANGELOG.md (capability changelog).
-func changelogToolingCmd(args []string, stdout io.Writer) error {
-	if len(args) != 0 {
-		return cli.Usage("changelog-tooling", "changelog-tooling")
-	}
-	return release.ChangelogTooling(release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}})
-}
-
-// releasePrepCmd prepares CHANGELOG.md and VERSION for a release (capability changelog).
-func releasePrepCmd(args []string, stdout io.Writer) error {
-	fs := flag.NewFlagSet("release-prep", flag.ContinueOnError)
+// changelogCmd prints the SDK's lines for its release pull request: API,
+// requirement and tooling changes since the latest sdk/v* tag (capability
+// changelog, ADR-0027). It writes no file; release-please writes CHANGELOG.md.
+func changelogCmd(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("changelog", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	version := fs.String("version", "", "release version x.y.z")
-	date := fs.String("date", time.Now().Format("2006-01-02"), "release date")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *version == "" {
-		return cli.Usage("release-prep", "release-prep --version <x.y.z> [--date <YYYY-MM-DD>]")
+	r := release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}
+	fs.StringVar(&r.Engine, "engine", "podman", "container engine")
+	fs.StringVar(&r.Oasdiff, "oasdiff", "", "oasdiff image by digest")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || r.Oasdiff == "" {
+		return cli.Usage("changelog", "changelog --oasdiff <image@digest> [--engine <engine>]")
 	}
-	msg, err := release.Prep(release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}, *version, *date)
+	notes, err := release.Changes(r)
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(stdout, msg); err != nil {
-		return cli.Fail("release-prep", "stdout", err.Error())
-	}
-	return nil
-}
-
-// releaseNotesCmd checks a release tag against VERSION and master and writes its
-// changelog section as the release notes (capability release-versioning).
-func releaseNotesCmd(args []string, stdout io.Writer) error {
-	fs := flag.NewFlagSet("release-notes", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	tag := fs.String("tag", "", "release tag sdk/vX.Y.Z")
-	out := fs.String("out", "", "notes file to write")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *tag == "" || *out == "" {
-		return cli.Usage("release-notes", "release-notes --tag <sdk/vX.Y.Z> --out <file>")
-	}
-	notes, err := release.Notes(release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}, *tag)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
-		return cli.Fail("release-notes", *out, err.Error())
-	}
-	if err := os.WriteFile(*out, []byte(notes), 0o644); err != nil {
-		return cli.Fail("release-notes", *out, err.Error())
-	}
-	if _, err := fmt.Fprintf(stdout, "release-notes: %s notes written to %s\n", *tag, *out); err != nil {
-		return cli.Fail("release-notes", "stdout", err.Error())
+	if _, err := io.WriteString(stdout, notes); err != nil {
+		return cli.Fail("changelog", "stdout", err.Error())
 	}
 	return nil
 }
