@@ -12,9 +12,7 @@ on:
   push:
     branches: [master]
   pull_request:
-    # feature/monorepo-migration is the migration's integration branch, whose
-    # phase pull requests must run CI too; Phase 5 removes it.
-    branches: [master, feature/monorepo-migration]
+    branches: [master]
     # labeled/unlabeled: the contract's breaking gate reads the breaking-api
     # label, so adding it re-runs the checks.
     types: [opened, synchronize, reopened, labeled, unlabeled]
