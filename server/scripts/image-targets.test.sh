@@ -105,14 +105,43 @@ expect "builds vulnfeed-data as :0.1.2" has "$log" "build --target data -t local
 expect "its context is DEST and its file the repo's Dockerfile" has "$log" "-f $root/Dockerfile $tmp/export"
 refuse "image-data removes nothing" has "$log" "rmi "
 
-# image-version tags with the latest reachable git tag, without its v.
-if tag=$(git -C "$root" describe --tags --abbrev=0 2>/dev/null); then
-	log=$tmp/version.log
-	run "$log" image-version
-	expect "image-version builds :${tag#v} (from $tag)" has "$log" "-t localhost/vulnfeed:${tag#v}"
-else
-	echo "skip image-version: no git tag is reachable (a shallow clone?)"
+# image-version tags with the latest server tag reachable from HEAD, without
+# its server/ and v prefixes. The tag is stubbed, not read from this
+# repository: a test that derives its expectation from the same `git describe`
+# passes for any tag, as it did when the monorepo's nearest tag was sdk/v0.1.4
+# (DEV-26). The stub git answers only `describe`, with STUB_TAG, and logs it;
+# the real git answers everything else. latest-version.sh's own tag choice is
+# tested against real tags in release.test.sh.
+real_git=$(command -v git)
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/git" <<EOS
+#!/usr/bin/env bash
+if [ "\${1:-}" = describe ]; then
+	echo "\$*" >>"\$STUB_GIT_LOG"
+	[ -n "\${STUB_TAG:-}" ] || exit 128
+	echo "\$STUB_TAG"
+	exit 0
 fi
+exec "$real_git" "\$@"
+EOS
+chmod +x "$tmp/bin/git"
+export STUB_GIT_LOG=$tmp/git-describe.log
+
+log=$tmp/version.log
+STUB_TAG=server/v0.1.7 PATH="$tmp/bin:$PATH" run "$log" image-version
+expect "image-version exits 0" is "$code" 0
+expect "image-version builds :0.1.7 (from the stubbed tag server/v0.1.7)" has "$log" "-t localhost/vulnfeed:0.1.7"
+refuse "its tag has no server/ prefix" has "$log" "-t localhost/vulnfeed:server"
+expect "it asks git for the nearest server tag only (--match server/v*)" has "$STUB_GIT_LOG" "--match server/v[0-9]*"
+expect "and for a pre-monorepo v tag (--match v*)" has "$STUB_GIT_LOG" "--match v[0-9]*"
+log=$tmp/version-legacy.log
+STUB_TAG=v0.1.3 PATH="$tmp/bin:$PATH" run "$log" image-version
+expect "image-version builds :0.1.3 from a pre-monorepo tag v0.1.3" has "$log" "-t localhost/vulnfeed:0.1.3"
+log=$tmp/version-none.log
+STUB_TAG='' PATH="$tmp/bin:$PATH" run "$log" image-version
+refuse "image-version fails when no server tag is reachable" is "$code" 0
+expect "and says so" has "$log.out" "no server tag"
+refuse "and builds nothing" has "$log" "build"
 
 # data-demo-export: a fresh DEMO_DIR under build/, one export per DEMO_SYNC
 # entry, DATA-SOURCES.md beside the data; data-demo builds the -demo tag.

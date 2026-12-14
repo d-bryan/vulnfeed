@@ -27,7 +27,7 @@ Paths are relative to `server/`. Rows marked **root** live at the monorepo root,
 | `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
 | `examples/` | Five bash + curl + jq client examples; `make e2e` runs them |
 | `tools/<name>/go.mod` | One module per pinned tool (`tools/README.md`); never in the main `go.mod` |
-| `.github/workflows/ci.yml`, `CONTRIBUTING.md` | CI (inert in `server/.github/`; it moves to the root `.github/` in Phase 4 of the migration) and the server's contributor notes (shared rules in the root `CONTRIBUTING.md`) |
+| `CONTRIBUTING.md` | The server's contributor notes (shared rules in the root `CONTRIBUTING.md`). Its CI is the root `.github/workflows/server.yml` (checks), `release-server.yml` (images and archives) and `data-demo.yml` |
 | **root** `.githooks/`, `.gitleaksignore` | The pre-commit hook (`make git-hooks`) and the reviewed secret-scan findings |
 | `.golangci.yml` | Linters, depguard module boundaries, forbidigo `viper.*` ban |
 | **root** `.claude/hooks/`, `.claude/settings.json` | Session, path, bash, port, format and pin hooks for every component, scoped by path; `make hooks-test` |
@@ -105,8 +105,8 @@ make api-breaking BASE=<ref>            # TEST-006: oasdiff against <ref>'s api/
 make hooks-test                         # table tests for .claude/hooks
 make secret-scan                        # gitleaks over every commit of every ref; a finding fails it (triage rule in the root .gitleaksignore)
 make licences                           # licence of every linked module into build/licences
-make release-check / release-snapshot   # goreleaser check / local archives in dist/, nothing published
-make image / image-data [IMAGE_TAG=x]   # serve and ingest as localhost/vulnfeed{,-ingest}:x (default local) / the data image from the export in DEST; image-version takes x from the latest git tag
+make release-snapshot / release-test    # local archives in dist/ (scripts/release-archives.sh), nothing published / check the release scripts
+make image / image-data [IMAGE_TAG=x]   # serve and ingest as localhost/vulnfeed{,-ingest}:x (default local) / the data image from the export in DEST; image-version takes x from the latest server tag (server/vX.Y.Z or vX.Y.Z)
 make up                                 # owner's stack (vulnfeed-local), no data. Its clean-image step force-removes localhost/vulnfeed{,-ingest}:local only (rmi --force), recreating a running serve
 make sync                               # ingest $(SYNC) (default all) into the running vulnfeed-local stack; exit 3 warns, 1/2 fail
 make down / make clean                  # stop vulnfeed-local (volume kept) / also delete its volume vfdata (every published source) and bin/. Never run clean on the owner's data without asking
