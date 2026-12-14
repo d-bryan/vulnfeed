@@ -9,9 +9,9 @@ import RouteTable from '../../../../components/vulnfeed/RouteTable.astro';
 import Operation from '../../../../components/vulnfeed/Operation.astro';
 import CurlExample from '../../../../components/vulnfeed/CurlExample.astro';
 
-The CPE routes list the products that have a CPE (the naming scheme for products and versions), the CPEs of one product, and a title search. They read the NVD, vuls and JVN dictionaries that `ingest` loaded ([README](https://github.com/d-bryan/vulnfeed/blob/0340af4377fc94580cde020df272fe497a964b28/server/README.md)). Paging, errors, 404 versus an empty page and the default address are on the [route conventions](/vulnfeed/server/routes/).
+The CPE routes list the products that have a CPE (the naming scheme for products and versions), the CPEs of one product, and a title search. They read the NVD, vuls and JVN dictionaries that `ingest` loaded ([README](https://github.com/d-bryan/vulnfeed/blob/4d98a804a23d5812ded8f43cc01c317780928c18/server/README.md)). Paging, errors, 404 versus an empty page and the default address are on the [route conventions](/vulnfeed/server/routes/).
 
-`searchCpes` scores every distinct title in memory, 2,093,696 of them after a full ingest, so `serve` reaches 379 to 424 MB with every CPE cache built. The pair and CPE lists are cheaper: 0.42 s for the first `listCpeVendorProducts` after a load across 204,421 pairs, then about 1 ms ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/0340af4377fc94580cde020df272fe497a964b28/server/docs/architecture/adr/ADR-005-cursor-pagination.md)).
+`searchCpes` scores every distinct title in memory, 2,093,696 of them after a full ingest, so `serve` reaches 379 to 424 MB with every CPE cache built. The pair and CPE lists are cheaper: 0.42 s for the first `listCpeVendorProducts` after a load across 204,421 pairs, then about 1 ms ([ADR-005](https://github.com/d-bryan/vulnfeed/blob/4d98a804a23d5812ded8f43cc01c317780928c18/server/docs/architecture/adr/ADR-005-cursor-pagination.md)).
 
 <RouteTable tag="cpe" />
 
