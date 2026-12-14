@@ -1,0 +1,191 @@
+# release (MR-ROOT-041, MR-ROOT-042, ADR-M003): what release-please released,
+# one job group per component. Called by release-please.yml with the tag
+# (server/v0.1.4) and version (0.1.4) of each component it released; an empty
+# tag means that component was not released. release-please already created
+# the tag and the GitHub Release; the component workflows build and attach.
+#   server: release-server.yml (images, archives), then the pin bump PR
+#   sdk:    the sdk/go/vX.Y.Z tag on the same commit, for the Go module
+#   web:    release-web.yml (image), then the pin bump PR
+#   charts: release-charts.yml (OCI push, packages attached)
+# The bump PRs come from feature/bump-<component>-<version> and are opened
+# with RELEASE_TOKEN (environment release), so their CI runs.
+name: release
+
+on:
+  workflow_call:
+    inputs:
+      server_tag: { type: string, required: false, default: "" }
+      server_version: { type: string, required: false, default: "" }
+      sdk_tag: { type: string, required: false, default: "" }
+      sdk_version: { type: string, required: false, default: "" }
+      web_tag: { type: string, required: false, default: "" }
+      web_version: { type: string, required: false, default: "" }
+      charts_tag: { type: string, required: false, default: "" }
+      charts_version: { type: string, required: false, default: "" }
+
+permissions:
+  contents: read
+
+jobs:
+  repo-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: every tool is pinned to one version (MR-ROOT-021)
+        run: scripts/toolchain-check.sh
+      - name: actions, runners and images pinned (root pin check)
+        run: scripts/pin-check.sh
+
+  server:
+    needs: repo-checks
+    if: inputs.server_tag != ''
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release-server.yml
+    with:
+      tag: ${{ inputs.server_tag }}
+      version: ${{ inputs.server_version }}
+    secrets: inherit
+
+  bump-server:
+    needs: server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - name: checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: tools from deploy/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+          install: true
+      - name: deploy's helm plugins and tools
+        run: make -C deploy tools
+      - name: pin the released images, then make -C deploy check
+        env:
+          VERSION: ${{ inputs.server_version }}
+        run: scripts/bump-images.sh server "$VERSION" | tee "$RUNNER_TEMP/bump.md"
+      - name: open the bump pull request
+        env:
+          VERSION: ${{ inputs.server_version }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          branch="feature/bump-server-$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "fix(charts): bump server images to $VERSION"
+          git push origin "$branch"
+          gh pr create --base master --head "$branch" \
+            --title "fix(charts): bump server images to $VERSION" --body-file "$RUNNER_TEMP/bump.md"
+
+  sdk-go-tag:
+    needs: repo-checks
+    if: inputs.sdk_tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release
+    steps:
+      - name: checkout with tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Go resolves the module at sdk/go/ by tags named sdk/go/vX.Y.Z. The tag
+      # goes through the API (no git push of tags), on the commit release-please
+      # tagged sdk/vX.Y.Z; an existing tag on that commit is fine.
+      - name: tag sdk/go/v<version> on the sdk release commit
+        env:
+          SDK_TAG: ${{ inputs.sdk_tag }}
+          VERSION: ${{ inputs.sdk_version }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          sha=$(git rev-list -n 1 "$SDK_TAG")
+          go_tag="sdk/go/v$VERSION"
+          if existing=$(gh api "repos/$REPO/git/ref/tags/$go_tag" --jq .object.sha 2>/dev/null); then
+            if [ "$existing" = "$sha" ]; then echo "$go_tag already on $sha"; exit 0; fi
+            echo "::error::$go_tag exists on $existing, not on $SDK_TAG ($sha)"
+            exit 1
+          fi
+          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$go_tag" -f sha="$sha"
+          echo "created $go_tag on $sha"
+
+  web:
+    needs: repo-checks
+    if: inputs.web_tag != ''
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/release-web.yml
+    with:
+      tag: ${{ inputs.web_tag }}
+      version: ${{ inputs.web_version }}
+    secrets: inherit
+
+  bump-web:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - name: checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: tools from deploy/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+          install: true
+      - name: deploy's helm plugins and tools
+        run: make -C deploy tools
+      - name: pin the released image, then make -C deploy check
+        env:
+          VERSION: ${{ inputs.web_version }}
+        run: scripts/bump-images.sh web "$VERSION" | tee "$RUNNER_TEMP/bump.md"
+      - name: open the bump pull request
+        env:
+          VERSION: ${{ inputs.web_version }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          branch="feature/bump-web-$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "fix(charts): bump web image to $VERSION"
+          git push origin "$branch"
+          gh pr create --base master --head "$branch" \
+            --title "fix(charts): bump web image to $VERSION" --body-file "$RUNNER_TEMP/bump.md"
+
+  charts:
+    needs: repo-checks
+    if: inputs.charts_tag != ''
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release-charts.yml
+    with:
+      tag: ${{ inputs.charts_tag }}
+      version: ${{ inputs.charts_version }}
+    secrets: inherit
