@@ -144,15 +144,14 @@ make licences           # the licence of every linked module, into build/licence
 
 ### Releases
 
-A version tag (`vX.Y.Z`) makes CI publish the `serve` and `ingest` images, for `linux/amd64` and `linux/arm64`, to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` (tags `X.Y.Z` and `X.Y`), and a GitHub release with the archives below. CI runs lint, the unit tests, the contract diff, the breaking-change check and the secret scan, and never starts a database; see [`CONTRIBUTING.md`](CONTRIBUTING.md). To build the archives locally:
+A server release (tag `server/vX.Y.Z`, cut by release-please) makes CI publish the `serve` and `ingest` images, for `linux/amd64` and `linux/arm64`, to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` (tags `X.Y.Z` and `X.Y`), and attach the archives below to the GitHub release. Releases up to `v0.1.3` have the older tag form `vX.Y.Z`. CI runs lint, the unit tests, the contract diff, the breaking-change check and the secret scan, and never starts a database; see [`CONTRIBUTING.md`](CONTRIBUTING.md). To build the archives locally:
 
 ```sh
-make release-check      # validate .goreleaser.yml
-make release-snapshot   # every archive and checksums.txt into dist/; nothing is published
+make release-snapshot   # every archive and checksums.txt into dist/, named for the next patch; nothing is published
 cd dist && shasum -a 256 -c checksums.txt
 ```
 
-goreleaser builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64: a `tar.gz` per target (`zip` for Windows) holding the binary, `LICENSE`, `README.md` and the third-party licences, and a SHA-256 `checksums.txt`. Linux is the supported and tested runtime, the one the images and the compose deployment use; the Windows and macOS builds compile but are not tested beyond `version`. A build from a tagged commit reports that tag in `vulnfeed version`.
+`scripts/release-archives.sh` builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64: a `tar.gz` per target (`zip` for Windows) holding the binary, `LICENSE`, `README.md` and the third-party licences, and a SHA-256 `checksums.txt`. Linux is the supported and tested runtime, the one the images and the compose deployment use; the Windows and macOS builds compile but are not tested beyond `version`. `vulnfeed version` reports the commit's revision; its `version` field reads `(devel)` because Go stamps a module version only when `go.mod` is at the repository root, which it no longer is.
 
 ## Design
 
