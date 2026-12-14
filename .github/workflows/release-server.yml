@@ -5,9 +5,11 @@
 # scripts/bump-images.sh server <version> itself after it. This workflow
 # creates no release: it attaches the archives to the existing one.
 #
-# The tag is built, not the branch tip: every job checks out the tag, so a
-# commit that lands on master between the release and this run is not
-# published under the version.
+# The tag is built, not the branch tip: the jobs that build or check the tag
+# (tag-on-master, images, archives) check out the tag, so a commit that lands
+# on master between the release and this run is not published under the
+# version. `checks` calls server.yml on the caller's commit, which is the
+# release commit when release.yml runs from release-please's push.
 #
 # Permissions the calling job in release.yml must grant (a called workflow
 # cannot exceed its caller): contents: write (archives -> upload to the
@@ -133,6 +135,10 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},value=${{ steps.ver.outputs.version }}
           flavor: |
             latest=false
+          # The default label is github.sha, the caller's commit; the image is
+          # built from the tag's.
+          labels: |
+            org.opencontainers.image.revision=${{ steps.ver.outputs.revision }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
@@ -169,6 +175,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
       - name: The release exists
         run: gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName
       - name: Build the archives (make licences, then six go builds)
