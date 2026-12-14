@@ -7,12 +7,17 @@
 #   - the [tools] table of the root and each component mise.toml and
 #     mise.<env>.toml (mise.local.toml and mise.*.local.toml are personal and
 #     skipped)
-#   - sdk/tools/versions.env (GO/NODE/PNPM/JDK/MAVEN/PYTHON_VERSION)
+#   - sdk/tools/versions.env (GO/NODE/PNPM/JDK/MAVEN/PYTHON/MISE_VERSION)
 #   - server/go.mod's toolchain line
 #   - server/Dockerfile's golang:<version>-... base image
 #   - web/Dockerfile's node:<version>-... build image (a major-only tag is
 #     compared with the major of the node pins)
 #   - "packageManager": "pnpm@<version>" in the root and component package.json
+#   - .github/workflows: every MISE_VERSION: literal and every literal
+#     version: on a jdx/mise-action step (mise itself), and every literal
+#     node-version:. A mise-action step without version: installs whatever
+#     mise is newest, so it fails, as does ${{ env.MISE_VERSION }} in a
+#     workflow that neither sets MISE_VERSION nor loads sdk/tools/versions.env.
 # bash 3.2 compatible (no associative arrays).
 set -euo pipefail
 
@@ -20,7 +25,8 @@ root=${1:-$(git rev-parse --show-toplevel)}
 cd "$root" || exit 2
 
 pins=$(mktemp)
-trap 'rm -f "$pins"' EXIT
+bad=$(mktemp)
+trap 'rm -f "$pins" "$bad"' EXIT
 
 # add <tool> <version> <source>
 add() {
@@ -55,6 +61,7 @@ if [ -f sdk/tools/versions.env ]; then
 			tool["GO_VERSION"] = "go"; tool["NODE_VERSION"] = "node"
 			tool["PNPM_VERSION"] = "pnpm"; tool["JDK_VERSION"] = "java"
 			tool["MAVEN_VERSION"] = "maven"; tool["PYTHON_VERSION"] = "python"
+			tool["MISE_VERSION"] = "mise"
 		}
 		($1 in tool) && $2 != "" { printf "%s\t%s\t%s\n", tool[$1], $2, src }
 	' sdk/tools/versions.env >>"$pins"
@@ -93,6 +100,66 @@ for f in package.json */package.json; do
 	[ -z "$v" ] || add pnpm "$v" "$f (packageManager)"
 done
 
+# Workflows install mise and node outside mise.toml. One awk run per file
+# prints "pin<TAB>tool<TAB>version<TAB>source" and "bad<TAB>message" lines.
+# A step starts at a "- " line and ends at the next line indented no deeper
+# than its dash.
+for f in .github/workflows/*.yml .github/workflows/*.yaml; do
+	[ -f "$f" ] || continue
+	awk -v src="$f" -v q="'" '
+		function val(s) {
+			sub(/^[^:]*:[ \t]*/, "", s)
+			if (s !~ /^\$\{\{/) sub(/[ \t]+#.*/, "", s)
+			gsub("^[\"" q "]|[\"" q "]$", "", s)
+			return s
+		}
+		function endstep() {
+			if (mise) {
+				if (ver == "") printf "bad\t%s:%d: jdx/mise-action step without version:\n", src, start
+				else if (ver ~ /^\$\{\{[ \t]*env\.MISE_VERSION[ \t]*\}\}$/) envref = envref " " start
+				else if (ver ~ /^\$\{\{/) printf "bad\t%s:%d: jdx/mise-action version: must be a literal or ${{ env.MISE_VERSION }}, not %s\n", src, start, ver
+				else printf "pin\tmise\t%s\t%s:%d (mise-action version)\n", ver, src, start
+			}
+			instep = 0; mise = 0; ver = ""
+		}
+		/^[ \t]*(#|$)/ { next }
+		{
+			match($0, /^ */); ind = RLENGTH
+			body = substr($0, ind + 1)
+			if (instep && ind <= dash) endstep()
+			if (body ~ /^- /) {
+				if (!instep) { instep = 1; dash = ind; start = NR }
+				body = substr(body, 3); sub(/^[ \t]+/, "", body)
+			}
+			if (index($0, "versions.env") && index($0, "GITHUB_ENV")) loads = 1
+		}
+		instep && body ~ ("^uses:[ \t]*[\"" q "]?jdx/mise-action@") { mise = 1 }
+		instep && body ~ /^version:/ { ver = val(body) }
+		body ~ /^MISE_VERSION:/ {
+			v = val(body)
+			if (v ~ /^\$\{\{/) printf "bad\t%s:%d: MISE_VERSION: must be a literal, not %s\n", src, NR, v
+			else if (v != "") { literal = 1; printf "pin\tmise\t%s\t%s:%d (MISE_VERSION)\n", v, src, NR }
+		}
+		body ~ /^node-version:/ {
+			v = val(body)
+			if (v != "" && v !~ /^\$\{\{/) printf "pin\tnode\t%s\t%s:%d (node-version)\n", v, src, NR
+		}
+		END {
+			if (instep) endstep()
+			if (envref != "" && !literal && !loads) {
+				n = split(envref, at, " ")
+				for (i = 1; i <= n; i++)
+					printf "bad\t%s:%s: jdx/mise-action version: ${{ env.MISE_VERSION }}, which this workflow neither sets nor loads from sdk/tools/versions.env\n", src, at[i]
+			}
+		}
+	' "$f" | while IFS= read -r l; do
+		case $l in
+		pin"	"*) printf '%s\n' "${l#pin	}" >>"$pins" ;;
+		bad"	"*) printf '%s\n' "${l#bad	}" >>"$bad" ;;
+		esac
+	done
+done
+
 if [ ! -s "$pins" ]; then
 	echo "toolchain-check: no pins found under $root" >&2
 	exit 1
@@ -118,6 +185,11 @@ for m in $node_image_majors; do
 		echo "toolchain-check: web/Dockerfile builds with node $m, the node pins are major $node_majors" >&2
 	fi
 done
+
+if [ -s "$bad" ]; then
+	failed=1
+	sed 's/^/toolchain-check: /' "$bad" >&2
+fi
 
 if [ "$failed" -ne 0 ]; then
 	echo "toolchain-check: make every pin of a tool the same version" >&2
