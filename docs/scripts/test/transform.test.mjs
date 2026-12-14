@@ -5,8 +5,8 @@ import { splitTitle, parseStatus, renderPage } from '../lib/transform.mjs';
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
 // `repoPath` is relative to the repository root: the component's directory first.
-function entry(component, repoPath, destPath, slug, type = 'md') {
-  return { component, componentDir: component, repoPath, destPath, slug, kind: type };
+function entry(component, repoPath, destPath, slug) {
+  return { component, componentDir: component, repoPath, destPath, slug };
 }
 
 const adr14 = entry('sdk', 'sdk/docs/adr/ADR-0014-old.md', 'sdk/adr/adr-0014-old.md', 'reference/sdk/adr/adr-0014-old');
@@ -111,12 +111,4 @@ test('a page without an H1 takes its title from the filename', () => {
   const f = entry('server', 'server/docs/some_cool-page.md', 'server/some_cool-page.md', 'reference/server/some_cool-page');
   const out = render('just text\n', f, [f]);
   assert.match(out, /^title: "Some cool page"$/m);
-});
-
-test('an mmd entry renders a Diagram title and a mermaid fence', () => {
-  const f = entry('server', 'server/docs/diagrams/container.mmd', 'server/diagrams/container.md', 'reference/server/diagrams/container', 'mmd');
-  const out = render('graph TD\n  A-->B\n', f, [f]);
-  assert.match(out, /^title: "Diagram: container"$/m);
-  assert.ok(out.includes('```mermaid\ngraph TD\n  A-->B\n```'));
-  assert.ok(!out.includes('sidebar:'));
 });

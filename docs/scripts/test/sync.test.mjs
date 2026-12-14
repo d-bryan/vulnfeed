@@ -23,7 +23,6 @@ const manifest = {
   components,
   sources: [
     { component: 'alpha', dir: 'docs/adr', match: '\\.md$', dest: 'alpha/adr' },
-    { component: 'alpha', dir: 'docs/diagrams', match: '\\.mmd$', dest: 'alpha/diagrams' },
     { component: 'beta', dir: 'docs/specs', match: '-design\\.md$', dest: 'beta' },
     { component: 'gamma', dir: 'docs/adr', match: '\\.md$', dest: 'gamma/adr' },
     { component: 'delta', dir: 'docs/adr', match: '\\.md$', dest: 'delta/adr' },
@@ -50,7 +49,6 @@ async function setup() {
   const repo = await makeRepo(root, 'mono', {
     'alpha/docs/adr/0001-first.md': adr(1, 'Accepted'),
     'alpha/docs/adr/README.md': '# Index\n\nSee [first](0001-first.md).\n',
-    'alpha/docs/diagrams/flow.mmd': 'graph TD\n  A-->B\n',
     'alpha/docs/adr/notes.txt': 'ignored',
     'alpha/conf/app.yaml': APP_YAML,
     'alpha/api/openapi.yaml': MINI_SPEC,
@@ -87,21 +85,19 @@ test('sync writes the expected pages with matching slugs', async (t) => {
   assert.deepEqual(await listAll(outDir), [
     'alpha/adr/0001-first.md',
     'alpha/adr/index.md',
-    'alpha/diagrams/flow.md',
     'beta/2026-01-01-thing-design.md',
     'delta/adr/0001-d.md',
     'gamma/adr/0001-g.md',
   ]);
-  assert.equal(files.length, 6);
+  assert.equal(files.length, 5);
   assert.equal(head, repo.sha);
   assert.equal(commit, repo.sha);
   for (const f of files) {
     const text = await read(join(outDir, f.destPath));
     assert.match(text, new RegExp(`^slug: ${f.slug}$`, 'm'), f.destPath);
   }
-  const flow = files.find((f) => f.destPath === 'alpha/diagrams/flow.md');
-  assert.equal(flow.kind, 'mmd');
-  assert.equal(flow.repoPath, 'alpha/docs/diagrams/flow.mmd', 'the path is relative to the repository root');
+  const adr1 = files.find((f) => f.destPath === 'alpha/adr/0001-first.md');
+  assert.equal(adr1.repoPath, 'alpha/docs/adr/0001-first.md', 'the path is relative to the repository root');
   assert.match(await read(join(outDir, 'alpha/adr/index.md')), /\]\(\/vulnfeed\/reference\/alpha\/adr\/0001-first\/\)/);
   const first = await read(join(outDir, 'alpha/adr/0001-first.md'));
   assert.ok(first.includes(`from d-bryan/vulnfeed@${repo.sha}:alpha/docs/adr/0001-first.md.`), first);
@@ -559,7 +555,6 @@ test('sync writes sync-paths.txt: the files read, the listed directories and the
   assert.deepEqual(parseSyncPaths(text), [
     'alpha/conf/app.yaml',
     'alpha/docs/adr/',
-    'alpha/docs/diagrams/',
     'beta/docs/specs/',
     'delta/docs/adr/',
     'epsilon/README.md',

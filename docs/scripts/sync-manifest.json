@@ -6,9 +6,7 @@
   "components": { "server": "server", "sdk": "sdk", "web": "web", "charts": "deploy" },
   "syncPaths": { "out": "sync-paths.txt", "exclude": ["docs"] },
   "pins": { "content": "src/content/docs", "authored": ["index.mdx", "system", "getting-started", "server", "sdk"] },
-  "sources": [
-    { "component": "server", "dir": "docs/architecture/diagrams", "match": "^(roadmap|source-status)\\.mmd$", "dest": "server/diagrams" }
-  ],
+  "sources": [],
   "data": {
     "provenance": { "out": "src/data/provenance.json" },
     "releases":   { "out": "src/data/releases.json", "components": ["server", "sdk", "web", "charts"], "legacyUnprefixed": ["server"] },

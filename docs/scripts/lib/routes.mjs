@@ -4,7 +4,6 @@ import { posix } from 'node:path';
 export function destPathFor(dest, fileName) {
   let name = fileName.toLowerCase();
   if (name === 'readme.md') name = 'index.md';
-  if (name.endsWith('.mmd')) name = `${name.slice(0, -'.mmd'.length)}.md`;
   return posix.join(dest, name);
 }
 

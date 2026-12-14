@@ -213,7 +213,6 @@ async function planFiles(reader, manifest) {
         repoPath: reader.full(source.component, path),
         destPath,
         slug: slugFor(manifest.prefix, destPath),
-        kind: base.endsWith('.mmd') ? 'mmd' : 'md',
       });
     }
   }
