@@ -82,8 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Every branch and commit: the base must exist, and the secret scan
-          # covers the whole history.
+          # Every commit: the base must exist.
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -92,7 +91,6 @@ jobs:
           cache-dependency-path: |
             server/go.sum
             server/tools/oasdiff/go.sum
-            server/tools/gitleaks/go.sum
       # A pull request compares with its merge base, a push with the previous
       # master commit, so the check never skips.
       - name: base commit
@@ -127,11 +125,6 @@ jobs:
             export PR_LABELS
           fi
           scripts/contract-breaking.sh
-      # gitleaks runs from server/ (go tool -modfile needs the go.mod there)
-      # and scans the repository root with the root .gitleaksignore.
-      - name: gitleaks over every commit (pinned in tools/gitleaks/go.mod)
-        working-directory: .
-        run: make -C server secret-scan
 
   image:
     runs-on: ubuntu-24.04

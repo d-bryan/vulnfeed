@@ -46,8 +46,6 @@ mark() {
 	# deploy's version-check compares Chart.yaml with the manifest (DEV-4);
 	# the root Tiltfile is the local stack's (MR-DEP-021).
 	case "$p" in .release-please-manifest.json | release-please-config.json | Tiltfile) deploy=true ;; esac
-	# The server's secret-scan job reads the root ignore file (MR-ROOT-014).
-	case "$p" in .gitleaksignore) server=true ;; esac
 	case "$p" in mise.toml | .github/* | scripts/*) all ;; esac
 	case "$p" in mise.toml | .github/workflows/docs.yml | .github/workflows/docs-pages.yml) docs=true ;; esac
 	return 0

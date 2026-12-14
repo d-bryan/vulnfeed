@@ -48,7 +48,8 @@ check root-package "sdk web docs" package.json
 check manifest "deploy" .release-please-manifest.json
 check rp-config "deploy" release-please-config.json
 check root-tiltfile "deploy" Tiltfile
-check gitleaksignore "server" .gitleaksignore
+# The secret scan runs in repo-checks, which every change runs.
+check gitleaksignore "none" .gitleaksignore
 check mise "server sdk web deploy docs" mise.toml
 check workflow "server sdk web deploy" .github/workflows/ci.yml
 # The docs site's own workflows run it too.
