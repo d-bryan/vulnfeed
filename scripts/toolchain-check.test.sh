@@ -33,6 +33,7 @@ EOF
 	printf '# comment\nGO_VERSION=1.27.4\nNODE_VERSION=24.22.3\nPNPM_VERSION=12.22.0\nJDK_VERSION=temurin-21\nMISE_VERSION=2026.11.15\n' >"$d/sdk/tools/versions.env"
 	printf '[tools]\npnpm = "12.22.0"\n' >"$d/web/mise.toml"
 	printf '{\n  "name": "web",\n  "packageManager": "pnpm@12.22.0"\n}\n' >"$d/web/package.json"
+	printf 'FROM docker.io/library/node:24-alpine@sha256:abc AS build\nFROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:def AS web\n' >"$d/web/Dockerfile"
 	printf '[tools]\nnode = "24.22.3"\n' >"$d/docs/mise.toml"
 	printf '[tools]\ngo = "1.27.4"\n' >"$d/docs/mise.examples.toml"
 }
@@ -61,6 +62,10 @@ expect fail versions-env-differs 'sed -i.bak "s/^GO_VERSION=.*/GO_VERSION=1.27.5
 expect fail versions-env-java-differs 'sed -i.bak "s/^JDK_VERSION=.*/JDK_VERSION=temurin-25/" sdk/tools/versions.env'
 expect fail go-mod-toolchain-differs 'sed -i.bak "s/^toolchain .*/toolchain go1.27.5/" server/go.mod'
 expect fail dockerfile-golang-differs 'sed -i.bak "s/golang:1.27.4-/golang:1.27.5-/" server/Dockerfile'
+expect fail web-dockerfile-node-major-differs 'sed -i.bak "s/node:24-alpine/node:26-alpine/" web/Dockerfile'
+expect pass web-dockerfile-node-full-version-same 'sed -i.bak "s/node:24-alpine/node:24.22.3-alpine/" web/Dockerfile'
+expect fail web-dockerfile-node-full-version-differs 'sed -i.bak "s/node:24-alpine/node:24.21.0-alpine/" web/Dockerfile'
+expect pass web-dockerfile-without-node 'printf "FROM scratch\n" >web/Dockerfile'
 expect fail package-manager-differs 'printf "{\"packageManager\": \"pnpm@12.11.2\"}\n" >web/package.json'
 expect fail mise-env-file-differs 'printf "[tools]\ngo = \"1.26.0\"\n" >docs/mise.examples.toml'
 expect pass local-mise-file-skipped 'printf "[tools]\ngo = \"1.0.0\"\n" >web/mise.local.toml'

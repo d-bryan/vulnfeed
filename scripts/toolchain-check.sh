@@ -10,6 +10,8 @@
 #   - sdk/tools/versions.env (GO/NODE/PNPM/JDK/MAVEN/PYTHON_VERSION)
 #   - server/go.mod's toolchain line
 #   - server/Dockerfile's golang:<version>-... base image
+#   - web/Dockerfile's node:<version>-... build image (a major-only tag is
+#     compared with the major of the node pins)
 #   - "packageManager": "pnpm@<version>" in the root and component package.json
 # bash 3.2 compatible (no associative arrays).
 set -euo pipefail
@@ -69,6 +71,22 @@ if [ -f server/Dockerfile ]; then
 	done
 fi
 
+# web/Dockerfile's node build image. A full version is a pin like any other;
+# the usual major-only tag (node:24-alpine) is compared with the major of the
+# node pins below, so a Dependabot major bump of the image alone fails here.
+node_image_majors=
+if [ -f web/Dockerfile ]; then
+	while IFS= read -r v; do
+		case $v in
+		'') ;;
+		*.*) add node "$v" "web/Dockerfile (node image)" ;;
+		*) node_image_majors="$node_image_majors $v" ;;
+		esac
+	done <<IMAGES
+$(sed -n -E 's/^FROM .*[/:]node:([0-9][0-9.]*)[^0-9.].*/\1/p' web/Dockerfile)
+IMAGES
+fi
+
 for f in package.json */package.json; do
 	[ -f "$f" ] || continue
 	v=$(sed -n -E 's/.*"packageManager"[[:space:]]*:[[:space:]]*"pnpm@([^"+]+).*/\1/p' "$f")
@@ -92,6 +110,14 @@ while IFS= read -r tool; do
 done <<TOOLS
 $tools
 TOOLS
+
+node_majors=$(awk -F'\t' '$1 == "node" { split($2, p, "."); print p[1] }' "$pins" | sort -u | tr '\n' ' ' | sed 's/ $//')
+for m in $node_image_majors; do
+	if [ -n "$node_majors" ] && [ "$m" != "$node_majors" ]; then
+		failed=1
+		echo "toolchain-check: web/Dockerfile builds with node $m, the node pins are major $node_majors" >&2
+	fi
+done
 
 if [ "$failed" -ne 0 ]; then
 	echo "toolchain-check: make every pin of a tool the same version" >&2
