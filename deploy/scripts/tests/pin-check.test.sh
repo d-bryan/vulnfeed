@@ -30,6 +30,15 @@ check_case image-tag.yaml 1 "image-tag.yaml:3:"
 check_case image-ok.yaml 0
 check_case kind-node-tag.yaml 1 "kind-node-tag.yaml:3:"
 check_case latest-tag.yaml 1 "latest-tag.yaml:2:"
+# Compose files write images as variables (see the script's header).
+check_case compose-default-pinned.yaml 0
+check_case compose-default-unpinned.yaml 1 "compose-default-unpinned.yaml:3:"
+check_case compose-default-unpinned-nocolon.yaml 1 "compose-default-unpinned-nocolon.yaml:3:"
+check_case compose-default-local.yaml 0
+check_case compose-default-latest.yaml 1 "compose-default-latest.yaml:3: latest tag"
+check_case compose-required.yaml 0
+check_case compose-bare.yaml 1 "compose-bare.yaml:3:"
+
 check_case no-such-file.yml 2 "no-such-file.yml"
 
 exit $fail

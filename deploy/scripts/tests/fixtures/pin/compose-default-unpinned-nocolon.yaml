@@ -1,0 +1,3 @@
+services:
+  a:
+    image: ${A_IMAGE-ghcr.io/d-bryan/a:1.0}
