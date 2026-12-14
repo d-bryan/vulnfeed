@@ -62,7 +62,7 @@ podman compose -f compose.published.yaml down
 
 The data stays in a volume. Add `-v` to delete it.
 
-The README measured this path on 2026-12-10 with Podman 6.2.1 on an Apple silicon Mac: 5 s from `up` to the first CVE record with the images already pulled, plus 2.7 s to pull both images into an empty store. The images are 24 MB (`vulnfeed`) and 239 MB (`vulnfeed-ingest`), so your network sets the first-run time ([README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/server/README.md#from-the-published-images)).
+The README measured this path on 2026-12-10 with Podman 6.2.1 on an Apple silicon Mac: 5 s from `up` to the first CVE record with the images already pulled, plus 2.7 s to pull both images into an empty store. The images are 24 MB (`vulnfeed`) and 239 MB (`vulnfeed-ingest`), so your network sets the first-run time ([README](https://github.com/d-bryan/vulnfeed/blob/0340af4377fc94580cde020df272fe497a964b28/server/README.md#from-the-published-images)).
 
 ## From source
 
@@ -88,7 +88,7 @@ make export                                  # ingest all into ./data
 make export SYNC=msrc DEST=/srv/vulnfeed     # one source, another directory
 ```
 
-`make export` refuses a `DEST` with spaces or a leading `~`. On macOS, `DEST` has to be under a path the Podman machine shares, such as your home directory (`/tmp` is not shared). On Linux, `make export` maps the container's writer to your user: the deploy README records it working with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, and Docker on Linux as not tested ([deploy README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/server/deploy/README.md#export-to-a-host-directory)).
+`make export` refuses a `DEST` with spaces or a leading `~`. On macOS, `DEST` has to be under a path the Podman machine shares, such as your home directory (`/tmp` is not shared). On Linux, `make export` maps the container's writer to your user: the deploy README records it working with rootful and rootless Podman 6.2.1 on Fedora CoreOS 45 with SELinux enforcing, and Docker on Linux as not tested ([deploy README](https://github.com/d-bryan/vulnfeed/blob/0340af4377fc94580cde020df272fe497a964b28/server/deploy/README.md#export-to-a-host-directory)).
 
 ## When it breaks
 
@@ -98,4 +98,4 @@ make export SYNC=msrc DEST=/srv/vulnfeed     # one source, another directory
 
 ## Where to go next
 
-In `server/`, `make up` starts the same stack from source, `make sync` loads every enabled source and `make down` stops it. A full CVE ingest downloads about 3 GB and takes about 8 minutes. [The server's README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/server/README.md#quick-start) has the quick start these steps come from, and [its deploy README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/server/deploy/README.md) covers every source, the settings file, resource needs and the [demo data image](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/server/deploy/README.md#demo-data-image), a small prebuilt data set that the client and the charts can use without a sync. For how the binary is put together, read [the server page](/vulnfeed/system/server/).
+In `server/`, `make up` starts the same stack from source, `make sync` loads every enabled source and `make down` stops it. A full CVE ingest downloads about 3 GB and takes about 8 minutes. [The server's README](https://github.com/d-bryan/vulnfeed/blob/0340af4377fc94580cde020df272fe497a964b28/server/README.md#quick-start) has the quick start these steps come from, and [its deploy README](https://github.com/d-bryan/vulnfeed/blob/0340af4377fc94580cde020df272fe497a964b28/server/deploy/README.md) covers every source, the settings file, resource needs and the [demo data image](https://github.com/d-bryan/vulnfeed/blob/0340af4377fc94580cde020df272fe497a964b28/server/deploy/README.md#demo-data-image), a small prebuilt data set that the client and the charts can use without a sync. For how the binary is put together, read [the server page](/vulnfeed/system/server/).
