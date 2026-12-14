@@ -30,6 +30,6 @@ Each ADR records one decision, the options considered, and the consequences. ADR
 | [0024](0024-changelog-lists-requirement-changes.md) | The changelog lists requirement changes of the SDK-facing capabilities, amending ADR-0010 | Superseded by ADR-0027 |
 | [0025](0025-monorepo-in-tree-spec-intake.md) | In-tree spec intake from `../server/api/` in the monorepo; CI accepts only the workspace source, superseding ADR-0001 and ADR-0015 and amending ADR-0014 | Accepted |
 | [0026](0026-monorepo-pnpm-workspace.md) | One pnpm workspace and lockfile at the monorepo root for the SDK tooling, both generated TypeScript SDKs, web and docs, amending ADR-0020 | Accepted |
-| [0027](0027-release-please-owns-versions-changelog-and-tags.md) | release-please owns `VERSION`, `CHANGELOG.md` and the `sdk/v*` tags and releases; the SDK's API, requirement and tooling lines go into the release pull request, superseding ADR-0010 and ADR-0024 | Accepted |
+| [0027](0027-release-please-owns-versions-changelog-and-tags.md) | release-please owns `VERSION`, `CHANGELOG.md` and the `sdk/v*` tags and releases; the SDK's API, requirement and tooling lines go into the release pull request, superseding ADR-0010 and ADR-0024 | Accepted, amended by ADR-M008 |
 
 New ADRs use the next number and the same headings: Context, Options (when there were real alternatives), Decision, Consequences.
