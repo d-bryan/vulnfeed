@@ -56,12 +56,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The tagged commit, the one `image` builds, so make check runs on it;
-          # full history for origin/master and the tag (release-check.sh).
-          ref: ${{ inputs.tag }}
+          # origin/master and the tag, for release-check.sh.
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      # The commit `image` builds, so make check runs on it. A step, not the
+      # checkout's `ref:`, so act (which copies the local tree) can run it.
+      - name: Check out the tagged commit
+        env:
+          TAG: ${{ inputs.tag }}
+        run: git checkout --detach "refs/tags/$TAG"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
