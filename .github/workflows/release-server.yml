@@ -15,7 +15,7 @@
 # cannot exceed its caller): contents: write (archives -> upload to the
 # release), packages: write (images -> GHCR), and secrets: inherit (only
 # GITHUB_TOKEN is used). The `checks` job calls server.yml, which needs
-# contents: read.
+# contents: read and pull-requests: read.
 #
 # Actions are pinned by commit SHA, with the release in a comment (checked
 # 2026-11-27, all the latest release).
@@ -78,7 +78,10 @@ jobs:
   checks:
     # Every check of the server, as on a pull request, before anything is
     # published (the old release tag ran the same six before images and
-    # release).
+    # release). server.yml's history job reads pull request labels.
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/server.yml
 
   images:

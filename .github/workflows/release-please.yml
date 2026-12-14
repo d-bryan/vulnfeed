@@ -125,6 +125,7 @@ jobs:
     permissions:
       contents: write
       packages: write
+      pull-requests: read # release.yml -> release-server.yml -> server.yml
     uses: ./.github/workflows/release.yml
     with:
       server_tag: ${{ needs.release-please.outputs.server_tag }}
