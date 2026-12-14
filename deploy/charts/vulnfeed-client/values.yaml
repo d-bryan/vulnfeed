@@ -3,12 +3,12 @@
 nameOverride: ""
 fullnameOverride: ""
 
-# -- The client image: vulnfeed-client 0.1.0 from GHCR, pinned by its
+# -- The client image: vulnfeed-client 0.1.1 from GHCR, pinned by its
 # multi-platform index digest (linux/amd64, linux/arm64) and pulled
 # anonymously. Tilt replaces it with its own build (values/dev/). Another
 # image is pinned by digest, or a `localhost/<name>:<tag>` build loaded into
 # the cluster.
-image: ghcr.io/d-bryan/vulnfeed-client:0.1.0@sha256:983b49347ca890c76f63e05c77e35aa30fc5e30195589f757b79439d40cd7915
+image: ghcr.io/d-bryan/vulnfeed-client:0.1.1@sha256:32ed86ca9537495f8ecd5d4908cea49285ec3ede537488bf2ee32cc567425c7b
 
 imagePullSecrets: []
 
