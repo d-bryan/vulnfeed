@@ -1,0 +1,9 @@
+jobs:
+  check:
+    env:
+      COMPOSE: docker compose
+    steps:
+      - name: checkout
+        uses: actions/checkout@0000000000000000000000000000000000000000 # v0
+      - name: every check
+        run: make tools check

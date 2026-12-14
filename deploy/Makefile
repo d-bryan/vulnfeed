@@ -32,10 +32,10 @@ export HELM_UNITTEST_SHA256 := cc13dc1d4a50327f99472d9b058dda56024aa846e418358cc
 
 CHARTS := $(notdir $(wildcard charts/*))
 
-# What `make check` runs, and exactly the targets the jobs of the CI chain
-# (deploy.yml, deploy-build.yml, deploy-test.yml, deploy-package.yml) call;
-# scripts/parity-check.sh compares them. The branch rule is not here: it is
-# a step of the root ci.yml's repo-checks job (MR-DEP-013).
+# What `make check` runs. The root deploy.yml's one job calls `make tools
+# check`, which is these targets only because check: below runs
+# $(CHECK_TARGETS); scripts/parity-check.sh holds both. The branch rule is
+# not here: it is a step of the root ci.yml's repo-checks job (MR-DEP-013).
 CHECK_TARGETS := version-check lint render-check unit package repo-check compose-drift
 
 # Every tracked shell script.
@@ -145,8 +145,8 @@ script-test: ## Run the shell scripts' tests (scripts/tests/*.test.sh)
 	done
 
 .PHONY: ci
-ci: ## The charts' CI chain (deploy.yml) under act (needs Podman or DOCKER_HOST)
-	$(act_run) workflow_dispatch -W .github/workflows/deploy.yml
+ci: ## The charts' CI (deploy.yml) under act (needs Podman or DOCKER_HOST)
+	$(act_run) workflow_call -W .github/workflows/deploy.yml
 
 .PHONY: ci-pr-master-bad
 ci-pr-master-bad: ## Passes only if ci.yml's repo-checks job, under act, refuses a non-feature branch (staging) into master
