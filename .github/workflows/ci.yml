@@ -1,11 +1,10 @@
-# ci: the one entry point for pull requests and pushes (MR-ROOT-040, DEV-41,
-# ADR-M005). `changes` maps the changed files to the affected component
-# workflows with scripts/ci-paths.sh (the path table, in one place); each
-# component workflow is called only when its line says true, branch-flow
-# and repo-checks always run, and ci-ok fails if any of them failed or was
-# cancelled (a skipped workflow passes). Branch protection requires ci-ok and
-# branch-flow. Actions are pinned by commit SHA, with the release in a
-# comment.
+# ci: the one entry point for pull requests and pushes to master. `changes`
+# maps the changed files to the component workflows with scripts/ci-paths.sh
+# (the path table, in one place), and each is called only when its line says
+# true. repo-checks always runs: the branch rule and the repository-wide
+# checks. ci-ok, the one required check, fails if a needed job failed or was
+# cancelled, or if there was no path table (a skipped workflow passes).
+# Actions are pinned by commit SHA, with the release in a comment.
 name: ci
 
 on:
@@ -70,6 +69,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Branch names come from whoever opens the pull request: they reach the
+      # shell only as environment variables. Empty on a push, which passes.
+      - name: only feature, dependabot and release-please branches merge into master
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: scripts/branch-check.sh
       - name: every tool is pinned to one version (MR-ROOT-021)
         run: |
           scripts/toolchain-check.test.sh
@@ -98,9 +104,6 @@ jobs:
         run: |
           mise exec -C deploy -- shellcheck --version
           mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
-
-  branch-flow:
-    uses: ./.github/workflows/branch-flow.yml
 
   server:
     needs: changes
@@ -137,7 +140,7 @@ jobs:
     uses: ./.github/workflows/docs.yml
 
   ci-ok:
-    needs: [changes, repo-checks, branch-flow, server, sdk, web, deploy, docs]
+    needs: [changes, repo-checks, server, sdk, web, deploy, docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

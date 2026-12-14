@@ -35,7 +35,7 @@ CHARTS := $(notdir $(wildcard charts/*))
 # What `make check` runs, and exactly the targets the jobs of the CI chain
 # (deploy.yml, deploy-build.yml, deploy-test.yml, deploy-package.yml) call;
 # scripts/parity-check.sh compares them. The branch rule is not here: it is
-# the repository-wide job in the root branch-flow.yml (MR-DEP-013).
+# a step of the root ci.yml's repo-checks job (MR-DEP-013).
 CHECK_TARGETS := version-check lint render-check unit package repo-check compose-drift
 
 # Every tracked shell script.
@@ -149,9 +149,9 @@ ci: ## The charts' CI chain (deploy.yml) under act (needs Podman or DOCKER_HOST)
 	$(act_run) workflow_dispatch -W .github/workflows/deploy.yml
 
 .PHONY: ci-pr-master-bad
-ci-pr-master-bad: ## Passes only if ci.yml's branch-flow job, under act, refuses a non-feature branch (staging) into master
+ci-pr-master-bad: ## Passes only if ci.yml's repo-checks job, under act, refuses a non-feature branch (staging) into master
 	$(act_run) --expect-refusal "branch-check: only feature/<name> branches merge into master" \
-		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j branch-flow
+		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j repo-checks
 
 # The release for the charts' version tag, as a dry run: nothing is pushed or
 # uploaded off GitHub Actions (scripts/release.sh prints the commands). It

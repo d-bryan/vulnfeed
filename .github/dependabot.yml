@@ -1,7 +1,7 @@
 # Dependabot for the whole repository (MR-ROOT-044; replaces the charts'
 # deploy/.github/dependabot.yml, which covered GitHub Actions only). Updates
 # arrive weekly, minor and patch grouped per entry, as pull requests into
-# master from dependabot/... branches, which branch-flow accepts, so CI checks
+# master from dependabot/... branches, which branch-check accepts, so CI checks
 # them like any feature branch. Major updates arrive one per pull request.
 #
 # Not covered on purpose: the generated SDKs (sdk/go, sdk/java, sdk/python and
