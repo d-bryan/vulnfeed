@@ -59,6 +59,7 @@ check_case "a failed query is asked again" 0 "ci-ok passed" 2 '!\ncompleted succ
 check_case "a failure fails" 1 "concluded failure" 1 'completed failure\n' "$sha"
 check_case "in progress, then cancelled fails" 1 "concluded cancelled" 2 'in_progress null\ncompleted cancelled\n' "$sha"
 check_case "skipped is not success" 1 "concluded skipped" 1 'completed skipped\n' "$sha"
+check_case "  … saying how to recover" 1 "re-run ci's failed jobs for this commit, then, once ci-ok passes, re-run or dispatch this workflow" 1 'completed failure\n' "$sha"
 TIMEOUT=0 check_case "never there fails at the timeout, with what to do" 1 \
 	"re-run ci for this commit, then dispatch this workflow again" 1 '\n' "$sha"
 TIMEOUT=0 check_case "  … naming the last state" 1 "(last: in_progress null)" 1 'in_progress null\n' "$sha"

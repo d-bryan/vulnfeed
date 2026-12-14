@@ -53,7 +53,7 @@ while :; do
 		exit 0
 		;;
 	completed\ *)
-		echo "wait-ci-ok: ci-ok on $sha concluded ${state#completed }; nothing is published for a commit master's ci did not pass" >&2
+		echo "wait-ci-ok: ci-ok on $sha concluded ${state#completed }; nothing is published for a commit master's ci did not pass: re-run ci's failed jobs for this commit, then, once ci-ok passes, re-run or dispatch this workflow" >&2
 		exit 1
 		;;
 	esac
