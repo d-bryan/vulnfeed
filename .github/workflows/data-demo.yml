@@ -31,9 +31,8 @@ concurrency:
 jobs:
   repo-checks:
     # The repository's own checks, on the ref this workflow was dispatched
-    # from. The data-demo job checks out the release tag, which can predate
-    # scripts/, so they cannot run there. A scripts/pin-check.sh step goes here
-    # once that script exists (the root pin check, MR-ROOT-040).
+    # from (DEV-41). The data-demo job checks out the release tag, which can
+    # predate scripts/, so they cannot run there.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -42,6 +41,8 @@ jobs:
           persist-credentials: false
       - name: Every tool is pinned to one version
         run: scripts/toolchain-check.sh
+      - name: Actions, runners and images pinned (root pin check)
+        run: scripts/pin-check.sh
 
   data-demo:
     needs: repo-checks
