@@ -29,7 +29,7 @@ ENV VULNFEED_URL=http://vulnfeed:8080
 RUN pnpm --dir web exec vite build
 
 # nginxinc/nginx-unprivileged:stable-alpine (nginx 1.30.6); runs as UID 101 on 8080
-FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:4d831b13e3a78d153ba888f43a784a519944cb8f65a0fad07219a42e5db59456 AS web
+FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS web
 # OCI labels. The release workflow passes the real values; the source label is
 # what links the ghcr.io package to this repository.
 ARG CREATED="unknown"
