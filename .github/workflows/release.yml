@@ -5,7 +5,7 @@
 # the tag and the GitHub Release; the component workflows build and attach.
 #   server: release-server.yml (images, archives), then the pin bump PR
 #   sdk:    nothing: its sdk/v* tag starts release-sdk.yml
-#   web:    release-web.yml (image), then the pin bump PR
+#   web:    nothing: its web/v* tag starts release-web.yml
 #   charts: nothing: its charts/v* tag starts release-charts.yml
 # Nothing here touches the docs site (DEV-56): it generates its data when it
 # is built, and docs-pages.yml rebuilds it after each release-please run.
@@ -104,65 +104,3 @@ jobs:
           git push origin "$branch"
           gh pr create --base master --head "$branch" \
             --title "fix(charts): bump server images to $VERSION" --body-file "$RUNNER_TEMP/bump.md"
-
-  web:
-    needs: repo-checks
-    if: inputs.web_tag != ''
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/release-web.yml
-    with:
-      tag: ${{ inputs.web_tag }}
-      version: ${{ inputs.web_version }}
-    secrets: inherit
-
-  bump-web:
-    needs: web
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    environment: release
-    steps:
-      - name: checkout master
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: master
-          token: ${{ secrets.RELEASE_TOKEN }}
-      - name: load pinned versions
-        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
-      - name: tools from deploy/mise.toml
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-          working_directory: deploy
-          monorepo: false
-          install: true
-      - name: deploy's helm plugins and tools
-        run: make -C deploy tools
-      - name: pin the released image, then make -C deploy check
-        env:
-          VERSION: ${{ inputs.web_version }}
-        # pipefail: without it the pipe to tee hides a failing bump-images.sh
-        # (GitHub's default bash -e has none) and the next step finds nothing
-        # to commit.
-        run: |
-          set -o pipefail
-          scripts/bump-images.sh web "$VERSION" | tee "$RUNNER_TEMP/bump.md"
-      - name: commit the bump
-        env:
-          VERSION: ${{ inputs.web_version }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "feature/bump-web-$VERSION"
-          git add -A
-          git commit -m "fix(charts): bump web image to $VERSION"
-      - name: open the bump pull request
-        env:
-          VERSION: ${{ inputs.web_version }}
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          branch="feature/bump-web-$VERSION"
-          git push origin "$branch"
-          gh pr create --base master --head "$branch" \
-            --title "fix(charts): bump web image to $VERSION" --body-file "$RUNNER_TEMP/bump.md"

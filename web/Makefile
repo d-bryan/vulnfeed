@@ -89,11 +89,11 @@ ci: ## ci: the web workflow's check job (../.github/workflows/web.yml) under act
 ci-pr: ## ci-pr: the root CI workflow under act, as a pull request into master (event: ../.github/act/pull_request.json)
 	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
 
-# release-web.yml's verify job for an existing local tag web/vX.Y.Z; the event
-# sets "act": true, so the image job is skipped, and carries the workflow's
-# inputs. Run it from a clone with origin/master.
-RELEASE_EVENT = $(or $(TMPDIR),/tmp)/vulnfeed-web-act-release.json
-ci-release: ## ci-release: the release workflow's checks under act for TAG=web/vX.Y.Z (a local tag); nothing is published
+# release-web.yml's gate for an existing local tag web/vX.Y.Z: the tag is on
+# origin/master, and the manifest and web/package.json on its commit say its
+# version. The release itself runs no checks of its own: it waits for
+# master's ci-ok on that commit, which `make check` stands in for locally.
+# Run it from a clone with origin/master.
+ci-release: ## ci-release: the release gate (scripts/release-gate.sh) for TAG=web/vX.Y.Z (a local tag); nothing is published
 	@case '$(TAG)' in web/v*.*.*) ;; *) echo "usage: make ci-release TAG=web/vX.Y.Z (an existing local tag)" >&2; exit 2 ;; esac
-	@printf '{"act": true, "inputs": {"tag": "%s", "version": "%s"}}\n' '$(TAG)' '$(patsubst web/v%,%,$(TAG))' >'$(RELEASE_EVENT)'
-	$(call act_run,workflow_call -W .github/workflows/release-web.yml -e $(RELEASE_EVENT))
+	cd '$(REPO_ROOT)' && scripts/release-gate.sh '$(TAG)' web

@@ -40,7 +40,7 @@ help: ## List the targets
 		lint 'lint in $(LINT_COMPONENTS)' \
 		release-server 'archives and checksums into server/dist (release-snapshot); nothing published' \
 		release-sdk 'version rules and compatibility table (release-files); the SDK publishes nothing' \
-		release-web 'release-web.yml under act for TAG=web/vX.Y.Z (ci-release); nothing published' \
+		release-web 'release checks for TAG=web/vX.Y.Z (release-gate.sh); nothing published' \
 		release-deploy 'charts/v<chart version> as a dry run (ci-release); release-charts is the same' \
 		help 'this list'
 
