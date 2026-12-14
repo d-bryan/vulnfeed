@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { slugForDecision } from '../../src/lib/decisions.mjs';
+import { plainTitle, slugForDecision } from '../../src/lib/decisions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BASE = JSON.parse(await readFile(join(ROOT, 'scripts', 'sync-manifest.json'), 'utf8')).base;
@@ -17,8 +17,9 @@ test('each source file is a built page with one h1, its title from the file', as
     const slug = slugForDecision(name);
     const html = await readFile(join(ROOT, 'dist', 'decisions', slug === 'index' ? '' : slug, 'index.html'), 'utf8');
     assert.equal(html.match(/<h1[\s>]/g)?.length, 1, `${name}: one h1`);
-    const heading = (await readFile(join(ROOT, 'decisions', name), 'utf8')).match(/^#\s+(.+?)\s*$/m)[1];
+    const heading = plainTitle((await readFile(join(ROOT, 'decisions', name), 'utf8')).match(/^#\s+(.+?)\s*$/m)[1]);
     assert.ok(html.includes(heading.replace(/&/g, '&amp;')), `${name}: title ${heading} on the page`);
+    assert.ok(!html.match(/<title>[^<]*`/), `${name}: no backtick in the page title`);
   }
 });
 

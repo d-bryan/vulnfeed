@@ -8,6 +8,22 @@ const FENCE = /^\s*(`{3,}|~{3,})/;
 /** A link to a sibling ADR file, with an optional anchor: `](ADR-M001-monorepo.md#decision)`. */
 const SIBLING_LINK = /\]\((ADR-M\d+-[A-Za-z0-9-]+|README)\.md(#[^)\s]*)?\)/g;
 
+/** Inline code spans, blanked so a `](#x)` written as an example is not read as a link. */
+const INLINE_CODE = /(`+)(?!`).+?(?<!`)\1(?!`)/g;
+/** A link whose target is a fragment of this page or of a sibling file: the links validator cannot check it. */
+const ANCHOR_LINK = /\]\((#[^)\s]*|(?:ADR-M\d+-[A-Za-z0-9-]+|README)\.md#[^)\s]*)\)/;
+
+/** The text of a heading without its inline Markdown: code spans, links, emphasis. Page titles and sidebar labels are plain text. */
+export function plainTitle(markdown) {
+  return markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(`+)(?!`)\s?(.+?)\s?(?<!`)\1(?!`)/g, '$2')
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])/g, '$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Page id and trailing-slash directory name for a source file; the README is the section index. */
 export function slugForDecision(fileName) {
   const stem = fileName.replace(/\.md$/, '');
@@ -26,20 +42,31 @@ function slugForPage(id) {
  */
 export function prepareDecision(fileName, text, base = '') {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const originalLength = lines.length;
   const first = lines.findIndex((l) => l.trim() !== '');
   const heading = first === -1 ? null : /^#\s+(.+?)\s*$/.exec(lines[first]);
   if (!heading) throw new Error(`${fileName}: the first line must be a "# Title" heading`);
-  const title = heading[1];
+  const title = plainTitle(heading[1]);
+  if (!title) throw new Error(`${fileName}: the "# Title" heading is empty`);
   lines.splice(first, 1);
   while (lines[first]?.trim() === '') lines.splice(first, 1);
 
+  const removed = originalLength - lines.length; // heading and blank lines taken out at `first`
   const slug = slugForDecision(fileName);
   const prefix = `${base.replace(/\/+$/, '')}/decisions/`;
   let fenced = false;
   const body = lines
-    .map((line) => {
+    .map((line, i) => {
       if (FENCE.test(line)) fenced = !fenced;
       if (fenced) return line;
+      const anchor = ANCHOR_LINK.exec(line.replace(INLINE_CODE, ''));
+      if (anchor) {
+        // starlight-links-validator sees no heading ids on a page a loader renders (Astro adds them after its plugin
+        // runs), so it rejects every #anchor link into one. Fail here, naming the line, instead of in the validator.
+        throw new Error(
+          `${fileName}:${i + 1 + (i >= first ? removed : 0)}: the link target ${anchor[1]} points at a heading in a decisions page; the site's links validator rejects those. Link the page without the #anchor.`,
+        );
+      }
       return line.replace(SIBLING_LINK, (_, name, anchor = '') => {
         const sibling = slugForDecision(`${name}.md`);
         return `](${prefix}${sibling === 'index' ? '' : `${sibling}/`}${anchor})`;
@@ -84,9 +111,12 @@ export function decisionsLoader({ dir = './decisions' } = {}) {
 
       await sync();
       watcher?.add(basePath);
-      watcher?.on('change', (path) => {
-        if (path.startsWith(basePath)) sync().catch((e) => logger.error(String(e)));
-      });
+      // An ADR added or removed under `astro dev` reloads too (a rename is an unlink plus an add).
+      for (const event of ['change', 'add', 'unlink']) {
+        watcher?.on(event, (path) => {
+          if (path.startsWith(basePath) && path.endsWith('.md')) sync().catch((e) => logger.error(String(e)));
+        });
+      }
     },
   };
 }

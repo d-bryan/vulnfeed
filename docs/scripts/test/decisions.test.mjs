@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prepareDecision, slugForDecision } from '../../src/lib/decisions.mjs';
+import { plainTitle, prepareDecision, slugForDecision } from '../../src/lib/decisions.mjs';
 
 const DECISIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'decisions');
 
@@ -35,15 +35,42 @@ test('links to a sibling file become site-absolute links under the base', () => 
     '# T',
     '',
     '| [M001](ADR-M001-monorepo.md) | x |',
-    'see [the matrix](ADR-M005-propagation-matrix.md#decision) and [up](README.md)',
+    'see [the matrix](ADR-M005-propagation-matrix.md) and [up](README.md)',
     'and [elsewhere](../other.md) and [web](https://example.com/ADR-M001-monorepo.md)',
   ].join('\n');
   const { body } = prepareDecision('README.md', text, '/vulnfeed');
   assert.match(body, /\[M001\]\(\/vulnfeed\/decisions\/adr-m001-monorepo\/\)/);
-  assert.match(body, /\(\/vulnfeed\/decisions\/adr-m005-propagation-matrix\/#decision\)/);
+  assert.match(body, /\(\/vulnfeed\/decisions\/adr-m005-propagation-matrix\/\)/);
   assert.match(body, /\[up\]\(\/vulnfeed\/decisions\/\)/);
   assert.match(body, /\(\.\.\/other\.md\)/, 'a link out of the folder stays as written');
   assert.match(body, /\(https:\/\/example\.com\/ADR-M001-monorepo\.md\)/, 'an external link stays as written');
+});
+
+// starlight-links-validator sees no heading ids on a loader-rendered page, so it rejects every #anchor into
+// one (verified on Astro 7.4.14 with validator 0.27.1). The loader fails first and names the line.
+test('an #anchor link to a sibling page or to the same page is refused, with the line', () => {
+  const sibling = '# T\n\n## A\n\nsee [x](ADR-M005-propagation-matrix.md#decision)\n';
+  assert.throws(() => prepareDecision('ADR-M009-x.md', sibling, '/vulnfeed'), /ADR-M009-x\.md:5: .*ADR-M005-propagation-matrix\.md#decision.*without the #anchor/);
+  const same = '\n# T\n\ntext\n[up](#context)\n';
+  assert.throws(() => prepareDecision('ADR-M009-x.md', same), /ADR-M009-x\.md:5: .*#context/);
+});
+
+test('an #anchor inside a code span, a code fence or an external link is not a link into a decisions page', () => {
+  const text = '# T\n\nWrite `[x](#anchor)` like this, or [web](https://example.com/p#frag).\n\n```md\n[x](#anchor)\n```\n';
+  assert.doesNotThrow(() => prepareDecision('ADR-M009-x.md', text, '/vulnfeed'));
+});
+
+test('plainTitle strips inline code, links and emphasis from a heading', () => {
+  assert.equal(plainTitle('ADR-M004: No committed Go workspace (`go.work`)'), 'ADR-M004: No committed Go workspace (go.work)');
+  assert.equal(plainTitle('A **bold**, an *italic* and a [link](https://example.com/x) with snake_case_name'), 'A bold, an italic and a link with snake_case_name');
+  assert.equal(plainTitle('``a`b`` and `c`'), 'a`b and c');
+  assert.equal(plainTitle('Plain title'), 'Plain title');
+});
+
+test('the title of a heading with inline code comes out as plain text', () => {
+  const { data } = prepareDecision('ADR-M004-x.md', '# ADR-M004: No committed Go workspace (`go.work`)\n\ntext\n');
+  assert.equal(data.title, 'ADR-M004: No committed Go workspace (go.work)');
+  assert.throws(() => prepareDecision('ADR-M009-x.md', '# [](x)\n'), /heading is empty/);
 });
 
 test('links inside a code fence are not rewritten', () => {
@@ -56,7 +83,7 @@ test('every real source file prepares: a title, no relative .md link left', asyn
   assert.ok(names.includes('README.md') && names.filter((n) => n.startsWith('ADR-M')).length >= 5);
   for (const name of names) {
     const { data, body } = prepareDecision(name, await readFile(join(DECISIONS, name), 'utf8'), '/vulnfeed');
-    assert.ok(data.title, name);
+    assert.ok(data.title && !/[`*]/.test(data.title), `${name}: ${data.title}`);
     assert.doesNotMatch(body, /\]\((?:ADR-M|README)[^)]*\.md/, `${name} keeps a sibling .md link`);
   }
 });
