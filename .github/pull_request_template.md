@@ -1,11 +1,14 @@
 ## What and why
 
-<!-- One or two lines: what changes, and why. -->
+<!-- One or two lines: what changes, and why. Name the component(s): server, sdk, web, deploy, docs. -->
 
 ## Checks
 
-- [ ] `make check` passes.
-- [ ] A change to the charts, `values/dev/` or the Tiltfile: `make e2e` passes.
-- [ ] A change to the workflows or the Makefile: `make ci-pr` passes.
-- [ ] README, CONTRIBUTING and the chart READMEs (`make docs`) match the change.
-- [ ] A change to a chart's packaged files: every chart's `version:` is bumped, to the same version.
+- [ ] The checks of every component this touches, and of those downstream of it, pass: `mise run check`, or the component's own (the table in [CONTRIBUTING.md](../CONTRIBUTING.md#checks)).
+- [ ] Commits are Conventional Commits with a scope; moves (`git mv`) and content changes are separate commits.
+- [ ] The branch is `feature/<name>` and merges with a merge commit.
+- [ ] An API change (route, DTO, parameter, error shape) also regenerates the spec, the SDKs and the docs, in this pull request.
+- [ ] README, CONTRIBUTING and generated docs match the change (for the charts: `make -C deploy docs`).
+- [ ] A change to the charts, `deploy/values/dev/` or the Tiltfile: `make -C deploy e2e` passes.
+- [ ] A change to a workflow or a Makefile: it runs under act where it can (`make -C deploy ci`), and `actionlint` is clean.
+- [ ] No chart `version:` bump: release-please raises it in its release pull request. Image pins and `appVersion` come from `scripts/bump-images.sh`, not by hand.
