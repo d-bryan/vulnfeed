@@ -83,8 +83,21 @@ jobs:
           scripts/contract-breaking.test.sh
           scripts/bump-images.test.sh
           scripts/docs-sync-commit.test.sh
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      # shellcheck at deploy's pin, not whatever the runner image ships.
+      - name: shellcheck from deploy/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+          install: true
+          install_args: shellcheck
       - name: shellcheck the root scripts
-        run: shellcheck scripts/*.sh
+        run: |
+          mise exec -C deploy -- shellcheck --version
+          mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
 
   branch-flow:
     uses: ./.github/workflows/branch-flow.yml
