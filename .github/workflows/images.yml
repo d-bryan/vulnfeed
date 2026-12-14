@@ -1,0 +1,141 @@
+# The images of a server or web release: build and push X.Y.Z (and X.Y when
+# it is the newest of its minor, so an older patch never takes X.Y back),
+# for linux/amd64 and linux/arm64, never latest. Then the pull request that
+# pins them in deploy/, but only for the component's newest release, so a
+# rebuild of an older tag never moves deploy/ back. Called by
+# release-server.yml and release-web.yml; dispatched by hand (from master)
+# to rebuild an existing tag's images, which touches no archive, chart or
+# GitHub Release.
+name: images
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing release tag, server/vX.Y.Z or web/vX.Y.Z
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, server/vX.Y.Z or web/vX.Y.Z
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# A rebuild and the release of the same tag wait for each other, never cancel.
+concurrency:
+  group: images-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    permissions:
+      contents: read
+      checks: read # release-gate.yml waits for ci-ok
+    uses: ./.github/workflows/release-gate.yml
+    with:
+      tag: ${{ inputs.tag }}
+      components: server web
+
+  build:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+    # One image's failure does not cancel the other's push.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.gate.outputs.images) }}
+    steps:
+      # The commit the gate checked, not whatever the tag names by now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The semver patterns would parse the git ref (server/v0.1.4, or master
+      # on a dispatch), so they get the version. The default revision label is
+      # github.sha, the run's commit, not the tag's.
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.gate.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.gate.outputs.version }},enable=${{ needs.gate.outputs.latest_in_minor == 'true' }}
+          flavor: |
+            latest=false
+          labels: |
+            org.opencontainers.image.revision=${{ needs.gate.outputs.sha }}
+      # VERSION is the bare X.Y.Z: the server links it into the binary
+      # (`vulnfeed version`); both Dockerfiles write it to the OCI label.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CREATED=${{ steps.meta.outputs.created }}
+            REVISION=${{ needs.gate.outputs.sha }}
+            URL=${{ github.server_url }}/${{ github.repository }}
+            VERSION=${{ needs.gate.outputs.version }}
+
+  bump:
+    needs: [gate, build]
+    if: needs.gate.outputs.latest == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # RELEASE_TOKEN: a pull request opened with the workflow token starts no
+    # CI, so the bump could never pass ci-ok.
+    environment: release
+    permissions:
+      contents: read
+    # One bump per component at a time: two would branch from the same master.
+    concurrency:
+      group: bump-${{ needs.gate.outputs.component }}
+      cancel-in-progress: false
+    env:
+      COMPONENT: ${{ needs.gate.outputs.component }}
+      VERSION: ${{ needs.gate.outputs.version }}
+    steps:
+      - name: checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: helm-docs from deploy/mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+          install: true
+          install_args: helm-docs
+      # No make -C deploy check here: the bump pull request's ci-ok runs it.
+      - name: pin the released images and regenerate the chart READMEs
+        run: |
+          scripts/bump-images.sh --no-check "$COMPONENT" "$VERSION" >"$RUNNER_TEMP/bump.md"
+          cat "$RUNNER_TEMP/bump.md"
+          make -C deploy docs
+      - name: open the bump pull request
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: scripts/open-bump-pr.sh "$COMPONENT" "$VERSION" "$RUNNER_TEMP/bump.md"
