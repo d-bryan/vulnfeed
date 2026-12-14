@@ -20,7 +20,8 @@
 # deploy/compose.published.yaml (server/deploy/), and the client the hardening
 # of compose.yaml here; `make -C deploy compose-drift` compares them. The
 # images are pinned by the digest of their multi-platform index (linux/amd64,
-# linux/arm64), read from ghcr.io; bump them only to released versions.
+# linux/arm64), read from ghcr.io; the root scripts/bump-images.sh bumps them,
+# only to released versions (it does not touch the charts' version:).
 name: vulnfeed-client
 
 services:

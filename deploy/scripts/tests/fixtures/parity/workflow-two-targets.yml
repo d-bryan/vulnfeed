@@ -1,7 +1,7 @@
 jobs:
-  branch-flow:
+  version:
     steps:
-      - run: make branch-check
+      - run: make version-check
   lint:
     steps:
       - run: make lint && make unit

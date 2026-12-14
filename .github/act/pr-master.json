@@ -1,4 +1,5 @@
 {
+  "action": "opened",
   "pull_request": {
     "number": 1,
     "base": { "ref": "master" },

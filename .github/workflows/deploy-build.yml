@@ -1,7 +1,8 @@
-# build: the first link of the chain (ci.yml, release.yml). The branch rule,
-# the version rule, and the charts linted and rendered. Every job calls
-# exactly one make target; `make check` runs the same list (parity-check).
-name: build
+# deploy-build: the first link of the chain (deploy.yml). The version rule
+# and the charts linted and rendered. The branch rule is the repository-wide
+# branch-flow.yml's job (MR-DEP-013). Every job calls exactly one make
+# target; `make -C deploy check` runs the same list (parity-check).
+name: deploy-build
 
 on:
   workflow_call:
@@ -10,48 +11,31 @@ permissions:
   contents: read
 
 env:
-  # mise itself; the tools' versions come from mise.toml.
+  # mise itself; the tools' versions come from deploy/mise.toml.
   MISE_VERSION: 2026.11.15
 
-jobs:
-  branch-flow:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: tools from mise.toml
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-      # Branch names come from whoever opens the pull request: they reach the
-      # shell only as environment variables, never inside run (script
-      # injection).
-      - name: only feature branches merge into master
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: make branch-check
+defaults:
+  run:
+    working-directory: deploy
 
+jobs:
   version:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      # Full history, so master is there to compare with.
+      # No history needed: the rule compares the charts with
+      # .release-please-manifest.json, not with master.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: tools from mise.toml
+      - name: tools from deploy/mise.toml
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-      - name: a pull request into master bumps every changed chart's version
-        env:
-          BASE_REF: ${{ github.base_ref }}
+          working_directory: deploy
+          monorepo: false
+      - name: the charts share one version, the manifest's
         run: make version-check
 
   lint:
@@ -62,10 +46,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: tools from mise.toml
+      - name: tools from deploy/mise.toml
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
       - name: helm lint --strict, minimal and dev values
         run: make lint
 
@@ -77,9 +63,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: tools from mise.toml
+      - name: tools from deploy/mise.toml
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
       - name: kubeconform, digest pins, no NodePort or LoadBalancer
         run: make render-check

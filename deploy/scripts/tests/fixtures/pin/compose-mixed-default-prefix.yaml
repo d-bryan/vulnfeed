@@ -1,0 +1,3 @@
+services:
+  a:
+    image: ${A-localhost/}ghcr.io/evil:1${B}
