@@ -85,6 +85,15 @@ refuse "and not the tag, which is not what the binary reports" has "$log" "--bui
 log=$tmp/build-version.log
 run "$log" image BUILD_VERSION=0.5.0-snapshot+abcdef012345
 expect "BUILD_VERSION overrides the snapshot (serve and ingest)" is "$(grep -cF -- '--build-arg VERSION=0.5.0-snapshot+abcdef012345' "$log")" 2
+log=$tmp/empty-version.log
+export STUB_EXISTING="localhost/vulnfeed:local"
+run "$log" image BUILD_VERSION=
+refuse "an empty BUILD_VERSION fails make image" is "$code" 0
+expect "and says so" has "$log.out" "BUILD_VERSION is empty"
+refuse "and removes and builds nothing" has "$log" "rmi"
+refuse "(no build either)" has "$log" "build"
+run "$log" build BUILD_VERSION=
+refuse "an empty BUILD_VERSION fails make build" is "$code" 0
 log=$tmp/build.log
 run "$log" -n build BUILD_VERSION=0.5.0-snapshot+abcdef012345
 expect "make build links the version in with -X" has "$log.out" "-X github.com/d-bryan/vulnfeed/server/internal/buildinfo.version=0.5.0-snapshot+abcdef012345"
@@ -97,6 +106,19 @@ run "$log" image
 expect "default IMAGE_TAG is local (serve)" has "$log" "-t localhost/vulnfeed:local"
 expect "default IMAGE_TAG is local (ingest)" has "$log" "-t localhost/vulnfeed-ingest:local"
 refuse "skips tags that do not exist" has "$log" "rmi "
+
+# The build stage's ARG VERSION comes after every layer that does not use it
+# (a build argument is part of the cache key of each later layer, and the
+# version changes with every commit): `make licences` re-downloads its tool
+# modules, so an offline rebuild with a warm cache fails if it is rerun.
+build_line() { awk -v pat="$1" '/^FROM /{ stage = ($0 ~ / AS build$/) } stage && $0 ~ pat { print NR; exit }' "$root/Dockerfile"; }
+arg_line=$(build_line '^ARG VERSION=')
+expect "the build stage declares ARG VERSION" test -n "$arg_line"
+for pat in '^COPY Makefile' '^COPY tools/go-licenses' '^RUN make licences' '^RUN mkdir -p /out/vfdata'; do
+	line=$(build_line "$pat")
+	expect "'$pat' comes before ARG VERSION, so a new version keeps its layer" test -n "$line" -a "${line:-0}" -lt "${arg_line:-0}"
+done
+expect "ARG VERSION comes right before the go build that uses it" is "$(build_line '^RUN CGO_ENABLED=0')" "$((arg_line + 2))"
 
 # image-data refuses a missing or empty DEST, before any build.
 mkdir -p "$tmp/empty"

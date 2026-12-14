@@ -51,6 +51,12 @@ IMAGE_LABEL_ARGS = --build-arg CREATED="$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 	--build-arg REVISION="$(shell git rev-parse --short HEAD)"
 IMAGE_BUILD_ARGS = $(IMAGE_LABEL_ARGS) --build-arg VERSION="$(IMAGE_TAG)"
 BINARY_BUILD_ARGS = $(IMAGE_LABEL_ARGS) --build-arg VERSION="$(BUILD_VERSION)"
+
+# A failed snapshot-version.sh leaves BUILD_VERSION empty; linking or labelling
+# "" would put no version in the binary, so the targets that use it stop here.
+.PHONY: check-build-version
+check-build-version:
+	@[ -n '$(BUILD_VERSION)' ] || { echo "BUILD_VERSION is empty (scripts/snapshot-version.sh failed): pass BUILD_VERSION=X.Y.Z-snapshot+<revision>" >&2; exit 2; }
 # DEFAULTS
 .DEFAULT_GOAL := help
 .PHONY: build test test-integration lint spec tidy check image image-data image-version image-targets-test e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-test up sync export down clean clean-image schemas
@@ -59,7 +65,7 @@ help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
 
-build: ## build: compile the single binary to bin/vulnfeed (NFR-004), reporting the snapshot version (BUILD_VERSION)
+build: check-build-version ## build: compile the single binary to bin/vulnfeed (NFR-004), reporting the snapshot version (BUILD_VERSION)
 	go build -ldflags "-X $(VERSION_VAR)=$(BUILD_VERSION)" -o bin/vulnfeed ./cmd/vulnfeed
 
 test: ## test: run every unit test with the race detector
@@ -169,7 +175,7 @@ check: lint test hooks-test image-targets-test release-test export-test spec api
 
 # image builds serve and ingest only: the data image needs an export
 # (image-data). It replaces only its own two tags at IMAGE_TAG.
-image: clean-image ## image: build the serve and ingest images as localhost/vulnfeed{,-ingest}:$(IMAGE_TAG) (default local, what compose runs)
+image: check-build-version clean-image ## image: build the serve and ingest images as localhost/vulnfeed{,-ingest}:$(IMAGE_TAG) (default local, what compose runs)
 	$(ENGINE) build --target serve -t $(SERVE_IMAGE) $(BINARY_BUILD_ARGS) -f Dockerfile .
 	$(ENGINE) build --target ingest -t $(INGEST_IMAGE) $(BINARY_BUILD_ARGS) -f Dockerfile .
 

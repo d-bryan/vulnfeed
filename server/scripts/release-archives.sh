@@ -31,7 +31,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 dist=${DIST:-dist}
 platforms=${PLATFORMS:-"linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"}
 version_var=github.com/d-bryan/vulnfeed/server/internal/buildinfo.version
-semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+# SemVer 2.0.0 without build metadata: no leading zeros, no empty identifiers.
+semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$'
 
 usage() {
 	sed -n '/^#   release-archives/,/^# Run it/p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -87,7 +88,7 @@ if [ "$snapshot" -eq 1 ]; then
 		exit 2
 	fi
 	# GoReleaser's `{{ incpatch .Version }}-snapshot`.
-	version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))-snapshot"
+	version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#${BASH_REMATCH[3]} + 1))-snapshot"
 	# What the binary reports: the same, with the revision as build metadata.
 	binary_version=$("$here/snapshot-version.sh" --base "$base")
 else

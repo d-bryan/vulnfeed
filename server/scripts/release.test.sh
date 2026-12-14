@@ -70,6 +70,12 @@ expect "the revision is 12 characters" is "$(snapver | sed 's/.*+//' | tr -d '\n
 g tag server/v0.1.8
 expect "a server/ tag is the base too: server/v0.1.8 gives 0.1.9" is "$(snapver)" "0.1.9-snapshot+$rev12"
 g tag -d server/v0.1.8 >/dev/null
+g tag server/v0.3.0-rc.1
+refuse "a pre-release latest tag is refused, like release-archives.sh --snapshot" snapver
+expect "and the message says to pass --base" has "$tmp/snap.err" "pre-release"
+expect "--base still works then" is "$(snapver --base 0.2.9)" "0.2.10-snapshot+$rev12"
+g tag -d server/v0.3.0-rc.1 >/dev/null
+expect "a patch with a leading zero is decimal: --base 0.1.08 gives 0.1.9" is "$(snapver --base 0.1.08)" "0.1.9-snapshot+$rev12"
 expect "--base 0.2.9 gives 0.2.10-snapshot" is "$(snapver --base 0.2.9)" "0.2.10-snapshot+$rev12"
 expect "--base takes a server/v prefix" is "$(snapver --base server/v1.0.0)" "1.0.1-snapshot+$rev12"
 refuse "--base that is not X.Y.Z fails" snapver --base 1.0
@@ -121,6 +127,9 @@ expect "and the minor tag 0.1" has "$tmp/images.out" "[0.1.4, 0.1]"
 expect "the VERSION build argument (label and the binary's -X version) is exactly 0.1.4" has "$STUB_LOG" "--build-arg VERSION=0.1.4"
 images v0.1.3
 expect "release-images still takes a pre-monorepo v0.1.3" is "$code" 0
+images server/v0.1.4+build.5
+expect "release-images refuses build metadata (a + cannot be in an image tag)" is "$([ "$code" -ne 0 ] && echo refused)" refused
+refuse "and builds nothing" has "$STUB_LOG" "build"
 images sdk/v0.1.4
 expect "release-images refuses sdk/v0.1.4" is "$([ "$code" -ne 0 ] && echo refused)" refused
 images ""
@@ -244,6 +253,11 @@ expect "no version is refused" rejects "$tmp/bad"
 expect "--snapshot with a version is refused" rejects "$tmp/bad" --snapshot 0.1.4
 expect "--base without --snapshot is refused" rejects "$tmp/bad" --base 0.1.4 0.1.5
 expect "a snapshot base that is not X.Y.Z is refused" rejects "$tmp/bad" --snapshot --base 0.1
+expect "a snapshot base that is a pre-release is refused" rejects "$tmp/bad" --snapshot --base 0.2.0-rc.1
+expect "a release version with a leading zero is refused" rejects "$tmp/bad" 01.2.3
+expect "a pre-release numeric identifier with a leading zero is refused" rejects "$tmp/bad" 1.2.3-rc.01
+PLATFORMS="linux/amd64" archives "$tmp/snap08" --snapshot --base 0.1.08
+expect "a snapshot base with a leading zero patch is decimal (0.1.9-snapshot)" test -f "$tmp/snap08/vulnfeed_0.1.9-snapshot_linux_amd64.tar.gz"
 refuse "DIST=. is refused" env DIST=. "$root/scripts/release-archives.sh" --licences-dir "$lic" --clean 0.1.4
 refuse "a missing licences directory is refused" env DIST="$tmp/bad" "$root/scripts/release-archives.sh" --licences-dir "$tmp/nope" 0.1.4
 refuse "refusals leave no dist behind" test -e "$tmp/bad/checksums.txt"
