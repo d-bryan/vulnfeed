@@ -71,7 +71,7 @@ jobs:
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       - name: tools from deploy/mise.toml
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: deploy
@@ -95,7 +95,7 @@ jobs:
       # The docs sync names the last commit of its source paths (DEV-10), so
       # it runs after the bump commit and is committed on its own (DEV-45).
       - name: node and pnpm from docs/mise.toml
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: docs
@@ -178,7 +178,7 @@ jobs:
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       - name: tools from deploy/mise.toml
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: deploy
@@ -201,7 +201,7 @@ jobs:
           git commit -m "fix(charts): bump web image to $VERSION"
       # As in bump-server: the docs sync is its own commit after the bump.
       - name: node and pnpm from docs/mise.toml
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: docs
@@ -256,7 +256,7 @@ jobs:
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       - name: node and pnpm from docs/mise.toml
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: docs
