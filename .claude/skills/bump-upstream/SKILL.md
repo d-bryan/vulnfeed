@@ -39,8 +39,10 @@ Each one either needs a chart change or a line in the report saying why it doesn
 
 ## 3. Apply
 
+Once the images are published, `scripts/bump-images.sh server <version>` (from the repository root) does the reference part of this step: it reads the index digests, then pins `serve.image` (and `data.image` when `<version>-demo` is published), `appVersion`, both `compose.published.yaml` files (`server/deploy/` and `deploy/compose/`), the unit tests' default references and the Tiltfile's default local tag, then runs `make -C deploy docs check` (MR-ROOT-042). After a release, `release.yml` runs it and opens the pull request itself; run it by hand only to redo a bump.
+
 - `charts/vulnfeed/values.yaml`: `serve.image` and `data.image`, with the version in a comment for a digest.
-- `charts/vulnfeed/Chart.yaml`: `appVersion` set to the release without the `v`. Bump the chart `version` (patch for a reference-only change, minor when templates or values changed), and the same `version` in every other `charts/*/Chart.yaml` (`version-check`).
+- `charts/vulnfeed/Chart.yaml`: `appVersion` set to the release without the `v`. Leave the chart `version` alone: release-please's charts release pull request sets it in both charts (ADR-M003; `version-check` requires both to equal `.release-please-manifest.json`).
 - The template, values and unit-test changes found in step 2 (the unit tests name the default image references).
 - `make docs` for the chart READMEs.
 
@@ -48,4 +50,4 @@ Each one either needs a chart change or a line in the report saying why it doesn
 
 Run the `verify-charts` skill, including `make e2e` (set `VULNFEED_IMAGE_TAG` if the local tag isn't the chart's default yet): images are runtime changes.
 
-Then commit `build(chart): bump vulnfeed to <version>`. The body lists the references, old and new, and the upstream changes handled. Merge into `master` with `--no-ff` only if the owner has asked for local merges. Never push.
+Then commit `fix(charts): bump server images to <version>` (a `fix` so release-please cuts the next charts patch release). The body lists the references, old and new, and the upstream changes handled. Merge into `master` with `--no-ff` only if the owner has asked for local merges. Never push.
