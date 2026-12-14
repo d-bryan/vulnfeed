@@ -45,26 +45,34 @@ func TestVersionReport(t *testing.T) {
 			name: "tagged, clean",
 			info: testBuildInfo("v0.1.0", map[string]string{"vcs.revision": "4c21f38aaaa", "vcs.modified": "false"}),
 			ok:   true,
-			want: versionReport{Version: "v0.1.0", Revision: "4c21f38aaaa", Modified: false, Go: "go1.27.4", Upstreams: upstreams},
+			want: versionReport{Version: "0.1.0", Revision: "4c21f38aaaa", Modified: false, Go: "go1.27.4", Upstreams: upstreams},
 		},
 		{
 			name: "dirty",
 			info: testBuildInfo("v0.1.1-0.20261127120000-4c21f38aaaa+dirty", map[string]string{"vcs.revision": "4c21f38aaaa", "vcs.modified": "true"}),
 			ok:   true,
-			want: versionReport{Version: "v0.1.1-0.20261127120000-4c21f38aaaa+dirty", Revision: "4c21f38aaaa", Modified: true, Go: "go1.27.4", Upstreams: upstreams},
+			want: versionReport{Version: "0.1.1-0.20261127120000-4c21f38aaaa+dirty", Revision: "4c21f38aaaa", Modified: true, Go: "go1.27.4", Upstreams: upstreams},
 		},
 		{
 			name: "no VCS information",
 			info: testBuildInfo("(devel)", nil),
 			ok:   true,
-			want: versionReport{Version: "(devel)", Revision: "", Modified: false, Go: "go1.27.4", Upstreams: upstreams},
+			want: versionReport{Version: "0.0.0-snapshot", Revision: "", Modified: false, Go: "go1.27.4", Upstreams: upstreams},
+		},
+		{
+			// A local build in the monorepo: go.mod is not at the repository
+			// root, so Go stamps the revision but leaves "(devel)".
+			name: "devel with a revision",
+			info: testBuildInfo("(devel)", map[string]string{"vcs.revision": "4c21f38aaaa0123456789", "vcs.modified": "true"}),
+			ok:   true,
+			want: versionReport{Version: "0.0.0-snapshot+4c21f38aaaa0.dirty", Revision: "4c21f38aaaa0123456789", Modified: true, Go: "go1.27.4", Upstreams: upstreams},
 		},
 		{
 			name: "no build information",
 			info: nil,
 			ok:   false,
 			want: versionReport{
-				Version: buildinfo.Unknown, Go: buildinfo.Unknown,
+				Version: "0.0.0-snapshot", Go: buildinfo.Unknown,
 				Upstreams: map[string]string{
 					"go-cve-dictionary": buildinfo.Unknown, "go-cpe-dictionary": buildinfo.Unknown,
 					"goval-dictionary": buildinfo.Unknown, "windows-vuln-feed": buildinfo.Unknown,
@@ -102,7 +110,7 @@ func TestVersionCommand(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &r); err != nil {
 		t.Fatalf("stdout is not a JSON object: %v: %q", err, stdout)
 	}
-	if r.Version == "" || r.Go == "" || len(r.Upstreams) != 4 {
+	if r.Version == "" || r.Version == "(devel)" || r.Go == "" || len(r.Upstreams) != 4 {
 		t.Errorf("report %+v lacks a version, the Go version or the four upstreams", r)
 	}
 }

@@ -1,6 +1,6 @@
 # vulnfeed
 
-[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml?query=branch%3Amaster)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
 [![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=server/v*)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
@@ -132,7 +132,7 @@ Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned in 
 Run `mise trust && mise install` once in the checkout before any `make` target: `mise.toml` pins Go 1.27.4, the version in `go.mod`'s toolchain line, and with mise activated in your shell (or through `mise exec -- make check`) that Go is the one the build uses, whatever the host's package manager has installed.
 
 ```sh
-make build              # bin/vulnfeed
+make build              # bin/vulnfeed, reporting the snapshot version (scripts/snapshot-version.sh)
 make test               # unit tests with the race detector
 make test-integration   # the unit tests with the integration build tag
 make lint               # golangci-lint
@@ -144,15 +144,14 @@ make licences           # the licence of every linked module, into build/licence
 
 ### Releases
 
-A version tag (`vX.Y.Z`) makes CI publish the `serve` and `ingest` images, for `linux/amd64` and `linux/arm64`, to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` (tags `X.Y.Z` and `X.Y`), and a GitHub release with the archives below. CI runs lint, the unit tests, the contract diff, the breaking-change check and the secret scan, and never starts a database; see [`CONTRIBUTING.md`](CONTRIBUTING.md). To build the archives locally:
+A server release (tag `server/vX.Y.Z`, cut by release-please) makes CI publish the `serve` and `ingest` images, for `linux/amd64` and `linux/arm64`, to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` (tags `X.Y.Z` and `X.Y`), and attach the archives below to the GitHub release. Releases up to `v0.1.3` have the older tag form `vX.Y.Z`. CI runs lint, the unit tests, the contract diff, the breaking-change check and the secret scan, and never starts a database; see [`CONTRIBUTING.md`](CONTRIBUTING.md). To build the archives locally:
 
 ```sh
-make release-check      # validate .goreleaser.yml
-make release-snapshot   # every archive and checksums.txt into dist/; nothing is published
+make release-snapshot   # every archive and checksums.txt into dist/, named for the next patch; nothing is published
 cd dist && shasum -a 256 -c checksums.txt
 ```
 
-goreleaser builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64: a `tar.gz` per target (`zip` for Windows) holding the binary, `LICENSE`, `README.md` and the third-party licences, and a SHA-256 `checksums.txt`. Linux is the supported and tested runtime, the one the images and the compose deployment use; the Windows and macOS builds compile but are not tested beyond `version`. A build from a tagged commit reports that tag in `vulnfeed version`.
+`scripts/release-archives.sh` builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64: a `tar.gz` per target (`zip` for Windows) holding the binary, `LICENSE`, `README.md` and the third-party licences, and a SHA-256 `checksums.txt`. Linux is the supported and tested runtime, the one the images and the compose deployment use; the Windows and macOS builds compile but are not tested beyond `version`. `vulnfeed version` always reports a SemVer in its `version` field, set at link time (`-ldflags -X`) because Go stamps a module version only when `go.mod` is at the repository root, which it no longer is: exactly `X.Y.Z` in a release archive and a release image, and `<next patch>-snapshot+<12-character revision>` (with `.dirty` after the revision for a modified tree, from `scripts/snapshot-version.sh`) in anything built here: `make build`, `make image`, `make release-snapshot`. A plain `go build` or `go run` reports `0.0.0-snapshot+<revision>`, and `go install .../server/cmd/vulnfeed@server/vX.Y.Z` reports `X.Y.Z`. The `revision` field is the full commit.
 
 ## Design
 

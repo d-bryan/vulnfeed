@@ -36,7 +36,7 @@ func TestIntegrationSuiteStaysOutOfCheckAndCI(t *testing.T) {
 	}
 	for _, l := range []string{"stack.sh", "compose.yaml", "sdktool fixtures"} {
 		if strings.Contains(string(workflow), l) {
-			t.Errorf("ci.yml mentions %s", l)
+			t.Errorf("%s mentions %s", ciWorkflowFile, l)
 		}
 	}
 }

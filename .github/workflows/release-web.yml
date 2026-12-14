@@ -1,0 +1,149 @@
+# Release of the web client: the image ghcr.io/<owner>/vulnfeed-client, tagged
+# X.Y.Z and X.Y and never latest, for linux/amd64 and linux/arm64.
+#
+# A reusable workflow, called by release.yml when release-please reports
+# web--release_created. release-please has already pushed the tag web/vX.Y.Z
+# (on the merge commit of its release PR, on master) and created the GitHub
+# Release with its notes, so this workflow creates no release. After it,
+# release.yml runs scripts/bump-images.sh. A tag that fails here is never
+# moved: fix forward and let release-please cut the next patch version.
+#
+# verify runs before anything is published: scripts/release-check.sh (the tag
+# is on master and web/package.json's version equals it), then every make
+# check target. image builds from the repository root (context: ., file:
+# web/Dockerfile), because the SDK is a workspace package.
+#
+# Locally, `make -C web ci-release TAG=web/vX.Y.Z` runs verify under act; the
+# event sets "act": true, which skips the image job.
+#
+# Actions are pinned by commit SHA, with the release in a comment (the same
+# pins as web.yml and the server's image job).
+name: release-web
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release-please tag, web/vX.Y.Z.
+        type: string
+        required: true
+      version:
+        description: The tag without the web/v prefix, X.Y.Z.
+        type: string
+        required: true
+    outputs:
+      digest:
+        description: The pushed image's manifest digest (sha256:...).
+        value: ${{ jobs.image.outputs.digest }}
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The most this workflow needs; the calling job grants it.
+    permissions:
+      contents: read
+    # A release is never cancelled half-way.
+    concurrency:
+      group: web-release-verify-${{ inputs.tag }}
+      cancel-in-progress: false
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # origin/master and the tag, for release-check.sh.
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      # The commit `image` builds, so make check runs on it. A step, not the
+      # checkout's `ref:`, so act (which copies the local tree) can run it.
+      - name: Check out the tagged commit
+        env:
+          TAG: ${{ inputs.tag }}
+        run: git checkout --detach "refs/tags/$TAG"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: The tag is on master and matches web/package.json
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          scripts/release-check.sh "$TAG"
+          if [ "web/v$VERSION" != "$TAG" ]; then
+            echo "release-web: version input $VERSION does not match tag $TAG" >&2
+            exit 1
+          fi
+      - name: pnpm at the root package.json's packageManager version (corepack)
+        working-directory: .
+        run: corepack enable pnpm
+      - name: Install the workspace (root, frozen lockfile)
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+      - name: Install (frozen lockfile, then the workspace SDK's dist/)
+        run: make install
+      - name: Every CI check
+        run: make check
+
+  image:
+    needs: verify
+    if: ${{ !github.event.act }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: web-release-image-${{ inputs.tag }}
+      cancel-in-progress: false
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit the tag points at is the one release-check verified.
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - id: commit
+        name: The tagged commit, for the image's revision label
+        run: echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/vulnfeed-client
+          # The ref is web/vX.Y.Z, which the semver type cannot parse, so the
+          # stripped version is passed as value=.
+          tags: |
+            type=semver,pattern={{version}},value=${{ inputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
+          flavor: |
+            latest=false
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # The repository root: web/Dockerfile copies the root workspace
+          # files and sdk/typescript-fetch (web/Dockerfile.dockerignore keeps
+          # the rest out of the context).
+          context: .
+          file: web/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CREATED=${{ steps.meta.outputs.created }}
+            REVISION=${{ steps.commit.outputs.sha }}
+            URL=${{ github.server_url }}/${{ github.repository }}
+            VERSION=${{ inputs.version }}

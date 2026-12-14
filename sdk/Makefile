@@ -1,5 +1,6 @@
-# vulnfeed-sdk. Every check CI runs is a target here; CI jobs only call make,
-# and `make check` runs CHECK_TARGETS in the same order as the CI jobs
+# vulnfeed SDK (sdk/ of the monorepo). Every check CI runs is a target here; the
+# jobs of the root ../.github/workflows/sdk.yml only call make, and `make check`
+# runs CHECK_TARGETS in the same order as those jobs
 # (tools/sdktool/repocheck/ci_parity_test.go holds the two together).
 
 include tools/versions.env
@@ -31,8 +32,6 @@ else
 SELECTED := $(SDK_TARGETS)
 endif
 unexport LANG
-# make release-prep VERSION=x.y.z: only a command line VERSION names a release.
-RELEASE := $(if $(filter command line,$(origin VERSION)),$(VERSION))
 CHECK_LANG = @if [ -n "$(filter-out $(SDK_TARGETS),$(SELECTED))" ]; then \
 	echo "unknown target \"$(SELECTED)\"; valid targets: $(SDK_TARGETS)" >&2; exit 2; fi
 
@@ -43,7 +42,7 @@ MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise exec --)
 # Maven for the handwritten Java tests. They resolve the SDK from the local Maven
 # repository, which keeps every version ever built, so the version comes from VERSION
 # and tests/java/pom.xml names none: a copy there would go stale at the next
-# release-prep and test an old jar.
+# release and test an old jar.
 JAVA_TESTS = cd tests/java && $(MISE) mvn -B -q -Dvulnfeed-sdk.version=$(shell cat VERSION)
 # pnpm from mise.toml (ADR-0020). The generated TypeScript SDKs install from the
 # monorepo's root workspace lockfile (ADR-0026); every other JavaScript package
@@ -52,15 +51,16 @@ PNPM := $(MISE) pnpm
 # Docker writes as root unless told otherwise; rootless Podman maps to the caller.
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
-# Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := branch-check images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
+# Append a target here and a matching CI job in ../.github/workflows/sdk.yml together.
+# branch-check is not one: the root workflow branch-flow judges every pull request.
+CHECK_TARGETS := images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
+.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
 
-## branch-check: a pull request into master must come from feature/<name> or dependabot/..., never from master (ADR-0023; job branch-flow)
+## branch-check: a pull request into master must come from feature/<name> or dependabot/..., never from master (ADR-0023; the repository's check is the root workflow branch-flow)
 # BASE_REF and HEAD_REF are a pull request's target and source branch, read by the
 # shell so a branch name is never expanded by make. Unset (a push, or a local run),
 # there is no pull request to judge and the check passes.
@@ -71,9 +71,9 @@ branch-check: $(SDKTOOL)
 images-check: $(SDKTOOL)
 	$(SDKTOOL) image-check
 
-## workflow-check: the CI workflow lint: pinned actions, fixed runner images (job workflows)
+## workflow-check: the lint of every root workflow (pinned actions, fixed runner images, no tag pushes), and the SDK's rules for sdk.yml (job workflows)
 workflow-check: $(SDKTOOL)
-	$(SDKTOOL) workflow-lint
+	$(SDKTOOL) workflow-lint -dir ../.github/workflows -sdk sdk.yml
 
 ## sdktool-check: go vet, golangci-lint and go test for sdktool (job sdktool)
 sdktool-check:
@@ -81,7 +81,7 @@ sdktool-check:
 
 ## spec-check: subset rule fixtures, lock source guard, spec pipeline, drift (job spec)
 spec-check: rules-check lock-source spec
-	$(SDKTOOL) drift spec CHANGELOG.md
+	$(SDKTOOL) drift spec
 
 ## rules-check: the subset rules against their fixtures, with the pinned Spectral (needs Node)
 rules-check:
@@ -106,7 +106,7 @@ spec-intake: $(SDKTOOL)
 		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 	$(MAKE) spec
 
-## pin: historical rebuilds only: pin an old d-bryan/vulnfeed release, make pin TAG=vX.Y.Z; CI and release-prep refuse its lock (ADR-0025; the intake is make spec-intake)
+## pin: historical rebuilds only: pin an old d-bryan/vulnfeed release, make pin TAG=vX.Y.Z; CI and make release-pr refuse its lock (ADR-0025; the intake is make spec-intake)
 pin: $(SDKTOOL)
 	@test -n "$(TAG)" || { echo "usage: make pin TAG=vX.Y.Z (historical rebuilds only; the intake is make spec-intake)" >&2; exit 2; }
 	$(SDKTOOL) pin --tag $(TAG) \
@@ -263,33 +263,26 @@ docs: $(SDKTOOL)
 docs-check: docs
 	$(SDKTOOL) drift docs/api
 
-## bump-check: VERSION grew enough for the changes since the latest sdk/v* tag (ADR-0010)
+## bump-check: VERSION, which release-please sets, grew enough for the changes since the latest sdk/v* tag (ADR-0027)
 bump-check: $(SDKTOOL)
 	$(SDKTOOL) bump-check --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 
-## changelog: the Requirements and Tooling lines of CHANGELOG.md since the latest tag
+## changelog: print the SDK's lines for the release pull request: API, requirement and tooling changes since the latest sdk/v* tag; writes no file (release-please writes CHANGELOG.md, ADR-0027). Use make -s
 changelog: $(SDKTOOL)
-	$(SDKTOOL) changelog-tooling
+	@$(SDKTOOL) changelog --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 
 ## compat: the README compatibility table
 compat: $(SDKTOOL)
 	$(SDKTOOL) compat
 
-## release-files: changelog, table and version rules, failing on drift (job release-files)
-release-files: compat changelog bump-check
-	$(SDKTOOL) drift README.md CHANGELOG.md
+## release-files: compatibility table and version rules, failing on drift (job release-files)
+release-files: compat bump-check
+	$(SDKTOOL) drift README.md
 
-## release-prep: prepare the release commit of VERSION=x.y.z; it never tags (the owner tags)
-release-prep: $(SDKTOOL)
-	@test -n "$(RELEASE)" || { echo "usage: make release-prep VERSION=x.y.z" >&2; exit 2; }
-	$(SDKTOOL) release-prep --version $(RELEASE)$(if $(RELEASE_DATE), --date $(RELEASE_DATE))
+## release-pr: on the SDK's release pull request, regenerate every SDK, the docs and the compatibility table from the VERSION release-please set; refuses every lock but a clean workspace intake; never tags (ADR-0027)
+release-pr: $(SDKTOOL)
+	CI=true $(SDKTOOL) lock source
 	$(MAKE) --no-print-directory generate docs compat
-	@echo "release-prep: $(RELEASE) prepared, not tagged; run make test-integration before tagging sdk/v$(RELEASE)"
-
-## release-notes: check tag TAG=sdk/vX.Y.Z against VERSION and master and write its changelog section to build/release-notes.md (workflow release)
-release-notes: $(SDKTOOL)
-	@test -n "$(TAG)" || { echo "usage: make release-notes TAG=sdk/vX.Y.Z" >&2; exit 2; }
-	$(SDKTOOL) release-notes --tag "$(TAG)" --out build/release-notes.md
 
 ## generate-check: regenerate every SDK and fail on drift (job generate)
 generate-check: generate

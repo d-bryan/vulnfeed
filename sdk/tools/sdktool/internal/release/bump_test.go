@@ -100,6 +100,10 @@ func TestCompatibleSpecChangeNeedsMinor(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "minor bump is required") {
 		t.Fatalf("BumpCheck = %v", err)
 	}
+	// Scenario: Release pull request with too small a bump
+	if !strings.Contains(err.Error(), `"Release-As: 1.3.0"`) {
+		t.Fatalf("BumpCheck = %v; want the release-please footer that fixes it", err)
+	}
 }
 
 // Scenario: Tooling only change

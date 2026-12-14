@@ -1,0 +1,209 @@
+# contract: a change to the API contract fails fast, in the order of the
+# propagation matrix (07 section 4, ADR-M005), each job needing the previous
+# one: the committed spec matches the server, a breaking change is announced,
+# the SDKs are regenerated from it and build and pass their tests, the web
+# client type-checks and builds against the workspace SDK, and the docs sync
+# and build. Called by ci.yml when server/api/** or sdk/** changes
+# (scripts/ci-paths.sh).
+name: contract
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spec-drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: regenerate the spec
+        run: go run ./cmd/vulnfeed spec
+      - name: fail if api/ differs from the committed spec
+        run: git diff --exit-code api/
+
+  breaking:
+    needs: spec-drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch and the history, so the merge base exists.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/tools/oasdiff/go.sum
+      # The merge base for a pull request, the previous tip for a push.
+      - name: merge base
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD)
+          else
+            base=${BEFORE:-HEAD^1}
+            case "$base" in *[!0]*) ;; *) base=HEAD^1 ;; esac
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - name: a breaking change needs a major info.version increase (oasdiff, pinned in server/tools/oasdiff)
+        working-directory: server
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: make api-breaking BASE="$BASE"
+      # Labels come from the pull request event: they reach the shell only as
+      # environment variables.
+      - name: a breaking change needs the breaking-api label and a '!' commit
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+          EVENT: ${{ github.event_name }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: scripts/contract-breaking.sh
+
+  sdk-regen:
+    needs: breaking
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ENGINE: docker
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The intake reads the server's release tags (SDK ADR-0025).
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      - name: toolchains from sdk/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: false
+          install: true
+      - name: intake of the in-tree spec (workspace source)
+        run: make spec-intake
+      - name: the committed lock and derived spec match the intake
+        run: make spec-check
+      - name: the committed SDKs match the generator
+        run: make generate-check
+      - name: API references and their drift
+        run: make docs-check
+
+  sdk-build:
+    needs: sdk-regen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [typescript-fetch, typescript-angular, go, java, python]
+    env:
+      ENGINE: docker
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      - name: toolchains from sdk/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: false
+          install: true
+      - name: build, unit tests, contract tests against the Prism mock
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make build test-unit test-contract LANG="$TARGET"
+
+  web:
+    needs: sdk-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: load pinned versions
+        working-directory: .
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: node and pnpm from web/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: web
+          monorepo: false
+          install: true
+      # The workspace install builds the TypeScript SDK (its prepare script),
+      # which web resolves through workspace:* (SDK ADR-0026).
+      - name: workspace install (frozen lockfile)
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+      - name: typecheck, test and build against the workspace SDK
+        run: make typecheck test build
+
+  docs:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # provenance.json names the last commit of the synced paths and
+          # releases.json reads the tags (DEV-10).
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        working-directory: .
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: node and pnpm from docs/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: docs
+          monorepo: false
+          install: true
+      - name: workspace install (frozen lockfile)
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+      - name: synced data, ERD and build are current
+        run: make sync-check erd-check build

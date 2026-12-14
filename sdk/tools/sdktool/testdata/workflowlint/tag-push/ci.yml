@@ -1,0 +1,13 @@
+name: release
+on:
+  workflow_call: {}
+permissions:
+  contents: read
+jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # v5.0.0
+      - name: push the tag
+        run: git push origin refs/tags/server/v1.0.0

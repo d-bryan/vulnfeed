@@ -14,16 +14,24 @@ MATRIX=(
   "data:vulnfeed-data:./data"
 )
 
-# Resolve semver tag from first argument or exact git tag on HEAD
-RAW_TAG="${1:-$(git describe --tags --exact-match 2>/dev/null || true)}"
+# Resolve semver tag from first argument or exact git tag on HEAD. The
+# monorepo's server tags are server/vX.Y.Z (the older ones are vX.Y.Z); the
+# server/ prefix is dropped, and --match leaves out the sdk/, web/ and charts/
+# tags a bare `git describe` would also take.
+RAW_TAG="${1:-$(git describe --tags --exact-match --match 'server/v[0-9]*' --match 'v[0-9]*' 2>/dev/null || true)}"
+RAW_TAG="${RAW_TAG#server/}"
 TARGET_FILTER="${2:-}"
 
-if [[ -z "$RAW_TAG" || ! "$RAW_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
-  echo "Usage: $0 <vX.Y.Z> [serve|ingest|data]" >&2
-  echo "Error: Pass a valid semver tag starting with 'v' (e.g., v0.1.0) or check out a tagged commit." >&2
+if [[ -z "$RAW_TAG" || ! "$RAW_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+  echo "Usage: $0 <[server/]vX.Y.Z> [serve|ingest|data]" >&2
+  echo "Error: Pass a valid semver tag (e.g., server/v0.1.0 or v0.1.0) or check out a tagged commit." >&2
   exit 1
 fi
 
+# Release images: the binary inside reports exactly this X.Y.Z (the Dockerfile
+# feeds the VERSION build argument into -ldflags -X) and the OCI label says the
+# same. A pre-release (X.Y.Z-rc.1) keeps its suffix. Build metadata (+...) is
+# refused above: the version is also the image tag, and a tag cannot hold a +.
 VERSION="${RAW_TAG#v}"
 MINOR_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
 REVISION="$(git rev-parse HEAD)"

@@ -1,9 +1,8 @@
 ---
 paths:
   - ".github/**"
-  - "server/.github/**"
   - ".githooks/**"
-  - "server/.goreleaser.yml"
+  - "server/scripts/release-*.sh"
   - ".gitleaksignore"
   - "server/.golangci.yml"
   - "server/tools/**"
@@ -25,7 +24,6 @@ Every tool has its own module file and runs as `go tool -modfile=tools/<name>/go
 | gitleaks | v8.30.1 | `tools/gitleaks/` | `make secret-scan` |
 | oasdiff | v1.41.0 | `tools/oasdiff/` | TEST-006 |
 | go-licenses | v2.0.1 | `tools/go-licenses/` | `make licences` |
-| goreleaser | v2.20.3 | `tools/goreleaser/` | `make release-*`, with `.goreleaser.yml` |
 | sqlc | v1.31.1 | `tools/sqlc/` | `make sqlc`, `make sqlc-check` |
 
 Never put a tool in the main `go.mod`. The tools do not build in one graph: gopls breaks on golangci-lint's `golang.org/x/tools`, and gitleaks on its `charmbracelet` libraries. A tool there would also change the modules compiled into the binary.
@@ -35,16 +33,18 @@ Never put a tool in the main `go.mod`. The tools do not build in one graph: gopl
 - depguard holds the module boundaries: per-module `source-*` rules; `shared` for non-test files under `internal/` outside `internal/source`; and `cmd`.
 - forbidigo bans every package-level `viper.*` identifier except `viper.New`.
 
-## CI (`.github/workflows/ci.yml`)
+## CI (the root `.github/workflows/`)
 
-CI never starts a database (`simplify-ci-release`).
+CI never starts a database (`simplify-ci-release`). The monorepo's `ci.yml` calls `server.yml` when `scripts/ci-paths.sh` says a change affects the server (ADR-M005); branch protection requires `ci-ok` and `branch-flow`.
 
-- Pull requests into `master`, and pushes to `master`, run `lint`, then `test` (unit tests), plus `spec` (TEST-005), `sqlc` (`make sqlc-check`: the committed `sqlitedb` code matches the pinned sqlc and no generated file is untracked), `breaking-change` (TEST-006) and `secret-scan`.
+- `server.yml` (reusable, `working-directory: server`) runs `lint`, then `test` (unit tests), plus `spec` (TEST-005), `sqlc` (`make sqlc-check`: the committed `sqlitedb` code matches the pinned sqlc and no generated file is untracked), `breaking-change` (TEST-006) and `secret-scan` (from the repository root, over the whole history).
+- A contract change also runs `contract.yml` (spec drift, the breaking gate with the `breaking-api` label, SDK regeneration, web, docs).
 - Pull requests come from `feature/<name>` branches and merge with a merge commit, so the checks recorded on the branch's commits reach `master` unchanged.
-- A `v*` tag runs those checks and `tag-on-master`, which requires the tagged commit to be on `master` (push `master` before the tag; `v0.1.2` failed here and published nothing). Then come:
-  - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags, never `latest`. `fail-fast` is off, so one image failing does not cancel the other. The data image is not built here: its context is an export, which a checkout never has;
-  - `release`: goreleaser's GitHub release. `release.disable` is false only under `GITHUB_ACTIONS`.
-- `data-demo.yml` (SRV-05) is manual only (`workflow_dispatch` with a release tag): it checks free disk (10 GiB), exports `DEMO_SYNC` with that release's published ingest image, and pushes `vulnfeed-data:X.Y.Z-demo` for amd64 and arm64. Publishing third-party data stays the owner's call per release.
+- Releases (ADR-M003): release-please opens the server release pull request; merging it creates the tag `server/vX.Y.Z` and the GitHub Release, and `release.yml` calls `release-server.yml`, which runs `server.yml` again, checks the tagged commit is on `master` (`tag-on-master`), then:
+  - `images`: serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR with version and minor tags (the stripped version), never `latest`. `fail-fast` is off. The data image is not built here: its context is an export, which a checkout never has;
+  - `archives`: `scripts/release-archives.sh` (D3 (c), replacing GoReleaser) builds the tar.gz/zip archives and `checksums.txt` and attaches them to the release.
+  - Then `release.yml` runs `scripts/bump-images.sh server <version>` and opens the pin bump pull request.
+- `data-demo.yml` (SRV-05) is manual only (`workflow_dispatch` with a `server/vX.Y.Z` tag): it checks free disk (10 GiB), exports `DEMO_SYNC` with that release's published ingest image, and pushes `vulnfeed-data:X.Y.Z-demo` for amd64 and arm64. Publishing third-party data stays the owner's call per release.
 - Integration tests and e2e run only locally.
 
 ## Git hooks and contributing

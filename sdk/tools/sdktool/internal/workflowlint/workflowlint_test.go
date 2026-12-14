@@ -13,10 +13,24 @@ func fixture(name string) string {
 	return filepath.Join("..", "..", "testdata", "workflowlint", name)
 }
 
-func TestCleanWorkflowPasses(t *testing.T) {
+// findings runs the lint on a fixture with the given SDK files and returns its
+// finding lines and error.
+func findings(t *testing.T, dir, sdk string) ([]string, error) {
+	t.Helper()
 	var out bytes.Buffer
-	if err := Run([]string{"-dir", fixture("clean")}, &out); err != nil {
-		t.Fatalf("Run = %v, stdout %q", err, out.String())
+	err := Run([]string{"-dir", fixture(dir), "-sdk", sdk}, &out)
+	text := strings.TrimRight(out.String(), "\n")
+	if text == "" {
+		return nil, err
+	}
+	return strings.Split(text, "\n"), err
+}
+
+func TestCleanWorkflowPasses(t *testing.T) {
+	for _, sdk := range []string{"", "ci.yml"} {
+		if lines, err := findings(t, "clean", sdk); err != nil {
+			t.Fatalf("-sdk %q: Run = %v, findings %q", sdk, err, lines)
+		}
 	}
 }
 
@@ -24,33 +38,39 @@ func TestCleanWorkflowPasses(t *testing.T) {
 func TestEachRuleFiresOnce(t *testing.T) {
 	cases := []struct {
 		fixture string
+		sdk     string // the SDK's workflows; "" lints with the repository rules only
 		want    []string
 	}{
+		// Repository rules, for every root workflow.
 		// Scenario: Action referenced by tag
-		{"action-by-tag", []string{"ci.yml: build: checkout:", "actions/checkout@v4", "full commit SHA"}},
+		{"action-by-tag", "", []string{"ci.yml: build: checkout:", "actions/checkout@v4", "full commit SHA"}},
+		{"latest-runner", "", []string{"ci.yml: build: -:", "ubuntu-latest"}},
+		// Scenario: Tag pushed from a workflow
+		{"tag-push", "", []string{"ci.yml: tag: push the tag:", "git push of tags"}},
+		// Scenario: Release that would create its tag
+		{"release-no-verify", "", []string{"release.yml: release: create the release:", "--verify-tag"}},
+		// The SDK's rules, for sdk.yml.
+		{"action-by-tag", "ci.yml", []string{"ci.yml: build: checkout:", "full commit SHA"}},
+		{"latest-runner", "ci.yml", []string{"ci.yml: build: -:", "ubuntu-latest"}},
 		// Scenario: Publish step added
-		{"npm-publish", []string{"ci.yml: build: release:", "npm publish"}},
-		{"git-tag", []string{"ci.yml: build: tag:", "git tag"}},
-		{"gh-release", []string{"ci.yml: build: release:", "gh release create"}},
-		{"publish-action", []string{"ci.yml: build: release:", "softprops/action-gh-release"}},
-		{"write-permission", []string{"ci.yml: -: -:", "contents: write"}},
-		{"latest-runner", []string{"ci.yml: build: -:", "ubuntu-latest"}},
-		// Scenario: Release outside a tag workflow
-		{"release-no-verify", []string{"release.yml: release: create the release:", "--verify-tag"}},
-		{"release-top-write", []string{"release.yml: -: -:", "contents: write"}},
-		{"job-write-pr", []string{"ci.yml: build: -:", "contents: write"}},
-		{"release-git-tag", []string{"release.yml: release: create the release:", "git tag"}},
+		{"npm-publish", "ci.yml", []string{"ci.yml: build: release:", "npm publish"}},
+		{"git-tag", "ci.yml", []string{"ci.yml: build: tag:", "git tag"}},
+		// Scenario: Release in an SDK workflow
+		{"gh-release", "ci.yml", []string{"ci.yml: build: release:", "gh release create", "release-please"}},
+		{"publish-action", "ci.yml", []string{"ci.yml: build: release:", "softprops/action-gh-release"}},
+		{"write-permission", "ci.yml", []string{"ci.yml: -: -:", "contents: write"}},
+		{"job-write-pr", "ci.yml", []string{"ci.yml: build: -:", "contents: write"}},
+		// Scenario: SDK workflow missing
+		{"clean", "sdk.yml", []string{"sdk.yml: -: -: missing"}},
 	}
 	for _, c := range cases {
-		t.Run(c.fixture, func(t *testing.T) {
-			var out bytes.Buffer
-			err := Run([]string{"-dir", fixture(c.fixture)}, &out)
+		t.Run(c.fixture+"/"+c.sdk, func(t *testing.T) {
+			lines, err := findings(t, c.fixture, c.sdk)
 			if err == nil {
 				t.Fatal("Run = nil, want a failure")
 			}
-			lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
 			if len(lines) != 1 {
-				t.Fatalf("got %d findings, want 1:\n%s", len(lines), out.String())
+				t.Fatalf("got %d findings, want 1:\n%s", len(lines), strings.Join(lines, "\n"))
 			}
 			for _, w := range c.want {
 				if !strings.Contains(lines[0], w) {
@@ -61,11 +81,39 @@ func TestEachRuleFiresOnce(t *testing.T) {
 	}
 }
 
-// Scenario: Release of a pushed tag
-func TestReleaseWorkflowOfAPushedTagPasses(t *testing.T) {
-	var out bytes.Buffer
-	if err := Run([]string{"-dir", fixture("release-ok")}, &out); err != nil {
-		t.Fatalf("Run = %v, stdout %q", err, out.String())
+// Scenario: Another component's release
+// Images, chart pushes, write permissions, the release of an existing tag and
+// a tag made through the API are for the release workflows of the other
+// components; the repository rules allow them.
+func TestOtherComponentsMayPublish(t *testing.T) {
+	for _, dir := range []string{"repo-publishes", "release-ok", "write-permission", "npm-publish"} {
+		if lines, err := findings(t, dir, ""); err != nil {
+			t.Fatalf("%s: Run = %v, findings:\n%s", dir, err, strings.Join(lines, "\n"))
+		}
+	}
+}
+
+// The same release workflow, held to the SDK's rules, is refused on every count.
+func TestSDKRulesRefuseEveryPublishingStep(t *testing.T) {
+	lines, err := findings(t, "repo-publishes", "release.yml")
+	if err == nil {
+		t.Fatal("Run = nil, want a failure")
+	}
+	want := []string{
+		"release.yml: images: -: permissions packages: write",
+		"release.yml: images: build and push: uses docker/build-push-action with push: true",
+		"release.yml: images: push the data image: publishes or tags (image push)",
+		"release.yml: release: -: permissions contents: write",
+		"release.yml: release: release the existing tag: publishes (gh release create)",
+		"release.yml: release: tag the Go module through the API: publishes or tags (tag through the API)",
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("got %d findings, want %d:\n%s", len(lines), len(want), strings.Join(lines, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(lines[i], w) {
+			t.Errorf("finding %d = %q, want prefix %q", i, lines[i], w)
+		}
 	}
 }
 
@@ -79,7 +127,7 @@ func TestMissingDirectoryIsAFailureNamingIt(t *testing.T) {
 func TestOutputIsReproducible(t *testing.T) {
 	testutil.Twice(t, func() ([]byte, error) {
 		var out bytes.Buffer
-		err := Run([]string{"-dir", fixture("npm-publish")}, &out)
+		err := Run([]string{"-dir", fixture("repo-publishes"), "-sdk", "release.yml"}, &out)
 		return append(out.Bytes(), []byte(err.Error())...), nil
 	})
 }

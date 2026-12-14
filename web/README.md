@@ -1,6 +1,6 @@
 # vulnfeed-client
 
-[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml?query=branch%3Amaster)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
 [![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=web%2F*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases?q=web%2F)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 

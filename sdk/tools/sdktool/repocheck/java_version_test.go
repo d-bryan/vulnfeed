@@ -10,7 +10,7 @@ import (
 
 // The Java tests resolve the SDK from the local Maven repository, where every
 // version ever built stays installed. A version written in tests/java/pom.xml
-// goes stale at the next release-prep and then silently tests an old jar
+// goes stale at the next release and then silently tests an old jar
 // (passing locally, failing in CI's empty repository), so the Makefile passes
 // the version from VERSION and the pom names none.
 func TestJavaTestsTakeTheSDKVersionFromVersionFile(t *testing.T) {

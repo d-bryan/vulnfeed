@@ -24,11 +24,11 @@ func ciJobs(t *testing.T, workflow []byte) []ciJob {
 	t.Helper()
 	var doc yaml.Node
 	if err := yaml.Unmarshal(workflow, &doc); err != nil {
-		t.Fatalf("ci.yml: %v", err)
+		t.Fatalf("%s: %v", ciWorkflowFile, err)
 	}
 	jobs := mappingValue(doc.Content[0], "jobs")
 	if jobs == nil {
-		t.Fatal("ci.yml has no jobs")
+		t.Fatalf("%s has no jobs", ciWorkflowFile)
 	}
 	makeCall := regexp.MustCompile(`^make\s+(.+)$`)
 	variable := regexp.MustCompile(`\S+=(\$\{\{[^}]*\}\}|\S*)`)

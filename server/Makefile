@@ -2,10 +2,11 @@
 # tests, the committed spec (TEST-005), breaking changes against master
 # (TEST-006), the committed sqlc output, go mod tidy -diff, and the secret
 # scan of the whole git history.
-# CI (.github/workflows/ci.yml) runs lint, the unit tests, the spec diff, the
-# breaking-change check, the sqlc check and the secret scan, but neither the
-# tests behind the integration tag nor the compose deployment: run
-# `make test-integration` and `make e2e` by hand (simplify-ci-release).
+# CI (.github/workflows/server.yml, called by ci.yml) runs lint, the unit
+# tests, the spec diff, the breaking-change check, the sqlc check and the
+# secret scan, but neither the tests behind the integration tag nor the compose
+# deployment: run `make test-integration` and `make e2e` by hand
+# (simplify-ci-release). Releases are release-server.yml.
 ENGINE ?= podman
 GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move
@@ -14,7 +15,6 @@ GITLEAKS := go tool -modfile=tools/gitleaks/go.mod gitleaks
 # oasdiff too has its own module file (add-staging-branch-flow D3).
 OASDIFF := go tool -modfile=tools/oasdiff/go.mod oasdiff
 GO_LICENSES := go tool -modfile=tools/go-licenses/go.mod go-licenses
-GORELEASER := go tool -modfile=tools/goreleaser/go.mod goreleaser
 # sqlc generates each SQLite module's internal/source/<name>/sqlitedb from its
 # sqlc.yaml (owned-sqlite-storage).
 SQLC := go tool -modfile=tools/sqlc/go.mod sqlc
@@ -35,20 +35,38 @@ IMAGE_TAG ?= local
 SERVE_IMAGE = localhost/vulnfeed:$(IMAGE_TAG)
 INGEST_IMAGE = localhost/vulnfeed-ingest:$(IMAGE_TAG)
 DATA_IMAGE = localhost/vulnfeed-data:$(IMAGE_TAG)
+# BUILD_VERSION: what `vulnfeed version` reports in a build made here, a
+# SemVer snapshot such as 0.1.4-snapshot+4c21f38aaaa0 (.dirty after the
+# revision when the tree is modified), set with -ldflags -X. Only a release
+# (release-server.yml, scripts/release-images.sh) reports a bare X.Y.Z. Lazy
+# (?=), so git runs only when a build uses it.
+BUILD_VERSION ?= $(shell scripts/snapshot-version.sh)
+VERSION_VAR = github.com/d-bryan/vulnfeed/server/internal/buildinfo.version
 # Image labels. Recursive (=), so date and git run only when a build uses them:
-# the Dockerfile's build stage runs `make licences` with no .git.
-IMAGE_BUILD_ARGS = --build-arg CREATED="$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
-	--build-arg REVISION="$(shell git rev-parse --short HEAD)" --build-arg VERSION="$(IMAGE_TAG)"
+# the Dockerfile's build stage runs `make licences` with no .git. IMAGE_BUILD_ARGS
+# labels the data images with the tag; the serve and ingest images carry the
+# binary, so their VERSION is BUILD_VERSION (the Dockerfile's build stage links
+# it in and the label says the same).
+IMAGE_LABEL_ARGS = --build-arg CREATED="$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
+	--build-arg REVISION="$(shell git rev-parse --short HEAD)"
+IMAGE_BUILD_ARGS = $(IMAGE_LABEL_ARGS) --build-arg VERSION="$(IMAGE_TAG)"
+BINARY_BUILD_ARGS = $(IMAGE_LABEL_ARGS) --build-arg VERSION="$(BUILD_VERSION)"
+
+# A failed snapshot-version.sh leaves BUILD_VERSION empty; linking or labelling
+# "" would put no version in the binary, so the targets that use it stop here.
+.PHONY: check-build-version
+check-build-version:
+	@[ -n '$(BUILD_VERSION)' ] || { echo "BUILD_VERSION is empty (scripts/snapshot-version.sh failed): pass BUILD_VERSION=X.Y.Z-snapshot+<revision>" >&2; exit 2; }
 # DEFAULTS
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy check image image-data image-version image-targets-test e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-check up sync export down clean clean-image schemas
+.PHONY: build test test-integration lint spec tidy check image image-data image-version image-targets-test e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-test up sync export down clean clean-image schemas
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
 
-build: ## build: compile the single binary to bin/vulnfeed (NFR-004)
-	go build -o bin/vulnfeed ./cmd/vulnfeed
+build: check-build-version ## build: compile the single binary to bin/vulnfeed (NFR-004), reporting the snapshot version (BUILD_VERSION)
+	go build -ldflags "-X $(VERSION_VAR)=$(BUILD_VERSION)" -o bin/vulnfeed ./cmd/vulnfeed
 
 test: ## test: run every unit test with the race detector
 	go test -race ./...
@@ -127,15 +145,18 @@ licences: ## licences: licence files of every linked module into build/licences 
 		mkdir -p build/licences/github.com/inconshreveable/log15 && \
 		cp "$$d/LICENSE" build/licences/github.com/inconshreveable/log15/LICENSE
 
-# Release archives (add-goreleaser D2, D4): linux, windows and darwin on
-# amd64 and arm64, tar.gz (zip on Windows) with LICENSE, README.md and the
-# generated licences, and a SHA-256 checksums.txt, into dist/. Nothing is
-# published. Verify: cd dist && shasum -a 256 -c checksums.txt
-release-snapshot: ## release-snapshot: build every release archive and checksums.txt into dist/ (goreleaser, nothing published)
-	$(GORELEASER) release --snapshot --clean
+# Release archives (add-goreleaser D2, D4; scripts/release-archives.sh since
+# the monorepo, D3): linux, windows and darwin on amd64 and arm64, tar.gz (zip
+# on Windows) with LICENSE, README.md and the generated licences, and a
+# SHA-256 checksums.txt, into dist/. Nothing is published; release-server.yml
+# attaches the archives to the release. Verify: cd dist && shasum -a 256 -c checksums.txt
+release-snapshot: ## release-snapshot: build every release archive and checksums.txt into dist/ (named for the next patch, nothing published)
+	scripts/release-archives.sh --snapshot --clean
 
-release-check: ## release-check: validate .goreleaser.yml
-	$(GORELEASER) check
+# Checks latest-version.sh and release-archives.sh: archive names, layout and
+# checksums for two platforms, with stub licences.
+release-test: ## release-test: check the release scripts (tag choice, archive layout, checksums)
+	scripts/release.test.sh
 
 # The pre-commit rules (add-staging-branch-flow D5) live in the repository
 # root's .githooks/ (MR-ROOT-052). core.hooksPath resolves from the top of the
@@ -149,14 +170,14 @@ hooks-test: ## hooks-test: table tests for the Claude Code hooks in the reposito
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff
 
-check: lint test hooks-test image-targets-test export-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, image target and export tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
+check: lint test hooks-test image-targets-test release-test export-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, image target, release script and export tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
 	git diff --exit-code api/
 
 # image builds serve and ingest only: the data image needs an export
 # (image-data). It replaces only its own two tags at IMAGE_TAG.
-image: clean-image ## image: build the serve and ingest images as localhost/vulnfeed{,-ingest}:$(IMAGE_TAG) (default local, what compose runs)
-	$(ENGINE) build --target serve -t $(SERVE_IMAGE) $(IMAGE_BUILD_ARGS) -f Dockerfile .
-	$(ENGINE) build --target ingest -t $(INGEST_IMAGE) $(IMAGE_BUILD_ARGS) -f Dockerfile .
+image: check-build-version clean-image ## image: build the serve and ingest images as localhost/vulnfeed{,-ingest}:$(IMAGE_TAG) (default local, what compose runs)
+	$(ENGINE) build --target serve -t $(SERVE_IMAGE) $(BINARY_BUILD_ARGS) -f Dockerfile .
+	$(ENGINE) build --target ingest -t $(INGEST_IMAGE) $(BINARY_BUILD_ARGS) -f Dockerfile .
 
 # The data stage copies an export into the image, so its build context is
 # DEST, which only `make export` fills (data/ is git-ignored). The stage
@@ -193,11 +214,15 @@ data-demo-export: ## data-demo-export: export DEMO_SYNC afresh into DEMO_DIR/dat
 data-demo: data-demo-export ## data-demo: build localhost/vulnfeed-data:$(IMAGE_TAG)-demo from a fresh demo export
 	$(ENGINE) build --target data-demo -t $(DATA_IMAGE)-demo $(IMAGE_BUILD_ARGS) -f $(CURDIR)/Dockerfile '$(DEMO_DIR)'
 
-# The version tags the charts stack loads (0.1.2, not v0.1.2): the latest tag
-# reachable from HEAD, without its leading v.
-image-version: ## image-version: make image with IMAGE_TAG from the latest git tag (v0.1.2 builds :0.1.2)
-	@tag=$$(git describe --tags --abbrev=0) || { echo "image-version: no git tag is reachable from HEAD" >&2; exit 2; }; \
-		$(MAKE) --no-print-directory image IMAGE_TAG="$${tag#v}"
+# The version tags the charts stack loads (0.1.2, not v0.1.2): the latest
+# server tag reachable from HEAD, without its server/ and v prefixes. The
+# monorepo also holds sdk/, web/ and charts/ tags, which
+# scripts/latest-version.sh leaves out (DEV-26). The binary inside still
+# reports BUILD_VERSION, a snapshot of the commit built: only a release build
+# reports the bare tag.
+image-version: ## image-version: make image with IMAGE_TAG from the latest server tag (server/v0.1.2 or v0.1.2 builds :0.1.2)
+	@tag=$$(scripts/latest-version.sh) || exit 2; \
+		$(MAKE) --no-print-directory image IMAGE_TAG="$$tag"
 
 # Checks image, image-data, image-version and clean-image against a stub
 # engine: no image is built or removed.

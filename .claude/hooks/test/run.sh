@@ -250,7 +250,7 @@ sha=$(printf '%064d' 0)
 pin "server Dockerfile" 0 - "$repo/server/Dockerfile"
 pin "server compose file" 0 - "$repo/server/deploy/compose.yaml"
 pin "server test compose file" 0 - "$repo/server/deploy/tests/compose.yaml"
-pin "server CI workflow" 0 - "$repo/server/.github/workflows/ci.yml"
+pin "server CI workflow" 0 - "$repo/.github/workflows/server.yml"
 pin "web Dockerfile" 0 - "$repo/web/Dockerfile"
 # Out of scope: required ${VAR:?} images filled from spec.lock (sdk images-check).
 pin "sdk test compose file, out of scope" 0 - "$repo/sdk/test/compose.yaml"

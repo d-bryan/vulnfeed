@@ -46,17 +46,17 @@ When the spec files of the workspace are accepted, `make spec-intake` SHALL writ
 #### Scenario: Repeated intake of an unchanged spec
 - **GIVEN** a workspace intake was committed and only files outside `../server/api/` changed since
 - **WHEN** `make spec-intake` is run again
-- **THEN** no committed file changes, the changelog gains no API changes block, and no image is pulled
+- **THEN** no committed file changes and no image is pulled
 
 #### Scenario: Changed server spec
 - **GIVEN** a commit changed `../server/api/openapi.yaml` after the last intake
 - **WHEN** `make spec-intake` is run
-- **THEN** `CHANGELOG.md` gains an API changes entry under `## Unreleased` naming both server tags
+- **THEN** `spec/spec.lock` records the new commit, and `CHANGELOG.md` is unchanged (release-please writes it; `make changelog` lists the API changes for the release pull request, ADR-0027)
 
 #### Scenario: Dirty intake, then the committed spec
 - **GIVEN** `make spec-intake` ran on an uncommitted edit of `../server/api/openapi.yaml`, and the edit was then committed
 - **WHEN** `make spec-intake` is run again
-- **THEN** the dirty run added no API changes entry, and the second adds exactly one, taken against the spec at the commit of the lock before the dirty run, under a heading without `-dirty`
+- **THEN** the breaking change report is taken against the spec at the commit of the lock before the dirty run, and `spec/spec.lock` records a tag without `-dirty`
 
 #### Scenario: Spec change merged without fast-forward
 - **GIVEN** a branch commit changed `../server/api/openapi.yaml` and was merged with `--no-ff` onto a line that did not
@@ -188,13 +188,13 @@ When a previous `spec/upstream/openapi.yaml` exists, `make pin` SHALL write the 
 - **WHEN** `make pin` is run
 - **THEN** no breaking change comparison is written
 
-### Requirement: Pin records API changes in the changelog
-When a previous `spec/upstream/openapi.yaml` exists, `make pin` SHALL add the API changes between the old and the new spec, in Markdown, under `## Unreleased` in `CHANGELOG.md`.
+### Requirement: Pin leaves the changelog to release-please
+`make pin` and `make spec-intake` SHALL NOT write `CHANGELOG.md`, which release-please writes (ADR-0027); the API changes since the latest SDK release are printed by `make changelog` for the release pull request.
 
 #### Scenario: New endpoint
-- **GIVEN** the new release adds an endpoint
-- **WHEN** `make pin` is run
-- **THEN** `CHANGELOG.md` gains an API changes entry under `## Unreleased` naming the endpoint and both server tags
+- **GIVEN** the new spec adds an endpoint
+- **WHEN** `make pin` or `make spec-intake` is run
+- **THEN** `CHANGELOG.md` is unchanged and `build/breaking.txt` holds the breaking change report
 
 ### Requirement: Pin runs the spec pipeline
 After writing `spec/spec.lock`, `make pin` SHALL run `make spec` and exit with its result.

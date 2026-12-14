@@ -1,0 +1,5 @@
+services:
+  a:
+    image: ${A_IMAGE:?set by test/stack.sh from spec/spec.lock}
+  b:
+    image: ${B_IMAGE?set by the caller}

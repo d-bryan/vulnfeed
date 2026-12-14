@@ -3,7 +3,7 @@
 #
 #   act-tree.sh <dest>
 #
-# act copies the working directory into its job containers. In a normal
+# act copies the working directory (the repository root) into its job containers. In a normal
 # checkout .git is a directory and travels with it, so this prints the
 # checkout itself and creates nothing. In a git worktree (.claude/worktrees/)
 # .git is a file pointing outside the copy, and every git command in the jobs

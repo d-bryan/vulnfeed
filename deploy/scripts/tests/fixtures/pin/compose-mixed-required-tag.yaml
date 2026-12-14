@@ -1,0 +1,3 @@
+services:
+  a:
+    image: ${IMAGE:?set it}:${TAG:-1.0}
