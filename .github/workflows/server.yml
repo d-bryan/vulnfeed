@@ -91,18 +91,24 @@ jobs:
           cache-dependency-path: |
             server/go.sum
             server/tools/oasdiff/go.sum
-      # A pull request compares with its merge base, a push with the previous
-      # master commit, so the check never skips.
+      # A pull request compares with its merge base, a push with where the
+      # branch was before it (a rebase merge pushes several commits), so the
+      # check never skips. A new ref (all zeros), a manual run (empty) or a
+      # before commit this clone lacks (a force push) uses the parent.
       - name: base commit
         id: base
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
           if [ "$EVENT" = pull_request ]; then
             base=$(git merge-base "origin/$BASE_REF" HEAD)
           else
-            base=$(git rev-parse HEAD^1)
+            base=${BEFORE:-HEAD^1}
+            case "$base" in *[!0]*) ;; *) base=HEAD^1 ;; esac
+            git cat-file -e "$base^{commit}" 2>/dev/null || base=HEAD^1
+            base=$(git rev-parse "$base")
           fi
           echo "base=$base" >>"$GITHUB_OUTPUT"
       - name: a breaking change needs a major info.version increase (oasdiff, pinned in tools/oasdiff/go.mod)

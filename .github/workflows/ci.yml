@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 # One group per pull request, where a new push cancels the run it supersedes,
-# and one per master commit, never cancelled: every commit on master gets its
+# and one per push to master, never cancelled: every push to master gets its
 # full run, which the release tags rely on.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
