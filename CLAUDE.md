@@ -18,6 +18,7 @@ Root files belong to no component: `mise.toml` (shared tool pins and monorepo ta
 
 - `mise install` at the root installs every pinned tool; each component's `mise.toml` adds its own.
 - `mise run check` runs every component's check; `mise run //server:check` (or `mise run :check` inside a component) runs one. Each task calls the component's Makefile, which stays the source of truth: `make -C server check` does the same.
+- The root `Makefile` delegates without mise (ADR-M006): `make <target>-<component>` runs `make -C <component> <target>` (`charts` = deploy); `make check`, `build`, `test`, `lint` cover every component with that target; `make release-<component>` is a local dry run only.
 - `mise run toolchain-check` fails when a tool is pinned to two versions anywhere (`scripts/toolchain-check.sh`).
 - `mise run git-hooks` enables the pre-commit rules in `.githooks/` (staged secret scan, Go format per module, `server/go.mod` tidy).
 - Hook tests: `bash .claude/hooks/test/run.sh` (also `make -C server hooks-test`).
@@ -37,7 +38,7 @@ Go tools run from their own module file: `go tool -modfile=tools/<name>/go.mod <
 
 ## Changing an interface between components
 
-A change in one component can force changes in another in the same pull request, or CI must fail. The full propagation matrix will live in `docs/decisions/` (ADR-M005, written in Phase 4 of the migration); until then, the main rules:
+A change in one component can force changes in another in the same pull request, or CI must fail. The full propagation matrix is in `docs/decisions/ADR-M005-propagation-matrix.md`; the main rules:
 
 | If you change | Also update, in the same PR |
 |---|---|

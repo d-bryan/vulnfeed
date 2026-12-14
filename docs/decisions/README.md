@@ -11,3 +11,4 @@ Each file starts with a `# ADR-Mnnn: Title` line (the docs site takes the page t
 | [M003](ADR-M003-tags-and-releases.md) | Slash-prefixed tags, release-please, legacy tags kept | Accepted |
 | [M004](ADR-M004-no-go-workspace.md) | No committed Go workspace | Accepted |
 | [M005](ADR-M005-propagation-matrix.md) | The propagation matrix and the contract workflow | Accepted |
+| [M006](ADR-M006-root-makefile.md) | A root Makefile that delegates to the component Makefiles, beside the mise tasks (amends M002) | Accepted |
