@@ -40,6 +40,8 @@ jobs:
         with:
           # go.mod's toolchain line (go1.27.4) is honoured by the go command.
           go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
       - name: golangci-lint (pinned in tools/golangci-lint/go.mod)
         run: go tool -modfile=tools/golangci-lint/go.mod golangci-lint run
 
@@ -56,6 +58,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
       - run: go test -race ./...
 
   spec:
@@ -70,6 +74,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
       - run: go run ./cmd/vulnfeed spec
       - name: Fail if api/ differs from the committed spec
         run: git diff --exit-code api/
@@ -88,6 +94,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
       - run: make sqlc-check
 
   breaking-change:
@@ -108,6 +116,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
       - name: oasdiff breaking --fail-on MISSING-VERSION-BUMP (pinned in tools/oasdiff/go.mod)
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
@@ -133,5 +143,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
       - name: gitleaks (pinned in server/tools/gitleaks/go.mod)
         run: make -C server secret-scan
