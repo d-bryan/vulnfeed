@@ -4,7 +4,7 @@
 # tag means that component was not released. release-please already created
 # the tag and the GitHub Release; the component workflows build and attach.
 #   server: release-server.yml (images, archives), then the pin bump PR
-#   sdk:    the sdk/go/vX.Y.Z tag on the same commit, for the Go module
+#   sdk:    nothing: its sdk/v* tag starts release-sdk.yml
 #   web:    release-web.yml (image), then the pin bump PR
 #   charts: release-charts.yml (OCI push, packages attached)
 # Nothing here touches the docs site (DEV-56): it generates its data when it
@@ -104,38 +104,6 @@ jobs:
           git push origin "$branch"
           gh pr create --base master --head "$branch" \
             --title "fix(charts): bump server images to $VERSION" --body-file "$RUNNER_TEMP/bump.md"
-
-  sdk-go-tag:
-    needs: repo-checks
-    if: inputs.sdk_tag != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    environment: release
-    steps:
-      - name: checkout with tags
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # Go resolves the module at sdk/go/ by tags named sdk/go/vX.Y.Z. The tag
-      # goes through the API (no git push of tags), on the commit release-please
-      # tagged sdk/vX.Y.Z; an existing tag on that commit is fine.
-      - name: tag sdk/go/v<version> on the sdk release commit
-        env:
-          SDK_TAG: ${{ inputs.sdk_tag }}
-          VERSION: ${{ inputs.sdk_version }}
-          REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          sha=$(git rev-list -n 1 "$SDK_TAG")
-          go_tag="sdk/go/v$VERSION"
-          if existing=$(gh api "repos/$REPO/git/ref/tags/$go_tag" --jq .object.sha 2>/dev/null); then
-            if [ "$existing" = "$sha" ]; then echo "$go_tag already on $sha"; exit 0; fi
-            echo "::error::$go_tag exists on $existing, not on $SDK_TAG ($sha)"
-            exit 1
-          fi
-          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$go_tag" -f sha="$sha"
-          echo "created $go_tag on $sha"
 
   web:
     needs: repo-checks
