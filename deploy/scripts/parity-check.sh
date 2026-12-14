@@ -8,25 +8,21 @@
 #     (| or >), any other command, or a second make call fails, naming the
 #     line;
 #   - the Makefile's check: rule runs $(CHECK_TARGETS);
-#   - `make release` appears only in release.yml, and isn't a check;
+#   - `make release` appears only in release-charts.yml, and isn't a check;
 #   - every other target the workflows call, together, equals CHECK_TARGETS.
 #
 #   parity-check.sh [makefile [workflow...]]
-# Defaults: Makefile, and every workflow in .github/workflows/ (the chain
-# ci.yml runs, ci.yml itself and release.yml). Exit 0 when all hold, 1
-# otherwise (for a set mismatch, printing both sets and the difference).
+# Defaults: Makefile, and the charts' workflows in the repository root's
+# .github/workflows/: deploy.yml, deploy-*.yml (the chain the root ci.yml
+# calls) and release-charts.yml. Exit 0 when all hold, 1 otherwise (for a set
+# mismatch, printing both sets and the difference).
 set -euo pipefail
 
 makefile=${1:-Makefile}
 shift || true
 if [ $# -eq 0 ]; then
-	shopt -s nullglob
-	set -- .github/workflows/*.yml .github/workflows/*.yaml
-	shopt -u nullglob
-	if [ $# -eq 0 ]; then
-		echo "parity-check: workflow not found: .github/workflows/*.yml" >&2
-		exit 1
-	fi
+	top=$(git rev-parse --show-toplevel)
+	set -- "$top/.github/workflows/deploy.yml" "$top"/.github/workflows/deploy-*.yml "$top/.github/workflows/release-charts.yml"
 fi
 
 if [ ! -f "$makefile" ]; then
@@ -48,8 +44,8 @@ while IFS=$'\t' read -r file n value; do
 	if [[ $value =~ ^make([[:space:]]+tools)?[[:space:]]+([A-Za-z0-9_.-]+)$ ]]; then
 		target=${BASH_REMATCH[2]}
 		if [ "$target" = release ]; then
-			if [ "$(basename "$file")" != release.yml ]; then
-				echo "parity-check: $file:$n: make release is only for release.yml" >&2
+			if [ "$(basename "$file")" != release-charts.yml ]; then
+				echo "parity-check: $file:$n: make release is only for release-charts.yml" >&2
 				bad=1
 			fi
 			continue
@@ -59,12 +55,24 @@ while IFS=$'\t' read -r file n value; do
 		echo "parity-check: $file:$n: a run: must be one line, make [tools] <target>: run: $value" >&2
 		bad=1
 	fi
-done < <(awk '{
-	if (match($0, /^[ \t]*(- )?[ \t]*run:/)) {
-		v = substr($0, RLENGTH + 1); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
-		printf "%s\t%d\t%s\n", FILENAME, FNR, v
+done < <(awk '
+	# `defaults:` has a `run:` key too (a map: working-directory, shell). An
+	# empty `run:` followed by one of those is that, not a step.
+	function flush() {
+		if (pending != "" && $0 !~ /^[ \t]*(working-directory|shell):/) print pending
+		pending = ""
 	}
-}' "$@")
+	FNR == 1 && pending != "" { print pending; pending = "" }
+	{
+		flush()
+		if (match($0, /^[ \t]*(- )?[ \t]*run:/)) {
+			v = substr($0, RLENGTH + 1); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+			line = sprintf("%s\t%d\t%s", FILENAME, FNR, v)
+			if (v == "") pending = line; else print line
+		}
+	}
+	END { if (pending != "") print pending }
+' "$@")
 ci=$(printf '%s' "$ci" | sort -u)
 
 check=$(sed -nE 's/^CHECK_TARGETS[[:space:]]*:?=[[:space:]]*//p' "$makefile" |

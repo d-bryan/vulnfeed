@@ -1,36 +1,34 @@
-# CI for vulnfeed-charts: the chain build -> test -> package, on pushes to
-# master and pull requests into master. It checks the charts and this repo's
-# scripts only: no cluster, no image builds, nothing published.
+# deploy: the charts' checks, as the chain deploy-build -> deploy-test ->
+# deploy-package. A reusable workflow, called by ci.yml when deploy/ (or
+# something it depends on) changed; workflow_dispatch runs it by hand. It
+# triggers on nothing else and has no path filter: ci.yml's `changes` job
+# decides whether it runs.
 #
-# The links are reusable workflows (build.yml, test.yml, package.yml), so one
-# run reports every check on the commit or pull request; required checks are
-# named "<link> / <job>", e.g. "build / lint". Each job calls exactly one make
-# target, and `make check` runs the same list (CHECK_TARGETS; parity-check).
-# Actions are pinned by commit SHA with the release in a comment. Run it
-# locally under act with `make ci` / `make ci-pr` before any GitHub runner.
-name: ci
+# Each link is a reusable workflow, and each job calls exactly one make
+# target (`make tools` is allowed as setup); `make -C deploy check` runs the
+# same list (CHECK_TARGETS; deploy/scripts/parity-check.sh). Actions are
+# pinned by commit SHA with the release in a comment. Run it locally under
+# act with `make -C deploy ci` before any GitHub runner.
+#
+# Permissions: contents: read is all any job needs, so the calling job in
+# ci.yml needs no more.
+name: deploy
 
 on:
-  push:
-    branches: [master]
-  pull_request:
-    branches: [master]
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   build:
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/deploy-build.yml
 
   test:
     needs: build
-    uses: ./.github/workflows/test.yml
+    uses: ./.github/workflows/deploy-test.yml
 
   package:
     needs: test
-    uses: ./.github/workflows/package.yml
+    uses: ./.github/workflows/deploy-package.yml

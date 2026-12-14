@@ -40,20 +40,44 @@ check_case "two make calls in one run: fail" 1 "workflow-two-targets.yml:7:" \
 	"$fx/Makefile" "$fx/workflow-two-targets.yml"
 check_case "targets split across chained workflow files pass" 0 "" \
 	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml"
-check_case "make release is allowed in release.yml, outside CHECK_TARGETS" 0 "" \
-	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$fx/release.yml"
+# `defaults: run:` (a map, no command) is not a step; an empty `run:` that is
+# a step (its command on the next line) still fails, even as the last line.
+printf 'defaults:\n  run:\n    working-directory: deploy\n' >"$tmp/defaults.yml"
+cat "$fx/workflow-match.yml" "$tmp/defaults.yml" >"$tmp/with-defaults.yml"
+check_case "defaults: run: working-directory is not a step" 0 "" \
+	"$fx/Makefile" "$tmp/with-defaults.yml"
+cp "$fx/workflow-match.yml" "$tmp/empty-run.yml"
+printf '  extra:\n    steps:\n      - run:\n          ./deploy.sh\n' >>"$tmp/empty-run.yml"
+check_case "an empty run: whose command is on the next line fails" 1 "empty-run.yml:23:" \
+	"$fx/Makefile" "$tmp/empty-run.yml"
+cp "$fx/workflow-match.yml" "$tmp/empty-last.yml"
+printf '  extra:\n    steps:\n      - run:\n' >>"$tmp/empty-last.yml"
+check_case "an empty run: as the last line fails" 1 "empty-last.yml:23:" \
+	"$fx/Makefile" "$tmp/empty-last.yml"
+
+# The fixture is named release.yml; the rule is about the root workflow's name.
+cp "$fx/release.yml" "$tmp/release-charts.yml"
+check_case "make release is allowed in release-charts.yml, outside CHECK_TARGETS" 0 "" \
+	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$tmp/release-charts.yml"
 cp "$fx/release.yml" "$tmp/release-elsewhere.yml"
-check_case "make release anywhere else fails" 1 "make release is only for release.yml" \
+check_case "make release anywhere else fails" 1 "make release is only for release-charts.yml" \
 	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$tmp/release-elsewhere.yml"
 
-# The defaults: every workflow in .github/workflows/, orchestrators included.
+# The defaults: the charts' workflows in the repository root's
+# .github/workflows/ (deploy.yml, deploy-*.yml, release-charts.yml), read from
+# the component directory (deploy/). Other components' workflows are not read.
 layout="$tmp/repo"
-mkdir -p "$layout/.github/workflows"
-cp "$fx/Makefile" "$layout/Makefile"
-cp "$fx/chain-a.yml" "$fx/chain-b.yml" "$fx/ci.yml" "$fx/release.yml" "$layout/.github/workflows/"
+mkdir -p "$layout/.github/workflows" "$layout/deploy"
+git init -q "$layout"
+cp "$fx/Makefile" "$layout/deploy/Makefile"
+wf="$layout/.github/workflows"
+cp "$fx/ci.yml" "$wf/deploy.yml"
+cp "$fx/chain-a.yml" "$wf/deploy-chain-a.yml"
+cp "$fx/chain-b.yml" "$wf/deploy-chain-b.yml"
+cp "$fx/release.yml" "$wf/release-charts.yml"
 check_case_in() { # check_case_in <dir> <description> <rc> <output>
 	local dir=$1 desc=$2 want=$3 msg=$4 out rc
-	out=$(cd "$dir" && bash "$script" 2>&1)
+	out=$(cd "$dir/deploy" && bash "$script" 2>&1)
 	rc=$?
 	if [ "$rc" -eq "$want" ] && { [ -z "$msg" ] || grep -qE -- "$msg" <<<"$out"; }; then
 		echo "ok   $desc"
@@ -63,9 +87,13 @@ check_case_in() { # check_case_in <dir> <description> <rc> <output>
 		fail=1
 	fi
 }
-check_case_in "$layout" "by default every workflow is read, and a clean set passes" 0 ""
-printf '  deploy:\n    steps:\n      - run: ./deploy.sh\n' >>"$layout/.github/workflows/ci.yml"
-check_case_in "$layout" "a run: in an orchestrator (ci.yml) is caught by default" 1 "ci.yml:[0-9]+:.*deploy"
+check_case_in "$layout" "by default the root's deploy workflows are read, and a clean set passes" 0 ""
+printf '  other:\n    steps:\n      - run: ./other.sh\n' >"$wf/server.yml"
+check_case_in "$layout" "  … another component's workflow is not read" 0 ""
+printf '  deploy:\n    steps:\n      - run: ./deploy.sh\n' >>"$wf/deploy.yml"
+check_case_in "$layout" "a run: in the orchestrator (deploy.yml) is caught by default" 1 "deploy.yml:[0-9]+:.*deploy"
+rm "$wf/release-charts.yml"
+check_case_in "$layout" "a missing release-charts.yml is an error, not skipped" 1 "workflow not found"
 
 check_case "a check: rule that doesn't run \$(CHECK_TARGETS) fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
 	"$fx/Makefile-no-check-rule" "$fx/workflow-match.yml"

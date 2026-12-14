@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the CI workflow under act for `make ci` and friends.
+# Runs a root workflow under act for `make ci` and friends, from the
+# repository root (act reads the root .actrc and .github/workflows).
 #
 #   act-run.sh [--expect-refusal <text>] <act arguments...>
 #
@@ -15,7 +16,7 @@
 #   re-fetching it for every job: parallel jobs re-fetching one action read
 #   it half-written.
 # - No --artifact-server-path: act's artifact server binds a LAN address the
-#   Podman VM's containers can't use here, so package.yml skips its upload
+#   Podman VM's containers can't use here, so deploy-package.yml skips its upload
 #   under act (if: !env.ACT), and the release job packages for itself.
 # - --container-daemon-socket=- stops act bind-mounting the socket into the
 #   jobs: on macOS its path doesn't exist inside the Podman VM, and the jobs

@@ -57,10 +57,10 @@ define tilt_env_check
 	@if [ -z '$(TILT_DOCKER_HOST)' ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi
 endef
 
-# act runs .github/workflows/ci.yml locally in containers (.actrc maps
-# ubuntu-24.04 to the runner image), through the same Podman socket as Tilt.
-# scripts/act-run.sh does the rest: the worktree clone, the token, the flags;
-# see its header.
+# act runs the repository root's .github/workflows locally in containers (the
+# root .actrc maps ubuntu-24.04 to the runner image), through the same Podman
+# socket as Tilt. scripts/act-run.sh runs it from the repository root and does
+# the rest: the worktree clone, the token, the flags; see its header.
 ACT_DOCKER_HOST = $(or $(DOCKER_HOST),$(shell scripts/podman-socket.sh))
 act_run = DOCKER_HOST='$(ACT_DOCKER_HOST)' scripts/act-run.sh
 
@@ -81,7 +81,7 @@ version-check: ## A pull request into master bumps every changed chart's version
 	scripts/version-check.sh
 
 .PHONY: release
-release: package ## release.yml only: package, then a GitHub Release for TAG with the charts (dry run under act)
+release: package ## release-charts.yml only: package, push the charts to GHCR, attach them to TAG's GitHub Release (a dry run off GitHub Actions)
 	scripts/release.sh
 
 .PHONY: package
@@ -145,27 +145,25 @@ script-test: ## Run the shell scripts' tests (scripts/tests/*.test.sh)
 	done
 
 .PHONY: ci
-ci: ## The CI chain (ci.yml) under act, as a push (needs Podman or DOCKER_HOST)
-	$(act_run) push -W .github/workflows/ci.yml
-
-.PHONY: ci-pr
-ci-pr: ## The CI chain under act, as a pull request from a feature branch into master
-	$(act_run) pull_request -W .github/workflows/ci.yml -e .github/act/pr-master.json
+ci: ## The charts' CI chain (deploy.yml) under act (needs Podman or DOCKER_HOST)
+	$(act_run) workflow_dispatch -W .github/workflows/deploy.yml
 
 .PHONY: ci-pr-master-bad
-ci-pr-master-bad: ## Passes only if build / branch-flow, under act, refuses a non-feature branch (staging) into master
+ci-pr-master-bad: ## Passes only if the root branch-flow.yml, under act, refuses a non-feature branch (staging) into master
 	$(act_run) --expect-refusal "branch-check: only feature/<name> branches merge into master" \
-		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j build
+		pull_request -W .github/workflows/branch-flow.yml -e .github/act/pr-master-bad.json -j branch-flow
 
-# The release chain for tag v<chart version>, as a dry run (act sets ACT, so
-# release.sh prints the gh command). The tag must be on master; locally the
-# work usually isn't yet, so this checks it against the current branch.
-RELEASE_TAG = v$(shell sed -nE 's/^version:[[:space:]]*//p' charts/vulnfeed/Chart.yaml)
+# The release for the charts' version tag, as a dry run: nothing is pushed or
+# uploaded off GitHub Actions (scripts/release.sh prints the commands). It
+# runs make release, the step release-charts.yml runs, without act: the
+# workflow is only callable (workflow_call), so act has no event to start it
+# with. The tag must be on master; locally the work usually isn't yet, so this
+# checks it against the current branch.
+CHART_VERSION = $(shell sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' charts/vulnfeed/Chart.yaml)
 .PHONY: ci-release
-ci-release: ## The release chain (release.yml) under act for the charts' version tag, as a dry run
-	@printf '{"ref": "refs/tags/%s"}\n' '$(RELEASE_TAG)' >"$(CURDIR)/.cache/act-tag.json"
-	$(act_run) push -W .github/workflows/release.yml -e "$(CURDIR)/.cache/act-tag.json" \
-		--env RELEASE_BRANCH=$(shell git rev-parse --abbrev-ref HEAD)
+ci-release: ## The release (make release) for charts/v<chart version>, as a dry run
+	RELEASE_DRY_RUN=1 TAG=charts/v$(CHART_VERSION) RELEASE_VERSION=$(CHART_VERSION) \
+		RELEASE_BRANCH=$(shell git rev-parse --abbrev-ref HEAD) $(MAKE) release
 
 .PHONY: up
 up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--from-source builds serve)
