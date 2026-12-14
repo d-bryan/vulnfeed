@@ -70,7 +70,11 @@ Option C.
 | `deploy/**` | | | | yes | | |
 | `docs/**` | | | | | yes | |
 | `pnpm-lock.yaml`, `pnpm-workspace.yaml`, root `package.json` | | yes | yes | | yes | |
+| `.release-please-manifest.json`, `release-please-config.json`, root `Tiltfile` | | | | yes | | |
+| `.gitleaksignore` | yes | | | | | |
 | `mise.toml`, `.github/**`, `scripts/**` | yes | yes | yes | yes | yes | yes |
+
+The release-please rows exist because `deploy/scripts/version-check.sh` compares both chart versions with the manifest (ADR-M003); the root `Tiltfile` runs the local stack, and the server's `secret-scan` job reads `.gitleaksignore`. Any other path (root `README.md`, `CLAUDE.md`, `design/`, ...) runs only `branch-flow` and `repo-checks`.
 
 ### What a change forces (the propagation matrix)
 
