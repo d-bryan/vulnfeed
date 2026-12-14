@@ -114,14 +114,33 @@ jobs:
       COMPONENT: ${{ needs.gate.outputs.component }}
       VERSION: ${{ needs.gate.outputs.version }}
     steps:
+      # Every tag and origin/master, for the gate below.
       - name: checkout master
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: master
+          fetch-depth: 0
           persist-credentials: false
+      # The gate's latest predates the ci-ok wait and the build. Ask again
+      # against master's tags as they are now, so an older release's bump
+      # never lands after a newer one's.
+      - name: still the newest release
+        id: newest
+        env:
+          TAG: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          scripts/release-gate.sh "$TAG" "$COMPONENT" >"$RUNNER_TEMP/gate.txt"
+          grep -E '^latest=' "$RUNNER_TEMP/gate.txt" >>"$GITHUB_OUTPUT"
+          if ! grep -qx 'latest=true' "$RUNNER_TEMP/gate.txt"; then
+            echo "::notice::a newer $COMPONENT release is on master by now: no bump for $VERSION"
+          fi
       - name: load pinned versions
+        if: steps.newest.outputs.latest == 'true'
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       - name: helm-docs from deploy/mise.toml
+        if: steps.newest.outputs.latest == 'true'
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
@@ -131,11 +150,13 @@ jobs:
           install_args: helm-docs
       # No make -C deploy check here: the bump pull request's ci-ok runs it.
       - name: pin the released images and regenerate the chart READMEs
+        if: steps.newest.outputs.latest == 'true'
         run: |
           scripts/bump-images.sh --no-check "$COMPONENT" "$VERSION" >"$RUNNER_TEMP/bump.md"
           cat "$RUNNER_TEMP/bump.md"
           make -C deploy docs
       - name: open the bump pull request
+        if: steps.newest.outputs.latest == 'true'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: scripts/open-bump-pr.sh "$COMPONENT" "$VERSION" "$RUNNER_TEMP/bump.md"
