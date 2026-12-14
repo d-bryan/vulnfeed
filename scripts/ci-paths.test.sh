@@ -91,7 +91,10 @@ LIST=$tmp/missing check list-missing "web" web/README.md
 		git init -q -b master &&
 		git config user.email t@example.invalid && git config user.name t &&
 		mkdir -p docs web && echo a >docs/a.md && git add . && git commit -q -m one &&
-		echo b >docs/b.md && git add . && git commit -q -m two
+		echo b >docs/b.md && git add . && git commit -q -m two &&
+		mkdir -p server/api && printf 'openapi: 3.0.3\npaths: {}\n' >server/api/spec.yaml &&
+		git add . && git commit -q -m three &&
+		mv server/api/spec.yaml server/spec.yaml && git add -A && git commit -q -m four
 ) || {
 	echo "FAIL git fixture"
 	fail=1
@@ -106,7 +109,10 @@ gitcase() {
 		fail=1
 	fi
 }
-gitcase docs-commit "docs" HEAD~1 HEAD
+gitcase docs-commit "docs" HEAD~3 HEAD~2
+# A pure rename counts both paths: moving a file out of server/api/ is a
+# contract change (rename detection would show only the new path).
+gitcase rename-out-of-api "server sdk web docs contract" HEAD~1 HEAD
 gitcase empty-base "server sdk web deploy docs contract" "" HEAD
 gitcase zero-base "server sdk web deploy docs contract" 0000000000000000000000000000000000000000 HEAD
 gitcase unknown-base "server sdk web deploy docs contract" 1234567890abcdef1234567890abcdef12345678 HEAD

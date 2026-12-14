@@ -7,7 +7,8 @@
 #   ci-paths.sh                  decide from paths on stdin, one per line
 #   ci-paths.sh --all            every workflow (manual runs, unknown diffs)
 #   ci-paths.sh --git <base> <head>
-#                                decide from `git diff --name-only base...head`;
+#                                decide from `git diff --name-only --no-renames base...head`
+#                                (a rename counts its old and its new path);
 #                                every workflow when base is empty, all zeros
 #                                (a new branch) or not a commit here
 #
@@ -95,7 +96,7 @@ if [ "${1:-}" = --git ]; then
 		print
 		exit 0
 	fi
-	files=$(git diff --name-only "$base...$head")
+	files=$(git diff --name-only --no-renames "$base...$head")
 	while IFS= read -r p; do
 		[ -n "$p" ] && mark "$p"
 	done <<EOF
