@@ -1,7 +1,42 @@
-# The Go toolchain for local builds, so a host's package manager upgrade does
-# not change it. Exact version only (CLAUDE.md, "Pin everything"); it matches
-# go.mod's toolchain line and the Dockerfile's golang image. Each Go-based
-# tool stays pinned in its own tools/<name>/go.mod. Install with
-# `mise trust && mise install`.
+# vulnfeed monorepo root (MR-ROOT-020). Component tools live in each
+# component's mise.toml; the shared ones are pinned here too, and
+# scripts/toolchain-check.sh fails if any two pins disagree (MR-ROOT-021).
+monorepo_root = true
+
+[monorepo]
+config_roots = ["server", "sdk", "web", "deploy", "docs"]
+
+[settings]
+experimental = true # monorepo tasks are experimental in mise
+
 [tools]
 go = "1.27.4"
+node = "24.22.3"
+pnpm = "12.22.0"
+
+# The component checks run in parallel; use `mise run --jobs 1 check` if they
+# contend for Podman or ports.
+[tasks.check]
+description = "Every component's check"
+depends = ["//server:check", "//sdk:check", "//web:check", "//deploy:check", "//docs:check"]
+
+[tasks.git-hooks]
+description = "Enable the pre-commit rules in .githooks (MR-ROOT-052)"
+run = "git config core.hooksPath .githooks"
+
+# The local stack on kind with Tilt (MR-DEP-021); deploy/README.md covers it.
+[tasks."stack:up"]
+description = "The local stack on kind with Tilt (TILT_ARGS=--from-source builds serve from server/)"
+run = "make -C deploy up"
+
+[tasks."stack:down"]
+description = "tilt down, then delete the kind cluster"
+run = "make -C deploy down"
+
+[tasks."stack:e2e"]
+description = "The local stack, non-interactive: exits 0 once the smoke checks pass"
+run = "make -C deploy e2e"
+
+[tasks.toolchain-check]
+description = "Fail if any tool is pinned to two versions (MR-ROOT-021); runs its tests first"
+run = ["scripts/toolchain-check.test.sh", "scripts/toolchain-check.sh"]

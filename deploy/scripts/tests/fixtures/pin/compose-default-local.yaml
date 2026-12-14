@@ -1,0 +1,5 @@
+services:
+  a:
+    image: ${A_IMAGE:-localhost/a:local}
+  b:
+    image: "${B_IMAGE:-localhost/b:local}"

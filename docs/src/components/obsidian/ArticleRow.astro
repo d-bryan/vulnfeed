@@ -1,0 +1,48 @@
+---
+// A full-width list row: heading-sm title, body-md summary, a mono caption meta line in mute, and
+// the 32px arrow-right circle (the only arrow-right in the system). The title link covers the row.
+// Render rows inside `<div class="ob-cq"><ul class="ob-articles not-content">…</ul></div>`.
+import Icon from './Icon.astro';
+
+interface Props {
+	href: string;
+	title: string;
+	summary: string;
+	meta: string[];
+}
+
+const { href, title, summary, meta } = Astro.props;
+const items = meta.slice(0, 3);
+---
+
+<li class="ob-article not-content">
+	<div class="ob-article-main">
+		<h3 class="ob-h-sm ob-article-title"><a href={href}>{title}</a></h3>
+		<p class="ob-article-summary">{summary}</p>
+	</div>
+	{
+		items.length > 0 && (
+			<div class="ob-article-side">
+				<p class="ob-meta ob-mono ob-caption">
+					{items.map((item, i) => (
+						<>
+							{i > 0 && (
+								<span class="ob-meta-sep" aria-hidden="true">
+									{' / '}
+								</span>
+							)}
+							<span class="ob-meta-item">{item}</span>
+						</>
+					))}
+				</p>
+			</div>
+		)
+	}
+	<span class="ob-arrow" aria-hidden="true"><Icon name="arrow-right" /></span>
+</li>
+
+<style>
+	.ob-article-summary {
+		margin-top: var(--space-sm);
+	}
+</style>

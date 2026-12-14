@@ -1,15 +1,67 @@
 # docs
 
-What is in this directory. Start with `architecture/`: the design was written before the code, and it is the one place that says what vulnfeed must do. Everything else records how each change was planned and checked.
+The docs site of the vulnfeed monorepo (Astro Starlight). It explains how the components fit together: `server/` (Go server), `sdk/` (generated SDKs), `web/` (React/Vite demo) and `deploy/` (Helm charts, kind, Tilt). It is written for hiring managers and engineers. The root [`README.md`](../README.md) has the component map and the dependency graph.
 
-| Path | Holds | Status |
-| --- | --- | --- |
-| [`architecture/`](architecture/README.md) | **Start here.** Problem statement, requirements (FR, NFR, BR, CON), quality attributes, domain model, architecture, roadmap, validation plan (TEST-001 to TEST-023) and open questions. [`adr/`](architecture/adr/) holds the nine architecture decisions; each one's Status line is authoritative. [`diagrams/`](architecture/diagrams/) holds the Mermaid sources. | Canonical; changes only with the owner |
-| [`superpowers/specs/`](superpowers/specs/), [`superpowers/plans/`](superpowers/plans/) | One design spec and one implementation plan per change since 2026-12-04, both written before the code with the Superpowers skills. The spec lists the owner's decisions and the `architecture/` updates the change implies. | The current workflow |
-| [`archive/openspec/`](archive/openspec/) | The earlier workflow, 2026-11-24 to 2026-12-04: the 14 capability specs as they stood when it was retired, and 59 archived changes, each with its proposal, design and tasks. | Read-only record |
-| [`reviews/`](reviews/) | Dated reviews of the whole codebase, with the status of each finding at the end. | Dated snapshots |
-| [`vulnerability-feed-unified-vulnerability-api-design-package.md`](vulnerability-feed-unified-vulnerability-api-design-package.md) | The design package as it was reviewed before the build. Where it disagrees with `architecture/`, `architecture/` wins. | Frozen |
+The authored pages live in `src/content/docs/`: `system/` and `getting-started/` explain how the components fit together, `server/` is the server reference (feeds, routes, schemas, database, ingest config) and `sdk/` covers installing and calling the SDKs (overview, patterns, one page per tag of operations).
 
-`architecture/machine-readable/` is a JSON snapshot of that package from 2026-11-24. It lags the markdown and is kept as it was.
+`src/data/` and `public/openapi/` feed the `server/` and `sdk/` pages. They are generated and never hand-edited.
 
-How the code was written, and by whom, is in the [README](../README.md#how-this-was-built).
+## Setup
+
+```sh
+mise trust && mise install && pnpm install
+```
+
+`mise` pins node, pnpm and actionlint (see `mise.toml`). The tools come from mise, so either activate mise in your shell or prefix commands with `mise exec --`, for example `mise exec -- make dev`.
+
+`make sync` reads `server/`, `sdk/`, `web/` and `deploy/` of this repository through git, so it needs nothing beyond the checkout and its component tags (`releases.json` reads them). `REPO_ROOT` points it at another checkout.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `make dev` | Start the dev server. |
+| `make build` | Build the site into `dist/`. |
+| `make preview` | Serve the built site. |
+| `make sync` | Refresh the generated data from the monorepo's components at `HEAD` (`--ref <ref>` for another commit). It also repoints the pinned GitHub links in the authored pages to the synced commit, and writes `src/data/{provenance,releases,api,sdk,schemas}.json`, `src/data/config.yaml` and `public/openapi/*` (`releases.json` is each component's latest `vX.Y.Z` tag, for the landing page badges), and stops if the server's and the SDK's operations differ. |
+| `make sync-check` | Fail if any of the synced output is stale. `provenance.json` and the pinned links name the last commit that touched the synced source paths, so an unrelated commit does not turn the check red; a change to a synced source, or a new release tag, does until the next `make sync`. |
+| `node scripts/repin-links.mjs --verify` | Check that every pinned GitHub link in the authored pages names the commit in `src/data/provenance.json` and that its path exists at that commit (`git cat-file -e`). `make sync` and `make sync-check` run the same check. |
+| `make erd` | Build `src/data/db.json` from the synced `src/data/schemas.json` (the server's schema templates). It fails when a template's header and the server's manifest disagree. |
+| `make erd-check` | Fail if `src/data/db.json` is stale. |
+| `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins, examples coverage and the 66-column limit on example lines). The copy rules gate the authored pages. |
+| `make test-site` | Run the checks on the built site. Run `make build` first, since they read `dist/`. |
+| `make examples-check` | Compile every SDK example in `examples/` (TypeScript, Angular, Go, Java and Python), checking them against the in-tree `sdk/` (`git archive HEAD sdk/<lang>` into a temp dir, so commit SDK changes first; it prints a note when `sdk/` has uncommitted changes). The Go examples import `github.com/d-bryan/vulnfeed/sdk/go`, which the temp module replaces with the unpacked `sdk/go`. `examples/` is not a workspace member: its install runs with `--ignore-workspace`. Local only, because CI does not install the toolchains or `examples/node_modules`. Run `MISE_ENV=examples mise install` once first; the pins are in `mise.examples.toml`. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. Angular is checked with `tsc` and `experimentalDecorators` against the archived SDK source; component templates are not type-checked. |
+| `make lint` | Lint the docs workflow, `../.github/workflows/docs.yml`, with actionlint. |
+
+## Rules
+
+- Never edit `src/data/` or `public/openapi/`. They are generated: refresh them with `make sync` (and `make erd` for `src/data/db.json`) and check them with `make sync-check` and `make erd-check`. CI never runs the sync, it builds the committed content.
+- The Database pages come from the server's `schemas/` templates: `make sync` copies them into `src/data/schemas.json`, then `make erd` builds `src/data/db.json` from that file. Run both after the server's schemas change.
+- Every line in `examples/sdk/`, `examples/setup/` and `examples/patterns/` is at most 66 columns (tab = 2), the rendered code width. `make test` enforces it. `examples/package.json` has its own lockfile.
+- Authored pages link their GitHub sources pinned to the commit the sync used, as `github.com/d-bryan/vulnfeed/blob/<sha>/<component>/<path>`. `make sync` moves those links to the new commit; recheck the copy beside any link whose source changed. `make test` flags a link that pins another SHA.
+- The look comes from `obsidian-portfolio-design-system/`, which is read only. `DESIGN.md` there is the authority.
+- The site is served under the `/vulnfeed` base, and internal links include it. The base is set in `astro.config.mjs` and mirrored in `scripts/sync-manifest.json`; a test keeps the two equal, so change both together.
+
+## Publishing
+
+The site is live at <https://d-bryan.github.io/vulnfeed/>. The root `.github/workflows/docs.yml`, called from `ci.yml`, builds the site and runs the checks (`make test lint sync-check erd-check build test-site`) on every pull request that touches what the site reads. On every push to `master` its deploy job pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves.
+
+### Open items
+
+Last checked on 2026-12-11.
+
+- [ ] The vulnfeed OpenAPI document has no top-level schema descriptions (none of its 65 schemas at `4e8bc7d` has one), so each schema's summary line on the Schemas page shows only its name, until the server adds doc tags upstream. Property descriptions do render.
+- [ ] The owner has reviewed all the copy written for the site.
+
+## Upgrading Starlight
+
+`@astrojs/starlight` is pinned, and parts of the skin lean on its internals, which a minor release can rename. After an upgrade, check these and rerun `make build` and `make test-site`:
+
+- Selectors and attributes in `src/styles/obsidian-starlight.css` and the overrides: `.content-panel:has(> .sl-container:empty)`, `.content-panel:has(.ob-home)`, `.header .right-group`, `.social-icons:empty`, `.main-pane` (in `PageTitle.astro`), and the `data-has-sidebar` attribute (also in `SiteTitle.astro`). The same file also restyles `.sl-menu-button`, `.sl-badge`, `.sidebar-pane`, `starlight-toc`, `.starlight-aside` and the `--sl-*` variables.
+- The `starlight-theme` localStorage key and its values, which `ThemeSelect.astro` reads and writes.
+- The four component overrides in `src/components/overrides/`: `Head`, `PageTitle`, `SiteTitle` and `ThemeSelect`. `Head` and `PageTitle` wrap Starlight's own components and read `Astro.locals.starlightRoute`.
+- The database-diagram legibility script in `PageTitle.astro`. It rides on the `PageTitle` override to reach the database pages only, and it reads astro-mermaid's `pre.mermaid[data-processed]` output.
+
+## License
+
+Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).

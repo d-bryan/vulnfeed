@@ -1,0 +1,42 @@
+# Another component's release: pushed images, the release of an existing tag
+# and a Go module tag made through the API pass the repository rules; under the
+# SDK's rules every one of them is a finding.
+name: release
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # v5.0.0
+      - name: build and push
+        uses: docker/build-push-action@0123456789abcdef0123456789abcdef01234567 # v6
+        with:
+          push: true
+      - name: push the data image
+        run: docker push ghcr.io/example/data:1.0.0
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: release the existing tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: gh release create "$TAG" --verify-tag --generate-notes
+      - name: tag the Go module through the API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/sdk/go/v1.0.0" -f sha="$GITHUB_SHA"
+  call:
+    uses: ./.github/workflows/other.yml

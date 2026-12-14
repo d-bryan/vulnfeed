@@ -1,551 +1,414 @@
-# Running vulnfeed locally
+# vulnfeed-charts
 
-Two ways to run it (NFR-004): compose, or the `vulnfeed` binary on its own.
-Neither needs a database server: all data is SQLite files under one
-directory, `storage.dir`, which `ingest` writes and `serve` reads. Commands
-below run from the repository root. Podman users type `podman compose`;
-Docker users type `docker compose`.
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=charts%2F*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases?q=charts%2F)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
-`storage.dir` (compose: the `vfdata` volume) must be on local disk, not a
-network filesystem: the ingest lock and SQLite's file locking are unreliable
-there. Upgrading from a release that kept data in PostgreSQL? See
-[Upgrading from PostgreSQL](#upgrading-from-postgresql).
+Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
+kind cluster on Podman to run them in. The server's data ships as an immutable
+OCI image that serve mounts read-only (an image volume), so there is no
+PersistentVolumeClaim and no ingest Job, and going back to older data is a
+`helm rollback` to the previous image reference. Rollouts use
+`maxUnavailable: 0`, every image and action is pinned by digest, and CI runs
+locally under act on Podman before it runs on GitHub.
 
-Without a checkout, `compose.published.yaml` runs the released images
-(`ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest`, pinned by
-digest) with the same services, settings and variables as `compose.yaml`,
-but no settings file and no build; the README's quick start uses it. From a
-checkout, `VULNFEED_IMAGE` and `VULNFEED_INGEST_IMAGE` point
-`deploy/compose.yaml` at other images, such as those; unset, it builds and
-runs `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`.
+The [docs site](https://d-bryan.github.io/vulnfeed/) covers how these charts
+fit with the rest of the repository: the [server](../server), the
+[SDKs](../sdk), the [web client](../web) and the docs.
 
-## With compose
+| Path | What |
+| --- | --- |
+| `charts/vulnfeed` | The server: serve (the API), reading its data from a data image mounted read-only |
+| `charts/vulnfeed-client` | The client: its nginx, proxying `/v1` to the server |
+| `values/dev/`, `values/ci/` | Values for the local stack, and the minimal ones the checks render |
+| `kind/`, and the `Tiltfile` at the repository root | The local stack: a kind cluster on Podman, driven by Tilt (`make -C deploy up` works from anywhere) |
+| `compose/` | The full stack with Compose, from published images or built from source ([README](compose/README.md)) |
+| `scripts/` | The repo's checks and their tests, the smoke checks, act and Podman helpers |
+| `../.github/workflows/` (`deploy*.yml`, `release-charts.yml`) | CI: the `build → test → package` chain the root `ci.yml` calls, and the charts' release |
 
-1. Start the API. Every setting has a default, so no `deploy/.env` is needed;
-   copy `deploy/.env.example` to `deploy/.env` only to change one (the
-   publish address and port, `stale_after`, the memory limits, the proxy or
-   the settings file).
+The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`,
+with the server chart and its data replaced by
+`docs/superpowers/specs/2026-12-09-sqlite-data-image-design.md`;
+`CONTRIBUTING.md` has the branch flow and the GitHub settings.
 
-   ```sh
-   podman compose -f deploy/compose.yaml up --build -d
-   ```
+## Quick install
 
-2. Check it:
-
-   ```sh
-   curl http://127.0.0.1:8080/healthz   # {"status":"ok"}
-   curl http://127.0.0.1:8080/readyz    # {"status":"ready"} once serve reads storage.dir
-   ```
-
-3. Load data. The `cve`, `cpe`, `oval` and `msrc` sources are available:
-
-   ```sh
-   podman compose -f deploy/compose.yaml run --rm ingest cve                   # every enabled CVE feed
-   podman compose -f deploy/compose.yaml run --rm ingest cve --feed paloalto   # one feed (about 2 MB)
-   podman compose -f deploy/compose.yaml run --rm ingest cpe --feed vuls       # one CPE feed (one small file)
-   podman compose -f deploy/compose.yaml run --rm ingest oval --family alpine --release 3.24   # one OVAL release
-   podman compose -f deploy/compose.yaml run --rm ingest msrc                  # Microsoft data (about 11 MB)
-   podman compose -f deploy/compose.yaml run --rm ingest all
-   ```
-
-   The CVE feeds are `nvd`, `vulncheck`, `euvd`, `cisco`, `paloalto`,
-   `mitre`, `fortinet` and `jvn` (`jvn` is off by default). Each feed is
-   stored as a SQLite file under `storage.dir` (`cve/<feed>/`), and every run
-   reloads it whole: a feed that fails to load keeps its previous load and
-   shows as `unavailable`. A full `ingest cve` downloads about 2.7 GB from
-   GHCR plus the CVE Program's `cvelistV5` archive (about 210 MB), so it
-   needs network access and takes a while: 476 s (7 min 56 s) on a Podman
-   machine with 8 vCPUs and 14.9 GiB, peaking at 1.16 GiB of anonymous memory
-   in the ingest container (12.11 GiB cgroup `memory.peak`, which also counts
-   the page cache of what it unpacks and writes) and leaving 8.1 GiB
-   (8,248 MiB) under `storage.dir` (measured 2026-12-05). Give the Podman
-   machine enough memory and disk (`podman machine set --memory`). Records,
-   CPE rows and advisory pairs outside the API's forms (an ID that is not a
-   CVE ID, such as EUVD's other aliases, or a CPE part other than `a`, `o`
-   and `h`) are skipped and counted in the log (`skipped records and CPE
-   rows outside the API's forms`), never served. Then:
-
-   ```sh
-   curl http://127.0.0.1:8080/v1/cves/CVE-2024-3400
-   curl -H 'Content-Type: application/json' -d '{"cveIds":["CVE-2024-3400"]}' \
-        http://127.0.0.1:8080/v1/cves/batch
-   ```
-
-   `msrc` is one item, the whole feed, so `--feed`, `--family` and
-   `--release` do not apply to it. It stores its data as a SQLite file under
-   `storage.dir` (`msrc/msrc/`). It downloads windows-vuln-feed's two
-   published files (about 11 MB gzipped) from `raw.githubusercontent.com`,
-   at the commit that `sources.msrc.ref` (default `main`) names when the run
-   starts. One anonymous `api.github.com` call resolves that commit; GitHub
-   allows 60 per hour per address. `GET /v1/sources` shows that commit as
-   the `msrc` entry's `upstreamVersion`. A run whose commit is already loaded
-   records success without downloading. Then:
-
-   ```sh
-   curl http://127.0.0.1:8080/v1/msrc/vulnerabilities/CVE-2024-38063
-   curl http://127.0.0.1:8080/v1/msrc/kbs/4503327/supersedence
-   ```
-
-   To roll MSRC data back, set `sources.msrc.ref` to an earlier commit SHA
-   of windows-vuln-feed and run `ingest msrc`. To force a reload of the
-   same commit, delete the published item first. `serve` answers 404 for MSRC
-   lookups until the next `ingest msrc` publishes again:
-   `podman compose -f deploy/compose.yaml run --rm --entrypoint rm ingest -rf /var/lib/vulnfeed/msrc/msrc`.
-
-   `oval` has one item per configured family and release, 18 by default:
-   Debian 13 and 12, Ubuntu 24.04 and 22.04, Alpine 3.24 and 3.23, RHEL 9
-   and 8, Oracle 10 and 9, Amazon 2023 and 2, Fedora 45 and 44, SLES 15 and
-   12, openSUSE Leap 16.0 and 15.6. `--family` and `--release` pick some of
-   them. Each release downloads its vendor's own feed: Oracle's is one file
-   of about 288 MB for every release, and SLES 15's peaks near 5 GiB of
-   memory while it loads on its own (near 7.7 GiB inside `ingest all`, under
-   `ingest`'s 8 GiB soft limit). Each release is stored as a SQLite file
-   under `storage.dir` (`oval/<family>-<release>/`), and every run reloads
-   it. A release is replaced whole: if any
-   part of it fails to load, such as one SLES service pack, the release
-   keeps its whole previous load and shows as `unavailable`. A release only
-   `sources.oval` lists is served; any other answers 404, even if its file
-   remains from an earlier configuration. A configured SLES release such as
-   `15` also serves its service packs (`15.7`); a service pack you also list
-   on its own (`15.3`) answers from its own file. Package lookups and
-   advisory lists come 25 at a time; follow `nextCursor` for the rest.
-   Then:
-
-   ```sh
-   curl http://127.0.0.1:8080/v1/oval/alpine/3.24/packages/openssl
-   curl http://127.0.0.1:8080/v1/oval/redhat/9/cves/CVE-2024-6387
-   curl http://127.0.0.1:8080/v1/oval/debian/12/advisories
-   ```
-
-   - Amazon Linux 2's extras catalog is fetched over plain HTTP
-     (`http://amazonlinux.default.amazonaws.com/2/extras-catalog.json`; the
-     host has no HTTPS endpoint), and its size is not capped. Someone on the
-     network path could hide extras topics from the load, though not change
-     advisory data, which comes over HTTPS. Drop `"2"` from
-     `sources.oval.amazon` to avoid it. Amazon Linux 1 is refused when the
-     settings load: goval fetches its mirror list, mirrors and advisory data
-     over plain HTTP.
-   - For Ubuntu, `notFixedYet` also marks packages Canonical says "might be
-     affected", which includes ones it is still triaging.
-   - To turn a family off, set its list to `[]` in the settings file. An
-     empty environment variable counts as unset, so the environment cannot
-     empty a list; `VULNFEED_SOURCES_OVAL_UBUNTU=24.04` (comma-separated
-     for several) can replace one.
-
-   `cpe` has one item per enabled feed: `nvd` and `vuls`, and `jvn`, which
-   is off by default. `nvd` downloads two GHCR artifacts and unpacks about
-   8.7 GiB into the container's `/tmp`; `vuls` is one small JSON file from
-   GitHub. Neither can be pinned to a revision. Each feed is stored as a
-   SQLite file under `storage.dir` (`cpe/<feed>/`), and every run reloads it
-   whole: a feed that fails to load
-   keeps its previous load and shows as `unavailable`. A converted CPE
-   that holds a NUL byte or is not valid UTF-8 is skipped, not stored: on
-   2026-12-05 one NVD CPE with non-ASCII letters converts that way, which
-   failed the whole `nvd` feed in the PostgreSQL build. `nvd` now loads
-   without it. Each load that skips a row logs one warning with the count
-   and up to three examples, and its `cpe rows stored` line carries
-   `skipped_unstorable`; the count is in the log only, not in
-   `GET /v1/sources` (owner decision 2026-12-05; the design spec's phase 3
-   notes, `deploy/tests/README.md`). A feed whose every row is skipped
-   fails. Then:
-
-   ```sh
-   curl 'http://127.0.0.1:8080/v1/cpes/vendor-products?limit=5'
-   curl http://127.0.0.1:8080/v1/cpes/golang/go
-   curl 'http://127.0.0.1:8080/v1/cpes/search?title=Go%20Programming%20Language&limit=3'
-   ```
-
-   `--feed`, or `--family` and `--release`, narrow one source to matching
-   items. `ingest` is a separate one-shot service (compose profile
-   `ingest`), the only one that mounts `storage.dir` read-write; the
-   long-running API mounts it read-only and opens every file read-only.
-
-   The two services use two images built from the same `Dockerfile`. The
-   API runs `localhost/vulnfeed:local`, a distroless image with the binary
-   and CA certificates only. `ingest` runs `localhost/vulnfeed-ingest:local`,
-   which adds `git`: the embedded upstream libraries unpack their GHCR feeds
-   with it. `make image` builds both; `up --build` builds the API's and
-   `run` builds the ingest image the first time.
-   Both images carry this project's licence at
-   `/usr/share/doc/vulnfeed/LICENSE` and the licence of every module linked
-   into the binary, generated at build time (`make licences`), under
-   `/usr/share/doc/vulnfeed/third_party/<module path>/`.
-
-   Feed switches and other settings go in a settings file that compose
-   mounts read-only into both services and passes with `--config`, so `serve`
-   and `ingest` see the same settings. By default that is `deploy/config.yaml`,
-   which lists the `sources.*` switches with their defaults, all commented
-   out. Uncomment a line to change it, or point `VULNFEED_CONFIG_FILE` in
-   `deploy/.env` at another file (a relative path is relative to `deploy/`):
-
-   ```yaml
-   sources:
-     cpe:
-       jvn: true
-   ```
-
-   - Environment variables win over the file. Compose sets `storage.dir`
-     and the listen address inside the container, so the file cannot change
-     them.
-   - A `database` block, from a release that used PostgreSQL, is refused:
-     `serve` and `ingest` exit 2 naming the key.
-   - Keep credentials out of the file: both containers read it.
-   - `serve` reads it when it starts. After a change, recreate it:
-     `podman compose -f deploy/compose.yaml up -d --force-recreate vulnfeed`.
-     `ingest` reads it on every run.
-
-   `ingest` loads one item at a time into a new file, which it publishes
-   only once the item has loaded completely; `serve` switches to it on the
-   next request. An item that fails is logged, flagged `unavailable` and
-   skipped, and its old data is kept. Each outcome goes to
-   `status/<source>.json` under `storage.dir`, which `GET /v1/sources`
-   reads. A second `ingest` of a source that is already being ingested
-   exits at once (a file lock, `<source>/.lock`). Exit codes:
-
-   | Code | Meaning |
-   | --- | --- |
-   | 0 | Every selected item loaded, or there was nothing to load |
-   | 1 | Nothing loaded (every item failed, or the source was busy), or another failure |
-   | 2 | Bad argument, flag or configuration |
-   | 3 | Partial success: some items loaded, others failed or were busy |
-
-   Data is refreshed only when you run `ingest`; nothing runs on a timer.
-   `GET /v1/sources` reports each item's state, and an item whose last
-   successful load is older than `VULNFEED_STALE_AFTER` (default `168h`,
-   7 days) shows as `stale`. `VULNFEED_INGEST_HTTP_PROXY` sets a proxy for
-   ingest's downloads. Both can go in `deploy/.env`.
-
-4. Stop it. Data stays in the `vulnfeed-local_vfdata` volume; add `-v` to
-   delete it.
-
-   ```sh
-   podman compose -f deploy/compose.yaml down
-   ```
-
-### With make
-
-The `Makefile` wraps the steps above for the same `vulnfeed-local` project.
+On a Kubernetes 1.36 or later cluster whose container runtime supports image
+volumes (see Install with Helm), with network access to `ghcr.io`:
 
 ```sh
-make up      # build both images, start the API, and return once it is running
-make sync    # full synchronization from the feeds: compose run --rm ingest all
-make down    # stop; the data volume is kept
+git clone https://github.com/d-bryan/vulnfeed.git && cd vulnfeed/deploy
+helm install vulnfeed charts/vulnfeed --wait --timeout 10m
+helm install vulnfeed-client charts/vulnfeed-client --wait
+kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
 ```
 
-- `make up` loads no data. On a running stack it removes and rebuilds the
-  images, which recreates the API container; the data volume is kept.
-- `make image` builds the two images alone. It removes and rebuilds only
-  `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local`, never
-  another tag or a pulled `ghcr.io` image. `IMAGE_TAG` picks another tag
-  (`make image IMAGE_TAG=0.1.2`, what the Helm charts' stack loads), and
-  `make image-version` takes it from the latest git tag (`v0.1.2` builds
-  `:0.1.2`). Compose runs `:local`.
-- `make image-data` builds `localhost/vulnfeed-data:$(IMAGE_TAG)` from an
-  export ([Export to a host directory](#export-to-a-host-directory)): it
-  copies the `DEST` directory into the image, and stops with a pointer to
-  `make export` when `DEST` is missing or empty. The `Dockerfile`'s `data`
-  stage copies every item of a full `make export` (all sources) and the
-  `SHA256SUMS` that `scripts/verify-export-data.sh` writes, so a partial
-  export fails at the first missing item. `make image` never builds it.
-- `make sync` loads every source, feed and release the settings file and
-  `deploy/.env` enable, from their upstream feeds. The first full sync takes
-  1,158 s (19 min 18 s) on the same 8-vCPU, 14.9 GiB machine (2026-12-05)
-  and downloads more than 3 GB
-  (step 3 has the figures per source). `SYNC` narrows it: `make sync
-  SYNC=msrc`, or `make sync SYNC="oval --family alpine"`.
-- When some items fail (`ingest` exit 3), `make sync` prints a warning and
-  still succeeds: those items keep their previous data and show as
-  `unavailable` in `GET /v1/sources` (or run `examples/check-sources.sh`).
-  Any other failure fails `make sync`; make prints the `ingest` exit code as
-  `Error N` (the table in step 3).
-- `make clean` also deletes the data volume (`vfdata`), with every loaded
-  source, and `bin/`.
-- `make down` and `make clean` pass `--remove-orphans`, so they also remove
-  the `vulnfeed-local` containers of services no longer in
-  `deploy/compose.yaml`, such as an older release's `postgres`
-  ([Upgrading from PostgreSQL](#upgrading-from-postgresql)).
-- `ENGINE=docker` uses Docker for every target.
+Every default is a published image, pinned by digest and pulled anonymously,
+so no values are needed. The data is vulnfeed's demo set, five feeds in a
+1.0 GB image (see Data: the data image). On a fresh kind node (Kubernetes
+v1.37.0 on a Podman machine, Apple silicon) the server install took 45 s, 41 s
+of it pulling the data image, and the client install took 5 s.
 
-### Export to a host directory
-
-`make export` runs the same `ingest` as `make sync`, through the ingest image,
-but writes into a directory on the host instead of the `vfdata` volume. The
-result is a complete `storage.dir` tree (each item's generations and
-`CURRENT`, plus `status/`). It needs no running stack.
+From 0.3.0 each release is also on GHCR as an OCI chart, so the clone is
+optional:
 
 ```sh
-make export                                  # ingest all into ./data
-make export SYNC=msrc DEST=/srv/vulnfeed     # one source, another directory
+helm install vulnfeed oci://ghcr.io/d-bryan/charts/vulnfeed --version 0.3.0 --wait --timeout 10m
+helm install vulnfeed-client oci://ghcr.io/d-bryan/charts/vulnfeed-client --version 0.3.0 --wait
 ```
 
-- `DEST` defaults to `./data`, the binary's default `storage.dir` (git-ignored).
-  It must not contain spaces or start with `~` (zsh leaves `DEST=~/x`
-  unexpanded); `make export` refuses both. Use `$HOME/x` instead. A relative
-  `DEST` is made absolute.
-- `SYNC` and the exit codes work as for `make sync`: a partial run (exit 3)
-  warns and succeeds, and the failed items keep any earlier generation in
-  `DEST`.
-- Running it again into the same directory is incremental: an unchanged
-  `msrc` load is skipped, and old generations are collected as in any ingest.
+## Prerequisites
 
-Use the export in either of two ways:
+For the checks and the local stack:
 
-- **A host `serve`:** `bin/vulnfeed serve` (or `go run ./cmd/vulnfeed serve`)
-  from the repository root reads `./data` by default; for another `DEST`, set
-  `VULNFEED_STORAGE_DIR` or `storage.dir` ([Without compose](#without-compose)).
-- **The compose stack:** `VULNFEED_DATA=/abs/path make up`, or set
-  `VULNFEED_DATA` in `deploy/.env`. Both services then bind that directory in
-  place of the `vfdata` volume, the API's still read-only. Unset, the stack
-  uses `vfdata` as before.
-
-`VULNFEED_DATA` must be an absolute path: compose resolves a relative one
-against `deploy/`, so `./data` would bind `deploy/data`. Run `make export`
-before `make up`: Podman refuses a missing bind directory, and Docker creates
-it itself, owned by root under a rootful daemon (UNVERIFIED). An empty directory serves every item as `never-loaded`,
-like a fresh volume.
-
-The directory must be on local disk (see the top of this file). Don't run a
-host `vulnfeed ingest` and `make export` into the same directory at once: on
-macOS the container's file lock and a host process's lock may not see each
-other across the Podman machine's share (UNVERIFIED). On macOS the directory
-must also be under a path the Podman machine shares, such as your home
-directory; `/tmp` is not shared (checked with Podman 6.2.1 on `applehv`,
-2026-12-05).
-
-The image writes as UID 65532, into a directory `make export` creates as your
-user. On its own, UID 65532 cannot write a directory your user owns with mode
-0755 on Linux, so on Linux `make export` maps the writer to you:
-
-- **Rootful engine** (`podman info` does not report rootless): `ingest` runs as
-  your UID and GID, through `VULNFEED_UID` and `VULNFEED_GID` in
-  `deploy/compose.yaml`. Under `sudo make export` it takes `SUDO_UID` and
-  `SUDO_GID`, and a `DEST` it creates is handed to you (only `make
-  export-test` checks the `sudo` path; it was not run as root).
-- **Rootless Podman:** a plain UID override would still land on a subordinate
-  UID, so `make export` adds `deploy/compose.rootless.yaml`, whose
-  `userns_mode: keep-id:uid=65532,gid=65532` maps your UID and GID to the
-  image's user. `ingest` keeps UID 65532 inside the container, and the files
-  are yours on the host.
-- **SELinux enforcing** (`getenforce`): the bind also gets `:z`
-  (`VULNFEED_DATA_MOUNT_OPTS`), without which neither of the above can write.
-  `:z` relabels `DEST` for shared container use, so `serve` can read it too.
-
-Anything you set yourself (`VULNFEED_UID`, `VULNFEED_GID`,
-`VULNFEED_DATA_MOUNT_OPTS`) wins. `serve`'s user does not change: it stays UID
-65532 and read-only, and reads the export because `ingest` writes its files
-0644 and its directories 0755.
-
-Results (`cve --feed paloalto` into a 0755 directory owned by the user; files
-owned by that user afterwards; `serve` then answered `/healthz` and
-`GET /v1/cves/CVE-2024-3400` from it, read-only):
-
-- **Podman 6.2.1 on macOS (Apple silicon), `applehv` machine:** works with no
-  mapping. The files show as owned by your user and you can remove them
-  without root (2026-12-05).
-- **Rootful Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:**
-  works with your UID and `:z` (2026-12-10). Without the mapping, or without
-  `:z`, `ingest` fails with `permission denied`.
-- **Rootless Podman 6.2.1, Fedora CoreOS 45 (aarch64), SELinux enforcing:**
-  works with `keep-id:uid=65532,gid=65532` and `:z` (2026-12-10), both
-  through `podman run` and through Docker Compose 5.6.1 against Podman's API.
-  With the default user, `--user` your UID, or `keep-id` without `:z`, it
-  fails with `permission denied`.
-- **Docker on Linux:** not tested (no Docker engine on the test host). A
-  rootful Docker should behave like rootful Podman. Rootless Docker is
-  expected to fail: `make export` treats it as rootful, and Docker has no
-  `keep-id` (UNVERIFIED).
-
-The Linux runs used the commands `make export` composes (its logic is checked
-by `make export-test` with a stub engine), not `make` itself: the test host
-has no `make` and no compose provider of its own, so the compose runs went
-from macOS to the VM's Podman sockets.
-
-### Where the API is published
-
-The API is published on `127.0.0.1:8080` only. `VULNFEED_PUBLISH_ADDR` and
-`VULNFEED_PUBLISH_PORT` in `deploy/.env` change that (ADR-008).
-
-**The API has no authentication.** Publishing it on `0.0.0.0` or a network
-address makes it readable by anyone who can reach that address; `serve` logs
-a warning when that happens.
-
-`serve` also checks the `Host` header of every request, on every address, and
-answers 421 to a name that is not `localhost`, an IP address or listed in
-`server.allowed_hosts`. This keeps a web page in your browser from reaching the
-API through a DNS name it controls. Reaching the API by IP address, as the
-published default does, needs nothing. To reach it by a DNS name, such as
-`vulnfeed.lan`, list the name in `deploy/config.yaml` (uncomment
-`allowed_hosts`), then recreate the `vulnfeed` service. Under compose the
-settings file is the only way: `deploy/compose.yaml` passes the container a
-fixed set of variables, which does not include `VULNFEED_SERVER_ALLOWED_HOSTS`,
-so setting it on the host does nothing. Running the binary yourself, the variable
-works too (comma-separated).
-
-### Container settings
-
-Both vulnfeed services (`vulnfeed`, the API, and `ingest`) run with
-`no-new-privileges` and with every Linux capability dropped (`cap_drop:
-[ALL]`); they run as UID 65532 and need none. The API's root filesystem is
-read-only (`read_only: true`), because it writes no file; the settings file is
-mounted read-only as well. `ingest` keeps a writable root filesystem, because
-it unpacks several GiB of feed data under `/tmp`. `ingest` also has no hard
-memory limit: its measured peaks are 4.8 to 6.7 GiB, a limit near them would
-end a run with an out-of-memory kill instead of flagging the item, and the
-Podman machine's own memory is the bound (see above).
-
-`ingest` does set Go's soft memory limit, `GOMEMLIMIT`, to `8GiB`. Without it
-Go lets the heap grow toward twice its live data between collections: a full
-`make sync` was killed for memory at 10.4 GiB on a 12 GiB machine while the
-SLES 15 OVAL release, about 7 GiB of live data, loaded. With the limit the
-garbage collector works harder near 8 GiB; if a run's live data goes above
-it, ingest slows down and goes on, it is not stopped. Set
-`VULNFEED_INGEST_GOMEMLIMIT` in `deploy/.env` to change it, in the same format
-as the API's below, or `off`. A malformed value stops `ingest` at start. The
-limit is set by compose: a `vulnfeed ingest` run outside compose has none
-unless `GOMEMLIMIT` is set in its environment.
-
-The API container sets Go's soft memory limit, `GOMEMLIMIT`, to `1GiB`. The
-caches `serve` builds in memory (CVE, CPE and OVAL lists) add up to about
-800 MB when full, and the limit leaves headroom for the garbage their builds
-create. The garbage collector works harder as memory nears the limit; above
-it `serve` keeps answering. Set `VULNFEED_SERVE_GOMEMLIMIT` in `deploy/.env`
-to change it: a number of bytes with an optional unit (`B`, `KiB`, `MiB`,
-`GiB`, `TiB`, for example `2GiB`), or `off`. A malformed value stops `serve`
-at start. `deploy/.env.example` shows the line.
-
-The live caches stay well under 512 MB (the full set of CPE lists and titles
-measured about 170 to 180 MB of live heap). The container's memory, as
-`podman stats` shows it, peaks at about 0.5 to 0.65 GB while a `searchCpes`
-scores the titles, because the garbage that scoring creates is returned to
-the system late (measured 2026-11-27 after a full `ingest cpe`, with the 128
-largest pair lists built). That is expected with the default limit.
-
-With every source loaded (2026-12-05, `deploy/tests/README.md`), a fresh
-`serve` held 294 MB after the CVE lists and 2,000 `getCve` and 2,000
-`listOvalByPackage` requests, and 737 MB with every CPE list too. A
-long-running `serve`'s cgroup `memory.peak` reached 3,370 MB, about 2.5 GB of
-it page cache of the SQLite files it read (reclaimable; process peak
-1,651 MB). Against the 195 MB target (the earlier 156 MB CVE-lists figure
-plus 25%) that is a MISS, accepted by the owner as measured on 2026-12-05. The set
-the 156 MB figure measured (the CVE ID list, the four advisory lists and
-seven CPE lists) takes 179.7 MB (`podman stats`), 192.3 MB `memory.peak`.
-`serve` has no hard memory limit and `GOMEMLIMIT` is soft, so this is not a
-crash risk.
-
-### Demo data image
-
-`ghcr.io/d-bryan/vulnfeed-data:X.Y.Z-demo` is a small `storage.dir` for
-trying the API without a sync (the Helm charts can mount it as an image
-volume). It holds five items under `/var/lib/vulnfeed` and, at
-`/usr/share/doc/vulnfeed/DATA-SOURCES.md`, the terms and notice of each feed
-([`DATA-SOURCES.md`](../DATA-SOURCES.md)). Its data is not Apache-2.0.
+- Podman, with a running machine on macOS. kind's Podman provider runs
+  rootful or rootless; rootless needs cgroup v2 with controller delegation
+  on the Linux host (kind's [rootless guide](https://kind.sigs.k8s.io/docs/user/rootless/)).
+  This stack is run on a macOS Podman machine whose default connection is
+  rootful; rootless is untested here.
+- [mise](https://mise.jdx.dev/). Every tool version is pinned in `mise.toml`.
+  The Makefile puts those pinned versions first on its PATH, so `make` uses
+  them even without `mise activate`.
+- To run the stack: the vulnfeed images `localhost/vulnfeed:0.1.3` and
+  `localhost/vulnfeed-data:0.1.3` in Podman, built in `server/`
+  (see Run the stack), about 25 GB free on the Podman machine's disk for the node's copy of the
+  data image, and about 12 GB free in the host's temp directory while it
+  loads (see Data: the data image).
 
 ```sh
-make data-demo IMAGE_TAG=0.1.3    # a fresh export into build/data-demo, then localhost/vulnfeed-data:0.1.3-demo
+mise trust      # trust this checkout's mise.toml, once per clone
+make tools      # mise install, plus the pinned helm-unittest plugin
+make help       # list the targets
 ```
 
-`make data-demo-export` alone assembles the build context: it empties
-`DEMO_DIR` (default `build/data-demo`), runs `make export` for each entry of
-`DEMO_SYNC` into `DEMO_DIR/data`, fails if any item reports a `lastError`,
-and copies `DATA-SOURCES.md` beside the data. The `Dockerfile`'s `data-demo`
-stage copies both into a busybox image.
+Helm plugins go into `.cache/helm` in the repo (git-ignored), not your own Helm
+directories. helm-unittest is installed from its release tarball after a
+SHA-256 check against the hash in its signed provenance file.
 
-Measured 2026-12-10 (Podman 6.2.1 on an Apple silicon Mac, one export into an
-empty directory):
+## Chart checks
 
-| Item | Command | Time | On disk |
-| --- | --- | --- | --- |
-| `cve/mitre` | `cve --feed mitre` | 157 s | 1.8 GB |
-| `oval/debian-12` | `oval --family debian --release 12` | 31 s | 320 MB |
-| `oval/alpine-3.24` | `oval --family alpine --release 3.24` | 1 s | 7.3 MB |
-| `msrc/msrc` | `msrc` | 7 s | 128 MB |
-| `cpe/nvd` | `cpe --feed nvd` | 631 s | 528 MB |
-| **all** | | 13 min 47 s | 2.7 GiB; 994 MB gzip-compressed (`cve/mitre` 671 MB, `cpe/nvd` 166 MB) |
+```sh
+make check          # everything CI runs
+make lint           # helm lint --strict, minimal and dev values
+make render-check   # kubeconform, digest pins, no NodePort/LoadBalancer
+make unit           # helm-unittest
+make package        # helm package both charts into dist/
+make repo-check     # pin-check, parity-check, script-test, hooks-test, shell-lint, docs-check
+make version-check  # the charts share one version, the manifest's (release-please owns it)
+make docs           # regenerate the chart READMEs (helm-docs)
+```
 
-At 1.0 GB compressed it is under the 2 GB limit set for the demo (SRV-05), so
-`cve/mitre` and `cpe/nvd` stay. The image is 2.9 GB unpacked. Mounted read-only
-as an image volume under the 0.1.1 `serve` image, `/healthz`, `getCve`,
-`listOvalByPackage` (Debian 12), `searchCpes` and `getMsrcVulnerability` all
-answered 200.
+`make check` runs `version-check lint render-check unit package repo-check
+compose-drift` (`CHECK_TARGETS` in the Makefile), the same list the CI jobs call
+one each, and `parity-check` fails if the two drift apart. The branch rule
+(only `feature/<name>` branches merge into `master`) is repository-wide: the root
+`branch-flow.yml`.
 
-The set is the client's minimal set (its README) less `cve --feed paloalto`:
-Palo Alto's terms forbid redistributing its advisories without written
-permission (`DATA-SOURCES.md`). Against this image the client's **CVE >
-Advisories** screen and its PAN-OS **CVEs by CPE** example come back empty,
-since both read Palo Alto data. Every other screen has data. Load Palo Alto
-yourself with `ingest cve --feed paloalto`.
+Each chart has its own README (`charts/*/README.md`, generated by helm-docs
+from the values comments), install notes (`NOTES.txt`) and a `helm test` pod:
 
-The image is published by hand, per release: the manual workflow
-`.github/workflows/data-demo.yml` takes a release tag, exports with that
-release's published ingest image, and pushes `linux/amd64` and `linux/arm64`
-(the data is the same for both; the stage has no `RUN`). It stops at the start
-when `/` has less than 10 GiB free: a GitHub-hosted `ubuntu-latest` runner
-documents 14 GB of SSD. If it does not fit, the owner builds and pushes it
-from a workstation instead (`podman build --platform linux/amd64,linux/arm64
---manifest ... --target data-demo build/data-demo`, then `podman manifest
-push`).
+```sh
+helm test vulnfeed --kube-context kind-vulnfeed
+helm test vulnfeed-client --kube-context kind-vulnfeed
+```
 
-## Without compose
+## CI
 
-1. Build the binary and load data. `ingest` writes under `storage.dir`,
-   `./data` by default; `VULNFEED_STORAGE_DIR` or `storage.dir` in a settings
-   file (`--config`) moves it:
+The workflows check the charts and the scripts: no cluster, no image builds.
+They live in the repository root's `.github/workflows/`: `deploy.yml` is a
+chain of reusable workflows, `deploy-build → deploy-test → deploy-package`,
+that the root `ci.yml` calls when something under `deploy/` (or what it
+depends on) changed. When release-please's charts release pull request is
+merged, the root `release.yml` calls `release-charts.yml`, which pushes the
+packaged charts to GHCR as OCI artifacts and attaches them to the GitHub
+Release release-please created for the `charts/vX.Y.Z` tag. CONTRIBUTING has
+the jobs, the required checks and how to release. Run them locally with
+[act](https://github.com/nektos/act) on Podman before any GitHub runner:
+
+```sh
+make ci                # the charts' CI chain (deploy.yml)
+make ci-pr-master-bad  # passes only if the root ci.yml's branch-flow job refuses staging into master
+make ci-release        # make release for charts/v<chart version>, as a dry run (no act)
+```
+
+- act runs from the repository root, in each job's `catthehacker/ubuntu`
+  runner image (the root `.actrc`), and reaches Podman through the same
+  socket as Tilt. act's artifact server isn't reachable from the Podman VM's
+  containers, so the `deploy-package` job skips its artifact upload under act.
+- The jobs run in `linux/amd64` containers, like GitHub's `ubuntu-24.04`
+  runners; without that flag act reuses whichever variant of the runner image
+  is already cached. On Apple silicon the Podman machine runs amd64 through
+  Rosetta, so create it with Rosetta on (`machine.rosetta = true` in
+  `containers.conf`, read only when the machine is created). Under qemu
+  emulation instead, helm-docs 1.14.2 (built with Go 1.22) crashes with
+  SIGSEGV in `docs-check`. `ACT_CONTAINER_ARCH=linux/arm64` runs the host's
+  own architecture on a machine without Rosetta.
+- It runs the working tree, uncommitted changes included. From a git worktree
+  it runs in a temporary clone instead, since a worktree's `.git` points
+  outside what act copies into the jobs; the clone is removed afterwards.
+- With `gh` logged in (or `GITHUB_TOKEN` exported), each target passes the
+  token to act as the `GITHUB_TOKEN` secret, by name only, so mise's
+  downloads aren't rate-limited.
+- act ignores the workflows' `branches` and `tags` filters, so each target
+  names its workflow (`-W`). `make ci-pr-master-bad` passes only when act
+  fails *and* its log carries branch-check's own message, never on an
+  unrelated failure. `release-charts.yml` is only callable, so act has no
+  event to start it: `make ci-release` runs `make release` itself as a dry
+  run, which prints the `helm push` and `gh release upload` commands it would
+  run and checks the tag against the current branch, since the work isn't on
+  `master` yet.
+
+## Run the stack
+
+Run it from this repository: `server/`, `web/` and `sdk/` are the directories
+next to this one. Tilt builds the client image from the repository root
+with `web/Dockerfile`; serve and its data
+come from the local vulnfeed images (built in `server/`), which Tilt loads
+into the node.
+
+```sh
+make up     # create the kind cluster if needed, then tilt up (UI on http://localhost:10350)
+make e2e    # the same, non-interactive (tilt ci); exits 0 once the smoke checks pass
+make down   # tilt down, then delete the cluster
+```
+
+| What           | Where                     |
+| -------------- | ------------------------- |
+| Client         | http://127.0.0.1:3000     |
+| API            | http://127.0.0.1:18080    |
+
+- Both are Tilt port-forwards on loopback only; the API has no
+  authentication.
+- `make up` runs the charts with `values/dev/`, not their published
+  defaults: serve from `localhost/vulnfeed:0.1.3`, reading every source from
+  `localhost/vulnfeed-data:0.1.3`. `kind load` keeps an image's tag but not
+  its multi-platform index digest, so the local stack stays on local tags.
+  There is no load step: the data is there
+  when serve starts, and the smoke checks run as soon as serve and the client
+  are up.
+- The `vulnfeed-images` step (`scripts/load-images.sh`) loads both images
+  into the node with `kind load`, skipping any the node already has with the
+  same image ID. The first load of the 12 GB data image takes about two
+  minutes; after that it's skipped.
+- After rebuilding an image under the same tag, re-run `vulnfeed-images` from
+  the Tilt UI (or restart `make up`): it sees the new image ID, loads it and
+  restarts serve, since the Deployment itself didn't change.
+- `make up TILT_ARGS=--from-source` builds serve from `server/`
+  instead of loading its image; the data image is still loaded.
+- `VULNFEED_IMAGE_TAG` picks the tag of both images (default `0.1.3`).
+- Build both images with the server's own targets. `image-data` packs the
+  export in `server/data/`, so run `make -C ../server export` first (every
+  enabled source; it takes a while):
+
+  ```sh
+  make -C ../server image image-data IMAGE_TAG=0.1.3
+  ```
+
+  `make image` builds `localhost/vulnfeed:<tag>` and
+  `localhost/vulnfeed-ingest:<tag>`, `make image-data` builds
+  `localhost/vulnfeed-data:<tag>`, and each replaces only its own tags. With
+  an export already there, both took 1 min 39 s on an Apple silicon Mac.
+- A missing image stops `vulnfeed-images` before anything loads, with its
+  name and the make target that builds it.
+- `server/`, `web/` and `sdk/` are found from git's top level
+  (`git rev-parse --show-toplevel`), so they resolve the same from a
+  worktree, which is a full tree of its own. Override them with
+  `VULNFEED_SRC`, `CLIENT_SRC` and `SDK_SRC` (or `REPO_ROOT` for the
+  repository root, which moves all three). The client image always builds
+  with the repository root as its context, so `CLIENT_SRC` only picks the
+  directory of the Dockerfile and its `.dockerignore`. Tilt stops at load time, naming the variable, if one is
+  missing.
+- Tilt refuses any kube context other than `kind-vulnfeed`.
+
+## Install with Helm
+
+Tilt is the everyday way to run the stack. To install the charts with plain
+Helm instead, into the same kind cluster:
+
+```sh
+make cluster
+
+helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed --wait --timeout 10m
+helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed \
+  --wait --timeout 5m
+
+kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
+```
+
+- Every default is published on GHCR, pinned by its multi-platform index
+  digest and pulled anonymously: serve (`ghcr.io/d-bryan/vulnfeed:0.1.3`),
+  the client (`ghcr.io/d-bryan/vulnfeed-client:0.1.0`) and vulnfeed's demo
+  data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`). Nothing needs
+  `kind load`.
+- `--wait` returns once serve is ready, with all its data: the node pulls
+  the demo data image (about 1.0 GB) before serve starts.
+- The demo data is a small set (see Data: the data image). For every
+  source, build a full data image, push it to a registry the nodes can reach
+  and set `data.image` (and `imagePullSecrets` for a private registry: the
+  kubelet pulls the data image with the pod's pull secrets).
+- The server chart needs Kubernetes 1.36 or later, where image volumes are
+  stable (beta from 1.33, on by default from 1.35); its `kubeVersion` makes
+  `helm install` refuse an older cluster. The nodes' container runtime must
+  support image volumes too: CRI-O since 1.31, containerd since 2.1, and
+  containerd recommends 2.3.0 or later for Kubernetes 1.36. kind v0.33.0's
+  containerd 2.3.4 works; nothing else has been tried. Helm can't see the
+  runtime, so on one without image volumes the install succeeds and serve's
+  pod never becomes Ready (`--wait` times out); `kubectl describe pod` on it
+  shows why, and the install notes print that command.
+- `helm uninstall` leaves nothing behind: the release has no claims and no
+  Jobs.
+
+### Without image volumes
+
+The chart has no fallback for a runtime without image volumes, by design. One
+could be added: an init container that copies `data.path` out of the data
+image into an `emptyDir` (or a Job that fills a PersistentVolumeClaim), with
+serve reading that copy. The cost is a full copy per pod before serve starts
+(2.9 GB for the demo data, about 12 GB for full data), node disk for that
+copy, and a second way of loading data to test and keep in step. It's a
+design decision, not built.
+
+### From 0.1.x
+
+0.2.0 has no PostgreSQL, so there is nothing to upgrade in place. Uninstall,
+delete what 0.1.x kept on purpose, then install 0.2.0:
+
+```sh
+helm uninstall vulnfeed --kube-context kind-vulnfeed
+kubectl --context kind-vulnfeed delete pvc vulnfeed-postgresql-data
+kubectl --context kind-vulnfeed delete job -l app.kubernetes.io/instance=vulnfeed,app.kubernetes.io/component=ingest
+helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed --wait --timeout 10m
+```
+
+## Local cluster
+
+```sh
+make cluster          # create the kind cluster "vulnfeed" (no-op if it exists)
+make cluster-delete   # delete it
+```
+
+- The cluster has one node, pinned by digest in `kind/cluster.yaml`
+  (Kubernetes v1.37.0, kind v0.33.0's default image).
+- Every kind call uses `KIND_EXPERIMENTAL_PROVIDER=podman`; the Makefile
+  exports it.
+- kind switches your current kube context to `kind-vulnfeed` when it creates
+  the cluster. Commands in this repo name the context explicitly
+  (`--context kind-vulnfeed`) rather than relying on that.
+- There are no `extraPortMappings`. The only published port is kind's
+  Kubernetes API server, on `127.0.0.1` (a random port); workloads are
+  reached only through Tilt port-forwards on `127.0.0.1`.
+
+## Data: the data image
+
+serve reads vulnfeed's SQLite files from `data.image`, an image volume
+mounted read-only at `/var/lib/vulnfeed` (its `storage.dir`). The data image
+holds the whole `storage.dir` tree under `var/lib/vulnfeed/` (`data.path`),
+built by the same vulnfeed version as serve. Nothing in the cluster writes
+it, and nothing loads data: new data is a new image.
+
+The default is vulnfeed's demo data image,
+`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`, pinned by digest. It holds five
+items (`cve/mitre`, `oval/debian-12`, `oval/alpine-3.24`, `msrc/msrc` and
+`cpe/nvd`), about 1.0 GB to pull and 2.9 GB unpacked: enough to try the API
+and the client without a sync. Palo Alto's terms forbid redistribution, so
+its advisories aren't in it, and the client's CVE > Advisories screen comes
+back empty. Each feed keeps its own terms, listed in the image at
+`/usr/share/doc/vulnfeed/DATA-SOURCES.md`; the server's
+[demo data image notes](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#demo-data-image)
+say how it is built.
+
+A full data image, with every enabled source, is about 12 GB and is built
+in `server/` from an export (the steps below). The local stack
+(`make up`) runs one, `localhost/vulnfeed-data:0.1.3`.
+
+- **Staleness:** `config.stale_after` is 18 days. A data image is meant to be
+  published every 14 days; once the mounted data is older than 18 days,
+  `/v1/sources` reports it `stale`: the sign a data release is overdue.
+- **Rollout:** a new `data.image` rolls serve with `maxUnavailable: 0`, so
+  the new pod (image pulled, files there) is ready before the old one goes.
+  On a cluster that pulls from a registry each node pulls the image first,
+  about 12 GB for full data; `serve.progressDeadlineSeconds` (1800) allows
+  for it, and `helm upgrade --wait` needs a `--timeout` as long (Helm's
+  default is 5m).
+- **Disk:** a node keeps the data image's content and its unpacked snapshot.
+  In the kind node, loading `localhost/vulnfeed-data:0.1.2` used about 22 GB
+  of the Podman machine's disk, on top of Podman's own copy. `make down`
+  frees it.
+
+To build and publish full data by hand (until there is a pipeline):
+
+1. In `server/`, update the export and build the data image
+   under a **new tag**:
 
    ```sh
-   make build
-   export VULNFEED_STORAGE_DIR=/var/lib/vulnfeed   # optional; default ./data
-   bin/vulnfeed ingest cve --feed paloalto
+   make export                       # every enabled source into data/
+   make image-data IMAGE_TAG=<new>   # localhost/vulnfeed-data:<new>
    ```
 
-2. Serve it, on `127.0.0.1:8080` by default:
+2. Load it into the nodes, or push it:
 
    ```sh
-   bin/vulnfeed serve
+   KIND_EXPERIMENTAL_PROVIDER=podman kind load docker-image localhost/vulnfeed-data:<new> --name vulnfeed
    ```
 
-`serve` only reads `storage.dir`: it may run as another user with read access
-only, or over a read-only mount, since every file is opened read-only and
-immutable. `ingest` creates the directories 0755 and the files 0644 for that
-reason. A second `ingest` of a source that is already running exits at once.
-The binary sets no memory limit of its own: set `GOMEMLIMIT` in `ingest`'s
-environment, as compose does (`8GiB`).
+3. Roll it out, and roll back the same way:
 
-## Upgrading from PostgreSQL
+   ```sh
+   helm upgrade vulnfeed charts/vulnfeed --kube-context kind-vulnfeed \
+     --reset-then-reuse-values --set data.image=localhost/vulnfeed-data:<new> \
+     --wait --timeout 30m
+   helm rollback vulnfeed --kube-context kind-vulnfeed
+   ```
 
-Releases before this one kept `cve` (and, earlier, `cpe`, `oval` and `msrc`)
-in PostgreSQL. That data is not migrated: each source is loaded again from its
-feeds.
+A new tag per data build matters: the same tag with new content changes
+nothing in the Deployment, so `helm upgrade` restarts nothing. (Under Tilt,
+`vulnfeed-images` handles that case by restarting serve.)
 
-1. Under compose, stop the old stack first, from the new release's checkout:
-   `make down`, or `podman compose -f deploy/compose.yaml down --remove-orphans`
-   (or `docker compose`). The old file's `postgres` service is not in the new
-   one, so its container, `vulnfeed-db` (`restart: unless-stopped`), is an
-   orphan of the `vulnfeed-local` project: `make up` only warns about it and
-   leaves it running, and so does a `down` without `--remove-orphans`, which
-   also leaves the project network behind, since `vulnfeed-db` is still
-   attached to it. `--remove-orphans` removes the container before the
-   network, so the same command works whether the old or the new release is
-   running, and after an earlier plain `down`.
-2. Remove the database settings: the `database` block of your settings file
-   and every `VULNFEED_DATABASE_*` variable (`VULNFEED_DATABASE_INGEST_DSN`,
-   `VULNFEED_DATABASE_SERVE_DSN`, `VULNFEED_DATABASE_SERVE_ROLE`). While one
-   is set, `serve` and `ingest` exit 2 with
-   `<key>: PostgreSQL is no longer used; vulnfeed keeps all data in storage.dir. Remove the database settings and run vulnfeed ingest for each source`.
-   The passwords in an old `deploy/.env` (`POSTGRES_PASSWORD`,
-   `VULNFEED_INGEST_PASSWORD`, `VULNFEED_SERVE_PASSWORD`) are no longer read
-   and can go.
-3. Start the new release and run `ingest` for each source (`make sync`, or
-   `ingest <source>`). Until a source has loaded, its operations answer empty
-   or 404. In `GET /v1/sources`, an item whose last load this deployment
-   recorded in its status files reads `unavailable`: with
-   `the data now lives in storage.dir; run vulnfeed ingest <source>` when
-   that run succeeded, or with that run's own error, kept until the item's
-   next ingest, when it failed. An item recorded only in PostgreSQL's
-   `meta.source_status` reads `never-loaded`.
-4. The old database is left as it was; nothing reads or drops it. Under
-   compose, the `postgres` service and its `vulnfeed-local_pgdata` volume are
-   no longer in `deploy/compose.yaml`, so `make clean` does not delete the
-   volume with docker compose (podman-compose's `down -v` removes every
-   volume labelled with the project, which can include it). Remove it
-   yourself once you no longer need it, after step 1 has removed `vulnfeed-db`
-   (`podman volume rm vulnfeed-local_pgdata`, or `docker volume rm`).
+## How images reach kind on Podman
+
+Tilt's built-in kind support works on Podman without a local registry. Tilt
+builds through Podman's Docker-compatible API, then loads each image into the
+node with `kind load` (it logs `Loading image to KIND`). No ctlptl and no
+registry container are needed.
+
+The images Tilt doesn't build (serve's and the data image) go the same way,
+through `scripts/load-images.sh` in the `vulnfeed-images` step: it compares
+Podman's image ID with the node's (`crictl inspecti`) and runs `kind load
+docker-image` only when they differ. `kind load` saves the image to a
+temporary tar under the host's temp directory and imports that into the
+node, so a data image load needs about 12 GB free there while it runs.
+
+It needs three variables in Tilt's environment. `make up` and `make e2e` set
+all three: `DOCKER_HOST` from `scripts/podman-socket.sh` unless you set it.
+
+| Variable | Value | Why |
+|---|---|---|
+| `DOCKER_HOST` | `unix://<socket>` from `podman machine inspect <machine> --format '{{.ConnectionInfo.PodmanSocket.Path}}'` | Tilt talks to the Docker API, not the `docker` CLI, so it needs the machine's API socket. |
+| `DOCKER_BUILDKIT` | `0` | Podman's API has no BuildKit session endpoint. With BuildKit on, builds fail with `failed to dial gRPC: unable to upgrade to h2c, received 404`. |
+| `KIND_EXPERIMENTAL_PROVIDER` | `podman` | `kind load` must find the node container in Podman (the `vulnfeed-images` step sets it too). |
+
+Tilt also logs `[Docker Prune] … Not Found` on Podman. It's harmless: Podman
+doesn't implement the build-cache prune endpoint.
+
+## How this was built
+
+I set the design and the gates before any code: the specs in
+[`docs/superpowers/specs/`](docs/superpowers/specs/) (the charts, kind, Tilt
+and local-first CI, approved on 2026-12-01; the switch to a data image after
+vulnfeed moved to SQLite, approved on 2026-12-09) and the checks every change
+had to pass. Coding agents (Claude Code) wrote the implementation, one task at
+a time, from the plans in [`docs/superpowers/plans/`](docs/superpowers/plans/).
+The gate is `make check` (helm lint, kubeconform, digest pins, helm-unittest,
+packaging, the script and hook tests), the CI chain under act, and for
+anything that changes what runs, `make e2e`: a kind cluster, Tilt and the
+smoke checks against the real server, client and SDK. [`CLAUDE.md`](CLAUDE.md)
+holds the instructions the agents work from, and [`.claude/`](.claude/) holds
+the hooks (a Bash guard that keeps them to the `vulnfeed` kind cluster, plus
+pin, lint and shell checks on every edit) and two skills, one for that gate
+and one for re-pinning to a new vulnfeed release. The commit history is the
+agents' task-level record, about 110 commits between 2026-12-01 and
+2026-12-10.
+
+## License
+
+Copyright 2026 Dylan Bryan. Licensed under the [Apache License, Version 2.0](LICENSE).

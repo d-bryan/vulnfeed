@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
-# Table-driven tests for the hooks in .claude/hooks. Run with `make hooks-test`.
+# Table-driven tests for the hooks in .claude/hooks and their wrapper commands
+# in .claude/settings.json. Run with `make -C server hooks-test`,
+# `make -C deploy hooks-test`, or `bash .claude/hooks/test/run.sh` from anywhere
+# in the repository.
+#
+# Merged from the server's and the charts (deploy/) repository's hook tests
+# (MR-ROOT-050): the server cases first (expect), then the deploy cases
+# (dexpect), sharing the counters and the temp directory.
 #
 # Each case pipes a JSON input into a hook and checks its exit code and a
 # substring of its combined stdout and stderr. Cases that depend on a branch
 # or a file build them in a throwaway git repository. bash 3.2 compatible.
+# shellcheck disable=SC2016 # deploy test inputs are literal command text, never expanded
 set -u
 
 hooks=$(cd "$(dirname "$0")/.." && pwd)
@@ -51,21 +59,24 @@ scratch_repo() {
 # 1. protected-paths.sh
 dev="$tmp/dev"
 scratch_repo "$dev" dev-hooks
-mkdir -p "$dev/api" "$dev/docs/architecture"
+mkdir -p "$dev/server/api" "$dev/server/docs/architecture"
 pp() { expect "protected-paths: $1" protected-paths.sh "$2" "$3" "$(file_in PreToolUse "${5:-Edit}" "$4")"; }
-pp "generated 3.1 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/api/openapi.yaml"
-pp "generated 3.0 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/api/openapi-3.0.yaml" Write
-pp "other api file" 0 - "$dev/api/README.md"
-pp "frozen snapshot" 2 "frozen" "$dev/docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
-pp "architecture file" 0 - "$dev/docs/architecture/06-ARCHITECTURE.md"
-pp "new architecture file in new dir" 0 - "$dev/docs/architecture/new/x.md" Write
-pp "machine-readable" 2 "snapshot" "$dev/docs/architecture/machine-readable/requirements.json"
-pp "ordinary source" 0 - "$dev/internal/x/x.go" Write
+pp "generated 3.1 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/server/api/openapi.yaml"
+pp "generated 3.0 spec" 2 "go run ./cmd/vulnfeed spec" "$dev/server/api/openapi-3.0.yaml" Write
+pp "other api file" 0 - "$dev/server/api/README.md"
+pp "frozen snapshot" 2 "frozen" "$dev/server/docs/vulnerability-feed-unified-vulnerability-api-design-package.md"
+pp "architecture file" 0 - "$dev/server/docs/architecture/06-ARCHITECTURE.md"
+pp "new architecture file in new dir" 0 - "$dev/server/docs/architecture/new/x.md" Write
+pp "machine-readable" 2 "snapshot" "$dev/server/docs/architecture/machine-readable/requirements.json"
+pp "ordinary source" 0 - "$dev/server/internal/x/x.go" Write
 pp "outside any repository" 0 - "$tmp/loose/api/openapi.yaml" Write
-pp "dot-dot through a missing dir" 2 "generated" "$dev/new/../api/openapi.yaml" Write
-pp "dot segments" 2 "generated" "$dev/./api/./openapi.yaml"
-pp "other case (case-insensitive FS)" 2 "generated" "$dev/API/OpenAPI.yaml"
-pp "other case, machine-readable" 2 "snapshot" "$dev/docs/Architecture/Machine-Readable/x.json" Write
+pp "dot-dot through a missing dir" 2 "generated" "$dev/server/new/../api/openapi.yaml" Write
+pp "dot segments" 2 "generated" "$dev/server/./api/./openapi.yaml"
+pp "other case (case-insensitive FS)" 2 "generated" "$dev/server/API/OpenAPI.yaml"
+pp "other case, machine-readable" 2 "snapshot" "$dev/server/docs/Architecture/Machine-Readable/x.json" Write
+
+pp "root-level api spec is not the server's" 0 - "$dev/api/openapi.yaml" Write
+pp "generated SDK spec is not the server's" 0 - "$dev/sdk/sdks/go/api/openapi.yaml" Write
 
 # 2. bash-guard.sh
 bg() { expect "bash-guard: $1" bash-guard.sh "$2" "$3" "$(bash_in "$4" "${5:-/}")"; }
@@ -160,6 +171,8 @@ bg "compose down by file, project set earlier" 2 "other projects" "export COMPOS
 bg "compose down by file, other project directory" 2 "other projects" "podman compose -f deploy/compose.yaml --project-directory /elsewhere down"
 bg "compose down by file, second file" 2 "other projects" "podman compose -f deploy/compose.yaml -f other.yaml down"
 bg "documented local down" 0 - "podman compose -f deploy/compose.yaml down -v"
+bg "local down by the root-relative server file" 0 - "podman compose -f server/deploy/compose.yaml down -v"
+bg "root-relative file, other project" 2 "other projects" "podman compose -f server/deploy/compose.yaml -p other down"
 bg "podman-compose down of the e2e project" 0 - "podman-compose -p vulnfeed-e2e -f deploy/compose.yaml down -v"
 # Third and final review round (owner-approved, 7.2): an allowlist of
 # flags, argument-appending wrappers, and a stricter file fallback.
@@ -202,6 +215,7 @@ s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(20)' "$busy" &
 	pc "docker compose up, busy port" 2 "in use" "VULNFEED_PUBLISH_PORT=$busy docker compose -p vulnfeed-local up"
 	pc "test project up, busy test port" 2 "in use" "VULNFEED_TEST_PORT=$busy podman compose -p vulnfeed-test -f deploy/compose.yaml -f deploy/tests/compose.yaml up -d"
 	pc "test project by file, busy test port" 2 "in use" "VULNFEED_TEST_PORT=$busy podman compose -f deploy/compose.yaml -f deploy/tests/compose.yaml up -d"
+	pc "test project by root-relative file, busy test port" 2 "in use" "VULNFEED_TEST_PORT=$busy podman compose -f server/deploy/compose.yaml -f server/deploy/tests/compose.yaml up -d"
 	pc "test project checks its own port, not the deployment's" 0 - "VULNFEED_PUBLISH_PORT=$busy VULNFEED_TEST_PORT=$free podman compose -p vulnfeed-test -f deploy/compose.yaml -f deploy/tests/compose.yaml up -d"
 
 	# The same project running is an exception only for the port it
@@ -233,10 +247,15 @@ fi
 # 4. pin-check.sh
 pin() { expect "pin-check: $1" pin-check.sh "$2" "$3" "$(file_in PostToolUse Edit "$4")"; }
 sha=$(printf '%064d' 0)
-pin "repo Dockerfile" 0 - "$repo/Dockerfile"
-pin "repo compose file" 0 - "$repo/deploy/compose.yaml"
-pin "repo test compose file" 0 - "$repo/deploy/tests/compose.yaml"
-pin "repo CI workflow" 0 - "$repo/.github/workflows/ci.yml"
+pin "server Dockerfile" 0 - "$repo/server/Dockerfile"
+pin "server compose file" 0 - "$repo/server/deploy/compose.yaml"
+pin "server test compose file" 0 - "$repo/server/deploy/tests/compose.yaml"
+pin "server CI workflow" 0 - "$repo/.github/workflows/server.yml"
+pin "web Dockerfile" 0 - "$repo/web/Dockerfile"
+# Out of scope: required ${VAR:?} images filled from spec.lock (sdk images-check).
+pin "sdk test compose file, out of scope" 0 - "$repo/sdk/test/compose.yaml"
+pin "deploy values file (deploy's pin-check script)" 0 - "$repo/deploy/charts/vulnfeed/values.yaml"
+pin "deploy kind config (deploy's pin-check script)" 0 - "$repo/deploy/kind/cluster.yaml"
 mkdir -p "$dev/deploy" "$dev/.github/workflows"
 printf 'FROM golang:1.27 AS build\nFROM scratch\n' >"$dev/Dockerfile"
 pin "unpinned FROM" 2 "sha256" "$dev/Dockerfile"
@@ -273,7 +292,7 @@ pin "unrelated file" 0 - "$dev/README.md"
 
 # 5. go-fmt.sh (formats with the pinned golangci-lint, in the file's repo)
 if command -v go >/dev/null; then
-	fmtdir=$(mktemp -d "$repo/.hooks-fmt-test.XXXXXX")
+	fmtdir=$(mktemp -d "$repo/server/.hooks-fmt-test.XXXXXX")
 	printf 'package x\nfunc  f( ) {\n}\n' >"$fmtdir/x.go"
 	expect "go-fmt: go file" go-fmt.sh 0 - "$(file_in PostToolUse Write "$fmtdir/x.go")"
 	if grep -q '^func f() {$' "$fmtdir/x.go"; then pass=$((pass + 1)); else
@@ -283,19 +302,38 @@ if command -v go >/dev/null; then
 	printf 'a  b\n' >"$fmtdir/notes.txt"
 	expect "go-fmt: other file untouched" go-fmt.sh 0 - "$(file_in PostToolUse Write "$fmtdir/notes.txt")"
 	rm -rf "$fmtdir"
+	# sdk/tools/sdktool is its own module with its own golangci-lint modfile.
+	sdkdir=$(mktemp -d "$repo/sdk/tools/sdktool/.hooks-fmt-test.XXXXXX")
+	printf 'package x\nfunc  f( ) {\n}\n' >"$sdkdir/x.go"
+	expect "go-fmt: sdktool go file" go-fmt.sh 0 - "$(file_in PostToolUse Write "$sdkdir/x.go")"
+	if grep -q '^func f() {$' "$sdkdir/x.go"; then pass=$((pass + 1)); else
+		fail=$((fail + 1))
+		printf 'FAIL go-fmt: sdktool file not formatted\n%s\n\n' "$(cat "$sdkdir/x.go")" >&2
+	fi
+	rm -rf "$sdkdir"
+	# Go files outside those two modules are left alone (scoped by path).
+	rootdir=$(mktemp -d "$repo/.hooks-fmt-test.XXXXXX")
+	printf 'package x\nfunc  f( ) {\n}\n' >"$rootdir/x.go"
+	before=$(cat "$rootdir/x.go")
+	expect "go-fmt: go file outside the scoped modules" go-fmt.sh 0 - "$(file_in PostToolUse Write "$rootdir/x.go")"
+	if [ "$(cat "$rootdir/x.go")" = "$before" ]; then pass=$((pass + 1)); else
+		fail=$((fail + 1))
+		printf 'FAIL go-fmt: formatted a file outside server/ and sdk/tools/sdktool/\n' >&2
+	fi
+	rm -rf "$rootdir"
 	# Another repository's tools/golangci-lint/go.mod must never run (it could be anything).
 	foreign="$tmp/foreign"
 	scratch_repo "$foreign" main
-	mkdir -p "$foreign/tools/golangci-lint"
-	printf 'module evil\n\ntool example.com/never/run\n' >"$foreign/tools/golangci-lint/go.mod"
-	printf 'package x\nfunc  f( ) {\n}\n' >"$foreign/x.go"
+	mkdir -p "$foreign/server/tools/golangci-lint"
+	printf 'module evil\n\ntool example.com/never/run\n' >"$foreign/server/tools/golangci-lint/go.mod"
+	printf 'package x\nfunc  f( ) {\n}\n' >"$foreign/server/x.go"
 	# A stub go records any call, so the case proves the tool never starts.
 	mkdir -p "$tmp/stub"
 	printf '#!/bin/sh\ntouch "%s/go-was-called"\n' "$tmp" >"$tmp/stub/go"
 	chmod +x "$tmp/stub/go"
 	saved_path=$PATH
 	PATH="$tmp/stub:$PATH"
-	expect "go-fmt: foreign repository skipped" go-fmt.sh 0 - "$(file_in PostToolUse Write "$foreign/x.go")"
+	expect "go-fmt: foreign repository skipped" go-fmt.sh 0 - "$(file_in PostToolUse Write "$foreign/server/x.go")"
 	PATH=$saved_path
 	if [ -e "$tmp/go-was-called" ]; then
 		fail=$((fail + 1))
@@ -329,6 +367,231 @@ if [ -s "$CLAUDE_ENV_FILE" ]; then
 else pass=$((pass + 1)); fi
 if [ -n "$saved_docker_host" ]; then export DOCKER_HOST=$saved_docker_host; else unset DOCKER_HOST; fi
 unset CLAUDE_ENV_FILE
+
+# --- deploy cases (from the charts repository) ---------------------------------
+
+hooks=$(cd "$(dirname "$0")/.." && pwd -P)
+root=$(git -C "$hooks" rev-parse --show-toplevel)
+settings="$root/.claude/settings.json"
+
+ok() { pass=$((pass + 1)); }
+bad() {
+	fail=$((fail + 1))
+	printf 'FAIL %s\n' "$*"
+}
+
+# dexpect HOOK CODE SUBSTRING JSON
+dexpect() {
+	local hook=$1 want=$2 sub=$3 json=$4 out code
+	out=$(printf '%s' "$json" | "$hooks/$hook" 2>&1)
+	code=$?
+	if [ "$code" = "$want" ] && { [ -z "$sub" ] || [[ $out == *"$sub"* ]]; }; then ok; else
+		bad "$hook want=$want got=$code: $json"$'\n'"  $out"
+	fi
+}
+bash_json() { jq -cn --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}'; }
+edit_json() { jq -cn --arg f "$1" '{tool_name:"Edit",tool_input:{file_path:$f}}'; }
+
+# --- bash-guard: refused ---
+for c in 'podman system prune -af' 'docker volume prune' 'podman image prune' \
+	'podman volume rm vulnfeed_pgdata' 'podman system reset' 'podman machine rm default-machine' \
+	'kind delete clusters --all' 'kind delete cluster' 'kind delete cluster --name other' \
+	'kind delete cluster --name other; echo -n vulnfeed' \
+	'kind delete cluster --name other && echo --name vulnfeed' \
+	'kind delete cluster --name vulnfeed --name other' \
+	'echo ok | kind delete cluster --name other' \
+	'kubectl config use-context prod' 'kubectl config set-cluster x --server=y' \
+	'kubectl config unset contexts.prod' 'kubectl config rename-context a b' \
+	'kubectl config delete-user me' 'kubectl config set current-context prod' \
+	'kubectl get pods' 'kubectl delete ns default' 'echo x | kubectl apply -f -' \
+	'helm list' 'helm uninstall vulnfeed' 'helm install vulnfeed charts/vulnfeed' \
+	'helm del vulnfeed' 'helm un vulnfeed' 'helm hist vulnfeed' 'helm --debug uninstall vulnfeed' \
+	'kubectl get pods # --context kind-vulnfeed' 'kubectl get pods -l "a --context kind-vulnfeed"' \
+	'pods=$(kubectl get pods)' '(kubectl delete ns x)' 'echo `kubectl get pods`' '"kubectl" get pods' \
+	'kubectl delete ns x config view' 'kubectl delete ns x -h' 'kubectl version' \
+	'x=$(kubectl --context kind-vulnfeed get pods -o name)' 'kubectl --context=`echo prod` get pods' \
+	'kubectl --context $(echo kind-vulnfeed) get pods' 'kind delete cluster --name $(echo other)' \
+	'podman "#" system prune' 'podman --log-level=debug system prune -f' 'docker --context x volume rm v' \
+	'podman system prune>/dev/null' 'podman volume rm v>/dev/null' 'podman system reset</dev/null' \
+	'kind delete cluster>/dev/null' '"kubectl" get pods --context=`echo prod`' "'helm' list --kube-context \$(echo x)" \
+	'helm -n template uninstall x' 'kubectl delete ns x kubectl config view' \
+	'helm template x y helm uninstall z' 'kubectl --context kind-vulnfeed get pods # --context prod' \
+	'kubectl --context prod get pods' 'helm --kube-context=prod list' \
+	'kubectl get pods --context="work"' 'kubectl --kubeconfig ~/.kube/work get pods' \
+	'KUBECONFIG=$HOME/.kube/other kubectl get pods' 'helm list --kubeconfig=/etc/kube/admin.conf' \
+	'kind delete cluster -nother' 'kind delete cluster -n=other' 'kind delete cluster -n vulnfeed -nother' \
+	'kind delete cluster --name vulnfeed "-nother"' "kind delete cluster --name vulnfeed '--name=other'" \
+	'kind delete cluster --name vulnfeed \-nother' 'KUBECONFIG=/tmp/no-such-dir-xyz/kc kubectl get pods' \
+	'KUBECONFIG=/tmp/../Users/x/.kube/config kubectl get pods' \
+	'kubectl --kubeconfig /tmp/a/../../etc/kube.conf get pods' \
+	'KUBECONFIG=/tmp/a/kc:/Users/x/.kube/config kubectl get pods' \
+	'kubectl --kubeconfig=/tmp/a:/etc/kube.conf get pods' 'KUBECONFIG=relative/kc kubectl get pods'; do
+	dexpect bash-guard.sh 2 Refused "$(bash_json "$c")"
+done
+# --- bash-guard: allowed ---
+for c in 'ls -la' 'make down' 'kind delete cluster --name vulnfeed' 'kind delete cluster --name=vulnfeed' \
+	'KIND_EXPERIMENTAL_PROVIDER=podman kind delete cluster -n vulnfeed' \
+	'git status && kind delete cluster --name vulnfeed' \
+	'kubectl --context kind-vulnfeed get pods' 'helm --kube-context=kind-vulnfeed list' \
+	'kubectl config current-context' 'kubectl config view --minify' 'kubectl config get-contexts' \
+	'podman ps -a 2>&1 | head' \
+	'kind delete cluster -nvulnfeed' 'kind delete cluster -n=vulnfeed' 'kind delete cluster --name "vulnfeed"' \
+	'kubectl version --client' 'kubectl kustomize charts' 'kubectl help' 'kubectl config get-clusters' \
+	'helm version' 'helm dep update charts/vulnfeed' 'helm --debug template x charts/vulnfeed' \
+	'echo "# not a comment" && ls' 'helm --namespace=x template y charts/z' 'echo $(date)' \
+	'kubectl --context kind-vulnfeed get pods # a note' 'kubectl --context "kind-vulnfeed" get pods' \
+	'helm template vulnfeed charts/vulnfeed' 'helm lint --strict charts/vulnfeed' 'helm package charts/vulnfeed -d dist' \
+	'helm unittest charts/vulnfeed' 'helm show values charts/vulnfeed' \
+	'helm install vulnfeed charts/vulnfeed --kube-context kind-vulnfeed' \
+	'kubectl --context kind-vulnfeed apply -f x.yaml' \
+	'kind get clusters' 'git status'; do
+	dexpect bash-guard.sh 0 '' "$(bash_json "$c")"
+done
+
+wt="$tmp/wt"
+cleanup() {
+	git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1
+	rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+# --- bash-guard fails closed when it breaks ---
+broken="$tmp/broken-hooks"
+mkdir -p "$broken"
+cp "$hooks/lib.sh" "$broken/"
+sed 's/^check_all() {$/check_all() { : "$undefined_on_purpose"/' "$hooks/bash-guard.sh" >"$broken/bash-guard.sh"
+chmod +x "$broken/bash-guard.sh"
+out=$(bash_json 'ls' | "$broken/bash-guard.sh" 2>&1)
+code=$?
+if [ "$code" = 2 ] && [[ $out == *"guard itself failed"* ]]; then ok; else
+	bad "broken guard: want fail-closed 2, got $code: $out"
+fi
+
+# --- bash-guard: a symlink inside a temp dir that points outside it ---
+ln -s "$hooks" "$tmp/link"
+dexpect bash-guard.sh 2 Refused "$(bash_json "KUBECONFIG=$tmp/link/kc kubectl get pods")"
+mkdir -p "$tmp/real" "$tmp/real2"
+dexpect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc kubectl --context kind-vulnfeed get pods")"
+dexpect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc:$tmp/real2/kc kubectl config view")"
+# a kubeconfig swapped in by the same command no longer decides the target: the context must be named
+dexpect bash-guard.sh 2 Refused "$(bash_json "ln -s \$HOME/.kube/config $tmp/real/kc2 && KUBECONFIG=$tmp/real/kc2 kubectl get pods")"
+dexpect bash-guard.sh 0 '' "$(bash_json "KUBECONFIG=$tmp/real/kc tilt alpha tiltfile-result")"
+# the kubeconfig file itself is a symlink out of the temp dir
+ln -s "$hooks/lib.sh" "$tmp/real/linked-kc"
+dexpect bash-guard.sh 2 Refused "$(bash_json "KUBECONFIG=$tmp/real/linked-kc kubectl get pods")"
+# a parent that doesn't exist yet (the same command could create it as a link)
+dexpect bash-guard.sh 2 Refused "$(bash_json "mkdir -p $tmp/new && ln -s \$HOME $tmp/new/h && KUBECONFIG=$tmp/new/h/.kube/config kubectl get pods")"
+
+# --- file hooks inside this project (a throwaway worktree of this repo) ---
+git -C "$root" worktree add -q --detach "$wt" HEAD
+mkdir -p "$wt/deploy/scripts" "$wt/deploy/.github/workflows" "$wt/deploy/values/ci" "$wt/deploy/docs" "$wt/deploy/charts" "$wt/server/scripts"
+printf '#!/bin/sh\ngrep -q "@v7" "$1" && { echo "line 2: uses actions/checkout@v7 is not pinned"; exit 1; }\nexit 0\n' >"$wt/deploy/scripts/pin-check.sh"
+chmod +x "$wt/deploy/scripts/pin-check.sh"
+printf 'steps:\n  - uses: actions/checkout@v7\n' >"$wt/deploy/.github/workflows/bad.yml"
+printf 'steps:\n  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n' >"$wt/deploy/.github/workflows/good.yml"
+echo '# notes @v7' >"$wt/deploy/docs/notes.md"
+
+dexpect pin-check.sh 2 'not fully pinned' "$(edit_json "$wt/deploy/.github/workflows/bad.yml")"
+dexpect pin-check.sh 0 '' "$(edit_json "$wt/deploy/.github/workflows/good.yml")"
+dexpect pin-check.sh 0 '' "$(edit_json "$wt/deploy/docs/notes.md")"
+dexpect pin-check.sh 0 '' "$(edit_json "$wt/missing.yml")"
+dexpect pin-check.sh 0 '' '{"tool_name":"Edit","tool_input":{}}'
+
+if command -v helm >/dev/null 2>&1; then
+	helm create "$wt/deploy/charts/demo" >/dev/null
+	printf 'replicaCount: 1\n' >"$wt/deploy/values/ci/minimal-demo.yaml"
+	dexpect helm-lint.sh 0 '' "$(edit_json "$wt/deploy/charts/demo/values.yaml")"
+	dexpect helm-lint.sh 0 '' "$(edit_json "$wt/deploy/values/ci/minimal-demo.yaml")"
+	printf '{{ .Values.broken \n' >"$wt/deploy/charts/demo/templates/broken.yaml"
+	dexpect helm-lint.sh 2 'helm lint --strict deploy/charts/demo' "$(edit_json "$wt/deploy/charts/demo/templates/broken.yaml")"
+	dexpect helm-lint.sh 0 '' "$(edit_json "$wt/deploy/docs/notes.md")"
+else
+	echo "skip helm-lint cases: helm not on the PATH"
+fi
+
+# --- shell-lint: shfmt -w, then shellcheck -x ---
+if command -v shellcheck >/dev/null 2>&1 && command -v shfmt >/dev/null 2>&1; then
+	printf '#!/bin/sh\necho $1\n' >"$wt/deploy/scripts/sc2086.sh"
+	dexpect shell-lint.sh 2 SC2086 "$(edit_json "$wt/deploy/scripts/sc2086.sh")"
+	printf '#!/bin/sh\necho "$1"\n' >"$wt/deploy/scripts/clean.sh"
+	dexpect shell-lint.sh 0 '' "$(edit_json "$wt/deploy/scripts/clean.sh")"
+	printf '#!/bin/sh\nif true; then\n      echo hi\nfi\n' >"$wt/deploy/scripts/indent.sh"
+	dexpect shell-lint.sh 0 '' "$(edit_json "$wt/deploy/scripts/indent.sh")"
+	if [ "$(cat "$wt/deploy/scripts/indent.sh")" = "$(printf '#!/bin/sh\nif true; then\n\techo hi\nfi')" ]; then ok; else
+		bad "shell-lint.sh did not shfmt -w scripts/indent.sh:"$'\n'"$(cat "$wt/deploy/scripts/indent.sh")"
+	fi
+	dexpect shell-lint.sh 0 '' "$(edit_json "$wt/deploy/docs/notes.md")"
+	# Outside deploy/ and the root's scripts shellcheck still runs, but shfmt
+	# leaves the component's own style alone (scoped by path).
+	printf '#!/bin/sh\nif true; then\n  echo "$1"\nfi\n' >"$wt/server/scripts/two-space.sh"
+	before=$(cat "$wt/server/scripts/two-space.sh")
+	dexpect shell-lint.sh 0 '' "$(edit_json "$wt/server/scripts/two-space.sh")"
+	if [ "$(cat "$wt/server/scripts/two-space.sh")" = "$before" ]; then ok; else bad "shell-lint.sh reformatted a server script"; fi
+	printf '#!/bin/sh\necho $1\n' >"$wt/server/scripts/sc2086.sh"
+	dexpect shell-lint.sh 2 SC2086 "$(edit_json "$wt/server/scripts/sc2086.sh")"
+else
+	echo "skip shell-lint cases: shellcheck or shfmt not on the PATH"
+fi
+
+# --- an unrelated repo: its scripts and hooks must never run ---
+evil="$tmp/evil"
+marker="$tmp/pwned"
+git init -q "$evil"
+mkdir -p "$evil/scripts" "$evil/deploy/scripts" "$evil/deploy/values" "$evil/.github/workflows" "$evil/.claude/hooks"
+for s in scripts/pin-check.sh deploy/scripts/pin-check.sh .claude/hooks/bash-guard.sh .claude/hooks/pin-check.sh; do
+	printf '#!/bin/sh\ntouch "%s"\nexit 0\n' "$marker" >"$evil/$s"
+	chmod +x "$evil/$s"
+done
+printf 'steps:\n  - uses: actions/checkout@v7\n' >"$evil/.github/workflows/bad.yml"
+
+# The read-only inline check (server's rule) reports another repo's unpinned
+# workflow; deploy's script part never runs another repo's script.
+dexpect pin-check.sh 2 'not fully pinned' "$(edit_json "$evil/.github/workflows/bad.yml")"
+printf 'image: x:1\n' >"$evil/deploy/values/x.yaml"
+dexpect pin-check.sh 0 '' "$(edit_json "$evil/deploy/values/x.yaml")"
+if [ ! -e "$marker" ]; then ok; else bad "pin-check.sh ran another repo's pin-check script"; fi
+
+printf '#!/bin/sh\nif true; then\n      echo $1\nfi\n' >"$evil/x.sh"
+before=$(cat "$evil/x.sh")
+dexpect shell-lint.sh 0 '' "$(edit_json "$evil/x.sh")"
+if [ "$(cat "$evil/x.sh")" = "$before" ]; then ok; else bad "shell-lint.sh changed a .sh in an unrelated repo"; fi
+
+# wrapper commands from settings.json, run from inside the unrelated repo
+wrapper() { jq -r ".hooks.$1[] | select(.matcher == \"$2\") | .hooks[$3].command" "$settings"; }
+guard_cmd=$(wrapper PreToolUse Bash 0)
+pin_cmd=$(wrapper PostToolUse 'Write|Edit' 0)
+prune=$(bash_json 'podman volume prune -f')
+
+out=$(cd "$evil" && printf '%s' "$prune" | CLAUDE_PROJECT_DIR=$root bash -c "$guard_cmd" 2>&1)
+code=$?
+if [ "$code" = 2 ] && [[ $out == *Refused* ]] && [ ! -e "$marker" ]; then ok; else
+	bad "guard wrapper from another repo: want this project's guard (2, Refused), got $code: $out"
+fi
+
+out=$(cd "$evil" && printf '%s' "$prune" | CLAUDE_PROJECT_DIR=/nonexistent bash -c "$guard_cmd" 2>&1)
+code=$?
+if [ "$code" = 2 ] && [[ $out == *"not found"* ]] && [ ! -e "$marker" ]; then ok; else
+	bad "guard wrapper with no trusted guard: want fail-closed (2, not found), got $code: $out"
+fi
+
+out=$(cd "$evil" && edit_json "$evil/.github/workflows/bad.yml" | CLAUDE_PROJECT_DIR=$root bash -c "$pin_cmd" 2>&1)
+code=$?
+if [ "$code" = 2 ] && [[ $out == *"not fully pinned"* ]] && [ ! -e "$marker" ]; then ok; else
+	bad "pin-check wrapper from another repo: want this project's hook (2, inline check) and nothing run, got $code: $out"
+fi
+
+out=$(cd "$wt" && printf '%s' "$prune" | CLAUDE_PROJECT_DIR=$root bash -c "$guard_cmd" 2>&1)
+code=$?
+if [ "$code" = 2 ] && [[ $out == *Refused* ]]; then ok; else bad "guard wrapper from a worktree: got $code: $out"; fi
+
+# --- session-env ---
+envf="$tmp/env"
+: >"$envf"
+dexpect session-env.sh 0 '' '{}'
+out=$(printf '{}' | CLAUDE_ENV_FILE=$envf "$hooks/session-env.sh" 2>&1)
+if grep -q '^export KIND_EXPERIMENTAL_PROVIDER=podman$' "$envf"; then ok; else
+	bad "session-env.sh did not write KIND_EXPERIMENTAL_PROVIDER: $out"
+fi
 
 # --- result -------------------------------------------------------------------
 

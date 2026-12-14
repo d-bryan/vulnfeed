@@ -1,0 +1,149 @@
+# Server checks (MR-SRV-021): ported from the server repository's ci.yml.
+# Checks that need no database; nothing here starts PostgreSQL (the
+# integration tests and e2e stay `make test-integration` and `make e2e`, run
+# by hand). Publishing is release-server.yml.
+#
+# A reusable workflow: ci.yml calls it when a path under server/ changes (the
+# table in the monorepo's CI design), so it has no push, pull_request or paths
+# trigger of its own and no workflow-level concurrency (the caller's group
+# covers it). `github.event_name` and `github.base_ref` below are the
+# caller's, so breaking-change still sees a pull request or a push.
+#
+# Permissions: contents: read is the most any job here needs; the calling job
+# in ci.yml needs no more.
+#
+# Actions are pinned by commit SHA, with the release in a comment (checked
+# 2026-11-27, all the latest release).
+name: server
+
+on:
+  workflow_call: {}
+  # A manual re-run. It does not satisfy a ruleset's required checks.
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: server
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # go.mod's toolchain line (go1.27.4) is honoured by the go command.
+          go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
+      - name: golangci-lint (pinned in tools/golangci-lint/go.mod)
+        run: go tool -modfile=tools/golangci-lint/go.mod golangci-lint run
+
+  test:
+    # Unit tests only: every test that starts PostgreSQL is behind the
+    # integration build tag.
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
+      - run: go test -race ./...
+
+  spec:
+    # TEST-005: the committed contract must match what spec generates; spec
+    # needs no database.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
+      - run: go run ./cmd/vulnfeed spec
+      - name: Fail if api/ differs from the committed spec
+        run: git diff --exit-code api/
+
+  sqlc:
+    # owned-sqlite-storage: the committed internal/source/*/sqlitedb must match
+    # what the pinned sqlc (tools/sqlc/go.mod) generates, and no generated file
+    # may be untracked. sqlc builds and runs with CGO_ENABLED=0 (checked
+    # locally), so the job sets no cgo variable. It needs no database.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
+      - run: make sqlc-check
+
+  breaking-change:
+    # TEST-006 (simplify-ci-release D3): a breaking change to the 3.0.3
+    # contract needs a major info.version increase. The base is a pull
+    # request's target branch (master), and the previous master commit
+    # (HEAD^1) for a push to master, so the job never skips. make api-breaking
+    # reads the base spec from server/api/ and falls back to the old root
+    # layout for a base from before the migration.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch and the history, so the base exists.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
+      - name: oasdiff breaking --fail-on MISSING-VERSION-BUMP (pinned in tools/oasdiff/go.mod)
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
+        run: make api-breaking BASE="$BASE"
+
+  secret-scan:
+    # add-secret-scan D3: gitleaks over every commit of every ref, for the
+    # whole monorepo (MR-ROOT-014, DEV-21). It runs from the repository root:
+    # `make -C server secret-scan` runs the pinned gitleaks from server/ (go
+    # tool -modfile needs the go.mod there) and gives it the root as its
+    # source and the root .gitleaksignore.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history; with the default depth the scan sees one commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: server/go.sum
+      - name: gitleaks (pinned in server/tools/gitleaks/go.mod)
+        run: make -C server secret-scan

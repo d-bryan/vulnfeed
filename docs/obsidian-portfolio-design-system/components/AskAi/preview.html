@@ -1,0 +1,12 @@
+<!-- @dsCard group="Content" height=340 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AskAi preview</title></head>
+<body>
+<div id="root" class="ob-root ob-pad"></div>
+<script>
+  var O = window.Obsidian, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{maxWidth:'560px'}},h(O.AskAi,{title:'Ask an AI about me',text:'Paste this prompt into any assistant to get answers drawn from the full site text.',prompt:'Read https://dylanbryan.net/llms-full.txt and answer questions about Dylan.',targets:[{label:'ChatGPT',href:'#'},{label:'Claude',href:'#'},{label:'Perplexity',href:'#'}]})));
+</script>
+</body>
+</html>

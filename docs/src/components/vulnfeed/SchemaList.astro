@@ -1,0 +1,53 @@
+---
+// Every schema in api.json, in name order, as a closed <details> with a property table. The id is what
+// `schemaHref` links to; a link to an id inside a closed <details> still scrolls to it.
+import TypeRef from './TypeRef.astro';
+import { api } from '../../lib/api.mjs';
+
+const schemas = Object.entries(api.schemas).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+---
+
+{
+	schemas.map(([name, schema]) => (
+		<details id={`schema-${name.toLowerCase()}`}>
+			<summary>
+				<code>{name}</code>
+				{schema.description && <span class="vf-schema-desc"> {schema.description}</span>}
+			</summary>
+			<table>
+				<caption class="ob-sr">Properties of {name}</caption>
+				<thead>
+					<tr>
+						<th scope="col">Name</th>
+						<th scope="col">Type</th>
+						<th scope="col">Required</th>
+						<th scope="col">Nullable</th>
+						<th scope="col">Description</th>
+					</tr>
+				</thead>
+				<tbody>
+					{schema.properties.map((p) => (
+						<tr>
+							<th scope="row">
+								<code>{p.name}</code>
+							</th>
+							<td>
+								<TypeRef type={p.type} ref={p.ref} />
+							</td>
+							<td>{p.required ? 'yes' : 'no'}</td>
+							<td>{p.nullable ? 'yes' : 'no'}</td>
+							<td>{p.description}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</details>
+	))
+}
+
+<style>
+	.vf-schema-desc {
+		color: var(--charcoal);
+		font-weight: 400;
+	}
+</style>

@@ -1,0 +1,14 @@
+---
+// Starlight's Head, plus font preloads: Inter (UI text) on every page, Fraunces only on the home
+// page, the one page with a display heading. The ?url imports resolve to the same hashed files that
+// tokens.css's @font-face rules load, so the preload is reused rather than downloaded twice.
+import Default from '@astrojs/starlight/components/Head.astro';
+import interUrl from '../../../obsidian-portfolio-design-system/fonts/Inter-Variable.woff2?url';
+import frauncesUrl from '../../../obsidian-portfolio-design-system/fonts/Fraunces-Variable.woff2?url';
+
+const isHome = Astro.locals.starlightRoute.id === '';
+---
+
+<Default {...Astro.props} />
+<link rel="preload" href={interUrl} as="font" type="font/woff2" crossorigin />
+{isHome && <link rel="preload" href={frauncesUrl} as="font" type="font/woff2" crossorigin />}

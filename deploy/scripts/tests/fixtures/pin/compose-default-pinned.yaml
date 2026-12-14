@@ -1,0 +1,5 @@
+services:
+  a:
+    image: ${A_IMAGE:-ghcr.io/d-bryan/a:1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+  b:
+    image: ${B_IMAGE-ghcr.io/d-bryan/b:1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}

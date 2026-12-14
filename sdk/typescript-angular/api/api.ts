@@ -1,0 +1,11 @@
+export * from './cpe.service';
+import { CpeService } from './cpe.service';
+export * from './cve.service';
+import { CveService } from './cve.service';
+export * from './meta.service';
+import { MetaService } from './meta.service';
+export * from './msrc.service';
+import { MsrcService } from './msrc.service';
+export * from './oval.service';
+import { OvalService } from './oval.service';
+export const APIS = [CpeService, CveService, MetaService, MsrcService, OvalService];

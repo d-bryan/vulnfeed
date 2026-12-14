@@ -1,0 +1,98 @@
+# vulnfeed-client: the checks CI runs, one target each. `make check` runs
+# them all, in the order ../.github/workflows/web.yml does. The browser check
+# of the done gate (/verify-change) needs the vulnfeed stack and stays manual.
+
+PNPM ?= pnpm
+PODMAN ?= podman
+
+# The workflows live at the repository root (../.github/workflows). act runs
+# them from there, with the root .actrc (runner image) and the event files in
+# ../.github/act. act needs a Docker API socket. DOCKER_HOST wins when set.
+# Otherwise: the running Podman machine's local API socket (macOS; plain
+# `podman machine inspect` assumes a machine named podman-machine-default),
+# else Podman's own socket when it exists (Linux). Recursively expanded, so
+# only the ci targets ask Podman.
+podman_socket = $(shell \
+	m=$$($(PODMAN) machine list --format '{{.Name}} {{.Running}}' 2>/dev/null | awk '$$2 == "true" { sub(/\*$$/, "", $$1); print $$1; exit }'); \
+	if [ -n "$$m" ]; then p=$$($(PODMAN) machine inspect "$$m" --format '{{.ConnectionInfo.PodmanSocket.Path}}' 2>/dev/null); \
+	else p=$$($(PODMAN) info --format '{{if .Host.RemoteSocket.Exists}}{{.Host.RemoteSocket.Path}}{{end}}' 2>/dev/null); fi; \
+	if [ -n "$$p" ]; then echo "unix://$$p" | sed 's|^unix://unix://|unix://|'; fi)
+ACT_DOCKER_HOST = $(or $(DOCKER_HOST),$(podman_socket))
+
+REPO_ROOT = $(shell git rev-parse --show-toplevel)
+
+# $(call act_run,<act arguments>): from the repository root, through
+# deploy/scripts/act-run.sh. It runs act in a clone when this is a git
+# worktree (act copies .git, and a worktree's .git is only a pointer), hands
+# act GITHUB_TOKEN by name, and adds --container-daemon-socket=- (the socket
+# path does not exist inside the Podman VM) and the container architecture;
+# act ignores host-reaching flags in a project .actrc. ACT_ARGS adds act
+# arguments: ACT_ARGS='-j check' with `make ci` (web.yml's job), ACT_ARGS='-j web'
+# with `make ci-pr` (ci.yml's web job).
+define act_run
+	@host='$(ACT_DOCKER_HOST)'; \
+	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
+	cd '$(REPO_ROOT)' && DOCKER_HOST="$$host" deploy/scripts/act-run.sh $(1) $(ACT_ARGS)
+endef
+
+.DEFAULT_GOAL := help
+.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr ci-release nginx-test
+
+help: ## Display available targets in alphabetical order
+	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
+	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_.-]+:.*?##/ { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST) | sort
+
+# The SDK is a workspace package whose dist/ web imports. A first or frozen
+# install builds it through the SDK's `prepare` script, but a no-op install
+# (node_modules intact, dist/ deleted) does not, and typecheck then fails; so
+# build it here too. It needs npm on PATH (it comes with node).
+install: ## install: dependencies from the root pnpm-lock.yaml (fails if stale), then the workspace SDK's dist/
+	$(PNPM) install --frozen-lockfile
+	$(PNPM) --filter @d-bryan/vulnfeed-sdk-fetch run build
+
+typecheck: ## typecheck: tsc -b
+	$(PNPM) typecheck
+
+lint: ## lint: oxlint
+	$(PNPM) lint
+
+test: ## test: vitest run
+	$(PNPM) test
+
+format-check: ## format-check: prettier --check . (pnpm format writes)
+	$(PNPM) exec prettier --check .
+
+links: ## links: README and CONTRIBUTING ../ links stay inside the repo and point at something that exists
+	scripts/md-links.test.sh
+	scripts/md-links.sh README.md CONTRIBUTING.md
+
+scripts-test: ## scripts-test: the tests of the repo's shell scripts (release-check.sh)
+	scripts/release-check.test.sh
+
+build: ## build: tsc -b && vite build, into dist/
+	$(PNPM) build
+
+check: typecheck lint test format-check links scripts-test build ## check: every CI check, in CI's order (run make install first)
+
+nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
+	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
+
+# web.yml is a reusable workflow that ci.yml calls with `if:` from the changed
+# paths, so `ci` runs it directly through its workflow_dispatch trigger. -W
+# names the workflow: act would otherwise run every workflow for the event.
+ci: ## ci: the web workflow (../.github/workflows/web.yml) under act (needs Podman or DOCKER_HOST)
+	$(call act_run,workflow_dispatch -W .github/workflows/web.yml)
+
+# The root ci.yml as a pull request from a feature branch into master: its
+# changes job decides which workflows run, as on GitHub.
+ci-pr: ## ci-pr: the root CI workflow under act, as a pull request into master (event: ../.github/act/pull_request.json)
+	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
+
+# release-web.yml's verify job for an existing local tag web/vX.Y.Z; the event
+# sets "act": true, so the image job is skipped, and carries the workflow's
+# inputs. Run it from a clone with origin/master.
+RELEASE_EVENT = $(or $(TMPDIR),/tmp)/vulnfeed-web-act-release.json
+ci-release: ## ci-release: the release workflow's checks under act for TAG=web/vX.Y.Z (a local tag); nothing is published
+	@case '$(TAG)' in web/v*.*.*) ;; *) echo "usage: make ci-release TAG=web/vX.Y.Z (an existing local tag)" >&2; exit 2 ;; esac
+	@printf '{"act": true, "inputs": {"tag": "%s", "version": "%s"}}\n' '$(TAG)' '$(patsubst web/v%,%,$(TAG))' >'$(RELEASE_EVENT)'
+	$(call act_run,workflow_call -W .github/workflows/release-web.yml -e $(RELEASE_EVENT))

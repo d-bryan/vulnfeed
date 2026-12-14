@@ -1,0 +1,8 @@
+# golangci-lint v2 configuration for make sdktool-check (SPEC-005 section 4.2).
+# v2 runs no formatter unless one is enabled here; gofmt keeps unformatted Go out
+# (capability repo-tooling, "Go code is formatted"). The linters stay the
+# default set.
+version: "2"
+formatters:
+  enable:
+    - gofmt

@@ -1,0 +1,110 @@
+---
+// Starlight's page title set as the Obsidian `display-lg` title (Space Grotesk). System pages get
+// the accent-blue glow at the top, like project pages and posts on the portfolio. The home page has
+// no title here: its Hero carries the page's one h1 (id `_top`, the skip link's target).
+//
+// The database pages (server/database, whose ER diagrams come from db.json) get a legibility floor for
+// their Mermaid diagrams. Fitting a wide diagram into the 36rem column can shrink its labels to 6px. On those pages only, each rendered
+// diagram keeps a minimum width at which its smallest label is about 10px, and the dark well scrolls
+// sideways instead. Home and system diagrams are authored to fit and keep plain fit-to-width.
+//
+// On the database pages a diagram taller than the well's cap (`.ob-pan`, see obsidian-starlight.css)
+// becomes a bounded viewport that scrolls both ways. Any well that scrolls opens centred on its tables. A layered layout
+// leaves blank corners (a hub sits mid-height, its leaves fan out one side), so opening at 0,0 shows
+// empty space.
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+
+const { id } = Astro.locals.starlightRoute;
+const isHome = id === '';
+const glow = id.startsWith('system/');
+const reference = id.startsWith('server/database');
+---
+
+{
+	!isHome && (
+		<div class:list={['ob-page-title', { 'ob-page-title-glow': glow }]}>
+			{glow && <div class="ob-glow ob-glow-blue" aria-hidden="true" />}
+			<Default />
+		</div>
+	)
+}
+{
+	reference && (
+		<script is:inline>
+			(() => {
+				const FLOOR = 10; // smallest rendered label text, in CSS px
+				const PAN_HEIGHT = 720; // a database diagram taller than this pans inside its well (keep in step with .ob-pan)
+				const fit = (svg) => {
+					const natural = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width;
+					if (!natural) return;
+					let font = Infinity;
+					for (const el of svg.querySelectorAll('foreignObject *, text, tspan')) {
+						if (!el.firstChild || el.firstChild.nodeType !== Node.TEXT_NODE || !el.textContent.trim()) continue;
+						font = Math.min(font, parseFloat(getComputedStyle(el).fontSize) || Infinity);
+					}
+					if (!Number.isFinite(font)) font = 16;
+					svg.style.minWidth = Math.min(natural, Math.ceil((natural * FLOOR) / font)) + 'px';
+					const well = svg.closest('pre.mermaid');
+					if (!well) return;
+					if (location.pathname.includes('/server/database')) {
+						if (!well.dataset.obPan && svg.getBoundingClientRect().height > PAN_HEIGHT) {
+							well.dataset.obPan = '1';
+							well.classList.add('ob-pan');
+						}
+						// Open any well that scrolls on its tables, once. The layout leaves blank corners.
+						if (!well.dataset.obCentred && (well.classList.contains('ob-pan') || well.scrollWidth > well.clientWidth)) {
+							well.dataset.obCentred = '1';
+							const nodes = [...svg.querySelectorAll('g.node')].map((n) => n.getBoundingClientRect());
+							if (nodes.length) {
+								const mid = (key, size) => nodes.reduce((sum, r) => sum + r[key] + r[size] / 2, 0) / nodes.length;
+								const box = well.getBoundingClientRect();
+								well.scrollLeft = mid('left', 'width') - box.left - well.clientWidth / 2;
+								well.scrollTop = mid('top', 'height') - box.top - well.clientHeight / 2;
+							}
+						}
+					}
+					if (well.scrollWidth > well.clientWidth || well.scrollHeight > well.clientHeight) {
+						// A focusable scroll box needs a role and a name. Name it after the nearest heading above it.
+						let heading = '';
+						for (let el = well.previousElementSibling; el && !heading; el = el.previousElementSibling) {
+							const h = el.matches('h1,h2,h3,h4') ? el : el.querySelector('h1,h2,h3,h4');
+							if (h) heading = h.textContent.trim();
+						}
+						well.tabIndex = 0;
+						well.setAttribute('role', 'region');
+						well.setAttribute('aria-label', heading ? 'Diagram, scrollable: ' + heading : 'Diagram, scrollable');
+					}
+				};
+				const scan = () => document.querySelectorAll('pre.mermaid[data-processed] svg').forEach(fit);
+				new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+				addEventListener('load', scan);
+			})();
+		</script>
+	)
+}
+
+<style>
+	.ob-page-title :global(h1) {
+		margin-top: var(--space-lg);
+		font-family: var(--font-sans);
+		font-size: clamp(32px, 1.2rem + 3vw, 56px);
+		font-weight: 400;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		color: var(--ink);
+		overflow-wrap: break-word;
+		hyphens: manual;
+	}
+	/* Anchored at the top of the main pane (the column between the sidebars) and as wide as it, so the
+	   ellipse fades out before the pane's edges. The pane is Starlight's isolating stacking context,
+	   so z-index -1 paints the glow behind all of the pane's content. */
+	.ob-glow {
+		z-index: -1;
+		top: 0;
+		width: 100%;
+	}
+	:global(.main-pane:has(.ob-page-title-glow)) {
+		position: relative;
+		overflow-x: clip;
+	}
+</style>

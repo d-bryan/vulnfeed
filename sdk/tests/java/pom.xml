@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Handwritten tests for the generated Java SDK (SPEC-003 section 4.2). The SDK
+     comes from the local Maven repository, installed by make build LANG=java. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.dbryan</groupId>
+  <artifactId>vulnfeed-sdk-tests</artifactId>
+  <version>0.0.0</version>
+  <packaging>jar</packaging>
+
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- vulnfeed-sdk.version is not set here: make passes -Dvulnfeed-sdk.version from
+         VERSION (JAVA_TESTS in the Makefile), so the tests always use the SDK just built.
+         To run Maven by hand: mvn test -Dvulnfeed-sdk.version=$(cat ../../VERSION) -->
+    <!-- Test selection (SPEC-003 section 4.2): unit tests by default, profile contract for contract tests. -->
+    <tests.include>**/*Test.java</tests.include>
+    <tests.exclude.a>**/contract/**</tests.exclude.a>
+    <tests.exclude.b>**/integration/**</tests.exclude.b>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.dbryan</groupId>
+      <artifactId>vulnfeed-sdk</artifactId>
+      <version>${vulnfeed-sdk.version}</version>
+    </dependency>
+    <!-- Reads test/fixtures/expected.yaml; the SDK's Jackson version. -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-yaml</artifactId>
+      <version>2.21.5</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.10.2</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+        <configuration>
+          <includes>
+            <include>${tests.include}</include>
+          </includes>
+          <excludes>
+            <exclude>${tests.exclude.a}</exclude>
+            <exclude>${tests.exclude.b}</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>integration</id>
+      <properties>
+        <tests.include>**/integration/**/*Test.java</tests.include>
+        <tests.exclude.b>**/contract/**</tests.exclude.b>
+      </properties>
+    </profile>
+    <profile>
+      <id>contract</id>
+      <properties>
+        <tests.include>**/contract/**/*Test.java</tests.include>
+        <tests.exclude.a>**/integration/**</tests.exclude.a>
+      </properties>
+    </profile>
+  </profiles>
+</project>

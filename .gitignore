@@ -1,59 +1,15 @@
+# Repo-wide entries every component repeated (MR-ROOT-013). Component
+# .gitignore files keep their own entries.
+
+# Claude Code personal files
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
-*.zip
-*.bk
-bin/
-deploy/.env
-deploy/.e2e-config.yaml
-deploy/.e2e-export/
-deploy/tests/.env
-# Generated licence files (make licences) and release archives (make release-snapshot).
-build/
-dist/
-# The default storage.dir of a host binary run from the repository root.
-data/
-data-bk/
 
-Dockerfile.data
-
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, built with `go test -c`
-*.test
-
-# Code coverage profiles and other test artifacts
-*.out
-coverage.html
-coverage.txt
-coverage.xml
-*.coverprofile
-profile.cov
-
-# Dependency directories (remove the comment below to include it)
-vendor/
-
-# Go workspace file
+# Personal Go workspaces are allowed but never committed (D4, ADR-M004):
+# go tool -modfile does not work in workspace mode.
 go.work
 go.work.sum
 
-# env file
-.env
-
-# Editor/IDE
-.idea/
-.vscode/
-
-# sql schemas
-vulnfeed-db-schema.sql
-
-# misc
-vulnfeed-model-proposal/
+node_modules/
+.DS_Store

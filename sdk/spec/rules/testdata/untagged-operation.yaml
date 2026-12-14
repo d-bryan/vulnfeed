@@ -1,0 +1,64 @@
+# Subset rule fixture: untagged-operation. Generated for add-spec-pinning; edit by hand if needed.
+openapi: 3.1.0
+info:
+  title: base
+  version: 0.1.0
+  description: fixture
+  contact:
+    name: test
+servers:
+- url: http://127.0.0.1:8080
+tags:
+- name: cve
+  description: cve
+- name: cpe
+  description: cpe
+paths:
+  "/v1/cves/{cveId}":
+    get:
+      operationId: getCve
+      summary: getCve summary
+      description: getCve description
+      parameters:
+      - name: cveId
+        in: path
+        required: true
+        description: id
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Cve"
+        '404':
+          description: not found
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/ErrorModel"
+components:
+  schemas:
+    Cve:
+      type: object
+      properties:
+        cveId:
+          type: string
+        status:
+          type: string
+          enum:
+          - ok
+          - stale
+        nvd:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+    ErrorModel:
+      type: object
+      properties:
+        title:
+          type: string

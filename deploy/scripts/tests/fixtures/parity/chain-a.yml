@@ -1,0 +1,9 @@
+jobs:
+  version:
+    steps:
+      - run: make version-check
+  lint:
+    steps:
+      - run: make lint
+  render:
+    steps:

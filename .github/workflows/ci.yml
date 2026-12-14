@@ -1,232 +1,156 @@
-# CI (simplify-ci-release): checks that need no database, then, on a version
-# tag, the container images and the GitHub release. Nothing here starts
-# PostgreSQL: the integration tests and e2e stay `make test-integration` and
-# `make e2e`, run by hand.
-#
-# Pull requests into master (from feature/<name> branches) and pushes to
-# master run the six checks; the staging step of add-staging-branch-flow D1
-# was retired on 2026-12-10. A tag vX.Y.Z runs the checks, then publishes. Actions are pinned by commit SHA, with the
-# release in a comment; checked 2026-11-27 (all the latest release).
+# ci: the one entry point for pull requests and pushes (MR-ROOT-040, DEV-41,
+# ADR-M005). `changes` maps the changed files to the affected component
+# workflows with scripts/ci-paths.sh (the path table, in one place); each
+# component workflow is called only when its line says true, branch-flow
+# and repo-checks always run, and ci-ok fails if any of them failed or was
+# cancelled (a skipped workflow passes). Branch protection requires ci-ok and
+# branch-flow. Actions are pinned by commit SHA, with the release in a
+# comment.
 name: ci
 
 on:
   push:
     branches: [master]
-    tags: ["v*"]
   pull_request:
-    branches: [master]
-  # A manual re-run. It does not satisfy a ruleset's required checks.
+    # feature/monorepo-migration is the migration's integration branch, whose
+    # phase pull requests must run CI too; Phase 5 removes it.
+    branches: [master, feature/monorepo-migration]
+    # labeled/unlabeled: the contract's breaking gate reads the breaking-api
+    # label, so adding it re-runs the checks.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # A manual run checks everything. It does not satisfy required checks.
   workflow_dispatch:
 
-# A newer push or pull request update cancels the run it supersedes; a tag
-# run is never cancelled, so a release is not cut half-way.
+# A newer push or pull request update cancels the run it supersedes; pushes
+# to master are never cancelled.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          # go.mod's toolchain line (go1.27.4) is honoured by the go command.
-          go-version-file: go.mod
-      - name: golangci-lint (pinned in tools/golangci-lint/go.mod)
-        run: go tool -modfile=tools/golangci-lint/go.mod golangci-lint run
-
-  test:
-    # Unit tests only: every test that starts PostgreSQL is behind the
-    # integration build tag.
-    needs: lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: go test -race ./...
-
-  spec:
-    # TEST-005: the committed contract must match what spec generates; spec
-    # needs no database.
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: go run ./cmd/vulnfeed spec
-      - name: Fail if api/ differs from the committed spec
-        run: git diff --exit-code api/
-
-  sqlc:
-    # owned-sqlite-storage: the committed internal/source/*/sqlitedb must match
-    # what the pinned sqlc (tools/sqlc/go.mod) generates, and no generated file
-    # may be untracked. sqlc builds and runs with CGO_ENABLED=0 (checked
-    # locally), so the job sets no cgo variable. It needs no database.
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: make sqlc-check
-
-  breaking-change:
-    # TEST-006 (simplify-ci-release D3): a breaking change to the 3.0.3
-    # contract needs a major info.version increase. The base is a pull
-    # request's target branch (master), and the previous master commit
-    # (HEAD^1) for a push to master or a tag, so the job never skips and
-    # never blocks the publishing jobs.
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Every branch and the history, so the base exists.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: oasdiff breaking --fail-on MISSING-VERSION-BUMP (pinned in tools/oasdiff/go.mod)
-        env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
-        run: make api-breaking BASE="$BASE"
-
-  secret-scan:
-    # add-secret-scan D3: gitleaks over every commit of every ref.
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The whole history; with the default depth the scan sees one commit.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: gitleaks (pinned in tools/gitleaks/go.mod)
-        run: make secret-scan
-
-  tag-on-master:
-    # Publishing is for released commits only (simplify-ci-release D2): a
-    # pushed v* tag must point at a commit on master. A manual run never
-    # publishes.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+  changes:
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      server: ${{ steps.paths.outputs.server }}
+      sdk: ${{ steps.paths.outputs.sdk }}
+      web: ${{ steps.paths.outputs.web }}
+      deploy: ${{ steps.paths.outputs.deploy }}
+      docs: ${{ steps.paths.outputs.docs }}
+      contract: ${{ steps.paths.outputs.contract }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The base commit must exist to diff against it.
           fetch-depth: 0
           persist-credentials: false
-      # v0.1.2 published nothing: its tag was pushed while the commit was on
-      # staging only, so this check failed and images and release were
-      # skipped. Push master first, wait for its run, then push the tag.
-      - name: The tagged commit is on master
+      # A pull request diffs against its base, a push against the previous
+      # tip; a new branch (no previous tip) or a manual run checks everything.
+      - name: affected workflows
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
-            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on origin/master. Push master first, then the tag. Never move a pushed tag: cut the next patch version instead."
-            exit 1
+          if [ "$EVENT" = workflow_dispatch ]; then
+            scripts/ci-paths.sh --all | tee -a "$GITHUB_OUTPUT"
+          else
+            scripts/ci-paths.sh --git "$BASE_SHA" HEAD | tee -a "$GITHUB_OUTPUT"
           fi
 
-  images:
-    # On a version tag on master, after every check: the serve and ingest
-    # images for linux/amd64 and linux/arm64, pushed to GHCR, tagged with the
-    # version and its minor, never latest (simplify-ci-release D1, D2, D4).
-    needs: [test, spec, sqlc, breaking-change, secret-scan, tag-on-master]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      packages: write
-    # No data image here: its build context is an export (git-ignored data/),
-    # which a checkout never has, so that leg could only fail. fail-fast is
-    # off so one image's failure does not cancel the other's push.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: serve
-            image: vulnfeed
-            context: .
-          - target: ingest
-            image: vulnfeed-ingest
-            context: .
+  repo-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - name: every tool is pinned to one version (MR-ROOT-021)
+        run: |
+          scripts/toolchain-check.test.sh
+          scripts/toolchain-check.sh
+      - name: actions, runners and images pinned (root pin check)
+        run: scripts/pin-check.sh
+      - name: root script tests
+        run: |
+          scripts/branch-check.test.sh
+          scripts/ci-paths.test.sh
+          scripts/contract-breaking.test.sh
+          scripts/bump-images.test.sh
+          scripts/docs-sync-commit.test.sh
+          scripts/root-makefile.test.sh
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      # shellcheck at deploy's pin, not whatever the runner image ships.
+      - name: shellcheck from deploy/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-          flavor: |
-            latest=false
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ matrix.context }}
-          target: ${{ matrix.target }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            CREATED=${{ steps.meta.outputs.created }}
-            REVISION=${{ github.sha }}
-            URL=${{ github.server_url }}/${{ github.repository }}
-            VERSION=${{ steps.meta.outputs.version }}
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+          install: true
+          install_args: shellcheck
+      - name: shellcheck the root scripts
+        run: |
+          mise exec -C deploy -- shellcheck --version
+          mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
 
-  release:
-    # On a version tag on master, after every check: goreleaser builds the six
-    # archives and checksums.txt and creates the GitHub release
-    # (release.disable is false in Actions; simplify-ci-release D6).
-    needs: [test, spec, sqlc, breaking-change, secret-scan, tag-on-master]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  branch-flow:
+    uses: ./.github/workflows/branch-flow.yml
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    uses: ./.github/workflows/server.yml
+
+  sdk:
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    uses: ./.github/workflows/sdk.yml
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web.yml
+
+  deploy:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    uses: ./.github/workflows/deploy.yml
+
+  docs:
+    needs: changes
+    # Every push to master deploys the site, so it always shows master
+    # (ADR-M005); pull requests build it only when the path table says so.
+    if: needs.changes.outputs.docs == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    # The deploy job (pushes to master only) publishes docs/dist to gh-pages.
     permissions:
       contents: write
+    uses: ./.github/workflows/docs.yml
+
+  contract:
+    needs: changes
+    if: needs.changes.outputs.contract == 'true'
+    uses: ./.github/workflows/contract.yml
+
+  ci-ok:
+    needs: [changes, repo-checks, branch-flow, server, sdk, web, deploy, docs, contract]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # goreleaser needs the tag and the history.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: goreleaser release (pinned in tools/goreleaser/go.mod)
+      - name: every needed workflow passed or was skipped
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: go tool -modfile=tools/goreleaser/go.mod goreleaser release --clean
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "results: $RESULTS"
+          if [ "$FAILED" = true ]; then
+            echo "::error::a needed job failed or was cancelled"
+            exit 1
+          fi

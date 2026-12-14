@@ -1,0 +1,3 @@
+# Only the values the vulnfeed chart requires: none. The defaults render as
+# they are; lint and render-check use this file to render them.
+{}

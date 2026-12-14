@@ -1,0 +1,77 @@
+# deploy-test: the second link of the chain (deploy.yml), after deploy-build.
+# The charts' unit tests, the repo's own checks (pins, CI parity, the script
+# and hook tests, shell lint, the chart READMEs) and the compose drift check.
+name: deploy-test
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # mise itself; the tools' versions come from deploy/mise.toml.
+  MISE_VERSION: 2026.11.15
+
+defaults:
+  run:
+    working-directory: deploy
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools from deploy/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+      # tools adds the pinned helm-unittest plugin (SHA-256 checked).
+      - name: chart unit tests
+        run: make tools unit
+
+  repo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools from deploy/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+      - name: pins, CI parity, script and hook tests, shell lint, chart READMEs
+        run: make repo-check
+
+  # The published compose file against the server's and the client's own
+  # (hardening fields). The server is in the same checkout, so this never
+  # skips.
+  compose-drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # The runner's Docker, not Podman's compose provider.
+      COMPOSE: docker compose
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools from deploy/mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+      - name: compose.published.yaml matches the server's and the client's hardening
+        run: make compose-drift

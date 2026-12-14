@@ -1,0 +1,44 @@
+# Local integration stack (SPEC-003 section 4.4; ADR-0017, ADR-0022).
+# Local only. Started and always stopped by test/stack.sh, which sets
+# VULNFEED_SERVE_IMAGE from spec/spec.lock, or to the image built from
+# ../server/Dockerfile with FROM_SOURCE=1. Each API instance serves its own
+# copy of the snapshot's storage.dir, read-only. Every port is published on
+# 127.0.0.1: 8080 and 8081 unless VULNFEED_FULL_PORT and VULNFEED_PARTIAL_PORT
+# say otherwise.
+
+name: vulnfeed-sdk-test
+
+x-api: &api
+  image: ${VULNFEED_SERVE_IMAGE:?set by test/stack.sh from spec/spec.lock}
+  # The image's CMD is ["serve"]; the settings file comes first.
+  command: ["--config=/etc/vulnfeed/config.yaml", "serve"]
+  # The server deployment's hardening: serve writes no file and needs no capability.
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+
+services:
+  api:
+    <<: *api
+    volumes:
+      # The same settings file the snapshot build used.
+      - ./fixtures/vulnfeed-config.yaml:/etc/vulnfeed/config.yaml:ro
+      - ./fixtures/data/full:/var/lib/vulnfeed:ro
+    environment:
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
+    ports:
+      - "127.0.0.1:${VULNFEED_FULL_PORT:-8080}:8080"
+
+  api-partial:
+    <<: *api
+    volumes:
+      - ./fixtures/vulnfeed-config.yaml:/etc/vulnfeed/config.yaml:ro
+      - ./fixtures/data/partial:/var/lib/vulnfeed:ro
+    environment:
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
+    ports:
+      - "127.0.0.1:${VULNFEED_PARTIAL_PORT:-8081}:8080"

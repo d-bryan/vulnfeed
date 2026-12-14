@@ -1,7 +1,7 @@
 ---
 paths:
-  - "internal/source/oval/**"
-  - "go.mod"
+  - "server/internal/source/oval/**"
+  - "server/go.mod"
 ---
 
 # The `oval` module and goval-dictionary

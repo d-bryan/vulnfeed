@@ -1,0 +1,159 @@
+# Dependabot for the whole repository (MR-ROOT-044; replaces the charts'
+# deploy/.github/dependabot.yml, which covered GitHub Actions only). Updates
+# arrive weekly, minor and patch grouped per entry, as pull requests into
+# master from dependabot/... branches, which branch-flow accepts, so CI checks
+# them like any feature branch. Major updates arrive one per pull request.
+#
+# Not covered on purpose: the generated SDKs (sdk/go, sdk/java, sdk/python and
+# the two TypeScript packages, excluded from the npm entry below): their
+# dependencies come from the pinned generator, updated through
+# sdk/tools/versions.env. Toolchain versions (Go, Node, pnpm, ...) are mise
+# pins, checked by scripts/toolchain-check.sh.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      server-images:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: docker
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      web-images:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # The server module and each pinned tool's module (go tool -modfile).
+  - package-ecosystem: gomod
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      server-go:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /server/tools/gitleaks
+    schedule:
+      interval: weekly
+    groups:
+      gitleaks:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /server/tools/go-licenses
+    schedule:
+      interval: weekly
+    groups:
+      go-licenses:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /server/tools/golangci-lint
+    schedule:
+      interval: weekly
+    groups:
+      server-golangci-lint:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /server/tools/gopls
+    schedule:
+      interval: weekly
+    groups:
+      gopls:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /server/tools/oasdiff
+    schedule:
+      interval: weekly
+    groups:
+      oasdiff:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /server/tools/sqlc
+    schedule:
+      interval: weekly
+    groups:
+      sqlc:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /sdk/tools/sdktool
+    schedule:
+      interval: weekly
+    groups:
+      sdktool:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: gomod
+    directory: /sdk/tools/golangci-lint
+    schedule:
+      interval: weekly
+    groups:
+      sdk-golangci-lint:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # The root pnpm workspace (web, docs, the SDK's tooling).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    exclude-paths:
+      - "sdk/typescript-fetch/**"
+      - "sdk/typescript-angular/**"
+    groups:
+      npm:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope

@@ -1,0 +1,40 @@
+---
+// The Obsidian brand: a 32px monogram tile (Geist Mono, ink fill, canvas mark), then the name.
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+---
+
+<a href={siteTitleHref} class="site-title ob-brand">
+	<span class="ob-logo-tile" aria-hidden="true">vf</span>
+	<span class="site-name" translate="no">{siteTitle}</span>
+</a>
+
+<style>
+	.site-title {
+		min-width: 0;
+		white-space: nowrap;
+		font-size: 16px;
+	}
+	.ob-logo-tile {
+		flex: none;
+		font-variant-ligatures: none;
+	}
+	.site-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	/* On narrow pages whose header also carries the theme switch (no sidebar), keep the tile and
+	   hide the name visually, so the 44px touch targets never shrink. It stays the link's name. */
+	@media (max-width: 359px) {
+		:global(:root:not([data-has-sidebar])) .site-name {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			margin: -1px;
+			padding: 0;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
+			border: 0;
+		}
+	}
+</style>

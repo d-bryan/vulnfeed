@@ -1,0 +1,88 @@
+# The docs job: builds and checks the site, and on a push to master publishes it to the
+# gh-pages branch (served at https://d-bryan.github.io/vulnfeed/).
+# Action SHAs checked 2026-12-03 (as in the old docs repo's pages.yml).
+#
+# Reusable only: ci.yml calls it, with the paths from the table in 07-peer-dependencies.md
+# section 4 (docs/** and everything the site reads), on pull requests and on every push to
+# master. Inside a called workflow github.event_name and github.ref are the caller's, so the
+# deploy condition below holds when ci.yml runs for a push to master and nowhere else. A
+# manual run (workflow_dispatch) builds and checks but never deploys.
+#
+# Two jobs: build runs third-party code (pnpm, node) with a read-only token and no persisted
+# credentials; only deploy holds contents: write, and it runs no repo code. The calling job
+# must grant contents: write for deploy to get it; build needs only contents: read.
+name: docs
+
+on:
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: docs
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # act took about 2.5 minutes of steps for this job; the rest is headroom for a cold mise and pnpm cache.
+    timeout-minutes: 20
+    # Only the docs tools: the root mise.toml also pins go, which the site never uses.
+    env:
+      MISE_ENABLE_TOOLS: node,pnpm,actionlint
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # sync-check needs the whole history and the tags: the recorded commit is the
+          # last commit touching the synced paths and the pinned links' targets, and
+          # releases.json reads the tags merged into HEAD. A shallow clone has neither.
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          working_directory: docs
+          monorepo: false
+          cache_key_prefix: mise-docs
+      # docs is a member of the root pnpm workspace (one lockfile), so install from the root;
+      # the filter leaves out the SDK and web packages the site does not use.
+      - run: pnpm install --frozen-lockfile --filter vulnfeed-docs...
+        working-directory: .
+      - run: make test lint
+      # Fail when a server, SDK, web or deploy change was not followed by `make sync` (and
+      # `make erd` for the schemas).
+      - run: make sync-check erd-check
+      - run: make build
+      # The site tests read dist/, so they run after the build.
+      - run: make test-site
+      - name: Upload the site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: docs/dist
+
+  deploy:
+    needs: build
+    # Downloads an artifact and pushes one commit.
+    timeout-minutes: 10
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    # Queue rather than cancel: cancelling mid-run could stop a gh-pages push halfway. The group
+    # is job-level and docs-prefixed: github.workflow in a called workflow is the caller's name.
+    concurrency:
+      group: docs-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: dist
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist

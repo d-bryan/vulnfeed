@@ -1,0 +1,22 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@d-bryan/vulnfeed-sdk-fetch':
+        specifier: file:../../../typescript-fetch
+        version: file:../../../typescript-fetch
+
+packages:
+
+  '@d-bryan/vulnfeed-sdk-fetch@file:../../../typescript-fetch':
+    resolution: {directory: ../../../typescript-fetch, type: directory}
+
+snapshots:
+
+  '@d-bryan/vulnfeed-sdk-fetch@file:../../../typescript-fetch': {}

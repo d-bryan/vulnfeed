@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Pre-commit rules (add-staging-branch-flow D5): fast checks on what is
-# staged. Enable once per clone with `make git-hooks`. `git commit
+# staged. Enable once per clone with `make -C server git-hooks` (or the root
+# `mise run git-hooks`). `git commit
 # --no-verify` skips them; CI runs every check on the pull request anyway.
 # bash 3.2 compatible.
+#
+# Monorepo (MR-ROOT-052): `go tool -modfile=...` needs a go.mod in its working
+# directory, so each tool runs inside its own Go module with `go -C <module>`.
 set -uo pipefail
-cd "$(git rev-parse --show-toplevel)" || exit 1
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
 
 failed=0
 fail() {
@@ -12,28 +17,38 @@ fail() {
 	failed=1
 }
 
-# 1. Secrets in the staged diff (gitleaks, pinned in tools/gitleaks/go.mod;
-#    .gitleaksignore holds the reviewed false positives and the triage rule).
-if ! go tool -modfile=tools/gitleaks/go.mod gitleaks git --pre-commit --staged --redact --no-banner .; then
+# 1. Secrets in the staged diff of the whole repository (gitleaks, pinned in
+#    server/tools/gitleaks/go.mod; the root .gitleaksignore holds the reviewed
+#    false positives and the triage rule).
+if ! go -C server tool -modfile=tools/gitleaks/go.mod gitleaks git --pre-commit --staged --redact --no-banner \
+	--gitleaks-ignore-path "$root/.gitleaksignore" "$root"; then
 	fail "gitleaks found a secret in the staged changes; see .gitleaksignore for the triage rule"
 fi
 
 # 2. Format of the staged Go files (gofumpt and goimports through the pinned
-#    golangci-lint). It reads each file as it is in the working tree.
-go_files=()
-while IFS= read -r f; do
-	go_files+=("$f")
-done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.go')
-if [ "${#go_files[@]}" -gt 0 ]; then
-	if ! go tool -modfile=tools/golangci-lint/go.mod golangci-lint fmt --diff "${go_files[@]}"; then
-		fail "staged Go files are not formatted; run: go tool -modfile=tools/golangci-lint/go.mod golangci-lint fmt <file>"
+#    golangci-lint), per Go module, each with its own golangci-lint and
+#    .golangci.yml. It reads each file as it is in the working tree.
+#    fmt_module <module dir> <golangci-lint modfile, relative to the module>
+fmt_module() {
+	local dir=$1 modfile=$2 f
+	local files
+	files=()
+	while IFS= read -r f; do
+		files+=("${f#"$dir"/}")
+	done < <(git diff --cached --name-only --diff-filter=ACMR -- "$dir/*.go")
+	if [ "${#files[@]}" -gt 0 ]; then
+		if ! go -C "$dir" tool -modfile="$modfile" golangci-lint fmt --diff "${files[@]}"; then
+			fail "staged Go files in $dir are not formatted; run: go -C $dir tool -modfile=$modfile golangci-lint fmt <file>"
+		fi
 	fi
-fi
+}
+fmt_module server tools/golangci-lint/go.mod
+fmt_module sdk/tools/sdktool ../golangci-lint/go.mod
 
-# 3. go.mod and go.sum tidy, when either is staged.
-if [ -n "$(git diff --cached --name-only -- go.mod go.sum)" ]; then
-	if ! go mod tidy -diff; then
-		fail "go.mod or go.sum is not tidy; run: go mod tidy"
+# 3. server/go.mod and server/go.sum tidy, when either is staged.
+if [ -n "$(git diff --cached --name-only -- server/go.mod server/go.sum)" ]; then
+	if ! go -C server mod tidy -diff; then
+		fail "server/go.mod or server/go.sum is not tidy; run: cd server && go mod tidy"
 	fi
 fi
 

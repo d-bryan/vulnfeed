@@ -1,17 +1,17 @@
 ---
 paths:
-  - "cmd/**"
-  - "internal/api/**"
-  - "internal/archtest/**"
-  - "internal/buildinfo/**"
-  - "internal/cache/**"
-  - "internal/config/**"
-  - "internal/cveid/**"
-  - "internal/ingest/**"
-  - "internal/linkcheck/**"
-  - "internal/status/**"
-  - "internal/store/**"
-  - "internal/durable/**"
+  - "server/cmd/**"
+  - "server/internal/api/**"
+  - "server/internal/archtest/**"
+  - "server/internal/buildinfo/**"
+  - "server/internal/cache/**"
+  - "server/internal/config/**"
+  - "server/internal/cveid/**"
+  - "server/internal/ingest/**"
+  - "server/internal/linkcheck/**"
+  - "server/internal/status/**"
+  - "server/internal/store/**"
+  - "server/internal/durable/**"
 ---
 
 # The binary and the shared packages

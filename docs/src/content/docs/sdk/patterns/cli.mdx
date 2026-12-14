@@ -1,0 +1,51 @@
+---
+title: CLI pattern
+description: A command line tool that pages through every CVE for one CPE name and prints each ID with its NVD CVSS v3 base score, in TypeScript and Go.
+sidebar:
+  order: 1
+---
+
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import ts from '../../../../../examples/patterns/cli/typescript-fetch/main.ts?raw';
+import go from '../../../../../examples/patterns/cli/go/main.go?raw';
+
+`cves-for-cpe` takes one CPE name, walks every page of `listCvesByCpe` and prints one line per CVE: the ID, then its NVD CVSS v3 base score when there is one. It is the smallest useful consumer of a paged call, so I use it to compare how TypeScript and Go write the same loop. Get the SDK first from the [overview](/vulnfeed/sdk/overview/#getting-them).
+
+<Tabs syncKey="sdk-lang">
+  <TabItem label="TypeScript">
+    <Code code={ts.trim()} lang="ts" title="main.ts" wrap />
+  </TabItem>
+  <TabItem label="Go">
+    <Code code={go.trim()} lang="go" title="main.go" wrap />
+  </TabItem>
+</Tabs>
+
+Run it with a CPE name (the one the [curl example](/vulnfeed/server/routes/cve/#listcvesbycpe) uses):
+
+```sh
+node main.ts 'cpe:/a:paloaltonetworks:pan-os'
+go run . 'cpe:/a:paloaltonetworks:pan-os'
+```
+
+## Exit codes and the address
+
+The conventions come from the SDK's own `kb-superseded` example ([Go](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/examples/go/kb-superseded/main.go), [TypeScript](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/examples/typescript-fetch/kb-superseded/main.ts)), so the two read the same.
+
+- Wrong number of arguments: usage on stderr, exit 2.
+- An argument that is not a CPE name: a message on stdout, exit 1. The check only looks for the `cpe:` prefix and leaves the rest to the server.
+- A failed lookup, whatever the cause: a message on stderr, exit 1.
+- The server comes from `VULNFEED_URL` and falls back to `http://127.0.0.1:8080`.
+
+## The paging loop
+
+The server pages by cursor, so one call is rarely the whole answer: IDs default to 50 per page and full CVE objects to 25, which is what `listCvesByCpe` returns ([paging rules](/vulnfeed/server/routes/#paging)). The loop passes no `limit`, takes the default, and ends when `nextCursor` is absent. TypeScript uses `do ... while (cursor)` so the first request goes out with an undefined cursor, and Go starts with an empty string and has a small `page` function that builds the request each time, adding `.Cursor()` only once it has one. `items` can be `null` on an empty page, so TypeScript reads it with `?? []` and Go ranges over a nil slice, which does nothing.
+
+## The score
+
+A CVE here is the whole object, with one array per feed. I read the first CVSS v3 score of the first NVD record and print nothing when the arrays are empty or `null` ([CveDetail.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/CveDetail.ts), [NvdRecord.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/NvdRecord.ts), [CveCvss3.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/CveCvss3.ts)). A record can carry more than one v3 score, with `type` and `source` telling them apart (primary or secondary, where the feed says). I take the first and do not filter, which is fine for a listing and wrong for anything that gates on severity.
+
+TypeScript models accept any property, so `tsc` cannot catch a misspelled field. I checked `cvss3`, `baseScore` and `cveId` against the generated models by hand, and `make examples-check` only proves the rest compiles.
+
+## Failures and timeouts
+
+The SDKs set no timeout, so each page request here gets 10 seconds, the way the [overview](/vulnfeed/sdk/overview/#what-every-call-shares) says to: an `AbortSignal.timeout` passed to the call in TypeScript, a `context.WithTimeout` inside `page` in Go. A hung server then ends the run with a lookup failure instead of leaving the tool waiting. TypeScript reads the status off `ResponseError`, which the package exports, and prints the error itself when there is no response (a refused connection, say). Go prints the error, whose text already carries the status. Either way the answer is the same exit code. A tool that wants the problem body can use the [per-language helpers](/vulnfeed/sdk/overview/#what-every-call-shares).

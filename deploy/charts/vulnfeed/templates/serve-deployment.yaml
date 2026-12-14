@@ -1,0 +1,110 @@
+{{- /* First, so a missing data block fails with its own message before
+data.path is read below. */}}
+{{- $dataImage := include "vulnfeed.dataImage" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vulnfeed.fullname" . }}
+  labels:
+    {{- include "vulnfeed.labels" (dict "ctx" . "component" "serve") | nindent 4 }}
+spec:
+  replicas: {{ .Values.serve.replicas }}
+  # A new data image is served by a new pod that is ready (image pulled,
+  # files there) before an old one goes.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  # Room for a node to pull a multi-gigabyte data image; Helm 4 fails the
+  # release on ProgressDeadlineExceeded.
+  progressDeadlineSeconds: {{ .Values.serve.progressDeadlineSeconds }}
+  selector:
+    matchLabels:
+      {{- include "vulnfeed.selectorLabels" (dict "ctx" . "component" "serve") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vulnfeed.labels" (dict "ctx" . "component" "serve") | nindent 8 }}
+      annotations:
+        # Roll the pods when the settings file changes.
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      # Service links would inject VULNFEED_* variables, vulnfeed's own
+      # settings prefix.
+      enableServiceLinks: false
+      # The data is in the data image, mounted read-only as storage.dir, so it
+      # is all there when the pod starts: no init container, no load step.
+      containers:
+        - name: serve
+          image: {{ .Values.serve.image | quote }}
+          args: ["--config=/etc/vulnfeed/config.yaml", "serve"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            # The default is loopback; the Service reaches the pod IP.
+            - name: VULNFEED_SERVER_LISTEN
+              value: 0.0.0.0:8080
+            # serve answers 421 to any other Host that isn't localhost or an IP.
+            - name: VULNFEED_SERVER_ALLOWED_HOSTS
+              value: {{ include "vulnfeed.allowedHosts" . | quote }}
+            - name: VULNFEED_STORAGE_DIR
+              value: /var/lib/vulnfeed
+            - name: GOMEMLIMIT
+              value: {{ .Values.serve.gomemlimit | quote }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.serve.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vulnfeed/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            # Only data.path's tree, so the image's own root (its base image,
+            # checksums) stays out of serve's view.
+            - name: data
+              mountPath: /var/lib/vulnfeed
+              subPath: {{ .Values.data.path | quote }}
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "vulnfeed.fullname" . }}-config
+        # The kubelet pulls it with the pod's imagePullSecrets. A changed
+        # reference rolls the pods; a reused tag does not.
+        - name: data
+          image:
+            reference: {{ $dataImage | quote }}
+            pullPolicy: {{ .Values.data.pullPolicy }}

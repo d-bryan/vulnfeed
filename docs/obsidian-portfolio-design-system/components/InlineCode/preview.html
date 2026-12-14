@@ -1,0 +1,12 @@
+<!-- @dsCard group="Code" height=64 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>InlineCode preview</title></head>
+<body>
+<div id="root" class="ob-root ob-pad"></div>
+<script>
+  var O = window.Obsidian, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('p',{style:{margin:0}},'Run ',h(O.InlineCode,null,'kubectl get nodes'),' before the upgrade.'));
+</script>
+</body>
+</html>

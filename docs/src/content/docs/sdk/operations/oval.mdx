@@ -1,0 +1,33 @@
+---
+title: OVAL operations
+description: The three OVAL calls in TypeScript, Angular, Go, Java and Python, from a release's advisories to the definitions that name one CVE or one package.
+sidebar:
+  order: 5
+---
+
+import Operation from '../../../../components/vulnfeed/Operation.astro';
+import SdkExample from '../../../../components/vulnfeed/SdkExample.astro';
+
+Every OVAL call takes a family and a release, and all three snippets ask about Debian 12. `listOvalAdvisories` pages a release's advisories with the CVEs each one fixes, `listOvalByCve` returns every definition that names one CVE, and `listOvalByPackage` pages the definitions that affect one package by exact name. The [OVAL routes page](/vulnfeed/server/routes/oval/) has the curl commands, and the [feeds page](/vulnfeed/server/feeds/#oval-families-and-releases) lists the families and releases.
+
+The two paged calls fetch one page with `limit` set and print the first item's key (`advisoryId` or `definitionId`) and `nextCursor`, which is absent on the last page. `listOvalByCve` is not paged, so it prints how many definitions came back. The `items` and `definitions` lists can be JSON null ([PageOvalDefinition.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/PageOvalDefinition.ts), [OvalDefinitions.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/models/OvalDefinitions.ts)), so every snippet guards them. A release that has not loaded yet answers an empty page, and the guard covers that too.
+
+The `arch` filter is left out because Debian ignores it; it only applies to amazon, oracle and fedora. TypeScript, Go and Python leave it out by name, while Java passes `null` in its place and the Angular package call passes `undefined`, because `limit` follows it in the argument list.
+
+## listOvalAdvisories
+
+<Operation id="listOvalAdvisories" link="route" />
+
+<SdkExample op="listOvalAdvisories" />
+
+## listOvalByCve
+
+<Operation id="listOvalByCve" link="route" />
+
+<SdkExample op="listOvalByCve" />
+
+## listOvalByPackage
+
+<Operation id="listOvalByPackage" link="route" />
+
+<SdkExample op="listOvalByPackage" />

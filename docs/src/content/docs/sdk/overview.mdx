@@ -1,0 +1,119 @@
+---
+title: SDK overview
+description: The five generated vulnfeed SDKs side by side, how to get each from a checkout, how they take arguments and what every call shares.
+sidebar:
+  label: Overview
+  order: 0
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import SdkSetup from '../../../components/vulnfeed/SdkSetup.astro';
+import SdkTable from '../../../components/vulnfeed/SdkTable.astro';
+import sdk from '../../../data/sdk.json';
+
+There are five SDKs, all generated from the same pinned server spec, so every language has the same operations and parameters, in its own casing, and only the calling style changes ([README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/README.md)). The [operations pages](/vulnfeed/sdk/operations/cve/) show each call in all five, and the [patterns pages](/vulnfeed/sdk/patterns/cli/) put the SDKs to work in a command line tool, a service and a UI component.
+
+<SdkTable />
+
+Go has no version column because a Go module takes its version from a tag on the repo.
+
+## Two operations are missing on purpose
+
+The SDKs leave out {sdk.excludedOperations.flatMap((id, i) => [i ? ' and ' : '', <code>{id}</code>])}, the server's liveness and readiness probes. They are the `excludeOperations` list in [codegen/config/sdk-common.yaml](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/codegen/config/sdk-common.yaml), and it is why the setup snippet further down calls `listSources`, the one meta route that has an SDK method. To hit the probes, use the [curl commands on the Meta routes page](/vulnfeed/server/routes/meta/#health).
+
+## Getting them
+
+The SDKs are not published to any package registry, by decision ([ADR-0027](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/docs/adr/0027-release-please-owns-versions-changelog-and-tags.md), which restates ADR-0010), and the README says to use them from a local checkout. Each SDK folder's README shows how for its language, and the commands below come from those READMEs, from the SDK's own `Makefile` and `go.mod`, from the client's `package.json` and from the [testing spec](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/docs/specs/SPEC-003-testing.md) for Python. The SDKs are in the `sdk/` directory of the vulnfeed repository, and `<vulnfeed>` below is the path to your clone of it.
+
+<Tabs syncKey="sdk-lang">
+  <TabItem label="TypeScript">
+    `vulnfeed-client` depends on the SDK as a pnpm workspace link (`workspace:*` in its [package.json](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/web/package.json), so it needs no tarball); a project outside this repository packs one. The pack runs the package's `prepare` script, which runs `tsc`, and a fresh checkout has no `tsc` until its dependencies are installed. So build first with the SDK's own gate, which installs them from the frozen lockfile ([Makefile](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/Makefile), `build-typescript-fetch`; the pinned toolchains come from `mise trust && mise install` in the SDK checkout, per the README). Then pack and add the tarball.
+
+    ```sh
+    make -C <vulnfeed>/sdk build LANG=typescript-fetch
+    mkdir -p vendor
+    pnpm --dir <vulnfeed>/sdk/typescript-fetch pack \
+      --pack-destination "$PWD/vendor"
+    pnpm add ./vendor/<file>.tgz
+    ```
+
+    `<file>.tgz` is the tarball that `pnpm pack` just printed. `pnpm add` of a local tarball writes a `file:` dependency on it to your `package.json` and installs it. I ran these four commands on 2026-12-11 from a new project next to a checkout of the SDK at 0.1.4, then still its own repository: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
+
+    The fetch folder's [README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
+  </TabItem>
+  <TabItem label="Angular">
+    The same gate builds the Angular package into its `dist/` folder (`build-typescript-angular` in the Makefile installs from the frozen lockfile first, and I ran both gates on a fresh `git archive` of the SDK to check). Then link the built package into your project with `npm link`. That is the route the [README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-angular/README.md) describes, and I ran it on 2026-12-11 against the 0.1.4 SDK with a new Angular 22.3 app. Its `dist.tgz` route has no step that creates the tarball, so I skip that one.
+
+    ```sh
+    make -C <vulnfeed>/sdk build LANG=typescript-angular
+    (cd <vulnfeed>/sdk/typescript-angular/dist && npm link)
+    npm link @d-bryan/vulnfeed-sdk-angular
+    ```
+
+    A linked package resolves its imports from the SDK checkout, so it loads a second copy of `@angular/core` from the SDK's own `node_modules`. In that test app, `ng build` succeeded and the app then failed at bootstrap with NG0203 (`inject()` called outside an injection context), which is what two copies look like. Setting `"preserveSymlinks": true` in the app's `angular.json` build options made it resolve one copy, and the component loaded a CVE through the linked service.
+
+    The README's own `npm install` and `npm run build` in that folder work too: on a fresh copy of the folder, `npm install` brought in the dev dependencies that `ng-packagr` needs, and `npm run build` wrote the package to `dist/`. That route takes whatever the `^` ranges resolve to instead of the lockfile's versions, `@angular/core` 22.3.3 on 2026-12-11.
+  </TabItem>
+  <TabItem label="Go">
+    Import the package, point `replace` at the checkout in your `go.mod`, and run `go mod tidy` ([Go README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/go/README.md)). The SDK's own [kb-superseded example](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/examples/go/kb-superseded/go.mod) does the same with a relative path.
+
+    ```text wrap
+    replace github.com/d-bryan/vulnfeed/sdk/go => <vulnfeed>/sdk/go
+    ```
+
+    ```sh
+    go mod tidy
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    Install it into your local Maven repository, then depend on `io.github.dbryan:vulnfeed-sdk` ([README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/java/README.md)). It needs Java 11 or later.
+
+    ```sh
+    cd <vulnfeed>/sdk/java
+    mvn clean install
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    An editable install from the checkout ([testing spec](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/docs/specs/SPEC-003-testing.md), which uses it for its own tests). The package README offers `pip install git+https://github.com/d-bryan/vulnfeed.git`, which does not work as written: the Python package is in `sdk/python` and the repository root has none, so that URL would need `#subdirectory=sdk/python`.
+
+    ```sh
+    pip install -e <vulnfeed>/sdk/python
+    ```
+  </TabItem>
+</Tabs>
+
+## Building a client
+
+Every snippet on these pages starts from the same place: the base URL comes from `VULNFEED_URL` and falls back to `http://127.0.0.1:8080` (Angular takes it from `BASE_PATH` in the app config). This one builds the client and calls `listSources` to check the server answers.
+
+<SdkSetup />
+
+## How the SDKs take arguments
+
+TypeScript passes one request object, Go chains a builder ending in `.Execute()`, Java passes arguments in order with `null` for the ones it skips, Angular passes them in order and returns an observable, and Python uses snake_case names. One Python detail: the `getCvesBatch` request model is built with `cveIds`, the JSON name, because that is the keyword type checkers accept for the generated model (`cve_ids` also works at runtime).
+
+## What every call shares
+
+The server's rules apply to every SDK call, and they are written down once, on the [route conventions](/vulnfeed/server/routes/) page. What changes per language is how you meet them.
+
+**Paging.** A list call returns `items` and, unless it is the last page, `nextCursor`. You loop until `nextCursor` is absent, and `items` can come back `null`, so guard it ([paging rules](/vulnfeed/server/routes/#paging)). The [CLI pattern](/vulnfeed/sdk/patterns/cli/) is that loop in TypeScript and Go.
+
+**404 or an empty page.** A 404 means there is no record, and an empty page means the question was valid and the answer is nothing ([404 rules](/vulnfeed/server/routes/#404-or-an-empty-page)). The SDKs throw on a 404 like on any other error status, so a lookup that expects misses has to catch it. The [UI pattern](/vulnfeed/sdk/patterns/ui-component/) turns it into `null`, and the [service pattern](/vulnfeed/sdk/patterns/service/) into a 404 of its own.
+
+**Problem details.** Errors are RFC 9457 problem details, and each SDK has one helper that gives you the HTTP status and the server's `ErrorModel`, for any status ([README](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/README.md)). A body that is not a problem document gives a status and no model.
+
+| SDK | Helper |
+|---|---|
+| TypeScript | `await toProblem(e)` (it is async), returns `{ status, error? }`. Import it from `@d-bryan/vulnfeed-sdk-fetch/dist/esm/problem.js` in an ES module project, as the client does, or from `dist/problem.js` under CommonJS |
+| Angular | `toProblem(e)` from `@d-bryan/vulnfeed-sdk-angular/problem`, for an `HttpErrorResponse` |
+| Go | `vulnfeed.AsProblem(err, resp)` with what `Execute()` returned, returns `(status, model)` |
+| Java | `Problems.status(e)` and `Problems.errorModel(e)` for an `ApiException` |
+| Python | `to_problem(e)` from `vulnfeed_sdk.problem`, returns `(status, model)` |
+
+**Timeouts.** None of the generated clients sets one for you, so set one yourself. Otherwise the only limit is whatever the HTTP stack underneath imposes. Where you set it depends on the language, and the [service pattern](/vulnfeed/sdk/patterns/service/) and [CLI pattern](/vulnfeed/sdk/patterns/cli/) use the first two.
+
+- TypeScript: the fetch client takes `RequestInit` overrides per call, so pass `{ signal: AbortSignal.timeout(ms) }` ([runtime.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-fetch/src/runtime.ts)).
+- Go: the client is built on `http.DefaultClient` ([client.go](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/go/client.go)), so the deadline is the `context` you pass to the call.
+- Java: `ApiClient` has `setReadTimeout` and `setConnectTimeout`, null by default ([ApiClient.java](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/java/src/main/java/io/github/dbryan/vulnfeed/ApiClient.java)).
+- Python: each call takes `_request_timeout`, and none is used when it is unset ([rest.py](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/python/vulnfeed_sdk/rest.py)).
+- Angular: `HttpClient` takes an optional request `timeout` (listed in the [`HttpClientCommonOptions` reference](https://angular.dev/api/common/http/HttpClientCommonOptions)), but the generated service methods do not pass it: their `options` take only `httpHeaderAccept`, `context` and `transferCache` ([cve.service.ts](https://github.com/d-bryan/vulnfeed/blob/0e2ee2f8ef35dd6dd661c3d7de5daf137314b6ea/sdk/typescript-angular/api/cve.service.ts)), so pipe RxJS `timeout()` onto the returned observable.
