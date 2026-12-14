@@ -10,7 +10,8 @@
 #                                decide from `git diff --name-only --no-renames base...head`
 #                                (a rename counts its old and its new path);
 #                                every workflow when base is empty, all zeros
-#                                (a new branch) or not a commit here
+#                                (a new branch), not a commit here, or has no
+#                                merge base with head
 #
 # Prints one line per workflow, `<name>=true|false`, in the order
 # server sdk web deploy docs contract: append it to $GITHUB_OUTPUT.
@@ -71,6 +72,14 @@ if [ "${1:-}" = --git ]; then
 		print
 		exit 0
 	fi
+	# A three-dot diff needs a merge base; without one (a force-pushed or
+	# unrelated base) git diff fails, so check everything instead.
+	git merge-base "$base" "$head" >/dev/null 2>&1 || {
+		echo "ci-paths: $base and $head have no merge base: every workflow runs" >&2
+		all
+		print
+		exit 0
+	}
 	files=$(git diff --name-only --no-renames "$base...$head")
 	while IFS= read -r p; do
 		[ -n "$p" ] && mark "$p"

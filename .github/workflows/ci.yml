@@ -50,6 +50,9 @@ jobs:
       # tip; a new branch (no previous tip) or a manual run checks everything.
       - name: affected workflows
         id: paths
+        # bash -eo pipefail: a failing ci-paths.sh must fail the step, not
+        # hide behind tee.
+        shell: bash
         env:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -144,9 +147,16 @@ jobs:
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
           RESULTS: ${{ toJSON(needs.*.result) }}
+          # Empty when changes did not finish: every component was then
+          # skipped, which must not count as a pass.
+          PATHS: ${{ needs.changes.outputs.server }}
         run: |
           echo "results: $RESULTS"
           if [ "$FAILED" = true ]; then
             echo "::error::a needed job failed or was cancelled"
+            exit 1
+          fi
+          if [ -z "$PATHS" ]; then
+            echo "::error::changes produced no path table"
             exit 1
           fi

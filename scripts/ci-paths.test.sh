@@ -88,7 +88,8 @@ trap 'rm -rf "$tmp"' EXIT
 		echo b >docs/b.md && git add . && git commit -q -m two &&
 		mkdir -p server/api && printf 'openapi: 3.0.3\npaths: {}\n' >server/api/spec.yaml &&
 		git add . && git commit -q -m three &&
-		mv server/api/spec.yaml server/spec.yaml && git add -A && git commit -q -m four
+		mv server/api/spec.yaml server/spec.yaml && git add -A && git commit -q -m four &&
+		git commit-tree -m orphan "$(git hash-object -t tree /dev/null)" >orphan
 ) || {
 	echo "FAIL git fixture"
 	fail=1
@@ -110,6 +111,9 @@ gitcase rename-out-of-api "server sdk web contract" HEAD~1 HEAD
 gitcase empty-base "server sdk web deploy docs contract" "" HEAD
 gitcase zero-base "server sdk web deploy docs contract" 0000000000000000000000000000000000000000 HEAD
 gitcase unknown-base "server sdk web deploy docs contract" 1234567890abcdef1234567890abcdef12345678 HEAD
+# A commit with no merge base (an unrelated history) cannot be diffed with
+# three dots.
+gitcase unrelated-base "server sdk web deploy docs contract" "$(cat "$tmp/orphan")" HEAD
 if (cd "$tmp" && bash "$script" --git HEAD >/dev/null 2>&1); then
 	echo "FAIL git usage: want exit 2"
 	fail=1
