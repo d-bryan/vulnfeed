@@ -82,13 +82,9 @@ jobs:
           scripts/toolchain-check.sh
       - name: actions, runners and images pinned (root pin check)
         run: scripts/pin-check.sh
+      # Every test beside its script, so a new one cannot be left out.
       - name: root script tests
-        run: |
-          scripts/branch-check.test.sh
-          scripts/ci-paths.test.sh
-          scripts/contract-breaking.test.sh
-          scripts/bump-images.test.sh
-          scripts/root-makefile.test.sh
+        run: for t in scripts/*.test.sh; do echo "== $t"; bash "$t"; done
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       # shellcheck at deploy's pin, not whatever the runner image ships.
@@ -104,6 +100,17 @@ jobs:
         run: |
           mise exec -C deploy -- shellcheck --version
           mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
+      # actionlint at the docs pin, with deploy's shellcheck for the run
+      # blocks, over every workflow, not only the docs one: an unknown input
+      # or a bad expression would otherwise first show on GitHub.
+      - name: actionlint every workflow
+        env:
+          # Only actionlint from docs/mise.toml, not the site's node and pnpm.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          mise install -C docs actionlint
+          mise exec -C docs -- actionlint --version
+          mise exec -C docs -- actionlint -shellcheck "$(mise which -C deploy shellcheck)" "$GITHUB_WORKSPACE"/.github/workflows/*.yml
 
   server:
     needs: changes
