@@ -54,8 +54,8 @@ lint: $(addprefix lint-,$(LINT_COMPONENTS))
 check-docs:
 	$(MAKE) -C docs test lint build test-site
 
-# Releases publish from GitHub Actions only (release.yml). These targets
-# map release-<component> to that component's local dry run, so a plain
+# Releases publish from GitHub Actions only (release-<component>.yml). These
+# targets map release-<component> to its local dry run, so a plain
 # `make release-deploy` can never reach deploy's publishing `release`
 # target. Explicit rules win over the pattern rules below.
 .PHONY: release-server release-sdk release-web release-deploy release-charts release-docs

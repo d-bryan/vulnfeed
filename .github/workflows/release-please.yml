@@ -1,16 +1,11 @@
-# release-please (MR-ROOT-041, ADR-M003): on every push to master, open or
-# update one release pull request per component (server, sdk, web, charts);
-# when a release pull request is merged, create its tag (server/vX.Y.Z, ...)
-# and GitHub Release, then run release.yml for what was released. The tags it
-# creates start no workflow by themselves, so the release jobs run from its
-# outputs (keyed by package path: server, sdk, web, deploy).
-#
-# OWNER: the release environment holds RELEASE_TOKEN, a GitHub App token or a
-# fine-grained token with contents, pull-requests and issues write: pull
-# requests opened with the default workflow token start no CI, so the release
-# and bump pull requests could never pass the required checks. The tag
-# rulesets for server/v*, sdk/v*, sdk/go/v*, web/v*, charts/v* must let that
-# identity create tags.
+# release-please: on every push to master, open or update one release pull
+# request per component (server, sdk, web, charts); when one is merged,
+# create its tag (server/vX.Y.Z, ...) and GitHub Release. It creates them
+# with RELEASE_TOKEN, a user token, so each tag push starts that component's
+# release-<component>.yml (a tag made with the workflow token would start
+# nothing). OWNER: the release environment holds RELEASE_TOKEN (contents,
+# pull-requests and issues write), and the tag rulesets for server/v*,
+# sdk/v*, sdk/go/v*, web/v* and charts/v* must let that identity create tags.
 name: release-please
 
 on:
@@ -34,18 +29,10 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+    # The release pull requests, for sdk-release-pr.
     outputs:
       prs_created: ${{ steps.rp.outputs.prs_created }}
       prs: ${{ steps.rp.outputs.prs }}
-      releases_created: ${{ steps.rp.outputs.releases_created }}
-      server_tag: ${{ steps.rp.outputs['server--release_created'] == 'true' && steps.rp.outputs['server--tag_name'] || '' }}
-      server_version: ${{ steps.rp.outputs['server--version'] }}
-      sdk_tag: ${{ steps.rp.outputs['sdk--release_created'] == 'true' && steps.rp.outputs['sdk--tag_name'] || '' }}
-      sdk_version: ${{ steps.rp.outputs['sdk--version'] }}
-      web_tag: ${{ steps.rp.outputs['web--release_created'] == 'true' && steps.rp.outputs['web--tag_name'] || '' }}
-      web_version: ${{ steps.rp.outputs['web--version'] }}
-      charts_tag: ${{ steps.rp.outputs['deploy--release_created'] == 'true' && steps.rp.outputs['deploy--tag_name'] || '' }}
-      charts_version: ${{ steps.rp.outputs['deploy--version'] }}
     steps:
       - name: release pull requests, tags and GitHub Releases
         id: rp
@@ -125,22 +112,3 @@ jobs:
         run: |
           make -s changelog > "$RUNNER_TEMP/sdk-release-notes.md"
           gh pr comment "$BRANCH" --edit-last --create-if-none --body-file "$RUNNER_TEMP/sdk-release-notes.md"
-
-  release:
-    needs: release-please
-    if: needs.release-please.outputs.releases_created == 'true'
-    permissions:
-      contents: write
-      packages: write
-      pull-requests: read # release.yml -> release-server.yml -> server.yml
-    uses: ./.github/workflows/release.yml
-    with:
-      server_tag: ${{ needs.release-please.outputs.server_tag }}
-      server_version: ${{ needs.release-please.outputs.server_version }}
-      sdk_tag: ${{ needs.release-please.outputs.sdk_tag }}
-      sdk_version: ${{ needs.release-please.outputs.sdk_version }}
-      web_tag: ${{ needs.release-please.outputs.web_tag }}
-      web_version: ${{ needs.release-please.outputs.web_version }}
-      charts_tag: ${{ needs.release-please.outputs.charts_tag }}
-      charts_version: ${{ needs.release-please.outputs.charts_version }}
-    secrets: inherit
