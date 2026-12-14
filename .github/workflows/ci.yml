@@ -1,0 +1,139 @@
+# ci: the one entry point for pull requests and pushes (MR-ROOT-040, DEV-41,
+# ADR-M005). `changes` maps the changed files to the affected component
+# workflows with scripts/ci-paths.sh (the path table, in one place); each
+# component workflow is called only when its line says true, branch-flow
+# and repo-checks always run, and ci-ok fails if any of them failed or was
+# cancelled (a skipped workflow passes). Branch protection requires ci-ok and
+# branch-flow. Actions are pinned by commit SHA, with the release in a
+# comment.
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    # feature/monorepo-migration is the migration's integration branch, whose
+    # phase pull requests must run CI too; Phase 5 removes it.
+    branches: [master, feature/monorepo-migration]
+    # labeled/unlabeled: the contract's breaking gate reads the breaking-api
+    # label, so adding it re-runs the checks.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # A manual run checks everything. It does not satisfy required checks.
+  workflow_dispatch:
+
+# A newer push or pull request update cancels the run it supersedes; pushes
+# to master are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.paths.outputs.server }}
+      sdk: ${{ steps.paths.outputs.sdk }}
+      web: ${{ steps.paths.outputs.web }}
+      deploy: ${{ steps.paths.outputs.deploy }}
+      docs: ${{ steps.paths.outputs.docs }}
+      contract: ${{ steps.paths.outputs.contract }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base commit must exist to diff against it.
+          fetch-depth: 0
+          persist-credentials: false
+      # A pull request diffs against its base, a push against the previous
+      # tip; a new branch (no previous tip) or a manual run checks everything.
+      - name: affected workflows
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            scripts/ci-paths.sh --all | tee -a "$GITHUB_OUTPUT"
+          else
+            scripts/ci-paths.sh --git "$BASE_SHA" HEAD | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  repo-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: every tool is pinned to one version (MR-ROOT-021)
+        run: |
+          scripts/toolchain-check.test.sh
+          scripts/toolchain-check.sh
+      - name: actions, runners and images pinned (root pin check)
+        run: scripts/pin-check.sh
+      - name: root script tests
+        run: |
+          scripts/branch-check.test.sh
+          scripts/ci-paths.test.sh
+          scripts/contract-breaking.test.sh
+          scripts/bump-images.test.sh
+      - name: shellcheck the root scripts
+        run: shellcheck scripts/*.sh
+
+  branch-flow:
+    uses: ./.github/workflows/branch-flow.yml
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    uses: ./.github/workflows/server.yml
+
+  sdk:
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    uses: ./.github/workflows/sdk.yml
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web.yml
+
+  deploy:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    uses: ./.github/workflows/deploy.yml
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    # The deploy job (pushes to master only) publishes docs/dist to gh-pages.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs.yml
+
+  contract:
+    needs: changes
+    if: needs.changes.outputs.contract == 'true'
+    uses: ./.github/workflows/contract.yml
+
+  ci-ok:
+    needs: [changes, repo-checks, branch-flow, server, sdk, web, deploy, docs, contract]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: every needed workflow passed or was skipped
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "results: $RESULTS"
+          if [ "$FAILED" = true ]; then
+            echo "::error::a needed job failed or was cancelled"
+            exit 1
+          fi
