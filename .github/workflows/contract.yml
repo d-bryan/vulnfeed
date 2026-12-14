@@ -108,7 +108,7 @@ jobs:
           install: true
       - name: intake of the in-tree spec (workspace source)
         run: make spec-intake
-      - name: the committed lock, derived spec and changelog match the intake
+      - name: the committed lock and derived spec match the intake
         run: make spec-check
       - name: the committed SDKs match the generator
         run: make generate-check
