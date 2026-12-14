@@ -193,11 +193,13 @@ data-demo-export: ## data-demo-export: export DEMO_SYNC afresh into DEMO_DIR/dat
 data-demo: data-demo-export ## data-demo: build localhost/vulnfeed-data:$(IMAGE_TAG)-demo from a fresh demo export
 	$(ENGINE) build --target data-demo -t $(DATA_IMAGE)-demo $(IMAGE_BUILD_ARGS) -f $(CURDIR)/Dockerfile '$(DEMO_DIR)'
 
-# The version tags the charts stack loads (0.1.2, not v0.1.2): the latest tag
-# reachable from HEAD, without its leading v.
-image-version: ## image-version: make image with IMAGE_TAG from the latest git tag (v0.1.2 builds :0.1.2)
-	@tag=$$(git describe --tags --abbrev=0) || { echo "image-version: no git tag is reachable from HEAD" >&2; exit 2; }; \
-		$(MAKE) --no-print-directory image IMAGE_TAG="$${tag#v}"
+# The version tags the charts stack loads (0.1.2, not v0.1.2): the latest
+# server tag reachable from HEAD, without its server/ and v prefixes. The
+# monorepo also holds sdk/, web/ and charts/ tags, which
+# scripts/latest-version.sh leaves out (DEV-26).
+image-version: ## image-version: make image with IMAGE_TAG from the latest server tag (server/v0.1.2 or v0.1.2 builds :0.1.2)
+	@tag=$$(scripts/latest-version.sh) || exit 2; \
+		$(MAKE) --no-print-directory image IMAGE_TAG="$$tag"
 
 # Checks image, image-data, image-version and clean-image against a stub
 # engine: no image is built or removed.
