@@ -2,7 +2,7 @@ module github.com/d-bryan/vulnfeed/server
 
 go 1.27
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/MaineK00n/go-paloalto-version v0.0.0-20250522233912-78724c69edda

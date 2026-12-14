@@ -4,7 +4,7 @@
 # tool stays pinned in its own tools/<name>/go.mod. Install with
 # `mise trust && mise install`.
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 
 # Monorepo tasks (MR-ROOT-020): the Makefile stays the source of truth.
 [tasks.check]

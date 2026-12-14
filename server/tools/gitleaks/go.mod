@@ -2,7 +2,7 @@ module github.com/d-bryan/vulnfeed/server/tools/gitleaks
 
 go 1.27
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 tool github.com/zricethezav/gitleaks/v8
 

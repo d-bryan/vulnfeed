@@ -10,7 +10,7 @@ config_roots = ["server", "sdk", "web", "deploy", "docs"]
 experimental = true # monorepo tasks are experimental in mise
 
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 node = "24.22.3"
 pnpm = "12.22.0"
 
