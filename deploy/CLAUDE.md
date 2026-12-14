@@ -7,8 +7,8 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 ## Git
 
 - Branch flow: `feature/<name>` off `master` → pull request into `master`, merged with a merge commit (`--no-ff`). Never commit directly to `master`.
-  - `build / branch-flow` refuses any other head into `master`, except Dependabot's `dependabot/...` branches.
-  - Every such pull request bumps the version of each chart whose packaged files changed (`version-check`).
+  - The root `branch-flow.yml` refuses any other head into `master`, except Dependabot's `dependabot/...` branches.
+  - Never edit a chart's `version:` by hand: release-please owns it (the `# x-release-please-version` marker) and its release pull request raises every `Chart.yaml` and `.release-please-manifest.json` `deploy` together. `version-check` fails a chart that differs from the manifest or from the other chart. A change to a chart's files needs no bump; it ships in the next charts release.
   - Merging is the owner's step: a pull request, or a local `git merge --no-ff` into `master` when the owner asks for one. `staging` is retired.
 - Never push, tag, create the remote, open PRs or create releases. The owner does those. `.claude/settings.json` denies them.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `ci:`, `build:`, `chore:`) with a body explaining why. Keep commits small and reviewable.
@@ -40,4 +40,4 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 - **Host checks (HTTP 421):**
   - vulnfeed `serve` answers 421 to a `Host` that is not `localhost`, an IP, or listed in `VULNFEED_SERVER_ALLOWED_HOSTS`. The client's nginx does the same against `NGINX_SERVER_NAMES`.
   - Probes send `Host: localhost`. In-cluster callers need their DNS name listed.
-- **act** runs the working tree, including uncommitted changes, and ignores the workflow's `branches` filters.
+- **act** runs the repository root's workflows (`make ci` runs `deploy.yml`; the root `.actrc` maps the runner image) on the working tree, including uncommitted changes, and ignores the workflows' `branches` filters.
