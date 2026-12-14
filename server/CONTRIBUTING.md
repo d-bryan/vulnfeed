@@ -53,10 +53,10 @@ The repository owner applies these once, after the first push of `master`:
 2. Add a branch ruleset for `master` with:
    - restrict deletions; block force pushes;
    - require a pull request before merging;
-   - require status checks to pass: `lint`, `test`, `spec`, `sqlc`, `breaking-change`, `secret-scan`. A check can only be picked once it has run, so add them after the first CI run.
+   - require status checks to pass: `ci-ok` and `branch-flow` (the root `ci.yml` aggregates the server's checks into `ci-ok`; see ADR-M005). A check can only be picked once it has run, so add them after the first CI run.
    - allow only merge commits, so a feature branch's commits, and the checks recorded on them, reach `master` unchanged.
 3. Checks from manual runs (`workflow_dispatch`) do not satisfy a ruleset; a re-run of a push or pull request run does.
-4. Add a tag ruleset for `server/v*` (and `v*`, the older tags) that only the owner may create, update or delete: a tag publishes images and a release. CI also refuses to publish a tag whose commit is not on `master` (job `tag-on-master`). For a second key, put the `images` and `archives` jobs behind a GitHub environment that needs approval.
+4. Add a tag ruleset for `server/v*` (and `v*`, the older tags) that only the owner and the identity release-please tags with (`RELEASE_TOKEN`) may create, update or delete. A tag starts no workflow: `release.yml` runs from release-please's outputs and calls `release-server.yml`, which refuses to publish a tag whose commit is not on `master` (job `tag-on-master`). For a second key, put the `images` and `archives` jobs behind a GitHub environment that needs approval.
 5. The first image push creates the two GHCR packages; check each package's visibility in its settings, and make it public if the images should be pulled without a login.
 
 ## Changes

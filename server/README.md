@@ -1,6 +1,6 @@
 # vulnfeed
 
-[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml?query=branch%3Amaster)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
 [![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=server/v*)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
