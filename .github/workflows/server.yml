@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # go.mod's toolchain line (go1.27.4) is honoured by the go command.
+          # go.mod's toolchain line (go1.27.5) is honoured by the go command.
           go-version-file: server/go.mod
           # No go.sum at the repository root, where setup-go looks by default.
           cache-dependency-path: server/go.sum

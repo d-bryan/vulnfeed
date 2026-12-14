@@ -1,7 +1,7 @@
 # Extra toolchains for `make examples-check` (MISE_ENV=examples). The versions are the SDK's
 # tools/versions.env pins. CI's jdx/mise-action does not set MISE_ENV, so it never installs them.
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 java = "temurin-21.0.13.1+2.0.LTS"
 maven = "3.10.2"
 python = "3.13.18"
