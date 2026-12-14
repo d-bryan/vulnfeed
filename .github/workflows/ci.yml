@@ -110,7 +110,9 @@ jobs:
 
   docs:
     needs: changes
-    if: needs.changes.outputs.docs == 'true'
+    # Every push to master deploys the site, so it always shows master
+    # (ADR-M005); pull requests build it only when the path table says so.
+    if: needs.changes.outputs.docs == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
     # The deploy job (pushes to master only) publishes docs/dist to gh-pages.
     permissions:
       contents: write
