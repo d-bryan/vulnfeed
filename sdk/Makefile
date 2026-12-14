@@ -53,7 +53,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 
 # Append a target here and a matching CI job in ../.github/workflows/sdk.yml together.
 # branch-check is not one: the root workflow branch-flow judges every pull request.
-CHECK_TARGETS := images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
+CHECK_TARGETS := images-check workflow-check sdktool-check spec-intake spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
 .PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
 

@@ -87,9 +87,11 @@ jobs:
       MISE_EXEC_AUTO_INSTALL: "false"
     steps:
       # The whole tree: the lock records the workspace source, ../server/api.
+      # The whole history: the intake reads the server's release tags.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: load pinned versions
         run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
@@ -107,8 +109,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: sdk/tools/sdktool/go.sum
-      - name: spec check
-        run: make spec-check
+      # The intake of the in-tree server spec must change nothing: the
+      # committed lock and derived spec are what it writes.
+      - name: spec intake and spec check
+        run: make spec-intake spec-check
 
   generate:
     runs-on: ubuntu-24.04
