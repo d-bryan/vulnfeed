@@ -6,7 +6,7 @@
   "bootstrap-sha": "14a189b314076d72e27fc0f4eb4b858dbab41080",
   "packages": {
     "server": { "component": "server", "release-type": "go", "exclude-paths": ["server/deploy"] },
-    "sdk": { "component": "sdk", "release-type": "simple", "version-file": "VERSION" },
+    "sdk": { "component": "sdk", "release-type": "simple", "version-file": "VERSION", "bump-minor-pre-major": true },
     "web": { "component": "web", "release-type": "node" },
     "deploy": {
       "component": "charts",
