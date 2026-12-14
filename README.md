@@ -1,11 +1,6 @@
 # vulnfeed
 
-[![server](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/server.yml?query=branch%3Amaster)
-[![sdk](https://github.com/d-bryan/vulnfeed/actions/workflows/sdk.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/sdk.yml?query=branch%3Amaster)
-[![web](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/web.yml?query=branch%3Amaster)
-[![deploy](https://github.com/d-bryan/vulnfeed/actions/workflows/deploy.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/deploy.yml?query=branch%3Amaster)
-[![docs](https://github.com/d-bryan/vulnfeed/actions/workflows/docs.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/docs.yml?query=branch%3Amaster)
-[![contract](https://github.com/d-bryan/vulnfeed/actions/workflows/contract.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/contract.yml?query=branch%3Amaster)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
 [![docs site](https://img.shields.io/badge/docs-d--bryan.github.io%2Fvulnfeed-blue)](https://d-bryan.github.io/vulnfeed/)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
@@ -35,6 +30,8 @@ mise run check                  # every component's check (add --jobs 1 if Podma
 mise run //server:check         # one component; or `mise run :check` inside it
 mise run git-hooks              # optional: the pre-commit rules in .githooks/
 ```
+
+The root `Makefile` delegates to the component Makefiles without mise: `make <target>-<component>` runs `make -C <component> <target>` (`make check-server`, `make test-unit-sdk`; `charts` is an alias for `deploy`), `make check`, `build`, `test` and `lint` run that target in every component that has it, and `make release-<component>` is a local dry run (publishing happens only in CI). `make help` lists them. It installs nothing: run `make install-web` and `make tools-deploy` first on a fresh clone.
 
 Each component's own README covers running it: [`server/README.md`](server/README.md) for a self-hosted server, [`deploy/README.md`](deploy/README.md) for a local kind cluster with Tilt (`mise run stack:up` at the root, `mise run //:stack:up` from inside a component), [`web/README.md`](web/README.md) for the demo client. [`deploy/compose/README.md`](deploy/compose/README.md) runs the client and the server together with Compose, from the published images or built from source. The [documentation site](https://d-bryan.github.io/vulnfeed/) explains how the parts fit together.
 

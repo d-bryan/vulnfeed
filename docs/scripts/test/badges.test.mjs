@@ -17,13 +17,13 @@ test('the badges name the server release, the SDK version and the API version', 
   assert.deepEqual(badges, [
     { label: 'Server v0.4.0 released', status: 'healthy' },
     { label: 'Five SDKs at 1.2.0 (API 0.3.1)' },
-    { label: 'Four repos' },
+    { label: 'One monorepo' },
   ]);
 });
 
 test('no server badge without a server release', () => {
   const badges = heroBadges({ releases: { server: null }, sdk: SDK('1.0.0') });
-  assert.deepEqual(badges.map((b) => b.label), ['One SDK at 1.0.0 (API 1)', 'Four repos']);
+  assert.deepEqual(badges.map((b) => b.label), ['One SDK at 1.0.0 (API 1)', 'One monorepo']);
 });
 
 test('SDKs at different versions are refused, so the badge cannot round them off', () => {

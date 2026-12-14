@@ -5,8 +5,8 @@ import { rewriteLinks } from '../lib/links.mjs';
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
 // `repoPath` is relative to the repository root, so it starts with the component's directory.
-function entry(repoPath, destPath, slug, component = 'server', type = 'md') {
-  return { component, componentDir: component, repoPath, destPath, slug, kind: type };
+function entry(repoPath, destPath, slug, component = 'server') {
+  return { component, componentDir: component, repoPath, destPath, slug };
 }
 
 const adr1 = entry('server/docs/architecture/adr/ADR-001-a.md', 'server/adr/adr-001-a.md', 'reference/server/adr/adr-001-a');

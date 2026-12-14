@@ -3,6 +3,7 @@
 # the sources the sync reads and the targets of the pinned links in the authored pages.
 # One path per line, sorted. A trailing / is a directory: every path under it counts. No globs.
 .claude/README.md
+.github/workflows/branch-flow.yml
 CONTRIBUTING.md
 Tiltfile
 deploy/CONTRIBUTING.md
@@ -16,6 +17,7 @@ deploy/compose/README.md
 deploy/compose/compose.vulnfeed.yaml
 deploy/docs/superpowers/
 deploy/scripts/smoke.sh
+scripts/branch-check.sh
 sdk/Makefile
 sdk/README.md
 sdk/codegen/config/sdk-common.yaml
@@ -90,7 +92,7 @@ server/docs/architecture/adr/ADR-005-cursor-pagination.md
 server/docs/architecture/adr/ADR-006-skip-and-flag-unavailable-feeds.md
 server/docs/architecture/adr/ADR-008-no-auth-mvp-loopback-default.md
 server/docs/architecture/adr/ADR-009-owned-sqlite-storage.md
-server/docs/architecture/diagrams/
+server/docs/architecture/diagrams/source-status.mmd
 server/docs/archive/openspec/changes/archive/
 server/docs/archive/openspec/specs/cve-source/spec.md
 server/docs/archive/openspec/specs/oval-source/spec.md

@@ -58,18 +58,10 @@ function supersededNotice(ids, file, files, base) {
 
 /** Render one synced source file as a Starlight page (frontmatter, marker, source note, body). */
 export function renderPage({ text, file, sha, files, base }) {
-  let title;
-  let status = null;
-  let body;
-  if (file.kind === 'mmd') {
-    title = `Diagram: ${posix.basename(file.repoPath).replace(/\.mmd$/, '')}`;
-    body = `\`\`\`mermaid\n${text.replace(/\n*$/, '')}\n\`\`\`\n`;
-  } else {
-    const split = splitTitle(text);
-    title = split.title ?? titleFromFilename(file.repoPath);
-    status = parseStatus(split.body);
-    body = rewriteLinks(split.body, { file, sha, files, base });
-  }
+  const split = splitTitle(text);
+  const title = split.title ?? titleFromFilename(file.repoPath);
+  const status = parseStatus(split.body);
+  const body = rewriteLinks(split.body, { file, sha, files, base });
 
   const front = ['---', `title: ${JSON.stringify(title)}`, `slug: ${file.slug}`];
   const variant = status && BADGES[status.keyword];

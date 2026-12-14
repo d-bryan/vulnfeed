@@ -10,7 +10,7 @@ import { pinMismatches } from '../lib/provenance-pins.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DOCS = join(ROOT, 'src', 'content', 'docs');
-const AUTHORED = ['index.mdx', 'system', 'monorepo', 'getting-started', 'server', 'sdk'];
+const AUTHORED = ['index.mdx', 'system', 'getting-started', 'server', 'sdk'];
 
 async function walk(dir) {
   const out = [];

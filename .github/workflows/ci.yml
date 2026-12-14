@@ -83,6 +83,7 @@ jobs:
           scripts/contract-breaking.test.sh
           scripts/bump-images.test.sh
           scripts/docs-sync-commit.test.sh
+          scripts/root-makefile.test.sh
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       # shellcheck at deploy's pin, not whatever the runner image ships.

@@ -1,8 +1,8 @@
 # vulnfeed-charts
 
-[![ci](https://github.com/d-bryan/vulnfeed-charts/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed-charts/actions/workflows/ci.yml?query=branch%3Amaster)
-[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed-charts?sort=semver)](https://github.com/d-bryan/vulnfeed-charts/releases)
-[![license](https://img.shields.io/github/license/d-bryan/vulnfeed-charts)](LICENSE)
+[![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=charts%2F*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases?q=charts%2F)
+[![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
 kind cluster on Podman to run them in. The server's data ships as an immutable
@@ -37,7 +37,7 @@ On a Kubernetes 1.36 or later cluster whose container runtime supports image
 volumes (see Install with Helm), with network access to `ghcr.io`:
 
 ```sh
-git clone https://github.com/d-bryan/vulnfeed-charts.git && cd vulnfeed-charts
+git clone https://github.com/d-bryan/vulnfeed.git && cd vulnfeed/deploy
 helm install vulnfeed charts/vulnfeed --wait --timeout 10m
 helm install vulnfeed-client charts/vulnfeed-client --wait
 kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000

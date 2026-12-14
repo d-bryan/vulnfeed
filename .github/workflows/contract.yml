@@ -142,6 +142,20 @@ jobs:
           working_directory: sdk
           monorepo: false
           install: true
+      # Maven Central rate-limits CI (an HTTP 429 failed the java contract job
+      # on PR #10), so the java target keeps its third-party Maven
+      # dependencies between runs (owner decision 2026-12-14). The SDK's own
+      # artifact, which the build installs, is left out.
+      - name: cache the Maven repository (java)
+        if: matrix.target == 'java'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/dbryan
+          key: maven-${{ runner.os }}-${{ hashFiles('sdk/java/pom.xml', 'sdk/tests/java/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
       - name: build, unit tests, contract tests against the Prism mock
         env:
           TARGET: ${{ matrix.target }}

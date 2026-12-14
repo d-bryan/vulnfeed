@@ -1,0 +1,85 @@
+# vulnfeed monorepo: one entry point that delegates to the component
+# Makefiles (owner decision 2026-12-14, amending D8). It defines no build
+# steps of its own: each component's Makefile stays the source of its
+# targets and assumes its own directory as cwd, which is why this file
+# delegates with `make -C` instead of including them (they all define
+# check, and several define build, lint, test and help). The mise tasks
+# (`mise run check`) stay as they are.
+#
+#   make <target>-<component>   make -C <component> <target>
+#                               components: server sdk web deploy docs;
+#                               charts is an alias for deploy
+#   make check|build|test|lint  that target in every component that has it
+#   make release-<component>    a local dry run; publishing is CI's alone
+#   make help
+#
+# GNU make 3.81 compatible (the make macOS ships).
+# scripts/root-makefile.test.sh checks the delegation and the lists below.
+
+COMPONENTS := server sdk web deploy docs
+
+# Which components have each aggregate target. The test fails when a
+# component Makefile gains or loses one of these, so the lists stay true.
+# docs has no check target: check-docs runs its CI list instead (00 §6,
+# docs/mise.toml).
+CHECK_COMPONENTS := server sdk web deploy docs
+BUILD_COMPONENTS := server sdk web docs
+TEST_COMPONENTS  := server web docs
+LINT_COMPONENTS  := server web deploy docs
+
+.DEFAULT_GOAL := help
+.SUFFIXES:
+
+.PHONY: help check build test lint
+help: ## List the targets
+	@printf 'Usage:\n  make <target>-<component>   make -C <component> <target> (%s; charts = deploy)\n\nTargets:\n' '$(COMPONENTS)'
+	@printf '  %-18s %s\n' \
+		check 'check in $(CHECK_COMPONENTS)' \
+		build 'build in $(BUILD_COMPONENTS)' \
+		test 'test in $(TEST_COMPONENTS)' \
+		lint 'lint in $(LINT_COMPONENTS)' \
+		release-server 'archives and checksums into server/dist (release-snapshot); nothing published' \
+		release-sdk 'version rules and compatibility table (release-files); the SDK publishes nothing' \
+		release-web 'release-web.yml under act for TAG=web/vX.Y.Z (ci-release); nothing published' \
+		release-deploy 'charts/v<chart version> as a dry run (ci-release); release-charts is the same' \
+		help 'this list'
+
+check: $(addprefix check-,$(CHECK_COMPONENTS))
+build: $(addprefix build-,$(BUILD_COMPONENTS))
+test: $(addprefix test-,$(TEST_COMPONENTS))
+lint: $(addprefix lint-,$(LINT_COMPONENTS))
+
+# docs has no check target; this is the list its CI job and mise task run.
+.PHONY: check-docs
+check-docs:
+	$(MAKE) -C docs test lint build sync-check erd-check
+
+# Releases publish from GitHub Actions only (release.yml). These targets
+# map release-<component> to that component's local dry run, so a plain
+# `make release-deploy` can never reach deploy's publishing `release`
+# target. Explicit rules win over the pattern rules below.
+.PHONY: release-server release-sdk release-web release-deploy release-charts release-docs
+release-server:
+	$(MAKE) -C server release-snapshot
+release-sdk:
+	$(MAKE) -C sdk release-files
+release-web:
+	$(MAKE) -C web ci-release TAG='$(TAG)'
+release-deploy release-charts:
+	$(MAKE) -C deploy ci-release
+release-docs:
+	@echo 'docs are not released: docs.yml deploys the site on every merge to master' >&2
+	@exit 2
+
+%-server:
+	$(MAKE) -C server $*
+%-sdk:
+	$(MAKE) -C sdk $*
+%-web:
+	$(MAKE) -C web $*
+%-deploy:
+	$(MAKE) -C deploy $*
+%-charts:
+	$(MAKE) -C deploy $*
+%-docs:
+	$(MAKE) -C docs $*

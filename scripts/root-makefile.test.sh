@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Tests for the root Makefile: <target>-<component> delegates to
+# `make -C <component> <target>`, the aggregates reach exactly the
+# components that have the target, and release-<component> reaches only a
+# dry run. $(MAKE) is replaced with a stub that records its arguments, so no
+# component target runs. The last block checks the Makefile's component
+# lists against the component Makefiles, so they cannot drift.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+stub="$tmp/make-stub"
+log="$tmp/calls"
+printf '#!/bin/sh\necho "$*" >>"%s"\n' "$log" >"$stub"
+chmod +x "$stub"
+fail=0
+
+# run_case <description> <expected rc> <expected calls, one per line> <make args...>
+run_case() {
+	local desc=$1 want_rc=$2 want=$3 out rc got
+	shift 3
+	: >"$log"
+	out=$(make --no-print-directory -C "$root" MAKE="$stub" "$@" 2>&1)
+	rc=$?
+	got=$(cat "$log")
+	if [ "$rc" -ne "$want_rc" ]; then
+		echo "FAIL $desc: exit $rc, want $want_rc"
+	elif [ "$got" != "$want" ]; then
+		echo "FAIL $desc: calls differ"
+		printf 'want:\n%s\ngot:\n%s\n' "$want" "$got" | sed 's/^/     /'
+	else
+		echo "ok   $desc"
+		return
+	fi
+	printf '%s\n' "$out" | sed 's/^/     /'
+	fail=1
+}
+
+nl='
+'
+run_case "check-server delegates" 0 "-C server check" check-server
+run_case "a hyphenated target keeps its name" 0 "-C sdk test-unit" test-unit-sdk
+run_case "build-typescript-fetch-sdk" 0 "-C sdk build-typescript-fetch" build-typescript-fetch-sdk
+run_case "web" 0 "-C web typecheck" typecheck-web
+run_case "deploy" 0 "-C deploy compose-drift" compose-drift-deploy
+run_case "charts is an alias for deploy" 0 "-C deploy lint" lint-charts
+run_case "docs" 0 "-C docs sync-check" sync-check-docs
+run_case "check-docs runs the docs CI list" 0 "-C docs test lint build sync-check erd-check" check-docs
+run_case "check: every component" 0 "-C server check${nl}-C sdk check${nl}-C web check${nl}-C deploy check${nl}-C docs test lint build sync-check erd-check" check
+run_case "build: no deploy" 0 "-C server build${nl}-C sdk build${nl}-C web build${nl}-C docs build" build
+run_case "test: server, web, docs" 0 "-C server test${nl}-C web test${nl}-C docs test" test
+run_case "lint: no sdk" 0 "-C server lint${nl}-C web lint${nl}-C deploy lint${nl}-C docs lint" lint
+run_case "release-server is a snapshot" 0 "-C server release-snapshot" release-server
+run_case "release-sdk runs the release checks" 0 "-C sdk release-files" release-sdk
+run_case "release-web passes TAG to the act run" 0 "-C web ci-release TAG=web/v0.1.0" release-web TAG=web/v0.1.0
+run_case "release-deploy is the dry run, not deploy's release" 0 "-C deploy ci-release" release-deploy
+run_case "release-charts is the same dry run" 0 "-C deploy ci-release" release-charts
+run_case "release-docs refuses" 2 "" release-docs
+run_case "no target prints help only" 0 ""
+run_case "help" 0 "" help
+
+# The lists match the component Makefiles: a component is in a list exactly
+# when its Makefile defines the target. docs is in CHECK_COMPONENTS through
+# check-docs, which is right only while docs has no check target.
+lists_fail=0
+list() { sed -n "s/^$1[[:space:]]*:=[[:space:]]*//p" "$root/Makefile"; }
+has_target() { grep -Eq "^$2:" "$root/$1/Makefile"; }
+for pair in CHECK_COMPONENTS:check BUILD_COMPONENTS:build TEST_COMPONENTS:test LINT_COMPONENTS:lint; do
+	var=${pair%%:*} target=${pair#*:}
+	members=" $(list "$var") "
+	for c in server sdk web deploy docs; do
+		in_list=no
+		case "$members" in *" $c "*) in_list=yes ;; esac
+		if [ "$var" = CHECK_COMPONENTS ] && [ "$c" = docs ]; then
+			if has_target docs check; then
+				echo "FAIL docs now defines check: delegate check-docs to it"
+				lists_fail=1
+			elif [ "$in_list" = no ]; then
+				echo "FAIL docs left CHECK_COMPONENTS"
+				lists_fail=1
+			fi
+			continue
+		fi
+		if has_target "$c" "$target"; then defined=yes; else defined=no; fi
+		if [ "$in_list" != "$defined" ]; then
+			echo "FAIL $var: $c in list=$in_list, $c/Makefile defines $target=$defined"
+			lists_fail=1
+		fi
+	done
+done
+if [ "$lists_fail" -eq 0 ]; then
+	echo "ok   component lists match the component Makefiles"
+else
+	fail=1
+fi
+
+exit $fail
