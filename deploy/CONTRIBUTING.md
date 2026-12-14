@@ -38,7 +38,8 @@ make docs    # regenerate the chart READMEs after changing values.yaml comments
 ```
 
 `make help` lists every target. `make check` runs `CHECK_TARGETS`
-(`branch-check version-check lint render-check unit package repo-check`), the
+(`branch-check version-check lint render-check unit package repo-check
+compose-drift`), the
 same list the CI jobs call, one each; `parity-check` fails if the workflows
 and the Makefile drift apart.
 

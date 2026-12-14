@@ -6,7 +6,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@d-bryan/vulnfeed-sdk-fetch": "file:../../sdks/typescript-fetch"
+    "@d-bryan/vulnfeed-sdk-fetch": "file:../../typescript-fetch"
   },
   "devDependencies": {
     "vitest": "3.2.7",

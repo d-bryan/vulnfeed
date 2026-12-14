@@ -6,6 +6,6 @@
     "start": "node main.ts"
   },
   "dependencies": {
-    "@d-bryan/vulnfeed-sdk-fetch": "file:../../../sdks/typescript-fetch"
+    "@d-bryan/vulnfeed-sdk-fetch": "file:../../../typescript-fetch"
   }
 }

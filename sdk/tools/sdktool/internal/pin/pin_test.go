@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -292,42 +291,5 @@ func TestImageFailuresChangeNothing(t *testing.T) {
 			}
 			unchanged(t, root, map[string]string{})
 		})
-	}
-}
-
-// Scenarios: Existing local tag; Accepted local spec; Both local images present; Local ingest image missing
-func TestLocalPin(t *testing.T) {
-	dir := t.TempDir()
-	write := func(p string, b []byte) {
-		_ = os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755)
-		_ = os.WriteFile(filepath.Join(dir, p), b, 0o644)
-	}
-	write("api/openapi.yaml", spec("0.1.0", ""))
-	write("api/openapi-3.0.yaml", []byte("openapi: 3.0.3\n"))
-	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "x"}, {"tag", "v0.1.0"}} {
-		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	root := t.TempDir()
-	f := run.NewFake()
-	f.On(spectral, []byte("[]"), nil)
-	f.On("podman image inspect --format {{.Id}} localhost/vulnfeed:local", []byte("aa11\n"), nil)
-	f.On("podman image inspect --format {{.Id}} localhost/vulnfeed-ingest:local", nil, errors.New("image not known"))
-	o := opts(root, "v0.1.0")
-	o.ServeImage, o.IngestImage = "localhost/vulnfeed:local", "localhost/vulnfeed-ingest:local"
-	var out bytes.Buffer
-	if err := Run(f, source.Local(run.Exec{}, dir), o, &out); err != nil {
-		t.Fatalf("Run = %v", err)
-	}
-	l, _ := lock.Read(filepath.Join(root, lock.Path))
-	if l.Server.Source != "local" || len(l.Server.Commit) != 40 {
-		t.Fatalf("lock server = %+v", l.Server)
-	}
-	if l.Images == nil || l.Images.Serve == nil || string(l.Images.Serve.ID) != "sha256:aa11" || l.Images.Ingest != nil {
-		t.Fatalf("lock images = %+v", l.Images)
-	}
-	if !strings.Contains(out.String(), "localhost/vulnfeed-ingest:local") {
-		t.Fatalf("missing image not reported:\n%s", out.String())
 	}
 }

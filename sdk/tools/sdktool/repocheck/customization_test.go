@@ -17,7 +17,7 @@ import (
 // Scenario: Probes absent
 func TestNoSDKHasTheProbeOperations(t *testing.T) {
 	for _, target := range sdkTargets {
-		dir := filepath.Join(root(), "sdks", target)
+		dir := filepath.Join(root(), target)
 		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -54,7 +54,7 @@ var specVersionFiles = map[string]string{
 	"python":             "vulnfeed_sdk/spec_version.py",
 }
 
-// Scenario: Constants after a pin
+// Scenarios: Constants after a pin; Constants after a workspace intake of an unreleased spec
 func TestSpecVersionConstantsMatchTheirSources(t *testing.T) {
 	l, err := lock.Read(filepath.Join(root(), lock.Path))
 	if err != nil {

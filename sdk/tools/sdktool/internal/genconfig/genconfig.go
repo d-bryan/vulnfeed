@@ -1,5 +1,5 @@
-// Package genconfig merges config/common.yaml, config/sdk-common.yaml and
-// config/<prefix>-<target>.yaml into the generator's -c file and CLI arguments
+// Package genconfig merges codegen/config/common.yaml, codegen/config/sdk-common.yaml
+// and codegen/config/<prefix>-<target>.yaml into the generator's -c file and CLI arguments
 // (SPEC-002 section 4.2; add-sdk-generation design D1).
 package genconfig
 
@@ -29,9 +29,9 @@ var SDKs = []string{"typescript-fetch", "typescript-angular", "go", "java", "pyt
 // operation filter does not apply to the references (add-api-docs design D1).
 func layers(target string) []string {
 	if strings.HasPrefix(target, "docs-") {
-		return []string{"config/common.yaml", "config/" + target + ".yaml"}
+		return []string{"codegen/config/common.yaml", "codegen/config/" + target + ".yaml"}
 	}
-	return []string{"config/common.yaml", "config/sdk-common.yaml", "config/sdk-" + target + ".yaml"}
+	return []string{"codegen/config/common.yaml", "codegen/config/sdk-common.yaml", "codegen/config/sdk-" + target + ".yaml"}
 }
 
 // Render returns the -c file and the CLI arguments for target under root.
@@ -173,7 +173,7 @@ func filterOperations(root string, merged map[string]any) error {
 			found = found || op == id
 		}
 		if !found {
-			return cli.Fail(sub, "config/sdk-common.yaml", fmt.Sprintf("excludeOperations names %s, which %s does not declare", id, Spec))
+			return cli.Fail(sub, "codegen/config/sdk-common.yaml", fmt.Sprintf("excludeOperations names %s, which %s does not declare", id, Spec))
 		}
 		drop[id] = true
 	}

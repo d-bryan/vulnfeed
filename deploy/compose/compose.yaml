@@ -1,0 +1,52 @@
+# vulnfeed-client with the vulnfeed server it talks to, built from source. Run
+# from the repository root (the paths below are relative to this file, so any
+# directory works with -f):
+#
+#   make -C server export                                  # load data into server/data; see README.md
+#   podman compose -f deploy/compose/compose.yaml up --build -d   # or docker compose
+#   open http://127.0.0.1:3000
+#
+# The server is built from server/ and the client from web/ of this
+# repository. VULNFEED_DATA, the absolute path of a vulnfeed export, is
+# required: set it in the shell, in deploy/compose/.env or in
+# server/deploy/.env (that order wins).
+# Compose 2.20 or later (include).
+# The SDK is the workspace package sdk/typescript-fetch, built inside the
+# client image (web/Dockerfile).
+name: vulnfeed-client
+
+include:
+  # vulnfeed's own deployment (serve and the ingest profile), unchanged, with
+  # compose.vulnfeed.yaml merged over it for this stack's names, port and data.
+  # Its paths resolve relative to server/deploy, and its variables also come
+  # from server/deploy/.env.
+  - path:
+      - ../../server/deploy/compose.yaml
+      - ./compose.vulnfeed.yaml
+
+services:
+  client:
+    # The repository root is the context, because the image needs the root
+    # workspace files and the SDK package; web/Dockerfile.dockerignore keeps
+    # the rest of the repository out of it.
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
+    image: localhost/vulnfeed-client:local
+    container_name: vulnfeed-client-web
+    hostname: vulnfeed-client-web
+    # nginx serves the app and proxies /v1 to the vulnfeed service.
+    ports:
+      - '127.0.0.1:${VULNFEED_CLIENT_PORT:-3000}:8080'
+    depends_on:
+      - vulnfeed
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - vulnfeed

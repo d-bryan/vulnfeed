@@ -18,7 +18,7 @@ Defines the generated README table that tells readers which server release, gene
 `make compat` SHALL read each SDK's minimum runtime from that SDK's generated build files.
 
 #### Scenario: Java minimum
-- **GIVEN** `sdks/java/pom.xml` targets Java 11
+- **GIVEN** `java/pom.xml` targets Java 11
 - **WHEN** `make compat` is run
 - **THEN** the Java row shows Java 11 as the minimum runtime
 
@@ -34,7 +34,7 @@ If either compatibility marker is missing from `README.md`, `make compat` SHALL 
 If an SDK's package version differs from `VERSION`, `make compat` SHALL exit non-zero and name the SDK.
 
 #### Scenario: Stale Python version
-- **GIVEN** `sdks/python/pyproject.toml` declares `0.0.9` while `VERSION` is `0.1.0`
+- **GIVEN** `python/pyproject.toml` declares `0.0.9` while `VERSION` is `0.1.0`
 - **WHEN** `make compat` is run
 - **THEN** it exits non-zero and names `python`
 

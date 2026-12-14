@@ -18,9 +18,9 @@
     {
       "id": "go",
       "label": "Go",
-      "package": "github.com/d-bryan/vulnfeed-sdk/sdks/go",
+      "package": "github.com/d-bryan/vulnfeed/sdk/go",
       "version": null,
-      "import": "github.com/d-bryan/vulnfeed-sdk/sdks/go"
+      "import": "github.com/d-bryan/vulnfeed/sdk/go"
     },
     {
       "id": "java",

@@ -28,7 +28,12 @@ export default defineConfig({
               test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
             },
             { name: 'tanstack-query', test: /node_modules[\\/]@tanstack[\\/]/ },
-            { name: 'vulnfeed-sdk', test: /node_modules[\\/]@d-bryan[\\/]vulnfeed-sdk-fetch[\\/]/ },
+            {
+              name: 'vulnfeed-sdk',
+              // The SDK is a workspace link: Vite resolves it to its real path
+              // (sdk/typescript-fetch/), so match both that and a node_modules copy.
+              test: /node_modules[\\/]@d-bryan[\\/]vulnfeed-sdk-fetch[\\/]|[\\/]sdk[\\/]typescript-fetch[\\/]/,
+            },
             {
               name: 'mui',
               test: /node_modules[\\/](@mui|@emotion|@popperjs|stylis|react-is)[\\/]/,
@@ -47,6 +52,7 @@ export default defineConfig({
     // hold their own copy of the tests, or another repo's; vitest 5 excludes only
     // node_modules and .git by default, so it would run them all.
     exclude: [...configDefaults.exclude, '.claude/**'],
-    server: { deps: { inline: [/vulnfeed-sdk-fetch/] } },
+    // Same two forms as the vulnfeed-sdk chunk above.
+    server: { deps: { inline: [/vulnfeed-sdk-fetch|[\\/]sdk[\\/]typescript-fetch[\\/]/] } },
   },
 });

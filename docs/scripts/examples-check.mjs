@@ -1,9 +1,9 @@
-// Checks that every example under examples/ compiles against the SDK at its synced commit.
+// Checks that every example under examples/ compiles against the in-tree SDK (`sdk/` of this repository).
 // Local only: it needs the toolchains in mise.examples.toml
 // (run `MISE_ENV=examples mise install` once). Usage: node scripts/examples-check.mjs [--lang=<group>]
 //
-// The SDK (`sdk/sdks` of this repository) is read through `git archive` of the commit pinned in
-// src/data/provenance.json into a temp dir; the working tree is never touched.
+// The SDK is read through `git archive HEAD sdk/<lang>` into a temp dir, a clean check: the working tree
+// is never touched (mvn and pip would write build output into it) and uncommitted SDK edits are not seen.
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,6 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot } from './lib/repo-root.mjs';
-import { hasCommit } from './lib/git.mjs';
 import { extractArchive } from './lib/extract-archive.mjs';
 
 const run = promisify(execFile);
@@ -59,9 +58,12 @@ async function tool(cmd, args, opts = {}) {
 
 const usage = (message) => Object.assign(new Error(`examples-check: ${message}`), { reported: true });
 
-/** Unpack `sdk/sdks/` at `sha` into `dir/sdks/`: `git archive` streams a tar into `tar -x`. Only the object database is read. */
-const unpackSdk = (repo, sha, dir) =>
-  extractArchive({ archiveCmd: ['git', '-C', repo, 'archive', sha, 'sdk/sdks'], extractCmd: ['tar', '-x', '--strip-components=1'], dir }).catch((err) => {
+/** The SDK directories the groups read, repo-relative. The rest of `sdk/` (spec, docs, tests, tools) is not needed. */
+const SDK_DIRS = ['go', 'java', 'python', 'typescript-fetch', 'typescript-angular'].map((d) => `sdk/${d}`);
+
+/** Unpack `SDK_DIRS` at `ref` into `dir/sdk/<lang>/`: `git archive` streams a tar into `tar -x`. Only the object database is read. */
+const unpackSdk = (repo, ref, dir) =>
+  extractArchive({ archiveCmd: ['git', '-C', repo, 'archive', ref, ...SDK_DIRS], extractCmd: ['tar', '-x'], dir }).catch((err) => {
     throw usage(err.message);
   });
 
@@ -89,6 +91,9 @@ async function tsc(tmp, name, fileList, paths, extra = {}) {
   await tool(join(modules, '.bin', 'tsc'), ['-p', file]);
 }
 
+// The Go SDK's module path (MR-SDK-031); the examples import it, the temp module replaces it with the unpacked sdk/go.
+const GO_MODULE = 'github.com/d-bryan/vulnfeed/sdk/go';
+
 const GROUPS = [
   {
     id: 'typescript-fetch',
@@ -98,7 +103,7 @@ const GROUPS = [
       ...(await patternFiles('typescript-fetch', ['.ts'])),
     ],
     check: ({ tmp, fileList }) =>
-      tsc(tmp, 'fetch', fileList, { '@d-bryan/vulnfeed-sdk-fetch': [join(tmp, 'sdks/typescript-fetch/src/index.ts')] }),
+      tsc(tmp, 'fetch', fileList, { '@d-bryan/vulnfeed-sdk-fetch': [join(tmp, 'sdk/typescript-fetch/src/index.ts')] }),
   },
   {
     id: 'typescript-angular',
@@ -107,13 +112,13 @@ const GROUPS = [
       ...(await files('examples/setup/typescript-angular', ['.ts'])),
     ],
     check: ({ tmp, fileList }) =>
-      tsc(tmp, 'angular', fileList, { '@d-bryan/vulnfeed-sdk-angular': [join(tmp, 'sdks/typescript-angular/index.ts')] }, { experimentalDecorators: true }),
+      tsc(tmp, 'angular', fileList, { '@d-bryan/vulnfeed-sdk-angular': [join(tmp, 'sdk/typescript-angular/index.ts')] }, { experimentalDecorators: true }),
   },
   {
     id: 'react',
     files: () => files('examples/patterns/ui-component', ['.tsx']),
     check: ({ tmp, fileList }) =>
-      tsc(tmp, 'react', fileList, { '@d-bryan/vulnfeed-sdk-fetch': [join(tmp, 'sdks/typescript-fetch/src/index.ts')] }, { jsx: 'react-jsx' }),
+      tsc(tmp, 'react', fileList, { '@d-bryan/vulnfeed-sdk-fetch': [join(tmp, 'sdk/typescript-fetch/src/index.ts')] }, { jsx: 'react-jsx' }),
   },
   {
     id: 'go',
@@ -138,9 +143,9 @@ const GROUPS = [
           '',
           'go 1.27',
           '',
-          'require github.com/d-bryan/vulnfeed-sdk/sdks/go v0.0.0',
+          `require ${GO_MODULE} v0.0.0`,
           '',
-          `replace github.com/d-bryan/vulnfeed-sdk/sdks/go => ${join(tmp, 'sdks/go')}`,
+          `replace ${GO_MODULE} => ${join(tmp, 'sdk/go')}`,
           '',
         ].join('\n'),
       );
@@ -153,14 +158,14 @@ const GROUPS = [
     id: 'java',
     files: async () => [...(await files('examples/sdk/java', ['.java'])), ...(await files('examples/setup/java', ['.java']))],
     check: async ({ tmp, fileList }) => {
-      const pom = join(tmp, 'sdks/java/pom.xml');
+      const pom = join(tmp, 'sdk/java/pom.xml');
       const cpFile = join(tmp, 'cp.txt');
       await tool('mvn', ['-B', '-q', '-f', pom, 'package', '-DskipTests']);
       await tool('mvn', ['-B', '-q', '-f', pom, 'dependency:build-classpath', `-Dmdep.outputFile=${cpFile}`]);
       const deps = (await readFile(cpFile, 'utf8')).trim();
       const out = join(tmp, 'javaout');
       await mkdir(out, { recursive: true });
-      await tool('javac', ['-d', out, '-cp', `${join(tmp, 'sdks/java/target/classes')}:${deps}`, ...fileList]);
+      await tool('javac', ['-d', out, '-cp', `${join(tmp, 'sdk/java/target/classes')}:${deps}`, ...fileList]);
     },
   },
   {
@@ -172,7 +177,7 @@ const GROUPS = [
       await tool(join(venv, 'bin/pip'), [
         'install',
         '--quiet',
-        join(tmp, 'sdks/python'),
+        join(tmp, 'sdk/python'),
         'mypy==2.4.1',
         'types-python-dateutil==2.9.0.20261122',
       ]);
@@ -206,18 +211,17 @@ async function main() {
   }
 
   const repo = await findRepoRoot();
-  const sha = JSON.parse(await readFile(join(ROOT, 'src/data/provenance.json'), 'utf8')).commit;
-  if (!(await hasCommit(repo, sha))) {
-    throw usage(`the pinned commit ${sha} is not in ${repo}; fetch the history (git -C ${repo} fetch --unshallow)`);
-  }
+  const head = (await tool('git', ['-C', repo, 'rev-parse', '--short=12', 'HEAD'])).stdout.trim();
+  const dirty = (await tool('git', ['-C', repo, 'status', '--porcelain', '--', ...SDK_DIRS])).stdout.trim();
   const tmp = await mkdtemp(join(tmpdir(), 'vulnfeed-examples-'));
   try {
-    await unpackSdk(repo, sha, tmp);
-    await stat(join(tmp, 'sdks'));
+    await unpackSdk(repo, 'HEAD', tmp);
+    await stat(join(tmp, 'sdk'));
     // The SDK sources sit outside examples/, so their own imports (rxjs, @angular/*) resolve through this link.
     await symlink(join(EXAMPLES, 'node_modules'), join(tmp, 'node_modules'), 'dir');
-    console.log(`examples-check: SDK at ${sha.slice(0, 12)}`);
-    await tool('pnpm', ['-C', EXAMPLES, 'install', '--frozen-lockfile']);
+    console.log(`examples-check: SDK at ${head}${dirty ? ' (uncommitted changes under sdk/ are not checked: commit them first)' : ''}`);
+    // docs/examples is not a workspace member: its own lockfile, so the root workspace must not adopt it (MR-ROOT-030).
+    await tool('pnpm', ['-C', EXAMPLES, 'install', '--frozen-lockfile', '--ignore-workspace']);
     for (const { g, fileList } of plan) {
       if (fileList.length === 0) {
         console.log(`examples-check: ${g.id} skipped (no files)`);

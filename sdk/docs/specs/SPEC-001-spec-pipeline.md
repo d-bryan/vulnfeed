@@ -1,11 +1,11 @@
 # SPEC-001: Spec pipeline (pin, check, derive)
 
 Status: Design reference
-Related: ADR-0002, ADR-0005, ADR-0021, ADR-0014, ADR-0015, ADR-0016
+Related: ADR-0002, ADR-0005, ADR-0021, ADR-0014, ADR-0015, ADR-0016, ADR-0025
 
 ## 1. Purpose
 
-Turn one tagged `d-bryan/vulnfeed` release into the inputs every other step uses: an exact copy of the server's OpenAPI 3.1 document (for contract tests and the changelog), an exact copy of the server's OpenAPI 3.0.3 document (for SDK and doc generation), and the checks that both are fit for generation.
+Turn the server's spec, taken from the server beside the SDK in the monorepo (workspace intake) or from one tagged `d-bryan/vulnfeed` release, into the inputs every other step uses: an exact copy of the server's OpenAPI 3.1 document (for contract tests and the changelog), an exact copy of the server's OpenAPI 3.0.3 document (for SDK and doc generation), and the checks that both are fit for generation.
 
 ## 2. Capabilities
 
@@ -46,50 +46,57 @@ images:
 pinned_at: "2026-11-30"
 ```
 
-- `openapi` and `openapi30` are the server's `api/openapi.yaml` and `api/openapi-3.0.yaml` at the tagged commit, stored byte for byte under `spec/upstream/`.
+- `openapi` and `openapi30` are the server's `openapi.yaml` and `openapi-3.0.yaml`, stored byte for byte under `spec/upstream/`: from `../server/api/` for a workspace intake, from `api/` at the tagged commit for a release pin. The pin takes the server's API directory as a parameter (`sdktool pin --workspace <dir>`; a release pin reads `api/`).
 - The two spec files are the only server files a pin reads (ADR-0022). Until `vulnfeed` v0.1.1 the lock also held the server's PostgreSQL role files under `spec/upstream/roles/`; v0.1.1 has none, and an accepted pin removes a `spec/upstream/roles/` an earlier pin left.
 - `make pin` refuses a spec whose `info.version` differs from the tag without its `v`.
 - There is no fixture entry. Integration data is built by this repo (ADR-0017).
 - Tool versions are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1).
 
-Pin implementation notes:
+#### Workspace intake (MR-SDK-020)
 
-- The release must exist: `gh release view <tag> -R d-bryan/vulnfeed`.
-- The commit: `gh api repos/d-bryan/vulnfeed/commits/<tag> --jq .sha`.
-- The files, at the tagged commit: `gh api -H 'Accept: application/vnd.github.raw' repos/d-bryan/vulnfeed/contents/<path>?ref=<tag>`. The release does not attach the spec files; if a later release does (`DEPENDENCIES.md`, recommended), `make pin` may read the assets instead and check them against the release's `checksums.txt`.
-- The image digests: `skopeo inspect` or `$(ENGINE) manifest inspect` on `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, where `<version>` is the tag without its `v`. The lock records each image's multi-platform index digest: Podman reports the pulled platform's manifest as `.Digest`, so the index is the repository digest whose `manifest inspect` lists the same manifests as the tag. Both packages are public (since 2026-12-10; private from 2026-11-30 until then), so this needs no login. When the registry refuses an anonymous pull, as for a fork whose images are private, `make pin` stops and prints `podman login ghcr.io` with a token that can read them as the fix. CI never runs `make pin`.
-
-#### Local pin (ADR-0014, development only)
-
-`make pin TAG=<tag> SERVER_REPO=<path>` writes a lock with `source: local`:
+`make spec-intake` (`sdktool pin --workspace ../server/api`, add `FROM_HEAD=1` for `--from-head`) reads the server beside the SDK in the same checkout and writes a lock with `source: workspace`:
 
 ```yaml
 server:
   repo: d-bryan/vulnfeed
-  source: local
-  tag: v0.2.0
+  source: workspace
+  tag: v0.1.3+0a3515d
+  version: "v0.1.3"
   commit: "<40 hex>"
 openapi:
   path: spec/upstream/openapi.yaml
   sha256: "<64 hex>"
-  info_version: "0.2.0"
+  info_version: "0.1.1"
 openapi30:
   path: spec/upstream/openapi-3.0.yaml
   sha256: "<64 hex>"
 images:
   serve:
-    name: localhost/vulnfeed:local
-    id: "sha256:<64 hex>"
+    name: ghcr.io/d-bryan/vulnfeed
+    digest: "sha256:<64 hex>"
   ingest:
-    name: localhost/vulnfeed-ingest:local
-    id: "sha256:<64 hex>"
-pinned_at: "2026-11-30"
+    name: ghcr.io/d-bryan/vulnfeed-ingest
+    digest: "sha256:<64 hex>"
+pinned_at: "2026-12-13"
 ```
 
-- Each image holds a local image ID (`id`), not a registry `digest`. An image is left out when the container engine has no image named by `SERVER_IMAGE` (default `localhost/vulnfeed:local`) or `SERVER_INGEST_IMAGE` (default `localhost/vulnfeed-ingest:local`), the tags the server's `make image` builds.
-- The local path is not recorded.
-- Implementation notes: `git -C <path> rev-parse <tag>^{commit}` for the commit, `git -C <path> show <tag>:<file>` for each of the four files, `$(ENGINE) image inspect --format '{{.Id}}' <image>` for each image ID.
-- `make check` with `CI=true` and `make release-prep` refuse a lock with `source: local`.
+- `commit` is the last commit that changed either spec file: `git log -1 --format=%H HEAD -- ../server/api/openapi.yaml ../server/api/openapi-3.0.yaml`. It is not `HEAD`, because a committed lock cannot hold the SHA of the commit that contains it; with `HEAD`, every commit would make the next intake rewrite the lock and every `SERVER_TAG` (DEV-32, the analogue of the docs sync's DEV-10). `pinned_at` is that commit's date (`git show -s --format=%cs`), so an intake of an unchanged spec rewrites the lock byte for byte.
+- `dirty: true` (left out when false) is written when `git status --porcelain` lists either file; the files are then read from the working tree. With `--from-head` they are read with `git show HEAD:<file>` and the lock is never dirty.
+- `version` is the highest server release tag merged into `HEAD`: `server/vX.Y.Z` once the server releases from the monorepo, else its legacy unprefixed `vX.Y.Z` tags, which `git tag --merged HEAD --list 'server/v*' 'v*'` lists. Other components' tags (`sdk/v*`, `web/v*`, `charts/v*`) never match. A checkout without tags (a shallow CI clone) fails with a message to fetch them.
+- `tag` is what every SDK reports as `SERVER_TAG` (MR-SDK-023): `version` when the spec files at its tag are the files at `commit` (compared by blob ID), else `<version>+<first 7 characters of commit>`, with `-dirty` added for a dirty intake. Until the server's first `server/v*` release, the legacy tag `v0.1.3` holds `api/` at the top, not `server/api/`, so `tag` reads `v0.1.3+<commit>`.
+- The spec's `info.version` is recorded and not compared with `version`: the server's spec says `0.1.1` while its latest release is `v0.1.3`.
+- `images` are the index digests of `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, found as for a release pin. They are kept from the previous lock while its server version (`version`, or `tag` of a release pin) equals the new `version`, so the registry is needed only when the server version moves.
+- An unchanged spec adds no API changes block to `CHANGELOG.md` (oasdiff prints only "No changes detected"), so a repeated intake changes nothing.
+- When the previous lock is a workspace lock, oasdiff compares the spec at that lock's commit (`git show <commit>:../server/api/openapi.yaml`, staged as `build/pin/base/openapi.yaml`) with the new one, not `spec/upstream/openapi.yaml`, and the block's "from" tag is the old lock's tag without `-dirty`. A dirty intake adds no block. So a dirty intake, the commit of its edit and a clean intake leave exactly one block under the clean tag; a dirty `spec/upstream/` never becomes the base.
+- After a new server release tag whose spec files are the workspace's, the next intake changes `tag` to the release; until then the lock names the previous release plus the commit.
+- `make check` with `CI=true` (`sdktool lock source`) and `make release-prep` accept only a workspace lock without `dirty`; they refuse `source: release` and a `source: local` lock left from before the monorepo (ADR-0025, amending ADR-0014).
+
+Release pin implementation notes (`make pin TAG=<tag>`, kept only to rebuild an SDK from an old server release, ADR-0025; the local pin mode of ADR-0014 is removed):
+
+- The release must exist: `gh release view <tag> -R d-bryan/vulnfeed`.
+- The commit: `gh api repos/d-bryan/vulnfeed/commits/<tag> --jq .sha`.
+- The files, at the tagged commit: `gh api -H 'Accept: application/vnd.github.raw' repos/d-bryan/vulnfeed/contents/<path>?ref=<tag>`. The release does not attach the spec files; if a later release does (`DEPENDENCIES.md`, recommended), `make pin` may read the assets instead and check them against the release's `checksums.txt`.
+- The image digests: `skopeo inspect` or `$(ENGINE) manifest inspect` on `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, where `<version>` is the tag without its `v`. The lock records each image's multi-platform index digest: Podman reports the pulled platform's manifest as `.Digest`, so the index is the repository digest whose `manifest inspect` lists the same manifests as the tag. Both packages are public (since 2026-12-10; private from 2026-11-30 until then), so this needs no login. When the registry refuses an anonymous pull, as for a fork whose images are private, `make pin` stops and prints `podman login ghcr.io` with a token that can read them as the fix. CI never runs `make pin`.
 
 ### 4.2 Subset ruleset
 

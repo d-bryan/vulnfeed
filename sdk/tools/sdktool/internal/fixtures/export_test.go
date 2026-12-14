@@ -259,11 +259,10 @@ func TestCopyFailureKeepsNothing(t *testing.T) {
 	cleanedUp(t, r)
 }
 
-// Scenario: Local pin without an ingest image (an export needs no ingest image)
+// Scenario: Lock without an ingest image (an export needs no ingest image)
 func TestExportNeedsNoIngestImage(t *testing.T) {
 	root := repo(t, func(l *lock.Lock) {
-		l.Server.Source = "local"
-		l.Images = &lock.Images{Serve: &lock.Image{Name: "localhost/vulnfeed:local", ID: "sha256:33"}}
+		l.Images = &lock.Images{Serve: &lock.Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:33"}}
 	})
 	dir := makeExport(t, filepath.Join(t.TempDir(), "export"))
 	if err := Build(exportRunner(t, root, dir, nil), fromOptions(root, dir)); err != nil {

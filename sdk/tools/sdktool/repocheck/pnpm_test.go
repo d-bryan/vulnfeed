@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -14,7 +13,17 @@ import (
 // The checks in this file keep the JavaScript packages on pnpm with committed
 // lockfiles (capability sdk-build-gates; switch-to-pnpm design D1 and D2, ADR-0020).
 
-var typeScriptSDKs = []string{"sdks/typescript-fetch", "sdks/typescript-angular"}
+var typeScriptSDKs = []string{"typescript-fetch", "typescript-angular"}
+
+// inGeneratedSDK reports a path inside one of the five generated SDK directories.
+func inGeneratedSDK(path string) bool {
+	for _, target := range sdkTargets {
+		if strings.HasPrefix(path, target+"/") {
+			return true
+		}
+	}
+	return false
+}
 
 // trackedFiles lists the files git tracks under the repository root.
 func trackedFiles(t *testing.T) []string {
@@ -41,7 +50,7 @@ func TestNoNpmLockfiles(t *testing.T) {
 		}
 	}
 	for _, f := range files {
-		if filepath.Base(f) != "package.json" || f == "package.json" || strings.HasPrefix(f, "sdks/") {
+		if filepath.Base(f) != "package.json" || f == "package.json" || inGeneratedSDK(f) {
 			continue
 		}
 		dir := filepath.Dir(f)
@@ -54,8 +63,17 @@ func TestNoNpmLockfiles(t *testing.T) {
 }
 
 // Scenarios: Locked versions; No lockfile inside the generated SDK
+//
+// The workspace and its lockfile are the monorepo's, one level above root()
+// (MR-ROOT-030, ADR-0026); the generated SDKs are members as sdk/<target>.
 func TestTypeScriptGatesUseTheRootLockfile(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(root(), "pnpm-workspace.yaml"))
+	top := filepath.Join(root(), "..")
+	for _, nested := range []string{"pnpm-workspace.yaml", "pnpm-lock.yaml"} {
+		if _, err := os.Stat(filepath.Join(root(), nested)); err == nil {
+			t.Errorf("%s exists in the SDK directory; the workspace file and lockfile are the monorepo root's (ADR-0026)", nested)
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join(top, "pnpm-workspace.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,23 +83,29 @@ func TestTypeScriptGatesUseTheRootLockfile(t *testing.T) {
 	if err := yaml.Unmarshal(raw, &ws); err != nil {
 		t.Fatalf("pnpm-workspace.yaml: %v", err)
 	}
-	if !reflect.DeepEqual(ws.Packages, typeScriptSDKs) {
-		t.Errorf("pnpm-workspace.yaml packages = %v, want exactly %v", ws.Packages, typeScriptSDKs)
+	members := map[string]bool{}
+	for _, p := range ws.Packages {
+		members[p] = true
+	}
+	for _, sdk := range typeScriptSDKs {
+		if !members["sdk/"+sdk] {
+			t.Errorf("root pnpm-workspace.yaml packages = %v, want it to list sdk/%s", ws.Packages, sdk)
+		}
 	}
 
-	lock, err := os.ReadFile(filepath.Join(root(), "pnpm-lock.yaml"))
+	lock, err := os.ReadFile(filepath.Join(top, "pnpm-lock.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, sdk := range typeScriptSDKs {
-		if !strings.Contains(string(lock), "\n  "+sdk+":\n") {
-			t.Errorf("pnpm-lock.yaml has no importer %s", sdk)
+		if !strings.Contains(string(lock), "\n  sdk/"+sdk+":\n") {
+			t.Errorf("root pnpm-lock.yaml has no importer sdk/%s", sdk)
 		}
 	}
 
 	for _, f := range trackedFiles(t) {
 		base := filepath.Base(f)
-		if strings.HasPrefix(f, "sdks/") && (base == "pnpm-lock.yaml" || base == "package-lock.json") {
+		if inGeneratedSDK(f) && (base == "pnpm-lock.yaml" || base == "package-lock.json") {
 			t.Errorf("%s is tracked; the SDK lockfile is the root pnpm-lock.yaml", f)
 		}
 	}

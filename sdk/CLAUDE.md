@@ -4,7 +4,7 @@ Instructions for coding agents working in `sdk/`, the SDK component of the `d-br
 
 ## What this component is
 
-Client SDKs and API reference docs for the vulnfeed HTTP API served by the vulnfeed server in `../server/` of this monorepo ([d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed)). Everything is generated with openapi-generator from one pinned server release. The server publishes its contract as OpenAPI 3.1 and also as OpenAPI 3.0.3; generation runs on the server's 3.0 file (ADR-0016). The API is taken as the server publishes it (ADR-0015). `d-bryan/vulnerability-feed`, the server these SDKs were first planned for, is retired; its decision log is in `docs/history/`.
+Client SDKs and API reference docs for the vulnfeed HTTP API served by the vulnfeed server in `../server/` of this monorepo ([d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed)). Everything is generated with openapi-generator from the server's spec in the same checkout: `make spec-intake` reads `../server/api/openapi.yaml` and `../server/api/openapi-3.0.yaml` (ADR-0025). The server publishes its contract as OpenAPI 3.1 and also as OpenAPI 3.0.3; generation runs on the server's 3.0 file (ADR-0016). `d-bryan/vulnerability-feed`, the server these SDKs were first planned for, is retired; its decision log is in `docs/history/`.
 
 Outputs: five SDKs (`typescript-fetch`, `typescript-angular`, `go`, `java`, `python`) and two doc formats (HTML through `html2`, AsciiDoc). It is a demo project. Nothing is published to package registries.
 
@@ -43,14 +43,14 @@ Rules:
 
 ## Hard rules
 
-- **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec (as recommended server work in `DEPENDENCIES.md`), `config/`, or `templates/`.
-- **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make pin TAG=<server tag>`, or `make pin TAG=<server tag> SERVER_REPO=<path>` for a local development pin.
+- **Never edit generated files.** The list is in `docs/PROJECT_STRUCTURE.md`. Fix the cause instead: the server spec in `../server/` (then `make spec-intake`), `codegen/config/`, or `codegen/templates/`.
+- **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make spec-intake`. `make pin TAG=<server tag>` exists only to rebuild an SDK from an old server release; CI and releases refuse its lock (ADR-0025).
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. An image digest is the one of its multi-platform index, never one platform's manifest (`make images-check`). No `latest` tags, no unpinned GitHub Actions.
 - **Branch flow** (ADR-0023, superseding ADR-0019): branch `feature/<name>` from `master`; the owner opens the pull request against `master` and merges it with a merge commit, never a squash or a rebase. Nothing is pushed straight to `master`. CI job `branch-flow` fails a pull request into `master` from a branch not named `feature/<name>` or Dependabot's `dependabot/...`, and any pull request from `master`. `master` is the default branch, the source of truth and the only branch release tags are cut from. CI runs on pushes to `master` and on pull requests into it.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
 - **Every scenario in `docs/requirements/sdk-scenarios.md` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
-- **Handwritten code stays out of `sdks/`.** Tests go in `tests/<target>/`, examples in `examples/<target>/`.
+- **Handwritten code stays out of the generated SDK directories** (`go/`, `java/`, `python/`, `typescript-fetch/`, `typescript-angular/`). Tests go in `tests/<target>/`, examples in `examples/<target>/`.
 - **No ellipses** in prose, code comments, commit messages or docs. **ASCII file names only.**
 - **Never push, and never open, merge or close pull requests.** No `git push` of any branch or tag, no `gh pr create`, `gh pr merge` or other pull request actions. Work ends as local commits on the feature branch; the owner pushes, opens and merges every pull request, and creates release tags. Do not publish anything.
 - When a finding contradicts an ADR or a requirement, stop and propose the change (superseding ADR, revised design doc and requirement). Do not diverge silently.
@@ -60,14 +60,14 @@ Rules:
 | Command | Does |
 |---|---|
 | `mise trust && mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, pnpm, Python) |
-| `make pin TAG=vX.Y.Z` | The server's images are public, so no login is needed (a fork with private images needs `podman login ghcr.io`). Read both spec files of a `d-bryan/vulnfeed` release at its tag, check them, record tag, commit, hashes and image digests in `spec/spec.lock`, update the changelog, run `make spec` |
-| `make pin TAG=vX.Y.Z SERVER_REPO=<path>` | Local development only (ADR-0014): pin a tag from a local git checkout of the server. CI and `make release-prep` refuse the result |
+| `make spec-intake` | Read both spec files from `../server/api/` (`FROM_HEAD=1`: as committed at `HEAD`), check them, record the server version, the last commit that changed them, their hashes and the server version's image digests in `spec/spec.lock`, update the changelog, run `make spec` (ADR-0025). Run it after every server spec change and commit the result with the regenerated SDKs. The server's images are public, so no login is needed |
+| `make pin TAG=vX.Y.Z` | Historical rebuilds only: read both spec files of an old `d-bryan/vulnfeed` release at its tag. CI and `make release-prep` refuse the result |
 | `make fixtures` | Build the local integration snapshot (ADR-0017, ADR-0022) with the pinned ingest image, which needs network access to the upstream feeds (and `podman login ghcr.io` only for a fork with private images), or `FROM=<export dir>` to copy from a server export (needs `sqlite3`). `REBUILD=1` to replace an existing one |
 | `make spec` | Verify both spec files, validate the 3.0 file, residual and parity checks, write `spec/derived/` |
 | `make generate` | All SDKs. `LANG=<target>` for one |
 | `make build` | Build gates. `LANG=<target>` for one |
 | `make test-contract` | SDK tests against the mock server |
-| `make test-integration` | SDK tests and examples against the local fixture stack. Local only, never in CI or `make check` |
+| `make test-integration` | SDK tests and examples against the local fixture stack. Local only, never in CI or `make check`. `FROM_SOURCE=1` (also for `make fixtures`) builds the server images from `../server/Dockerfile` and runs those instead of the published ones |
 | `make scenarios-check` | Scenario coverage across targets, from `docs/requirements/sdk-scenarios.md` |
 | `make workflow-check` | CI workflow lint: actions pinned by commit, fixed runner images |
 | `make docs` | HTML and AsciiDoc references, render and link checks |

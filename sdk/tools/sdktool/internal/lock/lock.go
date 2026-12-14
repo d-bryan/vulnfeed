@@ -38,12 +38,22 @@ type Lock struct {
 	PinnedAt  Quoted  `yaml:"pinned_at"`
 }
 
-// Server identifies the pinned server release or local tag.
+// Server identifies the server the spec came from: the workspace (the server
+// beside the SDK in the same checkout), or a release tag.
 type Server struct {
 	Repo   string `yaml:"repo"`
 	Source string `yaml:"source"`
-	Tag    string `yaml:"tag"`
+	// Tag is the release tag; for a workspace intake, the server
+	// version the SDKs report as SERVER_TAG: vX.Y.Z when the spec is that
+	// release's, vX.Y.Z+<short commit> otherwise (MR-SDK-023).
+	Tag string `yaml:"tag"`
+	// Version is the highest server release tag merged into HEAD (workspace only).
+	Version Quoted `yaml:"version,omitempty"`
+	// Commit is the tagged commit; for a workspace intake, the last commit that
+	// changed the spec files.
 	Commit Quoted `yaml:"commit"`
+	// Dirty marks a workspace intake of uncommitted spec edits.
+	Dirty bool `yaml:"dirty,omitempty"`
 }
 
 // File is one pinned file and its SHA-256.
@@ -59,15 +69,14 @@ type Images struct {
 	Ingest *Image `yaml:"ingest,omitempty"`
 }
 
-// Image is a registry image by digest, or a local image by ID.
+// Image is a registry image by digest.
 type Image struct {
 	Name   string `yaml:"name"`
 	Digest Quoted `yaml:"digest,omitempty"`
-	ID     Quoted `yaml:"id,omitempty"`
 }
 
 // ImageRef returns the runnable reference of the "serve" or "ingest" image:
-// name@digest for a release pin, the image ID for a local pin.
+// name@digest.
 func (l Lock) ImageRef(which string) (string, error) {
 	var img *Image
 	if l.Images != nil {
@@ -84,13 +93,11 @@ func (l Lock) ImageRef(which string) (string, error) {
 	}
 	switch {
 	case img == nil:
-		return "", fmt.Errorf("records no %s image; pin a tag whose %s image exists (make pin)", which, which)
+		return "", fmt.Errorf("records no %s image; run make spec-intake", which)
 	case img.Digest != "":
 		return img.Name + "@" + string(img.Digest), nil
-	case img.ID != "":
-		return string(img.ID), nil
 	default:
-		return "", fmt.Errorf("records the %s image %s without a digest or ID", which, img.Name)
+		return "", fmt.Errorf("records the %s image %s without a digest", which, img.Name)
 	}
 }
 
@@ -153,8 +160,23 @@ func Verify(root string) error {
 	return nil
 }
 
-// Source reports the pin's source and tag; in CI it refuses a local pin.
-// Without a lock there is nothing to refuse.
+// Workspace is the source of an intake from the server beside the SDK.
+const Workspace = "workspace"
+
+// Refusal says why CI and a release refuse l, or returns "": they accept only
+// a workspace intake of committed spec files (ADR-0025, amending ADR-0014).
+func Refusal(l Lock) string {
+	switch {
+	case l.Server.Source != Workspace:
+		return fmt.Sprintf("the pin of %s has source %s; only a workspace intake is accepted (make spec-intake, ADR-0025)", l.Server.Tag, l.Server.Source)
+	case l.Server.Dirty:
+		return fmt.Sprintf("the intake of %s is dirty (uncommitted server spec edits); only an intake of committed files is accepted (ADR-0025)", l.Server.Tag)
+	}
+	return ""
+}
+
+// Source reports the lock's source and tag; in CI it refuses every lock but a
+// clean workspace intake. Without a lock there is nothing to refuse.
 func Source(root string, ci bool) (string, error) {
 	const sub = "lock source"
 	l, err := Read(filepath.Join(root, Path))
@@ -165,8 +187,11 @@ func Source(root string, ci bool) (string, error) {
 		return "", cli.Fail(sub, Path, "cannot be read: "+err.Error())
 	}
 	msg := fmt.Sprintf("pin of %s, source %s", l.Server.Tag, l.Server.Source)
-	if ci && l.Server.Source == "local" {
-		return msg, cli.Fail(sub, Path, fmt.Sprintf("the pin of %s is local; CI accepts only release pins (ADR-0014)", l.Server.Tag))
+	if l.Server.Dirty {
+		msg += ", dirty"
+	}
+	if reason := Refusal(l); ci && reason != "" {
+		return msg, cli.Fail(sub, Path, "CI refuses it: "+reason)
 	}
 	return msg, nil
 }

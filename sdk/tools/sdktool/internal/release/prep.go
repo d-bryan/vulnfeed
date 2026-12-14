@@ -20,8 +20,8 @@ func Prep(r Repo, version, date string) (string, error) {
 	if err != nil {
 		return "", cli.Fail(sub, lock.Path, "cannot be read: "+err.Error())
 	}
-	if l.Server.Source == "local" {
-		return "", cli.Fail(sub, lock.Path, fmt.Sprintf("the pin of %s is local; a release needs a pin of a GitHub release of %s (make pin TAG=<tag>, ADR-0014); nothing changed", l.Server.Tag, l.Server.Repo))
+	if reason := lock.Refusal(l); reason != "" {
+		return "", cli.Fail(sub, lock.Path, "a release refuses it: "+reason+"; nothing changed")
 	}
 	next, err := parse(version)
 	if err != nil {

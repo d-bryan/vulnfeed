@@ -51,9 +51,9 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 
 | Subcommand | Serves capability |
 |---|---|
-| `pin` | `spec-pinning` (reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
-| `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses a local pin when `CI=true`) |
-| `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`, or a local pin's image ID) |
+| `pin` | `spec-pinning` (`--workspace <dir>` for `make spec-intake`, or `--tag` for a historical release pin; reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
+| `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses every lock but a clean workspace intake when `CI=true`, ADR-0025) |
+| `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`) |
 | `check30` | `spec-intake` |
 | `parity` | `spec-intake` |
 | `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |
@@ -65,7 +65,7 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
 | `compat` | `compatibility-table` |
 | `changelog-tooling` | `changelog` |
-| `release-prep` | `changelog`, `release-versioning` (writes the release heading and `VERSION` for `make release-prep VERSION=x.y.z`; refuses a local pin; never tags) |
+| `release-prep` | `changelog`, `release-versioning` (writes the release heading and `VERSION` for `make release-prep VERSION=x.y.z`; refuses every lock but a clean workspace intake; never tags) |
 | `bump-check` | `release-versioning` |
 | `release-notes` | `release-versioning` (for workflow `release`: the tag is `sdk/vX.Y.Z`, its commit is on `origin/master`, `VERSION` is `X.Y.Z`; writes the `## X.Y.Z - <date>` section of `CHANGELOG.md` without its heading) |
 | `docs-check` | `api-docs` (every internal link of the HTML reference and of the rendered AsciiDoc reference has its anchor; the rendered AsciiDoc has the handwritten sections) |
@@ -95,11 +95,11 @@ Repository checks that are tests rather than subcommands live in `tools/sdktool/
 ## 0.1.0 - 2026-12-01
 ```
 
-API changes come from `make pin`. The Tooling lines come from `make changelog` (`sdktool changelog-tooling`): every key of `tools/versions.env` and each serve and ingest image digest of `spec/spec.lock` that changed since the latest `sdk/v*` tag, a version as `<name> <old> to <new>` and a digest as `<name> image digest <old> to <new>` (12 characters each). The Requirements lines (ADR-0024), from the same command, list each `### Requirement:` of capabilities `sdk-generation`, `sdk-customization`, `sdk-scenarios` and `api-docs` added, changed (its text differs) or removed since that tag, as `<capability>: "<requirement title>" added`, `changed` or `removed`, by comparing `docs/requirements/<capability>.md` at the tag with the working tree; the repository's own tooling capabilities are not listed. Both go under the prepared release's heading while that release is untagged, else under `## Unreleased`, Requirements before Tooling. `make release-prep VERSION=x.y.z` renames `## Unreleased` to `## x.y.z - <date>`, or adds that heading with one line for a release without API, tooling or requirement changes: "No changes since the previous release.", or "First release, generated from `d-bryan/vulnfeed` <tag>." when there is no tag yet. Only the Requirements and Tooling lines are rebuilt by `make check`, so a hand edit elsewhere is not caught; nobody edits `CHANGELOG.md` by hand.
+API changes come from `make spec-intake` (or a historical `make pin`). The Tooling lines come from `make changelog` (`sdktool changelog-tooling`): every key of `tools/versions.env` and each serve and ingest image digest of `spec/spec.lock` that changed since the latest `sdk/v*` tag, a version as `<name> <old> to <new>` and a digest as `<name> image digest <old> to <new>` (12 characters each). The Requirements lines (ADR-0024), from the same command, list each `### Requirement:` of capabilities `sdk-generation`, `sdk-customization`, `sdk-scenarios` and `api-docs` added, changed (its text differs) or removed since that tag, as `<capability>: "<requirement title>" added`, `changed` or `removed`, by comparing `docs/requirements/<capability>.md` at the tag with the working tree; the repository's own tooling capabilities are not listed. Both go under the prepared release's heading while that release is untagged, else under `## Unreleased`, Requirements before Tooling. `make release-prep VERSION=x.y.z` renames `## Unreleased` to `## x.y.z - <date>`, or adds that heading with one line for a release without API, tooling or requirement changes: "No changes since the previous release.", or "First release, generated from `d-bryan/vulnfeed` <tag>." when there is no tag yet. Only the Requirements and Tooling lines are rebuilt by `make check`, so a hand edit elsewhere is not caught; nobody edits `CHANGELOG.md` by hand.
 
 ### 4.4 Compatibility table
 
-| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |
+| SDK | SDK version | Spec version | Server version | Generator | Minimum runtime |
 |---|---|---|---|---|---|
 | typescript-fetch | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Node from `package.json` engines |
 | typescript-angular | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Angular range from `package.json` peer dependencies |
@@ -107,7 +107,7 @@ API changes come from `make pin`. The Tooling lines come from `make changelog` (
 | java | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Java from `pom.xml` (11 or later for `native`) |
 | python | 0.1.0 | 0.1.0 | v0.1.0 | 7.25.0 | Python from `pyproject.toml` |
 
-Values come from `VERSION`, `spec/spec.lock` (`openapi.info_version` and `server.tag`), `tools/versions.env` and the generated build files: `go.mod`'s `go` line, `pom.xml`'s `maven.compiler.source`, `pyproject.toml`'s `requires-python`, the `@angular/core` peer range, and `engines.node` for typescript-fetch, which the generator does not write, so the table says "not declared". Only the current release is shown. `make compat` fails, writing nothing, when a marker is missing or an SDK's package version differs from `VERSION`.
+Values come from `VERSION`, `spec/spec.lock` (`openapi.info_version` and `server.tag`, the server version that `SERVER_TAG` holds), `tools/versions.env` and the generated build files: `go.mod`'s `go` line, `pom.xml`'s `maven.compiler.source`, `pyproject.toml`'s `requires-python`, the `@angular/core` peer range, and `engines.node` for typescript-fetch, which the generator does not write, so the table says "not declared". Only the current release is shown. `make compat` fails, writing nothing, when a marker is missing or an SDK's package version differs from `VERSION`.
 
 `make bump-check` takes the highest `sdk/v*` tag reachable from `HEAD` as the latest release; the unprefixed `v*` tags in the monorepo are the server's, and `sdk/go/v*` tags do not match. Without one, or with `VERSION` equal to it, it passes; so it runs in `make check` on every branch and judges only a branch that bumps `VERSION`. CI job `release-files` checks out the full history for the tags.
 
@@ -123,8 +123,8 @@ All jobs run on `ubuntu-24.04` (a fixed image; `workflow-lint` rejects `-latest`
 | `images` | `make images-check` | `sdktool image-check`: asks Docker Hub for each pinned image digest and fails unless it is an index offering `linux/amd64` and `linux/arm64` (the runners are amd64) | Go | `repo-tooling` |
 | `workflows` | `make workflow-check` | `sdktool workflow-lint`: every third party action pinned by commit SHA, no `-latest` runner image | Go | `ci-pipeline` |
 | `sdktool` | `make sdktool-check` | `go vet`, `golangci-lint` with `tools/sdktool/.golangci.yml` (default linters plus the `gofmt` formatter), `go test ./...`, which includes every repocheck test | Go | `repo-tooling`, and every capability with a repocheck test |
-| `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses a local pin when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |
-| `generate` | `make generate-check` | `make generate` (the five SDKs, openapi-generator container), then `sdktool drift sdks` | Go, Docker | `sdk-generation`, `sdk-customization` |
+| `spec` | `make spec-check` | `rules-check` (the Spectral rule fixtures), `lock-source` (refuses every lock but a clean workspace intake when `CI=true`), `spec` (`lock verify`, `validate30`, `check30`, `parity`, `derive`), then `sdktool drift spec CHANGELOG.md` | Node and pnpm from `mise.toml`, Go | `spec-pinning`, `spec-subset-rules`, `spec-intake` |
+| `generate` | `make generate-check` | `make generate` (the five SDKs, openapi-generator container), then `sdktool drift` over the five SDK directories | Go, Docker | `sdk-generation`, `sdk-customization` |
 | `build` | `make build test-unit` | matrix of the five targets with `LANG=<target>`: the build gate (SPEC-003 section 4.1; the TypeScript gates install from the root `pnpm-lock.yaml`), then the unit tests | every `mise.toml` toolchain | `sdk-build-gates` |
 | `contract` | `make build test-contract` | matrix: the build gate, `sdktool contract-coverage`, then the contract tests against the Prism mock (`test/prism/with-mock.sh`, ADR-0018; includes the added-field tests, `vulnfeed` TEST-020) | every `mise.toml` toolchain | `contract-testing` |
 | `scenarios` | `make scenarios-check` | `sdktool scenarios-check` | Go | `scenario-coverage` |

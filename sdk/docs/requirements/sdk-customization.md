@@ -19,7 +19,7 @@ The SDKs SHALL NOT expose the operations `health` and `ready`.
 - **THEN** every SDK contains an operation for `listSources`
 
 ### Requirement: A newly pinned operation is kept
-Each SDK SHALL expose every operation of the pinned spec that the exclusion list in `config/sdk-common.yaml` does not name.
+Each SDK SHALL expose every operation of the pinned spec that the exclusion list in `codegen/config/sdk-common.yaml` does not name.
 
 #### Scenario: Operation added by a new pin
 - **GIVEN** a newly pinned spec adds the operation `listMsrcKbs`, which the exclusion list does not name
@@ -53,15 +53,20 @@ Each SDK whose generator supports a user agent option SHALL send `vulnfeed-sdk-<
 - **THEN** the request carries `User-Agent: vulnfeed-sdk-go/0.1.0`
 
 ### Requirement: Spec version constants
-Each SDK SHALL expose the constants `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`, equal to the values in `spec/spec.lock`, `VERSION` and `tools/versions.env` at generation time.
+Each SDK SHALL expose the constants `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`, equal to the values in `spec/spec.lock`, `VERSION` and `tools/versions.env` at generation time. `SERVER_TAG` is the server version: `vX.Y.Z` when the spec is that server release's, else `vX.Y.Z+<short commit>` of the last commit that changed the spec.
 
 #### Scenario: Constants after a pin
 - **GIVEN** server tag `v0.1.0` is pinned and `VERSION` is `0.1.0`
 - **WHEN** the SDKs are generated
 - **THEN** each SDK's `SERVER_TAG` is `v0.1.0` and `SDK_VERSION` is `0.1.0`
 
+#### Scenario: Constants after a workspace intake of an unreleased spec
+- **GIVEN** the latest server release is `v0.1.3` and the spec was last changed by commit `0a3515d…`, after that release
+- **WHEN** `make spec-intake` runs and the SDKs are generated
+- **THEN** each SDK's `SERVER_TAG` is `v0.1.3+0a3515d`
+
 ### Requirement: Readable Go error text
-When a Go SDK call fails with a status the operation declares and the body is a problem document, `err.Error()` SHALL read `<status> <title> (<detail>)`, leaving out a member the body lacks, and SHALL hold no Go format error (`%!`) and no pointer address. The stock 7.25.0 template prints `ErrorModel`'s `*string` fields with `%s`; the fix is the template override `templates/go/client.mustache` (SPEC-002 section 4.8).
+When a Go SDK call fails with a status the operation declares and the body is a problem document, `err.Error()` SHALL read `<status> <title> (<detail>)`, leaving out a member the body lacks, and SHALL hold no Go format error (`%!`) and no pointer address. The stock 7.25.0 template prints `ErrorModel`'s `*string` fields with `%s`; the fix is the template override `codegen/templates/go/client.mustache` (SPEC-002 section 4.8).
 
 #### Scenario: Title and detail
 - **GIVEN** a call to `getCve` answered `422` with a problem whose `title` is `Invalid CVE ID` and whose `detail` is `cveId must look like CVE-2024-1234`
@@ -77,9 +82,9 @@ When a Go SDK call fails with a status the operation declares and the body is a 
 `make check` SHALL fail when a template under a config's `templateDir` that the config does not list under `files` (so it replaces a stock template) has no row in the template override register of SPEC-002 section 4.8, or when a register row names an openapi-generator version other than the one `tools/versions.env` pins.
 
 #### Scenario: Unregistered override
-- **GIVEN** `templates/go/client.mustache` exists, `config/sdk-go.yaml` does not list it under `files`, and the register has no row for it
+- **GIVEN** `codegen/templates/go/client.mustache` exists, `codegen/config/sdk-go.yaml` does not list it under `files`, and the register has no row for it
 - **WHEN** `make check` is run
-- **THEN** it fails and names `templates/go/client.mustache`
+- **THEN** it fails and names `codegen/templates/go/client.mustache`
 
 #### Scenario: Generator upgrade
 - **GIVEN** `tools/versions.env` pins openapi-generator `7.26.0` and a register row says its template was copied from openapi-generator `7.25.0`

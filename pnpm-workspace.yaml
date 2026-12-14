@@ -1,0 +1,20 @@
+# One pnpm workspace and one pnpm-lock.yaml for the monorepo (MR-ROOT-030,
+# sdk/docs/adr/0026-monorepo-pnpm-workspace.md, amending SDK ADR-0020).
+# docs/examples stays outside: make -C docs examples-check installs it from its
+# own lockfile with --ignore-workspace. The SDK's test, example and Prism
+# projects keep their own pnpm-workspace.yaml, which makes each standalone.
+packages:
+  - sdk                      # SDK tooling package (was the SDK repo root package.json)
+  - sdk/typescript-fetch     # generated; was sdk/sdks/typescript-fetch
+  - sdk/typescript-angular   # generated; was sdk/sdks/typescript-angular
+  - web
+  - docs
+# Carried over from sdk/pnpm-workspace.yaml (ADR-0020):
+publicHoistPattern:
+  - tslib                    # the generated Angular package.json omits tslib, which ng-packagr output imports
+verifyDepsBeforeRun: false   # stop pnpm run/exec writing a lockfile into generated SDK dirs
+# DEV-20 (owner-approved): dependency build scripts are blocked by default; these two
+# ship their binaries as optional dependencies and need no install script.
+allowBuilds:
+  esbuild: false
+  '@parcel/watcher': false

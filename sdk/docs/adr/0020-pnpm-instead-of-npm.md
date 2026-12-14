@@ -1,6 +1,6 @@
 # ADR-0020: pnpm instead of npm
 
-- Status: Accepted, amended by ADR-0021
+- Status: Accepted, amended by ADR-0021 and ADR-0026
 - Date: 2026-12-01
 - Amends: ADR-0018
 

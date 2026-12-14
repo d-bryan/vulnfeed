@@ -6,10 +6,10 @@ The branch flow, commit format, pin rules and how to change an interface between
 
 ```sh
 make install   # pnpm install --frozen-lockfile
-make check     # typecheck, oxlint, vitest, prettier --check, README links, script tests, compose drift, production build
+make check     # typecheck, oxlint, vitest, prettier --check, README links, script tests, production build
 ```
 
-`make help` lists every target; each check also has its own (`make typecheck`, `make lint`, `make test`, `make format-check`, `make links`, `make scripts-test`, `make compose-drift`, `make build`). `make links` checks every `](../` link in `README.md` and `CONTRIBUTING.md`: it must resolve inside the repository root and its target must exist, so `../server/README.md` passes and a link out of the repository, or to a missing file, fails. GitHub resolves such a link against the file's own directory, which is why the root matters.
+`make help` lists every target; each check also has its own (`make typecheck`, `make lint`, `make test`, `make format-check`, `make links`, `make scripts-test`, `make build`). `make links` checks every `](../` link in `README.md` and `CONTRIBUTING.md`: it must resolve inside the repository root and its target must exist, so `../server/README.md` passes and a link out of the repository, or to a missing file, fails. GitHub resolves such a link against the file's own directory, which is why the root matters.
 
 `make check` is the static half of the done gate. The other half is checking changed screens in a browser against the running vulnfeed stack (`/verify-change` in Claude Code): CI cannot run the stack, so nothing else does it.
 
@@ -45,7 +45,7 @@ A tag that fails a check is never moved or deleted: fix `master` and cut the nex
 Versions of this stack before vulnfeed's SQLite storage (vulnfeed v0.1.1) ran PostgreSQL. Its data isn't migrated. With `VULNFEED_DATA` set, remove the old database container, then the old volume to free its space:
 
 ```sh
-podman compose down --remove-orphans     # also removes vulnfeed-client-db
+podman compose -f deploy/compose/compose.yaml down --remove-orphans     # from the repository root; also removes vulnfeed-client-db
 podman volume rm vulnfeed-client_pgdata
 ```
 

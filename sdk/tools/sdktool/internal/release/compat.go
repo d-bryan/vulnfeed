@@ -61,7 +61,7 @@ func Compat(root string) error {
 	for _, target := range []string{"typescript-fetch", "typescript-angular", "go", "java", "python"} {
 		f, err := readFacts(root, target)
 		if err != nil {
-			return cli.Fail(sub, "sdks/"+target, err.Error())
+			return cli.Fail(sub, target, err.Error())
 		}
 		if f.version != version {
 			errs = append(errs, fmt.Sprintf("%s declares %s", target, f.version))
@@ -73,7 +73,7 @@ func Compat(root string) error {
 	}
 
 	var b strings.Builder
-	b.WriteString("| SDK | SDK version | Spec version | `d-bryan/vulnfeed` release | Generator | Minimum runtime |\n")
+	b.WriteString("| SDK | SDK version | Spec version | Server version | Generator | Minimum runtime |\n")
 	b.WriteString("|---|---|---|---|---|---|\n")
 	for _, target := range []string{"typescript-fetch", "typescript-angular", "go", "java", "python"} {
 		_, _ = fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", target, facts[target].version, l.OpenAPI.InfoVersion, l.Server.Tag, generator, facts[target].runtime)
@@ -106,7 +106,7 @@ func Compat(root string) error {
 // readFacts reads a target's package version and minimum runtime.
 func readFacts(root, target string) (sdkFacts, error) {
 	file := func(rel string) (string, error) {
-		b, err := os.ReadFile(filepath.Join(root, "sdks", target, rel))
+		b, err := os.ReadFile(filepath.Join(root, target, rel))
 		if err != nil {
 			return "", fmt.Errorf("%s is missing", rel)
 		}

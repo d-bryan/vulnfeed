@@ -9,12 +9,12 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 - Package manager is **pnpm 12** (pinned in `mise.toml` and `packageManager`). Never use npm/npx or create `package-lock.json`. Use `pnpm exec <bin>` for tools.
 - Single test file / test: `pnpm exec vitest run src/features/cve/CveListPages.test.tsx -t "refuses invalid IDs"`
 - Format check (no script for it): `pnpm exec prettier --check .` — `pnpm format` writes.
-- `make check`: every CI check (typecheck, oxlint, tests, Prettier, README links, script tests, compose drift, build) — the static half of the done gate. `make help` lists targets.
+- `make check`: every CI check (typecheck, oxlint, tests, Prettier, README links, script tests, build) — the static half of the done gate. `make help` lists targets.
 - `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR from a feature branch into `master`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
 - Releases: the owner pushes tag `vX.Y.Z` on `master` (`package.json`'s version); `.github/workflows/release.yml` checks it, pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z` and `:X.Y` and creates the Release. `make ci-release TAG=vX.Y.Z` runs its checks under act, from a clone (not a worktree). See CONTRIBUTING.md.
 - Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
-- See a change in the real stack (:3000): `podman compose up --build -d client` from the main checkout.
-- Refresh the SDK: `pnpm sdk:pack` (needs `../sdk`; `scripts/sdk-pack.sh`). It rewrites the `file:vendor/...tgz` dependency itself; commit the new tarball, `package.json` and `pnpm-lock.yaml`.
+- See a change in the real stack (:3000): the compose files are in `deploy/compose/` (its README covers the data export `VULNFEED_DATA` names); from the repository root, `podman compose -f deploy/compose/compose.yaml up --build -d client` rebuilds and restarts the client.
+- The SDK is the workspace package `sdk/typescript-fetch` (`"@d-bryan/vulnfeed-sdk-fetch": "workspace:*"`): there is nothing to refresh or pack. Install from the repository root (`pnpm install`; `make install` here also builds the SDK's `dist/`). After changing the SDK, rebuild it with `pnpm --filter @d-bryan/vulnfeed-sdk-fetch run build`.
 - pnpm refuses package versions published less than a day ago (default `minimumReleaseAge`); an install picking an older patch than expected is that, not a bug.
 
 ## Done gate
@@ -29,7 +29,7 @@ A change is done only when typecheck, oxlint, all tests, `prettier --check .`, `
 
 ## Stack quirks
 
-- The SDK is a vendored tarball (`file:vendor/...tgz`), not a `file:../` link, so the container build needs only `web/`. Linting is oxlint, not ESLint.
+- The SDK is a pnpm workspace dependency, so there is one root `pnpm-lock.yaml` and no `web/pnpm-lock.yaml`. Vite resolves the symlink to `sdk/typescript-fetch/dist/`, so rules that match the SDK by path match both forms (`vite.config.ts`). The image builds from the repository root (`web/Dockerfile`). Linting is oxlint, not ESLint.
 - Routing is the `react-router` package (v8), not `react-router-dom`.
 - `verbatimModuleSyntax` + `erasableSyntaxOnly`: use `import type`, no enums or parameter properties.
 - Vitest globals are on: don't import `vi`/`describe`/`it`.

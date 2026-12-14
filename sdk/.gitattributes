@@ -1,12 +1,20 @@
 # GitHub Linguist: keep generated output out of the language bar and collapse it in
-# diffs, so the handwritten tooling (tools/sdktool, tests/, test/, templates/, Makefile)
+# diffs, so the handwritten tooling (tools/sdktool, tests/, test/, codegen/, Makefile)
 # is what a reader sees. Attributes only; they change no file bytes.
-sdks/**                      linguist-generated
+typescript-fetch/**          linguist-generated
+typescript-angular/**        linguist-generated
+go/**                        linguist-generated
+java/**                      linguist-generated
+python/**                    linguist-generated
 docs/api/**                  linguist-generated
 spec/derived/**              linguist-generated
 spec/upstream/**             linguist-generated
 CHANGELOG.md                 linguist-generated
 docs/superpowers/**          linguist-documentation
 
-# Handwritten inside sdks/ (docs/PROJECT_STRUCTURE.md): each target's ignore file.
-sdks/*/.openapi-generator-ignore -linguist-generated
+# Handwritten inside the SDK directories (docs/PROJECT_STRUCTURE.md): each target's ignore file.
+typescript-fetch/.openapi-generator-ignore -linguist-generated
+typescript-angular/.openapi-generator-ignore -linguist-generated
+go/.openapi-generator-ignore -linguist-generated
+java/.openapi-generator-ignore -linguist-generated
+python/.openapi-generator-ignore -linguist-generated

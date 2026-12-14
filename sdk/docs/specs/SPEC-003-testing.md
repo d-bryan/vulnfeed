@@ -34,7 +34,7 @@ Requirements live in `docs/requirements/`, not in this file (ADR-0021). This fil
 | `java` | `mvn -B install -DskipTests` (install, so `tests/java` resolves the SDK from the local Maven repository) |
 | `python` | install in a fresh virtual environment with `mypy` and `types-python-dateutil`, `mypy` on the package, `python -c "import vulnfeed_sdk"` |
 
-The generator writes no lockfile, and nothing handwritten goes under `sdks/`, so the two TypeScript SDKs form the root pnpm workspace and the root `pnpm-lock.yaml` pins their build dependencies (ADR-0020). A generated `package.json` that the lockfile does not match fails the gate; refresh it with `pnpm install --lockfile-only` in the same change. The workspace hoists `tslib`, which the generated Angular `package.json` does not declare. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
+The generator writes no lockfile, and nothing handwritten goes under the generated SDK directories, so the two TypeScript SDKs form the root pnpm workspace and the root `pnpm-lock.yaml` pins their build dependencies (ADR-0020). A generated `package.json` that the lockfile does not match fails the gate; refresh it with `pnpm install --lockfile-only` in the same change. The workspace hoists `tslib`, which the generated Angular `package.json` does not declare. Without `types-python-dateutil`, `mypy` fails on the generated `api_client.py` (M0). All five gates passed in M0 on the `vulnfeed` `v0.1.0` 3.0 file.
 
 Toolchain versions are pinned in `tools/versions.env` and, for local work, in `mise.toml` (`mise trust && mise install`). These gates are `vulnfeed`'s TEST-007 ("the five SDKs compile from `openapi-3.0.yaml`"), which its validation plan hands to this repo (ADR-0015).
 
@@ -44,11 +44,11 @@ Handwritten tests live outside the generated folders and use the SDK through a l
 
 | Target | Folder | Framework | SDK reference |
 |---|---|---|---|
-| `typescript-fetch` | `tests/typescript-fetch/` | Vitest | `file:../../sdks/typescript-fetch` |
-| `typescript-angular` | `tests/typescript-angular/` | Vitest with `@angular/core/testing` and `provideHttpClient(withFetch())` | `file:../../sdks/typescript-angular` build output |
-| `go` | `tests/go/` | `go test`, build tags `contract` and `integration` | `replace` directive to `../../sdks/go` |
+| `typescript-fetch` | `tests/typescript-fetch/` | Vitest | `file:../../typescript-fetch` |
+| `typescript-angular` | `tests/typescript-angular/` | Vitest with `@angular/core/testing` and `provideHttpClient(withFetch())` | `file:../../typescript-angular` build output |
+| `go` | `tests/go/` | `go test`, build tags `contract` and `integration` | `replace` directive to `../../go` |
 | `java` | `tests/java/` | JUnit 5, Maven profiles `contract` and `integration` | SDK installed in the local Maven repository by `make build` |
-| `python` | `tests/python/` | pytest, markers `contract` and `integration` | `pip install -e ../../sdks/python` |
+| `python` | `tests/python/` | pytest, markers `contract` and `integration` | `pip install -e ../../python` |
 
 Contract tests sit in a `contract` folder of each test project (Java: package `io.github.dbryan.vulnfeed.tests.contract`), and the frameworks keep the layers apart: Vitest `--exclude 'contract/**'` for unit runs and `vitest run contract/` for contract runs, Go build tag `contract`, Maven profile `contract`, pytest marker `contract` registered in `tests/python/pytest.ini` (`add-contract-testing` design D3).
 
@@ -119,7 +119,8 @@ Rules:
 
 - `test/fixtures/data/` and `test/fixtures/snapshot.json` are ignored by version control: they describe the local snapshot only. `make fixtures` refuses to replace an existing snapshot unless `REBUILD=1` is given, and a failed build keeps none.
 - `test/fixtures/vulnfeed-config.yaml` is handwritten and committed, and is the one settings file for the snapshot build and the stack's API instances. MSRC is pinned to a commit SHA through `sources.msrc.ref`; exactly one OVAL family with one release is enabled, and every other OVAL family is set to `[]` (`vulnfeed` enables nine families by default, and only the file can turn one off); the CVE and CPE feeds are the smallest set that still gives a CVE with records in at least two feeds, a CPE matched by at least three CVEs, and a KB with supersedence. M0 measured a set that meets these needs: CVE feeds `nvd` and `paloalto`, CPE feed `nvd`, OVAL `debian` `["12"]`, MSRC at a pinned commit (`docs/m0-findings.md` section 9). CVE, CPE and OVAL data come from rolling upstream sources, so every rebuild can differ. Measured times and sizes are in `tests/README.md`.
-- From a local pin (ADR-0014), the ingest path uses the local ingest and serve images recorded in the lock, and exits non-zero, naming the image, when the lock has no entry for one it needs. The export path needs no ingest image.
+- The ingest path exits non-zero, naming the image, when the lock has no entry for one it needs. The export path needs no ingest image.
+- `FROM_SOURCE=1` (MR-SDK-025) builds `../server/Dockerfile` targets `serve` and `ingest` as `localhost/vulnfeed:local` and `localhost/vulnfeed-ingest:local` (`make server-images`, names from `SERVER_IMAGE` and `SERVER_INGEST_IMAGE`) before `make fixtures` and `make test-integration`, which then run those images instead of the lock's: `sdktool fixtures --serve-image --ingest-image`, and `test/stack.sh` with `FROM_SOURCE=1` and `SERVER_IMAGE`. Without it, the published images by digest from `spec/spec.lock` stay the default.
 
 ### 4.5 Scenario source and expected values
 

@@ -275,10 +275,7 @@ func imageDigest(lockText []byte, which string) string {
 	if img == nil {
 		return ""
 	}
-	if img.Digest != "" {
-		return string(img.Digest)
-	}
-	return string(img.ID)
+	return string(img.Digest)
 }
 
 // changelog is the title and the "## " sections of CHANGELOG.md.
