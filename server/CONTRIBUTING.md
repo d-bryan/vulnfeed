@@ -41,6 +41,8 @@ Releases come from release-please: merging its release PR for the server creates
 - `images`: the `serve` and `ingest` images for `linux/amd64` and `linux/arm64`, pushed to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` with the tags `X.Y.Z` and `X.Y` (never `latest`);
 - `archives`: an archive per platform and `checksums.txt`, built by `scripts/release-archives.sh` (GoReleaser OSS cannot read a `server/v*` tag) and attached to the release, which it never creates.
 
+In both, `vulnfeed version` reports exactly `X.Y.Z`: the archive script and the Dockerfile (`ARG VERSION`) link it in with `-ldflags -X`, since Go stamps no version when `go.mod` is not at the repository root.
+
 Before merging the release PR, run `make check`, `make test-integration` and `make e2e` on `master`, since CI does not exercise the images. `make release-snapshot` builds the same archives locally without publishing.
 
 A tag whose commit is not on `origin/master` fails `tag-on-master`, and nothing is published: that is why `v0.1.2` has no images or archives (its tag was pushed while the commit was only on the retired `staging` branch). Never move or re-push a published tag; cut the next patch version instead. The tags before the monorepo, `v0.1.0` to `v0.1.3`, have no `server/` prefix.
