@@ -38,7 +38,7 @@ Run the checks of every component your change touches, and of every component do
 
 | Component | Command |
 |---|---|
-| all | `mise run check` (each component's check; `--jobs 1` if Podman contends) |
+| all | `mise run check` (each component's check; `--jobs 1` if Podman contends), or `make check` from the root (after the install steps below; `make <target>-<component>` reaches any component target) |
 | server | `make -C server check` |
 | sdk | `make -C sdk check` |
 | web | `make -C web install check` |
