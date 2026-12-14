@@ -3,12 +3,9 @@ package release
 import (
 	"bufio"
 	"bytes"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
@@ -17,17 +14,19 @@ import (
 
 const (
 	versionsEnv     = "tools/versions.env"
-	unreleased      = "## Unreleased"
+	apiChangesSub   = "### API changes"
 	tooling         = "### Tooling"
 	requirementsSub = "### Requirements"
 	requirementsDir = "docs/requirements"
-	// noChanges is the body of a release with no API, tooling or requirement change.
-	noChanges = "No changes since the previous release."
+	// integrationReminder ends every set of release notes: integration tests
+	// run locally only (ADR-0017), so the owner runs them before the merge
+	// that releases.
+	integrationReminder = "Before merging the release: run `make test-integration` locally (ADR-0017); CI does not run the integration suite."
 )
 
 // sdkCapabilities are the capabilities whose requirements describe what the
 // SDKs and the API reference do; their requirement changes are listed in the
-// changelog. The repository's own tooling capabilities are not (ADR-0024).
+// release notes. The repository's own tooling capabilities are not (ADR-0024).
 var sdkCapabilities = []string{"sdk-generation", "sdk-customization", "sdk-scenarios", "api-docs"}
 
 // names are the display names of the keys of tools/versions.env. A key stays
@@ -40,108 +39,112 @@ var names = map[string]string{
 	"OASDIFF": "oasdiff", "ASCIIDOCTOR": "asciidoctor", "POSTGRES": "PostgreSQL",
 }
 
-// ChangelogTooling writes the Requirements and Tooling lines of the changes
-// since the latest tag into CHANGELOG.md (capability changelog; design D3,
-// ADR-0024).
-func ChangelogTooling(r Repo) error {
-	const sub = "changelog-tooling"
-	toolLines, err := r.toolingLines()
-	if err != nil {
-		return cli.Fail(sub, versionsEnv, err.Error())
-	}
-	reqLines, err := r.requirementLines()
-	if err != nil {
-		return cli.Fail(sub, requirementsDir, err.Error())
-	}
-	// Requirements come first: they say what changed for an SDK user.
-	blocks := []generated{{requirementsSub, reqLines}, {tooling, toolLines}}
-	changed := len(reqLines) > 0 || len(toolLines) > 0
-
-	path := filepath.Join(r.Root, Changelog)
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		if !changed {
-			return nil
-		}
-		raw = []byte("# Changelog\n")
-	} else if err != nil {
-		return cli.Fail(sub, Changelog, err.Error())
-	}
-	target, err := r.targetHeading(string(raw))
-	if err != nil {
-		return cli.Fail(sub, Changelog, err.Error())
-	}
-	doc := parseChangelog(string(raw))
-	i := doc.find(target)
-	if i < 0 && !changed {
-		return nil
-	}
-	created := i < 0
-	if created {
-		doc.sections = append([]section{{heading: target}}, doc.sections...)
-		i = 0
-	}
-	old := doc.sections[i].body
-	body := old
-	for _, b := range blocks {
-		body = withoutSubsection(body, b.heading)
-	}
-	// A release prepared without changes that has some now loses the line,
-	// and gets it back when they go.
-	if body == noChanges && changed {
-		body = ""
-	}
-	for _, b := range blocks {
-		if len(b.lines) == 0 {
-			continue
-		}
-		block := b.heading + "\n\n- " + strings.Join(b.lines, "\n- ")
-		if body == "" {
-			body = block
-		} else {
-			body += "\n\n" + block
-		}
-	}
-	if body == "" && target != unreleased && old != "" {
-		body = noChanges
-	}
-	if body == old && !created {
-		return nil
-	}
-	doc.sections[i].body = body
-	if body == "" && target == unreleased {
-		doc.sections = slices.Delete(doc.sections, i, i+1)
-	}
-	if err := os.WriteFile(path, []byte(doc.render()), 0o644); err != nil {
-		return cli.Fail(sub, Changelog, err.Error())
-	}
-	return nil
-}
-
-// generated is one generated subsection of a changelog section.
-type generated struct {
-	heading string
-	lines   []string
-}
-
-// targetHeading is the prepared, untagged release's heading, else Unreleased.
-func (r Repo) targetHeading(text string) (string, error) {
-	version, err := r.version()
-	if err != nil {
-		return "", err
-	}
+// Changes returns the SDK's lines for its release pull request (capability
+// changelog; ADR-0027): what changed since the latest sdk/v* tag that the
+// Conventional Commits release-please writes into CHANGELOG.md do not say. In
+// order: the API changes between the specs (oasdiff changelog), the
+// requirement changes of the SDK-facing capabilities (ADR-0024) and the tool
+// version and image digest changes, then a reminder of the integration suite.
+// It writes no file.
+func Changes(r Repo) (string, error) {
+	const sub = "changelog"
 	tag, err := r.latestTag()
 	if err != nil {
-		return "", err
+		return "", cli.Fail(sub, "git", err.Error())
 	}
-	if tag != TagPrefix+version {
-		for _, line := range strings.Split(text, "\n") {
-			if strings.HasPrefix(line, "## "+version+" - ") {
-				return line, nil
+	var b strings.Builder
+	if tag == "" {
+		b.WriteString("No `" + TagPrefix + "*` release tag yet: there is nothing to compare with.\n")
+	} else {
+		api, err := r.apiChanges(tag)
+		if err != nil {
+			return "", cli.Fail(sub, Spec, err.Error())
+		}
+		reqLines, err := r.requirementLines()
+		if err != nil {
+			return "", cli.Fail(sub, requirementsDir, err.Error())
+		}
+		toolLines, err := r.toolingLines()
+		if err != nil {
+			return "", cli.Fail(sub, versionsEnv, err.Error())
+		}
+		var blocks []string
+		if api != "" {
+			blocks = append(blocks, api)
+		}
+		// Requirements before Tooling: they say what changed for an SDK user.
+		for _, g := range []struct {
+			heading string
+			lines   []string
+		}{{requirementsSub, reqLines}, {tooling, toolLines}} {
+			if len(g.lines) > 0 {
+				blocks = append(blocks, g.heading+"\n\n- "+strings.Join(g.lines, "\n- "))
 			}
 		}
+		if len(blocks) == 0 {
+			fmt.Fprintf(&b, "No API, requirement or tooling change since `%s`.\n", tag)
+		} else {
+			fmt.Fprintf(&b, "SDK changes since `%s` that the commit messages do not show (ADR-0027).\n\n%s\n", tag, strings.Join(blocks, "\n\n"))
+		}
 	}
-	return unreleased, nil
+	b.WriteString("\n" + integrationReminder + "\n")
+	return b.String(), nil
+}
+
+// apiChanges is the "### API changes" block between the 3.1 spec at tag and
+// now, or "" when the spec did not change. Its heading names the server
+// versions of both locks.
+func (r Repo) apiChanges(tag string) (string, error) {
+	old, err := r.atTag(tag, Spec)
+	if err != nil {
+		return "", err
+	}
+	current, err := os.ReadFile(filepath.Join(r.Root, Spec))
+	if err != nil {
+		return "", fmt.Errorf("file is missing")
+	}
+	if bytes.Equal(old, current) {
+		return "", nil
+	}
+	if err := r.stageBase(old); err != nil {
+		return "", err
+	}
+	abs, err := filepath.Abs(r.Root)
+	if err != nil {
+		return "", err
+	}
+	md, err := r.R.Run(r.Engine, []string{"run", "--rm", "-v", abs + ":/repo:ro", "-w", "/repo", r.Oasdiff,
+		"changelog", baseSpec, Spec, "--format", "markdown"})
+	if err != nil {
+		return "", fmt.Errorf("oasdiff changelog failed: %v", err)
+	}
+	from := "unknown"
+	if b, err := r.atTag(tag, lock.Path); err == nil {
+		if l, err := lock.Unmarshal(b); err == nil && l.Server.Tag != "" {
+			from = l.Server.Tag
+		}
+	}
+	now := "unknown"
+	if l, err := lock.Read(filepath.Join(r.Root, lock.Path)); err == nil && l.Server.Tag != "" {
+		now = l.Server.Tag
+	}
+	return fmt.Sprintf("%s (server %s, from %s)\n\n%s", apiChangesSub, now, from, nested(md)), nil
+}
+
+// nested drops oasdiff's own "# API Changelog" title and moves its section
+// headings ("## Info") down two levels, under "### API changes".
+func nested(md []byte) string {
+	var body []string
+	for _, line := range strings.Split(string(md), "\n") {
+		switch {
+		case strings.HasPrefix(line, "# "):
+			continue
+		case strings.HasPrefix(line, "#"):
+			line = "##" + line
+		}
+		body = append(body, line)
+	}
+	return strings.Trim(strings.Join(body, "\n"), "\n")
 }
 
 // toolingLines lists each tool version or digest change since the latest tag.
@@ -276,86 +279,4 @@ func imageDigest(lockText []byte, which string) string {
 		return ""
 	}
 	return string(img.Digest)
-}
-
-// changelog is the title and the "## " sections of CHANGELOG.md.
-type changelog struct {
-	title    string
-	sections []section
-}
-
-type section struct {
-	heading string
-	body    string // trimmed of blank lines at both ends
-}
-
-func parseChangelog(text string) changelog {
-	var doc changelog
-	var current *section
-	var body []string
-	flush := func() {
-		if current != nil {
-			current.body = strings.Trim(strings.Join(body, "\n"), "\n")
-			doc.sections = append(doc.sections, *current)
-		}
-		body = nil
-	}
-	for _, line := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
-		if strings.HasPrefix(line, "## ") {
-			flush()
-			current = &section{heading: line}
-			continue
-		}
-		if current == nil {
-			doc.title = strings.TrimSpace(doc.title + "\n" + line)
-			continue
-		}
-		body = append(body, line)
-	}
-	flush()
-	if doc.title == "" {
-		doc.title = "# Changelog"
-	}
-	return doc
-}
-
-func (c changelog) find(heading string) int {
-	for i, s := range c.sections {
-		if s.heading == heading {
-			return i
-		}
-	}
-	return -1
-}
-
-func (c changelog) render() string {
-	var b strings.Builder
-	b.WriteString(c.title + "\n")
-	for _, s := range c.sections {
-		b.WriteString("\n" + s.heading + "\n")
-		if s.body != "" {
-			b.WriteString("\n" + s.body + "\n")
-		}
-	}
-	return b.String()
-}
-
-// withoutSubsection removes the "### " subsection with the given heading from
-// a section body.
-func withoutSubsection(body, heading string) string {
-	var kept []string
-	in := false
-	for _, line := range strings.Split(body, "\n") {
-		if line == heading {
-			in = true
-			continue
-		}
-		if in && strings.HasPrefix(line, "### ") {
-			in = false
-		}
-		if !in {
-			kept = append(kept, line)
-		}
-	}
-	return strings.Trim(strings.Join(kept, "\n"), "\n")
 }

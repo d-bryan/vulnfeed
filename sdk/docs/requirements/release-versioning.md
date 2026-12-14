@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Defines how the repository version in `VERSION` must grow with each release, based on what changed since the latest release tag.
+Defines how the SDK's version in `VERSION` must grow with each release, based on what changed since the latest release tag. release-please sets `VERSION` in the release pull request from the commit types; these rules are the minimum it must reach (ADR-0027).
 
 ## Requirements
 
 ### Requirement: Version bump matches the change
-`make bump-check` SHALL compare `VERSION` with the latest `sdk/v*` tag on `master` and fail when the bump is smaller than the changes since that tag require.
+`make bump-check` SHALL compare `VERSION` with the latest `sdk/v*` tag on `master` and fail when the bump is smaller than the changes since that tag require, naming the minimum version and the `Release-As: <version>` commit footer that makes release-please reach it.
 
 #### Scenario: Breaking change after 1.0
 - **GIVEN** the latest tag is `sdk/v1.2.0` and the breaking change report lists a removed endpoint
@@ -29,25 +29,15 @@ Defines how the repository version in `VERSION` must grow with each release, bas
 - **WHEN** `make bump-check` is run with a patch bump
 - **THEN** it exits zero
 
-### Requirement: Release workflow
-When the owner pushes a tag `sdk/vX.Y.Z`, the workflow `release` SHALL create its GitHub Release with the `## X.Y.Z - <date>` section of `CHANGELOG.md` as the notes, and SHALL fail without creating one when the tagged commit is not on `master`, when `VERSION` on that commit is not `X.Y.Z`, or when `CHANGELOG.md` has no such section. `make release-notes TAG=sdk/vX.Y.Z` runs the same checks and writes the notes to `build/release-notes.md`.
+#### Scenario: Release pull request with too small a bump
+- **GIVEN** the latest tag is `sdk/v1.2.0`, the spec changed compatibly, and release-please set `VERSION` to `1.2.1` because the commits since the tag are `fix:` commits
+- **WHEN** `make bump-check` runs on the release pull request
+- **THEN** it exits non-zero, states that a minor bump to `1.3.0` is required and names the footer `Release-As: 1.3.0`
 
-#### Scenario: Prepared release
-- **GIVEN** tag `sdk/v0.1.3` on a `master` commit whose `VERSION` is `0.1.3` and whose `CHANGELOG.md` has `## 0.1.3 - 2026-12-11`
-- **WHEN** `make release-notes TAG=sdk/v0.1.3` runs
-- **THEN** `build/release-notes.md` holds that section's body, without its heading
+### Requirement: Latest release tag
+`make bump-check` and `make changelog` SHALL take the highest `sdk/vX.Y.Z` tag reachable from `HEAD` as the latest release, never one of the server's unprefixed `v*` tags or a Go module tag `sdk/go/v*`.
 
-#### Scenario: Tag before release-prep
-- **GIVEN** tag `sdk/v0.1.1` on a commit whose `VERSION` is `0.1.0`
-- **WHEN** `make release-notes TAG=sdk/v0.1.1` runs
-- **THEN** it fails, prints both versions and writes no notes
-
-#### Scenario: Tag not on master
-- **GIVEN** a tag on a commit that `origin/master` does not contain
-- **WHEN** `make release-notes` runs for it
-- **THEN** it fails, says the commit is not on `master` and writes no notes
-
-#### Scenario: No changelog section
-- **GIVEN** tag `sdk/v0.1.3` on a `master` commit whose `VERSION` is `0.1.3` and whose `CHANGELOG.md` has no `## 0.1.3 - ` section
-- **WHEN** `make release-notes TAG=sdk/v0.1.3` runs
-- **THEN** it fails, names `CHANGELOG.md` and writes no notes
+#### Scenario: Server and Go module tags on later commits
+- **GIVEN** tag `sdk/v0.1.4`, then the server's `v0.1.3` and `sdk/go/v1.0.0` on later commits
+- **WHEN** the latest release is looked up
+- **THEN** it is `sdk/v0.1.4`

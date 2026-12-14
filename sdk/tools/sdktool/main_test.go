@@ -33,7 +33,8 @@ func TestNoSubcommandIsAUsageError(t *testing.T) {
 
 func TestWorkflowLintIsDispatched(t *testing.T) {
 	var out, errOut bytes.Buffer
-	code := run([]string{"workflow-lint", "-dir", t.TempDir()}, &out, &errOut)
+	// An empty directory: no workflow, and no SDK workflow required.
+	code := run([]string{"workflow-lint", "-dir", t.TempDir(), "-sdk", ""}, &out, &errOut)
 	if code != 0 {
 		t.Fatalf("exit code = %d, stderr %q", code, errOut.String())
 	}

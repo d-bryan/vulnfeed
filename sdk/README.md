@@ -10,7 +10,7 @@ Everything in this directory is generated from one pinned server release. The se
 
 These SDKs are the `sdk/` directory of the vulnfeed monorepo, [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed). The [docs site](https://d-bryan.github.io/vulnfeed/) covers how its parts fit together: the server ([`server/`](../server/)), these SDKs, the React demo client that calls the server through the TypeScript SDK ([`web/`](../web/)), the Helm charts ([`deploy/`](../deploy/)) and the site itself ([`docs/`](../docs/)).
 
-One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design ([ADR-0010](docs/adr/0010-no-publishing-versioning-and-changelog.md)); use them from a checkout.
+One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md), restating ADR-0010); use them from a checkout.
 
 ## Why this repo exists
 
@@ -19,7 +19,7 @@ The generated code is the least interesting part. The pipeline around it is the 
 - **One hash-checked spec, from the server beside it.** `make spec-intake` reads the server's spec from `../server/api/` and records the server version, the commit that last changed the spec, the SHA-256 of both spec files and the image index digests in `spec/spec.lock`, and `make spec` checks those hashes before anything is generated ([ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)).
 - **No drift.** CI regenerates all five SDKs and both API references and fails when the result differs from what is committed ([ADR-0005](docs/adr/0005-commit-generated-output-with-drift-checks.md)).
 - **Two test layers.** In CI every SDK is contract-tested against a Prism mock of the spec; before a release, every SDK runs the same client scenarios against the real server image on a local data snapshot ([ADR-0008](docs/adr/0008-test-layers.md), [ADR-0017](docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)).
-- **One version, enforced.** A generated changelog and compatibility table, and `make bump-check` refuses a version that grew less than the changes since the latest tag require ([ADR-0010](docs/adr/0010-no-publishing-versioning-and-changelog.md)).
+- **One version, enforced.** release-please sets the version and writes the changelog from the commits, the compatibility table is generated, and `make bump-check` refuses a version that grew less than the contract changes since the latest tag require ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md)).
 
 ## SDKs
 
@@ -115,20 +115,19 @@ Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md),
 
 ## Changelog
 
-[CHANGELOG.md](CHANGELOG.md) is generated: `make spec-intake` adds the API changes between server specs, and `make changelog` the Requirements lines (each SDK requirement added, changed or removed, [ADR-0024](docs/adr/0024-changelog-lists-requirement-changes.md)) and the Tooling lines (tool versions and image digests), both since the latest tag. Nobody edits it by hand.
+[CHANGELOG.md](CHANGELOG.md) is written by [release-please](https://github.com/googleapis/release-please) from the Conventional Commits that touched `sdk/` ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md)). What the commits do not show goes into the release pull request's comment: `make -s changelog` prints the API changes between the specs, the Requirements lines (each SDK requirement added, changed or removed, [ADR-0024](docs/adr/0024-changelog-lists-requirement-changes.md)) and the Tooling lines (tool versions and image digests), all since the latest `sdk/v*` tag. Nobody edits the changelog by hand.
 
 ## Releases
 
-One version, in `VERSION`, covers all five SDKs (ADR-0010). Since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's), a breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` enforces it. To prepare a release:
+One version, in `VERSION`, covers all five SDKs. release-please keeps a release pull request open that sets `VERSION` from the commit types since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's) and adds the changelog entry. A job on that pull request runs `make release-pr`, which regenerates every SDK, the API references and the compatibility table for the new version, commits the result, and posts `make -s changelog` as a comment. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` fails the release pull request when release-please's bump is smaller and names the `Release-As:` commit footer that fixes it. Before merging the release pull request:
 
 ```sh
-make release-prep VERSION=x.y.z   # changelog heading, VERSION, SDKs, docs, compatibility table; never tags
 make test-integration             # local only; CI does not run it
 ```
 
-`make release-prep` refuses every lock but a workspace intake of committed spec files (`make spec-intake`, [ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)): a release is built from the server spec in the same commit. The owner commits the result and tags `sdk/vx.y.z` on `master`. The [`release` workflow](.github/workflows/release.yml) then checks that the tag is on `master` and matches `VERSION`, and creates the tag's GitHub Release with its changelog section as the notes (`make release-notes TAG=sdk/vx.y.z` runs the same checks locally). Nothing is published to a package registry.
+`make release-pr` refuses every lock but a workspace intake of committed spec files (`make spec-intake`, [ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)): a release is built from the server spec in the same commit. Merging the release pull request is the release: release-please tags `sdk/vx.y.z` and creates its GitHub Release, and the monorepo's release workflow tags `sdk/go/vx.y.z` on the same commit for the Go module. Nothing is published to a package registry.
 
-Tag `sdk/v0.1.1` (imported from `v0.1.1`) was cut before `release-prep` ran, so its contents report version `0.1.0`. Use `0.1.2` or later.
+Tag `sdk/v0.1.1` (imported from `v0.1.1`) was cut before its release commit was prepared, so its contents report version `0.1.0`. Use `0.1.2` or later.
 
 ## How this was built
 
