@@ -4,8 +4,7 @@
   "prefix": "reference",
   "outDir": "src/content/docs/reference",
   "components": { "server": "server", "sdk": "sdk", "web": "web", "charts": "deploy" },
-  "syncPaths": { "out": "sync-paths.txt", "exclude": ["docs"] },
-  "pins": { "content": "src/content/docs", "authored": ["index.mdx", "system", "getting-started", "server", "sdk"] },
+  "linkCheck": { "content": "src/content/docs" },
   "sources": [],
   "data": {
     "provenance": { "out": "src/data/provenance.json" },
