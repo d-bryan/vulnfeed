@@ -39,9 +39,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # sync-check needs the whole history and the tags: the recorded commit is the
-          # last commit touching the synced paths and the pinned links' targets, and
-          # releases.json reads the tags merged into HEAD. A shallow clone has neither.
+          # The build generates the site's data from the repository (DEV-56, ADR-M007):
+          # releases.json reads the tags merged into HEAD, which a shallow clone cannot list.
           fetch-depth: 0
           fetch-tags: true
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
@@ -53,13 +52,9 @@ jobs:
       # the filter leaves out the SDK and web packages the site does not use.
       - run: pnpm install --frozen-lockfile --filter vulnfeed-docs...
         working-directory: .
-      - run: make test lint
-      # Fail when a server, SDK, web or deploy change was not followed by `make sync` (and
-      # `make erd` for the schemas).
-      - run: make sync-check erd-check
-      - run: make build
-      # The site tests read dist/, so they run after the build.
-      - run: make test-site
+      # One make run, so the data is generated once (sync, then erd): the unit tests read
+      # it, the build renders it, and the site tests read dist/ after the build.
+      - run: make test lint build test-site
       - name: Upload the site
         if: github.event_name == 'workflow_run' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

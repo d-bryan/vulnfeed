@@ -52,7 +52,7 @@ lint: $(addprefix lint-,$(LINT_COMPONENTS))
 # docs has no check target; this is the list its CI job and mise task run.
 .PHONY: check-docs
 check-docs:
-	$(MAKE) -C docs test lint build sync-check erd-check
+	$(MAKE) -C docs test lint build test-site
 
 # Releases publish from GitHub Actions only (release.yml). These targets
 # map release-<component> to that component's local dry run, so a plain
