@@ -37,5 +37,6 @@ erd-check: ## Fail if src/data/db.json is stale
 examples-check: ## Check the SDK examples against the SDK (local only; LANG=<group> for one)
 	MISE_ENV=examples mise exec -- node scripts/examples-check.mjs $(if $(filter command line,$(origin LANG)),--lang=$(LANG))
 
-lint: ## Run actionlint on the workflows
-	actionlint .github/workflows/*.yml
+# The docs workflow lives at the repository root (MR-DOC-041); actionlint finds .github/workflows from the git root.
+lint: ## Run actionlint on the docs workflow
+	actionlint ../.github/workflows/docs.yml

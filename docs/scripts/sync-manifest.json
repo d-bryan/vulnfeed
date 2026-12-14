@@ -4,7 +4,8 @@
   "prefix": "reference",
   "outDir": "src/content/docs/reference",
   "components": { "server": "server", "sdk": "sdk", "web": "web", "charts": "deploy" },
-  "pins": { "content": "src/content/docs", "authored": ["index.mdx", "system", "getting-started", "server", "sdk"] },
+  "syncPaths": { "out": "sync-paths.txt", "exclude": ["docs"] },
+  "pins": { "content": "src/content/docs", "authored": ["index.mdx", "system", "monorepo", "getting-started", "server", "sdk"] },
   "sources": [
     { "component": "server", "dir": "docs/architecture/diagrams", "match": "^(roadmap|source-status)\\.mmd$", "dest": "server/diagrams" }
   ],

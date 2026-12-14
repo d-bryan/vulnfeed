@@ -5,7 +5,8 @@
 // Which commit goes into the output: the sync reads `manifest.ref` (`HEAD`), but records the newest commit at or
 // below it that changed a path the output depends on. A committed file cannot name its own commit, so recording
 // `HEAD` would turn `--check` red after every commit. The paths are not listed anywhere: every read and directory
-// listing is recorded while rendering, plus the target of every pinned link. `releases.json` is the exception: it
+// listing is recorded while rendering, plus the target of every pinned link, and written to `sync-paths.txt` so CI
+// can run the docs job for a change to any of them. `releases.json` is the exception: it
 // reads the tags merged into `HEAD`, so a new release tag turns `--check` red until the next sync.
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, resolve, sep } from 'node:path';
@@ -15,7 +16,8 @@ import { findRepoRoot } from './lib/repo-root.mjs';
 import { destPathFor, slugFor } from './lib/routes.mjs';
 import { lastCommitTouching, listFiles, listTree, missingPaths, readFile as readSource, resolveCommit, tagsMergedInto } from './lib/git.mjs';
 import { latestRelease } from './lib/releases.mjs';
-import { pinPaths, pinProblems, readAuthored, repinText } from './lib/repin.mjs';
+import { pinDirPaths, pinPaths, pinProblems, readAuthored, repinText } from './lib/repin.mjs';
+import { renderSyncPaths } from './lib/sync-paths.mjs';
 import { buildSdkMeta, JAVA_SRC, SDK_FILES } from './lib/sdk-meta.mjs';
 import { renderPage } from './lib/transform.mjs';
 import { buildApi, compareOperations } from './lib/openapi.mjs';
@@ -59,6 +61,7 @@ function assertDataPath(out) {
  */
 function makeReader(repoRoot, sha, components) {
   const paths = new Set();
+  const dirs = new Set(); // the directories among `paths`: they depend on everything beneath them
   const dirOf = (component) => {
     const dir = components[component];
     if (!dir) throw new Error(`unknown component "${component}": add it to "components" in the manifest`);
@@ -72,6 +75,7 @@ function makeReader(repoRoot, sha, components) {
   };
   return {
     paths,
+    dirs,
     full,
     dirOf,
     readAt,
@@ -79,11 +83,13 @@ function makeReader(repoRoot, sha, components) {
     files: async (component, dir) => {
       const root = full(component, dir);
       paths.add(root);
+      dirs.add(root);
       return (await listFiles(repoRoot, sha, root)).map(relative(component));
     },
     tree: async (component, dir) => {
       const root = full(component, dir);
       paths.add(root);
+      dirs.add(root);
       return (await listTree(repoRoot, sha, root)).map(relative(component));
     },
   };
@@ -227,7 +233,7 @@ async function buildOutputs({ repoRoot, manifest, generators, head, sha }) {
   }
   const data = new Map();
   for (const { out, render } of generators) data.set(out, await render({ reader, sha, tags }));
-  return { files, pages, data, paths: [...reader.paths] };
+  return { files, pages, data, paths: [...reader.paths], dirs: [...reader.dirs] };
 }
 
 /**
@@ -244,18 +250,33 @@ async function render({ repoRoot, manifest, siteRoot }) {
   const probe = await buildOutputs({ repoRoot, manifest, generators, head, sha: head });
   const commit = (await lastCommitTouching(repoRoot, head, [...probe.paths, ...pinPaths(authored)])) ?? head;
 
+  // `sync-paths.txt` lists what the recorded commit depends on, so CI can tell which changes need a docs sync.
+  const pinDirs = pinDirPaths(authored);
+  const syncPaths = manifest.syncPaths
+    ? {
+        out: manifest.syncPaths.out,
+        text: renderSyncPaths({
+          files: probe.paths.filter((p) => !probe.dirs.includes(p)),
+          dirs: probe.dirs,
+          pinFiles: pinPaths(authored).filter((p) => !pinDirs.includes(p)),
+          pinDirs,
+          exclude: manifest.syncPaths.exclude,
+        }),
+      }
+    : null;
+
   const out = await buildOutputs({ repoRoot, manifest, generators, head, sha: commit });
   const pins = authored.map((page) => ({ ...page, next: repinText(page.text, commit) }));
   const problems = await pinProblems(repoRoot, commit, pins.map(({ rel, next }) => ({ rel, text: next })));
   if (problems.length) throw new Error(`pinned links do not resolve at ${commit}:\n  ${problems.join('\n  ')}`);
-  return { head, commit, files: out.files, pages: out.pages, data: out.data, pins: pins.filter((p) => p.next !== p.text) };
+  return { head, commit, files: out.files, pages: out.pages, data: out.data, syncPaths, pins: pins.filter((p) => p.next !== p.text) };
 }
 
 /** Regenerate `outDir`, the data files and the pinned links from `manifest.ref`. All-or-nothing: nothing is written until everything rendered. */
 export async function sync({ repoRoot, manifest, outDir }) {
   assertOutDir(outDir);
   const siteRoot = siteRootFor(outDir);
-  const { head, commit, files, pages, data, pins } = await render({ repoRoot, manifest, siteRoot });
+  const { head, commit, files, pages, data, syncPaths, pins } = await render({ repoRoot, manifest, siteRoot });
   const put = async (target, text) => {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, text);
@@ -264,6 +285,7 @@ export async function sync({ repoRoot, manifest, outDir }) {
   await mkdir(outDir, { recursive: true });
   for (const [destPath, text] of pages) await put(join(outDir, destPath), text);
   for (const [out, text] of data) await put(join(siteRoot, out), text);
+  if (syncPaths) await put(join(siteRoot, syncPaths.out), syncPaths.text);
   for (const { abs, next } of pins) await writeFile(abs, next);
   return { files, head, commit, dataFiles: [...data.keys()], pinned: pins.map((p) => p.rel) };
 }
@@ -281,7 +303,7 @@ async function listRelative(dir) {
 export async function checkSync({ repoRoot, manifest, outDir }) {
   assertOutDir(outDir);
   const siteRoot = siteRootFor(outDir);
-  const { pages, data, pins } = await render({ repoRoot, manifest, siteRoot });
+  const { pages, data, syncPaths, pins } = await render({ repoRoot, manifest, siteRoot });
   const current = await listRelative(outDir);
   const currentSet = new Set(current);
   const diff = [];
@@ -290,7 +312,8 @@ export async function checkSync({ repoRoot, manifest, outDir }) {
     else if ((await readFile(join(outDir, p), 'utf8')) !== text) diff.push(`changed: ${p}`);
   }
   for (const p of current) if (!pages.has(p)) diff.push(`removed: ${p}`);
-  for (const [out, text] of data) {
+  const outputs = [...data, ...(syncPaths ? [[syncPaths.out, syncPaths.text]] : [])];
+  for (const [out, text] of outputs) {
     const target = join(siteRoot, out);
     if (!(await exists(target))) diff.push(`added: ${out}`);
     else if ((await readFile(target, 'utf8')) !== text) diff.push(`changed: ${out}`);

@@ -31,7 +31,7 @@ mise trust && mise install && pnpm install
 | `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins, examples coverage and the 66-column limit on example lines). The copy rules gate the authored pages. |
 | `make test-site` | Run the checks on the built site. Run `make build` first, since they read `dist/`. |
 | `make examples-check` | Compile every SDK example in `examples/` (TypeScript, Angular, Go, Java and Python), checking them against the in-tree `sdk/` (`git archive HEAD sdk/<lang>` into a temp dir, so commit SDK changes first; it prints a note when `sdk/` has uncommitted changes). The Go examples import `github.com/d-bryan/vulnfeed/sdk/go`, which the temp module replaces with the unpacked `sdk/go`. `examples/` is not a workspace member: its install runs with `--ignore-workspace`. Local only, because CI does not install the toolchains or `examples/node_modules`. Run `MISE_ENV=examples mise install` once first; the pins are in `mise.examples.toml`. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. Angular is checked with `tsc` and `experimentalDecorators` against the archived SDK source; component templates are not type-checked. |
-| `make lint` | Lint `.github/workflows/*.yml` with actionlint. The files are passed explicitly because actionlint finds workflows from the git root, which is the monorepo root. |
+| `make lint` | Lint the docs workflow, `../.github/workflows/docs.yml`, with actionlint. |
 
 ## Rules
 
@@ -44,7 +44,7 @@ mise trust && mise install && pnpm install
 
 ## Publishing
 
-The site is live at <https://d-bryan.github.io/vulnfeed/>. On every push to `master`, `.github/workflows/pages.yml` (which moves to the monorepo's root workflows, the only place GitHub reads) builds the site, runs the tests and pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves.
+The site is live at <https://d-bryan.github.io/vulnfeed/>. The root `.github/workflows/docs.yml`, called from `ci.yml`, builds the site and runs the checks (`make test lint sync-check erd-check build test-site`) on every pull request that touches what the site reads. On every push to `master` its deploy job pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves.
 
 ### Open items
 
