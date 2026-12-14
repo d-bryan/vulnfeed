@@ -56,8 +56,22 @@ check_case "a changed chart without a version bump passes" 0 ""
 check_case "  … also as a pull request into master" 0 "ok" BASE_REF=master
 
 mk_chart a 'version: "0.1.0" # x-release-please-version'
+check_case "a quoted version with the marker is read as the version" 0 "ok"
+reset
+
+# The marker is how release-please's generic updater finds the line: without
+# it the next release PR would leave the chart behind.
 mk_chart b 'version: 0.1.0'
-check_case "quotes and a missing marker comment are read the same" 0 "ok"
+check_case "a version: line without the marker fails, naming the chart" 1 "charts/b/Chart.yaml: the version: line has no trailing '# x-release-please-version' marker"
+check_case "  … saying to keep the marker" 1 "keep the marker"
+mk_chart b 'version: 0.1.0 # some other comment'
+check_case "a different trailing comment is not the marker" 1 "charts/b/Chart.yaml: the version: line has no trailing"
+mk_chart b 'version: 0.1.0   #   x-release-please-version  '
+check_case "spacing around the marker is tolerated" 0 "ok"
+mk_chart b 'version: 0.1.0 # x-release-please-version'
+printf '# x-release-please-version\n' >>"$repo/deploy/charts/b/Chart.yaml"
+mk_chart a 'version: 0.1.0'
+check_case "a marker on another line does not count" 1 "charts/a/Chart.yaml: the version: line has no trailing"
 reset
 
 mk_chart a 'version: 0.2.0 # x-release-please-version'
