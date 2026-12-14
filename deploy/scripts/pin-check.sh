@@ -7,13 +7,14 @@
 #   - no :latest tag anywhere.
 # Comments are ignored. Each finding names file:line.
 #
-# Compose files write images as variables. For ${NAME:-default} and
-# ${NAME-default} the rules apply to the default. A reference that is only
-# ${NAME:?message} or ${NAME?message} (required, no default) reports nothing:
-# the value is supplied by the caller (for example a test script that reads
-# it from a lock file) and checked there, so there is no literal to check
-# here. A bare ${NAME}, or any other form, is reported: nothing guarantees a
-# pin.
+# Compose files write images as variables. When the whole reference is one
+# variable: for ${NAME:-default} and ${NAME-default} the rules apply to the
+# default; ${NAME:?message} or ${NAME?message} (required, no default) reports
+# nothing: the value is supplied by the caller (for example a test script that
+# reads it from a lock file) and checked there, so there is no literal to
+# check here. A bare ${NAME}, a variable mixed with other text or with a
+# second variable, and any other form are checked as written, so they are
+# reported unless the text itself carries the @sha256: digest.
 #
 #   pin-check.sh [file...]
 # Default files, from the component directory (deploy/): the charts'
@@ -39,7 +40,7 @@ for f in "$@"; do
 		exit 2
 	fi
 	# awk prints "file:line: reason: text" for each finding.
-	out=$(awk -v file="$f" -v REQUIRED=required-no-default '
+	out=$(awk -v file="$f" '
 		{
 			line = $0
 			sub(/^[ \t]*#.*/, "", line)         # a comment line
@@ -52,18 +53,27 @@ for f in "$@"; do
 		# hexlen(s, n): s is exactly n lowercase hex digits. No {n} intervals:
 		# mawk, the default awk on Ubuntu, does not reliably support them.
 		function hexlen(s, n) { return length(s) == n && s ~ /^[0-9a-f]+$/ }
-		# resolve(ref): the reference to check. ${NAME:-default} and
-		# ${NAME-default} give the default; a required variable (${NAME:?msg},
-		# ${NAME?msg}) gives REQUIRED; a bare ${NAME} and anything else come
-		# back as they are, and so are reported. No {n} intervals (mawk).
+		# resolve(ref): the reference to check; sets `required` when the value is
+		# supplied elsewhere. A reference that is exactly one variable,
+		# ${NAME<op>...} with no other $ or } inside, gives: the default for
+		# ${NAME:-default} and ${NAME-default}; nothing to check (required = 1)
+		# for ${NAME:?msg} and ${NAME?msg}. A bare ${NAME}, a variable mixed
+		# with other text or another variable (${A:?}:${B:-1.0},
+		# ${A-localhost/}evil:1) and any other form come back as written, so
+		# the digest rule applies to the whole text. No {n} intervals (mawk).
 		function resolve(ref,   body, rest) {
+			required = 0
 			if (substr(ref, 1, 2) != "${" || substr(ref, length(ref)) != "}") return ref
 			body = substr(ref, 3, length(ref) - 3)
+			if (index(body, "$") > 0 || index(body, "}") > 0) return ref
 			if (!match(body, /^[A-Za-z_][A-Za-z0-9_]*/)) return ref
 			rest = substr(body, RLENGTH + 1)
 			if (substr(rest, 1, 2) == ":-") return substr(rest, 3)
 			if (substr(rest, 1, 1) == "-") return substr(rest, 2)
-			if (substr(rest, 1, 2) == ":?" || substr(rest, 1, 1) == "?") return REQUIRED
+			if (substr(rest, 1, 2) == ":?" || substr(rest, 1, 1) == "?") {
+				required = 1
+				return ref
+			}
 			return ref
 		}
 		text ~ /^uses:/ {
@@ -76,7 +86,7 @@ for f in "$@"; do
 			ref = text; sub(/^image:[ \t]*/, "", ref); gsub(/["\047]/, "", ref)
 			ref = resolve(ref)
 			digest = ref; sub(/^[^@]*@sha256:/, "", digest)
-			if (ref != REQUIRED && ref != "" && ref !~ /^localhost\// && (index(ref, "@sha256:") == 0 || !hexlen(digest, 64))) report("image not pinned by @sha256: digest")
+			if (!required && ref != "" && ref !~ /^localhost\// && (index(ref, "@sha256:") == 0 || !hexlen(digest, 64))) report("image not pinned by @sha256: digest")
 		}
 		text ~ /:latest([^A-Za-z0-9_.-]|$)/ { report("latest tag") }
 	' "$f")
