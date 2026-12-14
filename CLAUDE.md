@@ -6,7 +6,7 @@ vulnfeed is one repository with five components. The server serves CVE, CPE, OVA
 
 | Directory | What it is | Language and tools | Its rules |
 |---|---|---|---|
-| `server/` | The API server and ingester; owns the OpenAPI contract (`server/api/`) | Go, sqlc, GoReleaser | `server/CLAUDE.md`, `.claude/rules/` (path-scoped to `server/`) |
+| `server/` | The API server and ingester; owns the OpenAPI contract (`server/api/`) | Go, sqlc | `server/CLAUDE.md`, `.claude/rules/` (path-scoped to `server/`) |
 | `sdk/` | Five SDKs generated from the contract (Go, Java, Python, two TypeScript) | openapi-generator, Go `sdktool`, Maven, uv, pnpm | `sdk/CLAUDE.md` |
 | `web/` | React demo client and its nginx image | TypeScript, Vite, pnpm | `web/CLAUDE.md` |
 | `deploy/` | Helm charts, kind, Tilt and the full-stack compose files | Helm, shell, Tilt | `deploy/CLAUDE.md` |
