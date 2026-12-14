@@ -3,10 +3,11 @@
 # (TEST-006), the committed sqlc output, go mod tidy -diff, and the secret
 # scan of the whole git history.
 # CI (.github/workflows/server.yml, called by ci.yml) runs lint, the unit
-# tests, the spec diff, the breaking-change check, the sqlc check and the
-# secret scan, but neither the tests behind the integration tag nor the compose
-# deployment: run `make test-integration` and `make e2e` by hand
-# (simplify-ci-release). Releases are release-server.yml.
+# tests, the spec diff, the sqlc, tidy and release-script checks, the
+# breaking-change check and an image build; ci.yml's repo-checks runs the
+# secret scan. Neither the tests behind the integration tag nor the compose
+# deployment run there: run `make test-integration` and `make e2e` by hand
+# (simplify-ci-release). Releases are release-server.yml, from the tag.
 ENGINE ?= podman
 GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move

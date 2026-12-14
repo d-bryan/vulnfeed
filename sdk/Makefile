@@ -51,8 +51,9 @@ PNPM := $(MISE) pnpm
 # Docker writes as root unless told otherwise; rootless Podman maps to the caller.
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
-# Append a target here and a matching CI job in ../.github/workflows/sdk.yml together.
-# branch-check is not one: the root workflow branch-flow judges every pull request.
+# Append a target here and to the make call of the matching job in
+# ../.github/workflows/sdk.yml (checks, sdks or docs) together, in this order.
+# branch-check is not one: the root ci.yml's repo-checks judges every pull request.
 CHECK_TARGETS := images-check workflow-check sdktool-check spec-intake spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
 .PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
@@ -60,26 +61,26 @@ CHECK_TARGETS := images-check workflow-check sdktool-check spec-intake spec-chec
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
 
-## branch-check: a pull request into master must come from feature/<name> or dependabot/..., never from master (ADR-0023; the repository's check is the root workflow branch-flow)
+## branch-check: a pull request into master must come from feature/<name> or dependabot/..., never from master (ADR-0023; the repository's check is the branch check in the root ci.yml's repo-checks)
 # BASE_REF and HEAD_REF are a pull request's target and source branch, read by the
 # shell so a branch name is never expanded by make. Unset (a push, or a local run),
 # there is no pull request to judge and the check passes.
 branch-check: $(SDKTOOL)
 	$(SDKTOOL) branch-check --base "$$BASE_REF" --head "$$HEAD_REF"
 
-## images-check: every pinned image is a multi-platform index with linux/amd64 and linux/arm64 (job images; needs the registries)
+## images-check: every pinned image is a multi-platform index with linux/amd64 and linux/arm64 (job checks; needs the registries)
 images-check: $(SDKTOOL)
 	$(SDKTOOL) image-check
 
-## workflow-check: the lint of every root workflow (pinned actions, fixed runner images, no tag pushes), and the SDK's rules for sdk.yml (job workflows)
+## workflow-check: the lint of every root workflow (pinned actions, fixed runner images, no tag pushes), and the SDK's rules for sdk.yml (job checks)
 workflow-check: $(SDKTOOL)
 	$(SDKTOOL) workflow-lint -dir ../.github/workflows -sdk sdk.yml
 
-## sdktool-check: go vet, golangci-lint and go test for sdktool (job sdktool)
+## sdktool-check: go vet, golangci-lint and go test for sdktool (job checks)
 sdktool-check:
 	cd tools/sdktool && go vet ./... && $(GOLANGCI) run ./... && go test ./...
 
-## spec-check: subset rule fixtures, lock source guard, spec pipeline, drift (job spec)
+## spec-check: subset rule fixtures, lock source guard, spec pipeline, drift (job checks)
 spec-check: rules-check lock-source spec
 	$(SDKTOOL) drift spec
 
@@ -205,7 +206,7 @@ test-contract-java:
 test-contract-python:
 	build/venv-python/bin/pytest -q -m contract tests/python
 
-## scenarios-check: every sdk-scenarios scenario has a marked test in all five targets (job scenarios)
+## scenarios-check: every sdk-scenarios scenario has a marked test in all five targets (job docs)
 scenarios-check: $(SDKTOOL)
 	$(SDKTOOL) scenarios-check
 
@@ -275,7 +276,7 @@ changelog: $(SDKTOOL)
 compat: $(SDKTOOL)
 	$(SDKTOOL) compat
 
-## release-files: compatibility table and version rules, failing on drift (job release-files)
+## release-files: compatibility table and version rules, failing on drift (job docs)
 release-files: compat bump-check
 	$(SDKTOOL) drift README.md
 
@@ -284,7 +285,7 @@ release-pr: $(SDKTOOL)
 	CI=true $(SDKTOOL) lock source
 	$(MAKE) --no-print-directory generate docs compat
 
-## generate-check: regenerate every SDK and fail on drift (job generate)
+## generate-check: regenerate every SDK and fail on drift (job checks)
 generate-check: generate
 	$(SDKTOOL) drift $(SDK_TARGETS)
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The release job (release-charts.yml, called when release-please released the
-# charts): push the packaged charts to an OCI registry, then attach them to
-# the GitHub Release release-please already created for the tag. It refuses
-# unless
+# The release job (release-charts.yml, started by the charts/v* tag
+# release-please pushes, after release-gate.yml): push the packaged charts to
+# an OCI registry, then attach them to the GitHub Release release-please
+# already created for the tag. It refuses unless
 #   - TAG is charts/vX.Y.Z (release-please's tag for the charts component) and
 #     its X.Y.Z equals every chart's `version:` (the charts are released
 #     together), and RELEASE_VERSION, when set, equals that X.Y.Z too;

@@ -7,7 +7,7 @@ Defines when continuous integration runs the SDK's checks, which checks it alway
 ## Requirements
 
 ### Requirement: CI runs from the root workflow
-The SDK's CI workflow SHALL be a reusable workflow whose only triggers are `workflow_call` and `workflow_dispatch`, with no path filter of its own; the monorepo's root `ci.yml`, which runs on every push to `master` and every pull request that targets it (ADR-0023), SHALL call it when the pull request or push changes a path that the propagation table maps to the SDK.
+The SDK's CI workflow SHALL be a reusable workflow whose only trigger is `workflow_call`, with no path filter of its own; the monorepo's root `ci.yml`, which runs on every push to `master` and every pull request that targets it (ADR-0023), SHALL call it when the pull request changes a path that the propagation table maps to the SDK, and on every push to `master` and every manual run (ADR-M008).
 
 #### Scenario: Pull request that touches the SDK
 - **GIVEN** a pull request into `master` that changes a file under `sdk/` or `server/api/`
@@ -19,9 +19,13 @@ The SDK's CI workflow SHALL be a reusable workflow whose only triggers are `work
 - **WHEN** the root `ci.yml` runs
 - **THEN** the SDK's CI workflow is skipped
 
+#### Scenario: Push to master
+- **WHEN** the root `ci.yml` runs for a push to `master`
+- **THEN** it calls the SDK's CI workflow and every SDK job runs
+
 #### Scenario: Manual run
-- **WHEN** the SDK's CI workflow is started by hand
-- **THEN** every SDK job runs
+- **WHEN** the root `ci.yml` is started by hand (`workflow_dispatch`)
+- **THEN** it calls the SDK's CI workflow and every SDK job runs
 
 ### Requirement: Local check matches CI
 `make check` SHALL run every check that CI runs, in the same order, so that a passing `make check` predicts a passing CI run.
@@ -97,7 +101,7 @@ CI SHALL run every container step with `ENGINE=docker`, while local runs default
 - **THEN** it uses Podman
 
 ### Requirement: Only feature and Dependabot branches merge into master
-When a pull request targets `master` from a branch whose name starts with neither `feature/` nor `dependabot/` followed by a name, or when a pull request's source branch is `master`, `make branch-check` (`sdktool branch-check`, given the pull request's target and source as `BASE_REF` and `HEAD_REF`) SHALL fail and print the pull request's source branch with the rule it breaks (ADR-0023). In the monorepo the required check is the root workflow `branch-flow`, which judges every pull request; `make branch-check` is not part of `make check`.
+When a pull request targets `master` from a branch whose name starts with neither `feature/` nor `dependabot/` followed by a name, or when a pull request's source branch is `master`, `make branch-check` (`sdktool branch-check`, given the pull request's target and source as `BASE_REF` and `HEAD_REF`) SHALL fail and print the pull request's source branch with the rule it breaks (ADR-0023). In the monorepo the root `ci.yml`'s `repo-checks` job judges every pull request with the repository's rule (`scripts/branch-check.sh`), and `ci-ok` is the required check; `make branch-check` is not part of `make check`.
 
 #### Scenario: Feature branch targets master
 - **GIVEN** a pull request from `feature/add-feature` targeting `master`

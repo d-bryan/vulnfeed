@@ -48,11 +48,11 @@ The cost: refreshing is by hand until there is a pipeline (export in the vulnfee
 
 Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Only local images named `localhost/<name>:<tag>` are exempt: Tilt's builds and the images Tilt loads. The charts' defaults are the published images, pinned by index digest. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/master/deploy/CONTRIBUTING.md)).
 
-The cost is upkeep: Dependabot opens a weekly pull request into `master` to keep the action pins current, and the root `branch-flow` job accepts its `dependabot/...` branch.
+The cost is upkeep: Dependabot opens a weekly pull request into `master` to keep the action pins current, and the root branch check (in `ci.yml`'s `repo-checks`) accepts its `dependabot/...` branch.
 
 ### 5. CI checks the charts, never a cluster
 
-CI lints, renders against the cluster's Kubernetes version with kubeconform, unit-tests with helm-unittest and packages both charts. Each job calls exactly one `make` target, and `parity-check` fails if the workflows and `make check` drift apart. Everything runs locally first, under act on Podman, before any GitHub runner. A `charts/vX.Y.Z` tag, which release-please creates when its charts release pull request merges, packages the charts, pushes both to GHCR as OCI charts and attaches them to a GitHub Release ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#ci)).
+CI lints, renders against the cluster's Kubernetes version with kubeconform, unit-tests with helm-unittest and packages both charts. One job runs `make tools check`, and `parity-check` fails if a workflow step stops being one `make` call or `check` stops running the same list. Everything runs locally first, under act on Podman, before any GitHub runner. A `charts/vX.Y.Z` tag, which release-please creates when its charts release pull request merges, waits for `ci-ok` on its `master` commit, then packages the charts, pushes both to GHCR as OCI charts and attaches them to a GitHub Release ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#ci)).
 
 The cost is that CI never installs the charts. That evidence comes from `make e2e`, which runs the server's `check-sources.sh`, the SDK's Go example and two requests through the client against the stack in kind ([smoke.sh](https://github.com/d-bryan/vulnfeed/blob/master/deploy/scripts/smoke.sh)).
 

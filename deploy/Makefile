@@ -155,9 +155,9 @@ ci-pr-master-bad: ## Passes only if ci.yml's repo-checks job, under act, refuses
 
 # The release for the charts' version tag, as a dry run: nothing is pushed or
 # uploaded off GitHub Actions (scripts/release.sh prints the commands). It
-# runs make release, the step release-charts.yml runs, without act: the
-# workflow is only callable (workflow_call), so act has no event to start it
-# with. The tag must be on master; locally the work usually isn't yet, so this
+# runs make release, the step release-charts.yml's release job runs, without
+# act: under act its gate would wait for a ci-ok check run that only GitHub
+# has. The tag must be on master; locally the work usually isn't yet, so this
 # checks it against the current branch.
 CHART_VERSION = $(shell sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' charts/vulnfeed/Chart.yaml)
 .PHONY: ci-release

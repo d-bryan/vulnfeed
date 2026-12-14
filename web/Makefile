@@ -27,7 +27,8 @@ REPO_ROOT = $(shell git rev-parse --show-toplevel)
 # act GITHUB_TOKEN by name, and adds --container-daemon-socket=- (the socket
 # path does not exist inside the Podman VM) and the container architecture;
 # act ignores host-reaching flags in a project .actrc. ACT_ARGS adds act
-# arguments: ACT_ARGS='-j web' with `make ci-pr` (ci.yml's web job).
+# arguments: ACT_ARGS='-j changes' with `make ci-pr` (what the pull request
+# would check).
 define act_run
 	@host='$(ACT_DOCKER_HOST)'; \
 	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
@@ -85,7 +86,10 @@ ci: ## ci: the web workflow's check job (../.github/workflows/web.yml) under act
 	$(call act_run,workflow_call -W .github/workflows/web.yml -j check)
 
 # The root ci.yml as a pull request from a feature branch into master: its
-# changes job decides which workflows run, as on GitHub.
+# changes job decides which workflows run, as on GitHub. Jobs that need a
+# container engine (the server and web image jobs, the SDK's generator and
+# contract steps) fail here, since act-run.sh withholds it: pick others with
+# ACT_ARGS.
 ci-pr: ## ci-pr: the root CI workflow under act, as a pull request into master (event: ../.github/act/pull_request.json)
 	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
 

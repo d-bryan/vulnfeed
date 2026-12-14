@@ -15,29 +15,32 @@ make check     # typecheck, oxlint, vitest, prettier --check, README links, scri
 
 ## CI
 
-[`web.yml`](../.github/workflows/web.yml) is a reusable workflow. The root orchestrator, `../.github/workflows/ci.yml`, calls it on pull requests into `master` and pushes to `master` when the changed paths touch `web/`, the SDK package (`sdk/typescript-fetch/`) or the root workspace files. It has one job, `check`, which installs once and runs each `make` target above as its own step, so `make check` runs exactly what CI does. It deploys and publishes nothing; only a release does (next section).
+[`web.yml`](../.github/workflows/web.yml) is a reusable workflow. The root orchestrator, `../.github/workflows/ci.yml`, calls it on a pull request into `master` when the changed paths touch `web/`, the SDK package (`sdk/typescript-fetch/`) or the root workspace files, and on every push to `master`. It has two jobs. `check` takes node and pnpm from the mise pins, installs once and runs `make check`, so the local command and CI cannot drift. `image` runs `make nginx-test PODMAN=docker`: it builds `web/Dockerfile` and checks its nginx template, which a release would otherwise find late. It deploys and publishes nothing; only a release does (next section).
 
 ### Running it locally with act
 
 ```sh
-make ci      # web.yml, as a manual dispatch
+make ci      # web.yml's check job, as a workflow_call
 make ci-pr   # the root ci.yml, as a pull request from feature/example into master
 ```
 
-Both need [act](https://github.com/nektos/act) and a container engine. They use `DOCKER_HOST` when it is set; otherwise the running Podman machine's API socket (macOS), or Podman's own socket (Linux). Start Podman first with `podman machine start`. act runs from the repository root through [`deploy/scripts/act-run.sh`](../deploy/scripts/act-run.sh), which uses a clone when this is a git worktree; the root [`.actrc`](../.actrc) maps `ubuntu-24.04` to the `catthehacker/ubuntu:act-24.04` runner image and the pull request event is [`.github/act/pull_request.json`](../.github/act/pull_request.json). `ACT_ARGS` adds act arguments, for example `ACT_ARGS='-j check'` with `make ci` (the job of `web.yml`) or `ACT_ARGS='-j web'` with `make ci-pr` (the `web` job of `ci.yml`).
+Both need [act](https://github.com/nektos/act) and a container engine. They use `DOCKER_HOST` when it is set; otherwise the running Podman machine's API socket (macOS), or Podman's own socket (Linux). Start Podman first with `podman machine start`. act runs from the repository root through [`deploy/scripts/act-run.sh`](../deploy/scripts/act-run.sh), which uses a clone when this is a git worktree; the root [`.actrc`](../.actrc) maps `ubuntu-24.04` to the `catthehacker/ubuntu:act-24.04` runner image and the pull request event is [`.github/act/pull_request.json`](../.github/act/pull_request.json). `ACT_ARGS` adds act arguments, for example `ACT_ARGS='-j changes'` with `make ci-pr` (what the pull request would check). act gets no container engine inside the jobs, so the image jobs (`web.yml`'s `image`, `server.yml`'s `image`) fail under `make ci-pr`; run `make nginx-test` on the host instead.
 
 act copies the working tree, uncommitted changes included, and does not apply the workflow's `branches` or `paths` filters. Both targets name their workflow (`-W`), so no other workflow runs under them.
 
 ## Releases
 
-The version is `package.json`'s `version`. [release-please](../release-please-config.json) opens a release PR from the Conventional Commits that touch `web/`; merging it bumps `web/package.json`, writes `CHANGELOG.md`, tags `web/vX.Y.Z` on `master` and creates the GitHub Release. The root `release.yml` then calls [`release-web.yml`](../.github/workflows/release-web.yml), which:
+The version is `package.json`'s `version`. [release-please](../release-please-config.json) opens a release PR from the Conventional Commits that touch `web/`; merging it bumps `web/package.json`, writes `CHANGELOG.md`, tags `web/vX.Y.Z` on `master` and creates the GitHub Release. The tag push starts [`release-web.yml`](../.github/workflows/release-web.yml), which runs [`images.yml`](../.github/workflows/images.yml):
 
-1. `verify`: checks that the tag is `web/vX.Y.Z`, on `master`, and that `web/package.json` says `X.Y.Z` ([`scripts/release-check.sh`](scripts/release-check.sh)), then runs `make check`;
-2. `image`: builds `web/Dockerfile` with the repository root as the context, for `linux/amd64` and `linux/arm64`, and pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z` and `:X.Y`, never `latest`, with OCI labels (the `source` label links the package to this repository).
+1. `gate` ([`release-gate.yml`](../.github/workflows/release-gate.yml)): checks that the tag is `web/vX.Y.Z`, on `master`, that the manifest and `web/package.json` say `X.Y.Z` ([`scripts/release-check.sh`](scripts/release-check.sh)), and waits for `ci-ok` on the tagged commit, whose `master` run already ran `make check` and the image test;
+2. `build`: builds `web/Dockerfile` with the repository root as the context, for `linux/amd64` and `linux/arm64`, and pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z`, and `:X.Y` when it is the newest release of that minor, never `latest`, with OCI labels (the `source` label links the package to this repository);
+3. `bump`: for the newest release only, opens the pull request that pins the image in `deploy/`.
+
+To rebuild an existing release's image alone, dispatch `images.yml` from `master` with its tag.
 
 It creates no GitHub Release (release-please already did). A tag that fails a check is never moved or deleted: fix `master` and let release-please cut the next patch version. After the first release, the package's visibility is set to public once, in its settings on GitHub.
 
-`make ci-release TAG=web/vX.Y.Z` runs `verify` under act for a local tag, from a clone that has `origin/master`; its event skips `image`, so nothing is published.
+`make ci-release TAG=web/vX.Y.Z` runs the gate's tag checks (`scripts/release-gate.sh`) for a local tag, from a clone that has `origin/master`; nothing is built or published.
 
 ## Upgrading a local stack from PostgreSQL
 

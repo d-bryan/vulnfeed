@@ -14,7 +14,7 @@ Prove the change works and report the evidence. Never say a step passed without 
 Run `git status --short` and `git diff --name-only master...HEAD`. Sort the changed paths:
 
 - **runtime:** `charts/*/templates/**`, `charts/*/values.yaml`, `charts/*/files/**`, `values/dev/**`, `kind/**`, `scripts/smoke.sh`, `compose/**`, and the root `Tiltfile` (`../Tiltfile` from `deploy/`; it moved to the repository root in MR-DEP-020)
-- **ci:** the root workflows `../.github/workflows/{ci,branch-flow,deploy,deploy-*,release,release-charts}.yml`, `../.github/act/**`, `../.actrc`, `Makefile`, `scripts/*-check.sh`, `mise.toml` (the workflows and act files moved to the repository root in Phase 4)
+- **ci:** the root workflows `../.github/workflows/{ci,deploy,release-gate,release-charts}.yml`, `../.github/act/**`, `../.actrc`, `Makefile`, `scripts/*-check.sh`, `mise.toml` (the workflows and act files moved to the repository root in Phase 4)
 - **docs only:** `*.md`, `docs/**`
 
 If a `make` target named below doesn't exist yet (the plan builds them task by task), say so in the report. Don't skip it silently.
@@ -32,8 +32,8 @@ This covers version-check, lint, render-check (kubeconform + digest + no NodePor
 
 Requires the Podman machine to be running (`podman machine list`).
 
-- `make ci` (the charts' chain, `deploy.yml`): every job must succeed.
-- If **ci** paths changed, also run `make ci-pr-master-bad` (the root branch-flow check under act). It must exit 0, and its log must contain `only feature/<name> branches merge into master`.
+- `make ci` (the charts' CI, `deploy.yml`): its job must succeed.
+- If **ci** paths changed, also run `make ci-pr-master-bad` (the branch check in the root `ci.yml`'s `repo-checks`, under act). It must exit 0, and its log must contain `only feature/<name> branches merge into master`.
 
 ## 4. End to end: when runtime paths changed
 

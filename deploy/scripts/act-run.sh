@@ -16,12 +16,14 @@
 #   re-fetching it for every job: parallel jobs re-fetching one action read
 #   it half-written.
 # - No --artifact-server-path: act's artifact server binds a LAN address the
-#   Podman VM's containers can't use here, so deploy-package.yml skips its upload
-#   under act (if: !env.ACT), and the release job packages for itself.
+#   Podman VM's containers can't use here; no job this runs uploads an
+#   artifact, and the release job packages for itself.
 # - --container-daemon-socket=- stops act bind-mounting the socket into the
-#   jobs: on macOS its path doesn't exist inside the Podman VM, and the jobs
-#   don't need a container engine. act ignores host-reaching flags in a
-#   project .actrc, so it is passed here.
+#   jobs: on macOS its path doesn't exist inside the Podman VM. So a job that
+#   needs a container engine (server.yml's and web.yml's image jobs, the SDK's
+#   generator and contract steps) fails here: run those on the host, or pick
+#   other jobs with -j. act ignores host-reaching flags in a project .actrc,
+#   so it is passed here.
 # - --container-architecture is always set, to linux/amd64, the architecture
 #   of GitHub's ubuntu-24.04 runners. Without it act takes whichever variant
 #   of the runner image is already cached, so the jobs ran amd64 or arm64 by

@@ -22,20 +22,20 @@ I kept the branch naming rule rather than going back to any branch name. A check
 
 ## How the repository holds it
 
-One check holds the flow for the whole repository: the `branch-flow` job, which the root `ci.yml` calls on every run, runs `scripts/branch-check.sh` ([branch-flow.yml](https://github.com/d-bryan/vulnfeed/blob/master/.github/workflows/branch-flow.yml), [branch-check.sh](https://github.com/d-bryan/vulnfeed/blob/master/scripts/branch-check.sh)). It fails a pull request into `master` from anything but `feature/<name>`, `dependabot/...` or release-please's release branch, and any pull request from `master`. Each component's own workflow then checks what a pull request changed in it, so a pull request that touches only `docs/` runs only the docs component's workflow, beside the shared `changes`, `repo-checks`, `branch-flow` and `ci-ok` jobs.
+One check holds the flow for the whole repository: the first step of the root `ci.yml`'s `repo-checks` job, which runs on every pull request and push, runs `scripts/branch-check.sh` ([ci.yml](https://github.com/d-bryan/vulnfeed/blob/master/.github/workflows/ci.yml), [branch-check.sh](https://github.com/d-bryan/vulnfeed/blob/master/scripts/branch-check.sh)). It fails a pull request into `master` from anything but `feature/<name>`, `dependabot/...` or release-please's release branch, and any pull request from `master`. Each component's own workflow then checks what a pull request changed in it, so a pull request that touches only `docs/` runs only the docs component's workflow, beside the shared `changes`, `repo-checks` and `ci-ok` jobs. A push to `master` runs every component's checks once more, and the releases wait for that run.
 
 Sources: [the root CONTRIBUTING, Branches](https://github.com/d-bryan/vulnfeed/blob/master/CONTRIBUTING.md#branches), [vulnfeed CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/master/server/CONTRIBUTING.md), [ADR-0023](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0023-feature-branches-merge-into-master.md), [client CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/master/web/CONTRIBUTING.md), [charts CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/master/deploy/CONTRIBUTING.md).
 
-The charts also test the refusal itself: `make ci-pr-master-bad` runs the root `ci.yml` under act with the retired integration branch as the head of a pull request into `master`, and passes only when `branch-flow` fails with its own message ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#ci)).
+The charts also test the refusal itself: `make ci-pr-master-bad` runs the root `ci.yml` under act with the retired integration branch as the head of a pull request into `master`, and passes only when `repo-checks` fails with the branch check's own message ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#ci)).
 
-On GitHub, the repository has two rulesets. `master` cannot be deleted or force-pushed, and only I can create, move or delete a release tag (`server/v*`, `sdk/v*`, `sdk/go/v*`, `web/v*`, `charts/v*`, and the older `v*`). Neither ruleset requires a pull request or a passing check, so those rules live in CONTRIBUTING and in the `branch-flow` job.
+On GitHub, the repository has two rulesets. `master` cannot be deleted or force-pushed, and only I can create, move or delete a release tag (`server/v*`, `sdk/v*`, `sdk/go/v*`, `web/v*`, `charts/v*`, and the older `v*`). The `master` ruleset also requires the `ci-ok` check, which covers the branch check, but no pull request, so the rest of the flow lives in CONTRIBUTING.
 
 ## The rules that hold for every component
 
 - Start every branch from `master` as `feature/<name>`.
 - Merge it into `master` with a merge commit, never a squash or a rebase, so the branch's commits and the checks recorded on them reach `master` unchanged.
 - Push nothing to `master` except those merges. Coding agents push nothing at all; I do.
-- Cut release tags on `master` only. The server's, the client's and the charts' release workflows each refuse a tag whose commit is not on `master`, and the server's job for it is `tag-on-master`.
+- Cut release tags on `master` only. Every release workflow (server, SDK, client, charts) starts with the same gate, `release-gate.yml`, which refuses a tag whose commit is not on `master` and waits for `ci-ok` on that commit.
 - `make check` runs what CI runs, so a branch can be checked before it is pushed. The client and the charts also run their workflows locally under act.
 
 Older history keeps its merges through the integration branch, and the archived plans and design docs still describe it: they record how the repos worked at the time.
