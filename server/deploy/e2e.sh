@@ -14,6 +14,11 @@ cd "$(dirname "$0")/.."
 # the shell (make export, deploy/README.md) would bind that directory instead
 # and load this run's data into it. compose lets the shell override --env-file.
 unset VULNFEED_DATA
+# The version the images built below report (compose.yaml's build args): a
+# snapshot of this checkout, as `make image` builds. Unset or empty, compose
+# falls back to 0.0.0-snapshot.
+VULNFEED_VERSION=$(scripts/snapshot-version.sh) || VULNFEED_VERSION=
+export VULNFEED_VERSION
 
 PROJECT=vulnfeed-e2e
 PORT=8080

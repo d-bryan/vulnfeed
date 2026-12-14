@@ -18,6 +18,11 @@ services:
       context: ..
       dockerfile: Dockerfile
       target: serve
+      # The version `vulnfeed version` reports and the image label say. deploy/e2e.sh
+      # sets VULNFEED_VERSION from scripts/snapshot-version.sh; elsewhere it is
+      # the Dockerfile's own fallback, a valid SemVer without a revision.
+      args:
+        VERSION: ${VULNFEED_VERSION:-0.0.0-snapshot}
     # VULNFEED_IMAGE and VULNFEED_INGEST_IMAGE name other images, such as the
     # published ghcr.io ones; unset, compose builds and runs the :local tags
     # (vulnfeed-client includes this file and relies on that default).
@@ -76,6 +81,8 @@ services:
       context: ..
       dockerfile: Dockerfile
       target: ingest
+      args:
+        VERSION: ${VULNFEED_VERSION:-0.0.0-snapshot}
     # `run --rm ingest <source> [flags]` appends its arguments.
     entrypoint:
       [

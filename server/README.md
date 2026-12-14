@@ -132,7 +132,7 @@ Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned in 
 Run `mise trust && mise install` once in the checkout before any `make` target: `mise.toml` pins Go 1.27.4, the version in `go.mod`'s toolchain line, and with mise activated in your shell (or through `mise exec -- make check`) that Go is the one the build uses, whatever the host's package manager has installed.
 
 ```sh
-make build              # bin/vulnfeed
+make build              # bin/vulnfeed, reporting the snapshot version (scripts/snapshot-version.sh)
 make test               # unit tests with the race detector
 make test-integration   # the unit tests with the integration build tag
 make lint               # golangci-lint
@@ -151,7 +151,7 @@ make release-snapshot   # every archive and checksums.txt into dist/, named for 
 cd dist && shasum -a 256 -c checksums.txt
 ```
 
-`scripts/release-archives.sh` builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64: a `tar.gz` per target (`zip` for Windows) holding the binary, `LICENSE`, `README.md` and the third-party licences, and a SHA-256 `checksums.txt`. Linux is the supported and tested runtime, the one the images and the compose deployment use; the Windows and macOS builds compile but are not tested beyond `version`. `vulnfeed version` reports the commit's revision; its `version` field reads `(devel)` because Go stamps a module version only when `go.mod` is at the repository root, which it no longer is.
+`scripts/release-archives.sh` builds `vulnfeed` with CGO off for Linux, Windows and macOS on amd64 and arm64: a `tar.gz` per target (`zip` for Windows) holding the binary, `LICENSE`, `README.md` and the third-party licences, and a SHA-256 `checksums.txt`. Linux is the supported and tested runtime, the one the images and the compose deployment use; the Windows and macOS builds compile but are not tested beyond `version`. `vulnfeed version` always reports a SemVer in its `version` field, set at link time (`-ldflags -X`) because Go stamps a module version only when `go.mod` is at the repository root, which it no longer is: exactly `X.Y.Z` in a release archive and a release image, and `<next patch>-snapshot+<12-character revision>` (with `.dirty` after the revision for a modified tree, from `scripts/snapshot-version.sh`) in anything built here: `make build`, `make image`, `make release-snapshot`. A plain `go build` or `go run` reports `0.0.0-snapshot+<revision>`, and `go install .../server/cmd/vulnfeed@server/vX.Y.Z` reports `X.Y.Z`. The `revision` field is the full commit.
 
 ## Design
 

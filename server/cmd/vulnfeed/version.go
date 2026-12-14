@@ -30,12 +30,14 @@ type versionReport struct {
 }
 
 // newVersionReport builds the report from build info as
-// debug.ReadBuildInfo returns it. Since Go 1.24 the toolchain stamps the main
-// module's version from the VCS tag or commit (with +dirty for a modified
-// tree), so no -ldflags -X is needed.
+// debug.ReadBuildInfo returns it. The version is buildinfo.VersionIn's: the
+// -ldflags -X value the release and snapshot builds set, else the module
+// version of a go install, else a 0.0.0-snapshot fallback. Go's own VCS
+// stamping is no source: it leaves "(devel)" when go.mod is not at the
+// repository root.
 func newVersionReport(info *debug.BuildInfo, ok bool) versionReport {
 	r := versionReport{
-		Version:   buildinfo.Unknown,
+		Version:   buildinfo.VersionIn(info, ok),
 		Go:        buildinfo.Unknown,
 		Upstreams: make(map[string]string, len(upstreamModules)),
 	}
@@ -45,7 +47,6 @@ func newVersionReport(info *debug.BuildInfo, ok bool) versionReport {
 	if !ok || info == nil {
 		return r
 	}
-	r.Version = info.Main.Version
 	r.Go = info.GoVersion
 	for _, s := range info.Settings {
 		switch s.Key {

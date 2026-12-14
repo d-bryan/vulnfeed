@@ -22,12 +22,16 @@ RAW_TAG="${1:-$(git describe --tags --exact-match --match 'server/v[0-9]*' --mat
 RAW_TAG="${RAW_TAG#server/}"
 TARGET_FILTER="${2:-}"
 
-if [[ -z "$RAW_TAG" || ! "$RAW_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+if [[ -z "$RAW_TAG" || ! "$RAW_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
   echo "Usage: $0 <[server/]vX.Y.Z> [serve|ingest|data]" >&2
   echo "Error: Pass a valid semver tag (e.g., server/v0.1.0 or v0.1.0) or check out a tagged commit." >&2
   exit 1
 fi
 
+# Release images: the binary inside reports exactly this X.Y.Z (the Dockerfile
+# feeds the VERSION build argument into -ldflags -X) and the OCI label says the
+# same. A pre-release (X.Y.Z-rc.1) keeps its suffix. Build metadata (+...) is
+# refused above: the version is also the image tag, and a tag cannot hold a +.
 VERSION="${RAW_TAG#v}"
 MINOR_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
 REVISION="$(git rev-parse HEAD)"

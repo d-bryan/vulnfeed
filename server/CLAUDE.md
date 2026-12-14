@@ -105,8 +105,11 @@ make api-breaking BASE=<ref>            # TEST-006: oasdiff against <ref>'s api/
 make hooks-test                         # table tests for .claude/hooks
 make secret-scan                        # gitleaks over every commit of every ref; a finding fails it (triage rule in the root .gitleaksignore)
 make licences                           # licence of every linked module into build/licences
-make release-snapshot / release-test    # local archives in dist/ (scripts/release-archives.sh), nothing published / check the release scripts
+make release-snapshot / release-test    # local archives in dist/ (scripts/release-archives.sh), nothing published / check the release scripts (they run the built binary's `version`)
 make image / image-data [IMAGE_TAG=x]   # serve and ingest as localhost/vulnfeed{,-ingest}:x (default local) / the data image from the export in DEST; image-version takes x from the latest server tag (server/vX.Y.Z or vX.Y.Z)
+# `vulnfeed version` is never (devel): internal/buildinfo.version, set with -ldflags -X, is X.Y.Z in a release (archives, release images) and
+# <next patch>-snapshot+<rev12>[.dirty] in every build made here (make build/image, release-snapshot; scripts/snapshot-version.sh, BUILD_VERSION=
+# overrides). A plain go build falls back to 0.0.0-snapshot+<rev>; a go install of a tag keeps its module version.
 make up                                 # owner's stack (vulnfeed-local), no data. Its clean-image step force-removes localhost/vulnfeed{,-ingest}:local only (rmi --force), recreating a running serve
 make sync                               # ingest $(SYNC) (default all) into the running vulnfeed-local stack; exit 3 warns, 1/2 fail
 make down / make clean                  # stop vulnfeed-local (volume kept) / also delete its volume vfdata (every published source) and bin/. Never run clean on the owner's data without asking

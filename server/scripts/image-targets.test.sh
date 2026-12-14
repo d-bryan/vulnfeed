@@ -76,7 +76,28 @@ expect "builds serve as :0.1.2" has "$log" "build --target serve -t localhost/vu
 expect "builds ingest as :0.1.2" has "$log" "build --target ingest -t localhost/vulnfeed-ingest:0.1.2"
 refuse "does not build the data target" has "$log" "--target data"
 refuse "CREATED and REVISION are not empty" empty_label "$log"
-expect "the VERSION label is the tag" has "$log" "--build-arg VERSION=0.1.2"
+# The binary in the serve and ingest images reports BUILD_VERSION, a SemVer
+# snapshot of this tree (the Dockerfile's build stage links it in with -X, and
+# the OCI version label says the same); the image tag is only the tag.
+snapshot_arg() { grep -cE -- '--build-arg VERSION=[0-9]+\.[0-9]+\.[0-9]+-snapshot(\+[0-9a-f]{12}(\.dirty)?)?( |$)' "$1"; }
+expect "both builds pass VERSION as a SemVer snapshot" is "$(snapshot_arg "$log")" 2
+refuse "and not the tag, which is not what the binary reports" has "$log" "--build-arg VERSION=0.1.2"
+log=$tmp/build-version.log
+run "$log" image BUILD_VERSION=0.5.0-snapshot+abcdef012345
+expect "BUILD_VERSION overrides the snapshot (serve and ingest)" is "$(grep -cF -- '--build-arg VERSION=0.5.0-snapshot+abcdef012345' "$log")" 2
+log=$tmp/empty-version.log
+export STUB_EXISTING="localhost/vulnfeed:local"
+run "$log" image BUILD_VERSION=
+refuse "an empty BUILD_VERSION fails make image" is "$code" 0
+expect "and says so" has "$log.out" "BUILD_VERSION is empty"
+refuse "and removes and builds nothing" has "$log" "rmi"
+refuse "(no build either)" has "$log" "build"
+run "$log" build BUILD_VERSION=
+refuse "an empty BUILD_VERSION fails make build" is "$code" 0
+log=$tmp/build.log
+run "$log" -n build BUILD_VERSION=0.5.0-snapshot+abcdef012345
+expect "make build links the version in with -X" has "$log.out" "-X github.com/d-bryan/vulnfeed/server/internal/buildinfo.version=0.5.0-snapshot+abcdef012345"
+log=$tmp/image.log
 
 # The default tag stays local, what deploy/compose.yaml runs.
 log=$tmp/default.log
@@ -85,6 +106,19 @@ run "$log" image
 expect "default IMAGE_TAG is local (serve)" has "$log" "-t localhost/vulnfeed:local"
 expect "default IMAGE_TAG is local (ingest)" has "$log" "-t localhost/vulnfeed-ingest:local"
 refuse "skips tags that do not exist" has "$log" "rmi "
+
+# The build stage's ARG VERSION comes after every layer that does not use it
+# (a build argument is part of the cache key of each later layer, and the
+# version changes with every commit): `make licences` re-downloads its tool
+# modules, so an offline rebuild with a warm cache fails if it is rerun.
+build_line() { awk -v pat="$1" '/^FROM /{ stage = ($0 ~ / AS build$/) } stage && $0 ~ pat { print NR; exit }' "$root/Dockerfile"; }
+arg_line=$(build_line '^ARG VERSION=')
+expect "the build stage declares ARG VERSION" test -n "$arg_line"
+for pat in '^COPY Makefile' '^COPY tools/go-licenses' '^RUN make licences' '^RUN mkdir -p /out/vfdata'; do
+	line=$(build_line "$pat")
+	expect "'$pat' comes before ARG VERSION, so a new version keeps its layer" test -n "$line" -a "${line:-0}" -lt "${arg_line:-0}"
+done
+expect "ARG VERSION comes right before the go build that uses it" is "$(build_line '^RUN CGO_ENABLED=0')" "$((arg_line + 2))"
 
 # image-data refuses a missing or empty DEST, before any build.
 mkdir -p "$tmp/empty"
@@ -102,6 +136,7 @@ log=$tmp/data.log
 run "$log" image-data DEST="$tmp/export" IMAGE_TAG=0.1.2
 expect "image-data with an export exits 0" is "$code" 0
 expect "builds vulnfeed-data as :0.1.2" has "$log" "build --target data -t localhost/vulnfeed-data:0.1.2"
+expect "the data image's VERSION label stays the tag" has "$log" "--build-arg VERSION=0.1.2"
 expect "its context is DEST and its file the repo's Dockerfile" has "$log" "-f $root/Dockerfile $tmp/export"
 refuse "image-data removes nothing" has "$log" "rmi "
 

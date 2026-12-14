@@ -139,6 +139,9 @@ jobs:
           # built from the tag's.
           labels: |
             org.opencontainers.image.revision=${{ steps.ver.outputs.revision }}
+      # VERSION is the bare X.Y.Z: the Dockerfile links it into the binary
+      # (`vulnfeed version` reports exactly it, DEV-SRV-2) and writes it to the
+      # OCI version label.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
@@ -151,7 +154,7 @@ jobs:
             CREATED=${{ steps.meta.outputs.created }}
             REVISION=${{ steps.ver.outputs.revision }}
             URL=${{ github.server_url }}/${{ github.repository }}
-            VERSION=${{ steps.meta.outputs.version }}
+            VERSION=${{ steps.ver.outputs.version }}
 
   archives:
     # The six archives and checksums.txt (scripts/release-archives.sh, D3: no

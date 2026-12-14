@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Checks the release scripts: latest-version.sh and release-images.sh (with a
-# stub podman) against a scratch repository with one tag series per monorepo
+# Checks the release scripts: latest-version.sh, snapshot-version.sh and
+# release-images.sh (with a stub podman) against a scratch repository with one tag series per monorepo
 # component, and release-archives.sh against this tree, for two platforms, with
-# a stub licences directory so it needs no go-licenses run. Run it as make
-# release-test.
+# a stub licences directory so it needs no go-licenses run. It runs the
+# archives' own binary for this host and checks the version it reports
+# (DEV-SRV-2). Run it as make release-test.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -60,6 +61,48 @@ refuse "an unknown option fails" latest --nope
 g tag -d server/v0.1.4 >/dev/null
 expect "without a server/ tag the pre-monorepo v0.1.3 is still found" is "$(latest)" "0.1.3"
 
+# --- snapshot-version.sh: the version of a non-release build ---------------
+
+rev12=$(g rev-parse HEAD | cut -c1-12)
+snapver() { (cd "$repo" && "$root/scripts/snapshot-version.sh" "$@" 2>"$tmp/snap.err"); }
+expect "snapshot after v0.1.3 is 0.1.4-snapshot+<12-char revision>" is "$(snapver)" "0.1.4-snapshot+$rev12"
+expect "the revision is 12 characters" is "$(snapver | sed 's/.*+//' | tr -d '\n' | wc -c | tr -d ' ')" 12
+g tag server/v0.1.8
+expect "a server/ tag is the base too: server/v0.1.8 gives 0.1.9" is "$(snapver)" "0.1.9-snapshot+$rev12"
+g tag -d server/v0.1.8 >/dev/null
+g tag server/v0.3.0-rc.1
+refuse "a pre-release latest tag is refused, like release-archives.sh --snapshot" snapver
+expect "and the message says to pass --base" has "$tmp/snap.err" "pre-release"
+expect "--base still works then" is "$(snapver --base 0.2.9)" "0.2.10-snapshot+$rev12"
+g tag -d server/v0.3.0-rc.1 >/dev/null
+expect "a patch with a leading zero is decimal: --base 0.1.08 gives 0.1.9" is "$(snapver --base 0.1.08)" "0.1.9-snapshot+$rev12"
+expect "--base 0.2.9 gives 0.2.10-snapshot" is "$(snapver --base 0.2.9)" "0.2.10-snapshot+$rev12"
+expect "--base takes a server/v prefix" is "$(snapver --base server/v1.0.0)" "1.0.1-snapshot+$rev12"
+refuse "--base that is not X.Y.Z fails" snapver --base 1.0
+refuse "--base without a value fails" snapver --base
+refuse "an unknown option fails" snapver --nope
+echo changed >"$repo/tracked.txt"
+g add tracked.txt
+g commit -q -m tracked
+rev12=$(g rev-parse HEAD | cut -c1-12)
+expect "a clean tree has no .dirty" is "$(snapver)" "0.1.4-snapshot+$rev12"
+echo changed again >>"$repo/tracked.txt"
+expect "a modified tracked file adds .dirty to the build metadata" is "$(snapver)" "0.1.4-snapshot+$rev12.dirty"
+g checkout -q -- tracked.txt
+echo new >"$repo/untracked.txt"
+expect "so does an untracked file, as Go's vcs.modified counts it" is "$(snapver)" "0.1.4-snapshot+$rev12.dirty"
+rm "$repo/untracked.txt"
+expect "clean again" is "$(snapver)" "0.1.4-snapshot+$rev12"
+# No release tag (a shallow clone) and no repository: still a valid SemVer.
+mkdir "$tmp/notags" "$tmp/nogit"
+git -C "$tmp/notags" init -q
+git -C "$tmp/notags" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q --allow-empty -m one
+nrev=$(git -C "$tmp/notags" rev-parse HEAD | cut -c1-12)
+expect "no release tag: 0.0.0-snapshot+<revision>, the fallback of a plain go build" \
+	is "$(cd "$tmp/notags" && "$root/scripts/snapshot-version.sh" 2>/dev/null)" "0.0.0-snapshot+$nrev"
+expect "no git repository: 0.0.0-snapshot" \
+	is "$(cd "$tmp/nogit" && GIT_CEILING_DIRECTORIES="$tmp" "$root/scripts/snapshot-version.sh" 2>/dev/null)" "0.0.0-snapshot"
+
 # --- release-images.sh: which tag it takes ---------------------------------
 
 # A stub podman logs its arguments, so no image is built.
@@ -81,8 +124,12 @@ images server/v0.1.4
 expect "release-images takes server/v0.1.4" is "$code" 0
 expect "and builds :0.1.4, without the prefix" has "$STUB_LOG" "--manifest=localhost/vulnfeed:0.1.4"
 expect "and the minor tag 0.1" has "$tmp/images.out" "[0.1.4, 0.1]"
+expect "the VERSION build argument (label and the binary's -X version) is exactly 0.1.4" has "$STUB_LOG" "--build-arg VERSION=0.1.4"
 images v0.1.3
 expect "release-images still takes a pre-monorepo v0.1.3" is "$code" 0
+images server/v0.1.4+build.5
+expect "release-images refuses build metadata (a + cannot be in an image tag)" is "$([ "$code" -ne 0 ] && echo refused)" refused
+refuse "and builds nothing" has "$STUB_LOG" "build"
 images sdk/v0.1.4
 expect "release-images refuses sdk/v0.1.4" is "$([ "$code" -ne 0 ] && echo refused)" refused
 images ""
@@ -175,6 +222,30 @@ expect "snapshot after 0.1.99 is 0.1.100-snapshot" test -f "$tmp/snap/vulnfeed_0
 PLATFORMS="linux/amd64" archives "$tmp/snap2" --snapshot --base server/v0.2.0
 expect "snapshot after server/v0.2.0 is 0.2.1-snapshot" test -f "$tmp/snap2/vulnfeed_0.2.1-snapshot_linux_amd64.tar.gz"
 
+# `vulnfeed version` of the archive's own binary (the one for this host): a
+# release reports exactly X.Y.Z, never (devel) and never a v or server/ prefix;
+# a snapshot reports <incpatch>-snapshot+<12-char revision>, with .dirty when
+# this tree is modified.
+host=$(go env GOOS)/$(go env GOARCH)
+host_name=${host%/*}_${host#*/}
+reported() { "$1" version | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
+PLATFORMS="$host" archives "$tmp/run" server/v0.1.4
+mkdir "$tmp/run-x"
+tar -xzf "$tmp/run/vulnfeed_0.1.4_$host_name.tar.gz" -C "$tmp/run-x"
+expect "the release binary reports exactly 0.1.4" is "$(reported "$tmp/run-x/vulnfeed")" "0.1.4"
+PLATFORMS="$host" archives "$tmp/run-pre" 0.2.0-rc.1
+mkdir "$tmp/run-pre-x"
+tar -xzf "$tmp/run-pre/vulnfeed_0.2.0-rc.1_$host_name.tar.gz" -C "$tmp/run-pre-x"
+expect "a pre-release binary reports 0.2.0-rc.1" is "$(reported "$tmp/run-pre-x/vulnfeed")" "0.2.0-rc.1"
+mkdir "$tmp/snap-x"
+PLATFORMS="$host" archives "$tmp/snap-run" --snapshot --base 0.1.99
+tar -xzf "$tmp/snap-run/vulnfeed_0.1.100-snapshot_$host_name.tar.gz" -C "$tmp/snap-x"
+head_rev=$(git rev-parse HEAD | cut -c1-12)
+snap_reported=$(reported "$tmp/snap-x/vulnfeed")
+expect "the snapshot binary reports 0.1.100-snapshot+<this commit's 12 characters>[.dirty]" \
+	is "$([ "$snap_reported" = "0.1.100-snapshot+$head_rev" ] || [ "$snap_reported" = "0.1.100-snapshot+$head_rev.dirty" ] && echo ok)" ok
+expect "and its archive name has no build metadata" test -f "$tmp/snap-run/vulnfeed_0.1.100-snapshot_$host_name.tar.gz"
+
 # Refusals build nothing.
 expect "a version without a patch is refused" rejects "$tmp/bad" 1.2
 expect "a word is refused" rejects "$tmp/bad" latest
@@ -182,6 +253,11 @@ expect "no version is refused" rejects "$tmp/bad"
 expect "--snapshot with a version is refused" rejects "$tmp/bad" --snapshot 0.1.4
 expect "--base without --snapshot is refused" rejects "$tmp/bad" --base 0.1.4 0.1.5
 expect "a snapshot base that is not X.Y.Z is refused" rejects "$tmp/bad" --snapshot --base 0.1
+expect "a snapshot base that is a pre-release is refused" rejects "$tmp/bad" --snapshot --base 0.2.0-rc.1
+expect "a release version with a leading zero is refused" rejects "$tmp/bad" 01.2.3
+expect "a pre-release numeric identifier with a leading zero is refused" rejects "$tmp/bad" 1.2.3-rc.01
+PLATFORMS="linux/amd64" archives "$tmp/snap08" --snapshot --base 0.1.08
+expect "a snapshot base with a leading zero patch is decimal (0.1.9-snapshot)" test -f "$tmp/snap08/vulnfeed_0.1.9-snapshot_linux_amd64.tar.gz"
 refuse "DIST=. is refused" env DIST=. "$root/scripts/release-archives.sh" --licences-dir "$lic" --clean 0.1.4
 refuse "a missing licences directory is refused" env DIST="$tmp/bad" "$root/scripts/release-archives.sh" --licences-dir "$tmp/nope" 0.1.4
 refuse "refusals leave no dist behind" test -e "$tmp/bad/checksums.txt"

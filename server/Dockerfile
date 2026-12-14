@@ -15,17 +15,29 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-# Static binary: modernc.org/sqlite is pure Go, so no cgo is needed.
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/vulnfeed ./cmd/vulnfeed
 # The licence files of every module linked into the binary, generated from
 # the module graph by the pinned go-licenses (untrack-spikes-generate-licences
 # D2; `make licences`, the same target a release uses).
 COPY Makefile ./
 COPY tools/go-licenses ./tools/go-licenses
-RUN make licences && mv build/licences /out/licences
+RUN make licences && mkdir -p /out && mv build/licences /out/licences
 # storage.dir, empty and owned by the images' UID 65532. A new named volume
 # mounted there takes this directory's ownership, so ingest can write it.
 RUN mkdir -p /out/vfdata && chown 65532:65532 /out/vfdata
+# The version `vulnfeed version` reports, linked in with -X: the build has no
+# .git, so Go stamps nothing. A release passes X.Y.Z (release-server.yml,
+# release-images.sh); the make targets pass a snapshot such as
+# 0.1.4-snapshot+4c21f38aaaa0 (scripts/snapshot-version.sh). The default is
+# for a build with no build argument (Tilt's --from-source): a valid SemVer,
+# not the label default below. The ingest, data and serve stages declare their
+# own ARG VERSION for the OCI label; one --build-arg VERSION feeds both. It is
+# declared last in this stage, after the layers that do not depend on it: a
+# build argument changes the cache key of every layer after it, and the version
+# changes with every commit, so the licences (whose `make licences` downloads
+# its tool modules) and the data directory must stay cached across commits.
+ARG VERSION="0.0.0-snapshot"
+# Static binary: modernc.org/sqlite is pure Go, so no cgo is needed.
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/d-bryan/vulnfeed/server/internal/buildinfo.version=${VERSION}" -o /out/vulnfeed ./cmd/vulnfeed
 
 # Ingest: the embedded upstreams unpack each GHCR feed by running
 # `git -C <dir> restore .` (go-cve-dictionary v0.16.2 fetcher/fetcher.go),
