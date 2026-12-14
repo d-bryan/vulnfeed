@@ -2,9 +2,9 @@
 # propagation matrix (07 section 4, ADR-M005), each job needing the previous
 # one: the committed spec matches the server, a breaking change is announced,
 # the SDKs are regenerated from it and build and pass their tests, the web
-# client type-checks and builds against the workspace SDK, and the docs sync
-# and build. Called by ci.yml when server/api/** or sdk/** changes
-# (scripts/ci-paths.sh).
+# client type-checks and builds against the workspace SDK. The docs site is
+# not part of the chain (DEV-56): it reads the spec when it is built. Called
+# by ci.yml when server/api/** or sdk/** changes (scripts/ci-paths.sh).
 name: contract
 
 on:
@@ -190,34 +190,3 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: typecheck, test and build against the workspace SDK
         run: make typecheck test build
-
-  docs:
-    needs: web
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: docs
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # provenance.json names the last commit of the synced paths and
-          # releases.json reads the tags (DEV-10).
-          fetch-depth: 0
-          persist-credentials: false
-      - name: load pinned versions
-        working-directory: .
-        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
-      - name: node and pnpm from docs/mise.toml
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-          working_directory: docs
-          monorepo: false
-          install: true
-      - name: workspace install (frozen lockfile)
-        working-directory: .
-        run: pnpm install --frozen-lockfile
-      - name: synced data, ERD and build are current
-        run: make sync-check erd-check build

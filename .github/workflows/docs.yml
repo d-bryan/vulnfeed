@@ -1,11 +1,14 @@
-# The docs job: builds and checks the site, and on a push to master publishes it to the
-# gh-pages branch (served at https://d-bryan.github.io/vulnfeed/).
+# The docs job: builds and checks the site, and when docs-pages.yml calls it publishes it to
+# the gh-pages branch (served at https://d-bryan.github.io/vulnfeed/).
 # Action SHAs checked 2026-12-03 (as in the old docs repo's pages.yml).
 #
-# Reusable only: ci.yml calls it, with the paths from the table in 07-peer-dependencies.md
-# section 4 (docs/** and everything the site reads), on pull requests and on every push to
-# master. Inside a called workflow github.event_name and github.ref are the caller's, so the
-# deploy condition below holds when ci.yml runs for a push to master and nowhere else. A
+# The site is decoupled from everything else (DEV-56): it generates its data from the
+# repository when it is built, nothing it generates is committed, and no other component's
+# pull request or release waits on it. ci.yml calls this workflow to check the site when the
+# site's own files change (scripts/ci-paths.sh) and on pushes to master; docs-pages.yml calls
+# it after each release-please run on master, so the deployed site includes the release tags
+# that run created. Inside a called workflow github.event_name and github.ref are the
+# caller's, so the deploy condition below holds for docs-pages.yml's call and nowhere else. A
 # manual run (workflow_dispatch) builds and checks but never deploys.
 #
 # Two jobs: build runs third-party code (pnpm, node) with a read-only token and no persisted
@@ -58,7 +61,7 @@ jobs:
       # The site tests read dist/, so they run after the build.
       - run: make test-site
       - name: Upload the site
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'workflow_run' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-site
@@ -68,7 +71,7 @@ jobs:
     needs: build
     # Downloads an artifact and pushes one commit.
     timeout-minutes: 10
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'workflow_run' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     permissions:
       contents: write

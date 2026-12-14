@@ -1,0 +1,23 @@
+# docs-pages: build and deploy the docs site after each release-please run on master
+# (DEV-56). release-please runs on every push to master and creates the release tags, so
+# deploying after it keeps the site's release list current. Nothing waits on this workflow:
+# a docs failure here stops only the Pages deploy, never a release.
+# To redeploy by hand, re-run the latest docs-pages run.
+name: docs-pages
+
+on:
+  workflow_run:
+    workflows: [release-please]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    if: github.event.workflow_run.conclusion == 'success'
+    # docs.yml's deploy job publishes docs/dist to gh-pages.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs.yml
