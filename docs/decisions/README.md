@@ -2,6 +2,8 @@
 
 Decisions that span components. Each ADR records one decision, the options considered and the consequences. ADRs are not edited after acceptance: a changed decision gets a new ADR that supersedes the old one, and the old one's status changes to `Superseded by ADR-Mnnn`. Component decisions stay in each component (for example `sdk/docs/adr/`).
 
+Each file starts with a `# ADR-Mnnn: Title` line (the docs site takes the page title from it). Do not link to a heading with an `#anchor` from an ADR, neither in another ADR (`[x](ADR-M005-propagation-matrix.md#decision)`) nor in the same one (`[x](#decision)`): the docs site renders the ADRs through a loader, its links validator cannot see their heading ids, and the docs build fails on every such link. Link the whole page and name the section in the text.
+
 | ADR | Decision | Status |
 |---|---|---|
 | [M001](ADR-M001-monorepo.md) | One monorepo for the five vulnfeed repositories, full history imported | Accepted |
