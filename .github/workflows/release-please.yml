@@ -35,6 +35,8 @@ jobs:
       pull-requests: write
       issues: write
     outputs:
+      prs_created: ${{ steps.rp.outputs.prs_created }}
+      prs: ${{ steps.rp.outputs.prs }}
       releases_created: ${{ steps.rp.outputs.releases_created }}
       server_tag: ${{ steps.rp.outputs['server--release_created'] == 'true' && steps.rp.outputs['server--tag_name'] || '' }}
       server_version: ${{ steps.rp.outputs['server--version'] }}
@@ -52,6 +54,64 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # The SDK's release pull request changes VERSION, which feeds 20 generated
+  # files and the compatibility table: regenerate them on the release branch
+  # (make release-pr), so its generate-check passes, and post the SDK's own
+  # changelog lines (API changes, Requirements, Tooling) as one comment
+  # (DEV-50, ADR-0027). release-please rewrites the branch when master moves;
+  # this job then adds the commit again.
+  sdk-release-pr:
+    needs: release-please
+    if: needs.release-please.outputs.prs_created == 'true' && contains(fromJSON(needs.release-please.outputs.prs).*.headBranchName, 'release-please--branches--master--components--sdk')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: sdk-release-pr
+      cancel-in-progress: false
+    env:
+      ENGINE: docker
+      BRANCH: release-please--branches--master--components--sdk
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - name: checkout the release pull request's branch with the tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: release-please--branches--master--components--sdk
+          fetch-depth: 0
+          # A commit pushed with the workflow token starts no CI.
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: sdk/tools/sdktool/go.sum
+      - name: regenerate the SDKs, docs and compatibility table for the new VERSION
+        run: make release-pr
+      - name: commit the regeneration to the release pull request
+        run: |
+          git add -A .
+          if git diff --cached --quiet; then
+            echo "nothing to regenerate"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "chore(sdk): regenerate for the release (ADR-0027)"
+          git push origin "HEAD:$BRANCH"
+      - name: post the SDK's lines as the pull request's comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          make -s changelog > "$RUNNER_TEMP/sdk-release-notes.md"
+          gh pr comment "$BRANCH" --edit-last --create-if-none --body-file "$RUNNER_TEMP/sdk-release-notes.md"
 
   release:
     needs: release-please
