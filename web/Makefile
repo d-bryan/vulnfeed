@@ -19,7 +19,7 @@ podman_socket = $(shell \
 	if [ -n "$$p" ]; then echo "unix://$$p" | sed 's|^unix://unix://|unix://|'; fi)
 ACT_DOCKER_HOST = $(or $(DOCKER_HOST),$(podman_socket))
 
-REPO_ROOT := $(shell git rev-parse --show-toplevel)
+REPO_ROOT = $(shell git rev-parse --show-toplevel)
 
 # $(call act_run,<act arguments>): from the repository root, through
 # deploy/scripts/act-run.sh. It runs act in a clone when this is a git
@@ -27,7 +27,8 @@ REPO_ROOT := $(shell git rev-parse --show-toplevel)
 # act GITHUB_TOKEN by name, and adds --container-daemon-socket=- (the socket
 # path does not exist inside the Podman VM) and the container architecture;
 # act ignores host-reaching flags in a project .actrc. ACT_ARGS adds act
-# arguments, for example ACT_ARGS='-j web'.
+# arguments: ACT_ARGS='-j check' with `make ci` (web.yml's job), ACT_ARGS='-j web'
+# with `make ci-pr` (ci.yml's web job).
 define act_run
 	@host='$(ACT_DOCKER_HOST)'; \
 	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \

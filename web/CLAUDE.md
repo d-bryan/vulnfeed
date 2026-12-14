@@ -10,7 +10,7 @@ React 19 + TypeScript 7 + MUI 9 + TanStack Query 5 demo client for the vulnfeed 
 - Single test file / test: `pnpm exec vitest run src/features/cve/CveListPages.test.tsx -t "refuses invalid IDs"`
 - Format check (no script for it): `pnpm exec prettier --check .` — `pnpm format` writes.
 - `make check`: every CI check (typecheck, oxlint, tests, Prettier, README links, script tests, build) — the static half of the done gate. `make help` lists targets.
-- `make ci` / `make ci-pr`: the CI workflow under act, as a push / a PR from a feature branch into `master`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` filters aren't applied locally.
+- `make ci` / `make ci-pr`: under act, `ci` runs `web.yml` (workflow_dispatch) and `ci-pr` the root `ci.yml` as a PR from a feature branch into `master`. Needs a running Podman machine (or `DOCKER_HOST`); act's `branches` and `paths` filters aren't applied locally.
 - Releases: release-please tags `web/vX.Y.Z` on `master` (`package.json`'s version) and creates the Release; the root `release.yml` calls `.github/workflows/release-web.yml`, which checks the tag and pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z` and `:X.Y` (built from the repository root with `web/Dockerfile`). `make ci-release TAG=web/vX.Y.Z` runs its checks under act. See CONTRIBUTING.md.
 - Dev server against the compose stack's API: `VULNFEED_URL=http://127.0.0.1:18080 pnpm dev` (:5173, `/v1` proxied).
 - See a change in the real stack (:3000): the compose files are in `deploy/compose/` (its README covers the data export `VULNFEED_DATA` names); from the repository root, `podman compose -f deploy/compose/compose.yaml up --build -d client` rebuilds and restarts the client.
