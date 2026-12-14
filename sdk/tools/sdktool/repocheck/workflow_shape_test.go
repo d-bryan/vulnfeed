@@ -37,14 +37,14 @@ func readCI(t *testing.T) ciWorkflow {
 // Scenarios: Pull request that touches the SDK; Pull request that does not
 // touch the SDK; Manual run. The root ci.yml decides when the SDK's jobs run
 // (paths from the propagation table) and calls sdk.yml; sdk.yml has no
-// trigger of its own besides a manual run, and no path filter that could
-// disagree with ci.yml's.
+// trigger of its own and no path filter that could disagree with ci.yml's.
+// A manual run is one of ci.yml, which checks everything and so calls sdk.yml.
 func TestCIIsCalledByTheRootWorkflow(t *testing.T) {
 	wf := readCI(t)
 	got := keys(wf.On)
 	slices.Sort(got)
-	if !slices.Equal(got, []string{"workflow_call", "workflow_dispatch"}) {
-		t.Fatalf("%s has triggers %v, want exactly workflow_call and workflow_dispatch", ciWorkflowFile, got)
+	if !slices.Equal(got, []string{"workflow_call"}) {
+		t.Fatalf("%s has triggers %v, want exactly workflow_call", ciWorkflowFile, got)
 	}
 	for event, n := range wf.On {
 		if n.Kind == yaml.MappingNode && len(n.Content) > 0 {

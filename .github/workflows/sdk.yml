@@ -1,16 +1,14 @@
-# CI for the SDK in sdk/ (capability ci-pipeline; sdk/docs/specs/SPEC-005
-# section 4.5). The root ci.yml calls this workflow when a path in the
-# propagation table (07-peer-dependencies.md section 4) changes; the branch flow
-# check, the toolchain check and the pin check run once there, for the whole
-# repository. Every job only calls make in sdk/; `make check` runs the same
-# targets in the same order (sdk/tools/sdktool/repocheck/ci_parity_test.go).
-# Actions are pinned by commit SHA with the release in a comment; nothing here
-# publishes or tags (sdktool workflow-lint holds this file to the SDK's rules).
+# SDK checks, called by ci.yml when scripts/ci-paths.sh says a change affects
+# the SDK. Three jobs, each one make call; `make check` runs the same targets
+# in the same order (sdk/tools/sdktool/repocheck/ci_parity_test.go). checks
+# holds the spec, generator and tooling checks; sdks builds each language
+# once and runs its unit and contract tests; docs holds the references and
+# release files. Nothing here publishes or tags (sdktool workflow-lint holds
+# this file to the SDK's rules).
 name: sdk
 
 on:
   workflow_call: {}
-  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -23,70 +21,13 @@ defaults:
     working-directory: sdk
 
 jobs:
-  images:
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: load pinned versions
-        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: sdk/tools/sdktool/go.sum
-      - name: every pinned image runs on amd64 and arm64
-        run: make images-check
-
-  workflows:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: load pinned versions
-        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: sdk/tools/sdktool/go.sum
-      - name: workflow lint of every root workflow
-        run: make workflow-check
-
-  sdktool:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: load pinned versions
-        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            sdk/tools/sdktool/go.sum
-            sdk/tools/golangci-lint/go.sum
-      - name: sdktool check
-        run: make sdktool-check
-
-  spec:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     # Only node and pnpm come from mise.toml here; mise exec must not install the rest.
     env:
       MISE_EXEC_AUTO_INSTALL: "false"
     steps:
-      # The whole tree: the lock records the workspace source, ../server/api.
       # The whole history: the intake reads the server's release tags.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,31 +49,15 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: sdk/tools/sdktool/go.sum
+          cache-dependency-path: |
+            sdk/tools/sdktool/go.sum
+            sdk/tools/golangci-lint/go.sum
       # The intake of the in-tree server spec must change nothing: the
       # committed lock and derived spec are what it writes.
-      - name: spec intake and spec check
-        run: make spec-intake spec-check
+      - name: images, workflow lint, sdktool, spec intake and check, generate check
+        run: make images-check workflow-check sdktool-check spec-intake spec-check generate-check
 
-  generate:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: load pinned versions
-        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: sdk/tools/sdktool/go.sum
-      - name: generate check
-        run: make generate-check
-
-  build:
+  sdks:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -153,10 +78,9 @@ jobs:
           working_directory: sdk
           monorepo: "false"
           install: true
-      # Maven Central rate-limits CI (an HTTP 429 failed the java contract job
-      # on PR #10), so the java target keeps its third-party Maven
-      # dependencies between runs (owner decision 2026-12-14). The SDK's own
-      # artifact, which the build installs, is left out.
+      # Maven Central rate-limits CI (an HTTP 429 failed a java contract job),
+      # so the java target keeps its third-party Maven dependencies between
+      # runs. The SDK's own artifact, which the build installs, is left out.
       - name: cache the Maven repository (java)
         if: matrix.target == 'java'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -167,92 +91,21 @@ jobs:
           key: maven-${{ runner.os }}-${{ hashFiles('sdk/java/pom.xml', 'sdk/tests/java/pom.xml') }}
           restore-keys: |
             maven-${{ runner.os }}-
-      - name: build and test
-        run: make build test-unit LANG=${{ matrix.target }}
-
-  contract:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [typescript-fetch, typescript-angular, go, java, python]
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: load pinned versions
-        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up toolchains from mise.toml
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-          working_directory: sdk
-          monorepo: "false"
-          install: true
-      # Maven Central rate-limits CI (an HTTP 429 failed the java contract job
-      # on PR #10), so the java target keeps its third-party Maven
-      # dependencies between runs (owner decision 2026-12-14). The SDK's own
-      # artifact, which the build installs, is left out.
-      - name: cache the Maven repository (java)
-        if: matrix.target == 'java'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/dbryan
-          key: maven-${{ runner.os }}-${{ hashFiles('sdk/java/pom.xml', 'sdk/tests/java/pom.xml') }}
-          restore-keys: |
-            maven-${{ runner.os }}-
-      - name: build and contract test against the Prism mock
-        run: make build test-contract LANG=${{ matrix.target }}
-
-  scenarios:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: load pinned versions
-        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: sdk/tools/sdktool/go.sum
-      - name: scenario coverage
-        run: make scenarios-check
+      - name: build, unit tests, contract tests against the Prism mock
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make build test-unit test-contract LANG="$TARGET"
 
   docs:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
+      # The whole history: release-files compares with the latest sdk/v* tag.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-      - name: load pinned versions
-        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
-      - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: sdk/tools/sdktool/go.sum
-      - name: API references, render and link checks, drift
-        run: make docs-check
-
-  release-files:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: checkout with tags
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
           fetch-depth: 0
+          persist-credentials: false
       - name: load pinned versions
         run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
       - name: set up go
@@ -260,5 +113,5 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: sdk/tools/sdktool/go.sum
-      - name: compatibility table and version rules
-        run: make release-files
+      - name: scenario coverage, API references, compatibility table and version rules
+        run: make scenarios-check docs-check release-files
