@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-14
 - Amends: ADR-M003 (releases no longer end with a docs sync commit), ADR-M005 (the docs column of the path table, the docs step of the contract workflow, and the docs follow-ups in the change table), ADR-M006 (the list `check-docs` runs)
+- Amended by: ADR-M008 (`docs-pages.yml` deploys on a daily schedule or by hand, not after each release-please run; `ci.yml` no longer builds the site on every push to `master`, only when its own inputs change)
 
 ## Context
 
