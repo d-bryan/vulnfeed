@@ -11,18 +11,18 @@ name: ci
 on:
   push:
     branches: [master]
+  # The default types: a label change re-runs nothing. server / history reads
+  # the breaking-api label live, so re-run that job after adding it.
   pull_request:
     branches: [master]
-    # labeled/unlabeled: the contract's breaking gate reads the breaking-api
-    # label, so adding it re-runs the checks.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
   # A manual run checks everything. It does not satisfy required checks.
   workflow_dispatch:
 
-# A newer push or pull request update cancels the run it supersedes; pushes
-# to master are never cancelled.
+# One group per pull request, where a new push cancels the run it supersedes,
+# and one per master commit, never cancelled: every commit on master gets its
+# full run, which the release tags rely on.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -45,8 +45,8 @@ jobs:
           # The base commit must exist to diff against it.
           fetch-depth: 0
           persist-credentials: false
-      # A pull request diffs against its base, a push against the previous
-      # tip; a new branch (no previous tip) or a manual run checks everything.
+      # A pull request checks what it changes against its base; every other
+      # run (a push to master, a manual run) checks everything.
       - name: affected workflows
         id: paths
         # bash -eo pipefail: a failing ci-paths.sh must fail the step, not
@@ -54,12 +54,12 @@ jobs:
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
-            scripts/ci-paths.sh --all | tee -a "$GITHUB_OUTPUT"
-          else
+          if [ "$EVENT" = pull_request ]; then
             scripts/ci-paths.sh --git "$BASE_SHA" HEAD | tee -a "$GITHUB_OUTPUT"
+          else
+            scripts/ci-paths.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
 
   repo-checks:
