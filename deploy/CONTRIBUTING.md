@@ -12,8 +12,8 @@ history has `staging` merges. `staging` is retired.
   trailing `# x-release-please-version` marker, and the `deploy` entry of
   `.release-please-manifest.json` (at the repository root) says the same.
   `deploy-build / version` fails when the charts differ from each other or
-  from the manifest. **Don't bump `version:` in a pull request**, and keep the
-  marker: release-please's release pull request raises the manifest and both
+  from the manifest, or when a `version:` line has lost its marker.
+  **Don't bump `version:` in a pull request**, and keep the marker: release-please's release pull request raises the manifest and both
   charts together, from the Conventional Commits since the last
   `charts/v*` tag (`fix(charts): ...` makes a patch). A change to a chart's
   files needs no bump.
@@ -86,7 +86,7 @@ read-only except the `release` job, which can write releases and packages.
 
 ```sh
 make ci                # the charts' CI chain (deploy.yml)
-make ci-pr-master-bad  # passes only if the root branch-flow.yml refuses staging into master
+make ci-pr-master-bad  # passes only if the root ci.yml's branch-flow job refuses staging into master
 make ci-release        # make release for charts/v<chart version>, as a dry run (nothing is pushed or uploaded)
 ```
 

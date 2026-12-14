@@ -7,8 +7,8 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 ## Git
 
 - Branch flow: `feature/<name>` off `master` → pull request into `master`, merged with a merge commit (`--no-ff`). Never commit directly to `master`.
-  - The root `branch-flow.yml` refuses any other head into `master`, except Dependabot's `dependabot/...` branches.
-  - Never edit a chart's `version:` by hand: release-please owns it (the `# x-release-please-version` marker) and its release pull request raises every `Chart.yaml` and `.release-please-manifest.json` `deploy` together. `version-check` fails a chart that differs from the manifest or from the other chart. A change to a chart's files needs no bump; it ships in the next charts release.
+  - The root `branch-flow.yml` (called by `ci.yml`) refuses any other head into `master`, except Dependabot's `dependabot/...` branches and release-please's `release-please--branches--master--components--<name>` release branches.
+  - Never edit a chart's `version:` by hand: release-please owns it (the `# x-release-please-version` marker, which `version-check` requires on each `version:` line) and its release pull request raises every `Chart.yaml` and `.release-please-manifest.json` `deploy` together. `version-check` fails a chart that differs from the manifest or from the other chart. A change to a chart's files needs no bump; it ships in the next charts release.
   - Merging is the owner's step: a pull request, or a local `git merge --no-ff` into `master` when the owner asks for one. `staging` is retired.
 - Never push, tag, create the remote, open PRs or create releases. The owner does those. `.claude/settings.json` denies them.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `ci:`, `build:`, `chore:`) with a body explaining why. Keep commits small and reviewable.

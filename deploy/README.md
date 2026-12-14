@@ -127,7 +127,7 @@ the jobs, the required checks and how to release. Run them locally with
 
 ```sh
 make ci                # the charts' CI chain (deploy.yml)
-make ci-pr-master-bad  # passes only if the root branch-flow.yml refuses staging into master
+make ci-pr-master-bad  # passes only if the root ci.yml's branch-flow job refuses staging into master
 make ci-release        # make release for charts/v<chart version>, as a dry run (no act)
 ```
 

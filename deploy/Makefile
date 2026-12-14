@@ -77,7 +77,7 @@ tools: ## Install the pinned tools (mise.toml) and Helm plugins
 check: $(CHECK_TARGETS) ## Run every check CI runs
 
 .PHONY: version-check
-version-check: ## A pull request into master bumps every changed chart's version (BASE_REF from CI's env)
+version-check: ## The charts share one version, the manifest's (.release-please-manifest.json deploy), with release-please's marker
 	scripts/version-check.sh
 
 .PHONY: release
@@ -149,9 +149,9 @@ ci: ## The charts' CI chain (deploy.yml) under act (needs Podman or DOCKER_HOST)
 	$(act_run) workflow_dispatch -W .github/workflows/deploy.yml
 
 .PHONY: ci-pr-master-bad
-ci-pr-master-bad: ## Passes only if the root branch-flow.yml, under act, refuses a non-feature branch (staging) into master
+ci-pr-master-bad: ## Passes only if ci.yml's branch-flow job, under act, refuses a non-feature branch (staging) into master
 	$(act_run) --expect-refusal "branch-check: only feature/<name> branches merge into master" \
-		pull_request -W .github/workflows/branch-flow.yml -e .github/act/pr-master-bad.json -j branch-flow
+		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j branch-flow
 
 # The release for the charts' version tag, as a dry run: nothing is pushed or
 # uploaded off GitHub Actions (scripts/release.sh prints the commands). It
