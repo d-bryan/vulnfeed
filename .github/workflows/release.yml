@@ -82,7 +82,12 @@ jobs:
       - name: pin the released images, then make -C deploy check
         env:
           VERSION: ${{ inputs.server_version }}
-        run: scripts/bump-images.sh server "$VERSION" | tee "$RUNNER_TEMP/bump.md"
+        # pipefail: without it the pipe to tee hides a failing bump-images.sh
+        # (GitHub's default bash -e has none) and the next step finds nothing
+        # to commit.
+        run: |
+          set -o pipefail
+          scripts/bump-images.sh server "$VERSION" | tee "$RUNNER_TEMP/bump.md"
       - name: commit the bump
         env:
           VERSION: ${{ inputs.server_version }}
@@ -189,7 +194,12 @@ jobs:
       - name: pin the released image, then make -C deploy check
         env:
           VERSION: ${{ inputs.web_version }}
-        run: scripts/bump-images.sh web "$VERSION" | tee "$RUNNER_TEMP/bump.md"
+        # pipefail: without it the pipe to tee hides a failing bump-images.sh
+        # (GitHub's default bash -e has none) and the next step finds nothing
+        # to commit.
+        run: |
+          set -o pipefail
+          scripts/bump-images.sh web "$VERSION" | tee "$RUNNER_TEMP/bump.md"
       - name: commit the bump
         env:
           VERSION: ${{ inputs.web_version }}

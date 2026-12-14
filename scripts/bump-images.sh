@@ -64,15 +64,16 @@ resolve() {
 	elif [[ $buildx == *docker/buildx* ]]; then
 		out=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}') || return 1
 		# The first mediaType and digest are the top-level ones: it must be an
-		# index (a manifest list), not one platform's manifest.
-		case "$(grep -o '"mediaType":"[^"]*"' <<<"$out" | head -n 1)" in
+		# index (a manifest list), not one platform's manifest. Compact or
+		# indented JSON (buildx v0.39 indents it: "mediaType": "...").
+		case "$(grep -oE '"mediaType"[[:space:]]*:[[:space:]]*"[^"]*"' <<<"$out" | head -n 1)" in
 		*image.index.v1+json* | *manifest.list.v2+json*) ;;
 		*)
 			echo "bump-images: $ref is not a multi-platform index" >&2
 			return 1
 			;;
 		esac
-		d=$(grep -o '"digest":"sha256:[0-9a-f]*"' <<<"$out" | head -n 1 | cut -d'"' -f4)
+		d=$(grep -oE '"digest"[[:space:]]*:[[:space:]]*"sha256:[0-9a-f]*"' <<<"$out" | head -n 1 | grep -oE 'sha256:[0-9a-f]*')
 	elif command -v oras >/dev/null 2>&1; then
 		d=$(oras resolve "$ref") || return 1
 	else

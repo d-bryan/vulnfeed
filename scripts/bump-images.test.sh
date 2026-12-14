@@ -147,8 +147,34 @@ if [ "\$1 \$2 \$3" = "buildx imagetools inspect" ]; then
 fi
 exit 1
 EOF
-chmod +x "$tmp/podman-bin/docker" "$tmp/podman-bin/oras" "$tmp/docker-bin/docker"
-for kind in podman-bin docker-bin; do
+# buildx v0.39 prints the manifest indented, with a space after each colon.
+mkdir -p "$tmp/docker-indented-bin" "$tmp/docker-single-bin"
+cat >"$tmp/docker-indented-bin/docker" <<EOF
+#!/usr/bin/env bash
+if [ "\$1 \$2" = "buildx version" ]; then echo "github.com/docker/buildx v0.39.1 abc"; exit 0; fi
+if [ "\$1 \$2 \$3" = "buildx imagetools inspect" ]; then
+	printf '%s\n' '{' '  "schemaVersion": 2,' '  "mediaType": "application/vnd.oci.image.index.v1+json",' '  "digest": "$d4",' '  "size": 1609,' '  "manifests": [' '    {' '      "mediaType": "application/vnd.oci.image.manifest.v1+json",' '      "digest": "$d1"' '    }' '  ]' '}'
+	exit 0
+fi
+exit 1
+EOF
+# One platform's manifest, not an index: must be refused.
+cat >"$tmp/docker-single-bin/docker" <<EOF
+#!/usr/bin/env bash
+if [ "\$1 \$2" = "buildx version" ]; then echo "github.com/docker/buildx v0.39.1 abc"; exit 0; fi
+if [ "\$1 \$2 \$3" = "buildx imagetools inspect" ]; then
+	printf '%s\n' '{' '  "schemaVersion": 2,' '  "mediaType": "application/vnd.oci.image.manifest.v1+json",' '  "digest": "$d4",' '  "size": 900' '}'
+	exit 0
+fi
+exit 1
+EOF
+chmod +x "$tmp/podman-bin/docker" "$tmp/podman-bin/oras" "$tmp/docker-bin/docker" "$tmp/docker-indented-bin/docker" "$tmp/docker-single-bin/docker"
+r=$tmp/resolver-single
+fixture "$r"
+if (cd "$r" && PATH="$tmp/docker-single-bin:$PATH" bash scripts/bump-images.sh --no-check web 4.5.6 >/dev/null 2>&1); then
+	bad "resolver docker-single-bin: a single-platform manifest was accepted"
+else ok "resolver docker-single-bin: single-platform manifest refused"; fi
+for kind in podman-bin docker-bin docker-indented-bin; do
 	r=$tmp/resolver-$kind
 	fixture "$r"
 	if (cd "$r" && PATH="$tmp/$kind:$PATH" bash scripts/bump-images.sh --no-check web 4.5.6 >/dev/null 2>&1); then
