@@ -94,8 +94,8 @@ test('meta.mermaid holds only the meta entity', () => {
   assert.ok(!mermaid.includes('cpe') && !mermaid.includes('vulnerability'));
 });
 
-test('the committed db.json matches a fresh build', () => {
+test('the generated db.json matches a fresh build of schemas.json', () => {
   const bundled = JSON.parse(readFileSync(`${root}src/data/schemas.json`, 'utf8'));
-  const committed = JSON.parse(readFileSync(`${root}src/data/db.json`, 'utf8'));
-  assert.deepEqual(committed, buildDb(bundled));
+  const generated = JSON.parse(readFileSync(`${root}src/data/db.json`, 'utf8'));
+  assert.deepEqual(generated, buildDb(bundled));
 });
