@@ -27,6 +27,8 @@ defaults:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    # act took about 2.5 minutes of steps for this job; the rest is headroom for a cold mise and pnpm cache.
+    timeout-minutes: 20
     # Only the docs tools: the root mise.toml also pins go, which the site never uses.
     env:
       MISE_ENABLE_TOOLS: node,pnpm,actionlint
@@ -64,6 +66,8 @@ jobs:
 
   deploy:
     needs: build
+    # Downloads an artifact and pushes one commit.
+    timeout-minutes: 10
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     permissions:
