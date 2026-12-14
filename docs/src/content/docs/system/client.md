@@ -1,12 +1,12 @@
 ---
 title: A React app that shows its own SDK calls
-description: What vulnfeed-client does, and the five design choices behind it, each with what it cost.
+description: What the client (web/) does, and the five design choices behind it, each with what it cost.
 sidebar:
   order: 6
   label: Client
 ---
 
-`vulnfeed-client` is a React demo whose real subject is the generated TypeScript SDK. It calls all 14 operations the SDK exposes, each on a screen of its own, and every screen shows which SDK method it called and what came back ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/README.md)).
+`vulnfeed-client`, in `web/`, is a React demo whose real subject is the generated TypeScript SDK. It calls all 14 operations the SDK exposes, each on a screen of its own, and every screen shows which SDK method it called and what came back ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/README.md)).
 
 It is React 19, TypeScript, Material UI, TanStack Query and React Router, built with Vite, and it runs locally only. A plain vulnerability browser would hide the SDK, so every screen shows the call it made ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/README.md#what-it-shows)).
 
@@ -31,11 +31,11 @@ I didn't want to write loading, error and caching state by hand for 14 operation
 
 The cost is two dependencies. Tables stay plain MUI with a **Load more** button rather than MUI X DataGrid, whose numbered pages fit cursor paging poorly.
 
-### 3. The SDK vendored as a tarball
+### 3. The SDK linked as a workspace package
 
-The SDK is on no registry, so the client commits a `pnpm pack` tarball in `vendor/`. The container build then needs nothing outside the repo, and it works with any builder, including Podman's ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/README.md#develop)).
+The SDK is on no registry, so the client depends on it as a pnpm workspace package, `workspace:*`, which links `node_modules/@d-bryan/vulnfeed-sdk-fetch` to `sdk/typescript-fetch` in the same repository. Nothing is vendored or packed, and the container build, which runs from the repository root, needs nothing outside the repo ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/README.md#develop)).
 
-The cost is a manual step: after the SDK changes, `pnpm sdk:pack` rebuilds the tarball, and someone commits it. The [version contract](/vulnfeed/system/contract/) page covers what happens if nobody does.
+The cost is a build step: the link points at the SDK's `dist/`, so after the SDK changes or regenerates, `pnpm --filter @d-bryan/vulnfeed-sdk-fetch run build` rebuilds it. The [version contract](/vulnfeed/system/contract/) page covers how the SDK's pins reach the client.
 
 ### 4. One origin, with the server's Host check kept intact
 
@@ -49,7 +49,7 @@ The stack's `deploy/compose/compose.yaml` includes vulnfeed's own `server/deploy
 
 The cost is a second file, `deploy/compose/compose.vulnfeed.yaml`, merged over the included one to rename containers, move the API to `127.0.0.1:18080` and swap the server's data volume for that read-only bind, so this stack runs next to the server's own without a clash ([compose.vulnfeed.yaml](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/compose/compose.vulnfeed.yaml)). `VULNFEED_DATA` is required and has to be an absolute path: without it compose stops and names it, rather than starting on an empty volume.
 
-That stack builds from source. To run with nothing cloned or built, `compose.published.yaml` runs the published client image, `ghcr.io/d-bryan/vulnfeed-client` 0.1.0, beside the server's 0.1.3 images, all pinned by digest, and keeps the same container names and loopback ports. It stores data in its own volume, and its `demo` profile fills that volume from vulnfeed's demo data image ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/compose/README.md#from-published-images)). A `vX.Y.Z` tag builds that image for `linux/amd64` and `linux/arm64` and publishes it with a GitHub Release ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/CONTRIBUTING.md#releases)).
+That stack builds from source. To run with nothing cloned or built, `compose.published.yaml` runs the published client image, `ghcr.io/d-bryan/vulnfeed-client` 0.1.0, beside the server's 0.1.3 images, all pinned by digest, and keeps the same container names and loopback ports. It stores data in its own volume, and its `demo` profile fills that volume from vulnfeed's demo data image ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/deploy/compose/README.md#from-published-images)). A `web/vX.Y.Z` tag, which release-please creates when its release pull request merges, builds that image for `linux/amd64` and `linux/arm64` and publishes it with a GitHub Release ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/web/CONTRIBUTING.md#releases)).
 
 ## Data and checks
 

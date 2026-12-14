@@ -11,7 +11,7 @@ import SdkSetup from '../../../components/vulnfeed/SdkSetup.astro';
 import SdkTable from '../../../components/vulnfeed/SdkTable.astro';
 import sdk from '../../../data/sdk.json';
 
-There are five SDKs, all generated from the same pinned server release, so every language has the same operations and parameters, in its own casing, and only the calling style changes ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md)). The [operations pages](/vulnfeed/sdk/operations/cve/) show each call in all five, and the [patterns pages](/vulnfeed/sdk/patterns/cli/) put the SDKs to work in a command line tool, a service and a UI component.
+There are five SDKs, all generated from the same pinned server spec, so every language has the same operations and parameters, in its own casing, and only the calling style changes ([README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/README.md)). The [operations pages](/vulnfeed/sdk/operations/cve/) show each call in all five, and the [patterns pages](/vulnfeed/sdk/patterns/cli/) put the SDKs to work in a command line tool, a service and a UI component.
 
 <SdkTable />
 
@@ -37,7 +37,7 @@ The SDKs are not published to any package registry, by decision ([ADR-0027](http
     pnpm add ./vendor/<file>.tgz
     ```
 
-    `<file>.tgz` is the tarball that `pnpm pack` just printed. `pnpm add` of a local tarball writes a `file:` dependency on it to your `package.json` and installs it. I ran these four commands on 2026-12-11 from a new project next to an SDK checkout at 0.1.4: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
+    `<file>.tgz` is the tarball that `pnpm pack` just printed. `pnpm add` of a local tarball writes a `file:` dependency on it to your `package.json` and installs it. I ran these four commands on 2026-12-11 from a new project next to a checkout of the SDK at 0.1.4, then still its own repository: `pnpm add` wrote that `file:` dependency, and a call through the installed package reached a running server.
 
     The fetch folder's [README](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/typescript-fetch/README.md) says `npm install @d-bryan/vulnfeed-sdk-fetch`, which assumes a registry the SDK is not published to (see [ADR-0010](https://github.com/d-bryan/vulnfeed/blob/1980e92109b5a13c879b61a0b2f5c8a305437bbf/sdk/docs/adr/0010-no-publishing-versioning-and-changelog.md)).
   </TabItem>
