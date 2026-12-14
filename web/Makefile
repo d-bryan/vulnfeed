@@ -27,8 +27,7 @@ REPO_ROOT = $(shell git rev-parse --show-toplevel)
 # act GITHUB_TOKEN by name, and adds --container-daemon-socket=- (the socket
 # path does not exist inside the Podman VM) and the container architecture;
 # act ignores host-reaching flags in a project .actrc. ACT_ARGS adds act
-# arguments: ACT_ARGS='-j check' with `make ci` (web.yml's job), ACT_ARGS='-j web'
-# with `make ci-pr` (ci.yml's web job).
+# arguments: ACT_ARGS='-j web' with `make ci-pr` (ci.yml's web job).
 define act_run
 	@host='$(ACT_DOCKER_HOST)'; \
 	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
@@ -74,14 +73,16 @@ build: ## build: tsc -b && vite build, into dist/
 
 check: typecheck lint test format-check links scripts-test build ## check: every CI check, in CI's order (run make install first)
 
-nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
+nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; web.yml's image job, not in check)
 	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
 
 # web.yml is a reusable workflow that ci.yml calls with `if:` from the changed
-# paths, so `ci` runs it directly through its workflow_dispatch trigger. -W
-# names the workflow: act would otherwise run every workflow for the event.
-ci: ## ci: the web workflow (../.github/workflows/web.yml) under act (needs Podman or DOCKER_HOST)
-	$(call act_run,workflow_dispatch -W .github/workflows/web.yml)
+# paths, so `ci` runs it directly as a workflow_call. -W names the workflow:
+# act would otherwise run every workflow for the event. Only the check job:
+# the image job needs a container engine, which act-run.sh withholds from the
+# jobs (make nginx-test runs it on the host).
+ci: ## ci: the web workflow's check job (../.github/workflows/web.yml) under act (needs Podman or DOCKER_HOST)
+	$(call act_run,workflow_call -W .github/workflows/web.yml -j check)
 
 # The root ci.yml as a pull request from a feature branch into master: its
 # changes job decides which workflows run, as on GitHub.
