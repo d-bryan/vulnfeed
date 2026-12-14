@@ -37,19 +37,19 @@ Never put a tool in the main `go.mod`. The tools do not build in one graph: gopl
 
 CI never starts a database (`simplify-ci-release`). The model is ADR-M008. The monorepo's `ci.yml` runs on every pull request into `master` and every push to `master`; branch protection requires `ci-ok` alone.
 
-- A pull request runs only what it affects (`scripts/ci-paths.sh` against its base, ADR-M005), plus `repo-checks` (branch rule, toolchain and pin checks, every `scripts/*.test.sh`, shellcheck, actionlint over every workflow, and the gitleaks scan over every commit). A push to `master` runs every component (`--all`), once per commit and never cancelled; the docs site is checked only when its own inputs change.
+- A pull request runs only what it affects (`scripts/ci-paths.sh` against its base, ADR-M005), plus `repo-checks` (branch rule, toolchain and pin checks, every `scripts/*.test.sh`, shellcheck, actionlint over every workflow, and the gitleaks scan over every commit). A push to `master` runs every component but docs (`--all`), once per commit and never cancelled. A pull request checks the docs site only when its own inputs change; `docs-pages.yml` builds it from `master` daily.
 - `server.yml` (reusable, `working-directory: server`) runs five independent jobs: `lint`; `test` (unit tests); `checks` (spec drift (TEST-005), then `make sqlc-check tidy release-test export-test image-targets-test`); `history` (TEST-006 against the pull request's merge base or, on a push, where `master` was before it, then `scripts/contract-breaking.sh`: a breaking change needs a `!` commit and, on a pull request, the `breaking-api` label, read live, so add the label and re-run the failed `server / history` job); and `image` (`make image ENGINE=docker`, then `version` in both images).
 - Pull requests come from `feature/<name>` branches and merge with a merge commit, so the checks recorded on the branch's commits reach `master` unchanged.
 - Releases (ADR-M003, ADR-M008): release-please opens the server release pull request; merging it creates the tag `server/vX.Y.Z` and the GitHub Release with `RELEASE_TOKEN`, and that tag push starts `release-server.yml`. Its gate (`release-gate.yml`) checks the tag and waits for `ci-ok` on the tagged `master` commit, so no suite runs again. Then:
   - `images` (`images.yml`): serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR as `X.Y.Z`, and `X.Y` only for the newest release of that minor; never `latest`. `fail-fast` is off. For the newest release it then runs `scripts/bump-images.sh` and opens the pin bump pull request (`scripts/open-bump-pr.sh`). The data image is not built here: its context is an export, which a checkout never has;
   - `archives`: `scripts/release-archives.sh` (D3 (c), replacing GoReleaser) builds the tar.gz/zip archives and `checksums.txt` and attaches them to the release.
-- `images.yml` dispatched by hand from `master` with an existing tag rebuilds that release's images alone; it touches no archive, chart or GitHub Release.
+- `images.yml` dispatched by hand from `master` with an existing tag rebuilds that release's images alone; it touches no archive, chart or GitHub Release. Only a tag whose commit has a passing `master` `ci-ok` can be rebuilt, so only tags released after ADR-M008: `web/v0.1.0`, `web/v0.1.1` and the older `v0.1.x` tags cannot.
 - `data-demo.yml` (SRV-05) is manual only (`workflow_dispatch` with a `server/vX.Y.Z` tag): it checks free disk (10 GiB), exports `DEMO_SYNC` with that release's published ingest image, and pushes `vulnfeed-data:X.Y.Z-demo` for amd64 and arm64. Publishing third-party data stays the owner's call per release.
 - Integration tests and e2e run only locally. What CI calls integration is the server image smoke run, web's nginx test and the SDK contract tests against Prism.
 
 ## Git hooks and contributing
 
-- `.githooks/pre-commit`, enabled per clone by `make git-hooks` (`core.hooksPath`), runs:
+- `.githooks/pre-commit`, enabled per clone by `mise run git-hooks` (`core.hooksPath`), runs:
   - gitleaks on the staged diff;
   - the format check on staged Go files;
   - `go mod tidy -diff` when `go.mod` or `go.sum` is staged.

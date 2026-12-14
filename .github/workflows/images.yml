@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: An existing release tag, server/vX.Y.Z or web/vX.Y.Z
+        description: A server/vX.Y.Z or web/vX.Y.Z tag whose commit passed master's ci-ok
         type: string
         required: true
   workflow_call:

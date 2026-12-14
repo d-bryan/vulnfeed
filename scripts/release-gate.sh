@@ -6,8 +6,8 @@
 # <component>... is what the calling workflow releases (server, sdk, web,
 # charts); the tag's prefix must be one of them. Refuses (exit 1) when:
 #   - EVENT is workflow_dispatch and REF isn't refs/heads/master: a dispatch
-#     runs the workflow file of the ref it was started on, so a branch could
-#     bring its own, weaker gate;
+#     runs the workflow file of the ref it was started on, so a release must
+#     run master's gate code, not a branch's;
 #   - the tag isn't <component>/vX.Y.Z (strict semver, no leading zeros);
 #   - refs/tags/<tag> doesn't exist, or its commit isn't on MASTER (default
 #     origin/master). Never move a pushed tag: cut the next patch version;

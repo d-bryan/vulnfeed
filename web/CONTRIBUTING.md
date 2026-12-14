@@ -36,7 +36,7 @@ The version is `package.json`'s `version`. [release-please](../release-please-co
 2. `build`: builds `web/Dockerfile` with the repository root as the context, for `linux/amd64` and `linux/arm64`, and pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z`, and `:X.Y` when it is the newest release of that minor, never `latest`, with OCI labels (the `source` label links the package to this repository);
 3. `bump`: for the newest release only, opens the pull request that pins the image in `deploy/`.
 
-To rebuild an existing release's image alone, dispatch `images.yml` from `master` with its tag.
+To rebuild an existing release's image alone, dispatch `images.yml` from `master` with its tag. Only a tag whose commit has a passing `master` `ci-ok` can be rebuilt, so only tags released after ADR-M008: `web/v0.1.0` and `web/v0.1.1` cannot.
 
 It creates no GitHub Release (release-please already did). A tag that fails a check is never moved or deleted: fix `master` and let release-please cut the next patch version. After the first release, the package's visibility is set to public once, in its settings on GitHub.
 
