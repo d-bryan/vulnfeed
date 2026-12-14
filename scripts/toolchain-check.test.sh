@@ -153,6 +153,16 @@ expect_line pass mise-action-literal-version-same "$l" version: 'version: "2026.
 expect_line fail mise-action-literal-version-differs "$l" version: "version: 2026.1.0"
 expect_line fail mise-action-version-other-expression "$l" version: "version: \${{ inputs.mise }}"
 expect_line fail mise-version-neither-set-nor-loaded "$l" run: -
+# The ${{ env.MISE_VERSION }} source is checked per job, and a load only
+# counts before the mise-action step (GITHUB_ENV reaches later steps only).
+job_c="  c:\n    runs-on: ubuntu-24.04\n%b    steps:\n      - uses: jdx/mise-action@abc # v5\n        with:\n          version: \${{ env.MISE_VERSION }}\n"
+expect fail two-jobs-second-not-loaded "printf '$job_c' '' >>$l"
+expect fail load-after-mise-step "printf 'name: l\non: push\njobs:\n  b:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: jdx/mise-action@abc # v5\n        with:\n          version: \${{ env.MISE_VERSION }}\n      - run: grep -E ^MISE_VERSION= sdk/tools/versions.env >> \"\$GITHUB_ENV\"\n' >$l"
+expect fail literal-in-another-jobs-env "printf '$job_c' '' >>$l && sed -i.bak '/load pinned versions/,/GITHUB_ENV/d' $l && printf '  d:\n    runs-on: ubuntu-24.04\n    env:\n      MISE_VERSION: 2026.11.15\n    steps:\n      - run: true\n' >>$l"
+expect pass job-env-literal "printf '$job_c' '    env:\n      MISE_VERSION: 2026.11.15\n' >>$l"
+expect pass job-env-literal-after-steps "printf '$job_c    env:\n      MISE_VERSION: 2026.11.15\n' '' >>$l"
+expect pass step-env-literal "printf '$job_c          install: true\n        env:\n          MISE_VERSION: 2026.11.15\n' '' >>$l"
+expect pass workflow-env-literal-two-jobs "printf '$job_c' '' >>$w"
 expect_line pass mise-action-quoted-uses "$l" "- uses:" '- uses: "jdx/mise-action@abc"'
 expect_line fail mise-action-quoted-uses-without-version "$l" "- uses:" '- uses: "jdx/mise-action@abc"' 'sed -i.bak "/version:/d" .github/workflows/l.yml'
 expect_line fail yaml-extension-checked "$l" version: - 'mv .github/workflows/l.yml .github/workflows/l.yaml'

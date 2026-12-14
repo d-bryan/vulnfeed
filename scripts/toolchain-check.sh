@@ -16,8 +16,9 @@
 #   - .github/workflows: every MISE_VERSION: literal and every literal
 #     version: on a jdx/mise-action step (mise itself), and every literal
 #     node-version:. A mise-action step without version: installs whatever
-#     mise is newest, so it fails, as does ${{ env.MISE_VERSION }} in a
-#     workflow that neither sets MISE_VERSION nor loads sdk/tools/versions.env.
+#     mise is newest, so it fails, as does ${{ env.MISE_VERSION }} unless the
+#     step, its job or the workflow env: sets MISE_VERSION, or an earlier step
+#     of the same job loads it from sdk/tools/versions.env into GITHUB_ENV.
 # bash 3.2 compatible (no associative arrays).
 set -euo pipefail
 
@@ -116,29 +117,48 @@ for f in .github/workflows/*.yml .github/workflows/*.yaml; do
 		function endstep() {
 			if (mise) {
 				if (ver == "") printf "bad\t%s:%d: jdx/mise-action step without version:\n", src, start
-				else if (ver ~ /^\$\{\{[ \t]*env\.MISE_VERSION[ \t]*\}\}$/) envref = envref " " start
+				else if (ver ~ /^\$\{\{[ \t]*env\.MISE_VERSION[ \t]*\}\}$/) {
+					# Set in this step, in an earlier step of this job (GITHUB_ENV
+					# applies to later steps only), or in the job or workflow env:,
+					# which may come after the steps and are settled in endjob.
+					if (!slit && !jload) pending = pending " " start
+				}
 				else if (ver ~ /^\$\{\{/) printf "bad\t%s:%d: jdx/mise-action version: must be a literal or ${{ env.MISE_VERSION }}, not %s\n", src, start, ver
 				else printf "pin\tmise\t%s\t%s:%d (mise-action version)\n", ver, src, start
 			}
-			instep = 0; mise = 0; ver = ""
+			instep = 0; mise = 0; ver = ""; slit = 0
+		}
+		function endjob() {
+			if (!jlit) unresolved = unresolved pending
+			pending = ""; jlit = 0; jload = 0
 		}
 		/^[ \t]*(#|$)/ { next }
 		{
 			match($0, /^ */); ind = RLENGTH
 			body = substr($0, ind + 1)
 			if (instep && ind <= dash) endstep()
+			if (ind == 0) {
+				if (injobs) endjob()
+				injobs = (body ~ /^jobs:/); jobind = -1
+			} else if (injobs) {
+				if (jobind < 0) jobind = ind
+				if (ind == jobind) endjob()
+			}
 			if (body ~ /^- /) {
 				if (!instep) { instep = 1; dash = ind; start = NR }
 				body = substr(body, 3); sub(/^[ \t]+/, "", body)
 			}
-			if (index($0, "versions.env") && index($0, "GITHUB_ENV")) loads = 1
+			if (injobs && index($0, "versions.env") && index($0, "GITHUB_ENV")) jload = 1
 		}
 		instep && body ~ ("^uses:[ \t]*[\"" q "]?jdx/mise-action@") { mise = 1 }
 		instep && body ~ /^version:/ { ver = val(body) }
 		body ~ /^MISE_VERSION:/ {
 			v = val(body)
 			if (v ~ /^\$\{\{/) printf "bad\t%s:%d: MISE_VERSION: must be a literal, not %s\n", src, NR, v
-			else if (v != "") { literal = 1; printf "pin\tmise\t%s\t%s:%d (MISE_VERSION)\n", v, src, NR }
+			else if (v != "") {
+				if (instep) slit = 1; else if (injobs) jlit = 1; else wlit = 1
+				printf "pin\tmise\t%s\t%s:%d (MISE_VERSION)\n", v, src, NR
+			}
 		}
 		body ~ /^node-version:/ {
 			v = val(body)
@@ -146,10 +166,11 @@ for f in .github/workflows/*.yml .github/workflows/*.yaml; do
 		}
 		END {
 			if (instep) endstep()
-			if (envref != "" && !literal && !loads) {
-				n = split(envref, at, " ")
+			if (injobs) endjob()
+			if (unresolved != "" && !wlit) {
+				n = split(unresolved, at, " ")
 				for (i = 1; i <= n; i++)
-					printf "bad\t%s:%s: jdx/mise-action version: ${{ env.MISE_VERSION }}, which this workflow neither sets nor loads from sdk/tools/versions.env\n", src, at[i]
+					printf "bad\t%s:%s: jdx/mise-action version: ${{ env.MISE_VERSION }}, which neither this step, its job, nor the workflow sets, and no earlier step of the job loads from sdk/tools/versions.env\n", src, at[i]
 			}
 		}
 	' "$f" | while IFS= read -r l; do
