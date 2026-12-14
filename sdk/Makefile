@@ -1,5 +1,6 @@
-# vulnfeed-sdk. Every check CI runs is a target here; CI jobs only call make,
-# and `make check` runs CHECK_TARGETS in the same order as the CI jobs
+# vulnfeed SDK (sdk/ of the monorepo). Every check CI runs is a target here; the
+# jobs of the root ../.github/workflows/sdk.yml only call make, and `make check`
+# runs CHECK_TARGETS in the same order as those jobs
 # (tools/sdktool/repocheck/ci_parity_test.go holds the two together).
 
 include tools/versions.env
@@ -52,15 +53,16 @@ PNPM := $(MISE) pnpm
 # Docker writes as root unless told otherwise; rootless Podman maps to the caller.
 USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g))
 
-# Append a target here and a matching CI job in .github/workflows/ci.yml together.
-CHECK_TARGETS := branch-check images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
+# Append a target here and a matching CI job in ../.github/workflows/sdk.yml together.
+# branch-check is not one: the root workflow branch-flow judges every pull request.
+CHECK_TARGETS := images-check workflow-check sdktool-check spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
+.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-prep release-notes
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
 
-## branch-check: a pull request into master must come from feature/<name> or dependabot/..., never from master (ADR-0023; job branch-flow)
+## branch-check: a pull request into master must come from feature/<name> or dependabot/..., never from master (ADR-0023; the repository's check is the root workflow branch-flow)
 # BASE_REF and HEAD_REF are a pull request's target and source branch, read by the
 # shell so a branch name is never expanded by make. Unset (a push, or a local run),
 # there is no pull request to judge and the check passes.
@@ -71,9 +73,9 @@ branch-check: $(SDKTOOL)
 images-check: $(SDKTOOL)
 	$(SDKTOOL) image-check
 
-## workflow-check: the CI workflow lint: pinned actions, fixed runner images (job workflows)
+## workflow-check: the lint of every root workflow (pinned actions, fixed runner images, no tag pushes), and the SDK's rules for sdk.yml (job workflows)
 workflow-check: $(SDKTOOL)
-	$(SDKTOOL) workflow-lint
+	$(SDKTOOL) workflow-lint -dir ../.github/workflows -sdk sdk.yml
 
 ## sdktool-check: go vet, golangci-lint and go test for sdktool (job sdktool)
 sdktool-check:

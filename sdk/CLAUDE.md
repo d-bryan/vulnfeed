@@ -47,7 +47,7 @@ Rules:
 - **Never edit `spec/upstream/` or `spec/spec.lock` by hand.** Use `make spec-intake`. `make pin TAG=<server tag>` exists only to rebuild an SDK from an old server release; CI and releases refuse its lock (ADR-0025).
 - **Never edit `spec/derived/`.** `make spec` writes it.
 - **Pin everything.** Tool versions and container image digests live in `tools/versions.env`. An image digest is the one of its multi-platform index, never one platform's manifest (`make images-check`). No `latest` tags, no unpinned GitHub Actions.
-- **Branch flow** (ADR-0023, superseding ADR-0019): branch `feature/<name>` from `master`; the owner opens the pull request against `master` and merges it with a merge commit, never a squash or a rebase. Nothing is pushed straight to `master`. CI job `branch-flow` fails a pull request into `master` from a branch not named `feature/<name>` or Dependabot's `dependabot/...`, and any pull request from `master`. `master` is the default branch, the source of truth and the only branch release tags are cut from. CI runs on pushes to `master` and on pull requests into it.
+- **Branch flow** (ADR-0023, superseding ADR-0019): branch `feature/<name>` from `master`; the owner opens the pull request against `master` and merges it with a merge commit, never a squash or a rebase. Nothing is pushed straight to `master`. The monorepo's root workflow `branch-flow` fails a pull request into `master` from a branch not named `feature/<name>` or Dependabot's `dependabot/...`, and any pull request from `master` (`make branch-check` is the SDK's copy of the rule). `master` is the default branch, the source of truth and the only branch release tags are cut from. The root `ci.yml` runs on pushes to `master` and on pull requests into it, and calls the SDK's jobs (`../.github/workflows/sdk.yml`) when a change can affect the SDK.
 - **Customization order** (ADR-0007): server spec, config options, mappings, normalizer, new supporting files, and template overrides last. Every template override gets a row in the register in SPEC-002 section 4.8.
 - **Every scenario in `docs/requirements/sdk-scenarios.md` is implemented by all five SDKs**, each test marked `scenario: <exact scenario title>`. `make scenarios-check` enforces it. A target that cannot behave the same writes the difference in `tests/README.md`; it never skips silently.
 - **Handwritten code stays out of the generated SDK directories** (`go/`, `java/`, `python/`, `typescript-fetch/`, `typescript-angular/`). Tests go in `tests/<target>/`, examples in `examples/<target>/`.
@@ -69,14 +69,14 @@ Rules:
 | `make test-contract` | SDK tests against the mock server |
 | `make test-integration` | SDK tests and examples against the local fixture stack. Local only, never in CI or `make check`. `FROM_SOURCE=1` (also for `make fixtures`) builds the server images from `../server/Dockerfile` and runs those instead of the published ones |
 | `make scenarios-check` | Scenario coverage across targets, from `docs/requirements/sdk-scenarios.md` |
-| `make workflow-check` | CI workflow lint: actions pinned by commit, fixed runner images |
+| `make workflow-check` | Lint of every root workflow in `../.github/workflows/`: actions pinned by commit, fixed runner images, no tag pushes; `sdk.yml` also publishes nothing and grants no write permission |
 | `make docs` | HTML and AsciiDoc references, render and link checks |
 | `make compat` | Regenerate the README compatibility table |
 | `make changelog` | Regenerate the Requirements and Tooling lines in `CHANGELOG.md` (ADR-0024) |
 | `make bump-check` | Check `VERSION` against the version rules |
 | `make release-prep VERSION=x.y.z` | Prepare a release commit (no tag) |
 | `make release-notes TAG=sdk/vX.Y.Z` | What workflow `release` runs on a pushed `sdk/vX.Y.Z` tag (the unprefixed `v*` tags are the server's): checks the tag is on `master` and matches `VERSION`, and writes its changelog section to `build/release-notes.md` |
-| `make branch-check BASE_REF=master HEAD_REF=<branch>` | The branch flow check of CI job `branch-flow`: fails when `BASE_REF` is `master` and `HEAD_REF` is neither `feature/<name>` nor `dependabot/...`, and when `HEAD_REF` is `master`. Without both, passes |
+| `make branch-check BASE_REF=master HEAD_REF=<branch>` | The SDK's copy of the branch flow rule (the root workflow `branch-flow` is the required check; not in `make check`): fails when `BASE_REF` is `master` and `HEAD_REF` is neither `feature/<name>` nor `dependabot/...`, and when `HEAD_REF` is `master`. Without both, passes |
 | `make check` | Everything CI runs, including drift checks |
 
 `ENGINE ?= podman`. Use `ENGINE=docker` where Podman is not available. CI uses Docker.

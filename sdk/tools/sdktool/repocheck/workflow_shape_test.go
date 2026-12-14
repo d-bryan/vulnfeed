@@ -3,16 +3,22 @@ package repocheck
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
+	"slices"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
 type ciWorkflow struct {
-	On  map[string]struct{ Branches []string } `yaml:"on"`
-	Env map[string]string                      `yaml:"env"`
+	On          map[string]yaml.Node `yaml:"on"`
+	Env         map[string]string    `yaml:"env"`
+	Concurrency *yaml.Node           `yaml:"concurrency"`
+	Defaults    struct {
+		Run struct {
+			WorkingDirectory string `yaml:"working-directory"`
+		} `yaml:"run"`
+	} `yaml:"defaults"`
 }
 
 func readCI(t *testing.T) ciWorkflow {
@@ -28,28 +34,37 @@ func readCI(t *testing.T) ciWorkflow {
 	return wf
 }
 
-// Scenarios: Pull request to master; Push to master; Push to another branch
-// without a pull request
-func TestCIRunsForMaster(t *testing.T) {
+// Scenarios: Pull request that touches the SDK; Pull request that does not
+// touch the SDK; Manual run. The root ci.yml decides when the SDK's jobs run
+// (paths from the propagation table) and calls sdk.yml; sdk.yml has no
+// trigger of its own besides a manual run, and no path filter that could
+// disagree with ci.yml's.
+func TestCIIsCalledByTheRootWorkflow(t *testing.T) {
 	wf := readCI(t)
-	if len(wf.On) != 2 {
-		t.Fatalf("ci.yml has triggers %v, want exactly push and pull_request", keys(wf.On))
+	got := keys(wf.On)
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"workflow_call", "workflow_dispatch"}) {
+		t.Fatalf("%s has triggers %v, want exactly workflow_call and workflow_dispatch", ciWorkflowFile, got)
 	}
-	for _, event := range []string{"push", "pull_request"} {
-		trigger, ok := wf.On[event]
-		if !ok {
-			t.Fatalf("ci.yml has no %s trigger", event)
+	for event, n := range wf.On {
+		if n.Kind == yaml.MappingNode && len(n.Content) > 0 {
+			t.Errorf("%s %s has settings; ci.yml alone decides when the SDK's jobs run", ciWorkflowFile, event)
 		}
-		if !reflect.DeepEqual(trigger.Branches, []string{"master"}) {
-			t.Fatalf("ci.yml %s branches = %v, want [master]", event, trigger.Branches)
-		}
+	}
+	// A called workflow shares the caller's concurrency; its own group would
+	// cancel or queue the caller's other jobs.
+	if wf.Concurrency != nil {
+		t.Errorf("%s sets a workflow-level concurrency group; set one per job, prefixed sdk-, if ever needed", ciWorkflowFile)
+	}
+	if wf.Defaults.Run.WorkingDirectory != "sdk" {
+		t.Errorf("%s defaults.run.working-directory = %q, want sdk", ciWorkflowFile, wf.Defaults.Run.WorkingDirectory)
 	}
 }
 
 // Scenario: Local default (and CI uses docker)
 func TestContainerEngineDefaults(t *testing.T) {
 	if got := readCI(t).Env["ENGINE"]; got != "docker" {
-		t.Fatalf("ci.yml env ENGINE = %q, want docker", got)
+		t.Fatalf("%s env ENGINE = %q, want docker", ciWorkflowFile, got)
 	}
 	makefile, err := os.ReadFile(filepath.Join(root(), "Makefile"))
 	if err != nil {
