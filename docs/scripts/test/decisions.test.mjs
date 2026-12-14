@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plainTitle, prepareDecision, slugForDecision } from '../../src/lib/decisions.mjs';
+import { plainTitle, prepareDecision, slugForDecision, withoutCode } from '../../src/lib/decisions.mjs';
 
 const DECISIONS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'decisions');
 
@@ -73,6 +73,13 @@ test('the title of a heading with inline code comes out as plain text', () => {
   assert.throws(() => prepareDecision('ADR-M009-x.md', '# [](x)\n'), /heading is empty/);
 });
 
+test('withoutCode drops fences and inline code, so a code-span example is not a leftover link', () => {
+  const text = 'a `[x](ADR-M005-propagation-matrix.md#decision)` b\n```md\n[y](README.md)\n```\nreal [z](README.md)\n';
+  const prose = withoutCode(text);
+  assert.doesNotMatch(prose, /ADR-M005|\[y\]/);
+  assert.match(prose, /real \[z\]\(README\.md\)/);
+});
+
 test('links inside inline code are not rewritten, the links beside them are', () => {
   // The example sentence from docs/decisions/README.md, which contains an #anchor link in a code span.
   const readme = 'Do not link with an `#anchor`, as in `[x](ADR-M005-propagation-matrix.md#decision)`: see [M005](ADR-M005-propagation-matrix.md).';
@@ -94,6 +101,6 @@ test('every real source file prepares: a title, no relative .md link left', asyn
   for (const name of names) {
     const { data, body } = prepareDecision(name, await readFile(join(DECISIONS, name), 'utf8'), '/vulnfeed');
     assert.ok(data.title && !/[`*]/.test(data.title), `${name}: ${data.title}`);
-    assert.doesNotMatch(body, /\]\((?:ADR-M|README)[^)]*\.md/, `${name} keeps a sibling .md link`);
+    assert.doesNotMatch(withoutCode(body), /\]\((?:ADR-M|README)[^)]*\.md/, `${name} keeps a sibling .md link`);
   }
 });
