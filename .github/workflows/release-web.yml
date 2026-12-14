@@ -4,8 +4,8 @@
 # images.yml, which a dispatch can also run alone to rebuild an image. The
 # web/v* tag release-please pushes with RELEASE_TOKEN (a user token, so it
 # starts workflows) starts this; a dispatch from master with the tag runs it
-# again. images.yml's gate checks the tag (web/scripts/release-check.sh) and
-# waits for master's ci-ok on its commit: no checks run again.
+# again. release-gate.yml checks the tag (web/scripts/release-check.sh) and
+# waits for master's ci-ok on its commit first: no checks run again.
 name: release-web
 
 on:
@@ -27,7 +27,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # images.yml takes server and web tags: this refuses a server tag before it
+  # rebuilds the server images under release-web's name.
+  gate:
+    permissions:
+      contents: read
+      checks: read # release-gate.yml waits for ci-ok
+    uses: ./.github/workflows/release-gate.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      components: web
+
   images:
+    needs: gate
     # The most images.yml's jobs ask for: its gate reads ci-ok's check run,
     # its build pushes to GHCR.
     permissions:
