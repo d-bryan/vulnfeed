@@ -175,7 +175,7 @@ jobs:
           MISE_EXEC_AUTO_INSTALL: "false"
         run: scripts/package.sh --release --digests "$RUNNER_TEMP/digests.txt"
       - name: dist/ holds exactly the release's assets
-        run: scripts/check-package.sh dist
+        run: scripts/check-package.sh --release dist
       - name: hand the charts to the next stage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

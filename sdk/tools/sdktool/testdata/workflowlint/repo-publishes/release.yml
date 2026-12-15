@@ -1,6 +1,5 @@
-# Another component's release: pushed images, the release of an existing tag
-# and a Go module tag made through the API pass the repository rules; under the
-# SDK's rules every one of them is a finding.
+# The release workflow: pushed images and the release of an existing tag pass
+# the repository rules; under the read-only rules every one of them is a finding.
 name: release
 on:
   workflow_call:
@@ -34,9 +33,5 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: gh release create "$TAG" --verify-tag --generate-notes
-      - name: tag the Go module through the API
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/sdk/go/v1.0.0" -f sha="$GITHUB_SHA"
   call:
     uses: ./.github/workflows/other.yml

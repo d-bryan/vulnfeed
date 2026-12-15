@@ -100,7 +100,7 @@ fi
 # The release is one command at the root. No per-component release exists: the
 # root defines no release-<component> target, no component Makefile defines
 # release or the targets it was built from, and the help names none.
-per_component=$(grep -E '^release-[a-z]+[a-z ]*:' "$root/Makefile" || true)
+per_component=$(grep -E '^([a-z-]+ )*release-[a-z]+( [a-z-]+)*:' "$root/Makefile" || true)
 if [ -z "$per_component" ]; then
 	echo "ok   the root Makefile defines no release-<component> target"
 else
@@ -113,6 +113,20 @@ if make --no-print-directory -C "$root" help | grep -qE '^  release-[a-z]'; then
 else
 	echo "ok   help lists no release-<component> target"
 fi
+# The old per-component names must fail, not run anything: a pattern rule sends
+# release-<component> to `make -C <component> release`, which does not exist.
+# make -n only: should a rule ever appear, nothing is run, and the output must
+# not reach the owner's release script either way.
+for t in release-server release-sdk release-web release-deploy release-charts release-docs; do
+	out=$(make --no-print-directory -C "$root" -n "$t" 2>&1)
+	rc=$?
+	if [ "$rc" -ne 0 ] && [[ $out != *scripts/release.sh* ]]; then
+		echo "ok   make -n $t fails and never reaches scripts/release.sh"
+	else
+		echo "FAIL make -n $t: exit $rc, out: $out"
+		fail=1
+	fi
+done
 release_fail=0
 for c in server sdk web deploy docs; do
 	for target in release release-snapshot release-test ci-release; do
