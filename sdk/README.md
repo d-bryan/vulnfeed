@@ -119,11 +119,7 @@ Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md),
 
 ## Releases
 
-One version, in `VERSION`, covers all five SDKs. release-please keeps a release pull request open that sets `VERSION` from the commit types since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's) and adds the changelog entry. A job on that pull request runs `make release-pr`, which regenerates every SDK, the API references and the compatibility table for the new version, commits the result, and posts `make -s changelog` as a comment. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` fails the release pull request when release-please's bump is smaller and names the `Release-As:` commit footer that fixes it. Before merging the release pull request:
-
-```sh
-make test-integration             # local only; CI does not run it
-```
+One version, in `VERSION`, covers all five SDKs. release-please keeps a release pull request open that sets `VERSION` from the commit types since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's) and adds the changelog entry. A job on that pull request runs `make release-pr`, which regenerates every SDK, the API references and the compatibility table for the new version, commits the result, and posts `make -s changelog` as a comment. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` fails the release pull request when release-please's bump is smaller and names the `Release-As:` commit footer that fixes it.
 
 `make release-pr` refuses every lock but a workspace intake of committed spec files (`make spec-intake`, [ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)): a release is built from the server spec in the same commit. Merging the release pull request is the release: release-please tags `sdk/vx.y.z` and creates its GitHub Release, and the monorepo's release workflow tags `sdk/go/vx.y.z` on the same commit for the Go module. Nothing is published to a package registry.
 

@@ -128,10 +128,6 @@ Where SDKs cannot behave the same (for example a generator that rejects a malfor
 
 `examples/<target>/kb-superseded/`, under about 40 lines each, calling `getKbSupersedence`. Argument: a KB number, digits only, with no default, so no example repeats a value from `expected.yaml`; without it the example prints its usage and exits 2. The README links all five.
 
-### 4.8 Release reminder
-
-No release step runs the integration suite. `make changelog`, whose output the release pull request's comment holds, ends with one line reminding the owner to run `make test-integration` locally before merging the release pull request (ADR-0027).
-
 ## 5. Answers from M0
 
 All answered in `docs/m0-findings.md` (2026-11-30):

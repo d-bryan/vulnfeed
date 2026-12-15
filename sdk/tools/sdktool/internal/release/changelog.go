@@ -18,10 +18,6 @@ const (
 	tooling         = "### Tooling"
 	requirementsSub = "### Requirements"
 	requirementsDir = "docs/requirements"
-	// integrationReminder ends every set of release notes: integration tests
-	// run locally only (ADR-0017), so the owner runs them before the merge
-	// that releases.
-	integrationReminder = "Before merging the release: run `make test-integration` locally (ADR-0017); CI does not run the integration suite."
 )
 
 // sdkCapabilities are the capabilities whose requirements describe what the
@@ -44,8 +40,7 @@ var names = map[string]string{
 // Conventional Commits release-please writes into CHANGELOG.md do not say. In
 // order: the API changes between the specs (oasdiff changelog), the
 // requirement changes of the SDK-facing capabilities (ADR-0024) and the tool
-// version and image digest changes, then a reminder of the integration suite.
-// It writes no file.
+// version and image digest changes. It writes no file.
 func Changes(r Repo) (string, error) {
 	const sub = "changelog"
 	tag, err := r.latestTag()
@@ -87,7 +82,6 @@ func Changes(r Repo) (string, error) {
 			fmt.Fprintf(&b, "SDK changes since `%s` that the commit messages do not show (ADR-0027).\n\n%s\n", tag, strings.Join(blocks, "\n\n"))
 		}
 	}
-	b.WriteString("\n" + integrationReminder + "\n")
 	return b.String(), nil
 }
 

@@ -67,9 +67,6 @@ func changes(t *testing.T, r Repo) string {
 			t.Fatalf("Changes changed %s:\n%s", rel, b)
 		}
 	}
-	if !strings.HasSuffix(got, "\n"+integrationReminder+"\n") {
-		t.Fatalf("notes do not end with the integration reminder:\n%s", got)
-	}
 	return got
 }
 
@@ -78,7 +75,7 @@ func TestGeneratorUpgradeIsListed(t *testing.T) {
 	env := strings.Replace(envOld, "v7.25.0", "v7.26.0", 1)
 	got := changes(t, toolRepo(t, env, lockOld, "0.1.1", "sdk/v0.1.0"))
 	want := "SDK changes since `sdk/v0.1.0` that the commit messages do not show (ADR-0027).\n\n" +
-		"### Tooling\n\n- openapi-generator 7.25.0 to 7.26.0\n\n" + integrationReminder + "\n"
+		"### Tooling\n\n- openapi-generator 7.25.0 to 7.26.0\n"
 	if got != want {
 		t.Fatalf("Changes =\n%s\nwant\n%s", got, want)
 	}
@@ -87,7 +84,7 @@ func TestGeneratorUpgradeIsListed(t *testing.T) {
 // Scenario: No change since the latest release
 func TestNoChangeSaysSo(t *testing.T) {
 	got := changes(t, toolRepo(t, envOld, lockOld, "0.1.1", "sdk/v0.1.0"))
-	want := "No API, requirement or tooling change since `sdk/v0.1.0`.\n\n" + integrationReminder + "\n"
+	want := "No API, requirement or tooling change since `sdk/v0.1.0`.\n"
 	if got != want {
 		t.Fatalf("Changes =\n%s\nwant\n%s", got, want)
 	}
@@ -96,7 +93,7 @@ func TestNoChangeSaysSo(t *testing.T) {
 // A tool pinned by image and digest keys is one tool: removing it is one line.
 func TestRemovedImageToolIsListedOnce(t *testing.T) {
 	got := changes(t, toolRepo(t, "GO_VERSION=1.27.4\n", lockOld, "0.1.1", "sdk/v0.1.0"))
-	if !strings.Contains(got, "### Tooling\n\n- openapi-generator removed\n\n") || strings.Count(got, "removed") != 1 {
+	if !strings.Contains(got, "### Tooling\n\n- openapi-generator removed\n") || strings.Count(got, "removed") != 1 {
 		t.Fatalf("Changes =\n%s", got)
 	}
 }
@@ -114,7 +111,7 @@ func TestDigestChangesAreListed(t *testing.T) {
 	got := changes(t, toolRepo(t, env, lockNew, "0.1.1", "sdk/v0.1.0"))
 	want := "### Tooling\n\n" +
 		"- openapi-generator image digest 7e9378b58c05 to 111111111111\n" +
-		"- vulnfeed serve image digest dd9f0c305c1e to abcdefabcdef\n\n"
+		"- vulnfeed serve image digest dd9f0c305c1e to abcdefabcdef\n"
 	if !strings.Contains(got, want) {
 		t.Fatalf("Changes =\n%s\nwant it to hold\n%s", got, want)
 	}
@@ -133,7 +130,7 @@ func TestAPIChangesComeFirstAndNest(t *testing.T) {
 	got := changes(t, r)
 	want := "SDK changes since `sdk/v0.1.0` that the commit messages do not show (ADR-0027).\n\n" +
 		"### API changes (server v0.2.0+abc1234, from v0.1.0)\n\n#### Info\n-  the API version changed from `0.1.0` to `0.2.0`\n\n" +
-		"### Tooling\n\n- openapi-generator 7.25.0 to 7.26.0\n\n" + integrationReminder + "\n"
+		"### Tooling\n\n- openapi-generator 7.25.0 to 7.26.0\n"
 	if got != want {
 		t.Fatalf("Changes =\n%s\nwant\n%s", got, want)
 	}

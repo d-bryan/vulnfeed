@@ -75,14 +75,6 @@ When no API, tool version, image digest or listed requirement changed since the 
 - **WHEN** `make changelog` is run
 - **THEN** its output starts with "No API, requirement or tooling change since `sdk/v0.1.4`."
 
-### Requirement: Release notes remind of the integration suite
-`make changelog` SHALL end its output with one line telling the owner to run `make test-integration` locally before merging the release, and no release step SHALL run the integration suite itself (ADR-0017).
-
-#### Scenario: Reminder in the release notes
-- **WHEN** `make changelog` finishes
-- **THEN** its last line names `make test-integration`
-- **AND** no integration stack was started
-
 ### Requirement: Release pull request follows the new version
 `make release-pr` SHALL regenerate every SDK, the API references and the compatibility table from `VERSION`, so the release pull request's generated files declare the version release-please set, and SHALL NOT create or push a git tag.
 
