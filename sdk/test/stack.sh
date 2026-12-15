@@ -10,6 +10,8 @@
 # and VULNFEED_PARTIAL_URL for whichever ports are used. STACK_READY_WITHIN
 # (seconds, default 120) is for tools/sdktool/repocheck/stack_test.go only, which
 # runs this script with a fake engine to test its timeout path.
+# Do not run it at the same time as ../web/test/stack.sh on one checkout: both
+# read build/dataset, which make dataset deletes and rewrites.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)

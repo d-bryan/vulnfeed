@@ -14,7 +14,7 @@
 // which holds the same items without oval, so a suite can see a source that
 // was never loaded. FILE is the settings file the server is later started
 // with, with msrc.ref set to main, the one ref the fake MSRC upstream
-// publishes. The records are listed in design/specs/2026-12-15-ci-and-release-revamp-design.md.
+// publishes. The records are in the modules' dataset files, internal/source/*/*test/dataset.go.
 package main
 
 import (

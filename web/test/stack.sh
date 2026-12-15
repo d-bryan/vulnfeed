@@ -9,6 +9,8 @@
 # localhost/vulnfeed-client:local). The dataset is the one make -C ../sdk
 # dataset writes. STACK_READY_WITHIN (seconds, default 120) is how long the
 # stack gets to answer.
+# Do not run it at the same time as ../sdk/test/stack.sh on one checkout: both
+# read sdk/build/dataset, which make dataset deletes and rewrites.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)

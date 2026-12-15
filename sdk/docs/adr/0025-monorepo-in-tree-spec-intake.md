@@ -1,6 +1,6 @@
 # ADR-0025: In-tree spec intake in the monorepo
 
-- Status: Accepted
+- Status: Accepted, amended by ADR-0028
 - Date: 2026-12-13
 - Supersedes: ADR-0001 (the SDK is no longer a separate repo pinned to a server release), ADR-0015 (the server is taken from the same commit, not as published)
 - Amends: ADR-0014 (in CI the workspace is the required source; release and local pins are refused, and the local pin mode is removed)

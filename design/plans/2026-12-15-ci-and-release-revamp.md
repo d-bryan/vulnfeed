@@ -210,7 +210,7 @@ The last one copies `docs/Makefile` into an empty directory, runs `make sync` th
 ### Task 6: One `ci.yml`, docs last
 
 **Files:**
-- Modify: `.github/workflows/{ci,docs}.yml`, `deploy/scripts/{parity-check,pin-check}.sh`, `deploy/Makefile`, `web/Makefile`, `sdk/Makefile`, `sdk/tools/sdktool/internal/workflowlint/`, `sdk/tools/sdktool/repocheck/{repo,ci_parity_test,workflow_shape_test}.go`, `deploy/scripts/tests/{parity,pin}-check.test.sh`, `.claude/hooks/test/run.sh`, `.claude/rules/build-ci.md`, `.github/act/`, `.github/pull_request_template.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `sdk/docs/requirements/ci-pipeline.md`, `docs/decisions/README.md`, status lines of ADR-M005, M007 and M008
+- Modify: `.github/workflows/{ci,docs}.yml`, `deploy/scripts/{parity-check,pin-check}.sh`, `deploy/Makefile`, `web/Makefile`, `sdk/Makefile`, `sdk/tools/sdktool/internal/workflowlint/`, `sdk/tools/sdktool/repocheck/{repo,ci_parity_test,workflow_shape_test,ci_integration_test}.go`, `deploy/scripts/tests/{parity,pin}-check.test.sh`, `.claude/hooks/test/run.sh`, `.claude/rules/build-ci.md`, `.github/act/`, `.github/pull_request_template.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `sdk/docs/requirements/ci-pipeline.md`, `docs/decisions/README.md`, status lines of ADR-M005, M007 and M008
 - Create: `docs/decisions/ADR-M009-one-version-one-release.md`
 - Delete: `.github/workflows/{server,sdk,web,deploy,docs-pages}.yml`, `scripts/ci-paths.sh`, `scripts/contract-breaking.sh` and both `.test.sh` files
 
@@ -220,6 +220,8 @@ The last one copies `docs/Makefile` into an empty directory, runs `make sync` th
 - [ ] **Step 1: Write the failing checks.**
   - `workflow_shape_test.go`: `ci-ok` needs every job except `docs`; `docs` needs exactly `ci-ok`; the triggers are the four above; the jobs `sdk-checks`, `sdk-languages` and `sdk-docs` exist.
   - `ci_parity_test.go`: `ciMakeTargets` reads only the jobs of `ci.yml` whose name starts with `sdk-`.
+  - `ci_integration_test.go`: `TestIntegrationSuiteIsAJobOfTheRootWorkflow` requires `outputs.server` and `outputs.sdk` in the `if` of `integration-sdk`, which Task 6 removes with every path condition. Drop that `if` assertion and the path-table wording of its comment, and keep the checks that `ci-ok` needs `integration-sdk` and that the job runs `make -C sdk build test-integration ENGINE=docker`.
+  - The workflow test (`workflow_shape_test.go`, with `ci_integration_test.go`) also checks the commands of `integration-sdk` and `integration-web`: each runs its suite's `make` command (`make -C sdk build test-integration ENGINE=docker`, and the web suite's `make -C web test-integration` with `make -C web nginx-test PODMAN=docker` before it), and `ci-ok` needs both.
   - `workflowlint`: `-sdk sdk.yml` becomes `-readonly ci.yml`. Its rules apply to the whole file, and the only job that may hold a write permission is one that `uses: ./.github/workflows/docs.yml`.
   - `parity-check.test.sh`: with `--job deploy`, only that job's `run:` lines count; a missing job fails.
 - [ ] **Step 2:** Run `make -C sdk sdktool-check` and `make -C deploy script-test`. Expected: FAIL.

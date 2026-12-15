@@ -20,7 +20,7 @@ Defines how the integration data is generated from this checkout, the local stac
 - **THEN** the dataset is written with the changed schema and the server image built from the same checkout reads it
 
 ### Requirement: Server is built from this checkout
-`make test-integration` SHALL first build the `serve` target of `../server/Dockerfile` as `SERVER_IMAGE` (default `localhost/vulnfeed:local`) with the container engine `ENGINE`, and both API instances SHALL run that image. `make server-image` does only the build. No published image is used (MR-SDK-025).
+`make test-integration` SHALL first build the `serve` target of `../server/Dockerfile` as `SERVER_IMAGE` (default `localhost/vulnfeed:local`) with the container engine `ENGINE`, and both API instances SHALL run that image. `make server-image` does only the build. No published image is used (ADR-0028).
 
 #### Scenario: Stack from the local image
 - **WHEN** `make test-integration` is run

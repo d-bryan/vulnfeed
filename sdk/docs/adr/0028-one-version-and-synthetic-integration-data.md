@@ -1,9 +1,9 @@
 # ADR-0028: One version for the monorepo, and integration tests on generated data
 
-- Status: Accepted. The integration part is in force with this ADR. The version and release part takes effect when its pull request (the version and release pull request of the CI and release revamp, MONO-08) lands.
+- Status: Accepted. The integration part is in force with this ADR, including its amendment of ADR-0025 (the published-image default and `FROM_SOURCE`). The version and release part takes effect when its pull request (the version and release pull request of the CI and release revamp, MONO-08) lands.
 - Date: 2026-12-15
 - Supersedes: ADR-0017 (the SDK-built ingest snapshot and local-only integration tests), ADR-0022 (the snapshot as SQLite data directories). It supersedes ADR-0027 when the version and release pull request lands, and ADR-0027's status line stays as it is until then.
-- Amends: ADR-0025 (what `spec/spec.lock` records, when the version and release pull request lands)
+- Amends: ADR-0025 in two parts. In force now: the published images are no longer the default for the integration stack and `FROM_SOURCE=1` is removed, because the stack always builds the server image from this checkout. When the version and release pull request lands: what `spec/spec.lock` records.
 - Related: monorepo ADR-M003, ADR-M008, `design/specs/2026-12-15-ci-and-release-revamp-design.md` sections 6 to 8
 
 ## Context
@@ -34,7 +34,8 @@ For the version: the SDK keeps its own line (status quo), or one version for the
 - `make -C sdk server-image` builds only the `serve` target of `server/Dockerfile` as `SERVER_IMAGE` (default `localhost/vulnfeed:local`). The ingest image is not needed.
 - `make -C sdk test-integration` depends on both, starts `sdk/test/compose.yaml` (two API instances of that image, each on its directory read-only, on `127.0.0.1` only) through `test/stack.sh`, runs the five suites and examples, and stops the stack on every exit path.
 - `test/fixtures/expected.yaml` describes the invented records, with no `snapshot:` identity. It changes only when a record in `server/` changes, in the same commit.
-- The integration suite is not in `make check`, which needs no container engine for it. CI runs it as a job of its own that calls `make test-integration` (a later change of the same revamp adds the job).
+- The integration suite is not in `make check`, which needs no container engine for it. CI runs it as a job of its own, named `integration-sdk` in the root `ci.yml`, that calls `make test-integration`.
+- Amends ADR-0025 now: its last bullet (the lock records the index digests of the server version's published images for the integration stack, and `FROM_SOURCE=1` builds them from source) no longer holds. The stack uses the image built from this checkout and nothing else. The lock still records the digests until the version and release pull request lands.
 - Removed: `make fixtures`, `sdktool fixtures`, `sdktool snapshot-check`, `sdktool lock image`, `FROM_SOURCE`, `SERVER_INGEST_IMAGE`, `make server-images` and the published-image path.
 - Unchanged from ADR-0022: `make pin` reads only the two spec files.
 
