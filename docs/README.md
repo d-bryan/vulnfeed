@@ -41,7 +41,7 @@ A fresh clone builds with `pnpm install` and then `make build`: the build runs `
 
 ## Publishing
 
-The site is live at <https://d-bryan.github.io/vulnfeed/>. The root `.github/workflows/docs.yml`, called from `ci.yml`, builds the site and runs the checks (`make test lint build test-site`, which generates the synced data first) on every pull request that touches `docs/` or the root pnpm files. The site build does not depend on the other components' CI, images or packaging. The `gh-pages` branch, which GitHub Pages serves, is pushed from `dist/` by the deploy workflow.
+The site is live at <https://d-bryan.github.io/vulnfeed/>. The root `.github/workflows/docs.yml`, called by `ci.yml` after every other check has passed, builds the site and runs the checks (`make test lint build test-site`, which generates the synced data first) on every pull request and every push to `master`. The site build does not depend on the other components' CI, images or packaging. The `gh-pages` branch, which GitHub Pages serves, is pushed from `dist/` by the same workflow's `deploy` job, which runs on `master` only. To deploy by hand: `gh workflow run docs.yml --ref master`.
 
 ### Open items
 

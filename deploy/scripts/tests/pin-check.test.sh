@@ -53,4 +53,29 @@ check_case compose-var-with-digest.yaml 0
 
 check_case no-such-file.yml 2 "no-such-file.yml"
 
+# The default files, read from the component directory: the root ci.yml, which
+# holds the charts' job, and release-charts.yml.
+layout=$(mktemp -d)
+trap 'rm -rf "$layout"' EXIT
+mkdir -p "$layout/.github/workflows" "$layout/deploy"
+git init -q "$layout"
+cp "$fx/action-sha.yml" "$layout/.github/workflows/ci.yml"
+cp "$fx/action-sha.yml" "$layout/.github/workflows/release-charts.yml"
+# default_case <description> <expected rc> <expected output>
+default_case() {
+	local desc=$1 want=$2 msg=$3 out rc
+	out=$(cd "$layout/deploy" && bash "$script" 2>&1)
+	rc=$?
+	if [ "$rc" -eq "$want" ] && [[ $out == *"$msg"* ]]; then
+		echo "ok   $desc"
+	else
+		echo "FAIL $desc: exit $rc, want $want with '$msg'"
+		printf '%s\n' "$out" | sed 's/^/     /'
+		fail=1
+	fi
+}
+default_case "by default the root ci.yml and release-charts.yml are read" 0 "ok (2 files)"
+cp "$fx/action-tag.yml" "$layout/.github/workflows/ci.yml"
+default_case "  ... so an unpinned action in ci.yml is reported" 1 "ci.yml:5:"
+
 exit $fail

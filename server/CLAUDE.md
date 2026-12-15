@@ -28,7 +28,7 @@ Paths are relative to `server/`. Rows marked **root** live at the monorepo root,
 | `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
 | `examples/` | Five bash + curl + jq client examples; `make e2e` runs them |
 | `tools/<name>/go.mod` | One module per pinned tool (`tools/README.md`); never in the main `go.mod` |
-| `CONTRIBUTING.md` | The server's contributor notes (shared rules in the root `CONTRIBUTING.md`). Its CI is the root `.github/workflows/server.yml` (checks), `release-server.yml` (images and archives) and `data-demo.yml` |
+| `CONTRIBUTING.md` | The server's contributor notes (shared rules in the root `CONTRIBUTING.md`). Its CI is the root `.github/workflows/ci.yml` (jobs `server-lint`, `server-test` and `server-checks`, and the image build in `integration-sdk`), `release-server.yml` (images and archives) and `data-demo.yml` |
 | **root** `.githooks/`, `.gitleaksignore` | The pre-commit hook (`make git-hooks`) and the reviewed secret-scan findings |
 | `.golangci.yml` | Linters, depguard module boundaries, forbidigo `viper.*` ban |
 | **root** `.claude/hooks/`, `.claude/settings.json` | Session, path, bash, port, format and pin hooks for every component, scoped by path; `make hooks-test` |

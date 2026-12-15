@@ -14,18 +14,31 @@
 #     A call to `make check` counts as all of CHECK_TARGETS, which holds only
 #     because of the check: rule above.
 #
-#   parity-check.sh [makefile [workflow...]]
-# Defaults: Makefile, and the charts' workflows in the repository root's
-# .github/workflows/: deploy.yml (which the root ci.yml calls) and
-# release-charts.yml. Exit 0 when all hold, 1 otherwise (for a set mismatch,
-# printing both sets and the difference).
+#   parity-check.sh [--job NAME] [makefile [workflow...]]
+# --job NAME: of the first workflow, only that job's run: lines count (the
+# root ci.yml also holds the other components' jobs); a workflow without the
+# job fails. The workflows after the first are read whole.
+# Defaults: Makefile, and the charts' part of the repository root's
+# .github/workflows/: the job deploy of ci.yml, and release-charts.yml.
+# Exit 0 when all hold, 1 otherwise (for a set mismatch, printing both sets
+# and the difference), 2 on a usage error.
 set -euo pipefail
 
+job=''
+if [ "${1:-}" = --job ]; then
+	job=${2:-}
+	if [ -z "$job" ]; then
+		echo "usage: parity-check.sh [--job NAME] [makefile [workflow...]]" >&2
+		exit 2
+	fi
+	shift 2
+fi
 makefile=${1:-Makefile}
 shift || true
 if [ $# -eq 0 ]; then
 	top=$(git rev-parse --show-toplevel)
-	set -- "$top/.github/workflows/deploy.yml" "$top/.github/workflows/release-charts.yml"
+	job=${job:-deploy}
+	set -- "$top/.github/workflows/ci.yml" "$top/.github/workflows/release-charts.yml"
 fi
 
 if [ ! -f "$makefile" ]; then
@@ -38,6 +51,41 @@ for workflow in "$@"; do
 		exit 1
 	fi
 done
+
+# job_lines <workflow> <job>: "<first> <last>", the lines of that job, or
+# nothing. A job is a key of the first indentation under jobs:.
+job_lines() {
+	awk -v job="$2" '
+		/^[ \t]*(#|$)/ { next }
+		{ match($0, /^ */); ind = RLENGTH }
+		ind == 0 {
+			if (first) exit
+			injobs = ($0 ~ /^jobs:/); jobind = 0
+			next
+		}
+		injobs {
+			if (!jobind) jobind = ind
+			if (ind == jobind) {
+				if (first) exit
+				key = substr($0, ind + 1); sub(/:.*/, "", key)
+				if (key == job) first = NR
+			}
+			if (first) last = NR
+		}
+		END { if (first) print first, last }
+	' "$1"
+}
+first=0
+last=0
+if [ -n "$job" ]; then
+	lines=$(job_lines "$1" "$job")
+	if [ -z "$lines" ]; then
+		echo "parity-check: no job $job in $1" >&2
+		exit 1
+	fi
+	first=${lines% *}
+	last=${lines#* }
+fi
 
 # Each run: as "<file>\t<line>\t<value>"; any value that isn't one make call
 # is an error.
@@ -63,7 +111,7 @@ while IFS=$'\t' read -r file n value; do
 		echo "parity-check: $file:$n: a run: must be one line, make [tools] <target>: run: $value" >&2
 		bad=1
 	fi
-done < <(awk '
+done < <(awk -v first="$first" -v last="$last" '
 	# `defaults:` has a `run:` key too (a map: working-directory, shell). An
 	# empty `run:` followed by one of those is that, not a step.
 	function flush() {
@@ -71,6 +119,8 @@ done < <(awk '
 		pending = ""
 	}
 	FNR == 1 && pending != "" { print pending; pending = "" }
+	# first is 0 without --job: every line of every workflow counts.
+	first && FNR == NR && (FNR < first || FNR > last) { next }
 	{
 		flush()
 		if (match($0, /^[ \t]*(- )?[ \t]*run:/)) {
@@ -105,7 +155,7 @@ if [ "$ci" = "$check" ]; then
 fi
 
 echo "parity-check: the CI workflows and make check run different targets" >&2
-echo "  CI ($*): $(printf '%s' "$ci" | tr '\n' ' ')" >&2
+echo "  CI ($*${job:+, job $job of the first}): $(printf '%s' "$ci" | tr '\n' ' ')" >&2
 echo "  make check ($makefile): $(printf '%s' "$check" | tr '\n' ' ')" >&2
 only_ci=$(comm -23 <(printf '%s\n' "$ci") <(printf '%s\n' "$check") | grep -v '^$' | tr '\n' ' ' || true)
 only_check=$(comm -13 <(printf '%s\n' "$ci") <(printf '%s\n' "$check") | grep -v '^$' | tr '\n' ' ' || true)

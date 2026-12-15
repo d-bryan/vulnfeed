@@ -11,7 +11,7 @@ history has `staging` merges. `staging` is retired.
   every `Chart.yaml` carries the same SemVer `version:` (`X.Y.Z`) with a
   trailing `# x-release-please-version` marker, and the `deploy` entry of
   `.release-please-manifest.json` (at the repository root) says the same.
-  `make version-check` (in `deploy / check`) fails when the charts differ from each other or
+  `make version-check` (in CI's `deploy` job) fails when the charts differ from each other or
   from the manifest, or when a `version:` line has lost its marker.
   **Don't bump `version:` in a pull request**, and keep the marker: release-please's release pull request raises the manifest and both
   charts together, from the Conventional Commits since the last
@@ -26,7 +26,7 @@ history has `staging` merges. `staging` is retired.
   starts `release-charts.yml`. Its gate (`release-gate.yml`) refuses a tag
   that isn't every chart's and the manifest's version or isn't on `master`,
   and waits for `ci-ok` on the tagged commit, whose `master` run already ran
-  `deploy.yml`. Then it packages the tagged commit, pushes both charts to
+  the `deploy` job. Then it packages the tagged commit, pushes both charts to
   `oci://ghcr.io/d-bryan/charts` and attaches them to that Release (`gh
   release upload --clobber`). A dispatch from `master` with the tag runs it
   again. The first push creates
@@ -43,7 +43,7 @@ make docs    # regenerate the chart READMEs after changing values.yaml comments
 
 `make help` lists every target. `make check` runs `CHECK_TARGETS`
 (`version-check lint render-check unit package repo-check compose-drift`), the
-same list the CI jobs call, one each; `parity-check` fails if the workflows
+same list CI's `deploy` job runs; `parity-check` fails if the workflows
 and the Makefile drift apart.
 
 A change to the charts, the dev values or the Tiltfile also needs the stack:
@@ -68,26 +68,26 @@ The rules every change keeps (details in `CLAUDE.md`):
 ## CI
 
 The charts' workflows are in the repository root's `.github/workflows/`.
-Every `run:` in them is one `make` call (the branch rule is a step of the
-root `ci.yml`'s `repo-checks` job):
+Every `run:` of the charts' jobs is one `make` call (the branch rule is a
+step of the root `ci.yml`'s `repo` job):
 
 | Workflow | Jobs |
 | --- | --- |
-| `deploy.yml` | `check`: `make tools check`, which runs `$(CHECK_TARGETS)` (version, lint, render, unit, package, repo: pins, parity, script and hook tests, shell lint, chart READMEs; compose-drift) |
+| `ci.yml` | `deploy`: `make tools check`, which runs `$(CHECK_TARGETS)` (version, lint, render, unit, package, repo: pins, parity, script and hook tests, shell lint, chart READMEs; compose-drift) |
 | `release-charts.yml` | `gate` (`release-gate.yml`), then `release` (`make release`: package, push both charts to `oci://ghcr.io/d-bryan/charts`, attach them to the Release release-please created), started by the `charts/v*` tag |
 
-The root `ci.yml` calls [`deploy.yml`](../.github/workflows/deploy.yml) on a
-pull request into `master` when `deploy/` or what it depends on changed,
-and on every push to `master`. Nothing is deployed, built or published
+The root [`ci.yml`](../.github/workflows/ci.yml) runs the `deploy` job on
+every pull request into `master` and every push to it, whatever changed.
+Nothing is deployed, built or published
 except what a charts release creates: the packages on its GitHub Release
-and the charts on GHCR. Every workflow is read-only except the `release`
+and the charts on GHCR. Every charts job is read-only except the `release`
 job, which can write releases and packages.
 
 ### Running it locally with act
 
 ```sh
-make ci                # the charts' CI (deploy.yml)
-make ci-pr-master-bad  # passes only if the root ci.yml's repo-checks job refuses staging into master
+make ci                # the charts' CI (ci.yml's deploy job)
+make ci-pr-master-bad  # passes only if the root ci.yml's repo job refuses staging into master
 make ci-release        # make release for charts/v<chart version>, as a dry run (nothing is pushed or uploaded)
 ```
 
@@ -110,7 +110,7 @@ The owner applies these once, after the first push:
    - restrict deletions; block force pushes;
    - require a pull request before merging;
    - require status checks to pass: the root `ci.yml`'s `ci-ok` job, which
-     covers `deploy / check` whenever it ran. A check can only be picked once it has run, so add it after the
+     passes only when `deploy` and every other check did. A check can only be picked once it has run, so add it after the
      first CI run.
    - allow only merge commits, so a feature branch's commits, and the
      checks recorded on them, reach `master` unchanged.

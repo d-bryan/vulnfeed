@@ -19,7 +19,8 @@ type ciJob struct {
 	Make string // for example "make build test-unit"
 }
 
-// ciJobs returns the jobs of a workflow in order, each with its make call.
+// ciJobs returns the SDK's jobs of a workflow (sdkJobPrefix) in order, each
+// with its make call.
 func ciJobs(t *testing.T, workflow []byte) []ciJob {
 	t.Helper()
 	var doc yaml.Node
@@ -35,6 +36,9 @@ func ciJobs(t *testing.T, workflow []byte) []ciJob {
 	var out []ciJob
 	for i := 0; i+1 < len(jobs.Content); i += 2 {
 		job := ciJob{Name: jobs.Content[i].Value}
+		if !strings.HasPrefix(job.Name, sdkJobPrefix) {
+			continue
+		}
 		if steps := mappingValue(jobs.Content[i+1], "steps"); steps != nil {
 			for _, step := range steps.Content {
 				if run := mappingValue(step, "run"); run != nil {

@@ -110,15 +110,67 @@ EOF
 check_case "a check: rule of \$(CHECK_TARGETS) with a ## help comment passes" 0 "" \
 	"$tmp/Makefile-help" "$fx/workflow-check.yml"
 
-# The defaults: the charts' workflows in the repository root's
-# .github/workflows/ (deploy.yml, release-charts.yml), read from the
-# component directory (deploy/). Other workflows are not read.
+# --job NAME: of the first workflow only that job's run: lines count, so the
+# root ci.yml can hold other components' jobs; the workflows after it are read
+# whole. A job that is not there is an error: nothing would be checked.
+cat >"$tmp/ci.yml" <<'EOF'
+name: ci
+on:
+  push:
+    branches: [master]
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # A comment, then a job whose commands are another component's.
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          ./web.sh
+          deploy:
+      - run: make up
+
+  deploy: # the charts
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - name: check
+        run: make tools check
+  deploy-more:
+    steps:
+      - run: ./more.sh
+EOF
+check_case "--job: only that job's run: lines count" 0 "" \
+	--job deploy "$fx/Makefile" "$tmp/ci.yml"
+check_case "  ... without it the same workflow fails" 1 "ci.yml:15:" \
+	"$fx/Makefile" "$tmp/ci.yml"
+check_case "  ... and another job is held to the rules when it is the one named" 1 "ci.yml:30:.*\./more\.sh" \
+	--job deploy-more "$fx/Makefile" "$tmp/ci.yml"
+check_case "--job: a missing job fails and names it" 1 "no job charts in .*ci\.yml" \
+	--job charts "$fx/Makefile" "$tmp/ci.yml"
+check_case "--job: a key nested deeper than the jobs is not a job" 1 "no job steps in .*ci\.yml" \
+	--job steps "$fx/Makefile" "$tmp/ci.yml"
+check_case "--job without a name is a usage error" 2 "usage" --job
+sed 's/make tools check/.\/deploy.sh/' "$tmp/ci.yml" >"$tmp/ci-script.yml"
+check_case "--job: a script in that job fails and names the line" 1 "ci-script.yml:27:.*\./deploy\.sh" \
+	--job deploy "$fx/Makefile" "$tmp/ci-script.yml"
+check_case "--job: a later workflow is read whole" 1 "workflow-script.yml:17:.*\./deploy\.sh" \
+	--job deploy "$fx/Makefile" "$tmp/ci.yml" "$fx/workflow-script.yml"
+
+# The defaults: the job deploy of the root ci.yml, and release-charts.yml, in
+# the repository root's .github/workflows/, read from the component directory
+# (deploy/). Other workflows are not read.
 layout="$tmp/repo"
 mkdir -p "$layout/.github/workflows" "$layout/deploy"
 git init -q "$layout"
 cp "$fx/Makefile" "$layout/deploy/Makefile"
 wf="$layout/.github/workflows"
-cp "$fx/workflow-check.yml" "$wf/deploy.yml"
+cp "$tmp/ci.yml" "$wf/ci.yml"
 cp "$fx/release.yml" "$wf/release-charts.yml"
 check_case_in() { # check_case_in <dir> <description> <rc> <output>
 	local dir=$1 desc=$2 want=$3 msg=$4 out rc
@@ -132,13 +184,12 @@ check_case_in() { # check_case_in <dir> <description> <rc> <output>
 		fail=1
 	fi
 }
-check_case_in "$layout" "by default the root's deploy workflows are read, and a clean set passes" 0 ""
-printf '  other:\n    steps:\n      - run: ./other.sh\n' >"$wf/server.yml"
-check_case_in "$layout" "  … another component's workflow is not read" 0 ""
-cp "$fx/workflow-script.yml" "$wf/deploy-old.yml"
-check_case_in "$layout" "  … nor a deploy-*.yml beside deploy.yml" 0 ""
-printf '  deploy:\n    steps:\n      - run: ./deploy.sh\n' >>"$wf/deploy.yml"
-check_case_in "$layout" "a run: in the orchestrator (deploy.yml) is caught by default" 1 "deploy.yml:[0-9]+:.*deploy"
+check_case_in "$layout" "by default ci.yml's deploy job and release-charts.yml are read, and a clean set passes" 0 ""
+printf '  other:\n    steps:\n      - run: ./other.sh\n' >"$wf/images.yml"
+check_case_in "$layout" "  ... another workflow is not read" 0 ""
+cp "$tmp/ci-script.yml" "$wf/ci.yml"
+check_case_in "$layout" "a script in ci.yml's deploy job is caught by default" 1 "ci.yml:27:.*\./deploy\.sh"
+cp "$tmp/ci.yml" "$wf/ci.yml"
 rm "$wf/release-charts.yml"
 check_case_in "$layout" "a missing release-charts.yml is an error, not skipped" 1 "workflow not found"
 

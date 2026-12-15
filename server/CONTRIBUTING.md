@@ -23,17 +23,16 @@ The tests need no database. A shell that still exports a non-empty `VULNFEED_DAT
 
 ## CI checks
 
-`.github/workflows/server.yml` holds the server's checks; the root `ci.yml` calls it on a pull request that changes files the server's checks cover, and on every push to `master` (ADR-M008). None of its jobs starts a database, and none waits for another. Its jobs:
+The root `.github/workflows/ci.yml` runs the server's checks on every pull request into `master` and every push to it, whatever changed (ADR-M009). None of its jobs starts a database, and none waits for another. The server's are:
 
-| Check | What it runs |
+| Job | What it runs |
 | --- | --- |
-| `lint` | golangci-lint (`tools/golangci-lint/go.mod`) |
-| `test` | `go test -race ./...`; the tests that need data build it in temporary files, so none needs a database |
-| `checks` | the committed `api/` matches what `vulnfeed spec` generates (TEST-005); then `make sqlc-check tidy release-test export-test image-targets-test`: the committed `internal/source/*/sqlitedb/` matches what the pinned sqlc (`tools/sqlc/go.mod`) generates and no generated file is untracked, `go mod tidy -diff`, and the release, export and image target script tests |
-| `history` | `make api-breaking`: a breaking change to `api/openapi-3.0.yaml` needs a major `info.version` increase (below 1.0.0, the minor), against the pull request's merge base, or where `master` was before a push (TEST-006); then `scripts/contract-breaking.sh`: a breaking change needs a `!` commit and, on a pull request, the `breaking-api` label. The job reads the labels when it runs, so after adding the label, re-run the failed `server / history` job |
-| `image` | `make image ENGINE=docker`, then `version` in the serve and ingest images |
+| `server-lint` | golangci-lint (`tools/golangci-lint/go.mod`) |
+| `server-test` | `go test -race ./...`; the tests that need data build it in temporary files, so none needs a database |
+| `server-checks` | the committed `api/` matches what `vulnfeed spec` generates (TEST-005); then `make sqlc-check tidy release-test export-test image-targets-test`: the committed `internal/source/*/sqlitedb/` matches what the pinned sqlc (`tools/sqlc/go.mod`) generates and no generated file is untracked, `go mod tidy -diff`, and the release, export and image target script tests; then `make api-breaking`: a breaking change to `api/openapi-3.0.yaml` needs a major `info.version` increase (below 1.0.0, the minor), against the pull request's merge base, or where `master` was before a push (TEST-006) |
+| `integration-sdk` | `make image ENGINE=docker`, then `version` in the serve and ingest images; then the SDK's integration suite against the serve image |
 
-The secret scan (`make secret-scan`, over the whole history) runs in the root `ci.yml`'s `repo-checks`, on every pull request and push, whichever component a change touches.
+The secret scan (`make secret-scan`, over the whole history) runs in the same workflow's `repo` job.
 
 ## Releases
 
@@ -56,7 +55,7 @@ The repository owner applies these once, after the first push of `master`:
 2. Add a branch ruleset for `master` with:
    - restrict deletions; block force pushes;
    - require a pull request before merging;
-   - require status checks to pass: `ci-ok` (the root `ci.yml` aggregates the server's checks and the branch check into `ci-ok`; see ADR-M005, ADR-M008). A check can only be picked once it has run, so add it after the first CI run.
+   - require status checks to pass: `ci-ok` (the root `ci.yml` job that passes only when every check, the branch check included, succeeded; see ADR-M009). A check can only be picked once it has run, so add it after the first CI run.
    - allow only merge commits, so a feature branch's commits, and the checks recorded on them, reach `master` unchanged.
 3. Checks from manual runs (`workflow_dispatch`) do not satisfy a ruleset; a re-run of a push or pull request run does.
 4. Add a tag ruleset for `server/v*` (and `v*`, the older tags) that only the owner and the identity release-please tags with (`RELEASE_TOKEN`) may create, update or delete. release-please creates the tag with `RELEASE_TOKEN`, a user token, so the tag push starts `release-server.yml`, whose gate refuses a tag whose commit is not on `master`. For a second key, put the `archives` job and `images.yml`'s `build` job behind a GitHub environment that needs approval.

@@ -7,7 +7,7 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 ## Git
 
 - Branch flow: `feature/<name>` off `master` → pull request into `master`, merged with a merge commit (`--no-ff`). Never commit directly to `master`.
-  - The branch check in the root `ci.yml`'s `repo-checks` job (`scripts/branch-check.sh`) refuses any other head into `master`, except Dependabot's `dependabot/...` branches and release-please's `release-please--branches--master--components--<name>` release branches.
+  - The branch check in the root `ci.yml`'s `repo` job (`scripts/branch-check.sh`) refuses any other head into `master`, except Dependabot's `dependabot/...` branches and release-please's `release-please--branches--master--components--<name>` release branches.
   - Never edit a chart's `version:` by hand: release-please owns it (the `# x-release-please-version` marker, which `version-check` requires on each `version:` line) and its release pull request raises every `Chart.yaml` and `.release-please-manifest.json` `deploy` together. `version-check` fails a chart that differs from the manifest or from the other chart. A change to a chart's files needs no bump; it ships in the next charts release.
   - Merging is the owner's step: a pull request, or a local `git merge --no-ff` into `master` when the owner asks for one. `staging` is retired.
 - Never push, tag, create the remote, open PRs or create releases. The owner does those. `.claude/settings.json` denies them.
@@ -21,7 +21,7 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
   - Tools in `mise.toml`.
   - No `latest`, and no `*-latest` runners (`runs-on: ubuntu-24.04`).
   - The only exception: local images named `localhost/<name>:<tag>`: Tilt's builds and the images Tilt loads (`values/dev/`). The charts' defaults are the published GHCR images, pinned by index digest. `render-check` holds image-volume references to the same rule.
-- **CI parity:** every `run:` in the charts' workflows is one `make` call; `deploy.yml`'s one job runs `make tools check`, and `check` runs `$(CHECK_TARGETS)` (`scripts/parity-check.sh` holds both). A charts release runs no check of its own: it waits for `ci-ok` on the tagged `master` commit.
+- **CI parity:** every `run:` of the charts' jobs is one `make` call; the `deploy` job of the root `ci.yml` runs `make tools check`, and `check` runs `$(CHECK_TARGETS)` (`scripts/parity-check.sh` holds both). A charts release runs no check of its own: it waits for `ci-ok` on the tagged `master` commit.
 - **Verify against primary sources:** check every version, flag, Helm/Tilt/kind/act behaviour and Kubernetes field against `--help`, release notes or Context7 before relying on it. Helm here is v4, so v3-era advice and plugins may not apply.
 
 ## Environment
@@ -40,4 +40,4 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 - **Host checks (HTTP 421):**
   - vulnfeed `serve` answers 421 to a `Host` that is not `localhost`, an IP, or listed in `VULNFEED_SERVER_ALLOWED_HOSTS`. The client's nginx does the same against `NGINX_SERVER_NAMES`.
   - Probes send `Host: localhost`. In-cluster callers need their DNS name listed.
-- **act** runs the repository root's workflows (`make ci` runs `deploy.yml`; the root `.actrc` maps the runner image) on the working tree, including uncommitted changes, and ignores the workflows' `branches` filters.
+- **act** runs the repository root's workflows (`make ci` runs `ci.yml`'s `deploy` job; the root `.actrc` maps the runner image) on the working tree, including uncommitted changes, and ignores the workflows' `branches` filters.

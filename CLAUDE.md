@@ -12,7 +12,7 @@ vulnfeed is one repository with five components. The server serves CVE, CPE, OVA
 | `deploy/` | Helm charts, kind, Tilt and the full-stack compose files | Helm, shell, Tilt | `deploy/CLAUDE.md` |
 | `docs/` | The documentation site, partly synced from the other components | Astro, Starlight, pnpm | `docs/CLAUDE.md` |
 
-Root files belong to no component: `mise.toml` (shared tool pins and monorepo tasks), `.claude/` (hooks, rules, skills), `.githooks/`, `.gitattributes`, `.gitignore`, `.gitleaksignore`, `scripts/`, `design/`. GitHub reads workflows only from the root `.github/` (from Phase 4 of the migration; until then each component's own `.github/` is inert).
+Root files belong to no component: `mise.toml` (shared tool pins and monorepo tasks), `.claude/` (hooks, rules, skills), `.githooks/`, `.gitattributes`, `.gitignore`, `.gitleaksignore`, `scripts/`, `design/`. GitHub reads workflows only from the root `.github/`: `ci.yml` runs every component's checks on every pull request and every push to `master`, with no path filter, `ci-ok` is the one required check, and the docs site is built last (ADR-M009).
 
 ## Commands
 
@@ -38,7 +38,7 @@ Go tools run from their own module file: `go tool -modfile=tools/<name>/go.mod <
 
 ## Changing an interface between components
 
-A change in one component can force changes in another in the same pull request, or CI must fail. The full propagation matrix is in `docs/decisions/ADR-M005-propagation-matrix.md`; the main rules:
+A change in one component can force changes in another in the same pull request, or CI must fail. The full propagation matrix is in `docs/decisions/ADR-M005-propagation-matrix.md` (its path table is gone, ADR-M009); the main rules:
 
 | If you change | Also update, in the same PR |
 |---|---|

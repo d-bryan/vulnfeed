@@ -37,7 +37,7 @@ When an `sdktool` subcommand fails, it SHALL exit non-zero and print one line na
 - **THEN** the formatting check reports nothing
 
 ### Requirement: The tooling design reference is complete
-`make check` SHALL fail and name what is missing when `docs/specs/SPEC-005-release-tooling-and-ci.md` does not mention a key of `tools/versions.env` in section 4.1, an `sdktool` subcommand in section 4.2, or a job of the SDK's CI workflow (the monorepo's root `.github/workflows/sdk.yml`) together with the `make` target it runs in section 4.5.
+`make check` SHALL fail and name what is missing when `docs/specs/SPEC-005-release-tooling-and-ci.md` does not mention a key of `tools/versions.env` in section 4.1, an `sdktool` subcommand in section 4.2, or one of the SDK's CI jobs (those named `sdk-*` in the monorepo's root `.github/workflows/ci.yml`) together with the `make` target it runs in section 4.5.
 
 #### Scenario: New pinned tool
 - **GIVEN** a key added to `tools/versions.env` but not to SPEC-005 section 4.1
@@ -45,7 +45,7 @@ When an `sdktool` subcommand fails, it SHALL exit non-zero and print one line na
 - **THEN** it fails and names the key
 
 #### Scenario: New CI job
-- **GIVEN** a CI job whose name or `make` target is missing from SPEC-005 section 4.5
+- **GIVEN** an `sdk-*` CI job whose name or `make` target is missing from SPEC-005 section 4.5
 - **WHEN** `make check` is run
 - **THEN** it fails and names the job
 

@@ -17,8 +17,8 @@
 # reported unless the text itself carries the @sha256: digest.
 #
 #   pin-check.sh [file...]
-# Default files, from the component directory (deploy/): the charts'
-# workflows in the repository root's .github/workflows (deploy.yml and
+# Default files, from the component directory (deploy/): the workflows in the
+# repository root's .github/workflows that hold the charts' jobs (ci.yml and
 # release-charts.yml), the kind config, every values file and
 # the compose files. The repository-wide pin check passes other files too
 # (other components' workflows and compose files).
@@ -28,7 +28,7 @@ shopt -s nullglob
 
 if [ $# -eq 0 ]; then
 	top=$(git rev-parse --show-toplevel)
-	set -- "$top/.github/workflows/deploy.yml" \
+	set -- "$top/.github/workflows/ci.yml" \
 		"$top/.github/workflows/release-charts.yml" kind/*.yaml \
 		charts/*/values.yaml values/*/*.yaml compose/*.yaml
 fi

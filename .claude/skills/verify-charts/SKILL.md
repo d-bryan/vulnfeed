@@ -32,8 +32,8 @@ This covers version-check, lint, render-check (kubeconform + digest + no NodePor
 
 Requires the Podman machine to be running (`podman machine list`).
 
-- `make ci` (the charts' CI, `deploy.yml`): its job must succeed.
-- If **ci** paths changed, also run `make ci-pr-master-bad` (the branch check in the root `ci.yml`'s `repo-checks`, under act). It must exit 0, and its log must contain `only feature/<name> branches merge into master`.
+- `make ci` (the charts' CI, the `deploy` job of the root `ci.yml`): the job must succeed.
+- If **ci** paths changed, also run `make ci-pr-master-bad` (the branch check in the root `ci.yml`'s `repo` job, under act). It must exit 0, and its log must contain `only feature/<name> branches merge into master`.
 
 ## 4. End to end: when runtime paths changed
 

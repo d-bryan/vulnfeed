@@ -14,7 +14,7 @@ vulnfeed serves CVE, CPE, OVAL and MSRC data from one self-hosted binary, throug
 | [`sdk/`](sdk/) | SDKs generated from the contract: Go, Java, Python, TypeScript (fetch and Angular) | `mise run //sdk:check` | [![sdk](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=sdk%2Fv*&label=sdk&sort=semver)](https://github.com/d-bryan/vulnfeed/tags) |
 | [`web/`](web/) | React demo client and its nginx image | `mise run //web:check` | [![web](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=web%2Fv*&label=web&sort=semver)](https://github.com/d-bryan/vulnfeed/tags) |
 | [`deploy/`](deploy/) | Helm charts (`vulnfeed`, `vulnfeed-client`), kind and Tilt for local clusters, full-stack compose files | `mise run //deploy:check` | [![charts](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=charts%2Fv*&label=charts&sort=semver)](https://github.com/d-bryan/vulnfeed/tags) |
-| [`docs/`](docs/) | The documentation site (Astro), deployed from `master` daily or by hand | `mise run //docs:check` | [d-bryan.github.io/vulnfeed](https://d-bryan.github.io/vulnfeed/) |
+| [`docs/`](docs/) | The documentation site (Astro), deployed from `master` after every other check has passed | `mise run //docs:check` | [d-bryan.github.io/vulnfeed](https://d-bryan.github.io/vulnfeed/) |
 
 Each component releases on its own, with its own version and tag namespace (`server/vX.Y.Z`, `sdk/vX.Y.Z`, `web/vX.Y.Z`, `charts/vX.Y.Z`). Tags `v0.1.0` to `v0.1.3` are the server's releases from before the monorepo. Published names are unchanged: images `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest`, `vulnfeed-data`, `vulnfeed-client`, and charts at `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client`.
 
