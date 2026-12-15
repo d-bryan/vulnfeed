@@ -70,6 +70,38 @@ func TestVerifyIgnoresRoleFilesOfAnOlderLock(t *testing.T) {
 	}
 }
 
+// A workspace lock records no images (ADR-0028); every reader of the lock must
+// take one without them: a release pin's lock still has them.
+func TestLockWithoutImagesRoundTripsVerifiesAndPassesInCI(t *testing.T) {
+	root := t.TempDir()
+	l := releaseLock()
+	l.Server.Source, l.Server.Tag, l.Server.Version = Workspace, "v0.4.0", "v0.4.0"
+	l.Images = nil
+	for _, f := range []*File{&l.OpenAPI, &l.OpenAPI30} {
+		content := []byte("content of " + f.Path + "\n")
+		write(t, filepath.Join(root, f.Path), content)
+		f.SHA256 = Quoted(sum(content))
+	}
+	first := Marshal(l)
+	if strings.Contains(string(first), "images") {
+		t.Fatalf("a lock without images writes the key:\n%s", first)
+	}
+	back, err := Unmarshal(first)
+	if err != nil || back.Images != nil {
+		t.Fatalf("Unmarshal = images %+v, %v", back.Images, err)
+	}
+	if second := Marshal(back); string(second) != string(first) {
+		t.Fatalf("round trip changed the file:\n%s\nvs\n%s", first, second)
+	}
+	write(t, filepath.Join(root, Path), first)
+	if err := Verify(root); err != nil {
+		t.Fatalf("Verify = %v", err)
+	}
+	if msg, err := Source(root, true); err != nil || msg != "pin of v0.4.0, source workspace" {
+		t.Fatalf("Source in CI = %q, %v", msg, err)
+	}
+}
+
 func TestWorkspaceLockFieldsAreWrittenOnlyWhenSet(t *testing.T) {
 	l := releaseLock()
 	if text := string(Marshal(l)); strings.Contains(text, "\n  version:") || strings.Contains(text, "dirty:") {

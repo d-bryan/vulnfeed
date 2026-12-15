@@ -1,6 +1,5 @@
 // Package release holds the release tooling of ADR-0010 (add-release-tooling):
-// the version bump check, the changelog's tooling lines, release preparation
-// and the README compatibility table.
+// the version bump check and the README compatibility table.
 package release
 
 import (
@@ -16,16 +15,14 @@ import (
 const (
 	// Spec is the pinned 3.1 contract the version rules compare.
 	Spec = "spec/upstream/openapi.yaml"
-	// Changelog is generated, never edited by hand (SPEC-005 section 4.3).
-	Changelog = "CHANGELOG.md"
-	// VersionFile holds the one repository version.
+	// VersionFile holds the SDK's version, which the root VERSION file derives.
 	VersionFile = "VERSION"
 	baseSpec    = "build/release/base-openapi.yaml"
-	// TagPrefix starts every SDK release tag. In the monorepo each component
-	// tags its own releases, and the unprefixed v* tags are the server's
-	// legacy tags, never the SDK's (MR-SDK-011).
-	TagPrefix = "sdk/v"
 )
+
+// firstSharedVersion is the first version of the monorepo's one version line
+// (ADR-0028). The unprefixed v* tags below it are the server's old releases.
+var firstSharedVersion = semver{0, 4, 0}
 
 // Repo is the repository the tools work on.
 type Repo struct {
@@ -35,23 +32,42 @@ type Repo struct {
 	Oasdiff string // oasdiff image by digest
 }
 
-// latestTag returns the highest SDK release tag (sdk/v*) reachable from HEAD,
-// or "". The pattern does not match the Go module's sdk/go/v* tags.
+// latestTag returns the highest release tag reachable from HEAD, or "": a
+// vX.Y.Z tag from 0.4.0 on, or an sdk/vX.Y.Z tag of the time before one
+// version, which counts until the first v* tag exists. The patterns do not
+// match the Go module's sdk/go/v* tags.
 func (r Repo) latestTag() (string, error) {
-	out, err := r.R.Run("git", []string{"-C", r.Root, "tag", "--merged", "HEAD", "--list", TagPrefix + "*", "--sort=-v:refname"})
+	out, err := r.R.Run("git", []string{"-C", r.Root, "tag", "--merged", "HEAD", "--list", "sdk/v*", "v*"})
 	if err != nil {
 		return "", fmt.Errorf("cannot list tags: %v", err)
 	}
-	for _, line := range strings.Split(string(out), "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			return line, nil
+	best, bestVersion := "", semver{}
+	for _, tag := range strings.Fields(string(out)) {
+		if v, ok := releaseTag(tag); ok && (best == "" || bestVersion.less(v)) {
+			best, bestVersion = tag, v
 		}
 	}
-	return "", nil
+	return best, nil
 }
 
-// tagVersion returns the version a release tag names: sdk/v0.1.4 names 0.1.4.
-func tagVersion(tag string) string { return strings.TrimPrefix(tag, TagPrefix) }
+// releaseTag parses vX.Y.Z and sdk/vX.Y.Z; an unprefixed tag below 0.4.0 is
+// not a release of this repository.
+func releaseTag(tag string) (semver, bool) {
+	rest, legacy := strings.CutPrefix(tag, "sdk/")
+	if !strings.HasPrefix(rest, "v") {
+		return semver{}, false
+	}
+	v, err := parse(rest)
+	if err != nil || (!legacy && v.less(firstSharedVersion)) {
+		return semver{}, false
+	}
+	return v, true
+}
+
+// tagVersion returns the version a release tag names: v0.4.0 and sdk/v0.4.0 name 0.4.0.
+func tagVersion(tag string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(tag, "sdk/"), "v")
+}
 
 // atTag returns a file as the tag has it. The "./" makes git resolve rel from
 // r.Root rather than from the top of the repository, which in the monorepo is

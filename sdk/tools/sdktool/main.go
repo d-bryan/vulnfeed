@@ -39,7 +39,6 @@ var subcommands = map[string]subcommand{
 	"lock source":       lockSource,
 	"lock verify":       lockVerify,
 	"bump-check":        bumpCheckCmd,
-	"changelog":         changelogCmd,
 	"compat":            compatCmd,
 	"docs-check":        docsCheckCmd,
 	"pin":               pinCmd,
@@ -219,28 +218,31 @@ func report(sub, file, what string, findings []string, stdout io.Writer) error {
 }
 
 // pinCmd takes the server's spec from the workspace with --workspace (the
-// server beside the SDK in this checkout; MR-SDK-020), or, with --tag, pins a
+// server beside the SDK in this checkout; MR-SDK-020) and its version from
+// --version-file (the repository's VERSION, ADR-0028), or, with --tag, pins a
 // GitHub release of the server, kept only to rebuild an SDK from an old server
 // release (capability spec-pinning, ADR-0025).
 func pinCmd(args []string, stdout io.Writer) error {
-	const synopsis = "pin (--workspace <server api dir> [--from-head] | --tag <tag>) [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
+	const synopsis = "pin (--workspace <server api dir> --version-file <VERSION> [--from-head] | --tag <tag>) [--engine <engine>] --spectral-version <v> --oasdiff <image@digest>"
 	fs := flag.NewFlagSet("pin", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := pin.Options{Root: "."}
-	var workspace string
+	var workspace, versionFile string
 	var fromHead bool
 	fs.StringVar(&workspace, "workspace", "", "the server's API directory, relative to the SDK directory (workspace intake)")
+	fs.StringVar(&versionFile, "version-file", "", "workspace intake: the repository's VERSION file, relative to the SDK directory")
 	fs.BoolVar(&fromHead, "from-head", false, "workspace intake: read the files as committed at HEAD")
 	fs.StringVar(&o.Tag, "tag", "", "server release tag (historical rebuilds only)")
 	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
 	fs.StringVar(&o.SpectralVersion, "spectral-version", "", "pinned Spectral CLI version")
 	fs.StringVar(&o.Oasdiff, "oasdiff", "", "pinned oasdiff image")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.SpectralVersion == "" || o.Oasdiff == "" ||
-		(workspace == "") == (o.Tag == "") || (fromHead && workspace == "") {
+		(workspace == "") == (o.Tag == "") || (workspace != "" && versionFile == "") ||
+		((fromHead || versionFile != "") && workspace == "") {
 		return cli.Usage("pin", synopsis)
 	}
 	if workspace != "" {
-		ws := source.Workspace{R: cmdrun.Exec{}, Root: o.Root, Dir: workspace, FromHead: fromHead}
+		ws := source.Workspace{R: cmdrun.Exec{}, Root: o.Root, Dir: workspace, VersionFile: versionFile, FromHead: fromHead}
 		return pin.Intake(cmdrun.Exec{Dir: o.Root}, ws, o, stdout)
 	}
 	o.Today = time.Now().UTC().Format("2006-01-02")
@@ -314,28 +316,6 @@ func bumpCheckCmd(args []string, stdout io.Writer) error {
 	}
 	if _, err := fmt.Fprintln(stdout, msg); err != nil {
 		return cli.Fail("bump-check", "stdout", err.Error())
-	}
-	return nil
-}
-
-// changelogCmd prints the SDK's lines for its release pull request: API,
-// requirement and tooling changes since the latest sdk/v* tag (capability
-// changelog, ADR-0027). It writes no file; release-please writes CHANGELOG.md.
-func changelogCmd(args []string, stdout io.Writer) error {
-	fs := flag.NewFlagSet("changelog", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	r := release.Repo{Root: ".", R: cmdrun.Exec{Dir: "."}}
-	fs.StringVar(&r.Engine, "engine", "podman", "container engine")
-	fs.StringVar(&r.Oasdiff, "oasdiff", "", "oasdiff image by digest")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || r.Oasdiff == "" {
-		return cli.Usage("changelog", "changelog --oasdiff <image@digest> [--engine <engine>]")
-	}
-	notes, err := release.Changes(r)
-	if err != nil {
-		return err
-	}
-	if _, err := io.WriteString(stdout, notes); err != nil {
-		return cli.Fail("changelog", "stdout", err.Error())
 	}
 	return nil
 }

@@ -12,8 +12,11 @@ SDKTOOL := build/sdktool
 GOLANGCI := go tool -modfile=../golangci-lint/go.mod golangci-lint
 SDKTOOL_SOURCES := $(shell find tools/sdktool -name '*.go' -o -name go.mod -o -name go.sum)
 
-# The server's API files, beside the SDK in the monorepo (MR-SDK-020).
+# The server's API files, beside the SDK in the monorepo (MR-SDK-020), and the
+# repository's one version, which spec-intake records as the server version
+# (ADR-0028).
 SERVER_API := ../server/api
+ROOT_VERSION := ../VERSION
 
 # make test-integration runs the server image built from the server's Dockerfile
 # beside the SDK, on a dataset the server's cmd/synthdata generates (ADR-0028).
@@ -53,7 +56,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # in this order. branch-check is not one: the root ci.yml's repo job judges every pull request.
 CHECK_TARGETS := images-check workflow-check sdktool-check spec-intake spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) package-python server-image dataset test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
+.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) package-python server-image dataset test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check compat
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -97,14 +100,14 @@ spec: $(SDKTOOL)
 	$(SDKTOOL) parity
 	$(SDKTOOL) derive
 
-## spec-intake: take the server's spec from ../server/api in this checkout (FROM_HEAD=1: as committed at HEAD), check it, write spec/spec.lock, then run make spec (MR-SDK-020)
+## spec-intake: take the server's spec from ../server/api and its version from ../VERSION in this checkout (FROM_HEAD=1: as committed at HEAD), check it, write spec/spec.lock, then run make spec (MR-SDK-020, ADR-0028)
 spec-intake: $(SDKTOOL)
-	$(SDKTOOL) pin --workspace $(SERVER_API)$(if $(filter 1,$(FROM_HEAD)), --from-head) \
+	$(SDKTOOL) pin --workspace $(SERVER_API) --version-file $(ROOT_VERSION)$(if $(filter 1,$(FROM_HEAD)), --from-head) \
 		--engine $(ENGINE) --spectral-version $(SPECTRAL_VERSION) \
 		--oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 	$(MAKE) spec
 
-## pin: historical rebuilds only: pin an old d-bryan/vulnfeed release, make pin TAG=vX.Y.Z; CI and make release-pr refuse its lock (ADR-0025; the intake is make spec-intake)
+## pin: historical rebuilds only: pin an old d-bryan/vulnfeed release, make pin TAG=vX.Y.Z; CI refuses its lock (ADR-0025; the intake is make spec-intake)
 pin: $(SDKTOOL)
 	@test -n "$(TAG)" || { echo "usage: make pin TAG=vX.Y.Z (historical rebuilds only; the intake is make spec-intake)" >&2; exit 2; }
 	$(SDKTOOL) pin --tag $(TAG) \
@@ -266,13 +269,9 @@ docs: $(SDKTOOL)
 docs-check: docs
 	$(SDKTOOL) drift docs/api
 
-## bump-check: VERSION, which release-please sets, grew enough for the changes since the latest sdk/v* tag (ADR-0027)
+## bump-check: VERSION grew enough for the changes since the latest release tag, v* from 0.4.0 on, else sdk/v* (ADR-0028)
 bump-check: $(SDKTOOL)
 	$(SDKTOOL) bump-check --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
-
-## changelog: print the SDK's lines for the release pull request: API, requirement and tooling changes since the latest sdk/v* tag; writes no file (release-please writes CHANGELOG.md, ADR-0027). Use make -s
-changelog: $(SDKTOOL)
-	@$(SDKTOOL) changelog --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 
 ## compat: the README compatibility table
 compat: $(SDKTOOL)
@@ -281,11 +280,6 @@ compat: $(SDKTOOL)
 ## release-files: compatibility table and version rules, failing on drift (job sdk-docs)
 release-files: compat bump-check
 	$(SDKTOOL) drift README.md
-
-## release-pr: on the SDK's release pull request, regenerate every SDK, the docs and the compatibility table from the VERSION release-please set; refuses every lock but a clean workspace intake; never tags (ADR-0027)
-release-pr: $(SDKTOOL)
-	CI=true $(SDKTOOL) lock source
-	$(MAKE) --no-print-directory generate docs compat
 
 ## generate-check: regenerate every SDK and fail on drift (job sdk-checks)
 generate-check: generate

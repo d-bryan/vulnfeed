@@ -6,15 +6,15 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/cli"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 )
 
-// Workspace reads the server's spec files from the same checkout as the SDK
-// (MR-SDK-020, ADR-0025): the server lives beside the SDK in the monorepo.
+// Workspace reads the server's spec files, and the repository's version, from
+// the same checkout as the SDK (MR-SDK-020, ADR-0025, ADR-0028): the server
+// lives beside the SDK in the monorepo.
 type Workspace struct {
 	R    run.Runner // runs git with the SDK directory as its working directory
 	Root string     // the SDK directory
@@ -23,8 +23,11 @@ type Workspace struct {
 	// with ./ or ../ from the working directory, so the same value serves as
 	// a pathspec and inside <rev>:<path>.
 	Dir string
-	// FromHead reads the files as committed at HEAD instead of from the working
-	// tree, so a CI run cannot pick up an uncommitted edit.
+	// VersionFile is the repository's VERSION file, relative to Root in slash
+	// form, for example "../VERSION".
+	VersionFile string
+	// FromHead reads the files, and VersionFile, as committed at HEAD instead of
+	// from the working tree, so a CI run cannot pick up an uncommitted edit.
 	FromHead bool
 }
 
@@ -36,34 +39,36 @@ type Snapshot struct {
 	Commit string
 	// Dirty is set when the working tree files differ from Commit.
 	Dirty bool
-	// Version is the highest server release tag merged into HEAD, without its
-	// server/ prefix: server/v* once the server releases from the monorepo,
-	// else the server's legacy unprefixed v* tags.
+	// Version is "v" and the content of the version file. It is not read from a
+	// tag: the release's own CI runs on the tagged commit, and the intake must
+	// give the same bytes before and after the tag is pushed (ADR-0028).
 	Version string
-	// Released is set when the files at Version's tag are the files at Commit.
-	Released bool
+	// Diverged is set when the tag Version exists and the files at it are not
+	// the files at Commit.
+	Diverged bool
 	// Date is Commit's committer date, YYYY-MM-DD.
 	Date string
 	// Files holds each requested file's bytes by name.
 	Files map[string][]byte
 }
 
-// Label is the server version the SDK reports as SERVER_TAG: the release tag
-// when the files are a release's, else the release plus the short commit, as
-// semver build metadata, and "-dirty" for uncommitted edits.
+// Label is the server version the SDK reports as SERVER_TAG: the version, plus
+// the short commit as semver build metadata when the version's tag exists and
+// its spec differs or the working tree has uncommitted edits, and "-dirty" for
+// those edits.
 func (s Snapshot) Label() string {
-	if s.Released && !s.Dirty {
-		return s.Version
+	label := s.Version
+	if s.Diverged || s.Dirty {
+		label += "+" + s.Commit[:min(7, len(s.Commit))]
 	}
-	label := s.Version + "+" + s.Commit[:min(7, len(s.Commit))]
 	if s.Dirty {
 		label += "-dirty"
 	}
 	return label
 }
 
-// serverTag is a server release tag: server/vX.Y.Z, or a legacy vX.Y.Z.
-var serverTag = regexp.MustCompile(`^(server/)?v([0-9]+)\.([0-9]+)\.([0-9]+)$`)
+// versionPattern is X.Y.Z with no leading zeros, the form of the VERSION file.
+var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 // Read reads the named files from w.Dir.
 func (w Workspace) Read(names ...string) (Snapshot, error) {
@@ -72,6 +77,13 @@ func (w Workspace) Read(names ...string) (Snapshot, error) {
 	}
 	if _, err := w.git("rev-parse", "--git-dir"); err != nil {
 		return Snapshot{}, cli.Fail(sub, w.Root, "not a git repository")
+	}
+	if w.VersionFile == "" || path.IsAbs(w.VersionFile) {
+		return Snapshot{}, cli.Fail(sub, w.VersionFile, "the version file must be relative to the SDK directory")
+	}
+	version, err := w.version()
+	if err != nil {
+		return Snapshot{}, err
 	}
 	specs := make([]string, len(names))
 	for i, n := range names {
@@ -82,7 +94,7 @@ func (w Workspace) Read(names ...string) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, cli.Fail(sub, w.Dir, "cannot read the git log: "+err.Error())
 	}
-	s := Snapshot{Commit: strings.TrimSpace(string(out)), Files: map[string][]byte{}}
+	s := Snapshot{Version: version, Commit: strings.TrimSpace(string(out)), Files: map[string][]byte{}}
 	if s.Commit == "" {
 		return Snapshot{}, cli.Fail(sub, w.Dir, fmt.Sprintf("no commit holds %s", strings.Join(names, " or ")))
 	}
@@ -112,17 +124,16 @@ func (w Workspace) Read(names ...string) (Snapshot, error) {
 		s.Files[n] = b
 	}
 
-	tag, err := w.latestRelease()
-	if err != nil {
-		return Snapshot{}, err
-	}
-	s.Version = strings.TrimPrefix(tag, "server/")
-	s.Released = true
-	for _, n := range names {
-		at, err1 := w.git("rev-parse", "--verify", "--quiet", tag+":"+w.rel(n))
-		now, err2 := w.git("rev-parse", "--verify", "--quiet", s.Commit+":"+w.rel(n))
-		if err1 != nil || err2 != nil || string(at) != string(now) {
-			s.Released = false
+	// The tag's own files decide, not its place in the history: a tag that is
+	// absent changes nothing, so the label is the same before the tag exists.
+	tag := "refs/tags/" + s.Version
+	if _, err := w.git("rev-parse", "--verify", "--quiet", tag+"^{commit}"); err == nil {
+		for _, n := range names {
+			at, err1 := w.git("rev-parse", "--verify", "--quiet", tag+":"+w.rel(n))
+			now, err2 := w.git("rev-parse", "--verify", "--quiet", s.Commit+":"+w.rel(n))
+			if err1 != nil || err2 != nil || string(at) != string(now) {
+				s.Diverged = true
+			}
 		}
 	}
 	return s, nil
@@ -137,48 +148,32 @@ func (w Workspace) At(commit, name string) ([]byte, error) {
 	return b, nil
 }
 
-// latestRelease returns the highest server release tag merged into HEAD. A
-// server/v* tag wins over a legacy v* tag of the same version.
-func (w Workspace) latestRelease() (string, error) {
-	out, err := w.git("tag", "--merged", "HEAD", "--list", "server/v*", "v*")
+// version returns "v" and the content of the version file, which must hold
+// X.Y.Z and nothing else: the value ends up in the lock and in every SDK.
+func (w Workspace) version() (string, error) {
+	var b []byte
+	var err error
+	if w.FromHead {
+		b, err = w.git("show", "HEAD:"+w.relPath(w.VersionFile))
+	} else {
+		b, err = os.ReadFile(filepath.Join(w.Root, filepath.FromSlash(w.VersionFile)))
+	}
 	if err != nil {
-		return "", cli.Fail(sub, "git", "cannot list tags: "+err.Error())
+		return "", cli.Fail(sub, w.VersionFile, "file is missing")
 	}
-	best, bestKey := "", [4]int{-1}
-	for _, tag := range strings.Fields(string(out)) {
-		m := serverTag.FindStringSubmatch(tag)
-		if m == nil {
-			continue
-		}
-		var key [4]int
-		for i, part := range m[2:5] {
-			key[i], _ = strconv.Atoi(part)
-		}
-		if m[1] != "" {
-			key[3] = 1
-		}
-		if less(bestKey, key) {
-			best, bestKey = tag, key
-		}
+	v := strings.TrimSpace(string(b))
+	if !versionPattern.MatchString(v) {
+		return "", cli.Fail(sub, w.VersionFile, fmt.Sprintf("holds %q, want a version X.Y.Z such as 0.4.0", v))
 	}
-	if best == "" {
-		return "", cli.Fail(sub, "git", "no server release tag (server/vX.Y.Z or vX.Y.Z) is merged into HEAD; fetch the tags (a shallow CI checkout has none)")
-	}
-	return best, nil
-}
-
-func less(a, b [4]int) bool {
-	for i := range a {
-		if a[i] != b[i] {
-			return a[i] < b[i]
-		}
-	}
-	return false
+	return "v" + v, nil
 }
 
 // rel is a file of w.Dir as git resolves it from the SDK directory.
-func (w Workspace) rel(name string) string {
-	p := path.Clean(path.Join(w.Dir, name))
+func (w Workspace) rel(name string) string { return w.relPath(path.Join(w.Dir, name)) }
+
+// relPath is a path relative to the SDK directory as git resolves it from there.
+func (w Workspace) relPath(name string) string {
+	p := path.Clean(name)
 	if !strings.HasPrefix(p, "../") {
 		p = "./" + p
 	}

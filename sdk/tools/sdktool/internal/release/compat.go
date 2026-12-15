@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	versionsEnv = "tools/versions.env"
 	readmeFile  = "README.md"
 	startMarker = "<!-- compat:start -->"
 	endMarker   = "<!-- compat:end -->"
@@ -54,7 +55,7 @@ func Compat(root string) error {
 	if err != nil {
 		return err
 	}
-	generator := display("image", envMap([]byte(env))["OPENAPI_GENERATOR_IMAGE"])
+	generator := imageTag(envValue(env, "OPENAPI_GENERATOR_IMAGE"))
 
 	facts := map[string]sdkFacts{}
 	var errs []string
@@ -101,6 +102,24 @@ func Compat(root string) error {
 		return cli.Fail(sub, readmeFile, err.Error())
 	}
 	return nil
+}
+
+// envValue returns the value of key in the text of tools/versions.env, or "".
+func envValue(env, key string) string {
+	for _, line := range strings.Split(env, "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok && k == key {
+			return v
+		}
+	}
+	return ""
+}
+
+// imageTag shows an image by its tag without "v", as the table lists the generator.
+func imageTag(image string) string {
+	if i := strings.LastIndex(image, ":"); i >= 0 {
+		return strings.TrimPrefix(image[i+1:], "v")
+	}
+	return image
 }
 
 // readFacts reads a target's package version and minimum runtime.
