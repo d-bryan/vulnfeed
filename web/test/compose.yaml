@@ -1,0 +1,43 @@
+# Integration stack of the web suite (make test-integration).
+# Started and always stopped by test/stack.sh, which sets VULNFEED_SERVE_IMAGE
+# to the server image make -C ../sdk server-image builds and
+# VULNFEED_CLIENT_IMAGE to the client image make test-integration builds. The
+# server serves the invented dataset make -C ../sdk dataset writes, read-only,
+# and publishes no port: only the client's nginx is reachable, on 127.0.0.1 and
+# nowhere else (18090 unless VULNFEED_CLIENT_TEST_PORT says otherwise).
+
+name: vulnfeed-web-test
+
+services:
+  vulnfeed:
+    image: ${VULNFEED_SERVE_IMAGE:-localhost/vulnfeed:local}
+    # The image's CMD is ["serve"]; the settings file comes first. It is the
+    # file make -C ../sdk dataset generated the data with.
+    command: ['--config=/etc/vulnfeed/config.yaml', 'serve']
+    volumes:
+      - ../../sdk/test/fixtures/vulnfeed-config.yaml:/etc/vulnfeed/config.yaml:ro
+      - ../../sdk/build/dataset/full:/var/lib/vulnfeed:ro
+    environment:
+      VULNFEED_SERVER_LISTEN: 0.0.0.0:8080
+      VULNFEED_STORAGE_DIR: /var/lib/vulnfeed
+    # The server deployment's hardening: serve writes no file and needs no capability.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+
+  client:
+    image: ${VULNFEED_CLIENT_IMAGE:-localhost/vulnfeed-client:local}
+    # nginx proxies /v1 to http://vulnfeed:8080, the image's default upstream.
+    ports:
+      - '127.0.0.1:${VULNFEED_CLIENT_TEST_PORT:-18090}:8080'
+    depends_on:
+      - vulnfeed
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

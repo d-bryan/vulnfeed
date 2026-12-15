@@ -51,7 +51,8 @@ export default defineConfig({
     // Worktrees made under .claude/worktrees/ (and links to sibling repos there)
     // hold their own copy of the tests, or another repo's; vitest 5 excludes only
     // node_modules and .git by default, so it would run them all.
-    exclude: [...configDefaults.exclude, '.claude/**'],
+    // integration/ needs a running stack; make test-integration runs it.
+    exclude: [...configDefaults.exclude, '.claude/**', 'integration/**'],
     // Same two forms as the vulnfeed-sdk chunk above.
     server: { deps: { inline: [/vulnfeed-sdk-fetch|[\\/]sdk[\\/]typescript-fetch[\\/]/] } },
   },
