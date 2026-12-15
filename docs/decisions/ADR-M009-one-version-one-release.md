@@ -10,7 +10,7 @@
 
 ADR-M008 cut the migration's CI to one run per `master` commit and a path filter for pull requests. What it left:
 
-- A pull request ran only the checks that a path table mapped its files to, so it could pass while the repository did not. The last full run on `master` before this ADR took 219 seconds, and its slowest job 160. The filter saved little, and cost a script, its tests and a table in an ADR.
+- A pull request ran only the checks that a path table mapped its files to, so it could pass while the repository did not. A full run on `master` on 2026-12-15 took 219 seconds, its slowest job 160. The filter saved little, and cost a script, its tests and a table in an ADR.
 - Seven of the fifteen workflows, about 630 lines, existed to release. A server or web image needed a release pull request, a tag, a job that polled for CI, the build, and a second pull request to pin the new digest in `deploy/`.
 - Four version numbers moved separately, so the release scripts spent most of their code on working out which tag belonged to what and whether it was the newest. That follows from one decision in ADR-M003, a version per component.
 - The docs site was built from `master` once a day, so a change elsewhere that broke a page showed the next day, and GitHub stops a schedule after 60 days without activity.
@@ -33,15 +33,15 @@ Everything on every pull request, one version with GoReleaser, and the docs site
 2. **The checks are `make` targets, scripts and pinned tools**, so a developer runs the same thing locally. The two integration jobs build the images they test: `integration-sdk` the server's serve and ingest images, `integration-web` the server's and the client's.
 3. **`ci-ok` is the one required check.** It needs every job except `docs`, always runs, and passes only when each of them succeeded. A job that failed, was cancelled or was skipped fails it.
 4. **Concurrency.** A new push to a pull request cancels its older run. Every other run is alone in its group, `ci-<run id>`, so runs on `master` and on tags are never cancelled.
-5. **The token is read-only** (`contents: read`), and no job uses a secret, so pull requests from forks and from Dependabot run the same checks. One job declares more: `docs` grants `contents: write` to `docs.yml`, for its deploy job.
+5. **The token is read-only** (`contents: read`), and no check uses a secret (there is no personal access token), so pull requests from forks and from Dependabot run the same checks. One job declares more: `docs` grants `contents: write` to `docs.yml`, for its deploy job.
 6. **The `breaking-api` label and the required `!` commit are gone**, with `scripts/contract-breaking.sh`. oasdiff still fails a breaking change without a major `info.version` increase (`make -C server api-breaking`).
 
 ### The docs site
 
-1. **`docs.yml` is called last.** `docs` in `ci.yml` needs `ci-ok`, so the site is built only after everything else has been built, tested and integrated. The sync reads committed files, not build outputs; the order matters because the earlier jobs prove that those files match the code they were generated from.
-2. **It is built and checked on every pull request**, so a change elsewhere that breaks a page shows there.
+1. **`docs.yml` is called last.** `docs` in `ci.yml` needs `ci-ok`, so the site is built only after everything else has been built, tested and integrated. The sync reads source files, not build outputs; the order matters because the earlier jobs prove that those files match the code they were generated from.
+2. **It is built and checked on every pull request whose checks pass**, so a change elsewhere that breaks a page shows there.
 3. **Each push to `master` that passes deploys it**, and so does a manual run of `docs.yml` from `master`. There is no schedule.
-4. **On a tag, `ci.yml` skips `docs`.** Once the release part is in effect, the release workflow builds and deploys the site as its last stage, so the site never names a release that is not out yet.
+4. **On a tag, `ci.yml` skips `docs`.** Once the release part is in effect, the release workflow builds and deploys the site as its last stage, so the release's own docs deploy comes after its packages are out.
 5. **It blocks nothing** (ADR-M007). It runs after the required check, so a docs failure is visible and stops only the site's deploy.
 6. **Only the deploy job can write**, to push `gh-pages`. It has no checkout and runs no repository code. GitHub refuses a called workflow whose nested jobs ask for more than the caller grants, also when they are skipped, so a workflow that calls `ci.yml` or `docs.yml` must grant `contents: write` to that call.
 7. **The sync reads the checkout, not a commit.** ADR-M007 has the link check read the commit the sync reads. The sync, its link check included, now reads the files on disk: a file counts when git tracks it, or when it is untracked and not ignored. A link to a path that is not in the checkout fails the docs build. In CI the checkout and the commit are the same.
@@ -63,7 +63,7 @@ release-please, its configuration, the per-component release workflows and their
 
 ## Consequences
 
-- A pull request that passes proves the whole repository passes, whichever files it changes. A docs typo runs every job, which costs runner minutes and no waiting beyond the slowest job.
+- A commit with a green `ci-ok` has passed every check that `ci-ok` covers, for the whole repository, whichever files it changes. A docs typo runs every job, which costs runner minutes and no waiting beyond the slowest job.
 - A check that breaks on `master` for an outside reason, such as a registry that is down, blocks every pull request until it is fixed or re-run.
 - A new job must be added to `ci-ok`'s `needs`. A test holds the two together (`sdk/tools/sdktool/repocheck/workflow_shape_test.go`).
 - The job names changed. The ruleset of `master` requires `ci-ok` alone, so it needs no change.
