@@ -477,6 +477,8 @@ jobs:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The tags: demo-check skips itself when the tag v<VERSION> exists.
+          fetch-depth: 0
           persist-credentials: false
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
@@ -502,6 +504,12 @@ jobs:
         run: make -C web nginx-test PODMAN=docker
       - name: build both images and the dataset, then test every screen through nginx
         run: make -C web test-integration PODMAN=docker
+      # On a version pull request (no tag v<VERSION> yet) the images built by
+      # the step above must read the pinned demo data image: the server refuses
+      # data of another schema version. Pulls about 1 GB and unpacks 2.7 GB (the
+      # public image needs no login); on any other run it says so and stops.
+      - name: the images built here read the pinned demo data image
+        run: make -C web demo-check PODMAN=docker
 
   # Everything a release contains, as a GoReleaser snapshot: nothing is
   # published and no secret is used. make package builds the SDKs and the web
