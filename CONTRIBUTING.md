@@ -52,11 +52,12 @@ On GitHub, `ci.yml` is the one CI workflow (it also runs on a release tag, calle
 
 | Job | Checks |
 |---|---|
-| `repo` | branch rule, pins, one version per tool, root script tests, shellcheck, actionlint, the secret scan |
+| `repo` | branch rule, pins, one version per tool, one version for every component (`scripts/version-check.sh`; on a release tag also that the tag is `v` plus `VERSION` and its commit is on `master`), root script tests, shellcheck, `goreleaser check`, actionlint, the secret scan |
 | `server-lint`, `server-test`, `server-checks` | lint; unit tests; generated files, tidy modules and breaking API changes |
-| `sdk-checks`, `sdk-languages`, `sdk-docs` | spec, generator and tooling; each language's build, unit and contract tests; API references and release files |
+| `sdk-checks`, `sdk-languages`, `sdk-docs` | spec, generator and tooling; each language's build, unit and contract tests; scenario coverage, API references, the compatibility table and the version rules |
 | `web`, `deploy` | each component's `make check` |
-| `integration-sdk`, `integration-web` | the server's images start, then every SDK against a real server; web's nginx settings, then every screen through nginx to the same server |
+| `integration-sdk`, `integration-web` | the server's images start, then every SDK against a real server; web's nginx settings, then every screen through nginx to the same server, and that the images read the pinned demo data image |
+| `package` | everything a release contains, built as a GoReleaser snapshot with nothing published (`make package`); the working tree must be unchanged afterwards, and `scripts/check-package.sh` holds `dist/` to the release's asset list |
 | `ci-ok` | passes only when every job above succeeded |
 | `docs` | last, after `ci-ok`: builds and checks the docs site, and deploys it on `master`; a failure blocks nothing |
 
@@ -83,11 +84,11 @@ The pin-check hook (`.claude/hooks/pin-check.sh`) and each component's pin check
 
 ## Releases
 
-The whole repository has one version, the number in the root file `VERSION`, and one release: the server, the five SDKs, the web client and both charts. Its tag is `vX.Y.Z`, with `sdk/go/vX.Y.Z` beside it for the Go module. The first version is 0.4.0 (ADR-M009). The older tags `server/v*`, `sdk/v*`, `web/v*` and `charts/v*`, and the server's `v0.1.0` to `v0.1.3`, are the releases before 0.4.0 and stay as they are.
+The whole repository has one version, the number in the root file `VERSION`, and one release: the server, the five SDKs, the web client and both charts. Its tag is `vX.Y.Z`, with `sdk/go/vX.Y.Z` beside it for the Go module. The first version is 0.4.0 (ADR-M009). The older tags `sdk/v*`, `web/v*` and `charts/v*`, and the server's `v0.1.0` to `v0.1.3` (the server never had a `server/v*` tag), are the releases before 0.4.0 and stay as they are.
 
 To release, the owner runs three steps:
 
-1. `make version VERSION=X.Y.Z` writes the version everywhere (`VERSION`, the SDKs, web, both charts, the image tags) and drafts the `CHANGELOG.md` section from the commit subjects since the last release. Edit that section.
+1. Run `git fetch --tags origin` and have a container engine running (Podman by default, or `ENGINE=docker`), then `make version VERSION=X.Y.Z`. `make release` pushes the tags without creating them in your clone, so without the fetch your clone lacks the last release's tag: the changelog is then drafted from an older release, and the spec intake can label the SDKs differently from CI. The engine is for the SDK generators the command runs. `make version` writes the version everywhere (`VERSION`, the SDKs, web, both charts, the image tags) and drafts the `CHANGELOG.md` section from the commit subjects since the last release. Edit that section.
 2. Open a pull request from a `feature/<name>` branch, and merge it once `ci-ok` passes.
 3. `make release` checks that the checkout is a clean `master` equal to `origin/master`, that `scripts/version-check.sh` passes, that the tags do not exist and that `ci-ok` passed on the commit. Then it pushes `vX.Y.Z` and `sdk/go/vX.Y.Z` together. Only the owner runs it; agents never do.
 

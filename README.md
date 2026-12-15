@@ -17,7 +17,7 @@ vulnfeed serves CVE, CPE, OVAL and MSRC data from one self-hosted binary, throug
 | [`deploy/`](deploy/) | Helm charts (`vulnfeed`, `vulnfeed-client`), kind and Tilt for local clusters, full-stack compose files | `mise run //deploy:check` |
 | [`docs/`](docs/) | The documentation site (Astro), deployed from `master` after every other check has passed | `mise run //docs:check` |
 
-The whole repository has one version and one release, `vX.Y.Z`, with the server, the SDKs, the web client and the charts in it. The versions before 0.4.0 were per component: the server's `v0.1.0` to `v0.1.3`, and the tags `server/v*`, `sdk/v*`, `web/v*` and `charts/v*`. Published names are unchanged: images `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest`, `vulnfeed-data`, `vulnfeed-client`, and charts at `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client`.
+The whole repository has one version and one release, `vX.Y.Z`, with the server, the SDKs, the web client and the charts in it. The versions before 0.4.0 were per component: the server's `v0.1.0` to `v0.1.3`, and the tags `sdk/v*`, `web/v*` and `charts/v*`. Published names are unchanged: images `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest`, `vulnfeed-data`, `vulnfeed-client`, and charts at `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client`.
 
 ## Quick start
 

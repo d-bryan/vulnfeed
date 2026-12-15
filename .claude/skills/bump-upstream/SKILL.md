@@ -27,7 +27,7 @@ A new image is published by the manual workflow `data-demo.yml` from `master` (t
 
 ## 2. Read what changed upstream
 
-`git diff <old tag> <new tag> -- server/deploy/ server/internal/config/ server/internal/store/ server/cmd/ server/Dockerfile` (tags `vX.Y.Z` from 0.4.0 on; the releases before it were tagged `server/vX.Y.Z`, and `v0.1.0` to `v0.1.3` predate the monorepo and hold these paths without the `server/` prefix)
+`git diff <old tag> <new tag> -- server/deploy/ server/internal/config/ server/internal/store/ server/cmd/ server/Dockerfile` (tags `vX.Y.Z` from 0.4.0 on; the server's releases before it are `v0.1.0` to `v0.1.3`, which predate the monorepo and hold these paths without the `server/` prefix)
 
 Look for:
 - new, renamed or removed `VULNFEED_*` settings or config keys;

@@ -10,7 +10,7 @@ Everything in this directory is generated from one pinned server release. The se
 
 These SDKs are the `sdk/` directory of the vulnfeed monorepo, [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed). The [docs site](https://d-bryan.github.io/vulnfeed/) covers how its parts fit together: the server ([`server/`](../server/)), these SDKs, the React demo client that calls the server through the TypeScript SDK ([`web/`](../web/)), the Helm charts ([`deploy/`](../deploy/)) and the site itself ([`docs/`](../docs/)).
 
-One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design (publishing is out of scope: see [`CLAUDE.md`](CLAUDE.md)); a release holds each one as an archive in its GitHub Release (see [Releases](#releases)), and you can also use them from a checkout.
+One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design (publishing is out of scope: see [`CLAUDE.md`](CLAUDE.md)), with one exception: the Go module, whose tag `sdk/go/vX.Y.Z` the owner's `make release` pushes beside the release tag. A release holds each SDK as an archive in its GitHub Release (see [Releases](#releases)), and you can also use them from a checkout.
 
 ## Why this repo exists
 

@@ -110,7 +110,7 @@ make version-test                       # check the version scripts (latest-vers
 make image / image-data [IMAGE_TAG=x]   # serve and ingest as localhost/vulnfeed{,-ingest}:x (default local) / the data image from the export in DEST; image-version takes x from the latest release tag (vX.Y.Z)
 # `vulnfeed version` is never (devel): internal/buildinfo.version, set with -ldflags -X, is X.Y.Z in a release (archives, release images) and
 # <next patch>-snapshot+<rev12>[.dirty] in every build made here (make build/image, make package; scripts/snapshot-version.sh, BUILD_VERSION=
-# overrides). A plain go build falls back to 0.0.0-snapshot+<rev>; a go install of a module version (only the old `server/vX.Y.Z` tags have one) keeps it.
+# overrides). A plain go build falls back to 0.0.0-snapshot+<rev>; a go install of a module version (no release has one: there is no `server/vX.Y.Z` tag) keeps it.
 make up                                 # owner's stack (vulnfeed-local), no data. Its clean-image step force-removes localhost/vulnfeed{,-ingest}:local only (rmi --force), recreating a running serve
 make sync                               # ingest $(SYNC) (default all) into the running vulnfeed-local stack; exit 3 warns, 1/2 fail
 make down / make clean                  # stop vulnfeed-local (volume kept) / also delete its volume vfdata (every published source) and bin/. Never run clean on the owner's data without asking

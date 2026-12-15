@@ -16,11 +16,11 @@ history has `staging` merges. `staging` is retired.
   hand.** A change to a chart's files needs no bump.
 - To release, follow the root [`CONTRIBUTING.md`](../CONTRIBUTING.md#releases):
   `make version`, a pull request, then the owner's `make release`. The tag
-  `vX.Y.Z` starts the root `release.yml`, whose `charts` stage packages both
-  charts from a copy of the tagged commit, in which the image references of
-  `vulnfeed` and `vulnfeed-client` (the only ones of the three published
-  images the charts name) carry the digests the `images` stage pushed, and
-  pushes them to
+  `vX.Y.Z` starts the root `release.yml`, whose `release` stage packages both
+  charts (`scripts/package.sh`) from a copy of the tagged commit, in which
+  the image references of `vulnfeed` and `vulnfeed-client` (the only ones of the three published
+  images the charts name) carry the digests the `images` stage pushed. Its
+  `charts` stage downloads them and pushes them to
   `oci://ghcr.io/d-bryan/charts`; the same packages are assets of the GitHub
   Release. The first push creates the GHCR packages `charts/vulnfeed` and
   `charts/vulnfeed-client` as private; the owner makes them public once, in
@@ -76,7 +76,7 @@ step of the root `ci.yml`'s `repo` job):
 | Workflow | Jobs |
 | --- | --- |
 | `ci.yml` | `deploy`: `make tools check`, which runs `$(CHECK_TARGETS)` (lint, render, unit, package, repo: pins, parity, script and hook tests, shell lint, chart READMEs; compose-drift) |
-| `release.yml` | its `charts` stage runs `scripts/package.sh`, not a make target of this directory; `ci.yml`'s `package` job runs the same without publishing |
+| `release.yml` | its `release` stage runs `scripts/package.sh`, not a make target of this directory, and its `charts` stage pushes the charts that built; `ci.yml`'s `package` job runs the same packaging without publishing |
 
 The root [`ci.yml`](../.github/workflows/ci.yml) runs the `deploy` job on
 every pull request into `master` and every push to it, whatever changed.

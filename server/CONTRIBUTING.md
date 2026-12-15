@@ -43,7 +43,7 @@ The server has no release of its own: it is released with the rest of the reposi
 
 In both, `vulnfeed version` reports exactly `X.Y.Z`: GoReleaser and the Dockerfile (`ARG VERSION`) link it in with `-ldflags -X`, since Go stamps no version when `go.mod` is not at the repository root. `make package` at the root builds the same archives locally without publishing.
 
-Before the version pull request is merged, run `make test-integration` and `make e2e`: CI builds the images and runs `version` in them, but never starts the deployment. Never move or re-push a published tag; the next patch version fixes a bad release. The tags before 0.4.0 stay: `v0.1.0` to `v0.1.3` have no prefix, and the server's other releases were tagged `server/vX.Y.Z`. The demo data image `vulnfeed-data` is not part of a release: [`deploy/README.md`](deploy/README.md#demo-data-image) says how `data-demo.yml` publishes it.
+Before the version pull request is merged, run `make test-integration` and `make e2e`: CI builds the images and runs `version` in them, but never starts the deployment. Never move or re-push a published tag; the next patch version fixes a bad release. The tags before 0.4.0 stay: the server's `v0.1.0` to `v0.1.3` have no prefix, and it never had a tag of the form `server/vX.Y.Z`. The demo data image `vulnfeed-data` is not part of a release: [`deploy/README.md`](deploy/README.md#demo-data-image) says how `data-demo.yml` publishes it.
 
 ## GitHub settings
 
