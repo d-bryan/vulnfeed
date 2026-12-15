@@ -1,6 +1,6 @@
 # ADR-0027: release-please owns the version, the changelog and the release tags
 
-- Status: Accepted, amended by monorepo [ADR-M008](../../../docs/decisions/ADR-M008-ci-and-release-model.md): the `sdk/go/vX.Y.Z` tag now comes from `release-sdk.yml`, started by the `sdk/v*` tag push; the root `release.yml` named below is gone
+- Status: Superseded by ADR-0028 and monorepo [ADR-M009](../../../docs/decisions/ADR-M009-one-version-one-release.md)
 - Date: 2026-12-14
 - Supersedes: ADR-0010 (the SDK's own versioning, changelog and release steps; its other decisions are restated below), ADR-0024 (the requirement lines move from `CHANGELOG.md` to the release pull request)
 - Related: monorepo [ADR-M003](../../../docs/decisions/ADR-M003-tags-and-releases.md) (tags and release-please for every component), ADR-0017, ADR-0025

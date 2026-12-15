@@ -28,7 +28,7 @@ Paths are relative to `server/`. Rows marked **root** live at the monorepo root,
 | `Dockerfile`, `deploy/` | `serve` (distroless) and `ingest` (Debian + `git`) images; `compose.yaml` (`vulnfeed-local`), `config.yaml`, `e2e.sh`, `tests/` (`vulnfeed-test` full ingests) |
 | `examples/` | Five bash + curl + jq client examples; `make e2e` runs them |
 | `tools/<name>/go.mod` | One module per pinned tool (`tools/README.md`); never in the main `go.mod` |
-| `CONTRIBUTING.md` | The server's contributor notes (shared rules in the root `CONTRIBUTING.md`). Its CI is the root `.github/workflows/ci.yml` (jobs `server-lint`, `server-test` and `server-checks`, and the image build in `integration-sdk`), `release-server.yml` (images and archives) and `data-demo.yml` |
+| `CONTRIBUTING.md` | The server's contributor notes (shared rules in the root `CONTRIBUTING.md`). Its CI is the root `.github/workflows/ci.yml` (jobs `server-lint`, `server-test` and `server-checks`, and the image build in `integration-sdk`), `release.yml` (the images and archives of a release, with the rest of the repository) and `data-demo.yml` |
 | **root** `.githooks/`, `.gitleaksignore` | The pre-commit hook (`make git-hooks`) and the reviewed secret-scan findings |
 | `.golangci.yml` | Linters, depguard module boundaries, forbidigo `viper.*` ban |
 | **root** `.claude/hooks/`, `.claude/settings.json` | Session, path, bash, port, format and pin hooks for every component, scoped by path; `make hooks-test` |
@@ -106,11 +106,11 @@ make api-breaking BASE=<ref>            # TEST-006: oasdiff against <ref>'s api/
 make hooks-test                         # table tests for .claude/hooks
 make secret-scan                        # gitleaks over every commit of every ref; a finding fails it (triage rule in the root .gitleaksignore)
 make licences                           # licence of every linked module into build/licences
-make release-snapshot / release-test    # local archives in dist/ (scripts/release-archives.sh), nothing published / check the release scripts (they run the built binary's `version`)
-make image / image-data [IMAGE_TAG=x]   # serve and ingest as localhost/vulnfeed{,-ingest}:x (default local) / the data image from the export in DEST; image-version takes x from the latest server tag (server/vX.Y.Z or vX.Y.Z)
+make version-test                       # check the version scripts (latest-version.sh, snapshot-version.sh) against a scratch repository; the archives are built by `make package` at the repository root, nothing published
+make image / image-data [IMAGE_TAG=x]   # serve and ingest as localhost/vulnfeed{,-ingest}:x (default local) / the data image from the export in DEST; image-version takes x from the latest release tag (vX.Y.Z)
 # `vulnfeed version` is never (devel): internal/buildinfo.version, set with -ldflags -X, is X.Y.Z in a release (archives, release images) and
-# <next patch>-snapshot+<rev12>[.dirty] in every build made here (make build/image, release-snapshot; scripts/snapshot-version.sh, BUILD_VERSION=
-# overrides). A plain go build falls back to 0.0.0-snapshot+<rev>; a go install of a tag keeps its module version.
+# <next patch>-snapshot+<rev12>[.dirty] in every build made here (make build/image, make package; scripts/snapshot-version.sh, BUILD_VERSION=
+# overrides). A plain go build falls back to 0.0.0-snapshot+<rev>; a go install of a module version (only the old `server/vX.Y.Z` tags have one) keeps it.
 make up                                 # owner's stack (vulnfeed-local), no data. Its clean-image step force-removes localhost/vulnfeed{,-ingest}:local only (rmi --force), recreating a running serve
 make sync                               # ingest $(SYNC) (default all) into the running vulnfeed-local stack; exit 3 warns, 1/2 fail
 make down / make clean                  # stop vulnfeed-local (volume kept) / also delete its volume vfdata (every published source) and bin/. Never run clean on the owner's data without asking
@@ -124,7 +124,7 @@ golangci-lint reports only one issue per line, so a finding can hide behind anot
 ## Hard rules
 
 - **Never contradict an accepted ADR** (nine ADRs: ADR-009 superseded ADR-002, and the other eight are accepted). If work shows one is wrong, stop and propose a superseding ADR; it needs the owner's sign-off.
-- **Pin everything.** Upstream modules stay at the CON-003 versions, each tool runs from its own `tools/<name>/go.mod` with `go tool -modfile=<that file>`, GitHub Actions are pinned by SHA and images by digest. Never use `latest`.
+- **Pin everything.** Upstream modules stay at the CON-003 versions, each tool runs from its own `tools/<name>/go.mod` with `go tool -modfile=<that file>`, GitHub Actions are pinned by SHA and images by digest. The exception is exactly `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest` and `vulnfeed-client` with the tag of the root `VERSION`: they need no digest in the repository, and the released charts carry digests; `vulnfeed-data` stays pinned by digest with its own version. Never use `latest`.
 - **Verify every version, API name, flag and config key** against primary sources (Context7, pkg.go.dev, GitHub releases, `--help`) before writing it down. Mark anything you can't verify `UNVERIFIED`.
 - **The canonical design changes only with the owner.** Each spec lists the `docs/architecture/` updates its change implies. Never edit the frozen package snapshot in `docs/`, or anything in `docs/archive/`.
 - **Branches.** Start every branch from `master` as `feature/<name>`, and open its pull request into `master`. Merge it with a merge commit, never a squash or a rebase. Nothing is pushed to `master` directly (CONTRIBUTING.md).

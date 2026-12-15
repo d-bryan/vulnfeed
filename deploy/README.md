@@ -1,7 +1,7 @@
 # vulnfeed-charts
 
 [![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
-[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=charts%2F*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases?q=charts%2F)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=v*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
@@ -24,7 +24,7 @@ fit with the rest of the repository: the [server](../server), the
 | `kind/`, and the `Tiltfile` at the repository root | The local stack: a kind cluster on Podman, driven by Tilt (`make -C deploy up` works from anywhere) |
 | `compose/` | The full stack with Compose, from published images or built from source ([README](compose/README.md)) |
 | `scripts/` | The repo's checks and their tests, the smoke checks, act and Podman helpers |
-| `../.github/workflows/` (`ci.yml`, `release-charts.yml`) | CI: the `deploy` job of the root `ci.yml`, and the charts' release |
+| `../.github/workflows/` (`ci.yml`, `release.yml`) | CI: the `deploy` job of the root `ci.yml`, and the release, whose `charts` stage publishes the charts |
 
 The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`,
 with the server chart and its data replaced by
@@ -118,18 +118,16 @@ helm test vulnfeed-client --kube-context kind-vulnfeed
 The workflows check the charts and the scripts: no cluster, no image builds.
 They live in the repository root's `.github/workflows/`: the `deploy` job of
 the root `ci.yml` runs `make tools check` on every pull request into `master`
-and every push to it, whatever changed. When release-please's charts
-release pull request is merged, the `charts/vX.Y.Z` tag push starts
-`release-charts.yml`: once `ci-ok` has passed on the tagged `master` commit,
-it pushes the packaged charts to GHCR as OCI artifacts and attaches them to
-the GitHub Release release-please created for the tag. CONTRIBUTING has
+and every push to it, whatever changed. The charts are released with
+the rest of the repository: the tag `vX.Y.Z` that `make release` pushes starts
+`release.yml`, whose `charts` stage pushes the packaged charts to GHCR as OCI
+artifacts and attaches them to the GitHub Release. CONTRIBUTING has
 the jobs, the required checks and how to release. Run them locally with
 [act](https://github.com/nektos/act) on Podman before any GitHub runner:
 
 ```sh
 make ci                # the charts' CI (ci.yml's deploy job)
 make ci-pr-master-bad  # passes only if the root ci.yml's repo job refuses staging into master
-make ci-release        # make release for charts/v<chart version>, as a dry run (no act)
 ```
 
 - act runs from the repository root, in each job's `catthehacker/ubuntu`
@@ -153,11 +151,10 @@ make ci-release        # make release for charts/v<chart version>, as a dry run 
 - act ignores the workflows' `branches` and `tags` filters, so each target
   names its workflow (`-W`). `make ci-pr-master-bad` passes only when act
   fails *and* its log carries branch-check's own message, never on an
-  unrelated failure. `release-charts.yml` is only callable, so act has no
-  event to start it: `make ci-release` runs `make release` itself as a dry
-  run, which prints the `helm push` and `gh release upload` commands it would
-  run and checks the tag against the current branch, since the work isn't on
-  `master` yet.
+  unrelated failure. The charts' release is a stage of the root
+  `release.yml`, which only a pushed tag starts, so act has no event for it;
+  `make package` at the repository root builds the same packages without
+  publishing them.
 
 ## Run the stack
 

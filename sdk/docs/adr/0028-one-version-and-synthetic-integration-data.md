@@ -1,9 +1,9 @@
 # ADR-0028: One version for the monorepo, and integration tests on generated data
 
-- Status: Accepted. The integration part is in force with this ADR, including its amendment of ADR-0025 (the published-image default and `FROM_SOURCE`). The version and release part takes effect when its pull request (the version and release pull request of the CI and release revamp, MONO-08) lands.
+- Status: Accepted, in force. It includes its amendment of ADR-0025 (the published-image default and `FROM_SOURCE`, and what `spec/spec.lock` records).
 - Date: 2026-12-15
-- Supersedes: ADR-0017 (the SDK-built ingest snapshot and local-only integration tests), ADR-0022 (the snapshot as SQLite data directories). It supersedes ADR-0027 when the version and release pull request lands, and ADR-0027's status line stays as it is until then.
-- Amends: ADR-0025 in two parts. In force now: the published images are no longer the default for the integration stack and `FROM_SOURCE=1` is removed, because the stack always builds the server image from this checkout. When the version and release pull request lands: what `spec/spec.lock` records.
+- Supersedes: ADR-0017 (the SDK-built ingest snapshot and local-only integration tests), ADR-0022 (the snapshot as SQLite data directories). It supersedes ADR-0027.
+- Amends: ADR-0025 in two parts: the published images are no longer the default for the integration stack and `FROM_SOURCE=1` is removed, because the stack always builds the server image from this checkout; and what `spec/spec.lock` records.
 - Related: monorepo ADR-M003, ADR-M008, `design/specs/2026-12-15-ci-and-release-revamp-design.md` sections 6 to 8
 
 ## Context

@@ -2,7 +2,7 @@
 paths:
   - ".github/**"
   - ".githooks/**"
-  - "server/scripts/release-*.sh"
+  - "server/scripts/*version*.sh"
   - ".gitleaksignore"
   - "server/.golangci.yml"
   - "server/tools/**"
@@ -35,17 +35,18 @@ Never put a tool in the main `go.mod`. The tools do not build in one graph: gopl
 
 ## CI (the root `.github/workflows/`)
 
-CI never starts a database (`simplify-ci-release`). The model is ADR-M009; until `release.yml` exists, releases follow ADR-M003 and ADR-M008. The monorepo's `ci.yml` runs on every pull request into `master` and every push to `master`; branch protection requires `ci-ok` alone.
+CI never starts a database (`simplify-ci-release`). The model is ADR-M009. The monorepo's `ci.yml` runs on every pull request into `master` and every push to `master`; branch protection requires `ci-ok` alone.
 
 - Every run of `ci.yml` runs every job, in parallel; there is no path filter. `ci-ok` passes only when each of them succeeded (a skipped or cancelled job fails it), so a new job also goes in its `needs:`. A pull request's new push cancels its older run; a run on `master` is never cancelled. `docs` calls `docs.yml` after `ci-ok`: it builds and checks the docs site on every run and deploys it from `master`, and blocks nothing.
 - `repo`: branch rule, toolchain and pin checks, every `scripts/*.test.sh`, shellcheck, actionlint over every workflow, and the gitleaks scan over every commit.
-- The server's jobs: `server-lint`; `server-test` (unit tests); `server-checks` (spec drift (TEST-005), then `make sqlc-check tidy release-test export-test image-targets-test`, then `make api-breaking` (TEST-006) against the pull request's merge base or, on a push, where `master` was before it). `integration-sdk` builds both images (`make image ENGINE=docker`) and runs `version` in each.
+- The server's jobs: `server-lint`; `server-test` (unit tests); `server-checks` (spec drift (TEST-005), then `make sqlc-check tidy version-test export-test image-targets-test`, then `make api-breaking` (TEST-006) against the pull request's merge base or, on a push, where `master` was before it). `integration-sdk` builds both images (`make image ENGINE=docker`) and runs `version` in each.
 - Pull requests come from `feature/<name>` branches and merge with a merge commit, so the checks recorded on the branch's commits reach `master` unchanged.
-- Releases (ADR-M003, ADR-M008): release-please opens the server release pull request; merging it creates the tag `server/vX.Y.Z` and the GitHub Release with `RELEASE_TOKEN`, and that tag push starts `release-server.yml`. Its gate (`release-gate.yml`) checks the tag and waits for `ci-ok` on the tagged `master` commit, so no suite runs again. Then:
-  - `images` (`images.yml`): serve and ingest, `linux/amd64` and `linux/arm64`, pushed to GHCR as `X.Y.Z`, and `X.Y` only for the newest release of that minor; never `latest`. `fail-fast` is off. For the newest release it then runs `scripts/bump-images.sh` and opens the pin bump pull request (`scripts/open-bump-pr.sh`). The data image is not built here: its context is an export, which a checkout never has;
-  - `archives`: `scripts/release-archives.sh` (D3 (c), replacing GoReleaser) builds the tar.gz/zip archives and `checksums.txt` and attaches them to the release.
-- `images.yml` dispatched by hand from `master` with an existing tag rebuilds that release's images alone; it touches no archive, chart or GitHub Release. Only a tag whose commit has a passing `master` `ci-ok` can be rebuilt, so only tags released after ADR-M008: `web/v0.1.0`, `web/v0.1.1` and the older `v0.1.x` tags cannot.
-- `data-demo.yml` (SRV-05) is manual only (`workflow_dispatch` with a `server/vX.Y.Z` tag): it checks free disk (10 GiB), exports `DEMO_SYNC` with that release's published ingest image, and pushes `vulnfeed-data:X.Y.Z-demo` for amd64 and arm64. Publishing third-party data stays the owner's call per release.
+- Releases (ADR-M009): one version for the whole repository, the root `VERSION`, and one tag `vX.Y.Z`, which `make release` pushes from the owner's machine (with `sdk/go/vX.Y.Z`); no workflow creates a tag and no agent runs it. The tag starts `release.yml`, whose stages each need the one before: `ci` (`ci.yml` on the tagged commit; its `repo` job also checks that the tag is `v` plus `VERSION` and that the commit is on `master`), `images`, `release`, `charts`, `docs`. Then:
+  - `images`: serve and ingest (`server/Dockerfile`) and the client (`web/Dockerfile`), `linux/amd64` and `linux/arm64`, pushed to GHCR as `X.Y.Z`; never `latest`. The data image is not built here: its context is an export, which a checkout never has;
+  - `release`: GoReleaser (`.goreleaser.yaml` at the root) builds the server archives and `checksums.txt` and creates the GitHub Release with every package. `make package` does the same as a snapshot with nothing published, and the `package` job of `ci.yml` runs it on every pull request;
+  - `charts`: both charts pushed to `oci://ghcr.io/d-bryan/charts`, packaged from a copy in which the three image references carry the digests the `images` stage pushed.
+- When a release fails, re-run the failed jobs, never all jobs (that would rebuild the images and move the version's tags); delete a draft release an upload left behind; a bad release is fixed by the next patch version (root `CONTRIBUTING.md`).
+- `data-demo.yml` (SRV-05) is manual only (`workflow_dispatch`, run from `master`; the input `version` is `X.Y.Z`): it checks free disk (10 GiB), builds the ingest image from that commit, exports `DEMO_SYNC`, and pushes `vulnfeed-data:X.Y.Z-demo` for amd64 and arm64. No release is needed first. Publishing third-party data stays the owner's call.
 - Two integration suites run in CI as jobs of `ci.yml` (ADR-0028): `integration-sdk` (`make -C sdk build test-integration ENGINE=docker`) and `integration-web` (`make -C web test-integration PODMAN=docker`, after web's `make nginx-test`). Both build the server image from the checkout and run on data its own load code generates, and `ci-ok` fails if either fails. The server's own integration tests and e2e, the charts' e2e and the docs' examples run only locally.
 
 ## Git hooks and contributing

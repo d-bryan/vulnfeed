@@ -1,7 +1,7 @@
 # vulnfeed-sdk
 
 [![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
-[![tag](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=sdk%2Fv*&sort=semver)](https://github.com/d-bryan/vulnfeed/tags)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=v*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
 Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
@@ -10,7 +10,7 @@ Everything in this directory is generated from one pinned server release. The se
 
 These SDKs are the `sdk/` directory of the vulnfeed monorepo, [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed). The [docs site](https://d-bryan.github.io/vulnfeed/) covers how its parts fit together: the server ([`server/`](../server/)), these SDKs, the React demo client that calls the server through the TypeScript SDK ([`web/`](../web/)), the Helm charts ([`deploy/`](../deploy/)) and the site itself ([`docs/`](../docs/)).
 
-One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md), restating ADR-0010); use them from a checkout.
+One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design (ADR-0010, which ADR-0027 restated and ADR-0028 left in place: see [Releases](#releases)); use them from a checkout.
 
 ## Why this repo exists
 

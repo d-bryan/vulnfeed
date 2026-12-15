@@ -1,6 +1,7 @@
 # vulnfeed
 
 [![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=v*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
 [![docs site](https://img.shields.io/badge/docs-d--bryan.github.io%2Fvulnfeed-blue)](https://d-bryan.github.io/vulnfeed/)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
@@ -8,15 +9,15 @@ vulnfeed serves CVE, CPE, OVAL and MSRC data from one self-hosted binary, throug
 
 ## Components
 
-| Directory | What it is | Check | Latest release |
-|---|---|---|---|
-| [`server/`](server/) | The API server and ingester (Go); owns the OpenAPI contract in `server/api/` | `mise run //server:check` | [![server](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=server%2Fv*&label=server&sort=semver)](https://github.com/d-bryan/vulnfeed/tags) |
-| [`sdk/`](sdk/) | SDKs generated from the contract: Go, Java, Python, TypeScript (fetch and Angular) | `mise run //sdk:check` | [![sdk](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=sdk%2Fv*&label=sdk&sort=semver)](https://github.com/d-bryan/vulnfeed/tags) |
-| [`web/`](web/) | React demo client and its nginx image | `mise run //web:check` | [![web](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=web%2Fv*&label=web&sort=semver)](https://github.com/d-bryan/vulnfeed/tags) |
-| [`deploy/`](deploy/) | Helm charts (`vulnfeed`, `vulnfeed-client`), kind and Tilt for local clusters, full-stack compose files | `mise run //deploy:check` | [![charts](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=charts%2Fv*&label=charts&sort=semver)](https://github.com/d-bryan/vulnfeed/tags) |
-| [`docs/`](docs/) | The documentation site (Astro), deployed from `master` after every other check has passed | `mise run //docs:check` | [d-bryan.github.io/vulnfeed](https://d-bryan.github.io/vulnfeed/) |
+| Directory | What it is | Check |
+|---|---|---|
+| [`server/`](server/) | The API server and ingester (Go); owns the OpenAPI contract in `server/api/` | `mise run //server:check` |
+| [`sdk/`](sdk/) | SDKs generated from the contract: Go, Java, Python, TypeScript (fetch and Angular) | `mise run //sdk:check` |
+| [`web/`](web/) | React demo client and its nginx image | `mise run //web:check` |
+| [`deploy/`](deploy/) | Helm charts (`vulnfeed`, `vulnfeed-client`), kind and Tilt for local clusters, full-stack compose files | `mise run //deploy:check` |
+| [`docs/`](docs/) | The documentation site (Astro), deployed from `master` after every other check has passed | `mise run //docs:check` |
 
-Each component releases on its own, with its own version and tag namespace (`server/vX.Y.Z`, `sdk/vX.Y.Z`, `web/vX.Y.Z`, `charts/vX.Y.Z`). Tags `v0.1.0` to `v0.1.3` are the server's releases from before the monorepo. Published names are unchanged: images `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest`, `vulnfeed-data`, `vulnfeed-client`, and charts at `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client`.
+The whole repository has one version and one release, `vX.Y.Z`, with the server, the SDKs, the web client and the charts in it. The versions before 0.4.0 were per component: the server's `v0.1.0` to `v0.1.3`, and the tags `server/v*`, `sdk/v*`, `web/v*` and `charts/v*`. Published names are unchanged: images `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest`, `vulnfeed-data`, `vulnfeed-client`, and charts at `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client`.
 
 ## Quick start
 

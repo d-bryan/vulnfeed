@@ -14,21 +14,20 @@ history has `staging` merges. `staging` is retired.
   the compose files, and regenerates the chart READMEs; `make version-check`
   (in CI's `repo` job) fails when any of them disagrees. **Don't edit them by
   hand.** A change to a chart's files needs no bump.
-- Pins (the images' digests, `appVersion`, the compose and Tilt defaults) are
-  bumped by the root `scripts/bump-images.sh` after a server or web release,
-  not by hand. It doesn't touch `version:`; the `fix(charts): ...` commit it
-  makes is what lets release-please cut the next charts patch.
-- To release, merge release-please's charts release pull request. That
-  creates the tag `charts/vX.Y.Z` and its GitHub Release, and the tag push
-  starts `release-charts.yml`. Its gate (`release-gate.yml`) refuses a tag
-  that isn't every chart's and the manifest's version or isn't on `master`,
-  and waits for `ci-ok` on the tagged commit, whose `master` run already ran
-  the `deploy` job. Then it packages the tagged commit, pushes both charts to
-  `oci://ghcr.io/d-bryan/charts` and attaches them to that Release (`gh
-  release upload --clobber`). A dispatch from `master` with the tag runs it
-  again. The first push creates
-  the GHCR packages `charts/vulnfeed` and `charts/vulnfeed-client` as
-  private; the owner makes them public once, in each package's settings.
+- To release, follow the root [`CONTRIBUTING.md`](../CONTRIBUTING.md#releases):
+  `make version`, a pull request, then the owner's `make release`. The tag
+  `vX.Y.Z` starts the root `release.yml`, whose `charts` stage packages both
+  charts from a copy of the tagged commit, in which the three image
+  references carry the digests the `images` stage pushed, and pushes them to
+  `oci://ghcr.io/d-bryan/charts`; the same packages are assets of the GitHub
+  Release. The first push creates the GHCR packages `charts/vulnfeed` and
+  `charts/vulnfeed-client` as private; the owner makes them public once, in
+  each package's settings. Charts before 0.4.0 were released as `charts/v*`
+  tags, which stay as they are.
+- The demo data image is not part of a release: it has its own version.
+  After `data-demo.yml` has published a new one, its digest goes into the
+  values and the compose files in the version pull request (see
+  [`server/deploy/README.md`](../server/deploy/README.md#demo-data-image)).
 
 ## Checks
 
@@ -51,10 +50,14 @@ needs the local vulnfeed images `localhost/vulnfeed:0.1.3` and
 The rules every change keeps (details in `CLAUDE.md`):
 
 - Pin everything: actions by 40-hex SHA with a `# vX.Y.Z` comment, images by
-  `@sha256:` index digest, tools in `mise.toml`, no `latest` anywhere. Only
-  local images named `localhost/<name>:<tag>` are exempt: Tilt's builds and
-  the images Tilt loads (`values/dev/`). The charts' defaults are the
-  published images: the demo data image pinned by index digest, this repository's own by the release's tag. `pin-check` and `render-check` (container images and
+  `@sha256:` index digest, tools in `mise.toml`, no `latest` anywhere. Two
+  kinds of image are exempt. Local images named `localhost/<name>:<tag>`:
+  Tilt's builds and the images Tilt loads (`values/dev/`). And exactly
+  `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest` and `vulnfeed-client`, when
+  the tag equals the root `VERSION`: a digest does not exist until the
+  release builds the image (ADR-M009), and the released charts carry
+  digests. The demo data image `vulnfeed-data`, with its own version, stays
+  pinned by index digest. `pin-check` and `render-check` (container images and
   image-volume references) enforce it; Dependabot keeps the action pins
   current (a weekly pull request into `master`).
 - The charts share the repository's version (the root `version-check`), which
@@ -71,21 +74,19 @@ step of the root `ci.yml`'s `repo` job):
 | Workflow | Jobs |
 | --- | --- |
 | `ci.yml` | `deploy`: `make tools check`, which runs `$(CHECK_TARGETS)` (lint, render, unit, package, repo: pins, parity, script and hook tests, shell lint, chart READMEs; compose-drift) |
-| `release-charts.yml` | `gate` (`release-gate.yml`), then `release` (`make release`: package, push both charts to `oci://ghcr.io/d-bryan/charts`, attach them to the Release release-please created), started by the `charts/v*` tag |
+| `release.yml` | its `charts` stage runs `scripts/package.sh`, not a make target of this directory; `ci.yml`'s `package` job runs the same without publishing |
 
 The root [`ci.yml`](../.github/workflows/ci.yml) runs the `deploy` job on
 every pull request into `master` and every push to it, whatever changed.
 Nothing is deployed, built or published
-except what a charts release creates: the packages on its GitHub Release
-and the charts on GHCR. Every charts job is read-only except the `release`
-job, which can write releases and packages.
+except by a release (the root `release.yml`): the charts on its GitHub Release
+and on GHCR. Every charts job is read-only.
 
 ### Running it locally with act
 
 ```sh
 make ci                # the charts' CI (ci.yml's deploy job)
 make ci-pr-master-bad  # passes only if the root ci.yml's repo job refuses staging into master
-make ci-release        # make release for charts/v<chart version>, as a dry run (nothing is pushed or uploaded)
 ```
 
 They need a running Podman machine (`podman machine start`), or
@@ -102,7 +103,7 @@ The owner applies these once, after the first push:
 2. Keep `master` as the default branch, so new pull requests, Dependabot's
    included, target it.
 3. Settings → Actions → General: workflow permissions "Read repository
-   contents" (the release job asks for its own write access).
+   contents" (the publishing jobs of `release.yml` ask for their own write access).
 4. Add a branch ruleset for `master` with:
    - restrict deletions; block force pushes;
    - require a pull request before merging;
@@ -111,9 +112,9 @@ The owner applies these once, after the first push:
      first CI run.
    - allow only merge commits, so a feature branch's commits, and the
      checks recorded on them, reach `master` unchanged.
-5. Add a tag ruleset for `charts/v*` (and the other components' tags):
-   restrict update and deletion to the owner. release-please creates the tags
-   with `RELEASE_TOKEN`, a user token, so its tag push starts the release;
-   merging its release pull request is what starts one.
+5. Add a tag ruleset for `v*` and `sdk/go/v*` (and the older `server/v*`,
+   `sdk/v*`, `web/v*` and `charts/v*`): restrict creation, update and
+   deletion to the owner. `make release` pushes the tags from the owner's
+   machine, and no workflow creates one.
 6. Checks from manual runs (`workflow_dispatch`) don't satisfy a ruleset; a
    re-run of a push or pull request run does.
