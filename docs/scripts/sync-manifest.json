@@ -1,5 +1,4 @@
 {
-  "ref": "HEAD",
   "base": "/vulnfeed",
   "prefix": "reference",
   "outDir": "src/content/docs/reference",

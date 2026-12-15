@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Generates the reference pages and data files from this repository's components (`server/`, `sdk/`, `web/`, `deploy/`)
-// at one commit (`manifest.ref`, `HEAD`), and checks that the GitHub links in the authored pages name `master` and
-// paths that exist. Nothing it writes is committed: `make build` and `make dev` run it first (DEV-56).
+// as they are on disk, and checks that the GitHub links in the authored pages name `master` and paths that exist.
+// Nothing it writes is committed: `make build` and `make dev` run it first (DEV-56).
 //
-// `provenance.json` records the commit it read. `releases.json` reads the tags merged into that commit.
+// Which files exist is git's answer (tracked, plus untracked and not ignored) minus what is gone from the disk; their
+// content is read from disk, so an uncommitted edit shows up. `provenance.json` records the SHA of `HEAD`, with no
+// mark for an edit that is not committed. `releases.json` reads the tags merged into `HEAD`.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,8 +50,8 @@ function assertDataPath(out) {
   if (!ok) throw new Error(`refusing data output ${out}: it must start with src/data/ or public/openapi/`);
 }
 
-/** Reads of the repository at one commit, by component. Paths in and out are relative to the component's directory. */
-function makeReader(repoRoot, sha, components) {
+/** Reads of the repository's checkout, by component. Paths in and out are relative to the component's directory. */
+function makeReader(repoRoot, components) {
   const dirOf = (component) => {
     const dir = components[component];
     if (!dir) throw new Error(`unknown component "${component}": add it to "components" in the manifest`);
@@ -57,14 +59,14 @@ function makeReader(repoRoot, sha, components) {
   };
   const full = (component, path) => posix.join(dirOf(component), path);
   const relative = (component) => (path) => posix.relative(dirOf(component), path);
-  const readAt = (path) => readSource(repoRoot, sha, path);
+  const readAt = (path) => readSource(repoRoot, path);
   return {
     full,
     dirOf,
     readAt,
     read: (component, path) => readAt(full(component, path)),
-    files: async (component, dir) => (await listFiles(repoRoot, sha, full(component, dir))).map(relative(component)),
-    tree: async (component, dir) => (await listTree(repoRoot, sha, full(component, dir))).map(relative(component)),
+    files: async (component, dir) => (await listFiles(repoRoot, full(component, dir))).map(relative(component)),
+    tree: async (component, dir) => (await listTree(repoRoot, full(component, dir))).map(relative(component)),
   };
 }
 
@@ -101,7 +103,7 @@ async function renderSdk({ reader }, sdk) {
 }
 
 /** Build `schemas.json` from the server's schema manifest and the `.sql` and `.mmd` of each template an item names. */
-async function renderSchemas({ reader, sha }, cfg) {
+async function renderSchemas({ reader }, cfg) {
   const items = parseSchemaManifest(await reader.read(cfg.component, cfg.manifest));
   const firstItem = new Map();
   for (const { item, template } of items) if (!firstItem.has(template)) firstItem.set(template, item);
@@ -112,7 +114,7 @@ async function renderSchemas({ reader, sha }, cfg) {
       try {
         return await reader.read(cfg.component, path);
       } catch (err) {
-        throw new Error(`schemas: ${firstItem.get(name)} names template ${name}, but ${reader.full(cfg.component, path)} is missing at ${sha}`, { cause: err });
+        throw new Error(`schemas: ${firstItem.get(name)} names template ${name}, but ${reader.full(cfg.component, path)} is missing from the checkout`, { cause: err });
       }
     };
     templates[name] = { sql: await read('sql'), mmd: await read('mmd') };
@@ -156,16 +158,16 @@ function dataGenerators(manifest) {
   return generators;
 }
 
-/** Fail unless every component the sync reads has its directory at `sha`. */
-async function assertComponentDirs(repoRoot, sha, manifest, generators) {
+/** Fail unless every component the sync reads has its directory in the checkout. */
+async function assertComponentDirs(repoRoot, manifest, generators) {
   const used = new Set([...manifest.sources.map((s) => s.component), ...generators.flatMap((g) => g.components)]);
   const dirs = [...used].map((component) => {
     const dir = manifest.components[component];
     if (!dir) throw new Error(`unknown component "${component}": add it to "components" in the manifest`);
     return dir;
   });
-  const missing = await missingPaths(repoRoot, sha, dirs);
-  if (missing.length) throw new Error(`component directory ${missing.map((d) => `${d}/`).join(', ')} not found at ${sha} (REPO_ROOT is ${repoRoot})`);
+  const missing = await missingPaths(repoRoot, dirs);
+  if (missing.length) throw new Error(`component directory ${missing.map((d) => `${d}/`).join(', ')} not found in the checkout (REPO_ROOT is ${repoRoot})`);
 }
 
 /** List every source file into FileEntries. Reads nothing but directory listings. */
@@ -193,22 +195,23 @@ async function planFiles(reader, manifest) {
 }
 
 /**
- * Resolve `manifest.ref` and render every page and data output at it, after checking the links in the authored pages.
+ * Render every page and data output from the checkout, after checking the links in the authored pages. `HEAD`'s SHA
+ * goes into `provenance.json` and the pages' source links.
  * Returns everything in memory: nothing is written, so a failure anywhere leaves the checkout untouched.
  */
 async function render({ repoRoot, manifest, outDir, siteRoot }) {
   const generators = dataGenerators(manifest);
-  const head = await resolveCommit(repoRoot, manifest.ref);
-  await assertComponentDirs(repoRoot, head, manifest, generators);
+  const head = await resolveCommit(repoRoot, 'HEAD');
+  await assertComponentDirs(repoRoot, manifest, generators);
 
   if (manifest.linkCheck) {
     const pages = await readPages(siteRoot, manifest.linkCheck.content, { skip: outDir });
     if (pages.length === 0) throw new Error(`no pages found under ${manifest.linkCheck.content}: check "linkCheck" in sync-manifest.json`);
-    const problems = await linkProblems(repoRoot, head, pages);
-    if (problems.length) throw new Error(`GitHub links in the authored pages do not resolve at ${head.slice(0, 7)}:\n  ${problems.join('\n  ')}`);
+    const problems = await linkProblems(repoRoot, pages);
+    if (problems.length) throw new Error(`GitHub links in the authored pages do not resolve in the checkout:\n  ${problems.join('\n  ')}`);
   }
 
-  const reader = makeReader(repoRoot, head, manifest.components);
+  const reader = makeReader(repoRoot, manifest.components);
   let tagList;
   const tags = () => (tagList ??= tagsMergedInto(repoRoot, head));
   const files = await planFiles(reader, manifest);
@@ -222,7 +225,7 @@ async function render({ repoRoot, manifest, outDir, siteRoot }) {
   return { head, files, pages, data };
 }
 
-/** Regenerate `outDir` and the data files from `manifest.ref`. All-or-nothing: nothing is written until everything rendered. */
+/** Regenerate `outDir` and the data files from the checkout. All-or-nothing: nothing is written until everything rendered. */
 export async function sync({ repoRoot, manifest, outDir }) {
   assertOutDir(outDir);
   const siteRoot = siteRootFor(outDir);
@@ -238,24 +241,15 @@ export async function sync({ repoRoot, manifest, outDir }) {
   return { files, head, dataFiles: [...data.keys()] };
 }
 
-/** `--ref <ref>` or `--ref=<ref>`, else null. */
-function refFlag(argv) {
-  const i = argv.findIndex((a) => a === '--ref' || a.startsWith('--ref='));
-  if (i === -1) return null;
-  const value = argv[i].startsWith('--ref=') ? argv[i].slice('--ref='.length) : argv[i + 1];
-  if (!value) throw new Error('--ref needs a ref');
-  return value;
-}
-
 async function main(argv) {
+  // --ref used to pick another commit; refuse it rather than ignore it and read the checkout without a word.
+  if (argv.length) throw new Error(`unexpected argument ${argv[0]}: the sync takes no arguments and reads the checkout`);
   const manifest = JSON.parse(await readFile(join(SCRIPTS_DIR, 'sync-manifest.json'), 'utf8'));
-  const ref = refFlag(argv);
-  if (ref) manifest.ref = ref;
   const outDir = resolve(SITE_ROOT, manifest.outDir);
   const repoRoot = await findRepoRoot();
 
   const { files, head, dataFiles } = await sync({ repoRoot, manifest, outDir });
-  console.log(`${manifest.ref} is ${head.slice(0, 7)}`);
+  console.log(`read the checkout; HEAD is ${head.slice(0, 7)}`);
   console.log(`${files.length} pages written to ${manifest.outDir}`);
   console.log(`${dataFiles.length} data files written`);
 }

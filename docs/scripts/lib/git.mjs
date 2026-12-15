@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { readFile as readDisk, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -26,31 +28,37 @@ export async function hasCommit(repoDir, sha) {
   }
 }
 
-/** Sorted paths (relative to the repository root, like every path here) of the blobs directly inside `dir` at commit `sha`. Subdirectories are skipped. */
-export async function listFiles(repoDir, sha, dir) {
-  const { stdout } = await git(repoDir, 'ls-tree', '-z', sha, '--', `${dir.replace(/\/+$/, '')}/`);
-  return stdout
-    .split('\0')
-    .filter(Boolean)
-    .map((entry) => {
-      const tab = entry.indexOf('\t');
-      return { type: entry.slice(0, tab).split(' ')[1], path: entry.slice(tab + 1) };
-    })
-    .filter((e) => e.type === 'blob')
-    .map((e) => e.path)
-    .sort();
+/** `dir` without trailing slashes, as the prefix of every path inside it. */
+const prefixOf = (dir) => `${dir.replace(/\/+$/, '')}/`;
+
+/**
+ * The files of the checkout: what git tracks plus what it does not track and does not ignore (the answer to "which
+ * files exist"), minus what is gone from the disk. Sorted, relative to `repoDir`, directories left out.
+ * `ls-files` answers with the case of the index, so a path in another case is not found even on a case-insensitive disk.
+ */
+async function checkoutFiles(repoDir, ...pathspec) {
+  const { stdout } = await git(repoDir, '--literal-pathspecs', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...pathspec);
+  const listed = [...new Set(stdout.split('\0').filter(Boolean))].sort();
+  const present = await Promise.all(listed.map((path) => stat(join(repoDir, path)).then((s) => s.isFile(), () => false)));
+  return listed.filter((_, i) => present[i]);
 }
 
-/** Sorted root-relative paths of every blob under `dir` at commit `sha`, at any depth. */
-export async function listTree(repoDir, sha, dir) {
-  const { stdout } = await git(repoDir, 'ls-tree', '-r', '-z', '--name-only', sha, '--', `${dir.replace(/\/+$/, '')}/`);
-  return stdout.split('\0').filter(Boolean).sort();
+/** Sorted root-relative paths of every file under `dir` in the checkout, at any depth. */
+export async function listTree(repoDir, dir) {
+  const prefix = prefixOf(dir);
+  // The pathspec only narrows the listing; the prefix test keeps the case exact where git's pathspec ignores case.
+  return (await checkoutFiles(repoDir, prefix)).filter((path) => path.startsWith(prefix));
 }
 
-/** File content of the root-relative `path` at commit `sha`, read from the object database (never the working tree). */
-export async function readFile(repoDir, sha, path) {
-  const { stdout } = await git(repoDir, 'show', `${sha}:${path}`);
-  return stdout;
+/** Sorted root-relative paths of the files directly inside `dir` in the checkout. Subdirectories are skipped. */
+export async function listFiles(repoDir, dir) {
+  const prefix = prefixOf(dir);
+  return (await listTree(repoDir, dir)).filter((path) => !path.slice(prefix.length).includes('/'));
+}
+
+/** Content of the root-relative `path`, read from the disk. */
+export async function readFile(repoDir, path) {
+  return readDisk(join(repoDir, path), 'utf8');
 }
 
 /** Sorted short names of the tags whose commit is reachable from `sha`. */
@@ -59,12 +67,16 @@ export async function tagsMergedInto(repoDir, sha) {
   return stdout.split('\n').filter(Boolean).sort();
 }
 
-/** The root-relative `paths` that do not exist (as a file or a directory) at commit `sha`, in input order. */
-export async function missingPaths(repoDir, sha, paths) {
+/** The root-relative `paths` that are neither a file nor a directory holding a file in the checkout, in input order. */
+export async function missingPaths(repoDir, paths) {
   if (paths.length === 0) return [];
-  const child = run('git', ['-C', repoDir, 'cat-file', '--batch-check'], { maxBuffer: MAX_BUFFER, encoding: 'utf8' });
-  child.child.stdin.end(paths.map((p) => `${sha}:${p}\n`).join(''));
-  const { stdout } = await child;
-  const lines = stdout.split('\n');
-  return paths.filter((_, i) => lines[i].endsWith(' missing'));
+  const files = await checkoutFiles(repoDir);
+  const wanted = paths.map((p) => p.replace(/\/+$/, ''));
+  const found = new Set();
+  for (const file of files) {
+    // Every directory above the file exists, and so does the file itself.
+    found.add(file);
+    for (let slash = file.lastIndexOf('/'); slash > 0; slash = file.lastIndexOf('/', slash - 1)) found.add(file.slice(0, slash));
+  }
+  return paths.filter((_, i) => !found.has(wanted[i]));
 }

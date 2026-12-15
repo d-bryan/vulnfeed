@@ -15,7 +15,6 @@ const run = promisify(execFile);
 const components = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', delta: 'delta', epsilon: 'epsilon', zeta: 'zeta', charts: 'deploy' };
 
 const manifest = {
-  ref: 'HEAD',
   base: '/vulnfeed',
   prefix: 'reference',
   outDir: 'unused',
@@ -117,7 +116,7 @@ test('sync rejects a component whose directory is missing and leaves outDir unto
   await commitFiles(repo, { 'gamma/docs/adr/0001-g.md': null, 'gamma/spec/openapi-3.0.yaml': null });
   await mkdir(outDir, { recursive: true });
   await writeFile(join(outDir, 'keep.md'), 'keep');
-  await assert.rejects(sync({ repoRoot, manifest, outDir }), /component directory gamma\/ not found at [0-9a-f]{40}/);
+  await assert.rejects(sync({ repoRoot, manifest, outDir }), /component directory gamma\/ not found in the checkout/);
   assert.equal(await read(join(outDir, 'keep.md')), 'keep');
 });
 
@@ -126,25 +125,6 @@ test('sync rejects a component the manifest does not map', async (t) => {
   t.after(() => rm(root, { recursive: true, force: true }));
   const bad = { ...manifest, sources: [...manifest.sources, { component: 'nowhere', dir: 'docs', match: '.', dest: 'x' }] };
   await assert.rejects(sync({ repoRoot, manifest: bad, outDir }), /unknown component "nowhere"/);
-});
-
-test('sync rejects a missing ref and leaves outDir untouched', async (t) => {
-  const { root, repoRoot, outDir } = await setup();
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await mkdir(outDir, { recursive: true });
-  await writeFile(join(outDir, 'keep.md'), 'keep');
-  await assert.rejects(sync({ repoRoot, manifest: { ...manifest, ref: 'no-such-ref' }, outDir }), /ref no-such-ref not found/);
-  assert.equal(await read(join(outDir, 'keep.md')), 'keep');
-});
-
-test('sync reads the ref it is given, not the checked-out commit', async (t) => {
-  const { root, repoRoot, outDir, repo } = await setup();
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const first = repo.sha;
-  await commitFiles(repo, { 'delta/docs/adr/0001-d.md': '# Delta, edited\n' });
-  const { head } = await sync({ repoRoot, manifest: { ...manifest, ref: first }, outDir });
-  assert.equal(head, first);
-  assert.match(await read(join(outDir, 'delta/adr/0001-d.md')), /^title: "ADR 1"$/m);
 });
 
 test('sync refuses an outDir that is not the reference content directory', async (t) => {
@@ -182,12 +162,40 @@ test('sync removes the page of a deleted source, adds a new one and regenerates 
   assert.match(await read(join(outDir, 'delta/adr/0001-d.md')), /Edited\./);
 });
 
-test('sync reads the commit, not uncommitted working-tree edits', async (t) => {
+test('sync copies an uncommitted edit, an untracked file and the removal of a tracked one, and skips an ignored file', async (t) => {
+  const { root, repoRoot, outDir, repo } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await commitFiles(repo, { '.gitignore': '*.ignored.md\n', 'alpha/docs/adr/0003-x.ignored.md': '# Ignored\n', 'delta/docs/adr/0002-d.md': '# D2\n' });
+  await writeFile(join(repoRoot, 'alpha/docs/adr/0001-first.md'), '# Edited, not committed\n');
+  await writeFile(join(repoRoot, 'alpha/docs/adr/0002-new.md'), '# New, not tracked\n');
+  await rm(join(repoRoot, 'delta/docs/adr/0001-d.md'));
+  await rm(join(repoRoot, 'gamma/docs/adr/0001-g.md'));
+  const { head } = await sync({ repoRoot, manifest, outDir });
+  assert.equal(head, repo.sha, 'provenance stays the SHA of HEAD');
+  assert.match(await read(join(outDir, 'alpha/adr/0001-first.md')), /^title: "Edited, not committed"$/m);
+  assert.match(await read(join(outDir, 'alpha/adr/0002-new.md')), /^title: "New, not tracked"$/m);
+  assert.deepEqual(await listAll(outDir), ['alpha/adr/0001-first.md', 'alpha/adr/0002-new.md', 'alpha/adr/index.md', 'beta/2026-01-01-thing-design.md', 'delta/adr/0002-d.md']);
+});
+
+test('sync copies an uncommitted edit of server/deploy/config.yaml', async (t) => {
+  const { root, repoRoot, outDir, repo } = await setup();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await commitFiles(repo, { 'alpha/deploy/config.yaml': 'name: app\n' });
+  const copy = { ...dataManifest, data: { ...dataManifest.data, copies: [{ component: 'alpha', path: 'deploy/config.yaml', out: 'src/data/config.yaml' }] } };
+  await sync({ repoRoot, manifest: copy, outDir });
+  assert.equal(await read(dataFile(root, 'config.yaml')), 'name: app\n');
+  await writeFile(join(repoRoot, 'alpha/deploy/config.yaml'), 'name: app\n# an edit that is not committed\n');
+  const { head } = await sync({ repoRoot, manifest: copy, outDir });
+  assert.equal(await read(dataFile(root, 'config.yaml')), 'name: app\n# an edit that is not committed\n');
+  assert.deepEqual(JSON.parse(await read(dataFile(root, 'provenance.json'))), { commit: head });
+});
+
+test('sync reads a path with spaces and non-ASCII characters', async (t) => {
   const { root, repoRoot, outDir } = await setup();
   t.after(() => rm(root, { recursive: true, force: true }));
-  await writeFile(join(repoRoot, 'alpha/docs/adr/0001-first.md'), '# Edited, not committed\n');
+  await writeFile(join(repoRoot, 'alpha/docs/adr/0009-caf\u00e9 au lait.md'), '# Caf\u00e9\n');
   await sync({ repoRoot, manifest, outDir });
-  assert.match(await read(join(outDir, 'alpha/adr/0001-first.md')), /^title: "ADR 1"$/m);
+  assert.match(await read(join(outDir, 'alpha/adr/0009-caf\u00e9 au lait.md')), /^title: "Caf\u00e9"$/m);
 });
 
 test('provenance names the commit the sync read, whatever changed since the last one', async (t) => {
@@ -310,7 +318,7 @@ test('sync rejects a schema row whose template is missing and writes nothing', a
   const { root, repoRoot, outDir, repo } = await setup();
   t.after(() => rm(root, { recursive: true, force: true }));
   await commitFiles(repo, { 'zeta/schemas/manifest.tsv': schemaTsv(...SCHEMA_ROWS, `cve/z\t${sha('c')}\tt_missing`), ...TEMPLATE_FILES });
-  const message = /schemas: cve\/z names template t_missing, but zeta\/schemas\/templates\/t_missing\.sql is missing at [0-9a-f]{40}/;
+  const message = /schemas: cve\/z names template t_missing, but zeta\/schemas\/templates\/t_missing\.sql is missing from the checkout/;
   await assert.rejects(sync({ repoRoot, manifest: schemasManifest, outDir }), message);
   assert.equal(await exists(dataFile(root, 'schemas.json')), false);
   assert.equal(await exists(outDir), false);
@@ -334,7 +342,7 @@ const releasesManifest = (extra = {}) => ({
   data: { releases: { out: 'src/data/releases.json', components: ['alpha', 'beta', 'charts'], legacyUnprefixed: ['alpha'], ...extra } },
 });
 
-test("sync writes each component's latest release tag merged into the synced ref", async (t) => {
+test("sync writes each component's latest release tag merged into HEAD", async (t) => {
   const { root, repoRoot, outDir, repo } = await setup();
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const tag of ['v0.1.3', 'alpha/v0.9.0', 'alpha/v0.10.0', 'alpha/v1.0.0-rc.1', 'beta/v0.1.0', 'charts/v0.3.0', 'charts/v0.2.0']) await tagCommit(repo, tag);
@@ -405,7 +413,7 @@ test('sync writes sdk.json with the API version of the spec the SDK pinned', asy
   assert.equal(JSON.parse(await read(dataFile(root, 'sdk.json'))).apiVersion, '0.5.0');
 });
 
-// GitHub links in the authored pages (DEV-56): they name master, and the paths they name must exist at the commit read.
+// GitHub links in the authored pages (DEV-56): they name master, and the paths they name must exist in the checkout.
 const GH = 'https://github.com/d-bryan';
 const OLD = '1111111111111111111111111111111111111111';
 const linksManifest = { ...dataManifest, linkCheck: { content: 'src/content/docs' } };
@@ -435,7 +443,7 @@ test('sync stops, writing nothing, when a master link names a path that does not
   const { root, repoRoot, outDir } = await setup();
   t.after(() => rm(root, { recursive: true, force: true }));
   await writePages(root, { 'system/a.md': `ok\n[x](${GH}/vulnfeed/blob/master/epsilon/gone.md)\n` });
-  const message = /GitHub links in the authored pages do not resolve at [0-9a-f]{7}:\n {2}src\/content\/docs\/system\/a\.md:2 links epsilon\/gone\.md, which does not exist at [0-9a-f]{7}/;
+  const message = /GitHub links in the authored pages do not resolve in the checkout:\n {2}src\/content\/docs\/system\/a\.md:2 links epsilon\/gone\.md, which does not exist in the checkout/;
   await assert.rejects(sync({ repoRoot, manifest: linksManifest, outDir }), message);
   assert.equal(await exists(outDir), false);
   assert.equal(await exists(dataFile(root, 'provenance.json')), false);
