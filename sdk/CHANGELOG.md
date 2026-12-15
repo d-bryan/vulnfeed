@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/d-bryan/vulnfeed/compare/sdk/v0.1.4...sdk/v0.1.5) (2026-12-15)
+
+
+### Bug Fixes
+
+* **sdk:** keep old snapshot data ignored (MONO-08) ([f0fa363](https://github.com/d-bryan/vulnfeed/commit/f0fa363fc050661aac725246e47e886524ab85dd))
+
 ## 0.1.4 - 2026-12-11
 
 ### Requirements
