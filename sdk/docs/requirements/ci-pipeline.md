@@ -27,6 +27,19 @@ The SDK's CI workflow SHALL be a reusable workflow whose only trigger is `workfl
 - **WHEN** the root `ci.yml` is started by hand (`workflow_dispatch`)
 - **THEN** it calls the SDK's CI workflow and every SDK job runs
 
+### Requirement: Integration suite is a job of the root workflow
+The root `ci.yml` SHALL run the SDK's integration suite (`make test-integration`, with `ENGINE=docker`) as its own job, `integration-sdk`, on every push to `master`, every manual run and every pull request whose changed paths map to the server or the SDK, and `ci-ok` SHALL fail when that job fails. The SDK's own workflow `sdk.yml` SHALL have no integration job (ADR-0028).
+
+#### Scenario: Pull request that changes the SDK
+- **GIVEN** a pull request into `master` that changes a file under `sdk/`
+- **WHEN** the root `ci.yml` runs
+- **THEN** the job `integration-sdk` runs, and a failure of it fails `ci-ok`
+
+#### Scenario: Pull request that changes only the docs site
+- **GIVEN** a pull request into `master` that changes only files under `docs/`
+- **WHEN** the root `ci.yml` runs
+- **THEN** `integration-sdk` is skipped and `ci-ok` still passes
+
 ### Requirement: Local check matches CI
 `make check` SHALL run every check that CI runs, in the same order, so that a passing `make check` predicts a passing CI run.
 
