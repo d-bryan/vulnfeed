@@ -6,8 +6,11 @@
 # The environment is package.sh's: VERSION (X.Y.Z), BINARY_VERSION (what the
 # binary reports) and GORELEASER_CURRENT_TAG (vX.Y.Z; a release commit has a
 # second tag, sdk/go/vX.Y.Z, which free GoReleaser cannot ignore by prefix).
-# The release notes come from CHANGELOG.md through --release-notes, so
-# GoReleaser's own changelog is off.
+# The release notes come from CHANGELOG.md through --release-notes: the file
+# is the Release's description and GoReleaser generates no changelog. Its
+# changelog step is what reads that file, so the step must not be disabled
+# (changelog.disable, --skip=changelog): the Release would then have no
+# description, and a snapshot, which never runs the step, would not show it.
 version: 2
 
 project_name: vulnfeed
@@ -17,9 +20,6 @@ dist: dist
 # The git tag is not the version of a snapshot: package.sh passes VERSION.
 snapshot:
   version_template: "{{ .Env.VERSION }}"
-
-changelog:
-  disable: true
 
 builds:
   - id: vulnfeed
