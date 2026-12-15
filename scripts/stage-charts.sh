@@ -18,8 +18,9 @@
 #
 # A reference that is expected and missing fails, with no .tgz written, so a
 # chart never ships with an unreplaced reference. Env: HELM replaces the
-# helm command (default: helm on PATH, else the one deploy/mise.toml pins,
-# through mise). bash 3.2 compatible.
+# helm command (one program, no arguments); by default the Helm that
+# deploy/mise.toml pins runs, through mise, and a helm on PATH only where mise
+# is not installed. bash 3.2 compatible.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -77,15 +78,17 @@ if [ -n "$digests" ]; then
 	done <"$digests"
 fi
 
-helm=${HELM:-}
-if [ -z "$helm" ]; then
-	if command -v helm >/dev/null 2>&1; then
-		helm=helm
-	elif command -v mise >/dev/null 2>&1; then
-		helm="mise exec -C $root/deploy -- helm"
-	else
-		die "helm is not on PATH and mise is not installed"
-	fi
+# The Helm that packages the charts: HELM, else the pin of deploy/mise.toml
+# through mise, else a helm on PATH, and that one only where mise is absent: a
+# runner image ships its own, which is not the pinned one.
+if [ -n "${HELM:-}" ]; then
+	helm=("$HELM")
+elif command -v mise >/dev/null 2>&1; then
+	helm=(mise exec -C "$root/deploy" -- helm)
+elif command -v helm >/dev/null 2>&1; then
+	helm=(helm)
+else
+	die "neither mise nor helm is installed"
 fi
 
 work=$(mktemp -d)
@@ -110,8 +113,8 @@ if [ -n "$digests" ]; then
 fi
 
 mkdir -p "$outdir"
-# helm is left unquoted on purpose: HELM may be a command and its arguments.
-# shellcheck disable=SC2086
-$helm package "$work/charts/vulnfeed" "$work/charts/vulnfeed-client" \
+# mise exec -C runs Helm in deploy/, where a relative OUTDIR would be wrong.
+outdir=$(cd "$outdir" && pwd)
+"${helm[@]}" package "$work/charts/vulnfeed" "$work/charts/vulnfeed-client" \
 	--version "$version" --app-version "$version" --destination "$outdir" >&2
 ls "$outdir/vulnfeed-$version.tgz" "$outdir/vulnfeed-client-$version.tgz" >/dev/null

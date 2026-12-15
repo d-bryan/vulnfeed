@@ -69,20 +69,18 @@ jobs:
       # and scans the repository root with the root .gitleaksignore.
       - name: gitleaks over every commit (pinned in server/tools/gitleaks/go.mod)
         run: make -C server secret-scan
-      # Every test beside its script, so a new one cannot be left out.
-      - name: root script tests
-        run: for t in scripts/*.test.sh; do echo "== $t"; bash "$t"; done
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
-      # shellcheck at deploy's pin, not whatever the runner image ships.
-      - name: shellcheck from deploy/mise.toml
+      # shellcheck and Helm at deploy's pins, not whatever the runner image
+      # ships: the stage-charts test packages the charts with that Helm.
+      - name: shellcheck and helm from deploy/mise.toml
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: deploy
           monorepo: false
           install: true
-          install_args: shellcheck
+          install_args: shellcheck helm
       - name: shellcheck the root scripts
         env:
           # Only the shellcheck installed above, not deploy's other tools.
@@ -90,6 +88,13 @@ jobs:
         run: |
           mise exec -C deploy -- shellcheck --version
           mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
+      # Every test beside its script, so a new one cannot be left out. After
+      # the mise step, which installs the Helm the tests of stage-charts.sh use.
+      - name: root script tests
+        env:
+          # Only the shellcheck and helm installed above, not deploy's other tools.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: for t in scripts/*.test.sh; do echo "== $t"; bash "$t"; done
       # The packaging configuration, at the root mise.toml's pin. check reads
       # .goreleaser.yaml only: it builds nothing and needs no token.
       - name: goreleaser check

@@ -162,11 +162,11 @@ build-python:
 	build/venv-python/bin/mypy python/vulnfeed_sdk
 	build/venv-python/bin/python -c "import vulnfeed_sdk"
 
-## package-python: the wheel and sdist of the Python SDK into build/python-dist, with PyPA build in the build-python venv (after build; make package at the root runs both)
+## package-python: the wheel and sdist of the Python SDK into build/python-dist, with PyPA build in the build-python venv (after build; make package at the root runs both). No build isolation: the generated pyproject.toml asks for setuptools unpinned, so the pinned one in the venv builds
 package-python:
 	rm -rf build/python-dist
-	build/venv-python/bin/pip install --quiet --disable-pip-version-check build==$(PYBUILD_VERSION)
-	build/venv-python/bin/python -m build --outdir build/python-dist python
+	build/venv-python/bin/pip install --quiet --disable-pip-version-check build==$(PYBUILD_VERSION) packaging==$(PACKAGING_VERSION) pyproject_hooks==$(PYPROJECT_HOOKS_VERSION) setuptools==$(SETUPTOOLS_VERSION)
+	build/venv-python/bin/python -m build --no-isolation --outdir build/python-dist python
 
 ## test-unit: the typed error helper tests in tests/<target>/ (LANG=<target> for one; after build)
 test-unit: check-lang

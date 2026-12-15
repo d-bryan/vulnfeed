@@ -8,7 +8,8 @@
 #                                               creates the GitHub Release (it
 #                                               needs GITHUB_TOKEN from the caller),
 #                                               and the charts name the image
-#                                               digests of FILE (stage-charts.sh)
+#                                               digests of FILE (stage-charts.sh).
+#                                               Refused outside GitHub Actions.
 #
 # In order: the SDK build and the Python wheel and sdist, the staging of each
 # SDK and of the web client under build/package/, the server's licence files,
@@ -53,6 +54,12 @@ while [ $# -gt 0 ]; do
 done
 if [ "$release" -eq 1 ] && [ -z "$digests" ]; then
 	echo "package: --release needs --digests FILE: a release names the digests of the images it published" >&2
+	exit 2
+fi
+# Publishing is the release workflow's alone: a run on a machine would upload
+# to the real GitHub Release with whatever token the environment has.
+if [ "$release" -eq 1 ] && [ "${GITHUB_ACTIONS:-}" != true ]; then
+	echo "package: --release publishes, so it runs only in GitHub Actions (GITHUB_ACTIONS=true); use make package for a local run" >&2
 	exit 2
 fi
 if [ "$release" -eq 0 ] && [ -n "$digests" ]; then

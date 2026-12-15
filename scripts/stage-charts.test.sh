@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Tests for scripts/stage-charts.sh: both charts are packaged from a copy at
 # the version in VERSION, with the three image references rewritten to the
-# digests of --digests FILE, and the working tree is never touched. Needs the
-# Helm the deploy component pins (on PATH, or through mise). bash 3.2
-# compatible.
+# digests of --digests FILE, and the working tree is never touched. Which Helm
+# runs is tested too: HELM, then the pin of deploy/mise.toml through mise, and
+# a Helm on PATH only where mise is absent. Needs that pinned Helm installed
+# (mise install -C deploy helm), or a helm on PATH when mise is not there.
+# bash 3.2 compatible.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
@@ -139,6 +141,85 @@ elif ls "$tmp/fake-out"/*.tgz >/dev/null 2>&1; then
 	bad "an expected reference is not in values.yaml: a .tgz was written"
 else
 	ok "an expected reference that is not in values.yaml fails, with no .tgz"
+fi
+
+# Which Helm packages the charts. The runner images ship their own, so a helm
+# on PATH must lose to the pin of deploy/mise.toml whenever mise exists. The
+# stubs: a helm that records its use and fails, and a mise that records its
+# arguments one per line and runs the real Helm in place of "helm".
+if command -v mise >/dev/null 2>&1; then
+	real_helm=$(mise which -C "$root/deploy" helm 2>/dev/null || true)
+else
+	real_helm=
+fi
+[ -n "$real_helm" ] || real_helm=$(command -v helm || true)
+if [ -z "$real_helm" ]; then
+	bad "no Helm to test the choice of Helm with (mise install -C deploy helm)"
+else
+	stubs=$tmp/stubs
+	mkdir -p "$stubs"
+	cat >"$stubs/helm" <<'EOF'
+#!/bin/sh
+echo used >>"$FAKE_HELM_LOG"
+exit 1
+EOF
+	cat >"$stubs/mise" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" >>"$MISE_LOG"
+dir=$3
+while [ "$1" != -- ]; do shift; done
+shift 2
+cd "$dir" || exit 1
+exec "$REAL_HELM" "$@"
+EOF
+	chmod +x "$stubs/helm" "$stubs/mise"
+	export REAL_HELM=$real_helm FAKE_HELM_LOG=$tmp/fake-helm.log MISE_LOG=$tmp/mise.log
+
+	: >"$FAKE_HELM_LOG"
+	: >"$MISE_LOG"
+	if PATH="$stubs:$PATH" bash "$script" "$tmp/pinned" >"$tmp/log" 2>&1 && [ ! -s "$FAKE_HELM_LOG" ] &&
+		[ "$(head -5 "$MISE_LOG")" = "$(printf 'exec\n-C\n%s\n--\nhelm' "$root/deploy")" ]; then
+		ok "with mise installed, deploy's pinned Helm runs and a helm on PATH is not used"
+	else
+		bad "with mise installed, the pinned Helm must run through mise exec -C deploy and a helm on PATH must not"
+		sed 's/^/     /' "$tmp/log"
+		sed 's/^/     mise: /' "$MISE_LOG"
+	fi
+
+	: >"$FAKE_HELM_LOG"
+	: >"$MISE_LOG"
+	if HELM=$real_helm PATH="$stubs:$PATH" bash "$script" "$tmp/override" >"$tmp/log" 2>&1 && [ ! -s "$FAKE_HELM_LOG" ] && [ ! -s "$MISE_LOG" ]; then
+		ok "HELM overrides both mise and a helm on PATH"
+	else
+		bad "HELM must win over mise and over a helm on PATH"
+		sed 's/^/     /' "$tmp/log"
+	fi
+
+	# mise exec -C deploy runs Helm in deploy/, so a relative OUTDIR must still
+	# land where the caller's directory says, not under deploy/.
+	mkdir -p "$tmp/cwd"
+	: >"$MISE_LOG"
+	if (cd "$tmp/cwd" && PATH="$stubs:$PATH" bash "$script" relative-out) >"$tmp/log" 2>&1 &&
+		[ -f "$tmp/cwd/relative-out/vulnfeed-$version.tgz" ] && [ -f "$tmp/cwd/relative-out/vulnfeed-client-$version.tgz" ]; then
+		ok "a relative OUTDIR is relative to the caller's directory"
+	else
+		bad "a relative OUTDIR is resolved from another directory"
+		sed 's/^/     /' "$tmp/log"
+	fi
+
+	# A path with a space reaches helm and mise as one argument.
+	spaced="$tmp/with space"
+	mkdir -p "$spaced/scripts" "$spaced/deploy"
+	cp "$script" "$spaced/scripts/"
+	cp "$root/VERSION" "$spaced/"
+	cp -R "$root/deploy/charts" "$spaced/deploy/charts"
+	: >"$MISE_LOG"
+	if PATH="$stubs:$PATH" bash "$spaced/scripts/stage-charts.sh" "$tmp/spaced-out" >"$tmp/log" 2>&1 && grep -qxF "$spaced/deploy" "$MISE_LOG"; then
+		ok "a repository path with a space works"
+	else
+		bad "a repository path with a space fails"
+		sed 's/^/     /' "$tmp/log"
+	fi
 fi
 
 exit $fail
