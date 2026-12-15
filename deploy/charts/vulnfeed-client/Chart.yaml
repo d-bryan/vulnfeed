@@ -2,7 +2,7 @@ apiVersion: v2
 name: vulnfeed-client
 description: The vulnfeed web client (nginx), which proxies /v1 to the vulnfeed API.
 type: application
-version: 0.3.1 # x-release-please-version
+version: 0.3.2 # x-release-please-version
 appVersion: "0.1.1"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/d-bryan/vulnfeed/tree/master/deploy
