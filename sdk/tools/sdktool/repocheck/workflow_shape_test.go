@@ -1,8 +1,10 @@
 package repocheck
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -28,15 +30,21 @@ type ciShapeJob struct {
 	Uses        string            `yaml:"uses"`
 	With        map[string]string `yaml:"with"`
 	Env         map[string]string `yaml:"env"`
+	Permissions map[string]string `yaml:"permissions"`
 	Concurrency *yaml.Node        `yaml:"concurrency"`
 	Defaults    struct {
 		Run struct {
 			WorkingDirectory string `yaml:"working-directory"`
 		} `yaml:"run"`
 	} `yaml:"defaults"`
-	Steps []struct {
-		Run string `yaml:"run"`
-	} `yaml:"steps"`
+	Steps []ciShapeStep `yaml:"steps"`
+}
+
+type ciShapeStep struct {
+	Uses string            `yaml:"uses"`
+	Run  string            `yaml:"run"`
+	With map[string]string `yaml:"with"`
+	Env  map[string]string `yaml:"env"`
 }
 
 type ciWorkflow struct {
@@ -45,12 +53,19 @@ type ciWorkflow struct {
 		Group            string `yaml:"group"`
 		CancelInProgress string `yaml:"cancel-in-progress"`
 	} `yaml:"concurrency"`
-	Jobs map[string]ciShapeJob `yaml:"jobs"`
+	Permissions map[string]string     `yaml:"permissions"`
+	Jobs        map[string]ciShapeJob `yaml:"jobs"`
 }
 
 func readCI(t *testing.T) ciWorkflow {
 	t.Helper()
-	data, err := os.ReadFile(ciWorkflowPath())
+	return readWorkflow(t, filepath.Base(ciWorkflowFile))
+}
+
+// readWorkflow reads a root workflow by its file name.
+func readWorkflow(t *testing.T, file string) ciWorkflow {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(ciWorkflowPath()), file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,6 +154,159 @@ func TestDocsSiteComesLast(t *testing.T) {
 	}
 	if docs.With["deploy"] != "${{ github.ref == 'refs/heads/master' }}" {
 		t.Errorf("docs deploy = %q, want it true on master only", docs.With["deploy"])
+	}
+}
+
+// The docs site's write token never meets repository code: the job that builds
+// the site only reads, and the job that pushes gh-pages checks nothing out.
+func TestDocsWorkflowPermissions(t *testing.T) {
+	jobs := readWorkflow(t, "docs.yml").Jobs
+	if got := jobs["build"].Permissions; !maps.Equal(got, map[string]string{"contents": "read"}) {
+		t.Errorf("docs.yml build has permissions %v, want contents: read alone", got)
+	}
+	if len(jobs["deploy"].Steps) == 0 {
+		t.Fatal("docs.yml has no job deploy with steps")
+	}
+	for _, s := range jobs["deploy"].Steps {
+		if strings.HasPrefix(s.Uses, "actions/checkout@") {
+			t.Errorf("docs.yml deploy uses %s; the job with the write token must not check out the repository", s.Uses)
+		}
+	}
+}
+
+// On a release, ci.yml's nested docs job is skipped, and GitHub applies a skip
+// to the whole chain of jobs after it unless their own if: has a status
+// function. The jobs of docs.yml come after it too, as the last stage.
+func TestDocsJobsRunAfterASkippedJob(t *testing.T) {
+	jobs := readWorkflow(t, "docs.yml").Jobs
+	if got := jobs["build"].If; got != "${{ !cancelled() }}" {
+		t.Errorf("docs.yml build if = %q", got)
+	}
+	if got := jobs["deploy"].If; !strings.HasPrefix(got, "${{ !cancelled() && needs.build.result == 'success' && (") {
+		t.Errorf("docs.yml deploy if = %q, want it to need a successful build and then the caller's word", got)
+	}
+}
+
+// releaseStages are release.yml's jobs in order, each with exactly the
+// permissions it may hold.
+var releaseStages = []struct {
+	name        string
+	permissions map[string]string
+}{
+	{"ci", map[string]string{"contents": "write"}}, // GitHub asks for it: the nested docs call declares it
+	{"images", map[string]string{"contents": "read", "packages": "write"}},
+	{"release", map[string]string{"contents": "write"}},
+	{"charts", map[string]string{"contents": "read", "packages": "write"}},
+	{"docs", map[string]string{"contents": "write"}},
+}
+
+// A v* tag starts one chain. Each stage names the result of the one before
+// itself, so a skipped nested job of ci.yml does not stop the chain, and a
+// stage that failed, was cancelled or was skipped does.
+func TestReleaseStages(t *testing.T) {
+	wf := readWorkflow(t, "release.yml")
+	var filters map[string][]string
+	push := wf.On["push"]
+	if err := push.Decode(&filters); err != nil {
+		t.Fatal(err)
+	}
+	if len(wf.On) != 1 || len(filters) != 1 || !slices.Equal(filters["tags"], []string{"v*"}) {
+		t.Errorf("release.yml runs on %v with %v, want only a push of tags v*", keys(wf.On), filters)
+	}
+	if !maps.Equal(wf.Permissions, map[string]string{"contents": "read"}) {
+		t.Errorf("release.yml has permissions %v, want contents: read; a job widens its own", wf.Permissions)
+	}
+	if len(wf.Jobs) != len(releaseStages) {
+		t.Errorf("release.yml has jobs %v, want exactly the %d stages", keys(wf.Jobs), len(releaseStages))
+	}
+	for i, stage := range releaseStages {
+		job, ok := wf.Jobs[stage.name]
+		if !ok {
+			t.Errorf("release.yml has no job %s", stage.name)
+			continue
+		}
+		if !maps.Equal(job.Permissions, stage.permissions) {
+			t.Errorf("%s has permissions %v, want exactly %v", stage.name, job.Permissions, stage.permissions)
+		}
+		var needs ciNeeds
+		cond := ""
+		if i > 0 {
+			before := releaseStages[i-1].name
+			needs = ciNeeds{before}
+			cond = "${{ !cancelled() && needs." + before + ".result == 'success' }}"
+		}
+		if !slices.Equal(job.Needs, needs) {
+			t.Errorf("%s needs %v, want %v", stage.name, job.Needs, needs)
+		}
+		if job.If != cond {
+			t.Errorf("%s if = %q, want %q", stage.name, job.If, cond)
+		}
+	}
+	if got := wf.Jobs["docs"]; got.Uses != "./.github/workflows/docs.yml" || got.With["deploy"] != "true" {
+		t.Errorf("docs uses %q with deploy %q, want docs.yml with deploy: true", got.Uses, got.With["deploy"])
+	}
+}
+
+// ci.yml takes the concurrency group ci-<run id> in the run that calls it. A
+// caller in the same group would wait for itself, or be cancelled.
+func TestReleaseDoesNotShareTheGroupOfCI(t *testing.T) {
+	wf := readWorkflow(t, "release.yml")
+	if wf.Concurrency.Group != "release-${{ github.ref_name }}" || wf.Concurrency.CancelInProgress != "false" {
+		t.Errorf("release.yml concurrency = %+v, want one group per tag, never cancelled", wf.Concurrency)
+	}
+	calls := 0
+	for name, job := range wf.Jobs {
+		if job.Uses != "./.github/workflows/ci.yml" {
+			continue
+		}
+		calls++
+		if job.Concurrency != nil {
+			t.Errorf("%s, which calls ci.yml, sets a concurrency group", name)
+		}
+	}
+	if calls != 1 {
+		t.Errorf("release.yml calls ci.yml from %d jobs, want one", calls)
+	}
+}
+
+// The release packages with the tools the package job of ci.yml proved, set up
+// by the same steps, but without handing them the job's token, which can write.
+func TestReleasePackagesLikeCI(t *testing.T) {
+	setup := func(job ciShapeJob) []ciShapeStep {
+		var out []ciShapeStep
+		for _, s := range job.Steps {
+			if strings.Contains(s.Run, "make package") || strings.Contains(s.Run, "digests") {
+				break
+			}
+			s.With = maps.Clone(s.With)
+			delete(s.With, "github_token")
+			out = append(out, s)
+		}
+		return out
+	}
+	release := readWorkflow(t, "release.yml").Jobs["release"]
+	want, got := setup(ciJobNamed(t, "package")), setup(release)
+	if len(want) < 4 || !reflect.DeepEqual(got, want) {
+		t.Errorf("release.yml's release job is set up by\n%+v\nbut ci.yml's package job by\n%+v", got, want)
+	}
+	holders := 0
+	for _, s := range release.Steps {
+		if strings.HasPrefix(s.Uses, "jdx/mise-action@") {
+			if token, set := s.With["github_token"]; !set || token != "" {
+				t.Errorf("the mise step must set github_token to nothing; its default is the job's token")
+			}
+		}
+		for _, v := range s.Env {
+			if strings.Contains(v, "secrets.") || strings.Contains(v, "github.token") {
+				holders++
+				if !strings.Contains(s.Run, "scripts/package.sh --release") {
+					t.Errorf("a step that does not run package.sh has the token: %q", s.Run)
+				}
+			}
+		}
+	}
+	if holders != 1 {
+		t.Errorf("%d steps of the release job have the token in env, want package.sh's alone", holders)
 	}
 }
 

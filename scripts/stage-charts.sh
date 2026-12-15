@@ -17,10 +17,12 @@
 # --digests the references are unchanged.
 #
 # A reference that is expected and missing fails, with no .tgz written, so a
-# chart never ships with an unreplaced reference. Env: HELM replaces the
-# helm command (one program, no arguments); by default the Helm that
-# deploy/mise.toml pins runs, through mise, and a helm on PATH only where mise
-# is not installed. bash 3.2 compatible.
+# chart never ships with an unreplaced reference. With --digests the finished
+# packages are read back as well, and removed unless each names its image by the
+# digest of FILE: this is the last look before a release publishes them.
+# Env: HELM replaces the helm command (one program, no arguments); by default
+# the Helm that deploy/mise.toml pins runs, through mise, and a helm on PATH
+# only where mise is not installed. bash 3.2 compatible.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -118,3 +120,20 @@ outdir=$(cd "$outdir" && pwd)
 "${helm[@]}" package "$work/charts/vulnfeed" "$work/charts/vulnfeed-client" \
 	--version "$version" --app-version "$version" --destination "$outdir" >&2
 ls "$outdir/vulnfeed-$version.tgz" "$outdir/vulnfeed-client-$version.tgz" >/dev/null
+
+# check_package <chart> <image>: the one line of the package's values.yaml that
+# names <image> has this release's tag and digest.
+check_package() {
+	local want got
+	want="$registry/$2:$version@$(digest_of "$2")"
+	got=$(tar -xzOf "$outdir/$1-$version.tgz" "$1/values.yaml" |
+		sed -nE "s|^[[:space:]]*image:[[:space:]]+(${registry//./\\.}/$2:.*)\$|\\1|p") || got=unreadable
+	if [ "$got" != "$want" ]; then
+		rm -f "$outdir"/*.tgz
+		die "the packaged chart $1 names its image as '$got', want '$want'; the packages were removed"
+	fi
+}
+if [ -n "$digests" ]; then
+	check_package vulnfeed vulnfeed
+	check_package vulnfeed-client vulnfeed-client
+fi

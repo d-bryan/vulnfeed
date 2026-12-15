@@ -6,7 +6,8 @@
 #                                               published, no image digests
 #   scripts/package.sh --release --digests FILE the release stage's run: GoReleaser
 #                                               creates the GitHub Release (it
-#                                               needs GITHUB_TOKEN from the caller),
+#                                               needs GITHUB_TOKEN, which no other
+#                                               command gets: release-token.sh),
 #                                               and the charts name the image
 #                                               digests of FILE (stage-charts.sh).
 #                                               Refused outside GitHub Actions.
@@ -28,6 +29,8 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
+# shellcheck source=release-token.sh
+. "$here/release-token.sh"
 
 die() {
 	echo "package: $*" >&2
@@ -65,6 +68,12 @@ fi
 if [ "$release" -eq 0 ] && [ -n "$digests" ]; then
 	echo "package: --digests is for --release only; a snapshot keeps the charts' references" >&2
 	exit 2
+fi
+if [ "$release" -eq 1 ]; then
+	take_release_token || {
+		echo "package: --release needs GITHUB_TOKEN, with contents: write, for GoReleaser to create the GitHub Release" >&2
+		exit 2
+	}
 fi
 
 cd "$root"
@@ -143,7 +152,7 @@ if command -v mise >/dev/null 2>&1; then
 	goreleaser=(mise exec -- goreleaser)
 fi
 if [ "$release" -eq 1 ]; then
-	"${goreleaser[@]}" release --clean --release-notes "$stage/release-notes.txt"
+	with_release_token "${goreleaser[@]}" release --clean --release-notes "$stage/release-notes.txt"
 else
 	env -u GITHUB_TOKEN -u GH_TOKEN -u GITLAB_TOKEN -u GITEA_TOKEN \
 		"${goreleaser[@]}" release --snapshot --clean --release-notes "$stage/release-notes.txt"

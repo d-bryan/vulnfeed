@@ -195,6 +195,25 @@ EOF
 		sed 's/^/     /' "$tmp/log"
 	fi
 
+	# The packages are read back. This Helm packages the repository's charts, in
+	# which no image has a digest, instead of the rewritten copy.
+	cat >"$stubs/wrong-helm" <<'EOF'
+#!/bin/sh
+shift 3
+exec "$REAL_HELM" package "$CHARTS/vulnfeed" "$CHARTS/vulnfeed-client" "$@"
+EOF
+	chmod +x "$stubs/wrong-helm"
+	if CHARTS=$root/deploy/charts HELM=$stubs/wrong-helm bash "$script" --digests "$tmp/digests.txt" "$tmp/unpinned" >"$tmp/log" 2>&1; then
+		bad "a package without the digest: exit 0, want a failure"
+	elif ! grep -qF "ghcr.io/d-bryan/vulnfeed:$version@$d_serve" "$tmp/log"; then
+		bad "a package without the digest: the message does not name the reference it wants"
+		sed 's/^/     /' "$tmp/log"
+	elif ls "$tmp/unpinned"/*.tgz >/dev/null 2>&1; then
+		bad "a package without the digest: a .tgz was left"
+	else
+		ok "a package that does not name its image by the digest fails, with no .tgz left"
+	fi
+
 	# mise exec -C deploy runs Helm in deploy/, so a relative OUTDIR must still
 	# land where the caller's directory says, not under deploy/.
 	mkdir -p "$tmp/cwd"

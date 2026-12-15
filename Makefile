@@ -5,8 +5,8 @@
 # delegates with `make -C` instead of including them (they all define
 # check, and several define build, lint, test and help). The mise tasks
 # (`mise run check`) stay as they are. The targets of its own are `package`
-# (scripts/package.sh) and the version pair (scripts/set-version.sh and
-# scripts/version-check.sh).
+# (scripts/package.sh), the version pair (scripts/set-version.sh and
+# scripts/version-check.sh) and `release` (scripts/release.sh).
 #
 #   make <target>-<component>   make -C <component> <target>
 #                               components: server sdk web deploy docs;
@@ -20,6 +20,9 @@
 #                               web, both charts, the image tags, a changelog
 #                               section) and regenerate what carries it
 #   make version-check          fail when those places disagree
+#   make release                only the owner runs it: check that master may be
+#                               released, then push vX.Y.Z and sdk/go/vX.Y.Z,
+#                               which starts the release workflow
 #   make help
 #
 # GNU make 3.81 compatible (the make macOS ships).
@@ -39,7 +42,7 @@ LINT_COMPONENTS  := server web deploy docs
 .DEFAULT_GOAL := help
 .SUFFIXES:
 
-.PHONY: help check build test lint package version version-check
+.PHONY: help check build test lint package version version-check release
 help: ## List the targets
 	@printf 'Usage:\n  make <target>-<component>   make -C <component> <target> (%s; charts = deploy)\n\nTargets:\n' '$(COMPONENTS)'
 	@printf '  %-18s %s\n' \
@@ -50,6 +53,7 @@ help: ## List the targets
 		version 'set the version everywhere: make version VERSION=X.Y.Z (scripts/set-version.sh)' \
 		version-check 'fail when VERSION, the SDK, web, the charts, the image tags or CHANGELOG.md disagree' \
 		package 'every archive, chart and checksums.txt of a release into dist/; nothing published (scripts/package.sh)' \
+		release 'only the owner runs it: push the tags of VERSION, which publishes it (scripts/release.sh)' \
 		release-server 'archives and checksums into server/dist (release-snapshot); nothing published' \
 		release-sdk 'version rules and compatibility table (release-files); the SDK publishes nothing' \
 		release-web 'release checks for TAG=web/vX.Y.Z (release-gate.sh); nothing published' \
@@ -77,6 +81,12 @@ version:
 
 version-check:
 	scripts/version-check.sh
+
+# Publishes, and cannot be undone: the pushed vX.Y.Z tag starts release.yml.
+# The script refuses unless the commit is origin/master's and passed ci-ok.
+# The release-<component> targets below are dry runs and unrelated.
+release:
+	scripts/release.sh
 
 # docs has no check target; this is the list its CI job and mise task run.
 .PHONY: check-docs

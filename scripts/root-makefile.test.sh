@@ -65,6 +65,20 @@ else
 	echo "FAIL package: make -n does not print exactly scripts/package.sh"
 	fail=1
 fi
+# release too: a dry run, so the script itself never starts. Its help line says
+# whose command it is.
+if [ "$(make --no-print-directory -C "$root" -n release 2>&1)" = "scripts/release.sh" ]; then
+	echo "ok   release runs scripts/release.sh"
+else
+	echo "FAIL release: make -n does not print exactly scripts/release.sh"
+	fail=1
+fi
+if make --no-print-directory -C "$root" help | grep -qE '^  release  .*only the owner'; then
+	echo "ok   help says that only the owner runs release"
+else
+	echo "FAIL help: no release line that says only the owner runs it"
+	fail=1
+fi
 # version runs the script with the version of the command line, and nothing
 # without one (an exported VERSION is not a request). version-check runs its
 # script. A dry run shows the commands; the real run of the refusal runs none.
