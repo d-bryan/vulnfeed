@@ -37,6 +37,24 @@ func TestGoReleaserKeepsItsChangelogStep(t *testing.T) {
 	}
 }
 
+// When GoReleaser publishes, it writes the digests of the images it built to
+// dist/digests.txt. It builds none here, so the file is empty, and
+// check-package.sh refuses it as not part of a release. A snapshot never gets
+// that far: the file first showed in the release of 0.4.0, which it stopped.
+func TestGoReleaserWritesNoDigestFile(t *testing.T) {
+	var cfg struct {
+		DockerDigest struct {
+			Disable yaml.Node `yaml:"disable"`
+		} `yaml:"docker_digest"`
+	}
+	if err := yaml.Unmarshal(repoFile(t, ".goreleaser.yaml"), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if v := cfg.DockerDigest.Disable; v.Value != "true" {
+		t.Errorf(".goreleaser.yaml sets docker_digest.disable to %q, want true: a release would leave dist/digests.txt, which check-package.sh refuses", v.Value)
+	}
+}
+
 // skipsChangelog matches --skip=changelog, --skip changelog and a list holding it.
 var skipsChangelog = regexp.MustCompile(`--skip[= ]\S*\bchangelog\b`)
 

@@ -9,7 +9,7 @@ fullnameOverride: ""
 # release carries it. Tilt replaces it with its own build (values/dev/).
 # Another image is pinned by digest, or a `localhost/<name>:<tag>` build
 # loaded into the cluster.
-image: ghcr.io/d-bryan/vulnfeed-client:0.4.0
+image: ghcr.io/d-bryan/vulnfeed-client:0.4.1
 
 imagePullSecrets: []
 

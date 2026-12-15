@@ -1,6 +1,6 @@
 # vulnfeed
 
-![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.4.0](https://img.shields.io/badge/AppVersion-0.4.0-informational?style=flat-square)
+![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.4.1](https://img.shields.io/badge/AppVersion-0.4.1-informational?style=flat-square)
 
 The vulnfeed API (serve), reading its data from a versioned data image.
 
@@ -31,7 +31,7 @@ The chart runs:
 ## Install
 
 The defaults are published on GHCR, and the nodes pull them anonymously:
-serve (`ghcr.io/d-bryan/vulnfeed:0.4.0`, the chart's own version; the chart of a release adds the digest of its index) and
+serve (`ghcr.io/d-bryan/vulnfeed:0.4.1`, the chart's own version; the chart of a release adds the digest of its index) and
 vulnfeed's demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`, pinned
 by its index digest).
 
@@ -91,7 +91,7 @@ Kubernetes: `>=1.36.0-0`
 | nameOverride | string | `""` | Overrides for the names of everything the chart creates. |
 | fullnameOverride | string | `""` |  |
 | imagePullSecrets | list | `[]` | Pull secrets for every pod. The kubelet also pulls the data image with them, so a private registry for data.image needs one here. |
-| serve.image | string | `"ghcr.io/d-bryan/vulnfeed:0.4.0"` | The API: the image of this chart's version from GHCR, for linux/amd64 and linux/arm64, pulled anonymously. In git it is named by tag: a digest exists only once the release has built the image, and the packaged chart of a release carries it. Keep it at a version that reads the data schema of data.image. The local stack sets a localhost/ tag instead (values/dev/vulnfeed.yaml): `kind load` keeps the tag but not the index digest. |
+| serve.image | string | `"ghcr.io/d-bryan/vulnfeed:0.4.1"` | The API: the image of this chart's version from GHCR, for linux/amd64 and linux/arm64, pulled anonymously. In git it is named by tag: a digest exists only once the release has built the image, and the packaged chart of a release carries it. Keep it at a version that reads the data schema of data.image. The local stack sets a localhost/ tag instead (values/dev/vulnfeed.yaml): `kind load` keeps the tag but not the index digest. |
 | serve.replicas | int | `1` |  |
 | serve.allowedHosts | list | `[]` | Extra Host names serve answers to, appended to the Service's in-cluster names. serve returns 421 for any other Host that isn't localhost or an IP. |
 | serve.gomemlimit | string | `"1GiB"` | Go's soft memory limit. Keep resources.limits.memory above it. |

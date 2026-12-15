@@ -1,8 +1,8 @@
 server:
   repo: d-bryan/vulnfeed
   source: workspace
-  tag: v0.4.0
-  version: "v0.4.0"
+  tag: v0.4.1
+  version: "v0.4.1"
   commit: "0a3515d024d8995d5c102c30ebecd1f013470353"
 openapi:
   path: spec/upstream/openapi.yaml

@@ -112,6 +112,12 @@ checksum:
   extra_files:
     - glob: build/package/charts/*.tgz
 
+# GoReleaser builds no image here, yet when it publishes it writes the digests
+# of its images to dist/digests.txt, an empty file that check-package.sh
+# refuses. A snapshot never publishes, so only a release would show it.
+docker_digest:
+  disable: true
+
 release:
   github:
     owner: d-bryan

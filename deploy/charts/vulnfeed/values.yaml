@@ -20,7 +20,7 @@ serve:
   # of data.image. The local stack sets a localhost/ tag instead
   # (values/dev/vulnfeed.yaml): `kind load` keeps the tag but not the index
   # digest.
-  image: ghcr.io/d-bryan/vulnfeed:0.4.0
+  image: ghcr.io/d-bryan/vulnfeed:0.4.1
   replicas: 1
   # -- Extra Host names serve answers to, appended to the Service's in-cluster
   # names. serve returns 421 for any other Host that isn't localhost or an IP.

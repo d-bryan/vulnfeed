@@ -60,11 +60,11 @@ The fetch, Go, Java and Python SDKs include generated Markdown docs under `docs/
 <!-- compat:start -->
 | SDK | SDK version | Spec version | Server version | Generator | Minimum runtime |
 |---|---|---|---|---|---|
-| typescript-fetch | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | not declared |
-| typescript-angular | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Angular ^22.0.0 |
-| go | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Go 1.23 |
-| java | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Java 11 |
-| python | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Python >=3.10 |
+| typescript-fetch | 0.4.1 | 0.1.1 | v0.4.1 | 7.25.0 | not declared |
+| typescript-angular | 0.4.1 | 0.1.1 | v0.4.1 | 7.25.0 | Angular ^22.0.0 |
+| go | 0.4.1 | 0.1.1 | v0.4.1 | 7.25.0 | Go 1.23 |
+| java | 0.4.1 | 0.1.1 | v0.4.1 | 7.25.0 | Java 11 |
+| python | 0.4.1 | 0.1.1 | v0.4.1 | 7.25.0 | Python >=3.10 |
 <!-- compat:end -->
 
 ## API reference
