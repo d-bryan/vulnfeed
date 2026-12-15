@@ -37,7 +37,7 @@ die() {
 }
 
 command -v git >/dev/null 2>&1 || die "git is not installed"
-command -v gh >/dev/null 2>&1 || die "gh is not installed: run mise install -C deploy gh, or install it yourself, then gh auth login"
+command -v gh >/dev/null 2>&1 || die "gh is not on PATH; install the GitHub CLI (https://cli.github.com), then run: gh auth login"
 
 # The user's configuration may hide untracked files, so ask for them.
 changes=$(git status --porcelain --untracked-files=normal) || die "git status failed"

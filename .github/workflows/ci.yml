@@ -544,6 +544,10 @@ jobs:
           mise install goreleaser
           mise install -C deploy helm
       - name: build and package everything a release contains
+        env:
+          # Only the tools installed above, not deploy's others. The root and
+          # web pins of go, node and pnpm are sdk's (toolchain-check).
+          MISE_EXEC_AUTO_INSTALL: "false"
         run: make package
       - name: dist/ holds exactly the release's assets
         run: scripts/check-package.sh dist

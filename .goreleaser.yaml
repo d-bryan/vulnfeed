@@ -116,7 +116,11 @@ release:
   github:
     owner: d-bryan
     name: vulnfeed
-  # A failed publish is re-run: assets that were already uploaded are replaced.
+  # For a re-run of the release job once the Release is published: GoReleaser
+  # finds it by its tag, and this lets it replace the assets. It does not find
+  # the draft that an upload failing halfway leaves: a re-run then publishes a
+  # new Release, and the owner deletes the old draft by hand. use_existing_draft
+  # would find the draft, but then not the published Release.
   replace_existing_artifacts: true
   extra_files:
     - glob: build/package/charts/*.tgz

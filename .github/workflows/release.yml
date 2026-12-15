@@ -4,8 +4,14 @@
 # package, the charts, the docs site. Nothing is published before all checks
 # have passed.
 # When a stage fails, re-run the failed jobs only: finished stages are not
-# repeated. A published version is never replaced and a tag never moved; the
-# next patch version fixes a bad release.
+# repeated. A re-run of `release` builds the same commit again, and what the
+# first attempt left decides the rest:
+#   - no GitHub Release yet: it publishes one;
+#   - an upload that failed halfway: it publishes a complete Release and leaves
+#     the old draft, which the owner deletes by hand;
+#   - a published Release (a later step failed): it replaces the assets.
+# A tag is never moved, and a bad release is not repaired this way: the next
+# patch version fixes it.
 # Only the workflow's own token is used, and a job can write only what it
 # publishes. Actions are pinned by commit SHA, with the release in a comment.
 name: release
@@ -165,6 +171,8 @@ jobs:
       - name: package everything and publish the GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # As in ci.yml: only the tools installed above.
+          MISE_EXEC_AUTO_INSTALL: "false"
         run: scripts/package.sh --release --digests "$RUNNER_TEMP/digests.txt"
       - name: dist/ holds exactly the release's assets
         run: scripts/check-package.sh dist

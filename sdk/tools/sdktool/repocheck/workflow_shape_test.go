@@ -289,24 +289,72 @@ func TestReleasePackagesLikeCI(t *testing.T) {
 	if len(want) < 4 || !reflect.DeepEqual(got, want) {
 		t.Errorf("release.yml's release job is set up by\n%+v\nbut ci.yml's package job by\n%+v", got, want)
 	}
-	holders := 0
 	for _, s := range release.Steps {
 		if strings.HasPrefix(s.Uses, "jdx/mise-action@") {
 			if token, set := s.With["github_token"]; !set || token != "" {
 				t.Errorf("the mise step must set github_token to nothing; its default is the job's token")
 			}
 		}
-		for _, v := range s.Env {
-			if strings.Contains(v, "secrets.") || strings.Contains(v, "github.token") {
-				holders++
-				if !strings.Contains(s.Run, "scripts/package.sh --release") {
-					t.Errorf("a step that does not run package.sh has the token: %q", s.Run)
-				}
+	}
+	holders := tokenHolders(release)
+	if len(holders) != 1 || !strings.Contains(holders[0].Run, "scripts/package.sh --release") {
+		t.Errorf("the token is given to %+v, want package.sh's step alone", holders)
+	}
+	// Both packaging steps run on the tools installed before them.
+	for name, job := range map[string]ciShapeJob{"ci.yml package": ciJobNamed(t, "package"), "release.yml release": release} {
+		found := false
+		for _, s := range job.Steps {
+			if s.Run != "make package" && !strings.HasPrefix(s.Run, "scripts/package.sh ") {
+				continue
+			}
+			found = true
+			if s.Env["MISE_EXEC_AUTO_INSTALL"] != "false" {
+				t.Errorf("%s: the packaging step lets mise install every tool of deploy/mise.toml", name)
 			}
 		}
+		if !found {
+			t.Errorf("%s has no packaging step", name)
+		}
 	}
-	if holders != 1 {
-		t.Errorf("%d steps of the release job have the token in env, want package.sh's alone", holders)
+}
+
+// tokenHolders returns the steps that are given a token of the workflow.
+func tokenHolders(job ciShapeJob) []ciShapeStep {
+	var out []ciShapeStep
+	for _, s := range job.Steps {
+		values := append(slices.Collect(maps.Values(s.Env)), slices.Collect(maps.Values(s.With))...)
+		values = append(values, s.Run)
+		if slices.ContainsFunc(values, tokenExpression.MatchString) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// tokenExpression matches every way to name a token: secrets.X, secrets['X'],
+// github.token and github['token'].
+var tokenExpression = regexp.MustCompile(`\$\{\{[^}]*(\bsecrets\b|\bgithub\s*(\.\s*|\[\s*')token\b)`)
+
+// A token given to an action arrives in with:, one given to a command in env:
+// or in the command itself.
+func TestTokenHoldersReadsWithAndRun(t *testing.T) {
+	for _, step := range []string{
+		"uses: a/b@c\n        with: {token: '${{ github.token }}'}",
+		"uses: a/b@c\n        with: {password: '${{ secrets.GITHUB_TOKEN }}'}",
+		"run: x\n        env: {T: '${{ secrets.GITHUB_TOKEN }}'}",
+		"run: x ${{ github['token'] }}",
+	} {
+		var wf ciWorkflow
+		if err := yaml.Unmarshal([]byte("jobs:\n  release:\n    steps:\n      - "+step+"\n"), &wf); err != nil {
+			t.Fatal(err)
+		}
+		if got := tokenHolders(wf.Jobs["release"]); len(got) != 1 {
+			t.Errorf("a step with a token is not seen:\n%s", step)
+		}
+	}
+	plain := ciShapeJob{Steps: []ciShapeStep{{Run: "echo $X", With: map[string]string{"github_token": ""}, Env: map[string]string{"X": "${{ github.actor }}"}}}}
+	if got := tokenHolders(plain); len(got) != 0 {
+		t.Errorf("a step without a token is seen as a holder: %+v", got)
 	}
 }
 

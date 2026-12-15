@@ -276,7 +276,7 @@ fi
 
 # Without a stub nothing of the machine stands in for it.
 rm "$stubs/gh"
-refuses "gh is not installed (and the test never finds a real one)" "gh is not installed"
+refuses "gh is not installed (and the test never finds a real one)" "gh is not on PATH"
 rm "$stubs/git"
 refuses "git is not installed (and the test never finds a real one)" "git is not installed"
 
