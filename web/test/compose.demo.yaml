@@ -1,0 +1,30 @@
+# The demo data check (test/demo-check.sh): deploy/compose/compose.published.yaml
+# with the images built from this checkout in place of the released ones, and
+# the demo profile's data image, which that file pins by digest.
+#
+#   podman compose -p vulnfeed-demo-check -f ../deploy/compose/compose.published.yaml \
+#     -f test/compose.demo.yaml --profile demo up -d      # or docker compose
+#
+# Its own project, container names and volume (vfdata becomes
+# vulnfeed-demo-check_vfdata), so it can run beside the published stack, which
+# uses vulnfeed-client-* names, 3000 and 18080. The script publishes the
+# client on DEMO_CHECK_PORT and the API on the next port, through the
+# VULNFEED_CLIENT_PORT and VULNFEED_CLIENT_API_PORT the base file reads, because
+# a list such as ports is appended to, not replaced, when files are merged.
+# It sets no VULNFEED_DATA, so the volume is always the stack's own.
+name: vulnfeed-demo-check
+
+services:
+  client:
+    image: localhost/vulnfeed-client:local
+    container_name: vulnfeed-demo-check-client
+    # A check that crashed must not come back by itself.
+    restart: 'no'
+
+  vulnfeed:
+    image: localhost/vulnfeed:local
+    container_name: vulnfeed-demo-check-serve
+    restart: 'no'
+
+  demo-data:
+    container_name: vulnfeed-demo-check-demo-data

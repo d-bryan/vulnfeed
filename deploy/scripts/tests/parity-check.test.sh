@@ -55,13 +55,12 @@ printf '  extra:\n    steps:\n      - run:\n' >>"$tmp/empty-last.yml"
 check_case "an empty run: as the last line fails" 1 "empty-last.yml:23:" \
 	"$fx/Makefile" "$tmp/empty-last.yml"
 
-# The fixture is named release.yml; the rule is about the root workflow's name.
-cp "$fx/release.yml" "$tmp/release-charts.yml"
-check_case "make release is allowed in release-charts.yml, outside CHECK_TARGETS" 0 "" \
-	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$tmp/release-charts.yml"
-cp "$fx/release.yml" "$tmp/release-elsewhere.yml"
-check_case "make release anywhere else fails" 1 "make release is only for release-charts.yml" \
-	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$tmp/release-elsewhere.yml"
+# The charts' release is a stage of the root release.yml (scripts/package.sh
+# builds and pushes them), so no charts target is the release's and `make
+# release` is just a target that is not in CHECK_TARGETS: a workflow that calls
+# it breaks the parity like any other.
+check_case "make release in a workflow is not a check, so the sets differ" 1 "only in CI: release" \
+	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$fx/release.yml"
 
 # `make check` counts as CHECK_TARGETS, because the check: rule must run
 # $(CHECK_TARGETS); the rest of the allow-list still applies around it.
@@ -162,16 +161,16 @@ check_case "--job: a script in that job fails and names the line" 1 "ci-script.y
 check_case "--job: a later workflow is read whole" 1 "workflow-script.yml:17:.*\./deploy\.sh" \
 	--job deploy "$fx/Makefile" "$tmp/ci.yml" "$fx/workflow-script.yml"
 
-# The defaults: the job deploy of the root ci.yml, and release-charts.yml, in
-# the repository root's .github/workflows/, read from the component directory
-# (deploy/). Other workflows are not read.
+# The default: the job deploy of the root ci.yml, in the repository root's
+# .github/workflows/, read from the component directory (deploy/). Other
+# workflows are not read, release.yml included: its charts stage runs
+# scripts/package.sh, not a make target.
 layout="$tmp/repo"
 mkdir -p "$layout/.github/workflows" "$layout/deploy"
 git init -q "$layout"
 cp "$fx/Makefile" "$layout/deploy/Makefile"
 wf="$layout/.github/workflows"
 cp "$tmp/ci.yml" "$wf/ci.yml"
-cp "$fx/release.yml" "$wf/release-charts.yml"
 check_case_in() { # check_case_in <dir> <description> <rc> <output>
 	local dir=$1 desc=$2 want=$3 msg=$4 out rc
 	out=$(cd "$dir/deploy" && bash "$script" 2>&1)
@@ -184,14 +183,14 @@ check_case_in() { # check_case_in <dir> <description> <rc> <output>
 		fail=1
 	fi
 }
-check_case_in "$layout" "by default ci.yml's deploy job and release-charts.yml are read, and a clean set passes" 0 ""
-printf '  other:\n    steps:\n      - run: ./other.sh\n' >"$wf/images.yml"
+check_case_in "$layout" "by default ci.yml's deploy job is read, and a clean set passes" 0 ""
+printf 'jobs:\n  other:\n    steps:\n      - run: ./other.sh\n' >"$wf/release.yml"
 check_case_in "$layout" "  ... another workflow is not read" 0 ""
 cp "$tmp/ci-script.yml" "$wf/ci.yml"
 check_case_in "$layout" "a script in ci.yml's deploy job is caught by default" 1 "ci.yml:27:.*\./deploy\.sh"
 cp "$tmp/ci.yml" "$wf/ci.yml"
-rm "$wf/release-charts.yml"
-check_case_in "$layout" "a missing release-charts.yml is an error, not skipped" 1 "workflow not found"
+rm "$wf/ci.yml"
+check_case_in "$layout" "a missing ci.yml is an error, not skipped" 1 "workflow not found"
 
 check_case "a check: rule that doesn't run \$(CHECK_TARGETS) fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
 	"$fx/Makefile-no-check-rule" "$fx/workflow-match.yml"

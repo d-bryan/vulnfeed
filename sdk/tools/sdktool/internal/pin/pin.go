@@ -104,8 +104,9 @@ func Run(r run.Runner, src source.Source, o Options, stdout io.Writer) error {
 }
 
 // Intake takes the server's spec from the workspace: the server beside the SDK
-// in the same checkout (MR-SDK-020). It runs every check a release pin runs,
-// except the info.version check: a workspace has no tag to compare with.
+// in the same checkout (MR-SDK-020), and the version from the repository's
+// VERSION file. It runs every check a release pin runs, except the info.version
+// check: the spec's version is not the repository's.
 // pinned_at is the spec commit's date, so an intake of an unchanged spec
 // rewrites the lock byte for byte.
 func Intake(r run.Runner, ws source.Workspace, o Options, stdout io.Writer) error {
@@ -172,27 +173,16 @@ func accept(r run.Runner, o Options, in input, stdout io.Writer) error {
 		return cli.Fail(sub, "openapi.yaml", fmt.Sprintf("breaks %d subset rule(s); nothing was changed", len(res.Errors)))
 	}
 
-	old, oldErr := lock.Read(filepath.Join(o.Root, lock.Path))
 	l := lock.Lock{
 		Server:    in.server,
 		OpenAPI:   lockFile("spec/upstream/openapi.yaml", in.content, in.version),
 		OpenAPI30: lockFile("spec/upstream/openapi-3.0.yaml", in.content, ""),
 		PinnedAt:  lock.Quoted(in.date),
 	}
-	switch in.server.Source {
-	case Workspace:
-		// The published images of the server version; kept from the previous
-		// lock while that version holds, so an intake needs the registry only
-		// when the server version moves.
-		version := string(in.server.Version)
-		if oldErr == nil && imagesVersion(old) == version && hasDigests(old.Images) {
-			l.Images = old.Images
-			break
-		}
-		if l.Images, err = releaseImages(r, o.Engine, strings.TrimPrefix(version, "v")); err != nil {
-			return err
-		}
-	default:
+	// A workspace intake records no images: the integration stack builds the
+	// server from this checkout (ADR-0028). A release pin, for an old release,
+	// still records the published ones.
+	if in.server.Source != Workspace {
 		if l.Images, err = releaseImages(r, o.Engine, in.version); err != nil {
 			return err
 		}
@@ -207,9 +197,7 @@ func accept(r run.Runner, o Options, in input, stdout io.Writer) error {
 			return cli.Fail(sub, base, err.Error())
 		}
 	}
-	// CHANGELOG.md is release-please's (ADR-0027): a pin writes only the
-	// breaking change report; make changelog lists the API changes since the
-	// latest release for the release pull request.
+	// A pin writes only the breaking change report, never a changelog.
 	if in.base != nil || statErr == nil {
 		if breakingReport, err = oasdiffRun(r, o, base, "breaking"); err != nil {
 			return err
@@ -232,21 +220,6 @@ func releaseImages(r run.Runner, engine, version string) (*lock.Images, error) {
 		Serve:  &lock.Image{Name: serve.Name, Digest: lock.Quoted(serve.Digest)},
 		Ingest: &lock.Image{Name: ingest.Name, Digest: lock.Quoted(ingest.Digest)},
 	}, nil
-}
-
-// imagesVersion is the server version a lock's images were recorded for.
-func imagesVersion(l lock.Lock) string {
-	switch l.Server.Source {
-	case Workspace:
-		return string(l.Server.Version)
-	case "release":
-		return l.Server.Tag
-	}
-	return ""
-}
-
-func hasDigests(i *lock.Images) bool {
-	return i != nil && i.Serve != nil && i.Serve.Digest != "" && i.Ingest != nil && i.Ingest.Digest != ""
 }
 
 func lockFile(path string, content map[string][]byte, version string) lock.File {

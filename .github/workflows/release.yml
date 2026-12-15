@@ -1,0 +1,244 @@
+# release: everything of one version, from the tag vX.Y.Z that `make release`
+# pushes (design section 8, ADR-M009). Five stages, each after the one before:
+# every check on the tagged commit, the images, the GitHub Release with every
+# package, the charts, the docs site. Nothing is published before all checks
+# have passed.
+# When a stage fails, re-run the failed jobs only: finished stages are not
+# repeated. A re-run of `release` builds the same commit again, and what the
+# first attempt left decides the rest:
+#   - no GitHub Release yet: it publishes one;
+#   - an upload that failed halfway: it publishes a complete Release and leaves
+#     the old draft, which the owner deletes by hand;
+#   - a published Release (a later step failed): it replaces the assets.
+# A tag is never moved, and a bad release is not repaired this way: the next
+# patch version fixes it.
+# Only the workflow's own token is used, and a job can write only what it
+# publishes. Actions are pinned by commit SHA, with the release in a comment.
+name: release
+
+on:
+  push:
+    # Not sdk/go/vX.Y.Z, which is pushed with it: * does not match a slash.
+    tags: ["v*"]
+
+# Never ci-<run id>: ci.yml, called below, takes that group in this same run.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# The if: of each stage. On a tag ci.yml skips its nested docs job, and without
+# a status function in if: GitHub applies a skip to every job further down the
+# chain. So each stage asks for the result of the one before it instead: one
+# that failed, was cancelled or was skipped stops all later ones.
+jobs:
+  # Also checks that the tag is v plus VERSION and that its commit is on master.
+  ci:
+    permissions:
+      # GitHub refuses the call without it, because the nested call of docs.yml
+      # declares it, also when a tag skips that call. Every other job of ci.yml
+      # narrows itself to read.
+      contents: write
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+    # One image's failure does not cancel the others' push, so a re-run builds
+    # only the failed one.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: vulnfeed
+            context: server
+            file: server/Dockerfile
+            target: serve
+          - name: vulnfeed-ingest
+            context: server
+            file: server/Dockerfile
+            target: ingest
+          # The repository root: web/Dockerfile copies the workspace files and
+          # the SDK.
+          - name: vulnfeed-client
+            context: .
+            file: web/Dockerfile
+            target: web
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: QEMU, for the arm64 stages that run commands
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - name: Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # {{version}} is X.Y.Z of the pushed tag vX.Y.Z. No X.Y tag, no latest.
+      - name: image tag and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/d-bryan/${{ matrix.name }}
+          tags: |
+            type=semver,pattern={{version}}
+          flavor: |
+            latest=false
+      # VERSION is the bare X.Y.Z: the server links it into the binary
+      # (`vulnfeed version`); both Dockerfiles write it to the OCI label.
+      - name: build and push for amd64 and arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            CREATED=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+            REVISION=${{ github.sha }}
+            URL=${{ github.server_url }}/${{ github.repository }}
+            VERSION=${{ steps.meta.outputs.version }}
+
+  # GoReleaser builds and uploads in one command, so what can be checked before
+  # the upload is checked inside package.sh: stage-charts.sh reads the finished
+  # charts back and stops unless each names its image by the digest read here.
+  # The asset list is checked after it; ci's package job already held the same
+  # commit to it.
+  release:
+    needs: images
+    if: ${{ !cancelled() && needs.images.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # the GitHub Release
+    steps:
+      # The setup is ci.yml's package job's, step by step (repocheck
+      # TestReleasePackagesLikeCI), except that mise gets no token.
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tags: GoReleaser refuses a commit without the tag it releases.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: set up the SDK toolchains from sdk/mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: "false"
+          install: true
+          # The default is this job's token, which can write. The pinned tools
+          # install without one.
+          github_token: ""
+      - name: goreleaser from mise.toml and helm from deploy/mise.toml
+        env:
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          mise install goreleaser
+          mise install -C deploy helm
+      # The digest of the index, which covers both platforms. The images are
+      # public, so this needs no login.
+      - name: digests of the images that were pushed
+        run: |
+          version=$(cat VERSION)
+          for name in vulnfeed vulnfeed-ingest vulnfeed-client; do
+            digest=$(docker buildx imagetools inspect "ghcr.io/d-bryan/$name:$version" --format '{{.Manifest.Digest}}')
+            if ! [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::no sha256 digest for $name:$version, got '$digest'"
+              exit 1
+            fi
+            echo "$name $digest" | tee -a "$RUNNER_TEMP/digests.txt"
+          done
+      # package.sh hands the token to GoReleaser alone: the builds before it run
+      # third-party code.
+      - name: package everything and publish the GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # As in ci.yml: only the tools installed above.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: scripts/package.sh --release --digests "$RUNNER_TEMP/digests.txt"
+      - name: dist/ holds exactly the release's assets
+        run: scripts/check-package.sh --release dist
+      - name: hand the charts to the next stage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: charts
+          path: dist/*.tgz
+          if-no-files-found: error
+          # A re-run of this job replaces what its first attempt uploaded.
+          overwrite: true
+
+  # The files that are on the GitHub Release. Pushing a version again, on a
+  # re-run, replaces it with the same chart.
+  charts:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      # deploy's pinned Helm, not the one the runner image ships.
+      - name: helm from deploy/mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+          install: true
+          install_args: helm
+          github_token: ""
+      - name: download the charts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: charts
+          path: ${{ runner.temp }}/charts
+      # The token goes in on stdin, never as an argument.
+      - name: push both charts to GHCR
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Only the helm installed above, not deploy's other tools.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          version=$(cat VERSION)
+          printf '%s' "$REGISTRY_TOKEN" |
+            mise exec -C deploy -- helm registry login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          for chart in vulnfeed vulnfeed-client; do
+            mise exec -C deploy -- helm push "$RUNNER_TEMP/charts/$chart-$version.tgz" oci://ghcr.io/d-bryan/charts
+          done
+
+  # Last, so the site never names a release that is not out. When only this
+  # fails the release is complete: fix the site in a pull request.
+  docs:
+    needs: charts
+    if: ${{ !cancelled() && needs.charts.result == 'success' }}
+    permissions:
+      contents: write # docs.yml's deploy job, for gh-pages; its build narrows itself to read
+    uses: ./.github/workflows/docs.yml
+    with:
+      deploy: true

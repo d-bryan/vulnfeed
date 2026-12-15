@@ -30,9 +30,10 @@ The chart runs:
 
 ## Install
 
-The defaults are published on GHCR, pinned by their index digests, and the
-nodes pull them anonymously: serve (`ghcr.io/d-bryan/vulnfeed:0.1.3`) and
-vulnfeed's demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`).
+The defaults are published on GHCR, and the nodes pull them anonymously:
+serve (`ghcr.io/d-bryan/vulnfeed:{{ template "chart.appVersion" . }}`, the chart's own version; the chart of a release adds the digest of its index) and
+vulnfeed's demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`, pinned
+by its index digest).
 
 ```sh
 helm install vulnfeed charts/vulnfeed --wait --timeout 10m

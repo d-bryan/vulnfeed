@@ -11,7 +11,8 @@ export interface ServerTagTarget {
 }
 
 /**
- * Where the footer's server version points: the `server/vX.Y.Z` release for a
+ * Where the footer's server version points: the `vX.Y.Z` release (the one tag
+ * of the whole repository since 0.4.0, and the server's own before) for a
  * release version, else the commit the SDK's spec comes from. A dirty tag
  * links the commit too, the closest thing GitHub has; the title says the
  * edits on top of it are not there. null for any other text, which the footer
@@ -23,8 +24,8 @@ export function serverTagTarget(tag: string): ServerTagTarget | null {
   const [, version, commit, dirty] = match;
   if (!commit) {
     return {
-      url: `${REPO}/releases/tag/server/v${version}`,
-      title: `Release server/v${version} on GitHub`,
+      url: `${REPO}/releases/tag/v${version}`,
+      title: `Release v${version} on GitHub`,
     };
   }
   const short = commit.slice(0, 7);

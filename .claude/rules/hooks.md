@@ -10,7 +10,7 @@ Loaded when you touch `.claude/hooks/` or `.claude/settings.json`. Tests: `make 
 
 ## What each hook does
 
-All scripts are in `.claude/hooks/`, bash 3.2, with shared helpers in `lib.sh`. `settings.json` also sets `permissions.deny` for `git push`, `git tag`, `gh pr create` and `gh release`.
+All scripts are in `.claude/hooks/`, bash 3.2, with shared helpers in `lib.sh`. `settings.json` also sets `permissions.deny` for `git push`, `git tag`, `gh pr create`, `gh release`, and the release command in its two forms, the make target and its script.
 
 - **SessionStart** `session-start.sh`: exports the testcontainers variables, prints the branch and locked worktrees.
 - **PreToolUse**
@@ -26,7 +26,7 @@ All scripts are in `.claude/hooks/`, bash 3.2, with shared helpers in `lib.sh`. 
   - `port-check.sh`: the publish port before `compose up`; 18080 for `vulnfeed-test`.
 - **PostToolUse**
   - `go-fmt.sh`: pinned `golangci-lint fmt`, this project only.
-  - `pin-check.sh`: digests, action SHAs, no `latest`; compose files under `deploy/` and its subdirectories. A compose image named by a variable is checked by its default (`${VULNFEED_IMAGE:-localhost/vulnfeed:local}` passes); a variable with no default is refused.
+  - `pin-check.sh`: digests (not for `ghcr.io/d-bryan/vulnfeed`, `vulnfeed-ingest` and `vulnfeed-client` at exactly the root `VERSION`), action SHAs, no `latest`; compose files under `deploy/` and its subdirectories. A compose image named by a variable is checked by its default (`${VULNFEED_IMAGE:-localhost/vulnfeed:local}` passes); a variable with no default is refused.
 
 ## The bash guard's accepted limits
 

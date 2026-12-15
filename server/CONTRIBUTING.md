@@ -29,23 +29,21 @@ The root `.github/workflows/ci.yml` runs the server's checks on every pull reque
 | --- | --- |
 | `server-lint` | golangci-lint (`tools/golangci-lint/go.mod`) |
 | `server-test` | `go test -race ./...`; the tests that need data build it in temporary files, so none needs a database |
-| `server-checks` | the committed `api/` matches what `vulnfeed spec` generates (TEST-005); then `make sqlc-check tidy release-test export-test image-targets-test`: the committed `internal/source/*/sqlitedb/` matches what the pinned sqlc (`tools/sqlc/go.mod`) generates and no generated file is untracked, `go mod tidy -diff`, and the release, export and image target script tests; then `make api-breaking`: a breaking change to `api/openapi-3.0.yaml` needs a major `info.version` increase (below 1.0.0, the minor), against the pull request's merge base, or where `master` was before a push (TEST-006) |
+| `server-checks` | the committed `api/` matches what `vulnfeed spec` generates (TEST-005); then `make sqlc-check tidy version-test export-test image-targets-test`: the committed `internal/source/*/sqlitedb/` matches what the pinned sqlc (`tools/sqlc/go.mod`) generates and no generated file is untracked, `go mod tidy -diff`, and the version, export and image target script tests; then `make api-breaking`: a breaking change to `api/openapi-3.0.yaml` needs a major `info.version` increase (below 1.0.0, the minor), against the pull request's merge base, or where `master` was before a push (TEST-006) |
 | `integration-sdk` | `make image ENGINE=docker`, then `version` in the serve and ingest images; then the SDK's integration suite against the serve image |
 
 The secret scan (`make secret-scan`, over the whole history) runs in the same workflow's `repo` job.
 
 ## Releases
 
-Releases come from release-please: merging its release PR for the server creates the tag `server/vX.Y.Z` and the GitHub release, and that tag push starts the root `.github/workflows/release-server.yml`. Its `gate` (`release-gate.yml`) checks the tag against the manifest and waits for `ci-ok` on the tagged `master` commit, whose run already covered every check above, then it publishes:
+The server has no release of its own: it is released with the rest of the repository, under the one version of the root `VERSION`, by the root `release.yml` when the owner pushes the tag `vX.Y.Z` (`make release`; the steps, and what to do when a release fails, are in the root [`CONTRIBUTING.md`](../CONTRIBUTING.md#releases)). The workflow first runs every check above on the tagged commit, then publishes:
 
-- `images` (`images.yml`): the `serve` and `ingest` images for `linux/amd64` and `linux/arm64`, pushed to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` with the tag `X.Y.Z`, and `X.Y` when it is the newest release of that minor (never `latest`); for the newest release, it then opens the pull request that pins the images in `deploy/`;
-- `archives`: an archive per platform and `checksums.txt`, built by `scripts/release-archives.sh` (GoReleaser OSS cannot read a `server/v*` tag) and attached to the release, which it never creates.
+- `images`: the `serve` and `ingest` images for `linux/amd64` and `linux/arm64`, pushed to `ghcr.io/<owner>/vulnfeed` and `ghcr.io/<owner>/vulnfeed-ingest` with the tag `X.Y.Z` (never `latest`);
+- `release`: GoReleaser builds an archive per platform and `checksums.txt` and creates the GitHub release.
 
-In both, `vulnfeed version` reports exactly `X.Y.Z`: the archive script and the Dockerfile (`ARG VERSION`) link it in with `-ldflags -X`, since Go stamps no version when `go.mod` is not at the repository root.
+In both, `vulnfeed version` reports exactly `X.Y.Z`: GoReleaser and the Dockerfile (`ARG VERSION`) link it in with `-ldflags -X`, since Go stamps no version when `go.mod` is not at the repository root. `make package` at the root builds the same archives locally without publishing.
 
-Before merging the release PR, run `make test-integration` and `make e2e` on `master`: CI builds the images and runs `version` in them, but never starts the deployment. To rebuild an existing release's images alone, dispatch `images.yml` from `master` with its tag; that touches no archive or GitHub Release. Only a tag whose commit has a passing `master` `ci-ok` can be rebuilt, so only `server/v*` tags released after ADR-M008, not the older `v0.1.x` tags. `make release-snapshot` builds the same archives locally without publishing.
-
-A tag whose commit is not on `master` fails the gate, and nothing is published: that is why `v0.1.2` has no images or archives (its tag was pushed while the commit was only on the retired `staging` branch). Never move or re-push a published tag; cut the next patch version instead. The tags before the monorepo, `v0.1.0` to `v0.1.3`, have no `server/` prefix.
+Before the version pull request is merged, run `make test-integration` and `make e2e`: CI builds the images and runs `version` in them, but never starts the deployment. Never move or re-push a published tag; the next patch version fixes a bad release. The tags before 0.4.0 stay: the server's `v0.1.0` to `v0.1.3` have no prefix, and it never had a tag of the form `server/vX.Y.Z`. The demo data image `vulnfeed-data` is not part of a release: [`deploy/README.md`](deploy/README.md#demo-data-image) says how `data-demo.yml` publishes it.
 
 ## GitHub settings
 
@@ -58,7 +56,7 @@ The repository owner applies these once, after the first push of `master`:
    - require status checks to pass: `ci-ok` (the root `ci.yml` job that passes only when every check, the branch check included, succeeded; see ADR-M009). A check can only be picked once it has run, so add it after the first CI run.
    - allow only merge commits, so a feature branch's commits, and the checks recorded on them, reach `master` unchanged.
 3. Checks from manual runs (`workflow_dispatch`) do not satisfy a ruleset; a re-run of a push or pull request run does.
-4. Add a tag ruleset for `server/v*` (and `v*`, the older tags) that only the owner and the identity release-please tags with (`RELEASE_TOKEN`) may create, update or delete. release-please creates the tag with `RELEASE_TOKEN`, a user token, so the tag push starts `release-server.yml`, whose gate refuses a tag whose commit is not on `master`. For a second key, put the `archives` job and `images.yml`'s `build` job behind a GitHub environment that needs approval.
+4. Add a tag ruleset for `v*` and `sdk/go/v*` (and the older `server/v*`) that only the owner may create, update or delete. `make release` pushes the tags from the owner's machine and no workflow creates one, so the tag push starts `release.yml`, whose `repo` job refuses a tag whose commit is not on `master`.
 5. The first image push creates the two GHCR packages; check each package's visibility in its settings, and make it public if the images should be pulled without a login.
 
 ## Changes

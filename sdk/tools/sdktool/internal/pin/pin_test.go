@@ -123,7 +123,7 @@ func TestAcceptedReleasePin(t *testing.T) {
 }
 
 // Scenarios: Removed endpoint; New endpoint. The breaking changes go to
-// build/breaking.txt; CHANGELOG.md is release-please's (ADR-0027), so a pin
+// build/breaking.txt; CHANGELOG.md is the root's, written by make version (ADR-0028), so a pin
 // leaves it alone and runs no oasdiff changelog.
 func TestSecondPinReportsBreakingChangesAndLeavesTheChangelog(t *testing.T) {
 	root, _ := accepted(t)

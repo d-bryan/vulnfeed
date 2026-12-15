@@ -9,7 +9,6 @@
 #     line;
 #   - the Makefile's check: rule is exactly $(CHECK_TARGETS) (a ## comment
 #     may follow);
-#   - `make release` appears only in release-charts.yml, and isn't a check;
 #   - every other target the workflows call, together, equals CHECK_TARGETS.
 #     A call to `make check` counts as all of CHECK_TARGETS, which holds only
 #     because of the check: rule above.
@@ -19,7 +18,9 @@
 # root ci.yml also holds the other components' jobs); a workflow without the
 # job fails. The workflows after the first are read whole.
 # Defaults: Makefile, and the charts' part of the repository root's
-# .github/workflows/: the job deploy of ci.yml, and release-charts.yml.
+# .github/workflows/: the job deploy of ci.yml. release.yml is not read: its
+# charts stage runs scripts/package.sh, which is not a make target of this
+# component.
 # Exit 0 when all hold, 1 otherwise (for a set mismatch, printing both sets
 # and the difference), 2 on a usage error.
 set -euo pipefail
@@ -38,7 +39,7 @@ shift || true
 if [ $# -eq 0 ]; then
 	top=$(git rev-parse --show-toplevel)
 	job=${job:-deploy}
-	set -- "$top/.github/workflows/ci.yml" "$top/.github/workflows/release-charts.yml"
+	set -- "$top/.github/workflows/ci.yml"
 fi
 
 if [ ! -f "$makefile" ]; then
@@ -95,13 +96,6 @@ calls_check=0
 while IFS=$'\t' read -r file n value; do
 	if [[ $value =~ ^make([[:space:]]+tools)?[[:space:]]+([A-Za-z0-9_.-]+)$ ]]; then
 		target=${BASH_REMATCH[2]}
-		if [ "$target" = release ]; then
-			if [ "$(basename "$file")" != release-charts.yml ]; then
-				echo "parity-check: $file:$n: make release is only for release-charts.yml" >&2
-				bad=1
-			fi
-			continue
-		fi
 		if [ "$target" = check ]; then
 			calls_check=1
 			continue

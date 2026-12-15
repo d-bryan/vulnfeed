@@ -1,7 +1,7 @@
 # vulnfeed-charts
 
 [![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
-[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=charts%2F*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases?q=charts%2F)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=v*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
 Helm charts for running vulnfeed (server and client) on Kubernetes, and a local
@@ -9,7 +9,7 @@ kind cluster on Podman to run them in. The server's data ships as an immutable
 OCI image that serve mounts read-only (an image volume), so there is no
 PersistentVolumeClaim and no ingest Job, and going back to older data is a
 `helm rollback` to the previous image reference. Rollouts use
-`maxUnavailable: 0`, every image and action is pinned by digest, and CI runs
+`maxUnavailable: 0`, every action is pinned by commit SHA and every image by digest (this repository's own images by the release's tag), and CI runs
 locally under act on Podman before it runs on GitHub.
 
 The [docs site](https://d-bryan.github.io/vulnfeed/) covers how these charts
@@ -24,7 +24,7 @@ fit with the rest of the repository: the [server](../server), the
 | `kind/`, and the `Tiltfile` at the repository root | The local stack: a kind cluster on Podman, driven by Tilt (`make -C deploy up` works from anywhere) |
 | `compose/` | The full stack with Compose, from published images or built from source ([README](compose/README.md)) |
 | `scripts/` | The repo's checks and their tests, the smoke checks, act and Podman helpers |
-| `../.github/workflows/` (`ci.yml`, `release-charts.yml`) | CI: the `deploy` job of the root `ci.yml`, and the charts' release |
+| `../.github/workflows/` (`ci.yml`, `release.yml`) | CI: the `deploy` job of the root `ci.yml`, and the release, whose `charts` stage publishes the charts |
 
 The design is `docs/superpowers/specs/2026-12-01-vulnfeed-charts-design.md`,
 with the server chart and its data replaced by
@@ -43,8 +43,9 @@ helm install vulnfeed-client charts/vulnfeed-client --wait
 kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
 ```
 
-Every default is a published image, pinned by digest and pulled anonymously,
-so no values are needed. The data is vulnfeed's demo set, five feeds in a
+Every default is a published image, pulled anonymously (this repository's
+images by the release's tag, the demo data image by digest), so no values
+are needed. The data is vulnfeed's demo set, five feeds in a
 1.0 GB image (see Data: the data image). On a fresh kind node (Kubernetes
 v1.37.0 on a Podman machine, Apple silicon) the server install took 45 s, 41 s
 of it pulling the data image, and the client install took 5 s.
@@ -56,6 +57,8 @@ optional:
 helm install vulnfeed oci://ghcr.io/d-bryan/charts/vulnfeed --version 0.3.0 --wait --timeout 10m
 helm install vulnfeed-client oci://ghcr.io/d-bryan/charts/vulnfeed-client --version 0.3.0 --wait
 ```
+
+The newest version is on the repository's [Releases page](https://github.com/d-bryan/vulnfeed/releases).
 
 ## Prerequisites
 
@@ -94,11 +97,10 @@ make render-check   # kubeconform, digest pins, no NodePort/LoadBalancer
 make unit           # helm-unittest
 make package        # helm package both charts into dist/
 make repo-check     # pin-check, parity-check, script-test, hooks-test, shell-lint, docs-check
-make version-check  # the charts share one version, the manifest's (release-please owns it)
 make docs           # regenerate the chart READMEs (helm-docs)
 ```
 
-`make check` runs `version-check lint render-check unit package repo-check
+`make check` runs `lint render-check unit package repo-check
 compose-drift` (`CHECK_TARGETS` in the Makefile). CI's one job runs `make
 tools check`, and `parity-check` fails if a workflow's `run:` stops being one
 `make` call or `check` stops running that list. The branch rule (only
@@ -118,18 +120,16 @@ helm test vulnfeed-client --kube-context kind-vulnfeed
 The workflows check the charts and the scripts: no cluster, no image builds.
 They live in the repository root's `.github/workflows/`: the `deploy` job of
 the root `ci.yml` runs `make tools check` on every pull request into `master`
-and every push to it, whatever changed. When release-please's charts
-release pull request is merged, the `charts/vX.Y.Z` tag push starts
-`release-charts.yml`: once `ci-ok` has passed on the tagged `master` commit,
-it pushes the packaged charts to GHCR as OCI artifacts and attaches them to
-the GitHub Release release-please created for the tag. CONTRIBUTING has
+and every push to it, whatever changed. The charts are released with
+the rest of the repository: the tag `vX.Y.Z` that `make release` pushes starts
+`release.yml`, whose `charts` stage pushes the packaged charts to GHCR as OCI
+artifacts and attaches them to the GitHub Release. CONTRIBUTING has
 the jobs, the required checks and how to release. Run them locally with
 [act](https://github.com/nektos/act) on Podman before any GitHub runner:
 
 ```sh
 make ci                # the charts' CI (ci.yml's deploy job)
 make ci-pr-master-bad  # passes only if the root ci.yml's repo job refuses staging into master
-make ci-release        # make release for charts/v<chart version>, as a dry run (no act)
 ```
 
 - act runs from the repository root, in each job's `catthehacker/ubuntu`
@@ -153,11 +153,10 @@ make ci-release        # make release for charts/v<chart version>, as a dry run 
 - act ignores the workflows' `branches` and `tags` filters, so each target
   names its workflow (`-W`). `make ci-pr-master-bad` passes only when act
   fails *and* its log carries branch-check's own message, never on an
-  unrelated failure. `release-charts.yml` is only callable, so act has no
-  event to start it: `make ci-release` runs `make release` itself as a dry
-  run, which prints the `helm push` and `gh release upload` commands it would
-  run and checks the tag against the current branch, since the work isn't on
-  `master` yet.
+  unrelated failure. The charts' release is a stage of the root
+  `release.yml`, which only a pushed tag starts, so act has no event for it;
+  `make package` at the repository root builds the same packages without
+  publishing them.
 
 ## Run the stack
 
@@ -236,11 +235,12 @@ helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed
 kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
 ```
 
-- Every default is published on GHCR, pinned by its multi-platform index
-  digest and pulled anonymously: serve (`ghcr.io/d-bryan/vulnfeed:0.1.3`),
-  the client (`ghcr.io/d-bryan/vulnfeed-client:0.1.0`) and vulnfeed's demo
-  data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`). Nothing needs
-  `kind load`.
+- Every default is published on GHCR and pulled anonymously: serve
+  (`ghcr.io/d-bryan/vulnfeed`) and the client
+  (`ghcr.io/d-bryan/vulnfeed-client`), each at the charts' version (a
+  released chart adds the digest of its multi-platform index), and vulnfeed's
+  demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`), pinned by its
+  index digest. Nothing needs `kind load`.
 - `--wait` returns once serve is ready, with all its data: the node pulls
   the demo data image (about 1.0 GB) before serve starts.
 - The demo data is a small set (see Data: the data image). For every
@@ -304,7 +304,7 @@ make cluster-delete   # delete it
 serve reads vulnfeed's SQLite files from `data.image`, an image volume
 mounted read-only at `/var/lib/vulnfeed` (its `storage.dir`). The data image
 holds the whole `storage.dir` tree under `var/lib/vulnfeed/` (`data.path`),
-built by the same vulnfeed version as serve. Nothing in the cluster writes
+with the same data schema as serve reads. Nothing in the cluster writes
 it, and nothing loads data: new data is a new image.
 
 The default is vulnfeed's demo data image,

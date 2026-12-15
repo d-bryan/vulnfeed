@@ -1,7 +1,7 @@
 # vulnfeed-sdk
 
 [![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
-[![tag](https://img.shields.io/github/v/tag/d-bryan/vulnfeed?filter=sdk%2Fv*&sort=semver)](https://github.com/d-bryan/vulnfeed/tags)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=v*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
 Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
@@ -10,16 +10,16 @@ Everything in this directory is generated from one pinned server release. The se
 
 These SDKs are the `sdk/` directory of the vulnfeed monorepo, [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed). The [docs site](https://d-bryan.github.io/vulnfeed/) covers how its parts fit together: the server ([`server/`](../server/)), these SDKs, the React demo client that calls the server through the TypeScript SDK ([`web/`](../web/)), the Helm charts ([`deploy/`](../deploy/)) and the site itself ([`docs/`](../docs/)).
 
-One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md), restating ADR-0010); use them from a checkout.
+One version covers all five SDKs; [Compatibility](#compatibility) shows the current one and the server release it was generated from. The SDKs are not published to package registries, by design (publishing is out of scope: see [`CLAUDE.md`](CLAUDE.md)), with one exception: the Go module, whose tag `sdk/go/vX.Y.Z` the owner's `make release` pushes beside the release tag. A release holds each SDK as an archive in its GitHub Release (see [Releases](#releases)), and you can also use them from a checkout.
 
 ## Why this repo exists
 
 The generated code is the least interesting part. The pipeline around it is the point:
 
-- **One hash-checked spec, from the server beside it.** `make spec-intake` reads the server's spec from `../server/api/` and records the server version, the commit that last changed the spec, the SHA-256 of both spec files and the image index digests in `spec/spec.lock`, and `make spec` checks those hashes before anything is generated ([ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)).
+- **One hash-checked spec, from the server beside it.** `make spec-intake` reads the server's spec from `../server/api/` and the version from the root `VERSION`, and records the version, the commit that last changed the spec and the SHA-256 of both spec files in `spec/spec.lock`, and `make spec` checks those hashes before anything is generated ([ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)).
 - **No drift.** CI regenerates all five SDKs and both API references and fails when the result differs from what is committed ([ADR-0005](docs/adr/0005-commit-generated-output-with-drift-checks.md)).
 - **Two test layers.** In CI every SDK is contract-tested against a Prism mock of the spec; every SDK also runs the same client scenarios against the real server image built from this checkout, on invented data the server's own load code writes ([ADR-0008](docs/adr/0008-test-layers.md), [ADR-0028](docs/adr/0028-one-version-and-synthetic-integration-data.md)).
-- **One version, enforced.** release-please sets the version and writes the changelog from the commits, the compatibility table is generated, and `make bump-check` refuses a version that grew less than the contract changes since the latest tag require ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md)).
+- **One version, enforced.** The root `VERSION` sets the version of the whole repository, the compatibility table is generated, and `make bump-check` refuses a version that grew less than the contract changes since the latest tag require ([ADR-0028](docs/adr/0028-one-version-and-synthetic-integration-data.md)).
 
 ## SDKs
 
@@ -37,7 +37,7 @@ The SDKs are not published to package registries. Use them from a local checkout
 
 ### Contract version
 
-Every SDK exposes `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`: the server version (`vX.Y.Z` when the spec is that server release's, else `vX.Y.Z+<short commit>` of the last commit that changed the spec, such as `v0.1.3+0a3515d`; a string, not strict semver), the SHA-256 of its OpenAPI 3.0 file, the SDK version and the openapi-generator version it was generated from (Go `vulnfeed.SERVER_TAG`, Java `SpecVersion.SERVER_TAG`, Python `vulnfeed_sdk.spec_version`, fetch `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`, Angular `@d-bryan/vulnfeed-sdk-angular/spec-version`). The SDKs leave out the server's `health` and `ready` probes.
+Every SDK exposes `SERVER_TAG`, `SPEC_SHA256`, `SDK_VERSION` and `GENERATOR_VERSION`: the server version (the repository's `vX.Y.Z`, plus `+<short commit>` of the last commit that changed the spec once the tag `vX.Y.Z` exists and its spec differs, such as `v0.4.0+0a3515d`; a string, not strict semver), the SHA-256 of its OpenAPI 3.0 file, the SDK version and the openapi-generator version it was generated from (Go `vulnfeed.SERVER_TAG`, Java `SpecVersion.SERVER_TAG`, Python `vulnfeed_sdk.spec_version`, fetch `@d-bryan/vulnfeed-sdk-fetch/dist/specVersion.js`, Angular `@d-bryan/vulnfeed-sdk-angular/spec-version`). The SDKs leave out the server's `health` and `ready` probes.
 
 ### Errors
 
@@ -60,11 +60,11 @@ The fetch, Go, Java and Python SDKs include generated Markdown docs under `docs/
 <!-- compat:start -->
 | SDK | SDK version | Spec version | Server version | Generator | Minimum runtime |
 |---|---|---|---|---|---|
-| typescript-fetch | 0.1.4 | 0.1.1 | v0.1.3+0a3515d | 7.25.0 | not declared |
-| typescript-angular | 0.1.4 | 0.1.1 | v0.1.3+0a3515d | 7.25.0 | Angular ^22.0.0 |
-| go | 0.1.4 | 0.1.1 | v0.1.3+0a3515d | 7.25.0 | Go 1.23 |
-| java | 0.1.4 | 0.1.1 | v0.1.3+0a3515d | 7.25.0 | Java 11 |
-| python | 0.1.4 | 0.1.1 | v0.1.3+0a3515d | 7.25.0 | Python >=3.10 |
+| typescript-fetch | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | not declared |
+| typescript-angular | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Angular ^22.0.0 |
+| go | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Go 1.23 |
+| java | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Java 11 |
+| python | 0.4.0 | 0.1.1 | v0.4.0 | 7.25.0 | Python >=3.10 |
 <!-- compat:end -->
 
 ## API reference
@@ -103,8 +103,8 @@ server in this checkout
 
 `test/` holds the shared harness (the Prism mock, the compose stack of the integration tests and their expected data), and `tests/<target>/` holds each SDK's handwritten tests.
 
-- **In CI** (on pushes to `master` and pull requests into it; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
-- **Setup:** `mise trust && mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are public, so `make spec-intake` needs no login. A fork with private images needs `podman login ghcr.io` with a token that can read them.
+- **In CI** (on pushes to `master` and pull requests into it; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table and version rules).
+- **Setup:** `mise trust && mise install` installs the pinned toolchains (`mise.toml`). `make spec-intake` reads no registry and needs no login; only `make pin TAG=<tag>`, for an old server release, pulls that release's images from `ghcr.io`, which needs `podman login ghcr.io` for a fork whose images are private.
 - **Integration, outside `make check`:** `make test-integration` builds the server's `serve` image from `../server/Dockerfile`, generates the dataset with the server's `cmd/synthdata` and runs every client scenario in every SDK against it. It needs a container engine and no network access to any feed.
 
 **Commands:** after `make build`, `make test-unit` runs the typed error helper tests, `make test-contract` the contract and added-field tests against a Prism mock it starts and stops itself, and `make scenarios-check` prints which client scenario each SDK implements. `make test-integration` builds the server image and the dataset, then runs every scenario and example against that server. `LANG=<target>` runs one SDK. [tests/README.md](tests/README.md) explains the layout, the markers and where the SDKs differ.
@@ -115,13 +115,13 @@ Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md),
 
 ## Changelog
 
-[CHANGELOG.md](CHANGELOG.md) is written by [release-please](https://github.com/googleapis/release-please) from the Conventional Commits that touched `sdk/` ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md)). What the commits do not show goes into the release pull request's comment: `make -s changelog` prints the API changes between the specs, the Requirements lines (each SDK requirement added, changed or removed, [ADR-0024](docs/adr/0024-changelog-lists-requirement-changes.md)) and the Tooling lines (tool versions and image digests), all since the latest `sdk/v*` tag. Nobody edits the changelog by hand.
+The SDK keeps no changelog of its own: the changelog is the repository's root [CHANGELOG.md](../CHANGELOG.md), whose draft `make version` writes ([ADR-0028](docs/adr/0028-one-version-and-synthetic-integration-data.md)). [CHANGELOG.md](CHANGELOG.md) in this directory is the history of the SDK's releases before one version.
 
 ## Releases
 
-One version, in `VERSION`, covers all five SDKs. release-please keeps a release pull request open that sets `VERSION` from the commit types since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's) and adds the changelog entry. A job on that pull request runs `make release-pr`, which regenerates every SDK, the API references and the compatibility table for the new version, commits the result, and posts `make -s changelog` as a comment. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` fails the release pull request when release-please's bump is smaller and names the `Release-As:` commit footer that fixes it.
+One version, in the root `VERSION`, covers the SDKs and every other component; `make version VERSION=X.Y.Z` at the repository root writes `VERSION` and everything derived from it, including this directory's `VERSION`. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` compares with the latest release tag (`vX.Y.Z` from 0.4.0 on, before that `sdk/vX.Y.Z`) and names the `make version` command when the bump is too small.
 
-`make release-pr` refuses every lock but a workspace intake of committed spec files (`make spec-intake`, [ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)): a release is built from the server spec in the same commit. Merging the release pull request is the release: release-please tags `sdk/vx.y.z` and creates its GitHub Release, and the monorepo's release workflow tags `sdk/go/vx.y.z` on the same commit for the Go module. Nothing is published to a package registry.
+`make spec-intake` records the version in `spec/spec.lock` from `VERSION` and not from a tag, so the lock is the same before and after the release tag exists; the release's own CI runs on the tagged commit. Pushing `vX.Y.Z` is the release; `sdk/go/vX.Y.Z` is pushed beside it, on the same commit, for the Go module. Nothing is published to a package registry.
 
 Tag `sdk/v0.1.1` (imported from `v0.1.1`) was cut before its release commit was prepared, so its contents report version `0.1.0`. Use `0.1.2` or later.
 

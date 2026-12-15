@@ -13,6 +13,7 @@ experimental = true # monorepo tasks are experimental in mise
 go = "1.27.5"
 node = "24.22.3"
 pnpm = "12.22.0"
+goreleaser = "2.20.6" # make package: the release archives and checksums
 
 # The component checks run in parallel; use `mise run --jobs 1 check` if they
 # contend for Podman or ports.

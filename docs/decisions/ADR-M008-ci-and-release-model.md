@@ -1,6 +1,6 @@
 # ADR-M008: CI runs the full suite once per master commit, and each release starts from its tag, amending ADR-M003, ADR-M005 and ADR-M007
 
-- Status: Superseded by ADR-M009 (the release part stays in force until `.github/workflows/release.yml` exists)
+- Status: Superseded by ADR-M009
 - Date: 2026-12-14
 - Amends: ADR-M003 (release jobs start from the tag push, not from release-please's outputs; `release.yml` is gone; an image's `X.Y` tag moves only for the newest release of that minor), ADR-M005 (`contract.yml` and `branch-flow.yml` are gone, the path table loses its contract column and its docs column narrows, `ci-ok` is the one required check, the secret scan runs on every change), ADR-M007 (the site deploys on a daily schedule or by hand, not after each release-please run, and no master suite builds it), and the SDK's [ADR-0027](../../sdk/docs/adr/0027-release-please-owns-versions-changelog-and-tags.md) (`release-sdk.yml`, not `release.yml`, creates `sdk/go/vX.Y.Z`)
 

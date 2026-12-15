@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Defines how the SDK's version in `VERSION` must grow with each release, based on what changed since the latest release tag. release-please sets `VERSION` in the release pull request from the commit types; these rules are the minimum it must reach (ADR-0027).
+Defines how the SDK's version in `VERSION` must grow with each release, based on what changed since the latest release tag. The owner sets the version with `make version VERSION=X.Y.Z` at the repository root; these rules are the minimum it must reach (ADR-0028).
 
 ## Requirements
 
 ### Requirement: Version bump matches the change
-`make bump-check` SHALL compare `VERSION` with the latest `sdk/v*` tag on `master` and fail when the bump is smaller than the changes since that tag require, naming the minimum version and the `Release-As: <version>` commit footer that makes release-please reach it.
+`make bump-check` SHALL compare `VERSION` with the latest release tag on `master` and fail when the bump is smaller than the changes since that tag require, naming the minimum version and the command `make version VERSION=<minimum>` that sets it.
 
 #### Scenario: Breaking change after 1.0
 - **GIVEN** the latest tag is `sdk/v1.2.0` and the breaking change report lists a removed endpoint
@@ -29,15 +29,25 @@ Defines how the SDK's version in `VERSION` must grow with each release, based on
 - **WHEN** `make bump-check` is run with a patch bump
 - **THEN** it exits zero
 
-#### Scenario: Release pull request with too small a bump
-- **GIVEN** the latest tag is `sdk/v1.2.0`, the spec changed compatibly, and release-please set `VERSION` to `1.2.1` because the commits since the tag are `fix:` commits
-- **WHEN** `make bump-check` runs on the release pull request
-- **THEN** it exits non-zero, states that a minor bump to `1.3.0` is required and names the footer `Release-As: 1.3.0`
+#### Scenario: Version bumped too little
+- **GIVEN** the latest tag is `v1.2.0` and the spec changed compatibly
+- **WHEN** `make bump-check` runs with `VERSION` at `1.2.1`
+- **THEN** it exits non-zero, states that a minor bump to `1.3.0` is required and names the command `make version VERSION=1.3.0`
 
 ### Requirement: Latest release tag
-`make bump-check` and `make changelog` SHALL take the highest `sdk/vX.Y.Z` tag reachable from `HEAD` as the latest release, never one of the server's unprefixed `v*` tags or a Go module tag `sdk/go/v*`.
+`make bump-check` SHALL take as the latest release the highest of the tags `vX.Y.Z` from `v0.4.0` on and `sdk/vX.Y.Z` reachable from `HEAD`, never an unprefixed tag below `v0.4.0` (the server's old releases) or a Go module tag `sdk/go/v*`. Until a `v0.4.0` or later tag exists, that is the highest `sdk/vX.Y.Z` tag.
 
 #### Scenario: Server and Go module tags on later commits
 - **GIVEN** tag `sdk/v0.1.4`, then the server's `v0.1.3` and `sdk/go/v1.0.0` on later commits
+- **WHEN** the latest release is looked up
+- **THEN** it is `sdk/v0.1.4`
+
+#### Scenario: The monorepo's first tag
+- **GIVEN** the tags `sdk/v0.1.4`, `v0.1.3` and `v0.4.0`
+- **WHEN** the latest release is looked up
+- **THEN** it is `v0.4.0`
+
+#### Scenario: Go module tag of a later version
+- **GIVEN** the tags `sdk/v0.1.4` and `sdk/go/v0.5.0`
 - **WHEN** the latest release is looked up
 - **THEN** it is `sdk/v0.1.4`

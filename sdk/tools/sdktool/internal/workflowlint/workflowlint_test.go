@@ -56,7 +56,12 @@ func TestEachRuleFiresOnce(t *testing.T) {
 		{"action-by-tag", "", []string{"ci.yml: build: checkout:", "actions/checkout@v4", "full commit SHA"}},
 		{"latest-runner", "", []string{"ci.yml: build: -:", "ubuntu-latest"}},
 		// Scenario: Tag pushed from a workflow
-		{"tag-push", "", []string{"ci.yml: tag: push the tag:", "git push of tags"}},
+		{"tag-push", "", []string{"ci.yml: tag: push the tag:", "git push of tags", "make release"}},
+		// Scenario: Tag made through the API
+		// Refused in every workflow, release.yml included.
+		{"tag-api", "", []string{"release.yml: release: tag the Go module through the API:", "tag through the API", "make release"}},
+		{"tag-api", "release.yml", []string{"release.yml: release: tag the Go module through the API:", "tag through the API", "make release"}},
+		{"tag-api-method", "", []string{"release.yml: release: move the tag through the API:", "tag through the API", "make release"}},
 		// Scenario: Release that would create its tag
 		{"release-no-verify", "", []string{"release.yml: release: create the release:", "--verify-tag"}},
 		// The read-only rules, for ci.yml.
@@ -66,7 +71,7 @@ func TestEachRuleFiresOnce(t *testing.T) {
 		{"npm-publish", "ci.yml", []string{"ci.yml: build: release:", "npm publish"}},
 		{"git-tag", "ci.yml", []string{"ci.yml: build: tag:", "git tag"}},
 		// Scenario: Release in the CI workflow
-		{"gh-release", "ci.yml", []string{"ci.yml: build: release:", "gh release create", "release-please"}},
+		{"gh-release", "ci.yml", []string{"ci.yml: build: release:", "gh release create", "ADR-M009"}},
 		{"publish-action", "ci.yml", []string{"ci.yml: build: release:", "softprops/action-gh-release"}},
 		{"write-permission", "ci.yml", []string{"ci.yml: -: -:", "contents: write"}},
 		{"job-write-pr", "ci.yml", []string{"ci.yml: build: -:", "contents: write"}},
@@ -96,15 +101,22 @@ func TestEachRuleFiresOnce(t *testing.T) {
 	}
 }
 
-// Scenario: Another component's release
-// Images, chart pushes, write permissions, the release of an existing tag and
-// a tag made through the API are for the release workflows of the other
-// components; the repository rules allow them.
+// Scenario: The release workflow
+// Images, chart pushes, write permissions and the release of an existing tag
+// are for release.yml; the repository rules allow them.
 func TestOtherComponentsMayPublish(t *testing.T) {
 	for _, dir := range []string{"repo-publishes", "release-ok", "write-permission", "npm-publish"} {
 		if lines, err := findings(t, dir, ""); err != nil {
 			t.Fatalf("%s: Run = %v, findings:\n%s", dir, err, strings.Join(lines, "\n"))
 		}
+	}
+}
+
+// Scenario: Refs read in the release workflow
+// Only creating or moving a tag through the API is refused; reading refs is not.
+func TestReleaseMayReadRefs(t *testing.T) {
+	if lines, err := findings(t, "release-reads-refs", ""); err != nil {
+		t.Fatalf("Run = %v, findings:\n%s", err, strings.Join(lines, "\n"))
 	}
 }
 
@@ -120,7 +132,6 @@ func TestReadonlyRulesRefuseEveryPublishingStep(t *testing.T) {
 		"release.yml: images: push the data image: publishes or tags (image push)",
 		"release.yml: release: -: permissions contents: write",
 		"release.yml: release: release the existing tag: publishes (gh release create)",
-		"release.yml: release: tag the Go module through the API: publishes or tags (tag through the API)",
 	}
 	if len(lines) != len(want) {
 		t.Fatalf("got %d findings, want %d:\n%s", len(lines), len(want), strings.Join(lines, "\n"))

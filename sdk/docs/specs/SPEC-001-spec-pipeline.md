@@ -5,7 +5,7 @@ Related: ADR-0002, ADR-0005, ADR-0021, ADR-0014, ADR-0015, ADR-0016, ADR-0025
 
 ## 1. Purpose
 
-Turn the server's spec, taken from the server beside the SDK in the monorepo (workspace intake) or from one tagged `d-bryan/vulnfeed` release, into the inputs every other step uses: an exact copy of the server's OpenAPI 3.1 document (for contract tests and the changelog), an exact copy of the server's OpenAPI 3.0.3 document (for SDK and doc generation), and the checks that both are fit for generation.
+Turn the server's spec, taken from the server beside the SDK in the monorepo (workspace intake) or from one tagged `d-bryan/vulnfeed` release, into the inputs every other step uses: an exact copy of the server's OpenAPI 3.1 document (for contract tests and the version rules), an exact copy of the server's OpenAPI 3.0.3 document (for SDK and doc generation), and the checks that both are fit for generation.
 
 ## 2. Capabilities
 
@@ -54,14 +54,14 @@ pinned_at: "2026-11-30"
 
 #### Workspace intake (MR-SDK-020)
 
-`make spec-intake` (`sdktool pin --workspace ../server/api`, add `FROM_HEAD=1` for `--from-head`) reads the server beside the SDK in the same checkout and writes a lock with `source: workspace`:
+`make spec-intake` (`sdktool pin --workspace ../server/api --version-file ../VERSION`, add `FROM_HEAD=1` for `--from-head`) reads the server beside the SDK and the repository's version in the same checkout and writes a lock with `source: workspace` and no images (ADR-0028):
 
 ```yaml
 server:
   repo: d-bryan/vulnfeed
   source: workspace
-  tag: v0.1.3+0a3515d
-  version: "v0.1.3"
+  tag: v0.4.0
+  version: "v0.4.0"
   commit: "<40 hex>"
 openapi:
   path: spec/upstream/openapi.yaml
@@ -70,26 +70,18 @@ openapi:
 openapi30:
   path: spec/upstream/openapi-3.0.yaml
   sha256: "<64 hex>"
-images:
-  serve:
-    name: ghcr.io/d-bryan/vulnfeed
-    digest: "sha256:<64 hex>"
-  ingest:
-    name: ghcr.io/d-bryan/vulnfeed-ingest
-    digest: "sha256:<64 hex>"
 pinned_at: "2026-12-13"
 ```
 
 - `commit` is the last commit that changed either spec file: `git log -1 --format=%H HEAD -- ../server/api/openapi.yaml ../server/api/openapi-3.0.yaml`. It is not `HEAD`, because a committed lock cannot hold the SHA of the commit that contains it; with `HEAD`, every commit would make the next intake rewrite the lock and every `SERVER_TAG` (DEV-32, the analogue of the docs sync's DEV-10). `pinned_at` is that commit's date (`git show -s --format=%cs`), so an intake of an unchanged spec rewrites the lock byte for byte.
 - `dirty: true` (left out when false) is written when `git status --porcelain` lists either file; the files are then read from the working tree. With `--from-head` they are read with `git show HEAD:<file>` and the lock is never dirty.
-- `version` is the highest server release tag merged into `HEAD`: `server/vX.Y.Z` once the server releases from the monorepo, else its legacy unprefixed `vX.Y.Z` tags, which `git tag --merged HEAD --list 'server/v*' 'v*'` lists. Other components' tags (`sdk/v*`, `web/v*`, `charts/v*`) never match. A checkout without tags (a shallow CI clone) fails with a message to fetch them.
-- `tag` is what every SDK reports as `SERVER_TAG` (MR-SDK-023): `version` when the spec files at its tag are the files at `commit` (compared by blob ID), else `<version>+<first 7 characters of commit>`, with `-dirty` added for a dirty intake. Until the server's first `server/v*` release, the legacy tag `v0.1.3` holds `api/` at the top, not `server/api/`, so `tag` reads `v0.1.3+<commit>`.
-- The spec's `info.version` is recorded and not compared with `version`: the server's spec says `0.1.1` while its latest release is `v0.1.3`.
-- `images` are the index digests of `ghcr.io/d-bryan/vulnfeed:<version>` and `ghcr.io/d-bryan/vulnfeed-ingest:<version>`, found as for a release pin. They are kept from the previous lock while its server version (`version`, or `tag` of a release pin) equals the new `version`, so the registry is needed only when the server version moves.
-- The intake writes no `CHANGELOG.md` block: release-please writes `CHANGELOG.md`, and `make changelog` lists the API changes since the latest SDK release for the release pull request (ADR-0027). A repeated intake of an unchanged spec changes nothing.
+- `version` is `v` and the content of `../VERSION`, which must hold `X.Y.Z` and nothing else; a missing or malformed file fails the intake naming `../VERSION`. With `--from-head` the file is read with `git show HEAD:../VERSION`, like the spec files. It is not read from a tag: the release's own CI runs on the tagged commit, and the intake must write the same bytes before and after the tag `vX.Y.Z` is pushed.
+- `tag` is what every SDK reports as `SERVER_TAG` (MR-SDK-023): `version`, plus `+<first 7 characters of commit>` when the tag `version` exists and the spec files at it are not the files at `commit` (compared by blob ID), with `-dirty` added for a dirty intake (a dirty intake always carries the `+<commit>`). A tag that does not exist, or the same spec files at it, leave the plain `version`. The tag need not be fetched: without it the label is the plain `version`, as before the release.
+- The spec's `info.version` is recorded and not compared with `version`: the server's spec says `0.1.1` while the repository's version is `0.4.0`.
+- The lock records no `images`: the integration stack builds the server image from this checkout, so nothing reads the published digests (ADR-0028). A lock written before has them; the next intake drops them. A lock without `images` is valid for every reader (`lock verify`, `lock source`, `compat`); only a release pin still records them.
+- The intake writes no `CHANGELOG.md`: the changelog is the repository's root file (ADR-0028). A repeated intake of an unchanged spec changes nothing.
 - When the previous lock is a workspace lock, `oasdiff breaking` (the report in `build/breaking.txt`) compares the spec at that lock's commit (`git show <commit>:../server/api/openapi.yaml`, staged as `build/pin/base/openapi.yaml`) with the new one, not `spec/upstream/openapi.yaml`, so a dirty `spec/upstream/` never becomes the base.
-- After a new server release tag whose spec files are the workspace's, the next intake changes `tag` to the release; until then the lock names the previous release plus the commit.
-- `make check` with `CI=true` (`sdktool lock source`) and `make release-pr` accept only a workspace lock without `dirty`; they refuse `source: release` and a `source: local` lock left from before the monorepo (ADR-0025, amending ADR-0014).
+- `make check` with `CI=true` (`sdktool lock source`) accepts only a workspace lock without `dirty`; it refuses `source: release` and a `source: local` lock left from before the monorepo (ADR-0025, amending ADR-0014).
 
 Release pin implementation notes (`make pin TAG=<tag>`, kept only to rebuild an SDK from an old server release, ADR-0025; the local pin mode of ADR-0014 is removed):
 

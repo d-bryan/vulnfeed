@@ -249,6 +249,8 @@ pin() { expect "pin-check: $1" pin-check.sh "$2" "$3" "$(file_in PostToolUse Edi
 sha=$(printf '%064d' 0)
 pin "server Dockerfile" 0 - "$repo/server/Dockerfile"
 pin "server compose file" 0 - "$repo/server/deploy/compose.yaml"
+pin "server published compose file (images by tag at VERSION)" 0 - "$repo/server/deploy/compose.published.yaml"
+pin "deploy published compose file (images by tag at VERSION)" 0 - "$repo/deploy/compose/compose.published.yaml"
 pin "server test compose file" 0 - "$repo/server/deploy/tests/compose.yaml"
 pin "root CI workflow" 0 - "$repo/.github/workflows/ci.yml"
 pin "web Dockerfile" 0 - "$repo/web/Dockerfile"
@@ -284,6 +286,41 @@ pin "variable image, unpinned default" 2 "postgres:18" "$dev/deploy/compose.yaml
 # shellcheck disable=SC2016
 printf 'services:\n  app:\n    image: ${APP_IMAGE}\n' >"$dev/deploy/compose.yaml"
 pin "variable image, no default" 2 "no default" "$dev/deploy/compose.yaml"
+# The one exception: the three images this repository publishes, at exactly
+# the root VERSION and with no digest (scripts/version-files.sh). Nothing wider.
+# shellcheck source=../../../scripts/version-files.sh
+. "$repo/scripts/version-files.sh"
+ver=$(version_read)
+reg=$version_registry
+pubimg() { printf 'services:\n  app:\n    image: %s\n' "$1" >"$dev/deploy/compose.yaml"; }
+for name in $version_images; do
+	pubimg "$reg/$name:$ver"
+	pin "published image $name at VERSION, no digest" 0 - "$dev/deploy/compose.yaml"
+	pubimg "\"$reg/$name:$ver\""
+	pin "published image $name at VERSION, quoted" 0 - "$dev/deploy/compose.yaml"
+	pubimg "$reg/$name:$ver@sha256:$sha"
+	pin "published image $name at VERSION with a digest" 0 - "$dev/deploy/compose.yaml"
+	pubimg "$reg/$name:9.9.9"
+	pin "published image $name at another tag" 2 "$name:9.9.9" "$dev/deploy/compose.yaml"
+	pubimg "$reg/$name:$ver-rc1"
+	pin "published image $name with a suffix" 2 "$name:$ver-rc1" "$dev/deploy/compose.yaml"
+	pubimg "$reg/$name:${ver}1"
+	pin "published image $name with a longer tag" 2 "$name:${ver}1" "$dev/deploy/compose.yaml"
+	pubimg "ghcr.io/other/$name:$ver"
+	pin "published image $name of another owner" 2 "other/$name" "$dev/deploy/compose.yaml"
+	pubimg "docker.io/d-bryan/$name:$ver"
+	pin "published image $name on another registry" 2 "docker.io" "$dev/deploy/compose.yaml"
+done
+pubimg "$reg/vulnfeed-data:$ver"
+pin "demo data image at VERSION, no digest" 2 "vulnfeed-data" "$dev/deploy/compose.yaml"
+pubimg "$reg/vulnfeedx:$ver"
+pin "a name that only starts like vulnfeed" 2 "vulnfeedx" "$dev/deploy/compose.yaml"
+# shellcheck disable=SC2016
+pubimg "\${VULNFEED_IMAGE:-$reg/vulnfeed:$ver}"
+pin "variable image whose default is a published image at VERSION" 0 - "$dev/deploy/compose.yaml"
+# shellcheck disable=SC2016
+pubimg "\${VULNFEED_IMAGE:-$reg/vulnfeed:9.9.9}"
+pin "variable image whose default is another tag" 2 "vulnfeed:9.9.9" "$dev/deploy/compose.yaml"
 printf 'services:\n  x:\n    image: localhost/tool:latest\n' >"$dev/deploy/compose.yaml"
 pin ":latest" 2 "latest" "$dev/deploy/compose.yaml"
 printf '# no :latest here, only a comment\nFROM scratch\n' >"$dev/Dockerfile"

@@ -10,7 +10,7 @@ From `server/`:
 go run ./cmd/vulnfeed spec
 ```
 
-Drift (`git diff --exit-code api/`) fails `make -C server check`, and `make -C server api-breaking` blocks an unversioned breaking change in `openapi-3.0.yaml`. CI enforces both from Phase 4, when the root workflows land.
+Drift (`git diff --exit-code api/`) fails `make -C server check`, and `make -C server api-breaking` blocks an unversioned breaking change in `openapi-3.0.yaml`. CI enforces both in the `server-checks` job of the root `ci.yml`, on every pull request.
 
 This file is hand-written and sits beside the generated ones on purpose: a comment inside a generated YAML file would be overwritten by the generator and show up as drift.
 
@@ -22,4 +22,4 @@ This file is hand-written and sits beside the generated ones on purpose: a comme
 | `web` | Nothing directly: it consumes the generated TypeScript SDK | After the SDK is regenerated, run typecheck, tests and build, and update screens that use changed fields. |
 | `docs` | Both files, copied into `public/openapi`; `openapi.yaml` also feeds `src/data/api.json` | Nothing to commit: the site reads both files when it is built (DEV-56). Run `make -C docs examples-check` for affected examples. `src/data/api.json` is built from `openapi.yaml` together with the SDK's derived spec, and the docs build refuses while the server's and the SDK's operations differ, so a mismatch shows up in the next docs deploy, not in this pull request. |
 
-The root [`CLAUDE.md`](../../CLAUDE.md), section "Changing an interface between components", holds the table of what else changes with a server change, and the root [`CONTRIBUTING.md`](../../CONTRIBUTING.md) says to make those changes in the same pull request. The full propagation matrix will live in `docs/decisions/ADR-M005-propagation-matrix.md`, written in Phase 4 of the migration.
+The root [`CLAUDE.md`](../../CLAUDE.md), section "Changing an interface between components", holds the table of what else changes with a server change, and the root [`CONTRIBUTING.md`](../../CONTRIBUTING.md) says to make those changes in the same pull request. The full propagation matrix is in `docs/decisions/ADR-M005-propagation-matrix.md`.

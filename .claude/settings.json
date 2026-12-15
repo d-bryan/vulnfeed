@@ -5,7 +5,9 @@
       "Bash(git push *)",
       "Bash(git tag *)",
       "Bash(gh pr create *)",
-      "Bash(gh release *)"
+      "Bash(gh release *)",
+      "Bash(make release)",
+      "Bash(scripts/release.sh*)"
     ]
   },
   "enabledPlugins": {

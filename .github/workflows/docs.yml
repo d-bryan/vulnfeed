@@ -20,8 +20,12 @@ on:
 permissions:
   contents: read
 
+# The if: of both jobs names its conditions in full, with a status function.
+# A release calls this last, after a skipped job (ci.yml's docs, on a tag), and
+# without one GitHub can apply that skip to these jobs too.
 jobs:
   build:
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     # act took about 2.5 minutes of steps for this job; the rest is headroom for a cold mise and pnpm cache.
     timeout-minutes: 20
@@ -66,7 +70,7 @@ jobs:
 
   deploy:
     needs: build
-    if: ${{ inputs.deploy || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (inputs.deploy || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')) }}
     # Downloads an artifact and pushes one commit: no checkout, so the write token never meets repository code.
     timeout-minutes: 10
     runs-on: ubuntu-24.04

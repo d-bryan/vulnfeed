@@ -54,7 +54,7 @@ func BumpCheck(r Repo) (string, error) {
 		minimum = semver{last[0], last[1], last[2] + 1}
 	}
 	if now.less(minimum) {
-		return "", cli.Fail(sub, VersionFile, fmt.Sprintf("%s after %s: a %s bump is required (%s), to %s or later; release-please takes the bump from the commit types since the tag, so land a commit with the footer \"Release-As: %s\" (ADR-0027)", now, tag, need, why, minimum, minimum))
+		return "", cli.Fail(sub, VersionFile, fmt.Sprintf("%s after %s: a %s bump is required (%s), to %s or later; run make version VERSION=%s at the repository root", now, tag, need, why, minimum, minimum))
 	}
 	return fmt.Sprintf("%s after %s: a %s bump is enough (%s)", now, tag, need, why), nil
 }

@@ -27,8 +27,8 @@ The requirements of record: what the repo does, one file per capability (ADR-002
 | [`sdk-examples`](sdk-examples.md) | The `kb-superseded` example programs | SPEC-003 section 4.7 |
 | [`sdk-customization`](sdk-customization.md) | Shaping SDKs beyond generator defaults | SPEC-002 sections 4.4 to 4.6, 4.8 |
 | [`api-docs`](api-docs.md) | HTML and AsciiDoc API reference | SPEC-004 |
-| [`release-versioning`](release-versioning.md) | Version bump rules, the minimum for release-please's version | SPEC-005 section 4.4 |
-| [`changelog`](changelog.md) | The release pull request's SDK lines and regeneration; release-please writes `CHANGELOG.md` (ADR-0027) | SPEC-005 section 4.3 |
+| [`release-versioning`](release-versioning.md) | Version bump rules, the minimum for the repository's `VERSION` | SPEC-005 section 4.4 |
+| [`changelog`](changelog.md) | The changelog is the repository's root `CHANGELOG.md`; the SDK keeps none (ADR-0028) | SPEC-005 section 4.3 |
 | [`compatibility-table`](compatibility-table.md) | The README compatibility table | SPEC-005 section 4.4 |
 
 ## How requirements are written

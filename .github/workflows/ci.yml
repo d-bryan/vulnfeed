@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
       # Branch names come from whoever opens the pull request: they reach the
       # shell only as environment variables. Empty on a push, which passes.
-      - name: only feature, dependabot and release-please branches merge into master
+      - name: only feature and dependabot branches merge into master
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
@@ -59,6 +59,25 @@ jobs:
           scripts/toolchain-check.sh
       - name: actions, runners and images pinned (root pin check)
         run: scripts/pin-check.sh
+      # One version (ADR-M009): VERSION, the SDK, web, the charts, the image
+      # tags and CHANGELOG.md agree. On a tag, which only a release run has
+      # (ci.yml is called with the tag as its ref), the tag must be v plus
+      # VERSION and its commit must be on master. The ref names come in as
+      # environment variables, never inside the script text.
+      - name: one version for every component
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            scripts/version-check.sh --tag "$REF_NAME"
+            git merge-base --is-ancestor HEAD origin/master || {
+              echo "the tagged commit is not on origin/master" >&2
+              exit 1
+            }
+          else
+            scripts/version-check.sh
+          fi
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
@@ -69,20 +88,18 @@ jobs:
       # and scans the repository root with the root .gitleaksignore.
       - name: gitleaks over every commit (pinned in server/tools/gitleaks/go.mod)
         run: make -C server secret-scan
-      # Every test beside its script, so a new one cannot be left out.
-      - name: root script tests
-        run: for t in scripts/*.test.sh; do echo "== $t"; bash "$t"; done
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
-      # shellcheck at deploy's pin, not whatever the runner image ships.
-      - name: shellcheck from deploy/mise.toml
+      # shellcheck and Helm at deploy's pins, not whatever the runner image
+      # ships: the stage-charts test packages the charts with that Helm.
+      - name: shellcheck and helm from deploy/mise.toml
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
           working_directory: deploy
           monorepo: false
           install: true
-          install_args: shellcheck
+          install_args: shellcheck helm
       - name: shellcheck the root scripts
         env:
           # Only the shellcheck installed above, not deploy's other tools.
@@ -90,6 +107,22 @@ jobs:
         run: |
           mise exec -C deploy -- shellcheck --version
           mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
+      # Every test beside its script, so a new one cannot be left out. After
+      # the mise step, which installs the Helm the tests of stage-charts.sh use.
+      - name: root script tests
+        env:
+          # Only the shellcheck and helm installed above, not deploy's other tools.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: for t in scripts/*.test.sh; do echo "== $t"; bash "$t"; done
+      # The packaging configuration, at the root mise.toml's pin. check reads
+      # .goreleaser.yaml only: it builds nothing and needs no token.
+      - name: goreleaser check
+        env:
+          # Only goreleaser from the root mise.toml, not go, node and pnpm.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          mise install goreleaser
+          mise exec -- goreleaser check
       # actionlint at the docs pin, with deploy's shellcheck for the run
       # blocks, over every workflow, not only the docs one: an unknown input
       # or a bad expression would otherwise first show on GitHub.
@@ -173,8 +206,8 @@ jobs:
         run: make spec
       - name: fail if api/ differs from the committed spec
         run: git diff --exit-code api/
-      - name: sqlc output, go mod tidy, release, export and image target scripts
-        run: make sqlc-check tidy release-test export-test image-targets-test
+      - name: sqlc output, go mod tidy, version, export and image target scripts
+        run: make sqlc-check tidy version-test export-test image-targets-test
       # A pull request compares with its merge base, a push with where the
       # branch was before it (a rebase merge pushes several commits), so the
       # check never skips. A new ref, such as a release tag (all zeros), a
@@ -218,7 +251,9 @@ jobs:
       # Only node and pnpm come from mise.toml here; mise exec must not install the rest.
       MISE_EXEC_AUTO_INSTALL: "false"
     steps:
-      # The whole history: the intake reads the server's release tags.
+      # The whole history and the tags: the intake looks for the tag
+      # v<VERSION> to decide whether the spec's version carries a +<commit>
+      # suffix (ADR-0028).
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -300,7 +335,8 @@ jobs:
     env:
       ENGINE: docker
     steps:
-      # The whole history: release-files compares with the latest sdk/v* tag.
+      # The whole history and the tags: release-files compares VERSION with
+      # the latest release tag, v* from 0.4.0 on, sdk/v* before that.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -363,8 +399,8 @@ jobs:
       # compose-drift: the runner's Docker, not Podman's compose provider.
       COMPOSE: docker compose
     steps:
-      # No history needed: version-check compares the charts with
-      # .release-please-manifest.json, not with master.
+      # No history needed: these checks read the working tree. The one version
+      # of the repository is checked by the repo job.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -391,7 +427,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The tags: the server image's snapshot version starts from the
-          # latest server release.
+          # latest release.
           fetch-depth: 0
           persist-credentials: false
       - name: load pinned versions
@@ -444,6 +480,8 @@ jobs:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The tags: demo-check skips itself when the tag v<VERSION> exists.
+          fetch-depth: 0
           persist-credentials: false
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
@@ -469,11 +507,69 @@ jobs:
         run: make -C web nginx-test PODMAN=docker
       - name: build both images and the dataset, then test every screen through nginx
         run: make -C web test-integration PODMAN=docker
+      # On a version pull request (no tag v<VERSION> yet) the images built by
+      # the step above must read the pinned demo data image: the server refuses
+      # data of another schema version. Pulls about 1 GB and unpacks 2.7 GB (the
+      # public image needs no login); on any other run it says so and stops.
+      - name: the images built here read the pinned demo data image
+        run: make -C web demo-check PODMAN=docker
+
+  # Everything a release contains, as a GoReleaser snapshot: nothing is
+  # published and no secret is used. make package builds the SDKs and the web
+  # client, stages the charts and runs GoReleaser; the tree must be unchanged
+  # afterwards, and check-package.sh holds dist/ to the asset list of the
+  # release design. Setup is sdk-languages'
+  # (every SDK toolchain), plus goreleaser and Helm at their pins.
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tags: a snapshot binary's version starts from the latest
+          # release.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: set up the SDK toolchains from sdk/mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: "false"
+          install: true
+      # package.sh runs both through mise exec, from the root and deploy pins.
+      - name: goreleaser from mise.toml and helm from deploy/mise.toml
+        env:
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          mise install goreleaser
+          mise install -C deploy helm
+      - name: build and package everything a release contains
+        env:
+          # Only the tools installed above, not deploy's others. The root and
+          # web pins of go, node and pnpm are sdk's (toolchain-check).
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: make package
+      # GoReleaser refuses a changed tree only in a real release, so without
+      # this a file that packaging changes would first show on release day.
+      - name: packaging left the working tree as it found it
+        run: |
+          changed=$(git status --porcelain)
+          if [ -n "$changed" ]; then
+            echo "::error::packaging changed the working tree; GoReleaser would refuse it in a release"
+            echo "$changed"
+            exit 1
+          fi
+      - name: dist/ holds exactly the release's assets
+        run: scripts/check-package.sh dist
 
   # The one required check on master. A new job goes in needs: too
   # (repocheck TestCIOkNeedsEveryJobButDocs).
   ci-ok:
-    needs: [repo, server-lint, server-test, server-checks, sdk-checks, sdk-languages, sdk-docs, web, deploy, integration-sdk, integration-web]
+    needs: [repo, server-lint, server-test, server-checks, sdk-checks, sdk-languages, sdk-docs, web, deploy, integration-sdk, integration-web, package]
     # Always: GitHub counts a skipped required check as passed.
     if: always()
     runs-on: ubuntu-24.04
@@ -491,7 +587,7 @@ jobs:
 
   # Not needed by ci-ok: a docs failure is visible and stops only the site's
   # deploy. Skipped on a tag because the release workflow deploys the site
-  # itself, after the packages are out, once release.yml exists. The write
+  # itself, after the packages are out (release.yml). The write
   # permission is for docs.yml's deploy job alone; its build job narrows itself
   # to read.
   docs:

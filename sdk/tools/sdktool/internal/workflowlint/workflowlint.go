@@ -4,8 +4,10 @@
 // In the monorepo every workflow lives in the root .github/workflows/ and gets
 // the repository rules: actions by commit SHA and images by digest, no -latest
 // runner image, no git push of tags, and no GitHub Release that could create
-// its tag (gh release create needs --verify-tag). Tags are created only by
-// release-please and the release workflow's API call for sdk/go/v* (ADR-0027).
+// its tag (gh release create needs --verify-tag). No workflow creates a tag:
+// `make release` on the owner's machine pushes vX.Y.Z and sdk/go/vX.Y.Z
+// (ADR-M009), and that holds for a tag made through the API (gh api) as for a
+// pushed one; release.yml may read refs.
 // The read-only workflows (-readonly, default ci.yml, which holds every
 // component's checks) also publish nothing, create no tag or release, and grant
 // no write permission. One job is the exception: the call of docs.yml, whose
@@ -62,8 +64,28 @@ type command struct {
 // tagPush is the run line every workflow is refused: pushing tags from git.
 var tagPush = command{regexp.MustCompile(`\bgit push\b.*(--tags|refs/tags/)`), "git push of tags"}
 
+// A tag made through the API is refused in every workflow, as a pushed one is:
+// a `gh api` call that writes (a field, --input, or a method other than GET)
+// to a tag ref or to the tag objects. Reading refs stays allowed, so release.yml
+// can ask which tags exist. The run is read line by line, with the lines a
+// backslash continues joined.
+var (
+	apiCall      = regexp.MustCompile(`\bgh api\b`)
+	apiTagTarget = regexp.MustCompile(`\brefs/tags/|/git/tags\b`)
+	apiWrite     = regexp.MustCompile(`(^|\s)(-f|-F|--field|--raw-field|--input)(\s|=)|(^|\s)(-X|--method)[ =]*(POST|PUT|PATCH|DELETE)\b`)
+)
+
+func tagThroughAPI(run string) bool {
+	for _, line := range strings.Split(strings.ReplaceAll(run, "\\\n", " "), "\n") {
+		if apiCall.MatchString(line) && apiTagTarget.MatchString(line) && apiWrite.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
 // readonlyCommands are the run lines a read-only workflow is refused besides tagPush:
-// publishing a package or an image, or creating a tag.
+// publishing a package or an image, or creating a tag with git.
 var readonlyCommands = []command{
 	{regexp.MustCompile(`\b(npm|pnpm) publish\b`), "npm publish"},
 	{regexp.MustCompile(`\byarn( npm)? publish\b`), "yarn publish"},
@@ -71,7 +93,6 @@ var readonlyCommands = []command{
 	{regexp.MustCompile(`\bgradlew?\b.*\bpublish`), "gradle publish"},
 	{regexp.MustCompile(`\btwine upload\b|\bpython3? -m twine\b`), "twine upload"},
 	{regexp.MustCompile(`\bgit tag\b`), "git tag"},
-	{regexp.MustCompile(`\bgh api\b.*\brefs/tags/`), "tag through the API"},
 	{regexp.MustCompile(`\b(docker|podman) push\b`), "image push"},
 }
 
@@ -190,7 +211,10 @@ func lint(file string, wf workflow, readonly bool) []string {
 				}
 			}
 			if tagPush.re.MatchString(s.Run) {
-				add(id, label, "tags ("+tagPush.what+"); tags come only from release-please and the release workflow (ADR-0027)")
+				add(id, label, "tags ("+tagPush.what+"); no workflow creates tags, make release pushes them (ADR-M009)")
+			}
+			if tagThroughAPI(s.Run) {
+				add(id, label, "tags (tag through the API); no workflow creates tags, make release pushes them (ADR-M009)")
 			}
 			if readonly {
 				for _, c := range readonlyCommands {
@@ -202,7 +226,7 @@ func lint(file string, wf workflow, readonly bool) []string {
 			if release.MatchString(s.Run) {
 				switch {
 				case readonly:
-					add(id, label, "publishes (gh release create); release-please creates the releases (ADR-0027)")
+					add(id, label, "publishes (gh release create); only release.yml publishes a release (ADR-M009)")
 				case !verifyTag.MatchString(s.Run):
 					add(id, label, "gh release create without --verify-tag; release only an existing tag, never create one")
 				}

@@ -35,7 +35,7 @@ func bumpRepo(t *testing.T, version, tag, oldSpec, newSpec string) (Repo, *run.F
 	if tag != "" {
 		tags = tag + "\nsdk/v0.0.1\n"
 	}
-	f.On("git -C "+root+" tag --merged HEAD --list sdk/v* --sort=-v:refname", []byte(tags), nil)
+	f.On("git -C "+root+" tag --merged HEAD --list sdk/v* v*", []byte(tags), nil)
 	if tag != "" {
 		f.On("git -C "+root+" show "+tag+":./"+Spec, []byte(oldSpec), nil)
 	}
@@ -100,9 +100,31 @@ func TestCompatibleSpecChangeNeedsMinor(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "minor bump is required") {
 		t.Fatalf("BumpCheck = %v", err)
 	}
-	// Scenario: Release pull request with too small a bump
-	if !strings.Contains(err.Error(), `"Release-As: 1.3.0"`) {
-		t.Fatalf("BumpCheck = %v; want the release-please footer that fixes it", err)
+}
+
+// Scenario: Version bumped too little. The message names the command that sets
+// the version, not the release tool this repository no longer uses.
+func TestTooSmallABumpNamesTheCommandThatFixesIt(t *testing.T) {
+	r, f := bumpRepo(t, "1.2.1", "v1.2.0", "old", "new")
+	f.On(breakingLine(r.Root), nil, nil)
+	_, err := BumpCheck(r)
+	if err == nil || !strings.Contains(err.Error(), "minor bump is required") {
+		t.Fatalf("BumpCheck = %v", err)
+	}
+	if !strings.Contains(err.Error(), "make version VERSION=1.3.0") || strings.Contains(err.Error(), "release-please") {
+		t.Fatalf("BumpCheck = %v; want the make version command and no release-please", err)
+	}
+}
+
+// The monorepo's own tags (v0.4.0 on) are the releases bump-check compares with.
+func TestBumpCheckComparesWithAnUnprefixedTag(t *testing.T) {
+	r, _ := bumpRepo(t, "0.4.1", "v0.4.0", "same", "same")
+	if msg, err := BumpCheck(r); err != nil || !strings.Contains(msg, "0.4.1 after v0.4.0: a patch bump is enough") {
+		t.Fatalf("BumpCheck = %q, %v", msg, err)
+	}
+	r, _ = bumpRepo(t, "0.4.0", "v0.4.0", "old", "new")
+	if msg, err := BumpCheck(r); err != nil || !strings.Contains(msg, "latest tag v0.4.0: no release in preparation") {
+		t.Fatalf("BumpCheck = %q, %v", msg, err)
 	}
 }
 

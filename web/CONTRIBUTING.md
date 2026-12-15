@@ -30,17 +30,13 @@ act copies the working tree, uncommitted changes included, and does not apply th
 
 ## Releases
 
-The version is `package.json`'s `version`. [release-please](../release-please-config.json) opens a release PR from the Conventional Commits that touch `web/`; merging it bumps `web/package.json`, writes `CHANGELOG.md`, tags `web/vX.Y.Z` on `master` and creates the GitHub Release. The tag push starts [`release-web.yml`](../.github/workflows/release-web.yml), which runs [`images.yml`](../.github/workflows/images.yml):
+The web client has no release of its own. Its version is the repository's one version, `package.json`'s `version` equals the root `VERSION`, and `make version VERSION=X.Y.Z` at the root writes it (`scripts/version-check.sh` in CI fails when they differ). The release is the root's: see [Releases](../CONTRIBUTING.md#releases). The tag `vX.Y.Z` starts [`release.yml`](../.github/workflows/release.yml), which:
 
-1. `gate` ([`release-gate.yml`](../.github/workflows/release-gate.yml)): checks that the tag is `web/vX.Y.Z`, on `master`, that the manifest and `web/package.json` say `X.Y.Z` ([`scripts/release-check.sh`](scripts/release-check.sh)), and waits for `ci-ok` on the tagged commit, whose `master` run already ran `make check`, the nginx test and the integration suite;
-2. `build`: builds `web/Dockerfile` with the repository root as the context, for `linux/amd64` and `linux/arm64`, and pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z`, and `:X.Y` when it is the newest release of that minor, never `latest`, with OCI labels (the `source` label links the package to this repository);
-3. `bump`: for the newest release only, opens the pull request that pins the image in `deploy/`.
+1. runs every check on the tagged commit, `make check`, the nginx test and the integration suite of web among them;
+2. builds `web/Dockerfile` with the repository root as the context, for `linux/amd64` and `linux/arm64`, and pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z`, never `latest`, with OCI labels (the `source` label links the package to this repository);
+3. packs the built site and the nginx template as `vulnfeed-client_X.Y.Z` in the GitHub Release, and the chart `vulnfeed-client-X.Y.Z.tgz` with its `vulnfeed-client` image reference pinned by digest.
 
-To rebuild an existing release's image alone, dispatch `images.yml` from `master` with its tag. Only a tag whose commit has a passing `master` `ci-ok` can be rebuilt, so only tags released after ADR-M008: `web/v0.1.0` and `web/v0.1.1` cannot.
-
-It creates no GitHub Release (release-please already did). A tag that fails a check is never moved or deleted: fix `master` and let release-please cut the next patch version. After the first release, the package's visibility is set to public once, in its settings on GitHub.
-
-`make ci-release TAG=web/vX.Y.Z` runs the gate's tag checks (`scripts/release-gate.sh`) for a local tag, from a clone that has `origin/master`; nothing is built or published.
+`make package` at the root builds the same files without publishing. A bad release is never repaired by moving a tag: the next patch version fixes it. After the first release, the package's visibility is set to public once, in its settings on GitHub. The client's releases before 0.4.0 were tagged `web/vX.Y.Z`; `web/CHANGELOG.md` is their history.
 
 ## Upgrading a local stack from PostgreSQL
 

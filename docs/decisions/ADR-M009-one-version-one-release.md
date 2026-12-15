@@ -1,8 +1,8 @@
 # ADR-M009: Every check on every run with the docs site last, and one version with one release, superseding ADR-M003 and ADR-M008
 
-- Status: Accepted. The CI part is in force with this ADR. The release part takes effect with the pull request that adds `.github/workflows/release.yml`; until that file exists, releases follow ADR-M003 and ADR-M008.
+- Status: Accepted, in force
 - Date: 2026-12-15
-- Supersedes: ADR-M008 (its CI part now, its release part when the release part of this ADR takes effect) and ADR-M003 (when the release part takes effect)
+- Supersedes: ADR-M008 and ADR-M003
 - Amends: ADR-M005 (the path table and the `changes` job are gone: every check runs on every change, and a breaking API change needs no label; the propagation matrix stands), ADR-M007 (when the site is built and deployed, and what its link check reads; the site still generates its data at build time and blocks nothing)
 - Related: the SDK's [ADR-0028](../../sdk/docs/adr/0028-one-version-and-synthetic-integration-data.md) (the SDK's side of the one version, and the integration data), the design in `design/specs/2026-12-15-ci-and-release-revamp-design.md`
 

@@ -1,7 +1,7 @@
 # vulnfeed-client
 
 [![ci](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/d-bryan/vulnfeed/actions/workflows/ci.yml?query=branch%3Amaster)
-[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=web%2F*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases?q=web%2F)
+[![release](https://img.shields.io/github/v/release/d-bryan/vulnfeed?filter=v*&sort=semver)](https://github.com/d-bryan/vulnfeed/releases)
 [![license](https://img.shields.io/github/license/d-bryan/vulnfeed)](LICENSE)
 
 A React demo for [vulnfeed](../server), a service that serves CVE, CPE, OVAL and Microsoft (MSRC) vulnerability data through one REST API. The demo shows that API used through its generated TypeScript SDK, [vulnfeed-sdk](../sdk). Every screen calls the server through `@d-bryan/vulnfeed-sdk-fetch` and shows which SDK method it called and what came back.
@@ -40,7 +40,7 @@ How the SDK's other features show up:
 - **The SDK call card.** Every screen shows its call as code, for example `cveApi.getCve({ cveId: "CVE-2023-38545" })`, followed by the request it made: `GET /v1/cves/CVE-2023-38545 → 200 · 41 ms`. An SDK middleware attached to each call through `api.withMiddleware(...)` records the request ([`src/sdk/callLog.ts`](src/sdk/callLog.ts)).
 - **Cursor paging.** List screens load 25 or 50 items at a time. **Load more** passes the server's `nextCursor` back to the SDK until no cursor comes back. This is TanStack Query's `useInfiniteQuery` ([`src/query/useSdkInfiniteQuery.ts`](src/query/useSdkInfiniteQuery.ts)).
 - **Errors.** Failed calls go through the SDK's `toProblem()` and show the server's RFC 9457 problem document: status, title, detail and field errors. If the server can't be reached, the screen says so. A 404 that means "nothing found" shows as an empty result, not an error. Examples are a CVE no loaded feed has, or a KB nothing supersedes ([`src/sdk/errors.ts`](src/sdk/errors.ts)).
-- **Contract version.** The footer shows the SDK's `SDK_VERSION`, `SERVER_TAG`, `SPEC_SHA256` and `GENERATOR_VERSION`. `SERVER_TAG` links to the `server/vX.Y.Z` release when it is a release version, and to the spec's commit when it reads `vX.Y.Z+<sha>`.
+- **Contract version.** The footer shows the SDK's `SDK_VERSION`, `SERVER_TAG`, `SPEC_SHA256` and `GENERATOR_VERSION`. `SERVER_TAG` links to the `vX.Y.Z` release when it is a release version, and to the spec's commit when it reads `vX.Y.Z+<sha>`.
 - **Raw JSON.** Every result has a **Raw JSON** toggle that shows the typed model the SDK returned.
 
 Every input lives in the URL, and IDs link across screens, so you can follow a CVE through the whole API. The Sources screen has a **Start the tour** link to `CVE-2023-38545` (curl's SOCKS5 overflow). From there you can open its Debian 12 OVAL fixes, its MSRC record, the KBs that fix it, and the updates that supersede those KBs.

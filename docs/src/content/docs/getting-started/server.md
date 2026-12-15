@@ -16,7 +16,7 @@ This is the smallest of the three paths. It is for anyone who wants to see the A
 - `curl`, plus network access for the image pulls and the feed downloads.
 - mise is not needed here. Only [the full stack](/vulnfeed/getting-started/full-stack/) uses it.
 
-The images are `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` at 0.1.3, pinned by digest in the compose file, for `linux/amd64` and `linux/arm64`. They are public, so the pull needs no login.
+The images are `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` at the repository's version, named by tag in the compose file, for `linux/amd64` and `linux/arm64`. They are public, so the pull needs no login.
 
 ## 1. Start the API
 

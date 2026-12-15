@@ -8,12 +8,12 @@ release:
 values:
   - ../../../values/ci/minimal-vulnfeed-client.yaml
 tests:
-  - it: runs the published vulnfeed-client 0.1.1 image, pinned by its index digest
+  - it: runs the published vulnfeed-client image, tagged with the chart version
     template: deployment.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/d-bryan/vulnfeed-client:0.1.1@sha256:32ed86ca9537495f8ecd5d4908cea49285ec3ede537488bf2ee32cc567425c7b
+          value: ghcr.io/d-bryan/vulnfeed-client:0.4.0
 
   - it: runs the given image
     template: deployment.yaml

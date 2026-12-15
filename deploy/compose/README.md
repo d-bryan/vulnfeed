@@ -4,7 +4,7 @@ The vulnfeed client ([`web/`](../../web)) and the vulnfeed server ([`server/`](.
 
 | File                                                       | What it is                                                                                    |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`compose.published.yaml`](compose.published.yaml)         | The published images of the client, `vulnfeed` and `vulnfeed-ingest`, pinned by digest        |
+| [`compose.published.yaml`](compose.published.yaml)         | The published images of the client, `vulnfeed` and `vulnfeed-ingest` (by the release's tag), and the demo data image (by digest) |
 | [`compose.yaml`](compose.yaml)                             | The client and the server built from `web/` and `server/`; includes the server's own compose |
 | [`compose.vulnfeed.yaml`](compose.vulnfeed.yaml)           | Merged over the server's compose file by `compose.yaml`: this stack's names, port and data    |
 | [`.env.example`](.env.example)                             | The settings you can change; copy it to `.env` here                                           |
@@ -13,7 +13,7 @@ The vulnfeed client ([`web/`](../../web)) and the vulnfeed server ([`server/`](.
 
 ## From published images
 
-No clone and no build: [`compose.published.yaml`](compose.published.yaml) runs the published images of the client (`ghcr.io/d-bryan/vulnfeed-client` 0.1.0) and the server (`vulnfeed` and `vulnfeed-ingest` 0.1.3), pinned by digest, for `linux/amd64` and `linux/arm64`. You need Podman or Docker with Compose 2.20 or later, and network access. Docker users type `docker compose` where these say `podman compose`.
+No clone and no build: [`compose.published.yaml`](compose.published.yaml) runs the published images of the client (`ghcr.io/d-bryan/vulnfeed-client`) and the server (`vulnfeed` and `vulnfeed-ingest`), all at the repository's version, for `linux/amd64` and `linux/arm64`. You need Podman or Docker with Compose 2.20 or later, and network access. Docker users type `docker compose` where these say `podman compose`.
 
 1. Download the compose file into an empty directory and start the app and the API:
 

@@ -60,8 +60,8 @@ Rules:
 | Command | Does |
 |---|---|
 | `mise trust && mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, pnpm, Python) |
-| `make spec-intake` | Read both spec files from `../server/api/` (`FROM_HEAD=1`: as committed at `HEAD`), check them, record the server version, the last commit that changed them, their hashes and the server version's image digests in `spec/spec.lock`, run `make spec` (ADR-0025). Run it after every server spec change and commit the result with the regenerated SDKs. The server's images are public, so no login is needed |
-| `make pin TAG=vX.Y.Z` | Historical rebuilds only: read both spec files of an old `d-bryan/vulnfeed` release at its tag. CI and `make release-pr` refuse the result |
+| `make spec-intake` | Read both spec files from `../server/api/` and the version from the root `VERSION` (`FROM_HEAD=1`: as committed at `HEAD`), check them, record the version, the last commit that changed the spec files and their hashes in `spec/spec.lock`, run `make spec` (ADR-0025, ADR-0028). The version is `v<VERSION>`, plus `+<short commit>` once the tag `v<VERSION>` exists and its spec differs, so the lock is the same before and after the tag. Run `git fetch --tags origin` first: `make release` pushes the tags without creating them in the owner's clone, and a clone without the tag `v<VERSION>` labels the SDKs differently from CI. It calls no registry. Run it after every server spec change or version change and commit the result with the regenerated SDKs |
+| `make pin TAG=vX.Y.Z` | Historical rebuilds only: read both spec files of an old `d-bryan/vulnfeed` release at its tag. CI refuses the result |
 | `make server-image` | Build the server's `serve` image from `../server/Dockerfile` as `SERVER_IMAGE` (default `localhost/vulnfeed:local`), with `ENGINE` (ADR-0028) |
 | `make dataset` | Replace `build/dataset/{full,partial}` with the invented data the server's `cmd/synthdata` writes through its real load code (ADR-0028). Needs no network and no image |
 | `make spec` | Verify both spec files, validate the 3.0 file, residual and parity checks, write `spec/derived/` |
@@ -73,9 +73,7 @@ Rules:
 | `make workflow-check` | Lint of every root workflow in `../.github/workflows/`: actions pinned by commit, fixed runner images, no tag pushes; `ci.yml` also publishes nothing and grants no write permission, except to its call of `docs.yml`, which deploys the docs site |
 | `make docs` | HTML and AsciiDoc references, render and link checks |
 | `make compat` | Regenerate the README compatibility table |
-| `make -s changelog` | Print the release pull request's SDK lines since the latest `sdk/v*` tag: API changes, Requirements (ADR-0024), Tooling; writes no file. release-please writes `CHANGELOG.md` and `VERSION` (ADR-0027) |
-| `make bump-check` | Check `VERSION` against the version rules (the minimum for release-please's bump) |
-| `make release-pr` | On the release pull request: regenerate every SDK, the docs and the compatibility table from the `VERSION` release-please set (no tag) |
+| `make bump-check` | Check `VERSION` against the version rules, with the latest release tag (`v*` from 0.4.0 on, before that `sdk/v*`); a bump that is too small names `make version VERSION=<minimum>` (ADR-0028) |
 | `make branch-check BASE_REF=master HEAD_REF=<branch>` | The SDK's copy of the branch flow rule (the root `ci.yml`'s `repo` job runs the repository's rule, and `ci-ok` is the required check; not in `make check`): fails when `BASE_REF` is `master` and `HEAD_REF` is neither `feature/<name>` nor `dependabot/...`, and when `HEAD_REF` is `master`. Without both, passes |
 | `make check` | Everything CI runs, including drift checks |
 
@@ -96,11 +94,11 @@ The milestones below are done: they were built as OpenSpec changes, now history 
 | **M3b Integration** | `add-integration-testing` | The generated dataset (first an ingest snapshot, ADR-0017, ADR-0022; ADR-0028 replaced it), local stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml` with the values of the invented records, the five examples. |
 | **M4 Customization** | `add-sdk-customization` | Operation filter (`health` and `ready` out), user agent, spec version file. |
 | **M5 Docs** | `add-api-docs` | HTML and AsciiDoc references with the handwritten sections. |
-| **M6 Release tooling** | `add-release-tooling` | Bump check, changelog, release prep, compatibility table. A release commit for `0.1.0` is ready for the owner to tag. |
+| **M6 Release tooling** | `add-release-tooling` | Bump check, compatibility table; its changelog and release prep ended with ADR-0028. A release commit for `0.1.0` is ready for the owner to tag. |
 
 ## Out of scope
 
-- Publishing to npm, Maven Central, PyPI or Go module tags.
+- Publishing to npm, Maven Central or PyPI. The Go module is the one exception: the owner's `make release` pushes `sdk/go/vX.Y.Z` beside the release tag (ADR-0028, monorepo ADR-M009).
 - OpenAPI 2.0 output.
 - Markdown, PlantUML and Confluence doc generators.
 - Languages beyond the five targets (C# and PowerShell are noted in ADR-0006 for later).

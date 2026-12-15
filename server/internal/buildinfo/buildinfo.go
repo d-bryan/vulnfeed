@@ -15,8 +15,8 @@ import (
 //
 //	-ldflags "-X github.com/d-bryan/vulnfeed/server/internal/buildinfo.version=0.1.4"
 //
-// scripts/release-archives.sh and the Dockerfile set it (a release is X.Y.Z, a
-// snapshot X.Y.Z-snapshot+<revision>). Empty in a plain `go build`.
+// GoReleaser (the archives), the release's images and scripts/package.sh set
+// it (a release is X.Y.Z, a snapshot X.Y.Z-snapshot+<revision>). Empty in a plain `go build`.
 var version string
 
 // Unversioned is what a build reports when it carries neither a link-time
@@ -78,10 +78,12 @@ func Version() string {
 //
 //  1. the -X link-time version, which every release and every build made by
 //     the repository's tooling sets;
-//  2. the main module's version, as `go install ...@server/vX.Y.Z` records it
-//     (the v prefix dropped). Go stamps it from VCS only when go.mod is at the
-//     repository root, which it is not in the monorepo, so a local build
-//     carries "(devel)" and is skipped;
+//  2. the main module's version, as `go install` records it from a module
+//     version (the v prefix dropped). Only the old tags `server/vX.Y.Z`, up to
+//     the last release before 0.4.0, make one: a release since then is
+//     installed from the archives or the images. Go stamps it from VCS only
+//     when go.mod is at the repository root, which it is not in the monorepo,
+//     so a local build carries "(devel)" and is skipped;
 //  3. 0.0.0-snapshot+<revision> from the VCS revision, with ".dirty" after it
 //     for a modified tree, or just 0.0.0-snapshot when there is no revision.
 func VersionIn(info *debug.BuildInfo, ok bool) string {

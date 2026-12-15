@@ -47,7 +47,8 @@ Check:
 - `TestReadsMatchRecorded`, after re-recording `testdata/upstream/reads.golden` at the new go-cpe (below), and whenever the parity feeds change;
 - `TestLoadFileStoresConvertedRows`, which holds the stored rows to `ConvertToModels` over every parity feed, and `TestParity`;
 - `TestEveryItemHasAStep` and `TestFieldCoverage`;
-- `TestHTTPPathsMatchUpstream`.
+- `TestHTTPPathsMatchUpstream`;
+- the `go-edlib` version go-cpe requires: `go.mod` stays at the same one, because title scores depend on it, and `.github/dependabot.yml` ignores newer ones.
 
 **Re-recording `reads.golden`.** The recorder needs go-cpe's `db` package, so it cannot run in this tree. Use a throwaway worktree at `ab8406a`, the last commit with the recorder (`upstream_reads_test.go`, on glebarez's driver): bump go-cpe there, bring over any fixture change, run `VULNFEED_RECORD_UPSTREAM=1 go test ./internal/source/cpe/ -run '^TestRecordUpstreamReads$'`, and copy `internal/source/cpe/testdata/upstream/reads.golden` back. A throwaway module that links go-cpe's `db` and copies that recorder works too. Its lists are sorted, so two recordings must be identical.
 

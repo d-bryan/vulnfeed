@@ -68,26 +68,36 @@ Every workflow in the monorepo's root `.github/workflows/` SHALL reference every
 - **WHEN** `make check` runs the workflow lint
 - **THEN** the check fails and names the file, the job and the step
 
-### Requirement: Tags only from the release tooling
-No root workflow SHALL push a git tag, and a root workflow that creates a GitHub Release SHALL run `gh release create` with `--verify-tag`, so a release never creates its tag. Tags are created only by release-please and by the release workflow's API call for `sdk/go/v*` (ADR-0027).
+### Requirement: No workflow creates a tag
+No root workflow SHALL push a git tag or create or move one through the API (`gh api` writing to a tag ref or to the tag objects; `release.yml` may read refs), and a root workflow that creates a GitHub Release SHALL run `gh release create` with `--verify-tag`, so a release never creates its tag. No workflow creates a tag: `make release` on the owner's machine pushes `vX.Y.Z` and `sdk/go/vX.Y.Z` (monorepo ADR-M009, ADR-0028).
 
 #### Scenario: Tag pushed from a workflow
-- **GIVEN** a root workflow step that runs `git push origin refs/tags/server/v1.0.0`
+- **GIVEN** a root workflow step that runs `git push origin refs/tags/v1.0.0`
 - **WHEN** `make check` runs the workflow lint
 - **THEN** the check fails and names the step
+
+#### Scenario: Tag made through the API
+- **GIVEN** a root workflow step that runs `gh api` with `-f ref=refs/tags/v1.0.0` on the repository's git refs, or with `--method PATCH` on a tag ref
+- **WHEN** `make check` runs the workflow lint
+- **THEN** the check fails and names the step, in `release.yml` as in any other workflow
+
+#### Scenario: Refs read in the release workflow
+- **GIVEN** a step of `release.yml` that reads a ref with `gh api`, without a field, `--input` or a method other than GET
+- **WHEN** `make check` runs the workflow lint
+- **THEN** the check passes
 
 #### Scenario: Release that would create its tag
 - **GIVEN** a root workflow step that runs `gh release create "$TAG"` without `--verify-tag`
 - **WHEN** `make check` runs the workflow lint
 - **THEN** the check fails and names the step
 
-#### Scenario: Another component's release
-- **GIVEN** a root workflow other than `ci.yml`, whose jobs push images with `packages: write`, run `gh release create "$TAG" --verify-tag` with `contents: write`, and create a tag through `gh api`
+#### Scenario: The release workflow
+- **GIVEN** a root workflow other than `ci.yml`, whose jobs push images with `packages: write` and run `gh release create "$TAG" --verify-tag` with `contents: write`
 - **WHEN** `make check` runs the workflow lint
 - **THEN** the check passes
 
 ### Requirement: No publishing or tagging
-The CI workflow (the root `ci.yml`) SHALL contain no job or step that publishes a package, pushes an image, creates or pushes a git tag (also through `gh api`) or creates a GitHub Release, and SHALL grant no write permission, with one exception: the job that calls the root `docs.yml`, which deploys the docs site, may hold `contents: write`. release-please creates the SDK's tags and releases (ADR-0027). The workflow lint SHALL fail when `ci.yml` is missing from the root workflows.
+The CI workflow (the root `ci.yml`) SHALL contain no job or step that publishes a package, pushes an image, creates or pushes a git tag (also through `gh api`) or creates a GitHub Release, and SHALL grant no write permission, with one exception: the job that calls the root `docs.yml`, which deploys the docs site, may hold `contents: write`. The release workflow, `release.yml`, creates the release of a pushed tag (monorepo ADR-M009). The workflow lint SHALL fail when `ci.yml` is missing from the root workflows.
 
 #### Scenario: Publish step added
 - **GIVEN** a step of `ci.yml` that runs `npm publish`

@@ -13,3 +13,7 @@ go.work.sum
 
 node_modules/
 .DS_Store
+
+# make package: staging and output (scripts/package.sh)
+/build/
+/dist/

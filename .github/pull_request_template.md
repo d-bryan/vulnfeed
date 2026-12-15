@@ -11,4 +11,4 @@
 - [ ] README, CONTRIBUTING and generated docs match the change (for the charts: `make -C deploy docs`).
 - [ ] A change to the charts, `deploy/values/dev/` or the Tiltfile: `make -C deploy e2e` passes.
 - [ ] A change to a workflow or a Makefile: it runs under act where it can (`make -C deploy ci`, `make -C web ci`), and `actionlint` is clean.
-- [ ] No chart `version:` bump: release-please raises it in its release pull request. Image pins and `appVersion` come from `scripts/bump-images.sh`, not by hand.
+- [ ] No hand edit of the version, a chart `version:` or `appVersion`, or the tag of the three published images: `make version VERSION=X.Y.Z` writes them, in a version pull request ([CONTRIBUTING.md](../CONTRIBUTING.md#releases)).

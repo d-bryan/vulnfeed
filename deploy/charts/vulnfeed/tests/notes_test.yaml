@@ -17,7 +17,7 @@ tests:
   - it: names the vulnfeed version it runs
     asserts:
       - matchRegexRaw:
-          pattern: vulnfeed 0\.1\.3 is installed
+          pattern: vulnfeed [0-9]+\.[0-9]+\.[0-9]+ is installed
 
   - it: names the mounted data image and points at /v1/sources
     asserts:

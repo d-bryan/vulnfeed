@@ -14,7 +14,7 @@ Prove the change works and report the evidence. Never say a step passed without 
 Run `git status --short` and `git diff --name-only master...HEAD`. Sort the changed paths:
 
 - **runtime:** `charts/*/templates/**`, `charts/*/values.yaml`, `charts/*/files/**`, `values/dev/**`, `kind/**`, `scripts/smoke.sh`, `compose/**`, and the root `Tiltfile` (`../Tiltfile` from `deploy/`; it moved to the repository root in MR-DEP-020)
-- **ci:** the root workflows `../.github/workflows/{ci,release-gate,release-charts}.yml`, `../.github/act/**`, `../.actrc`, `Makefile`, `scripts/*-check.sh`, `mise.toml` (the workflows and act files moved to the repository root in Phase 4)
+- **ci:** the root workflows `../.github/workflows/{ci,release}.yml`, `../.github/act/**`, `../.actrc`, `Makefile`, `scripts/*-check.sh`, `mise.toml` (the workflows and act files moved to the repository root in Phase 4)
 - **docs only:** `*.md`, `docs/**`
 
 If a `make` target named below doesn't exist yet (the plan builds them task by task), say so in the report. Don't skip it silently.
@@ -23,7 +23,7 @@ If a `make` target named below doesn't exist yet (the plan builds them task by t
 
 `make check`
 
-This covers version-check, lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, and repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt).
+This covers lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, and repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt).
 
 - Stop at the first failure.
 - Quote the failing lines, fix the cause, then re-run from this step.

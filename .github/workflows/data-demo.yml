@@ -4,11 +4,17 @@
 # each feed's terms and notice.
 #
 # Manual only, never on a push or a tag, and not called by ci.yml: publishing
-# third-party data is the owner's call per release (OWN-02), and it downloads
-# several GB from the feeds. Run it after the release's release-server.yml run
-# has published the ingest image, which does the export. The data itself is
-# arch-independent SQLite: the image has no RUN step, so the arm64 variant needs
-# no emulation.
+# third-party data is the owner's call (OWN-02), and it downloads several GB
+# from the feeds. The image has its own version, not the repository's: a new
+# one is needed only when the data schema changes or the data should be
+# refreshed. It runs on master and builds the ingest image from that commit, so
+# a schema change does not wait for a release (the release needs the new data,
+# and the data would need the release). The image's revision label and build
+# arguments name that commit. The data itself is arch-independent SQLite: the
+# image has no RUN step, so the arm64 variant needs no emulation.
+#
+# A version whose image exists is refused, never replaced. After it, put the new
+# digest in the compose files and the server chart (the version pull request).
 #
 # Permissions: contents: read, packages: write (GHCR push), both on the job.
 name: data-demo
@@ -16,8 +22,8 @@ name: data-demo
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag (server/vX.Y.Z) whose published ingest image does the export. The tags before the monorepo (v0.1.0 to v0.1.3) have no server/ directory and cannot be used"
+      version:
+        description: "Version to publish as vulnfeed-data:<version>-demo, X.Y.Z. Run it from master. A version whose image exists is refused"
         required: true
         type: string
 
@@ -39,66 +45,102 @@ jobs:
       run:
         working-directory: server
     env:
-      TAG: ${{ inputs.tag }}
+      VERSION: ${{ inputs.version }}
+      OWNER: ${{ github.repository_owner }}
       # Measured 2026-12-10: the export is 2.7 GiB (1.0 GiB compressed). 10 GiB
       # leaves room for the ingest image, its downloads under /tmp (not
       # measured) and BuildKit's copy of the context (deploy/README.md).
       MIN_FREE_GIB: "10"
     steps:
-      - id: ver
-        name: Check the tag and the free disk space
+      # Before the checkout and the login: nothing of another ref is fetched,
+      # and no credential is used, for a run that must be refused.
+      - name: Check the ref, the version and the free disk space
         # Before the checkout there is no server/ to run in.
         working-directory: .
+        env:
+          REF: ${{ github.ref }}
         run: |
-          if ! [[ $TAG =~ ^server/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "::error::tag must be server/vX.Y.Z, got '$TAG'"
+          if [ "$REF" != refs/heads/master ]; then
+            echo "::error::run this workflow from master, not from '$REF'"
             exit 1
           fi
-          # The image tags and the ingest image carry the bare version.
-          echo "version=${BASH_REMATCH[1]}" >>"$GITHUB_OUTPUT"
+          if ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must be X.Y.Z, got '$VERSION'"
+            exit 1
+          fi
           free=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
           echo "free on /: ${free} GiB (need ${MIN_FREE_GIB})"
           if [ "$free" -lt "$MIN_FREE_GIB" ]; then
             echo "::error::only ${free} GiB free on /, the demo export needs ${MIN_FREE_GIB} GiB; push the image by hand instead (server/deploy/README.md, Demo data image)"
             exit 1
           fi
+      # Asks GHCR for the tag's manifest with an anonymous pull token (the
+      # package is public) and tells three answers apart: 200, the version is
+      # taken; 404, it is free; anything else, including a network error or a
+      # refused token, means this could not find out, which stops the run
+      # rather than risk replacing an image.
+      - name: Refuse a version whose image exists
+        working-directory: .
+        run: |
+          ask_failed() {
+            echo "::error::could not ask GHCR whether vulnfeed-data:${VERSION}-demo exists ($1); nothing was published, run it again"
+            exit 1
+          }
+          repo="${OWNER}/vulnfeed-data"
+          token=$(curl -sSf --max-time 30 "https://ghcr.io/token?service=ghcr.io&scope=repository:${repo}:pull" | jq -r '.token // empty') || ask_failed "the pull token request failed"
+          [ -n "$token" ] || ask_failed "the pull token answer holds no token"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer ${token}" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+            "https://ghcr.io/v2/${repo}/manifests/${VERSION}-demo") || ask_failed "the manifest request failed"
+          case $code in
+          200)
+            echo "::error::ghcr.io/${repo}:${VERSION}-demo exists; an image is never replaced, use the next version"
+            exit 1
+            ;;
+          404) echo "ghcr.io/${repo}:${VERSION}-demo does not exist yet" ;;
+          *) ask_failed "HTTP $code" ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
-      # github.sha is the dispatched branch's tip, not the release; the image
-      # describes the tagged commit.
+      # The commit the image is built from and labelled with: the dispatched
+      # master's tip, which the checkout holds.
       - id: rev
-        name: The tagged commit
+        name: The commit
         working-directory: .
         run: echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Use the release's ingest image for the export
-        env:
-          OWNER: ${{ github.repository_owner }}
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          docker pull "ghcr.io/${OWNER}/vulnfeed-ingest:${VERSION}"
-          docker tag "ghcr.io/${OWNER}/vulnfeed-ingest:${VERSION}" localhost/vulnfeed-ingest:local
+      # Built here, not pulled: after a schema change no published ingest image
+      # can write the new schema yet. localhost/vulnfeed-ingest:local is the
+      # image make export runs.
+      - name: Build the ingest image from this commit
+        run: make image ENGINE=docker
       - name: Export the demo feeds (make data-demo-export)
         run: make data-demo-export ENGINE=docker
       - name: Free disk after the export
         run: df -h /
+      # Only now: setup-buildx makes a docker-container builder the current one,
+      # and a build with no --load on it keeps its image in BuildKit's cache. The
+      # two steps above build with the daemon's own builder, which is what
+      # compose needs to find localhost/vulnfeed-ingest:local (it cannot pull
+      # from localhost/). Only the multi-platform push below needs this builder.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository_owner }}/vulnfeed-data
           tags: |
-            type=semver,pattern={{version}},value=${{ steps.ver.outputs.version }},suffix=-demo
+            type=semver,pattern={{version}},value=${{ inputs.version }},suffix=-demo
           flavor: |
             latest=false
           labels: |
             org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
+      # This metadata-action has no `created` output: the time is the label.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: server/build/data-demo
@@ -109,7 +151,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            CREATED=${{ steps.meta.outputs.created }}
+            CREATED=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
             REVISION=${{ steps.rev.outputs.sha }}
             URL=${{ github.server_url }}/${{ github.repository }}
             VERSION=${{ steps.meta.outputs.version }}

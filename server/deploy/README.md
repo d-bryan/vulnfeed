@@ -12,8 +12,8 @@ there. Upgrading from a release that kept data in PostgreSQL? See
 [Upgrading from PostgreSQL](#upgrading-from-postgresql).
 
 Without a checkout, `compose.published.yaml` runs the released images
-(`ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest`, pinned by
-digest) with the same services, settings and variables as `compose.yaml`,
+(`ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest`, at the
+release's tag) with the same services, settings and variables as `compose.yaml`,
 but no settings file and no build; the README's quick start uses it. From a
 checkout, `VULNFEED_IMAGE` and `VULNFEED_INGEST_IMAGE` point
 `deploy/compose.yaml` at other images, such as those; unset, it builds and
@@ -475,15 +475,35 @@ Advisories** screen and its PAN-OS **CVEs by CPE** example come back empty,
 since both read Palo Alto data. Every other screen has data. Load Palo Alto
 yourself with `ingest cve --feed paloalto`.
 
-The image is published by hand, per release: the manual workflow
-`.github/workflows/data-demo.yml` takes a release tag, exports with that
-release's published ingest image, and pushes `linux/amd64` and `linux/arm64`
-(the data is the same for both; the stage has no `RUN`). It stops at the start
-when `/` has less than 10 GiB free: a GitHub-hosted `ubuntu-latest` runner
-documents 14 GB of SSD. If it does not fit, the owner builds and pushes it
-from a workstation instead (`podman build --platform linux/amd64,linux/arm64
+The image has its own version, not the repository's: publish a new one only
+when the data schema changes or the data should be refreshed. Most releases keep
+the pinned image (its digest is in `deploy/compose/compose.published.yaml` and
+the server chart's `values.yaml`).
+It is published by hand with the manual workflow
+`.github/workflows/data-demo.yml`, from `master` only (it refuses any other
+ref): the `version` input is `X.Y.Z`, the job builds the ingest image from that
+commit with `make image ENGINE=docker` (no published release is needed, so a
+schema change does not wait for one), exports the demo feeds, and pushes
+`ghcr.io/<owner>/vulnfeed-data:X.Y.Z-demo` for `linux/amd64` and `linux/arm64`
+(the data is the same for both; the stage has no `RUN`). The image's revision
+label and build arguments name that commit. A version whose image exists is
+refused, and so is a run that could not find out whether it exists (a network
+or token error); an image is never replaced. The job stops at the start when `/`
+has less than 10 GiB free: a GitHub-hosted `ubuntu-latest` runner documents
+14 GB of SSD. If it does not fit, the owner builds and pushes it from a
+workstation instead (`podman build --platform linux/amd64,linux/arm64
 --manifest ... --target data-demo build/data-demo`, then `podman manifest
 push`).
+
+After a schema change, run the workflow first and put the new digest in the
+version pull request. While the tag `vX.Y.Z` of the repository's `VERSION` does
+not exist, which is the case on a version pull request, the root `ci.yml`'s
+`integration-web` job also runs `make -C web demo-check`: the server and client
+images built from the checkout start on the pinned demo image and
+`examples/check-sources.sh` runs through the client. The five items in the
+image must be `ok` or `stale`; `never-loaded` or `unavailable` fails the job,
+because the server refuses data of another schema version. Run it locally with
+`make -C web images demo-check` (about 1 GB to pull the first time).
 
 ## Without compose
 

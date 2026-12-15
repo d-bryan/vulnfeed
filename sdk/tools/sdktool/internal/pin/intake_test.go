@@ -14,10 +14,10 @@ import (
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/source"
 )
 
-// workspaceRepo makes a monorepo-shaped repository: the server's legacy tag
-// v0.1.3, then the server's spec moved under server/api/ (its info.version,
-// 0.1.1, behind the tag, as in the real repository) beside an SDK directory. It returns the SDK
-// directory and the short SHA of the commit that holds the spec.
+// workspaceRepo makes a monorepo-shaped repository: the root VERSION (0.4.0)
+// and the server's spec under server/api/ (its info.version, 0.1.1, behind the
+// version, as in the real repository) beside an SDK directory. It returns the
+// SDK directory and the short SHA of the commit that holds the spec.
 func workspaceRepo(t *testing.T) (string, string) {
 	t.Helper()
 	top := t.TempDir()
@@ -30,15 +30,10 @@ func workspaceRepo(t *testing.T) (string, string) {
 			t.Fatal(err)
 		}
 	}
-	// The legacy tag is on the server's own layout (api/ at the top), so the
-	// monorepo's server/api/ files are not that release's files.
-	put("api/openapi.yaml", spec("0.1.1", ""))
-	put("api/openapi-3.0.yaml", []byte("openapi: 3.0.3\n"))
 	git(t, top, "init", "-q")
-	commitTree(t, top, "server")
-	git(t, top, "tag", "v0.1.3")
-	put("server/README.md", []byte("server\n"))
-	git(t, top, "mv", "api", "server/api")
+	put("VERSION", []byte("0.4.0\n"))
+	put("server/api/openapi.yaml", spec("0.1.1", ""))
+	put("server/api/openapi-3.0.yaml", []byte("openapi: 3.0.3\n"))
 	put("sdk/VERSION", []byte("0.1.4\n"))
 	commitTree(t, top, "monorepo")
 	return filepath.Join(top, "sdk"), strings.TrimSpace(git(t, top, "rev-parse", "--short=7", "HEAD"))
@@ -60,7 +55,7 @@ func commitTree(t *testing.T, dir, msg string) {
 }
 
 func ws(sdk string) source.Workspace {
-	return source.Workspace{R: run.Exec{}, Root: sdk, Dir: "../server/api"}
+	return source.Workspace{R: run.Exec{}, Root: sdk, Dir: "../server/api", VersionFile: "../VERSION"}
 }
 
 func oasdiffAnswers(f *run.Fake, root, breaking string) {
@@ -74,32 +69,45 @@ func firstIntake(t *testing.T) (string, string) {
 	t.Helper()
 	sdk, short := workspaceRepo(t)
 	f := run.NewFake()
-	registryImages(f, "0.1.3")
 	f.On(spectral, []byte("[]"), nil)
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("Intake = %v", err)
 	}
+	noRegistry(t, f)
 	return sdk, short
+}
+
+// noRegistry fails when a run touched a container registry or the server's images.
+func noRegistry(t *testing.T, f *run.Fake) {
+	t.Helper()
+	for _, c := range f.Calls() {
+		if strings.Contains(c, " pull ") || strings.Contains(c, "manifest") || strings.Contains(c, "image inspect") {
+			t.Errorf("ran %q; a workspace intake calls no registry", c)
+		}
+	}
 }
 
 // Scenarios: Workspace intake records its source; Workspace intake records the last commit that changed the spec
 func TestIntakeRecordsTheWorkspaceSource(t *testing.T) {
-	sdk, short := firstIntake(t)
+	sdk, _ := firstIntake(t)
 	l, err := lock.Read(filepath.Join(sdk, lock.Path))
 	if err != nil {
 		t.Fatal(err)
 	}
 	commit := strings.TrimSpace(git(t, sdk, "rev-parse", "HEAD"))
 	date := strings.TrimSpace(git(t, sdk, "show", "-s", "--format=%cs", "HEAD"))
-	if l.Server.Source != "workspace" || l.Server.Tag != "v0.1.3+"+short || l.Server.Version != "v0.1.3" ||
+	if l.Server.Source != "workspace" || l.Server.Tag != "v0.4.0" || l.Server.Version != "v0.4.0" ||
 		string(l.Server.Commit) != commit || l.Server.Dirty || string(l.PinnedAt) != date {
 		t.Fatalf("lock server = %+v, pinned_at %s", l.Server, l.PinnedAt)
 	}
 	if string(l.OpenAPI.InfoVersion) != "0.1.1" {
 		t.Fatalf("info_version = %s; the intake must not compare it with the server version", l.OpenAPI.InfoVersion)
 	}
-	if l.Images == nil || string(l.Images.Serve.Digest) != "sha256:0.1.3" || string(l.Images.Ingest.Digest) != "sha256:0.1.3" {
-		t.Fatalf("lock images = %+v, want the published images of v0.1.3", l.Images)
+	if l.Images != nil {
+		t.Fatalf("lock images = %+v, want none", l.Images)
+	}
+	if b, _ := os.ReadFile(filepath.Join(sdk, lock.Path)); strings.Contains(string(b), "images") {
+		t.Fatalf("spec/spec.lock mentions images:\n%s", b)
 	}
 	if err := lock.Verify(sdk); err != nil {
 		t.Fatal(err)
@@ -126,15 +134,79 @@ func TestRepeatedIntakeChangesNothingAndPullsNothing(t *testing.T) {
 		t.Fatalf("Intake = %v", err)
 	}
 	unchanged(t, sdk, before)
-	for _, c := range f.Calls() {
-		if strings.Contains(c, " pull ") {
-			t.Errorf("ran %q; the images of an unchanged server version come from the lock", c)
+	noRegistry(t, f)
+}
+
+// Scenario: Released server spec. The release's own CI runs on the tagged
+// commit, so creating the tag must not change what the intake writes.
+func TestIntakeWritesTheSameBytesBeforeAndAfterTheTag(t *testing.T) {
+	sdk, _ := firstIntake(t)
+	read := func() []byte {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(sdk, lock.Path))
+		if err != nil {
+			t.Fatal(err)
 		}
+		return b
+	}
+	before := read()
+	commitTree(t, filepath.Dir(sdk), "first intake")
+	git(t, sdk, "tag", "v0.4.0")
+	f := run.NewFake()
+	f.On(spectral, []byte("[]"), nil)
+	oasdiffAnswers(f, sdk, "No changes detected\n")
+	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
+		t.Fatalf("Intake after the tag = %v", err)
+	}
+	noRegistry(t, f)
+	if after := read(); !bytes.Equal(before, after) {
+		t.Fatalf("spec/spec.lock changed when the tag was created:\n%s\nvs\n%s", before, after)
 	}
 }
 
+// A lock written before the version moved to VERSION still holds the server's
+// images; the next intake drops them, because nothing reads them any more.
+func TestIntakeDropsTheImagesOfAnOlderLock(t *testing.T) {
+	sdk, _ := firstIntake(t)
+	old, err := lock.Read(filepath.Join(sdk, lock.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Images = &lock.Images{
+		Serve:  &lock.Image{Name: "ghcr.io/d-bryan/vulnfeed", Digest: "sha256:11"},
+		Ingest: &lock.Image{Name: "ghcr.io/d-bryan/vulnfeed-ingest", Digest: "sha256:22"},
+	}
+	if err := os.WriteFile(filepath.Join(sdk, lock.Path), lock.Marshal(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := run.NewFake()
+	f.On(spectral, []byte("[]"), nil)
+	oasdiffAnswers(f, sdk, "No changes detected\n")
+	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
+		t.Fatalf("Intake = %v", err)
+	}
+	noRegistry(t, f)
+	if l, _ := lock.Read(filepath.Join(sdk, lock.Path)); l.Images != nil {
+		t.Fatalf("lock images = %+v, want none", l.Images)
+	}
+}
+
+func TestIntakeWithABadVersionFileChangesNothing(t *testing.T) {
+	sdk, _ := firstIntake(t)
+	before := snapshot(t, sdk)
+	if err := os.WriteFile(filepath.Join(sdk, "../VERSION"), []byte("v0.4.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := run.NewFake()
+	err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "../VERSION") {
+		t.Fatalf("Intake = %v, want a failure naming ../VERSION", err)
+	}
+	unchanged(t, sdk, before)
+}
+
 // Scenario: Changed server spec. The lock moves to the spec's new commit;
-// CHANGELOG.md is release-please's (ADR-0027) and stays as it was.
+// CHANGELOG.md is not the intake's and stays as it was.
 func TestIntakeOfAChangedSpecMovesTheLockAndLeavesTheChangelog(t *testing.T) {
 	sdk, _ := firstIntake(t)
 	top := filepath.Dir(sdk)
@@ -153,15 +225,15 @@ func TestIntakeOfAChangedSpecMovesTheLockAndLeavesTheChangelog(t *testing.T) {
 	if err := Intake(f, ws(sdk), opts(sdk, ""), &bytes.Buffer{}); err != nil {
 		t.Fatalf("Intake = %v", err)
 	}
-	if l, _ := lock.Read(filepath.Join(sdk, lock.Path)); l.Server.Tag != "v0.1.3+"+next {
-		t.Fatalf("lock server = %+v, want the tag of %s", l.Server, next)
+	if l, _ := lock.Read(filepath.Join(sdk, lock.Path)); l.Server.Commit != lock.Quoted(strings.TrimSpace(git(t, top, "rev-parse", "HEAD"))) {
+		t.Fatalf("lock server = %+v, want the commit of %s", l.Server, next)
 	}
 	if b, _ := os.ReadFile(filepath.Join(sdk, "CHANGELOG.md")); string(b) != text {
 		t.Fatalf("CHANGELOG.md =\n%s\nwant it unchanged", b)
 	}
 	for _, c := range f.Calls() {
 		if strings.Contains(c, " changelog ") {
-			t.Errorf("ran %q; the API changes are listed by make changelog, not the intake", c)
+			t.Errorf("ran %q; the intake lists no API changes", c)
 		}
 	}
 }
@@ -179,7 +251,7 @@ func TestIntakeOfAnUncommittedEditIsDirty(t *testing.T) {
 		t.Fatalf("Intake = %v", err)
 	}
 	l, _ := lock.Read(filepath.Join(sdk, lock.Path))
-	if !l.Server.Dirty || l.Server.Tag != "v0.1.3+"+short+"-dirty" {
+	if !l.Server.Dirty || l.Server.Tag != "v0.4.0+"+short+"-dirty" {
 		t.Fatalf("lock server = %+v, want a dirty intake", l.Server)
 	}
 }
@@ -245,7 +317,7 @@ func TestCleanIntakeAfterADirtyOneComparesWithTheOldLocksCommit(t *testing.T) {
 	if !bytes.Equal(rec.base, spec("0.1.1", "")) {
 		t.Fatalf("diff base = %q, want the spec at the old lock's commit, not the dirty spec/upstream", rec.base)
 	}
-	if l, _ := lock.Read(filepath.Join(sdk, lock.Path)); l.Server.Dirty || l.Server.Tag != "v0.1.3+"+next {
+	if l, _ := lock.Read(filepath.Join(sdk, lock.Path)); l.Server.Dirty || l.Server.Tag != "v0.4.0" {
 		t.Fatalf("lock server = %+v, want a clean intake of %s", l.Server, next)
 	}
 }

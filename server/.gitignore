@@ -8,7 +8,7 @@ deploy/.env
 deploy/.e2e-config.yaml
 deploy/.e2e-export/
 deploy/tests/.env
-# Generated licence files (make licences) and release archives (make release-snapshot).
+# Generated licence files (make licences); the release archives are built by make package at the repository root.
 build/
 dist/
 # The default storage.dir of a host binary run from the repository root.

@@ -35,7 +35,7 @@ Sanity check: `make help` lists the targets. Helm plugins go into `.cache/helm` 
 
 ## From the published charts
 
-Every default is published on GHCR, pinned by its multi-platform index digest and pulled anonymously: the server (`ghcr.io/d-bryan/vulnfeed:0.1.3`), the client (`ghcr.io/d-bryan/vulnfeed-client:0.1.0`) and vulnfeed's demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`). No values are needed, and nothing is built or loaded into the node.
+Every default is published on GHCR and pulled anonymously: the server (`ghcr.io/d-bryan/vulnfeed`) and the client (`ghcr.io/d-bryan/vulnfeed-client`), each at the charts' version (a released chart adds the digest of its index), and vulnfeed's demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`), pinned by its multi-platform index digest. No values are needed, and nothing is built or loaded into the node.
 
 ### 1. Create the cluster and install
 
@@ -59,6 +59,8 @@ The charts are also published to GHCR as OCI charts from 0.3.0, so the clone is 
 helm install vulnfeed oci://ghcr.io/d-bryan/charts/vulnfeed --version 0.3.0 --wait --timeout 10m
 helm install vulnfeed-client oci://ghcr.io/d-bryan/charts/vulnfeed-client --version 0.3.0 --wait
 ```
+
+The newest version is on the repository's [Releases page](https://github.com/d-bryan/vulnfeed/releases).
 
 Sanity check: **Sources** in the app shows the five demo items as `ok`. The demo set has no Palo Alto data, whose terms forbid redistribution, so **CVE → Advisories** comes back empty.
 

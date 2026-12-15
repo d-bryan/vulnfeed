@@ -25,8 +25,8 @@ RUN make licences && mkdir -p /out && mv build/licences /out/licences
 # mounted there takes this directory's ownership, so ingest can write it.
 RUN mkdir -p /out/vfdata && chown 65532:65532 /out/vfdata
 # The version `vulnfeed version` reports, linked in with -X: the build has no
-# .git, so Go stamps nothing. A release passes X.Y.Z (release-server.yml,
-# release-images.sh); the make targets pass a snapshot such as
+# .git, so Go stamps nothing. A release passes X.Y.Z (release.yml's images
+# stage); the make targets pass a snapshot such as
 # 0.1.4-snapshot+4c21f38aaaa0 (scripts/snapshot-version.sh). The default is
 # for a build with no build argument (Tilt's --from-source): a valid SemVer,
 # not the label default below. The ingest, data and serve stages declare their

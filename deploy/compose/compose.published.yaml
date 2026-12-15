@@ -19,14 +19,16 @@
 # serve and ingest repeat the hardening of the server's deploy/compose.yaml and
 # deploy/compose.published.yaml (server/deploy/), and the client the hardening
 # of compose.yaml here; `make -C deploy compose-drift` compares them. The
-# images are pinned by the digest of their multi-platform index (linux/amd64,
-# linux/arm64), read from ghcr.io; the root scripts/bump-images.sh bumps them,
-# only to released versions (it does not touch the charts' version:).
+# vulnfeed images are named by the tag of the repository's version (the root
+# VERSION file; `make version VERSION=X.Y.Z` sets it here and everywhere else
+# that names it), multi-platform (linux/amd64, linux/arm64); the release builds
+# them, so until it does the tag does not exist. The demo data image has its
+# own version and is pinned by the digest of its index.
 name: vulnfeed-client
 
 services:
   client:
-    image: ghcr.io/d-bryan/vulnfeed-client:0.1.1@sha256:32ed86ca9537495f8ecd5d4908cea49285ec3ede537488bf2ee32cc567425c7b
+    image: ghcr.io/d-bryan/vulnfeed-client:0.4.0
     container_name: vulnfeed-client-web
     hostname: vulnfeed-client-web
     # nginx serves the app and proxies /v1 to the vulnfeed service; the image's
@@ -47,7 +49,7 @@ services:
       - vulnfeed
 
   vulnfeed:
-    image: ghcr.io/d-bryan/vulnfeed:0.1.3@sha256:3596c03d0c65694bab44e196639b3891e303086dc6239f2f2c858e1929671095
+    image: ghcr.io/d-bryan/vulnfeed:0.4.0
     container_name: vulnfeed-client-serve
     hostname: vulnfeed-serve
     # serve runs as UID 65532 and writes no file.
@@ -83,7 +85,7 @@ services:
   # It needs outbound network access to fetch the feeds.
   ingest:
     profiles: ['ingest']
-    image: ghcr.io/d-bryan/vulnfeed-ingest:0.1.3@sha256:6e6244b3d25dbb2ea4601346a561e86ce9be81ad92cd6b7a1dfa7ccdf7a2b3a8
+    image: ghcr.io/d-bryan/vulnfeed-ingest:0.4.0
     container_name: vulnfeed-client-ingest
     hostname: vulnfeed-ingest
     # The image's entry point is `vulnfeed ingest`; `run --rm ingest <source>`

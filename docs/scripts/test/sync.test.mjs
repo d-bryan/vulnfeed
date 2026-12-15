@@ -336,36 +336,34 @@ test('sync follows a template that the manifest renamed', async (t) => {
   assert.deepEqual(Object.keys(JSON.parse(await read(dataFile(root, 'schemas.json'))).templates), ['t_aaaaaaaa', 't_cccccccc']);
 });
 
-// Tags of the imported history: the server's are unprefixed, the others carry their component name.
-const releasesManifest = (extra = {}) => ({
+// One version series: releases.json holds the highest plain vX.Y.Z tag merged into HEAD. Other tags
+// (the old per-component ones, the Go module's sdk/go/vX.Y.Z) are never the repository's release.
+const releasesManifest = () => ({
   ...manifest,
-  data: { releases: { out: 'src/data/releases.json', components: ['alpha', 'beta', 'charts'], legacyUnprefixed: ['alpha'], ...extra } },
+  data: { releases: { out: 'src/data/releases.json' } },
 });
 
-test("sync writes each component's latest release tag merged into HEAD", async (t) => {
+test('sync writes the latest plain release tag merged into HEAD', async (t) => {
   const { root, repoRoot, outDir, repo } = await setup();
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const tag of ['v0.1.3', 'alpha/v0.9.0', 'alpha/v0.10.0', 'alpha/v1.0.0-rc.1', 'beta/v0.1.0', 'charts/v0.3.0', 'charts/v0.2.0']) await tagCommit(repo, tag);
+  for (const tag of ['v0.1.3', 'v0.9.0', 'v0.10.0', 'v1.0.0-rc.1', 'alpha/v9.0.0', 'sdk/go/v0.10.0']) await tagCommit(repo, tag);
   // A release tagged on a commit that HEAD does not contain is not listed.
   await run('git', ['-C', repoRoot, 'checkout', '--quiet', '-b', 'side']);
   await commitFiles(repo, { 'epsilon/side.txt': 'side\n' }, 'unmerged');
-  await tagCommit(repo, 'beta/v2.0.0');
+  await tagCommit(repo, 'v2.0.0');
   await run('git', ['-C', repoRoot, 'checkout', '--quiet', '-']);
-  const releases = releasesManifest();
-  const { dataFiles } = await sync({ repoRoot, manifest: releases, outDir });
+  const { dataFiles } = await sync({ repoRoot, manifest: releasesManifest(), outDir });
   assert.deepEqual(dataFiles, ['src/data/releases.json']);
   const text = await read(dataFile(root, 'releases.json'));
-  assert.equal(text, JSON.stringify({ alpha: 'v0.10.0', beta: 'v0.1.0', charts: 'v0.3.0' }, null, 2) + '\n');
+  assert.equal(text, JSON.stringify({ version: 'v0.10.0' }, null, 2) + '\n');
 });
 
-test('releases: a legacy tag is reported only for a component listed as legacy, never for another', async (t) => {
+test('releases: version is null while no plain release tag exists', async (t) => {
   const { root, repoRoot, outDir, repo } = await setup();
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const tag of ['v0.1.3', 'beta/v0.1.0']) await tagCommit(repo, tag);
+  for (const tag of ['alpha/v0.1.0', 'sdk/go/v0.4.0']) await tagCommit(repo, tag);
   await sync({ repoRoot, manifest: releasesManifest(), outDir });
-  assert.deepEqual(JSON.parse(await read(dataFile(root, 'releases.json'))), { alpha: 'v0.1.3', beta: 'v0.1.0', charts: null });
-  await sync({ repoRoot, manifest: releasesManifest({ legacyUnprefixed: [] }), outDir });
-  assert.deepEqual(JSON.parse(await read(dataFile(root, 'releases.json'))), { alpha: null, beta: 'v0.1.0', charts: null });
+  assert.deepEqual(JSON.parse(await read(dataFile(root, 'releases.json'))), { version: null });
 });
 
 test('a release tag made after a sync shows up in the next one', async (t) => {
@@ -373,16 +371,10 @@ test('a release tag made after a sync shows up in the next one', async (t) => {
   t.after(() => rm(root, { recursive: true, force: true }));
   const releases = releasesManifest();
   await sync({ repoRoot, manifest: releases, outDir });
-  assert.deepEqual(JSON.parse(await read(dataFile(root, 'releases.json'))).beta, null);
-  await tagCommit(repo, 'beta/v0.2.0');
+  assert.deepEqual(JSON.parse(await read(dataFile(root, 'releases.json'))).version, null);
+  await tagCommit(repo, 'v0.2.0');
   await sync({ repoRoot, manifest: releases, outDir });
-  assert.deepEqual(JSON.parse(await read(dataFile(root, 'releases.json'))).beta, 'v0.2.0');
-});
-
-test('releases: a component the manifest does not map is refused', async (t) => {
-  const { root, repoRoot, outDir } = await setup();
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await assert.rejects(sync({ repoRoot, manifest: releasesManifest({ components: ['alpha', 'nowhere'] }), outDir }), /releases: unknown component nowhere/);
+  assert.deepEqual(JSON.parse(await read(dataFile(root, 'releases.json'))).version, 'v0.2.0');
 });
 
 const SDK_FILES = {

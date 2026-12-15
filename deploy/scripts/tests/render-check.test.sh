@@ -11,6 +11,14 @@ trap 'rm -rf "$tmp"' EXIT
 export KUBE_VERSION
 fail=0
 
+# shellcheck source=../../../scripts/version-files.sh
+. "$here/../../../scripts/version-files.sh"
+v=$(version_read) || {
+	echo "FAIL the repository's VERSION is not X.Y.Z"
+	exit 1
+}
+r=$version_registry
+
 digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
 
 # chart <name> <manifest>: a chart with one template and empty values files.
@@ -46,6 +54,21 @@ spec:
 chart unpinned "$(pod docker.io/library/busybox:1.37)"
 chart volume-unpinned "$(imgvol docker.io/library/busybox:1.37.0)"
 chart volume-local "$(imgvol localhost/x:1)"
+# The one exception: the three published images at exactly VERSION, no digest.
+chart released "$(pod "$r/vulnfeed:$v")
+---
+$(pod "$r/vulnfeed-ingest:$v")
+---
+$(pod "$r/vulnfeed-client:$v")
+---
+$(pod "$r/vulnfeed:$v@$digest")"
+chart released-volume "$(imgvol "$r/vulnfeed:$v")"
+chart other-tag "$(pod "$r/vulnfeed:9.9.9")"
+chart suffix "$(pod "$r/vulnfeed:$v-rc1")"
+chart longer "$(pod "$r/vulnfeed:${v}1")"
+chart data-image "$(pod "$r/vulnfeed-data:$v")"
+chart other-owner "$(pod "ghcr.io/other/vulnfeed:$v")"
+chart other-registry "$(pod "docker.io/d-bryan/vulnfeed:$v")"
 chart nodeport "apiVersion: v1
 kind: Service
 metadata:
@@ -85,6 +108,14 @@ run 0 'render-check: ok' "a pinned, ClusterIP-only chart passes" good
 run nonzero 'unpinned image docker.io/library/busybox:1.37 ' "an image without a digest fails" unpinned
 run nonzero 'unpinned image docker.io/library/busybox:1.37.0 ' "an image volume without a digest fails" volume-unpinned
 run 0 'render-check: ok' "an image volume of a localhost/ image passes" volume-local
+run 0 'render-check: ok' "the published images at VERSION pass without a digest" released
+run 0 'render-check: ok' "an image volume of a published image at VERSION passes" released-volume
+run nonzero "unpinned image $r/vulnfeed:9.9.9 " "another tag of a published image fails" other-tag
+run nonzero "unpinned image $r/vulnfeed:$v-rc1 " "a suffix on the version fails" suffix
+run nonzero "unpinned image $r/vulnfeed:${v}1 " "a tag that only starts like the version fails" longer
+run nonzero "unpinned image $r/vulnfeed-data:$v " "the demo data image needs its digest" data-image
+run nonzero "unpinned image ghcr.io/other/vulnfeed:$v " "another owner needs a digest" other-owner
+run nonzero "unpinned image docker.io/d-bryan/vulnfeed:$v " "another registry needs a digest" other-registry
 run nonzero 'Service of type NodePort' "a NodePort Service fails with the minimal values" nodeport
 run nonzero 'kubeconform' "a manifest kubeconform rejects fails" invalid
 

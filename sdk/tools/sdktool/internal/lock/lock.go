@@ -43,11 +43,11 @@ type Lock struct {
 type Server struct {
 	Repo   string `yaml:"repo"`
 	Source string `yaml:"source"`
-	// Tag is the release tag; for a workspace intake, the server
-	// version the SDKs report as SERVER_TAG: vX.Y.Z when the spec is that
-	// release's, vX.Y.Z+<short commit> otherwise (MR-SDK-023).
+	// Tag is the release tag; for a workspace intake, the version the SDKs
+	// report as SERVER_TAG: vX.Y.Z, plus +<short commit> when the tag vX.Y.Z
+	// exists and its spec differs (MR-SDK-023, ADR-0028).
 	Tag string `yaml:"tag"`
-	// Version is the highest server release tag merged into HEAD (workspace only).
+	// Version is "v" and the root VERSION file's content (workspace only).
 	Version Quoted `yaml:"version,omitempty"`
 	// Commit is the tagged commit; for a workspace intake, the last commit that
 	// changed the spec files.
@@ -63,7 +63,8 @@ type File struct {
 	InfoVersion Quoted `yaml:"info_version,omitempty"`
 }
 
-// Images are the server's serve and ingest images.
+// Images are the server's serve and ingest images, recorded by a release pin
+// only; a workspace intake writes none (ADR-0028).
 type Images struct {
 	Serve  *Image `yaml:"serve,omitempty"`
 	Ingest *Image `yaml:"ingest,omitempty"`

@@ -65,7 +65,8 @@ func TestSemverPattern(t *testing.T) {
 }
 
 // The version is chosen in this order: the link-time value, a real module
-// version (go install ...@server/vX.Y.Z), then the VCS revision, then nothing.
+// version (what go install records for a module version, such as the old
+// server/vX.Y.Z tags), then the VCS revision, then nothing.
 // Whatever is chosen is valid SemVer and never "(devel)".
 func TestResolveVersion(t *testing.T) {
 	const rev = "4c21f38aaaa0123456789abcdef0123456789abc"

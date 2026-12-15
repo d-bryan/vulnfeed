@@ -74,3 +74,43 @@ func TestBumpCheckComparesWithTheSDKsTagInTheMonorepo(t *testing.T) {
 		t.Fatalf("BumpCheck = %q, %v", msg, err)
 	}
 }
+
+// tagged is a repository with one commit that every tag points to; it returns the SDK directory.
+func tagged(t *testing.T, tags ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	write(t, dir, "sdk/VERSION", "0.4.0\n")
+	commitAll(t, dir, "release")
+	for _, tag := range tags {
+		gitIn(t, dir, "tag", tag)
+	}
+	return filepath.Join(dir, "sdk")
+}
+
+func TestLatestTag(t *testing.T) {
+	tests := []struct {
+		name string
+		tags []string
+		want string
+	}{
+		{"no tags", nil, ""},
+		{"the SDK's tag and the server's old tag", []string{"sdk/v0.1.4", "v0.1.3"}, "sdk/v0.1.4"},
+		{"the monorepo's first tag wins", []string{"sdk/v0.1.4", "v0.1.3", "v0.4.0"}, "v0.4.0"},
+		{"a Go module tag changes nothing", []string{"sdk/v0.1.4", "v0.1.3", "v0.4.0", "sdk/go/v0.5.0"}, "v0.4.0"},
+		{"the Go module tag alone is no release", []string{"sdk/go/v0.5.0"}, ""},
+		{"an unprefixed tag below 0.4.0 is the server's", []string{"v0.3.9"}, ""},
+		{"versions compare as numbers", []string{"v0.9.0", "v0.10.0", "v0.4.0"}, "v0.10.0"},
+		{"a later tag of the same line", []string{"v0.4.0", "v0.4.1", "sdk/v0.1.4"}, "v0.4.1"},
+		{"a pre-release tag is no release", []string{"v0.4.0", "v0.5.0-rc1"}, "v0.4.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := Repo{Root: tagged(t, tt.tags...), R: run.Exec{}}
+			got, err := r.latestTag()
+			if err != nil || got != tt.want {
+				t.Fatalf("latestTag = %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+}
