@@ -28,7 +28,7 @@ name: vulnfeed-client
 
 services:
   client:
-    image: ghcr.io/d-bryan/vulnfeed-client:0.4.0
+    image: ghcr.io/d-bryan/vulnfeed-client:0.4.1
     container_name: vulnfeed-client-web
     hostname: vulnfeed-client-web
     # nginx serves the app and proxies /v1 to the vulnfeed service; the image's
@@ -49,7 +49,7 @@ services:
       - vulnfeed
 
   vulnfeed:
-    image: ghcr.io/d-bryan/vulnfeed:0.4.0
+    image: ghcr.io/d-bryan/vulnfeed:0.4.1
     container_name: vulnfeed-client-serve
     hostname: vulnfeed-serve
     # serve runs as UID 65532 and writes no file.
@@ -85,7 +85,7 @@ services:
   # It needs outbound network access to fetch the feeds.
   ingest:
     profiles: ['ingest']
-    image: ghcr.io/d-bryan/vulnfeed-ingest:0.4.0
+    image: ghcr.io/d-bryan/vulnfeed-ingest:0.4.1
     container_name: vulnfeed-client-ingest
     hostname: vulnfeed-ingest
     # The image's entry point is `vulnfeed ingest`; `run --rm ingest <source>`

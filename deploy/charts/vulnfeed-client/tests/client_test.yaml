@@ -13,7 +13,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/d-bryan/vulnfeed-client:0.4.0
+          value: ghcr.io/d-bryan/vulnfeed-client:0.4.1
 
   - it: runs the given image
     template: deployment.yaml

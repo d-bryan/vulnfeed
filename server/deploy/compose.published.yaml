@@ -22,7 +22,7 @@ name: vulnfeed-local
 
 services:
   vulnfeed:
-    image: ghcr.io/d-bryan/vulnfeed:0.4.0
+    image: ghcr.io/d-bryan/vulnfeed:0.4.1
     hostname: vulnfeed-serve
     container_name: vulnfeed-serve
     # serve runs as UID 65532 and writes no file.
@@ -52,7 +52,7 @@ services:
   #   podman compose -f compose.published.yaml run --rm ingest <source>
   ingest:
     profiles: ["ingest"]
-    image: ghcr.io/d-bryan/vulnfeed-ingest:0.4.0
+    image: ghcr.io/d-bryan/vulnfeed-ingest:0.4.1
     hostname: vulnfeed-ingest
     container_name: vulnfeed-ingest
     # The image's entry point is `vulnfeed ingest`; `run --rm ingest <source>`

@@ -2,6 +2,14 @@
 
 The history before 0.4.0 is in the components' own changelogs, `sdk/CHANGELOG.md` and `web/CHANGELOG.md`, and in the GitHub Releases of the earlier tags. From 0.4.0 on there is one history, for the whole repository.
 
+## 0.4.1 - 2026-12-15
+
+This release completes 0.4.0, whose release stopped before its last two steps: the charts did not reach `oci://ghcr.io/d-bryan/charts`, and the docs site was not deployed. The images and the files of 0.4.0 are complete. Nothing else changed.
+
+### Fixes
+
+- The release no longer stops after the GitHub Release is published (MONO-08).
+
 ## 0.4.0 - 2026-12-15
 
 One version for the repository. The server, the five SDKs, the web client and the two charts now release together, under one tag, `vX.Y.Z`, and the file `VERSION` holds that number. A release publishes the images `vulnfeed`, `vulnfeed-ingest` and `vulnfeed-client`, both charts, and one GitHub Release.
