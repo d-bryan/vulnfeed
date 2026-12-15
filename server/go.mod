@@ -8,9 +8,9 @@ require (
 	github.com/MaineK00n/go-paloalto-version v0.0.0-20250522233912-78724c69edda
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/hashicorp/go-version v1.9.0
-	github.com/hbollon/go-edlib v1.7.0
+	github.com/hbollon/go-edlib v1.8.0
 	github.com/inconshreveable/log15 v3.0.0-testing.5+incompatible
-	github.com/klauspost/compress v1.20.4
+	github.com/klauspost/compress v1.20.5
 	github.com/knqyf263/go-cpe v0.0.0-20201213041631-54f6ab28673f
 	github.com/knqyf263/go-rpm-version v0.0.0-20220614171824-631e686d1075
 	github.com/spf13/cobra v1.10.2
@@ -19,11 +19,11 @@ require (
 	github.com/vulsio/go-cve-dictionary v0.16.2
 	github.com/vulsio/goval-dictionary v0.15.3
 	github.com/vulsio/windows-vuln-feed v0.0.0-20261125090156-eaf98924d2a7
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.65.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v2 v2.4.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
@@ -56,8 +56,8 @@ require (
 	github.com/subosito/gotenv v1.6.0 // indirect
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/xerrors v0.0.0-20220907171357-04be3eba64a2 // indirect
 	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
 	gorm.io/gorm v1.25.7 // indirect
