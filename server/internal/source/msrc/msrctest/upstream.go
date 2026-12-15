@@ -8,6 +8,7 @@ package msrctest
 import (
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -37,11 +38,18 @@ type Upstream struct {
 	gets  int               // file requests served or refused
 }
 
+// Start starts a fake upstream that the caller closes. cmd/synthdata uses
+// it; a test uses New.
+func Start() *Upstream {
+	u := &Upstream{refs: map[string]string{}, files: map[string][]byte{}}
+	u.Server = httptest.NewServer(http.HandlerFunc(u.serve))
+	return u
+}
+
 // New starts a fake upstream that is closed when the test ends.
 func New(t *testing.T) *Upstream {
 	t.Helper()
-	u := &Upstream{refs: map[string]string{}, files: map[string][]byte{}}
-	u.Server = httptest.NewServer(http.HandlerFunc(u.serve))
+	u := Start()
 	t.Cleanup(u.Close)
 	return u
 }
@@ -52,6 +60,28 @@ func (u *Upstream) Publish(t *testing.T, ref, sha, vulnerabilities, supersedence
 	u.SetFile(sha, VulnerabilityFile, Gzip(t, vulnerabilities))
 	u.SetFile(sha, SupersedenceFile, Gzip(t, supersedence))
 	u.Point(ref, sha)
+}
+
+// DatasetSHA is the commit PublishDataset publishes: fixed, so a dataset
+// does not depend on when it was made.
+const DatasetSHA = "5eed0000000000000000000000000000d0000001"
+
+// PublishDataset publishes the invented dataset of cmd/synthdata as commit
+// DatasetSHA and points ref at it. The two documents are hand-written, like
+// every fixture of this package (design D11).
+func (u *Upstream) PublishDataset(ref string) error {
+	for path, doc := range map[string]string{
+		VulnerabilityFile: datasetVulnerabilities,
+		SupersedenceFile:  datasetSupersedence,
+	} {
+		body, err := gzipString(doc)
+		if err != nil {
+			return fmt.Errorf("compress %s: %w", path, err)
+		}
+		u.SetFile(DatasetSHA, path, body)
+	}
+	u.Point(ref, DatasetSHA)
+	return nil
 }
 
 // Point makes ref resolve to sha.
@@ -106,13 +136,21 @@ func (u *Upstream) serve(w http.ResponseWriter, r *http.Request) {
 // Gzip compresses s.
 func Gzip(t *testing.T, s string) []byte {
 	t.Helper()
+	b, err := gzipString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func gzipString(s string) ([]byte, error) {
 	var b bytes.Buffer
 	zw := gzip.NewWriter(&b)
 	if _, err := io.WriteString(zw, s); err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	if err := zw.Close(); err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
-	return b.Bytes()
+	return b.Bytes(), nil
 }
