@@ -10,7 +10,7 @@ Loaded when you touch `.claude/hooks/` or `.claude/settings.json`. Tests: `make 
 
 ## What each hook does
 
-All scripts are in `.claude/hooks/`, bash 3.2, with shared helpers in `lib.sh`. `settings.json` also sets `permissions.deny` for `git push`, `git tag`, `gh pr create` and `gh release`.
+All scripts are in `.claude/hooks/`, bash 3.2, with shared helpers in `lib.sh`. `settings.json` also sets `permissions.deny` for `git push`, `git tag`, `gh pr create`, `gh release`, and the release command in its two forms, the make target and its script.
 
 - **SessionStart** `session-start.sh`: exports the testcontainers variables, prints the branch and locked worktrees.
 - **PreToolUse**
