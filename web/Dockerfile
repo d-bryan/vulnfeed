@@ -12,7 +12,7 @@
 # compares them, so a major bump moves the pins and this image together).
 # The build stage runs on the builder's own platform: its output is static
 # files, so emulating arm64 here would only waste time.
-FROM --platform=$BUILDPLATFORM docker.io/library/node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
+FROM --platform=$BUILDPLATFORM docker.io/library/node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS build
 WORKDIR /src
 # pnpm at the version package.json's packageManager names, through corepack.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
