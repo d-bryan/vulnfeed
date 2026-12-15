@@ -33,7 +33,7 @@ Everything on every pull request, one version with GoReleaser, and the docs site
 2. **The checks are `make` targets, scripts and pinned tools**, so a developer runs the same thing locally. The two integration jobs build the images they test: `integration-sdk` the server's serve and ingest images, `integration-web` the server's and the client's.
 3. **`ci-ok` is the one required check.** It needs every job except `docs`, always runs, and passes only when each of them succeeded. A job that failed, was cancelled or was skipped fails it.
 4. **Concurrency.** A new push to a pull request cancels its older run. Every other run is alone in its group, `ci-<run id>`, so runs on `master` and on tags are never cancelled.
-5. **The token is read-only** (`contents: read`), and no check uses a secret (there is no personal access token), so pull requests from forks and from Dependabot run the same checks. One job declares more: `docs` grants `contents: write` to `docs.yml`, for its deploy job.
+5. **The token is read-only** (`contents: read`), and no check uses a secret or a personal access token, so pull requests from forks and from Dependabot run the same checks. One job declares more: `docs` grants `contents: write` to `docs.yml`, for its deploy job.
 6. **The `breaking-api` label and the required `!` commit are gone**, with `scripts/contract-breaking.sh`. oasdiff still fails a breaking change without a major `info.version` increase (`make -C server api-breaking`).
 
 ### The docs site

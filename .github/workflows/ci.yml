@@ -4,7 +4,7 @@
 # succeeded. docs comes last: it builds the docs site after ci-ok has passed,
 # deploys it from master, and blocks nothing.
 # The checks are make targets, scripts and pinned tools, so they run locally.
-# No job uses a secret, and the token is read-only except for the docs site's
+# No check uses a secret, and the token is read-only except for the docs site's
 # deploy. Actions are pinned by commit SHA, with the release in a comment.
 # The model is ADR-M009.
 name: ci
@@ -490,9 +490,10 @@ jobs:
           fi
 
   # Not needed by ci-ok: a docs failure is visible and stops only the site's
-  # deploy. Skipped on a tag, where the site would name a release that is not
-  # out yet. The write permission is for docs.yml's deploy job alone; its build
-  # job narrows itself to read.
+  # deploy. Skipped on a tag because the release workflow deploys the site
+  # itself, after the packages are out, once release.yml exists. The write
+  # permission is for docs.yml's deploy job alone; its build job narrows itself
+  # to read.
   docs:
     needs: ci-ok
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
