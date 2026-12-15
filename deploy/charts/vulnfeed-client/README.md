@@ -1,6 +1,6 @@
 # vulnfeed-client
 
-![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.1](https://img.shields.io/badge/AppVersion-0.1.1-informational?style=flat-square)
+![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.4.0](https://img.shields.io/badge/AppVersion-0.4.0-informational?style=flat-square)
 
 The vulnfeed web client (nginx), which proxies /v1 to the vulnfeed API.
 
@@ -11,9 +11,10 @@ default). Any `Host` other than localhost, `127.0.0.1`, `[::1]` and
 
 ## Install
 
-`image` defaults to the published `ghcr.io/d-bryan/vulnfeed-client:0.1.1`,
-pinned by its index digest, which the nodes pull anonymously. Set it to
-another digest-pinned reference, or to a local build loaded into the cluster.
+`image` defaults to the published `ghcr.io/d-bryan/vulnfeed-client:0.4.0`, the chart's own
+version, which the nodes pull anonymously; the chart of a release adds the
+digest of its index. Set it to another digest-pinned reference, or to a local
+build loaded into the cluster.
 
 ```sh
 helm install vulnfeed-client charts/vulnfeed-client --wait
@@ -44,7 +45,7 @@ Kubernetes: `>=1.30.0-0`
 |-----|------|---------|-------------|
 | nameOverride | string | `""` |  |
 | fullnameOverride | string | `""` |  |
-| image | string | `"ghcr.io/d-bryan/vulnfeed-client:0.1.1@sha256:32ed86ca9537495f8ecd5d4908cea49285ec3ede537488bf2ee32cc567425c7b"` | The client image: vulnfeed-client 0.1.1 from GHCR, pinned by its multi-platform index digest (linux/amd64, linux/arm64) and pulled anonymously. Tilt replaces it with its own build (values/dev/). Another image is pinned by digest, or a `localhost/<name>:<tag>` build loaded into the cluster. |
+| image | string | `"ghcr.io/d-bryan/vulnfeed-client:0.4.0"` | The client image of this chart's version from GHCR, for linux/amd64 and linux/arm64, pulled anonymously. In git it is named by tag: a digest exists only once the release has built the image, and the packaged chart of a release carries it. Tilt replaces it with its own build (values/dev/). Another image is pinned by digest, or a `localhost/<name>:<tag>` build loaded into the cluster. |
 | imagePullSecrets | list | `[]` |  |
 | replicas | int | `1` |  |
 | server | object | `{"port":8080,"serviceName":"vulnfeed","url":""}` | The vulnfeed API that nginx proxies /v1 to. By default it is the server chart's Service, by its fully qualified name in this namespace. |
