@@ -34,7 +34,7 @@ The web client has no release of its own. Its version is the repository's one ve
 
 1. runs every check on the tagged commit, `make check`, the nginx test and the integration suite of web among them;
 2. builds `web/Dockerfile` with the repository root as the context, for `linux/amd64` and `linux/arm64`, and pushes `ghcr.io/d-bryan/vulnfeed-client:X.Y.Z`, never `latest`, with OCI labels (the `source` label links the package to this repository);
-3. packs the built site and the nginx template as `vulnfeed-client_X.Y.Z` in the GitHub Release, and the chart `vulnfeed-client-X.Y.Z.tgz` with the three image references pinned by digest.
+3. packs the built site and the nginx template as `vulnfeed-client_X.Y.Z` in the GitHub Release, and the chart `vulnfeed-client-X.Y.Z.tgz` with its `vulnfeed-client` image reference pinned by digest.
 
 `make package` at the root builds the same files without publishing. A bad release is never repaired by moving a tag: the next patch version fixes it. After the first release, the package's visibility is set to public once, in its settings on GitHub. The client's releases before 0.4.0 were tagged `web/vX.Y.Z`; `web/CHANGELOG.md` is their history.
 

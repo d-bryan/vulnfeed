@@ -98,7 +98,7 @@ The milestones below are done: they were built as OpenSpec changes, now history 
 
 ## Out of scope
 
-- Publishing to npm, Maven Central, PyPI or Go module tags.
+- Publishing to npm, Maven Central or PyPI. The Go module is the one exception: the owner's `make release` pushes `sdk/go/vX.Y.Z` beside the release tag (ADR-0028, monorepo ADR-M009).
 - OpenAPI 2.0 output.
 - Markdown, PlantUML and Confluence doc generators.
 - Languages beyond the five targets (C# and PowerShell are noted in ADR-0006 for later).

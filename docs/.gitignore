@@ -6,7 +6,7 @@ bin/
 deploy/.env
 deploy/.e2e-config.yaml
 deploy/tests/.env
-# Generated licence files (make licences) and release archives (make release-snapshot).
+# Build output: dist/ is the built site; build/ is scratch space.
 build/
 dist/
 

@@ -58,6 +58,8 @@ helm install vulnfeed oci://ghcr.io/d-bryan/charts/vulnfeed --version 0.3.0 --wa
 helm install vulnfeed-client oci://ghcr.io/d-bryan/charts/vulnfeed-client --version 0.3.0 --wait
 ```
 
+0.3.0 is the newest chart so far; the newest version is on the repository's [Releases page](https://github.com/d-bryan/vulnfeed/releases).
+
 ## Prerequisites
 
 For the checks and the local stack:

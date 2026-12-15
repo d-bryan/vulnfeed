@@ -17,8 +17,10 @@ history has `staging` merges. `staging` is retired.
 - To release, follow the root [`CONTRIBUTING.md`](../CONTRIBUTING.md#releases):
   `make version`, a pull request, then the owner's `make release`. The tag
   `vX.Y.Z` starts the root `release.yml`, whose `charts` stage packages both
-  charts from a copy of the tagged commit, in which the three image
-  references carry the digests the `images` stage pushed, and pushes them to
+  charts from a copy of the tagged commit, in which the image references of
+  `vulnfeed` and `vulnfeed-client` (the only ones of the three published
+  images the charts name) carry the digests the `images` stage pushed, and
+  pushes them to
   `oci://ghcr.io/d-bryan/charts`; the same packages are assets of the GitHub
   Release. The first push creates the GHCR packages `charts/vulnfeed` and
   `charts/vulnfeed-client` as private; the owner makes them public once, in

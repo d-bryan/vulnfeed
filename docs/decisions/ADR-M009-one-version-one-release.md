@@ -41,12 +41,14 @@ Everything on every pull request, one version with GoReleaser, and the docs site
 1. **`docs.yml` is called last.** `docs` in `ci.yml` needs `ci-ok`, so the site is built only after everything else has been built, tested and integrated. The sync reads source files, not build outputs; the order matters because the earlier jobs prove that those files match the code they were generated from.
 2. **It is built and checked on every pull request whose checks pass**, so a change elsewhere that breaks a page shows there.
 3. **Each push to `master` that passes deploys it**, and so does a manual run of `docs.yml` from `master`. There is no schedule.
-4. **On a tag, `ci.yml` skips `docs`.** The release workflow builds and deploys the site as its last stage, so the release's own docs deploy comes after its packages are out.
+4. **On a tag, `ci.yml` skips `docs`.** Once the release part is in effect, the release workflow builds and deploys the site as its last stage, so the release's own docs deploy comes after its packages are out.
 5. **It blocks nothing** (ADR-M007). It runs after the required check, so a docs failure is visible and stops only the site's deploy.
 6. **Only the deploy job can write**, to push `gh-pages`. It has no checkout and runs no repository code. GitHub refuses a called workflow whose nested jobs ask for more than the caller grants, also when they are skipped, so a workflow that calls `ci.yml` or `docs.yml` must grant `contents: write` to that call.
 7. **The sync reads the checkout, not a commit.** ADR-M007 has the link check read the commit the sync reads. The sync, its link check included, now reads the files on disk: a file counts when git tracks it, or when it is untracked and not ignored. A link to a path that is not in the checkout fails the docs build. In CI the checkout and the commit are the same.
 
 ### One version and one release
+
+This section is the release part: it takes effect with the pull request that adds `release.yml`.
 
 1. **The root file `VERSION` holds the version of everything**: server, SDKs, web client and charts. `make version VERSION=X.Y.Z` writes it and everything derived from it, and drafts the `CHANGELOG.md` section. `scripts/version-check.sh` fails CI when any of these disagree, and on a tag that is not `v` plus `VERSION`. The first version is 0.4.0.
 2. **A release is one pull request and one command.** `make release`, on the owner's machine, checks that the checkout is a clean `master` equal to `origin/master` and that `ci-ok` passed on the commit, then pushes `vX.Y.Z` and `sdk/go/vX.Y.Z` together. Go resolves the module in `sdk/go/` from the second. No workflow creates a tag.
@@ -66,5 +68,5 @@ release-please, its configuration, the per-component release workflows and their
 - A new job must be added to `ci-ok`'s `needs`. A test holds the two together (`sdk/tools/sdktool/repocheck/workflow_shape_test.go`).
 - The job names changed. The ruleset of `master` requires `ci-ok` alone, so it needs no change.
 - Deploys of the docs site queue in one concurrency group, `docs-pages`. GitHub runs one job of a group at a time, keeps one waiting, and cancels a waiting one when a newer one arrives. It takes them in the order in which each started to wait, which it does not guarantee, and never by commit. So when an older commit's checks finish after a newer commit's, the older site is deployed last, until the next deploy. Running `docs.yml` by hand from `master` puts the newest one back.
-- A web-only fix gives every component a new version, and between the merge of a version pull request and the end of its release, the compose files and charts on `master` name images that do not exist yet. Both come with the release.
-- The Go SDK's version is public as soon as `make release` pushes its tag, before the release's own CI run, and Go's module proxy may keep it for good. The command requires a passing `ci-ok` on the same commit, so this matters only if publishing fails. 
+- A web-only fix gives every component a new version, and between the merge of a version pull request and the end of its release, the compose files and charts on `master` name images that do not exist yet. Both come with the release part.
+- The Go SDK's version is public as soon as `make release` pushes its tag, before the release's own CI run, and Go's module proxy may keep it for good. The command requires a passing `ci-ok` on the same commit, so this matters only if publishing fails. This too comes with the release part.

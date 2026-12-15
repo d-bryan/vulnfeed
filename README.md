@@ -32,7 +32,7 @@ mise run //server:check         # one component; or `mise run :check` inside it
 mise run git-hooks              # optional: the pre-commit rules in .githooks/
 ```
 
-The root `Makefile` delegates to the component Makefiles without mise: `make <target>-<component>` runs `make -C <component> <target>` (`make check-server`, `make test-unit-sdk`; `charts` is an alias for `deploy`), `make check`, `build`, `test` and `lint` run that target in every component that has it, and `make release-<component>` is a local dry run (publishing happens only in CI). `make help` lists them. It installs nothing: run `make install-web` and `make tools-deploy` first on a fresh clone.
+The root `Makefile` delegates to the component Makefiles without mise: `make <target>-<component>` runs `make -C <component> <target>` (`make check-server`, `make test-unit-sdk`; `charts` is an alias for `deploy`), `make check`, `build`, `test` and `lint` run that target in every component that has it, and `make package` builds a whole release locally into `dist/`, with nothing published. `make release` is the owner's, the one command that tags and pushes a release (see [`CONTRIBUTING.md`](CONTRIBUTING.md#releases)). `make help` lists them. It installs nothing: run `make install-web` and `make tools-deploy` first on a fresh clone.
 
 Each component's own README covers running it: [`server/README.md`](server/README.md) for a self-hosted server, [`deploy/README.md`](deploy/README.md) for a local kind cluster with Tilt (`mise run stack:up` at the root, `mise run //:stack:up` from inside a component), [`web/README.md`](web/README.md) for the demo client. [`deploy/compose/README.md`](deploy/compose/README.md) runs the client and the server together with Compose, from the published images or built from source. The [documentation site](https://d-bryan.github.io/vulnfeed/) explains how the parts fit together.
 
@@ -49,7 +49,7 @@ flowchart LR
   docs["docs/\n(Astro site)"]
 
   server -- "openapi-3.0.yaml, openapi.yaml" --> sdk
-  server -- "serve/ingest image digests (integration stack)" --> sdk
+  server -- "Dockerfile (the serve image the integration stack builds)" --> sdk
   sdk -- "@d-bryan/vulnfeed-sdk-fetch + specVersion" --> web
   server -- "deploy/compose.yaml (stack compose include, compose-drift)" --> deploy
   server -- "images, Dockerfile, examples/check-sources.sh" --> deploy
@@ -57,8 +57,8 @@ flowchart LR
   sdk -- "examples/go/kb-superseded (smoke)" --> deploy
   server -- "spec, config.yaml, schemas, diagrams" --> docs
   sdk -- "derived spec, SDK metadata, Go module, TS packages" --> docs
-  web -- "release tag, HEAD" --> docs
-  deploy -- "release tag, HEAD" --> docs
+  web -- "HEAD" --> docs
+  deploy -- "HEAD" --> docs
 ```
 
 A pull request that changes an interface updates every component it reaches; [`CLAUDE.md`](CLAUDE.md) lists the main propagation rules, and cross-component designs live in [`design/`](design/README.md).
