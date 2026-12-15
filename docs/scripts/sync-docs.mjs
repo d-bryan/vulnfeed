@@ -73,12 +73,9 @@ function makeReader(repoRoot, components) {
 /** `{ "commit": "<sha>" }`: the commit the output was generated from. */
 const renderProvenance = ({ sha }) => JSON.stringify({ commit: sha }, null, 2) + '\n';
 
-/** `{ "<component>": "vX.Y.Z" | null }`: each component's latest release tag merged into `HEAD`. */
-async function renderReleases({ tags }, cfg) {
-  const all = await tags();
-  const legacy = new Set(cfg.legacyUnprefixed ?? []);
-  const entries = [...cfg.components].sort().map((c) => [c, latestRelease(all, c, { legacy: legacy.has(c) })]);
-  return JSON.stringify(Object.fromEntries(entries), null, 2) + '\n';
+/** `{ "version": "vX.Y.Z" | null }`: the repository's latest plain release tag merged into `HEAD`. */
+async function renderReleases({ tags }) {
+  return JSON.stringify({ version: latestRelease(await tags()) }, null, 2) + '\n';
 }
 
 /** Build `api.json` from the server spec, once the SDK spec carries the same operations. */
@@ -136,9 +133,7 @@ function dataGenerators(manifest) {
     generators.push({ out: data.provenance.out, components: [], render: renderProvenance });
   }
   if (data.releases) {
-    const unknown = data.releases.components.filter((c) => !(c in manifest.components));
-    if (unknown.length) throw new Error(`releases: unknown component ${unknown.join(', ')}: add it to "components" in the manifest`);
-    generators.push({ out: data.releases.out, components: [], render: (ctx) => renderReleases(ctx, data.releases) });
+    generators.push({ out: data.releases.out, components: [], render: (ctx) => renderReleases(ctx) });
   }
   if (data.api) {
     generators.push({ out: data.api.out, components: [data.api.component, data.api.sdkComponent], render: (ctx) => renderApi(ctx, data.api) });

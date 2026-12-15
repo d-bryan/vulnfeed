@@ -2,11 +2,15 @@ import { SERVER_TAG } from './versions';
 import { serverTagTarget } from './serverTagTarget';
 
 describe('serverTagTarget', () => {
-  it('links a release version to its server/vX.Y.Z release', () => {
-    expect(serverTagTarget('v0.1.3')).toEqual({
-      url: 'https://github.com/d-bryan/vulnfeed/releases/tag/server/v0.1.3',
-      title: 'Release server/v0.1.3 on GitHub',
+  // One version and one tag, vX.Y.Z (ADR-M009); the server's v0.1.3 is a plain tag too.
+  it('links a release version to its vX.Y.Z release', () => {
+    expect(serverTagTarget('v0.4.0')).toEqual({
+      url: 'https://github.com/d-bryan/vulnfeed/releases/tag/v0.4.0',
+      title: 'Release v0.4.0 on GitHub',
     });
+    expect(serverTagTarget('v0.1.3')?.url).toBe(
+      'https://github.com/d-bryan/vulnfeed/releases/tag/v0.1.3',
+    );
   });
 
   it('links a version with a commit to the commit, not to the release it follows', () => {
@@ -33,7 +37,7 @@ describe('serverTagTarget', () => {
     '',
     'v0.1',
     '0.1.3',
-    'server/v0.1.3',
+    'server/v0.1.3', // the old per-component tag is not a version the SDK reports
     'v0.1.3-dirty', // a dirty tag always carries its commit
     'v0.1.3+',
     'v0.1.3+0a3515', // shorter than a short commit

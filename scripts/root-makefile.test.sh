@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests for the root Makefile: <target>-<component> delegates to
 # `make -C <component> <target>`, the aggregates reach exactly the
-# components that have the target, and release-<component> reaches only a
-# dry run. $(MAKE) is replaced with a stub that records its arguments, so no
+# components that have the target, and no release-<component> target exists
+# (there is one release, `make release`, ADR-M009). $(MAKE) is replaced with a stub that records its arguments, so no
 # component target runs. The last block checks the Makefile's component
 # lists against the component Makefiles, so they cannot drift.
 set -u
@@ -39,6 +39,7 @@ run_case() {
 
 nl='
 '
+has_target() { grep -Eq "^$2:" "$root/$1/Makefile"; }
 run_case "check-server delegates" 0 "-C server check" check-server
 run_case "a hyphenated target keeps its name" 0 "-C sdk test-unit" test-unit-sdk
 run_case "build-typescript-fetch-sdk" 0 "-C sdk build-typescript-fetch" build-typescript-fetch-sdk
@@ -51,12 +52,6 @@ run_case "check: every component" 0 "-C server check${nl}-C sdk check${nl}-C web
 run_case "build: no deploy" 0 "-C server build${nl}-C sdk build${nl}-C web build${nl}-C docs build" build
 run_case "test: server, web, docs" 0 "-C server test${nl}-C web test${nl}-C docs test" test
 run_case "lint: no sdk" 0 "-C server lint${nl}-C web lint${nl}-C deploy lint${nl}-C docs lint" lint
-run_case "release-server is a snapshot" 0 "-C server release-snapshot" release-server
-run_case "release-sdk runs the release checks" 0 "-C sdk release-files" release-sdk
-run_case "release-web passes TAG to the act run" 0 "-C web ci-release TAG=web/v0.1.0" release-web TAG=web/v0.1.0
-run_case "release-deploy is the dry run, not deploy's release" 0 "-C deploy ci-release" release-deploy
-run_case "release-charts is the same dry run" 0 "-C deploy ci-release" release-charts
-run_case "release-docs refuses" 2 "" release-docs
 # package runs the script and no component target, so $(MAKE) is never called:
 # a dry run shows the one command.
 if [ "$(make --no-print-directory -C "$root" -n package 2>&1)" = "scripts/package.sh" ]; then
@@ -102,6 +97,36 @@ else
 	echo "FAIL version-check: make -n does not print exactly scripts/version-check.sh"
 	fail=1
 fi
+# The release is one command at the root. No per-component release exists: the
+# root defines no release-<component> target, no component Makefile defines
+# release or the targets it was built from, and the help names none.
+per_component=$(grep -E '^release-[a-z]+[a-z ]*:' "$root/Makefile" || true)
+if [ -z "$per_component" ]; then
+	echo "ok   the root Makefile defines no release-<component> target"
+else
+	echo "FAIL the root Makefile defines: $per_component"
+	fail=1
+fi
+if make --no-print-directory -C "$root" help | grep -qE '^  release-[a-z]'; then
+	echo "FAIL help lists a release-<component> target"
+	fail=1
+else
+	echo "ok   help lists no release-<component> target"
+fi
+release_fail=0
+for c in server sdk web deploy docs; do
+	for target in release release-snapshot release-test ci-release; do
+		if has_target "$c" "$target"; then
+			echo "FAIL $c/Makefile still defines $target"
+			release_fail=1
+		fi
+	done
+done
+if [ "$release_fail" -eq 0 ]; then
+	echo "ok   no component Makefile defines a release target"
+else
+	fail=1
+fi
 run_case "no target prints help only" 0 ""
 run_case "help" 0 "" help
 
@@ -110,7 +135,6 @@ run_case "help" 0 "" help
 # check-docs, which is right only while docs has no check target.
 lists_fail=0
 list() { sed -n "s/^$1[[:space:]]*:=[[:space:]]*//p" "$root/Makefile"; }
-has_target() { grep -Eq "^$2:" "$root/$1/Makefile"; }
 for pair in CHECK_COMPONENTS:check BUILD_COMPONENTS:build TEST_COMPONENTS:test LINT_COMPONENTS:lint; do
 	var=${pair%%:*} target=${pair#*:}
 	members=" $(list "$var") "

@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
       # Branch names come from whoever opens the pull request: they reach the
       # shell only as environment variables. Empty on a push, which passes.
-      - name: only feature, dependabot and release-please branches merge into master
+      - name: only feature and dependabot branches merge into master
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
@@ -206,8 +206,8 @@ jobs:
         run: make spec
       - name: fail if api/ differs from the committed spec
         run: git diff --exit-code api/
-      - name: sqlc output, go mod tidy, release, export and image target scripts
-        run: make sqlc-check tidy release-test export-test image-targets-test
+      - name: sqlc output, go mod tidy, version, export and image target scripts
+        run: make sqlc-check tidy version-test export-test image-targets-test
       # A pull request compares with its merge base, a push with where the
       # branch was before it (a rebase merge pushes several commits), so the
       # check never skips. A new ref, such as a release tag (all zeros), a
@@ -251,7 +251,9 @@ jobs:
       # Only node and pnpm come from mise.toml here; mise exec must not install the rest.
       MISE_EXEC_AUTO_INSTALL: "false"
     steps:
-      # The whole history: the intake reads the server's release tags.
+      # The whole history and the tags: the intake looks for the tag
+      # v<VERSION> to decide whether the spec's version carries a +<commit>
+      # suffix (ADR-0028).
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -333,7 +335,8 @@ jobs:
     env:
       ENGINE: docker
     steps:
-      # The whole history: release-files compares with the latest sdk/v* tag.
+      # The whole history and the tags: release-files compares VERSION with
+      # the latest release tag, v* from 0.4.0 on, sdk/v* before that.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -424,7 +427,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The tags: the server image's snapshot version starts from the
-          # latest server release.
+          # latest release.
           fetch-depth: 0
           persist-credentials: false
       - name: load pinned versions
@@ -524,7 +527,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The tags: a snapshot binary's version starts from the latest
-          # server release.
+          # release.
           fetch-depth: 0
           persist-credentials: false
       - name: load pinned versions
@@ -573,7 +576,7 @@ jobs:
 
   # Not needed by ci-ok: a docs failure is visible and stops only the site's
   # deploy. Skipped on a tag because the release workflow deploys the site
-  # itself, after the packages are out, once release.yml exists. The write
+  # itself, after the packages are out (release.yml). The write
   # permission is for docs.yml's deploy job alone; its build job narrows itself
   # to read.
   docs:

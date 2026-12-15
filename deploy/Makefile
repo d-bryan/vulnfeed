@@ -76,10 +76,6 @@ tools: ## Install the pinned tools (mise.toml) and Helm plugins
 .PHONY: check
 check: $(CHECK_TARGETS) ## Run every check CI runs
 
-.PHONY: release
-release: package ## release-charts.yml only: package, push the charts to GHCR, attach them to TAG's GitHub Release (a dry run off GitHub Actions)
-	scripts/release.sh
-
 .PHONY: package
 package: ## helm package each chart into dist/
 	helm package $(addprefix charts/,$(CHARTS)) -d dist/
@@ -148,18 +144,6 @@ ci: ## The charts' CI (ci.yml's deploy job) under act (needs Podman or DOCKER_HO
 ci-pr-master-bad: ## Passes only if ci.yml's repo job, under act, refuses a non-feature branch (staging) into master
 	$(act_run) --expect-refusal "branch-check: only feature/<name> branches merge into master" \
 		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j repo
-
-# The release for the charts' version tag, as a dry run: nothing is pushed or
-# uploaded off GitHub Actions (scripts/release.sh prints the commands). It
-# runs make release, the step release-charts.yml's release job runs, without
-# act: under act its gate would wait for a ci-ok check run that only GitHub
-# has. The tag must be on master; locally the work usually isn't yet, so this
-# checks it against the current branch.
-CHART_VERSION = $(shell sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' charts/vulnfeed/Chart.yaml)
-.PHONY: ci-release
-ci-release: ## The release (make release) for charts/v<chart version>, as a dry run
-	RELEASE_DRY_RUN=1 TAG=charts/v$(CHART_VERSION) RELEASE_VERSION=$(CHART_VERSION) \
-		RELEASE_BRANCH=$(shell git rev-parse --abbrev-ref HEAD) $(MAKE) release
 
 .PHONY: up
 up: cluster ## Create the cluster if needed and run tilt up (TILT_ARGS=--from-source builds serve)

@@ -3,11 +3,12 @@
 # (TEST-006), the committed sqlc output, go mod tidy -diff, and the secret
 # scan of the whole git history.
 # CI (.github/workflows/ci.yml) runs lint, the unit tests, the spec diff, the
-# sqlc, tidy and release-script checks and the breaking-change check in its
+# sqlc, tidy and version-script checks and the breaking-change check in its
 # server-* jobs, builds the images in integration-sdk, and runs the secret
 # scan in repo. Neither the tests behind the integration tag nor the compose
 # deployment run there: run `make test-integration` and `make e2e` by hand
-# (simplify-ci-release). Releases are release-server.yml, from the tag.
+# (simplify-ci-release). A release is .github/workflows/release.yml, from the
+# repository's one vX.Y.Z tag.
 ENGINE ?= podman
 GOLANGCI_LINT := go tool -modfile=tools/golangci-lint/go.mod golangci-lint
 # gitleaks has its own module file so its dependencies never move
@@ -39,7 +40,7 @@ DATA_IMAGE = localhost/vulnfeed-data:$(IMAGE_TAG)
 # BUILD_VERSION: what `vulnfeed version` reports in a build made here, a
 # SemVer snapshot such as 0.1.4-snapshot+4c21f38aaaa0 (.dirty after the
 # revision when the tree is modified), set with -ldflags -X. Only a release
-# (release-server.yml, scripts/release-images.sh) reports a bare X.Y.Z. Lazy
+# (release.yml: its images and GoReleaser) reports a bare X.Y.Z. Lazy
 # (?=), so git runs only when a build uses it.
 BUILD_VERSION ?= $(shell scripts/snapshot-version.sh)
 VERSION_VAR = github.com/d-bryan/vulnfeed/server/internal/buildinfo.version
@@ -60,7 +61,7 @@ check-build-version:
 	@[ -n '$(BUILD_VERSION)' ] || { echo "BUILD_VERSION is empty (scripts/snapshot-version.sh failed): pass BUILD_VERSION=X.Y.Z-snapshot+<revision>" >&2; exit 2; }
 # DEFAULTS
 .DEFAULT_GOAL := help
-.PHONY: build test test-integration lint spec tidy check image image-data image-version image-targets-test e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences release-snapshot release-test up sync export down clean clean-image schemas
+.PHONY: build test test-integration lint spec tidy check image image-data image-version image-targets-test e2e full-ingest hooks-test secret-scan api-breaking sqlc sqlc-check git-hooks licences version-test up sync export down clean clean-image schemas
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -135,7 +136,7 @@ api-breaking: ## api-breaking: TEST-006, breaking changes in api/openapi-3.0.yam
 
 # The licence files of every module linked into vulnfeed but our own, from
 # the module graph (untrack-spikes-generate-licences D2), for the images and
-# the release archives. go-licenses fails on a licence it cannot classify.
+# the release archives and images. go-licenses fails on a licence it cannot classify.
 # log15's LICENSE is the Apache-2.0 short notice, which it cannot: that one
 # module is left out of the classifier and its own file copied (owner
 # decision O5).
@@ -146,18 +147,10 @@ licences: ## licences: licence files of every linked module into build/licences 
 		mkdir -p build/licences/github.com/inconshreveable/log15 && \
 		cp "$$d/LICENSE" build/licences/github.com/inconshreveable/log15/LICENSE
 
-# Release archives (add-goreleaser D2, D4; scripts/release-archives.sh since
-# the monorepo, D3): linux, windows and darwin on amd64 and arm64, tar.gz (zip
-# on Windows) with LICENSE, README.md and the generated licences, and a
-# SHA-256 checksums.txt, into dist/. Nothing is published; release-server.yml
-# attaches the archives to the release. Verify: cd dist && shasum -a 256 -c checksums.txt
-release-snapshot: ## release-snapshot: build every release archive and checksums.txt into dist/ (named for the next patch, nothing published)
-	scripts/release-archives.sh --snapshot --clean
-
-# Checks latest-version.sh and release-archives.sh: archive names, layout and
-# checksums for two platforms, with stub licences.
-release-test: ## release-test: check the release scripts (tag choice, archive layout, checksums)
-	scripts/release.test.sh
+# Checks latest-version.sh and snapshot-version.sh against a scratch
+# repository: which tags set the version (only vX.Y.Z) and the snapshot's form.
+version-test: ## version-test: check the version scripts (tag choice, snapshot version)
+	scripts/snapshot-version.test.sh
 
 # The pre-commit rules (add-staging-branch-flow D5) live in the repository
 # root's .githooks/ (MR-ROOT-052). core.hooksPath resolves from the top of the
@@ -171,7 +164,7 @@ hooks-test: ## hooks-test: table tests for the Claude Code hooks in the reposito
 tidy: ## tidy: fail if go.mod or go.sum is not tidy (prints the diff)
 	go mod tidy -diff
 
-check: lint test hooks-test image-targets-test release-test export-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, image target, release script and export tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
+check: lint test hooks-test image-targets-test version-test export-test spec api-breaking sqlc-check tidy secret-scan ## check: lint, test, hook tests, image target, version script and export tests, a stale committed spec (TEST-005), breaking changes (TEST-006), stale sqlc output, tidy, secret scan
 	git diff --exit-code api/
 
 # image builds serve and ingest only: the data image needs an export
@@ -216,12 +209,12 @@ data-demo: data-demo-export ## data-demo: build localhost/vulnfeed-data:$(IMAGE_
 	$(ENGINE) build --target data-demo -t $(DATA_IMAGE)-demo $(IMAGE_BUILD_ARGS) -f $(CURDIR)/Dockerfile '$(DEMO_DIR)'
 
 # The version tags the charts stack loads (0.1.2, not v0.1.2): the latest
-# server tag reachable from HEAD, without its server/ and v prefixes. The
-# monorepo also holds sdk/, web/ and charts/ tags, which
-# scripts/latest-version.sh leaves out (DEV-26). The binary inside still
+# vX.Y.Z tag reachable from HEAD, without its v prefix. The repository also
+# holds sdk/go/vX.Y.Z and the per-component tags of releases before 0.4.0,
+# which scripts/latest-version.sh leaves out (DEV-26). The binary inside still
 # reports BUILD_VERSION, a snapshot of the commit built: only a release build
 # reports the bare tag.
-image-version: ## image-version: make image with IMAGE_TAG from the latest server tag (server/v0.1.2 or v0.1.2 builds :0.1.2)
+image-version: ## image-version: make image with IMAGE_TAG from the latest release tag (v0.1.2 builds :0.1.2)
 	@tag=$$(scripts/latest-version.sh) || exit 2; \
 		$(MAKE) --no-print-directory image IMAGE_TAG="$$tag"
 

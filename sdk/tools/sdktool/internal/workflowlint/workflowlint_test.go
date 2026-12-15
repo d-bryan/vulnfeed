@@ -56,7 +56,7 @@ func TestEachRuleFiresOnce(t *testing.T) {
 		{"action-by-tag", "", []string{"ci.yml: build: checkout:", "actions/checkout@v4", "full commit SHA"}},
 		{"latest-runner", "", []string{"ci.yml: build: -:", "ubuntu-latest"}},
 		// Scenario: Tag pushed from a workflow
-		{"tag-push", "", []string{"ci.yml: tag: push the tag:", "git push of tags"}},
+		{"tag-push", "", []string{"ci.yml: tag: push the tag:", "git push of tags", "make release"}},
 		// Scenario: Release that would create its tag
 		{"release-no-verify", "", []string{"release.yml: release: create the release:", "--verify-tag"}},
 		// The read-only rules, for ci.yml.
@@ -66,7 +66,7 @@ func TestEachRuleFiresOnce(t *testing.T) {
 		{"npm-publish", "ci.yml", []string{"ci.yml: build: release:", "npm publish"}},
 		{"git-tag", "ci.yml", []string{"ci.yml: build: tag:", "git tag"}},
 		// Scenario: Release in the CI workflow
-		{"gh-release", "ci.yml", []string{"ci.yml: build: release:", "gh release create", "release-please"}},
+		{"gh-release", "ci.yml", []string{"ci.yml: build: release:", "gh release create", "ADR-M009"}},
 		{"publish-action", "ci.yml", []string{"ci.yml: build: release:", "softprops/action-gh-release"}},
 		{"write-permission", "ci.yml", []string{"ci.yml: -: -:", "contents: write"}},
 		{"job-write-pr", "ci.yml", []string{"ci.yml: build: -:", "contents: write"}},

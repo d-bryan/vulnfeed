@@ -24,13 +24,10 @@ describe('VersionFooter', () => {
 });
 
 describe('ServerTag', () => {
-  it('links a release version to the server/vX.Y.Z release', () => {
+  it('links a release version to the vX.Y.Z release', () => {
     renderWithProviders(<ServerTag tag="v0.1.3" />);
     const link = screen.getByRole('link', { name: 'v0.1.3' });
-    expect(link).toHaveAttribute(
-      'href',
-      'https://github.com/d-bryan/vulnfeed/releases/tag/server/v0.1.3',
-    );
+    expect(link).toHaveAttribute('href', 'https://github.com/d-bryan/vulnfeed/releases/tag/v0.1.3');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
   });

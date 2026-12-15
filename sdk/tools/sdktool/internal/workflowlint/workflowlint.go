@@ -4,8 +4,9 @@
 // In the monorepo every workflow lives in the root .github/workflows/ and gets
 // the repository rules: actions by commit SHA and images by digest, no -latest
 // runner image, no git push of tags, and no GitHub Release that could create
-// its tag (gh release create needs --verify-tag). Tags are created only by
-// release-please and the release workflow's API call for sdk/go/v* (ADR-0027).
+// its tag (gh release create needs --verify-tag). No workflow creates a tag:
+// `make release` on the owner's machine pushes vX.Y.Z and sdk/go/vX.Y.Z
+// (ADR-M009).
 // The read-only workflows (-readonly, default ci.yml, which holds every
 // component's checks) also publish nothing, create no tag or release, and grant
 // no write permission. One job is the exception: the call of docs.yml, whose
@@ -190,7 +191,7 @@ func lint(file string, wf workflow, readonly bool) []string {
 				}
 			}
 			if tagPush.re.MatchString(s.Run) {
-				add(id, label, "tags ("+tagPush.what+"); tags come only from release-please and the release workflow (ADR-0027)")
+				add(id, label, "tags ("+tagPush.what+"); no workflow creates tags, make release pushes them (ADR-M009)")
 			}
 			if readonly {
 				for _, c := range readonlyCommands {
@@ -202,7 +203,7 @@ func lint(file string, wf workflow, readonly bool) []string {
 			if release.MatchString(s.Run) {
 				switch {
 				case readonly:
-					add(id, label, "publishes (gh release create); release-please creates the releases (ADR-0027)")
+					add(id, label, "publishes (gh release create); only release.yml publishes a release (ADR-M009)")
 				case !verifyTag.MatchString(s.Run):
 					add(id, label, "gh release create without --verify-tag; release only an existing tag, never create one")
 				}

@@ -38,7 +38,7 @@ define act_run
 endef
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr ci-release nginx-test images test-integration demo-check
+.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr nginx-test images test-integration demo-check
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -68,8 +68,7 @@ links: ## links: README and CONTRIBUTING ../ links stay inside the repo and poin
 	scripts/md-links.test.sh
 	scripts/md-links.sh README.md CONTRIBUTING.md
 
-scripts-test: ## scripts-test: the tests of the repo's shell scripts (release-check.sh, test/demo-check.sh)
-	scripts/release-check.test.sh
+scripts-test: ## scripts-test: the tests of the repo's shell scripts (test/demo-check.sh)
 	bash test/demo-check.test.sh
 
 build: ## build: tsc -b && vite build, into dist/
@@ -114,12 +113,3 @@ ci: ## ci: the web job of the root CI workflow (../.github/workflows/ci.yml) und
 # since act-run.sh withholds it, and ci-ok with them: pick others with ACT_ARGS.
 ci-pr: ## ci-pr: the root CI workflow under act, as a pull request into master (event: ../.github/act/pull_request.json)
 	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
-
-# release-web.yml's gate for an existing local tag web/vX.Y.Z: the tag is on
-# origin/master, and the manifest and web/package.json on its commit say its
-# version. The release itself runs no checks of its own: it waits for
-# master's ci-ok on that commit, which `make check` stands in for locally.
-# Run it from a clone with origin/master.
-ci-release: ## ci-release: the release gate (scripts/release-gate.sh) for TAG=web/vX.Y.Z (a local tag); nothing is published
-	@case '$(TAG)' in web/v*.*.*) ;; *) echo "usage: make ci-release TAG=web/vX.Y.Z (an existing local tag)" >&2; exit 2 ;; esac
-	cd '$(REPO_ROOT)' && scripts/release-gate.sh '$(TAG)' web

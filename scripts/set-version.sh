@@ -101,7 +101,6 @@ cp "$tmp/version" "$out/VERSION"
 cp "$tmp/version" "$out/sdk/VERSION"
 edit web/package.json "s/^(  \"version\": \")[^\"]*(\",?)\$/\\1$new\\2/"
 for f in $version_charts; do
-	# The release-please marker goes with the tool.
 	edit "$f" -e "s/^version:.*\$/version: $new/" -e "s/^appVersion:.*\$/appVersion: \"$new\"/"
 done
 for f in $version_image_files; do

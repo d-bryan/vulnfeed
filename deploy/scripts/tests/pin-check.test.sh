@@ -121,12 +121,12 @@ if [ "$rc" -eq 1 ]; then echo "ok   a copy without the repository's scripts allo
 fi
 
 # The default files, read from the component directory: the root ci.yml, which
-# holds the charts' job, and release-charts.yml.
+# holds the charts' job, and release.yml.
 layout=$(mktemp -d)
 mkdir -p "$layout/.github/workflows" "$layout/deploy"
 git init -q "$layout"
 cp "$fx/action-sha.yml" "$layout/.github/workflows/ci.yml"
-cp "$fx/action-sha.yml" "$layout/.github/workflows/release-charts.yml"
+cp "$fx/action-sha.yml" "$layout/.github/workflows/release.yml"
 # default_case <description> <expected rc> <expected output>
 default_case() {
 	local desc=$1 want=$2 msg=$3 out rc
@@ -140,7 +140,7 @@ default_case() {
 		fail=1
 	fi
 }
-default_case "by default the root ci.yml and release-charts.yml are read" 0 "ok (2 files)"
+default_case "by default the root ci.yml and release.yml are read" 0 "ok (2 files)"
 cp "$fx/action-tag.yml" "$layout/.github/workflows/ci.yml"
 default_case "  ... so an unpinned action in ci.yml is reported" 1 "ci.yml:5:"
 
