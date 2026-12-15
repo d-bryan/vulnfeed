@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Run a command while the local integration stack (test/compose.yaml) serves the
-# snapshot on 127.0.0.1:8080 (full) and 127.0.0.1:8081 (partial), and stop the
-# stack on every exit path (add-integration-testing design D3; local only,
-# ADR-0017, ADR-0022). Usage: test/stack.sh <command> [args]; ENGINE picks podman or docker.
+# generated dataset on 127.0.0.1:8080 (full) and 127.0.0.1:8081 (partial), and
+# stop the stack on every exit path (add-integration-testing design D3; ADR-0028).
+# Usage: test/stack.sh <command> [args]; ENGINE picks podman or docker. Both API
+# instances run SERVER_IMAGE (default localhost/vulnfeed:local, which make
+# server-image builds from ../server/Dockerfile; MR-SDK-025).
 # VULNFEED_FULL_PORT and VULNFEED_PARTIAL_PORT move the two API ports, for a
 # machine that already serves something on 8080; the command gets VULNFEED_URL
 # and VULNFEED_PARTIAL_URL for whichever ports are used. STACK_READY_WITHIN
 # (seconds, default 120) is for tools/sdktool/repocheck/stack_test.go only, which
-# runs this script with a fake engine to test its timeout path. FROM_SOURCE=1
-# runs SERVER_IMAGE (default localhost/vulnfeed:local, which make FROM_SOURCE=1
-# builds from ../server/Dockerfile) instead of the image spec/spec.lock records
-# (MR-SDK-025).
+# runs this script with a fake engine to test its timeout path.
+# Do not run it at the same time as ../web/test/stack.sh on one checkout: both
+# read build/dataset, which make dataset deletes and rewrites.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,12 +28,7 @@ if [ $# -eq 0 ]; then
 	exit 2
 fi
 
-if [ "${FROM_SOURCE:-}" = 1 ]; then
-	serve_image=${SERVER_IMAGE:-localhost/vulnfeed:local}
-else
-	serve_image=$("$root/build/sdktool" lock image serve) || exit 1
-fi
-export VULNFEED_SERVE_IMAGE="$serve_image"
+export VULNFEED_SERVE_IMAGE=${SERVER_IMAGE:-localhost/vulnfeed:local}
 
 compose() { "$engine" compose -f "$root/test/compose.yaml" "$@"; }
 
@@ -58,7 +54,7 @@ fail() {
 	exit 1
 }
 
-echo "stack: starting $VULNFEED_SERVE_IMAGE on the local snapshot"
+echo "stack: starting $VULNFEED_SERVE_IMAGE on the generated dataset"
 compose up -d >>"$log" 2>&1 || fail "compose up failed (build/stack.log)"
 started=$(date +%s)
 

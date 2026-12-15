@@ -2,8 +2,10 @@
 # maps the changed files to the component workflows with scripts/ci-paths.sh
 # (the path table, in one place), and each is called only when its line says
 # true. repo-checks always runs: the branch rule and the repository-wide
-# checks. ci-ok, the one required check, fails if a needed job failed or was
-# cancelled, or if there was no path table (a skipped workflow passes).
+# checks. integration-sdk and integration-web run the SDK and web suites
+# against a real server image, when a change can affect them. ci-ok, the one
+# required check, fails if a needed job failed or was cancelled, or if there
+# was no path table (a skipped workflow or job passes).
 # Actions are pinned by commit SHA, with the release in a comment.
 name: ci
 
@@ -166,8 +168,90 @@ jobs:
       contents: read
     uses: ./.github/workflows/docs.yml
 
+  # The SDK suite: the five SDKs and their examples against the server image
+  # built from this checkout, on data its own load code generates. Setup is
+  # sdk.yml's sdks job (mise, the Maven cache) plus Go for the dataset.
+  integration-sdk:
+    needs: changes
+    if: needs.changes.outputs.server == 'true' || needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: set up toolchains from sdk/mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: "false"
+          install: true
+      # Maven Central rate-limits CI, so the third-party Maven dependencies
+      # are kept between runs (the same step as sdk.yml's sdks job).
+      - name: cache the Maven repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/dbryan
+          key: maven-${{ runner.os }}-${{ hashFiles('sdk/java/pom.xml', 'sdk/tests/java/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+      # make dataset runs the server's cmd/synthdata with go run.
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: build the SDKs, then every scenario and example against the server image
+        run: make -C sdk build test-integration ENGINE=docker
+
+  # The web suite: the client's pages through its nginx image to the same
+  # server. Setup is web.yml's check job plus Go for the dataset.
+  integration-web:
+    needs: changes
+    if: needs.changes.outputs.server == 'true' || needs.changes.outputs.sdk == 'true' || needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The dataset step runs mise exec in sdk/, whose mise.toml also pins the
+    # JDK, Maven and Python: this job needs none of them, so mise must not
+    # install them (Go, Node and pnpm come from the mise step below).
+    env:
+      MISE_EXEC_AUTO_INSTALL: "false"
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: node and pnpm from the mise pins
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: web
+          monorepo: false
+          install: true
+      # The workspace install builds the TypeScript SDK (its prepare script),
+      # which web resolves through workspace:*.
+      - name: workspace install (root, frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: install (frozen lockfile, then the workspace SDK's dist/)
+        run: make -C web install
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: build both images and the dataset, then test every screen through nginx
+        run: make -C web test-integration PODMAN=docker
+
   ci-ok:
-    needs: [changes, repo-checks, server, sdk, web, deploy, docs]
+    needs: [changes, repo-checks, server, sdk, web, deploy, docs, integration-sdk, integration-web]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

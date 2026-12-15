@@ -5,10 +5,11 @@ CLAUDE.local.md
 # Scratch output
 build/
 
-# Local integration snapshot (ADR-0017, ADR-0022)
+# Left by the removed `make fixtures` (ADR-0017, ADR-0022): snapshot data that
+# may not be redistributed. Delete it from disk; the rules stay so it can never
+# be committed.
 test/fixtures/data/
 test/fixtures/snapshot.json
-# PostgreSQL dumps of v0.1.0 snapshots, left on developers' machines; delete them.
 test/fixtures/*.dump
 
 # Toolchain folders

@@ -135,17 +135,3 @@ func classify(sub, engine, image string, err error) error {
 		return cli.Fail(sub, image, "pull failed: "+err.Error())
 	}
 }
-
-// Ensure leaves ref alone when the local store has it, and pulls it otherwise,
-// without a login since the images are public; a refused pull is reported for
-// subcommand sub (capability integration-testing, "Registry refuses an
-// anonymous pull").
-func Ensure(r run.Runner, engine, sub, ref string) error {
-	if _, err := r.Run(engine, []string{"image", "inspect", "--format", "{{.Id}}", ref}); err == nil {
-		return nil
-	}
-	if _, err := r.Run(engine, []string{"pull", "--quiet", ref}); err != nil {
-		return classify(sub, engine, ref, err)
-	}
-	return nil
-}

@@ -15,13 +15,11 @@ SDKTOOL_SOURCES := $(shell find tools/sdktool -name '*.go' -o -name go.mod -o -n
 # The server's API files, beside the SDK in the monorepo (MR-SDK-020).
 SERVER_API := ../server/api
 
-# FROM_SOURCE=1: make fixtures and make test-integration run images built from
-# the server's Dockerfile beside the SDK instead of the published images the lock
-# records (MR-SDK-025; local only, ADR-0017).
+# make test-integration runs the server image built from the server's Dockerfile
+# beside the SDK, on a dataset the server's cmd/synthdata generates (MR-SDK-025,
+# ADR-0028).
 SERVER_DIR := ../server
 SERVER_IMAGE ?= localhost/vulnfeed:local
-SERVER_INGEST_IMAGE ?= localhost/vulnfeed-ingest:local
-FROM_SOURCE_IMAGES := $(if $(filter 1,$(FROM_SOURCE)),server-images)
 
 # SDK targets (SPEC-002 section 4.1). LANG=<target> selects one, but only when given
 # on the command line: LANG is also the locale variable every shell exports.
@@ -56,7 +54,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # branch-check is not one: the root ci.yml's repo-checks judges every pull request.
 CHECK_TARGETS := images-check workflow-check sdktool-check spec-intake spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin server-images spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) fixtures test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
+.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) server-image dataset test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -210,10 +208,9 @@ test-contract-python:
 scenarios-check: $(SDKTOOL)
 	$(SDKTOOL) scenarios-check
 
-## test-integration: every scenario and example against the local stack (local only, ADR-0017; LANG=<target> for one; after build and fixtures; FROM_SOURCE=1 runs the server built from ../server/Dockerfile)
-test-integration: check-lang $(SDKTOOL) $(FROM_SOURCE_IMAGES)
-	$(SDKTOOL) snapshot-check
-	@ENGINE=$(ENGINE) FROM_SOURCE=$(FROM_SOURCE) SERVER_IMAGE=$(SERVER_IMAGE) test/stack.sh sh -c 'set -e; for t in $(SELECTED); do \
+## test-integration: every scenario and example against the local stack (LANG=<target> for one; builds the server image and the dataset first; runs in CI as its own job, never in check, ADR-0028)
+test-integration: check-lang server-image dataset
+	@ENGINE=$(ENGINE) SERVER_IMAGE=$(SERVER_IMAGE) test/stack.sh sh -c 'set -e; for t in $(SELECTED); do \
 		$(MAKE) --no-print-directory test-integration-$$t || { echo "test-integration: $$t failed" >&2; exit 1; }; \
 		echo "test-integration: $$t"; \
 	done'
@@ -230,14 +227,14 @@ test-integration-java:
 test-integration-python:
 	build/venv-python/bin/pytest -q -m integration tests/python
 
-## fixtures: build the local integration snapshot (local only, ADR-0017, ADR-0022; FROM=<export dir> copies from a server export; REBUILD=1 replaces one; FROM_SOURCE=1 runs the server built from ../server/Dockerfile)
-fixtures: $(SDKTOOL) $(FROM_SOURCE_IMAGES)
-	$(SDKTOOL) fixtures --engine $(ENGINE)$(if $(FROM), --from "$(FROM)")$(if $(filter 1,$(REBUILD)), --rebuild)$(if $(FROM_SOURCE_IMAGES), --serve-image $(SERVER_IMAGE) --ingest-image $(SERVER_INGEST_IMAGE))
-
-## server-images: build the server's serve and ingest images from ../server/Dockerfile as SERVER_IMAGE and SERVER_INGEST_IMAGE (FROM_SOURCE=1 runs it first; local only, ADR-0017)
-server-images:
+## server-image: build the server's serve image from ../server/Dockerfile as SERVER_IMAGE (ADR-0028)
+server-image:
 	$(ENGINE) build --target serve -t $(SERVER_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)
-	$(ENGINE) build --target ingest -t $(SERVER_INGEST_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)
+
+## dataset: write the invented integration data to build/dataset/{full,partial} with the server's cmd/synthdata (ADR-0028)
+dataset:
+	rm -rf build/dataset
+	$(MISE) go -C $(SERVER_DIR) run ./cmd/synthdata --config $(CURDIR)/test/fixtures/vulnfeed-config.yaml --out $(CURDIR)/build/dataset
 
 ## docs: the HTML and AsciiDoc API references from spec/derived/openapi-3.0.yaml (SPEC-004)
 docs: $(SDKTOOL)

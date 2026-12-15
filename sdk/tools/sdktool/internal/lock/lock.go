@@ -75,32 +75,6 @@ type Image struct {
 	Digest Quoted `yaml:"digest,omitempty"`
 }
 
-// ImageRef returns the runnable reference of the "serve" or "ingest" image:
-// name@digest.
-func (l Lock) ImageRef(which string) (string, error) {
-	var img *Image
-	if l.Images != nil {
-		switch which {
-		case "serve":
-			img = l.Images.Serve
-		case "ingest":
-			img = l.Images.Ingest
-		default:
-			return "", fmt.Errorf("no image %q; the lock has serve and ingest", which)
-		}
-	} else if which != "serve" && which != "ingest" {
-		return "", fmt.Errorf("no image %q; the lock has serve and ingest", which)
-	}
-	switch {
-	case img == nil:
-		return "", fmt.Errorf("records no %s image; run make spec-intake", which)
-	case img.Digest != "":
-		return img.Name + "@" + string(img.Digest), nil
-	default:
-		return "", fmt.Errorf("records the %s image %s without a digest", which, img.Name)
-	}
-}
-
 // Marshal renders the lock deterministically.
 func Marshal(l Lock) []byte {
 	var buf bytes.Buffer

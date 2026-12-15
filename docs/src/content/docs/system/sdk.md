@@ -25,7 +25,7 @@ Each SDK ships the same small example, which asks whether a Microsoft KB has bee
 
 The SDK was first planned as its own repository, against an older server that would change to meet the SDK's rules. When `vulnfeed` replaced it, with its own contract already frozen at v0.1.0, I had three options: take the API as published, list server changes as prerequisites, or take the shape but demand release assets and a fixture dump. I took it as published, so nothing here waits on server work ([ADR-0015](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)).
 
-The cost is that the SDK's own rules, scenarios and names were rewritten to match the server. The spec intake and the data snapshot below also pull the server's images from `ghcr.io`. Those are public, so neither needs a registry login, and only a fork with private images needs `podman login ghcr.io` ([README](https://github.com/d-bryan/vulnfeed/blob/master/sdk/README.md#testing)). CI reruns the intake on every spec or SDK change (the `checks` job of `sdk.yml`), and it never runs the data snapshot.
+The cost is that the SDK's own rules, scenarios and names were rewritten to match the server. The spec intake also pulls the server's images from `ghcr.io`. Those are public, so it needs no registry login, and only a fork with private images needs `podman login ghcr.io` ([README](https://github.com/d-bryan/vulnfeed/blob/master/sdk/README.md#testing)). CI reruns the intake on every spec or SDK change (the `checks` job of `sdk.yml`).
 
 ### 2. Generate from the server's 3.0.3 file, test against 3.1
 
@@ -51,11 +51,11 @@ The cost is large pull requests whenever the spec changes, which is also the poi
 
 C# and PowerShell would suit the Windows audience of the MSRC data, but each adds a full set of configs, scenarios and CI jobs, so they wait ([ADR-0006](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0006-language-targets.md)). The cost of five is that every test scenario is written five times, and `make scenarios-check` fails if any SDK is missing one.
 
-### 5. Contract tests in CI, integration tests on my machine
+### 5. Contract tests against a mock, integration tests against the real server
 
 CI runs each SDK against a Prism mock of the 3.1 contract, pinned at 5.16.0 through a lockfile ([ADR-0018](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0018-prism-from-npm-pinned-by-lockfile.md)). A mock answers "does the SDK send and parse what the contract says". It cannot answer "does it work against the real server with real data" ([ADR-0008](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0008-test-layers.md)).
 
-For that, `make fixtures` writes two SQLite data directories, a full one and a partial one without OVAL, and `make test-integration` runs every scenario in every SDK against the pinned `serve` image, with each directory mounted read-only. The full directory comes from the pinned ingest image, which takes 13 minutes or more, or with `FROM=<dir>` from a copy of a server export, which takes seconds. A snapshot's identity is a hash of its file list, recorded next to the tests' expected values, so a run on any other snapshot stops before the first test ([ADR-0022](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0022-sqlite-data-directory-snapshots.md)). I kept all of this local: the server has no fixture dump and no offline mode, and its NVD CPE feed alone peaked at about 8.7 GiB of memory ([ADR-0017](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)). The cost is plain: CI never runs the SDKs against a real server. That evidence comes from my local runs before a release.
+For that, `make test-integration` builds the `serve` image from this checkout, writes two SQLite data directories, a full one and a partial one without OVAL, and runs every scenario in every SDK against that image, with each directory mounted read-only. The server's own `cmd/synthdata` writes the directories from invented records, through the same load code `vulnfeed ingest` uses, so the run needs no network, takes under a minute on a warm cache, and always matches the schema of the server in the same checkout. The tests' expected values describe those invented records, so they hold on every machine ([ADR-0028](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0028-one-version-and-synthetic-integration-data.md)). I first built the data from a real snapshot kept on my machine, which no other machine could reproduce and which held data I may not redistribute ([ADR-0017](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)). The suite stays outside `make check`, because it needs a container engine, and CI runs it as the `integration-sdk` job.
 
 ## Release rules
 
@@ -63,7 +63,7 @@ One version covers all five SDKs. A breaking API change needs a major bump (a mi
 
 ## Read more
 
-- [All 27 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/README.md), with their status and what superseded what.
+- [All 28 SDK ADRs on GitHub](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/README.md), with their status and what superseded what.
 - [The five specs on GitHub](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/specs/README.md): the spec pipeline, generation, testing, API docs, and release tooling and CI.
 - [The requirements on GitHub](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/requirements/README.md): one file per capability in `docs/requirements/`, each requirement a `SHALL` sentence with its scenarios.
 - [Early change history](https://github.com/d-bryan/vulnfeed/tree/master/sdk/docs/history/openspec/changes): every OpenSpec change made until 2026-12-08, archived with its proposal, design and tasks.

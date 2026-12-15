@@ -103,44 +103,6 @@ func TestPullWithoutLoginAsksForALogin(t *testing.T) {
 	}
 }
 
-func TestEnsureKeepsAnImageInTheStore(t *testing.T) {
-	f := run.NewFake()
-	ref := serve + "@sha256:dd9f"
-	f.On("podman image inspect --format {{.Id}} "+ref, []byte("abc\n"), nil)
-	if err := Ensure(f, "podman", "fixtures", ref); err != nil {
-		t.Fatal(err)
-	}
-	if calls := f.Calls(); len(calls) != 1 {
-		t.Fatalf("calls = %v, want only the inspect", calls)
-	}
-}
-
-// Scenario: Public image pulled without a login
-func TestEnsurePullsAMissingImageWithoutALogin(t *testing.T) {
-	f := run.NewFake()
-	ref := ingest + "@sha256:3d6d"
-	f.On("podman image inspect --format {{.Id}} "+ref, nil, errors.New("image not known"))
-	f.On("podman pull --quiet "+ref, []byte("abc\n"), nil)
-	if err := Ensure(f, "podman", "fixtures", ref); err != nil {
-		t.Fatal(err)
-	}
-	if calls := f.Calls(); len(calls) != 2 || calls[1] != "podman pull --quiet "+ref {
-		t.Fatalf("calls = %v, want the inspect and one anonymous pull", calls)
-	}
-}
-
-// Scenario: Registry refuses an anonymous pull
-func TestEnsurePullsAMissingImageAndAsksForALogin(t *testing.T) {
-	f := run.NewFake()
-	ref := ingest + "@sha256:3d6d"
-	f.On("podman image inspect --format {{.Id}} "+ref, nil, errors.New("image not known"))
-	f.On("podman pull --quiet "+ref, nil, errors.New("unauthorized: authentication required"))
-	err := Ensure(f, "podman", "fixtures", ref)
-	if err == nil || !strings.Contains(err.Error(), "sdktool fixtures: ghcr.io") || !strings.Contains(err.Error(), "podman login ghcr.io") {
-		t.Fatalf("Ensure = %v", err)
-	}
-}
-
 // Scenario: Image missing for the tag
 func TestMissingImageNamesImageAndVersion(t *testing.T) {
 	f := run.NewFake()

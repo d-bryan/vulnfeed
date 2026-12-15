@@ -54,7 +54,7 @@ func TestRequirementAddedIsListed(t *testing.T) {
 	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent)},
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent, readableGo)})
-	want := "### Requirements\n\n- sdk-customization: \"Readable Go error text\" added\n\n"
+	want := "### Requirements\n\n- sdk-customization: \"Readable Go error text\" added\n"
 	if got := changes(t, r); !strings.Contains(got, want) {
 		t.Fatalf("Changes =\n%s\nwant it to hold\n%s", got, want)
 	}
@@ -67,7 +67,7 @@ func TestRequirementChangedIsListed(t *testing.T) {
 	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"sdk-generation": capabilityFile("sdk-generation", typedErrors)},
 		map[string]string{"sdk-generation": capabilityFile("sdk-generation", changed)})
-	want := "### Requirements\n\n- sdk-generation: \"Typed error access\" changed\n\n"
+	want := "### Requirements\n\n- sdk-generation: \"Typed error access\" changed\n"
 	if got := changes(t, r); !strings.Contains(got, want) {
 		t.Fatalf("Changes =\n%s\nwant it to hold\n%s", got, want)
 	}
@@ -79,7 +79,7 @@ func TestRequirementRemovedIsListed(t *testing.T) {
 	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{"api-docs": capabilityFile("api-docs", bothFormats, brokenLinks)},
 		map[string]string{"api-docs": capabilityFile("api-docs", bothFormats)})
-	want := "### Requirements\n\n- api-docs: \"No broken internal links\" removed\n\n"
+	want := "### Requirements\n\n- api-docs: \"No broken internal links\" removed\n"
 	if got := changes(t, r); !strings.Contains(got, want) {
 		t.Fatalf("Changes =\n%s\nwant it to hold\n%s", got, want)
 	}
@@ -102,7 +102,7 @@ func TestNewCapabilityListsEveryRequirement(t *testing.T) {
 	withRequirements(t, r, "sdk/v0.1.0",
 		map[string]string{},
 		map[string]string{"sdk-scenarios": capabilityFile("sdk-scenarios", typedErrors, userAgent)})
-	want := "### Requirements\n\n- sdk-scenarios: \"Typed error access\" added\n- sdk-scenarios: \"Project user agent\" added\n\n"
+	want := "### Requirements\n\n- sdk-scenarios: \"Typed error access\" added\n- sdk-scenarios: \"Project user agent\" added\n"
 	if got := changes(t, r); !strings.Contains(got, want) {
 		t.Fatalf("Changes =\n%s\nwant it to hold\n%s", got, want)
 	}
@@ -116,7 +116,7 @@ func TestRequirementsComeBeforeTooling(t *testing.T) {
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent)},
 		map[string]string{"sdk-customization": capabilityFile("sdk-customization", userAgent, readableGo)})
 	want := "### Requirements\n\n- sdk-customization: \"Readable Go error text\" added\n\n" +
-		"### Tooling\n\n- openapi-generator 7.25.0 to 7.26.0\n\n"
+		"### Tooling\n\n- openapi-generator 7.25.0 to 7.26.0\n"
 	if got := changes(t, r); !strings.Contains(got, want) {
 		t.Fatalf("Changes =\n%s\nwant it to hold\n%s", got, want)
 	}

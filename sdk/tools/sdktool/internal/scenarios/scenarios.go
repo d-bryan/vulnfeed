@@ -149,9 +149,7 @@ func fixtureValues(root string) ([]string, error) {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				if k != "snapshot" {
-					visit(t[k])
-				}
+				visit(t[k])
 			}
 		case []any:
 			for _, e := range t {

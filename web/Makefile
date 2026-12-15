@@ -4,6 +4,9 @@
 
 PNPM ?= pnpm
 PODMAN ?= podman
+# The port test/stack.sh publishes the client on, on 127.0.0.1 only.
+VULNFEED_CLIENT_TEST_PORT ?= 18090
+export VULNFEED_CLIENT_TEST_PORT
 
 # The workflows live at the repository root (../.github/workflows). act runs
 # them from there, with the root .actrc (runner image) and the event files in
@@ -36,7 +39,7 @@ define act_run
 endef
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr ci-release nginx-test
+.PHONY: help install typecheck lint test format-check links scripts-test build check ci ci-pr ci-release nginx-test test-integration
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -76,6 +79,15 @@ check: typecheck lint test format-check links scripts-test build ## check: every
 
 nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; web.yml's image job, not in check)
 	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
+
+# The suite in integration/ renders every screen in jsdom and sends its requests
+# through the client image's nginx to a real server on the invented dataset of
+# ../sdk (make -C ../sdk dataset). It needs a container engine and the Go
+# toolchain, so it is not part of check.
+test-integration: ## test-integration: every screen through nginx against a real server (builds both images and the dataset; needs Podman or PODMAN=docker, not in check)
+	$(MAKE) -C ../sdk ENGINE='$(PODMAN)' server-image dataset
+	$(PODMAN) build -q -f Dockerfile -t localhost/vulnfeed-client:local .. >/dev/null
+	PODMAN='$(PODMAN)' test/stack.sh $(PNPM) exec vitest run --config vitest.integration.config.ts
 
 # web.yml is a reusable workflow that ci.yml calls with `if:` from the changed
 # paths, so `ci` runs it directly as a workflow_call. -W names the workflow:

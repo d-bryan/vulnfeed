@@ -62,12 +62,13 @@ Rules:
 | `mise trust && mise install` | Install the pinned local toolchains from `mise.toml` (Go, JDK, Maven, Node, pnpm, Python) |
 | `make spec-intake` | Read both spec files from `../server/api/` (`FROM_HEAD=1`: as committed at `HEAD`), check them, record the server version, the last commit that changed them, their hashes and the server version's image digests in `spec/spec.lock`, run `make spec` (ADR-0025). Run it after every server spec change and commit the result with the regenerated SDKs. The server's images are public, so no login is needed |
 | `make pin TAG=vX.Y.Z` | Historical rebuilds only: read both spec files of an old `d-bryan/vulnfeed` release at its tag. CI and `make release-pr` refuse the result |
-| `make fixtures` | Build the local integration snapshot (ADR-0017, ADR-0022) with the pinned ingest image, which needs network access to the upstream feeds (and `podman login ghcr.io` only for a fork with private images), or `FROM=<export dir>` to copy from a server export (needs `sqlite3`). `REBUILD=1` to replace an existing one |
+| `make server-image` | Build the server's `serve` image from `../server/Dockerfile` as `SERVER_IMAGE` (default `localhost/vulnfeed:local`), with `ENGINE` (ADR-0028) |
+| `make dataset` | Replace `build/dataset/{full,partial}` with the invented data the server's `cmd/synthdata` writes through its real load code (ADR-0028). Needs no network and no image |
 | `make spec` | Verify both spec files, validate the 3.0 file, residual and parity checks, write `spec/derived/` |
 | `make generate` | All SDKs. `LANG=<target>` for one |
 | `make build` | Build gates. `LANG=<target>` for one |
 | `make test-contract` | SDK tests against the mock server |
-| `make test-integration` | SDK tests and examples against the local fixture stack. Local only, never in CI or `make check`. `FROM_SOURCE=1` (also for `make fixtures`) builds the server images from `../server/Dockerfile` and runs those instead of the published ones |
+| `make test-integration` | SDK tests and examples against the local stack, on the server image and the dataset it builds first (`server-image`, `dataset`; `LANG=<target>` for one). Runs in CI as a job of its own, never in `make check` (ADR-0028) |
 | `make scenarios-check` | Scenario coverage across targets, from `docs/requirements/sdk-scenarios.md` |
 | `make workflow-check` | Lint of every root workflow in `../.github/workflows/`: actions pinned by commit, fixed runner images, no tag pushes; `sdk.yml` also publishes nothing and grants no write permission |
 | `make docs` | HTML and AsciiDoc references, render and link checks |
@@ -92,7 +93,7 @@ The milestones below are done: they were built as OpenSpec changes, now history 
 | **M1 Skeleton** | `add-ci-foundation`, `add-spec-pinning`, `add-spec-intake` | CI workflow, `make check`, `tools/versions.env`, `sdktool`, `LICENSE`, `VERSION`, README skeleton; `make pin`, subset rules; `make spec` with its parity and residual checks. |
 | **M2 Generate and build** | `add-sdk-generation` | Five SDK configs, ignore files, `make generate`, `make build`. |
 | **M3 Contract tests** | `add-contract-testing` | Mock server, contract tests, added-field tests (`vulnfeed` TEST-020), `make scenarios-check`. |
-| **M3b Integration** | `add-integration-testing` | `make fixtures` snapshot, local fixture stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml` with the snapshot it describes, the five examples. Local only. |
+| **M3b Integration** | `add-integration-testing` | The generated dataset (first an ingest snapshot, ADR-0017, ADR-0022; ADR-0028 replaced it), local stack, client scenarios in all five SDKs, `test/fixtures/expected.yaml` with the values of the invented records, the five examples. |
 | **M4 Customization** | `add-sdk-customization` | Operation filter (`health` and `ready` out), user agent, spec version file. |
 | **M5 Docs** | `add-api-docs` | HTML and AsciiDoc references with the handwritten sections. |
 | **M6 Release tooling** | `add-release-tooling` | Bump check, changelog, release prep, compatibility table. A release commit for `0.1.0` is ready for the owner to tag. |

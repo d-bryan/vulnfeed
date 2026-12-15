@@ -16,6 +16,7 @@ Paths are relative to `server/`. Rows marked **root** live at the monorepo root,
 | --- | --- |
 | `go.mod` | Module `github.com/d-bryan/vulnfeed/server`; upstream pins (CON-003) |
 | `cmd/vulnfeed/` | The binary. `modules.go` is the one place source modules are wired, into `internal/api.New` (`Mount` for `serve`, `Register` for `spec`) and `internal/ingest` (`newSources`) |
+| `cmd/synthdata/` | Test-only generator: writes an invented dataset (`full` and `partial`) through each module's real load code, from the `cvetest`, `cpetest`, `ovaltest` and `msrctest` records, for the SDK and web integration suites. Built into no image |
 | `internal/api/` | Huma builder, `Page[T]`/`Paginate` (`page.go`), `ReadError`/`Unavailable` (`readerror.go`), `Mount`, `CheckHost` (`host.go`) |
 | `internal/ingest/` | Ingest runs: selection, per-source lock, skip-and-flag, redaction; `upstream.go` sets upstream globals; `ingesttest/` is a fake source |
 | `internal/status/` | Status records (`status/<source>.json` in `storage.dir`) and `GET /v1/sources` |

@@ -18,7 +18,6 @@ import (
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/contract"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/docscheck"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/drift"
-	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/fixtures"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/genconfig"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/imagecheck"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/intake"
@@ -27,7 +26,6 @@ import (
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/release"
 	cmdrun "github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/run"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/scenarios"
-	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/snapshot"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/source"
 	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/workflowlint"
 )
@@ -40,13 +38,10 @@ var subcommands = map[string]subcommand{
 	"drift":             drift.Run,
 	"lock source":       lockSource,
 	"lock verify":       lockVerify,
-	"lock image":        lockImage,
-	"fixtures":          fixturesCmd,
 	"bump-check":        bumpCheckCmd,
 	"changelog":         changelogCmd,
 	"compat":            compatCmd,
 	"docs-check":        docsCheckCmd,
-	"snapshot-check":    snapshotCheckCmd,
 	"pin":               pinCmd,
 	"render-config":     renderConfigCmd,
 	"validate30":        validate30Cmd,
@@ -275,32 +270,6 @@ func lockSource(args []string, stdout io.Writer) error {
 	return err
 }
 
-// fixturesCmd builds the local integration snapshot (capability integration-testing).
-func fixturesCmd(args []string, stdout io.Writer) error {
-	const synopsis = "fixtures [--engine <engine>] [--from <export dir>] [--rebuild] [--serve-image <image> --ingest-image <image>]"
-	fs := flag.NewFlagSet("fixtures", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	o := fixtures.Options{Root: ".", Out: stdout}
-	fs.StringVar(&o.Engine, "engine", "podman", "container engine")
-	fs.StringVar(&o.From, "from", "", "a server export (make export) to copy the enabled items from")
-	fs.BoolVar(&o.Rebuild, "rebuild", false, "replace an existing snapshot")
-	fs.StringVar(&o.ServeImage, "serve-image", "", "serve image in place of the lock's (FROM_SOURCE=1)")
-	fs.StringVar(&o.IngestImage, "ingest-image", "", "ingest image in place of the lock's (FROM_SOURCE=1)")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || (o.ServeImage == "") != (o.IngestImage == "") {
-		return cli.Usage("fixtures", synopsis)
-	}
-	return fixtures.Build(cmdrun.Exec{Dir: "."}, o)
-}
-
-// snapshotCheckCmd stops the integration suite when the local dumps are not the
-// snapshot expected.yaml describes.
-func snapshotCheckCmd(args []string, stdout io.Writer) error {
-	if len(args) != 0 {
-		return cli.Usage("snapshot-check", "snapshot-check")
-	}
-	return snapshot.Check(".")
-}
-
 // docsCheckCmd fails on a dangling internal link of the HTML reference or of the
 // rendered AsciiDoc reference, and on a handwritten section missing from the
 // rendered AsciiDoc reference (capability api-docs).
@@ -377,25 +346,6 @@ func compatCmd(args []string, stdout io.Writer) error {
 		return cli.Usage("compat", "compat")
 	}
 	return release.Compat(".")
-}
-
-// lockImage prints the runnable reference of the pinned serve or ingest image.
-func lockImage(args []string, stdout io.Writer) error {
-	if len(args) != 1 {
-		return cli.Usage("lock image", "lock image serve|ingest")
-	}
-	l, err := lock.Read(lock.Path)
-	if err != nil {
-		return cli.Fail("lock image", lock.Path, "cannot be read: "+err.Error())
-	}
-	ref, err := l.ImageRef(args[0])
-	if err != nil {
-		return cli.Fail("lock image", lock.Path, err.Error())
-	}
-	if _, err := fmt.Fprintln(stdout, ref); err != nil {
-		return cli.Fail("lock image", "stdout", err.Error())
-	}
-	return nil
 }
 
 func main() {

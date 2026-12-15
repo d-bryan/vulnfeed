@@ -48,11 +48,11 @@ Run the checks of every component your change touches, and of every component do
 
 `make -C server secret-scan` scans the whole repository history.
 
-On GitHub, `ci.yml` is the one CI workflow pull requests and `master` run (`release-please.yml` also runs on pushes to `master`), and `ci-ok` is the one required check (ADR-M008). A pull request runs `repo-checks` (branch rule, pins, toolchain, root script tests, shellcheck, actionlint, the secret scan) and only the components `scripts/ci-paths.sh` says it affects, with their integration checks: the server image build and `version` run, web's nginx image test, and the SDK contract tests against Prism. A pull request checks the docs site only when its own inputs change. Each push to `master` runs every component but docs once, and that run is never cancelled; the releases wait for it. `docs-pages.yml` builds the site from `master` daily.
+On GitHub, `ci.yml` is the one CI workflow pull requests and `master` run (`release-please.yml` also runs on pushes to `master`), and `ci-ok` is the one required check (ADR-M008). A pull request runs `repo-checks` (branch rule, pins, toolchain, root script tests, shellcheck, actionlint, the secret scan) and only the components `scripts/ci-paths.sh` says it affects, with their integration checks: the server image build and `version` run, web's nginx image test, and the SDK contract tests against Prism. A change to the server, the SDK or web also runs both integration suites against a real server image (`integration-sdk`, `integration-web`). A pull request checks the docs site only when its own inputs change. Each push to `master` runs every component but docs once, and that run is never cancelled; the releases wait for it. `docs-pages.yml` builds the site from `master` daily.
 
 A breaking API change needs a `!` commit and, on its pull request, the `breaking-api` label. Add the label, then re-run the failed `server / history` job: a label change starts no new run, and the job reads the labels when it runs.
 
-Some checks run only locally because CI never starts the stacks they need: the server's `make test-integration` and `make e2e`, the SDK's `make test-integration`, the charts' `make e2e`, and the docs' `make examples-check`. Run them when your change reaches what they cover.
+Some checks run only locally because CI never starts the stacks they need: the server's `make test-integration` and `make e2e`, the charts' `make e2e`, and the docs' `make examples-check`. Run them when your change reaches what they cover. The SDK's and web's `make test-integration` also run in CI, as `integration-sdk` and `integration-web`, on data the server's own load code generates.
 
 ## Changing an interface between components
 

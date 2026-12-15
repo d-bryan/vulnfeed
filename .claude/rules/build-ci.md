@@ -45,7 +45,7 @@ CI never starts a database (`simplify-ci-release`). The model is ADR-M008. The m
   - `archives`: `scripts/release-archives.sh` (D3 (c), replacing GoReleaser) builds the tar.gz/zip archives and `checksums.txt` and attaches them to the release.
 - `images.yml` dispatched by hand from `master` with an existing tag rebuilds that release's images alone; it touches no archive, chart or GitHub Release. Only a tag whose commit has a passing `master` `ci-ok` can be rebuilt, so only tags released after ADR-M008: `web/v0.1.0`, `web/v0.1.1` and the older `v0.1.x` tags cannot.
 - `data-demo.yml` (SRV-05) is manual only (`workflow_dispatch` with a `server/vX.Y.Z` tag): it checks free disk (10 GiB), exports `DEMO_SYNC` with that release's published ingest image, and pushes `vulnfeed-data:X.Y.Z-demo` for amd64 and arm64. Publishing third-party data stays the owner's call per release.
-- Integration tests and e2e run only locally. What CI calls integration is the server image smoke run, web's nginx test and the SDK contract tests against Prism.
+- Two integration suites run in CI as jobs of `ci.yml` (ADR-0028): `integration-sdk` (`make -C sdk build test-integration ENGINE=docker`, when `server` or `sdk` is true) and `integration-web` (`make -C web test-integration PODMAN=docker`, when `server`, `sdk` or `web` is true). Both build the server image from the checkout and run on data its own load code generates, and `ci-ok` fails if either fails. The server's own integration tests and e2e, the charts' e2e and the docs' examples run only locally. The component workflows' integration checks are the server image smoke run, web's nginx test and the SDK contract tests against Prism.
 
 ## Git hooks and contributing
 

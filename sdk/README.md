@@ -6,7 +6,7 @@
 
 Client SDKs and API reference docs for [vulnfeed](https://github.com/d-bryan/vulnfeed), a Go service that collects CVE, CPE, OVAL and MSRC (Microsoft security update) data from public sources into SQLite files it manages and serves it through one REST API.
 
-Everything in this directory is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. The SDK pipeline checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server in CI and against the real server, loaded with a locally built data snapshot, on a developer machine.
+Everything in this directory is generated from one pinned server release. The server describes its API in OpenAPI 3.1 and also publishes an OpenAPI 3.0.3 version of it. The SDK pipeline checks both, runs [openapi-generator](https://github.com/OpenAPITools/openapi-generator) on the 3.0 file, then tests each SDK against a mock server and against the real server, built from the same checkout and loaded with a small generated dataset.
 
 These SDKs are the `sdk/` directory of the vulnfeed monorepo, [d-bryan/vulnfeed](https://github.com/d-bryan/vulnfeed). The [docs site](https://d-bryan.github.io/vulnfeed/) covers how its parts fit together: the server ([`server/`](../server/)), these SDKs, the React demo client that calls the server through the TypeScript SDK ([`web/`](../web/)), the Helm charts ([`deploy/`](../deploy/)) and the site itself ([`docs/`](../docs/)).
 
@@ -18,7 +18,7 @@ The generated code is the least interesting part. The pipeline around it is the 
 
 - **One hash-checked spec, from the server beside it.** `make spec-intake` reads the server's spec from `../server/api/` and records the server version, the commit that last changed the spec, the SHA-256 of both spec files and the image index digests in `spec/spec.lock`, and `make spec` checks those hashes before anything is generated ([ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)).
 - **No drift.** CI regenerates all five SDKs and both API references and fails when the result differs from what is committed ([ADR-0005](docs/adr/0005-commit-generated-output-with-drift-checks.md)).
-- **Two test layers.** In CI every SDK is contract-tested against a Prism mock of the spec; before a release, every SDK runs the same client scenarios against the real server image on a local data snapshot ([ADR-0008](docs/adr/0008-test-layers.md), [ADR-0017](docs/adr/0017-sdk-built-ingest-snapshot-and-local-integration-tests.md)).
+- **Two test layers.** In CI every SDK is contract-tested against a Prism mock of the spec; every SDK also runs the same client scenarios against the real server image built from this checkout, on invented data the server's own load code writes ([ADR-0008](docs/adr/0008-test-layers.md), [ADR-0028](docs/adr/0028-one-version-and-synthetic-integration-data.md)).
 - **One version, enforced.** release-please sets the version and writes the changelog from the commits, the compatibility table is generated, and `make bump-check` refuses a version that grew less than the contract changes since the latest tag require ([ADR-0027](docs/adr/0027-release-please-owns-versions-changelog-and-tags.md)).
 
 ## SDKs
@@ -96,18 +96,18 @@ server in this checkout
    go/ java/ python/ typescript-*/ (5 SDKs, make generate)   docs/api/* (HTML, AsciiDoc, make docs)
                 |
      make test-contract (Prism on the 3.1 spec; in CI)
-     make test-integration (pinned server image on a local snapshot; local only)
+     make test-integration (server image built from this checkout, on generated data; not in make check)
 ```
 
 ## Testing
 
-`test/` holds the shared harness (the Prism mock, the fixture compose stack and the expected data), and `tests/<target>/` holds each SDK's handwritten tests.
+`test/` holds the shared harness (the Prism mock, the compose stack of the integration tests and their expected data), and `tests/<target>/` holds each SDK's handwritten tests.
 
 - **In CI** (on pushes to `master` and pull requests into it; every job in [SPEC-005 section 4.5](docs/specs/SPEC-005-release-tooling-and-ci.md)): the branch flow check, the workflow lint, the `sdktool` checks (vet, lint, formatting and the repository checks), spec pinning and intake, generated SDK drift, build gates and unit tests for the five SDKs, contract tests against a Prism mock of the 3.1 contract with the added-field tests, the scenario coverage check, the API reference render, link and drift checks, and the release files (compatibility table, changelog, version rules).
-- **Setup:** `mise trust && mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are public, so `make spec-intake` and `make fixtures` need no login. A fork with private images needs `podman login ghcr.io` with a token that can read them.
-- **Locally only:** `make fixtures` builds a data snapshot by running the pinned `vulnfeed-ingest` image against live upstream feeds (network access and a machine that can run the ingest are needed), and `make test-integration` runs every client scenario in every SDK against it. Run it before preparing a release.
+- **Setup:** `mise trust && mise install` installs the pinned toolchains (`mise.toml`). The server's images on `ghcr.io` are public, so `make spec-intake` needs no login. A fork with private images needs `podman login ghcr.io` with a token that can read them.
+- **Integration, outside `make check`:** `make test-integration` builds the server's `serve` image from `../server/Dockerfile`, generates the dataset with the server's `cmd/synthdata` and runs every client scenario in every SDK against it. It needs a container engine and no network access to any feed.
 
-**Commands:** after `make build`, `make test-unit` runs the typed error helper tests, `make test-contract` the contract and added-field tests against a Prism mock it starts and stops itself, and `make scenarios-check` prints which client scenario each SDK implements. Locally, `make fixtures` (about 13 minutes) and then `make test-integration` run every scenario and example against the pinned server. `LANG=<target>` runs one SDK. [tests/README.md](tests/README.md) explains the layout, the markers and where the SDKs differ.
+**Commands:** after `make build`, `make test-unit` runs the typed error helper tests, `make test-contract` the contract and added-field tests against a Prism mock it starts and stops itself, and `make scenarios-check` prints which client scenario each SDK implements. `make test-integration` builds the server image and the dataset, then runs every scenario and example against that server. `LANG=<target>` runs one SDK. [tests/README.md](tests/README.md) explains the layout, the markers and where the SDKs differ.
 
 **Checks:** `make check` runs exactly what CI runs, in the same order; run it before opening a pull request.
 
@@ -119,11 +119,7 @@ Design: [ADRs](docs/adr/README.md), [requirements](docs/requirements/README.md),
 
 ## Releases
 
-One version, in `VERSION`, covers all five SDKs. release-please keeps a release pull request open that sets `VERSION` from the commit types since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's) and adds the changelog entry. A job on that pull request runs `make release-pr`, which regenerates every SDK, the API references and the compatibility table for the new version, commits the result, and posts `make -s changelog` as a comment. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` fails the release pull request when release-please's bump is smaller and names the `Release-As:` commit footer that fixes it. Before merging the release pull request:
-
-```sh
-make test-integration             # local only; CI does not run it
-```
+One version, in `VERSION`, covers all five SDKs. release-please keeps a release pull request open that sets `VERSION` from the commit types since the latest `sdk/v*` tag (the unprefixed `v*` tags in the monorepo are the server's) and adds the changelog entry. A job on that pull request runs `make release-pr`, which regenerates every SDK, the API references and the compatibility table for the new version, commits the result, and posts `make -s changelog` as a comment. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` fails the release pull request when release-please's bump is smaller and names the `Release-As:` commit footer that fixes it.
 
 `make release-pr` refuses every lock but a workspace intake of committed spec files (`make spec-intake`, [ADR-0025](docs/adr/0025-monorepo-in-tree-spec-intake.md)): a release is built from the server spec in the same commit. Merging the release pull request is the release: release-please tags `sdk/vx.y.z` and creates its GitHub Release, and the monorepo's release workflow tags `sdk/go/vx.y.z` on the same commit for the Go module. Nothing is published to a package registry.
 
