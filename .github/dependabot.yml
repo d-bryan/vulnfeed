@@ -51,6 +51,12 @@ updates:
     groups:
       server-go:
         update-types: [minor, patch]
+    # go-edlib 1.8.0 scores titles differently, which changes the answers of
+    # the CPE title search and fails TestParity. go-cpe-dictionary, whose
+    # search it reproduces, requires 1.7.0: drop this rule when that moves.
+    ignore:
+      - dependency-name: github.com/hbollon/go-edlib
+        versions: [">=1.8.0"]
     commit-message:
       prefix: build
       include: scope
