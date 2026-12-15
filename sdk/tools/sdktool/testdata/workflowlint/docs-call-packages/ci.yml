@@ -1,0 +1,12 @@
+name: ci
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  docs:
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/docs.yml

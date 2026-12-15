@@ -25,7 +25,7 @@ Each SDK ships the same small example, which asks whether a Microsoft KB has bee
 
 The SDK was first planned as its own repository, against an older server that would change to meet the SDK's rules. When `vulnfeed` replaced it, with its own contract already frozen at v0.1.0, I had three options: take the API as published, list server changes as prerequisites, or take the shape but demand release assets and a fixture dump. I took it as published, so nothing here waits on server work ([ADR-0015](https://github.com/d-bryan/vulnfeed/blob/master/sdk/docs/adr/0015-server-is-vulnfeed-taken-as-published.md)).
 
-The cost is that the SDK's own rules, scenarios and names were rewritten to match the server. The spec intake also pulls the server's images from `ghcr.io`. Those are public, so it needs no registry login, and only a fork with private images needs `podman login ghcr.io` ([README](https://github.com/d-bryan/vulnfeed/blob/master/sdk/README.md#testing)). CI reruns the intake on every spec or SDK change (the `checks` job of `sdk.yml`).
+The cost is that the SDK's own rules, scenarios and names were rewritten to match the server. The spec intake also pulls the server's images from `ghcr.io`. Those are public, so it needs no registry login, and only a fork with private images needs `podman login ghcr.io` ([README](https://github.com/d-bryan/vulnfeed/blob/master/sdk/README.md#testing)). CI reruns the intake on every pull request (the `sdk-checks` job of `ci.yml`).
 
 ### 2. Generate from the server's 3.0.3 file, test against 3.1
 

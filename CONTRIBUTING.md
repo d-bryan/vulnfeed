@@ -9,7 +9,7 @@ feature/<name> --PR, merge commit--> master
                (every check)         (protected; each component releases from here)
 ```
 
-- Start every branch from `master` as `feature/<name>`, and open its pull request into `master`. Only `feature/<name>` branches, Dependabot's `dependabot/...` branches and release-please's release branches merge into `master`; the branch check in ci's `repo-checks` job (`scripts/branch-check.sh`) fails any other head.
+- Start every branch from `master` as `feature/<name>`, and open its pull request into `master`. Only `feature/<name>` branches, Dependabot's `dependabot/...` branches and release-please's release branches merge into `master`; the branch check in ci's `repo` job (`scripts/branch-check.sh`) fails any other head.
 - Merge with a merge commit, never a squash or a rebase, so the branch's commits, and the checks recorded on them, reach `master` unchanged.
 - Nothing is pushed to `master` directly. The owner pushes, tags and releases.
 
@@ -48,9 +48,21 @@ Run the checks of every component your change touches, and of every component do
 
 `make -C server secret-scan` scans the whole repository history.
 
-On GitHub, `ci.yml` is the one CI workflow pull requests and `master` run (`release-please.yml` also runs on pushes to `master`), and `ci-ok` is the one required check (ADR-M008). A pull request runs `repo-checks` (branch rule, pins, toolchain, root script tests, shellcheck, actionlint, the secret scan) and only the components `scripts/ci-paths.sh` says it affects, with their integration checks: the server image build and `version` run, web's nginx image test, and the SDK contract tests against Prism. A change to the server, the SDK or web also runs both integration suites against a real server image (`integration-sdk`, `integration-web`). A pull request checks the docs site only when its own inputs change. Each push to `master` runs every component but docs once, and that run is never cancelled; the releases wait for it. `docs-pages.yml` builds the site from `master` daily.
+On GitHub, `ci.yml` is the one CI workflow (`release-please.yml` also runs on pushes to `master`), and `ci-ok` is the one required check (ADR-M009). Every pull request and every push to `master` runs every check, whatever changed, all in parallel:
 
-A breaking API change needs a `!` commit and, on its pull request, the `breaking-api` label. Add the label, then re-run the failed `server / history` job: a label change starts no new run, and the job reads the labels when it runs.
+| Job | Checks |
+|---|---|
+| `repo` | branch rule, pins, one version per tool, root script tests, shellcheck, actionlint, the secret scan |
+| `server-lint`, `server-test`, `server-checks` | lint; unit tests; generated files, tidy modules and breaking API changes |
+| `sdk-checks`, `sdk-languages`, `sdk-docs` | spec, generator and tooling; each language's build, unit and contract tests; API references and release files |
+| `web`, `deploy` | each component's `make check` |
+| `integration-sdk`, `integration-web` | the server's images start, then every SDK against a real server; web's nginx settings, then every screen through nginx to the same server |
+| `ci-ok` | passes only when every job above succeeded |
+| `docs` | last, after `ci-ok`: builds and checks the docs site, and deploys it on `master`; a failure blocks nothing |
+
+A new push to a pull request cancels the run it supersedes. A run on `master` is never cancelled; the releases wait for its `ci-ok`.
+
+A breaking API change needs a major `info.version` increase (below 1.0.0, the minor): `make -C server api-breaking`, in `server-checks`. Mark its commit with a `!`, which the release tooling reads.
 
 Some checks run only locally because CI never starts the stacks they need: the server's `make test-integration` and `make e2e`, the charts' `make e2e`, and the docs' `make examples-check`. Run them when your change reaches what they cover. The SDK's and web's `make test-integration` also run in CI, as `integration-sdk` and `integration-web`, on data the server's own load code generates.
 
@@ -73,9 +85,10 @@ The pin-check hook (`.claude/hooks/pin-check.sh`) and each component's pin check
 
 Each releasable component has its own version and tag namespace: `server/vX.Y.Z`, `sdk/vX.Y.Z` (plus `sdk/go/vX.Y.Z` for the Go module), `web/vX.Y.Z`, `charts/vX.Y.Z`. Tags `v0.1.0` to `v0.1.3` are the server's releases from before the monorepo.
 
-- release-please opens one release pull request per component. Merging it creates the component's tag and GitHub Release, and the tag push starts that component's `release-<component>.yml` (ADR-M003, ADR-M008).
+- release-please opens one release pull request per component. Merging it creates the component's tag and GitHub Release, and the tag push starts that component's `release-<component>.yml` (ADR-M003, ADR-M008; ADR-M009 replaces this flow once `release.yml` exists).
 - Each release first runs `release-gate.yml`: the tag must be on `master` and agree with the manifest (and the package or chart versions), and the release waits for `ci-ok` on the tagged commit, so no suite runs again. Then the server publishes its images and archives, web its image, the charts their OCI packages, and the SDK the `sdk/go/vX.Y.Z` tag. The newest server or web release also opens the pull request that pins its images in `deploy/`.
 - To rebuild the images of an existing server or web release alone, dispatch `images.yml` from `master` with the tag: `gh workflow run images.yml --ref master -f tag=server/vX.Y.Z`. It pushes `X.Y.Z` (and `X.Y` if that release is the newest of its minor), and touches no archive, chart or GitHub Release. Only a tag whose commit has a passing `master` `ci-ok` can be rebuilt, so only tags released after ADR-M008: `web/v0.1.0`, `web/v0.1.1` and the older `v0.1.x` tags cannot.
-- The docs site is not released. `docs-pages.yml` builds and deploys it from `master` once a day, or by hand: `gh workflow run docs-pages.yml --ref master`. GitHub disables this schedule after 60 days without repository activity; re-enable it with `gh workflow enable docs-pages.yml -R d-bryan/vulnfeed`, or dispatch it by hand.
+- After a server release, the SDK's `sdk-checks` job fails until its lock is refreshed. Its `spec-intake` check writes the newest server release tag into `sdk/spec/spec.lock`, so once the release-please pull request is merged and the tag exists, every pull request and every push to `master` fails `sdk-checks` and `ci-ok`, and the docs deploy, which waits for `ci-ok`, stops too. Once the release's images are published (the lock records their digests), run `make -C sdk spec-intake generate docs compat` on a feature branch, commit the result and merge it before anything else.
+- The docs site is not released. Each push to `master` deploys it once every other check has passed (`docs.yml`, called by `ci.yml`). A release tag starts no deploy: the site names a new release from the first deploy after the tag exists. To deploy by hand: `gh workflow run docs.yml --ref master`.
 
 Each component's `CONTRIBUTING.md` adds its own release notes.

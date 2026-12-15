@@ -8,8 +8,8 @@
 #     http://vulnfeed:8080, the compose service.
 # The image builds with the repository root as its context (web/Dockerfile).
 # Needs Podman (or PODMAN pointing at a compatible CLI). Not part of
-# `make check`, since it builds and runs containers; CI runs it in web.yml's
-# image job with PODMAN=docker.
+# `make check`, since it builds and runs containers; CI runs it in ci.yml's
+# integration-web job with PODMAN=docker.
 set -euo pipefail
 
 PODMAN=${PODMAN:-podman}

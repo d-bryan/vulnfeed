@@ -1,69 +1,42 @@
-# ci: the one entry point for pull requests and pushes to master. `changes`
-# maps the changed files to the component workflows with scripts/ci-paths.sh
-# (the path table, in one place), and each is called only when its line says
-# true. repo-checks always runs: the branch rule and the repository-wide
-# checks. integration-sdk and integration-web run the SDK and web suites
-# against a real server image, when a change can affect them. ci-ok, the one
-# required check, fails if a needed job failed or was cancelled, or if there
-# was no path table (a skipped workflow or job passes).
-# Actions are pinned by commit SHA, with the release in a comment.
+# ci: every check of the repository, on every pull request into master and
+# every push to master. No job has a path condition: they all start at once
+# and always run. ci-ok, the one required check, passes only when each of them
+# succeeded. docs comes last: it builds the docs site after ci-ok has passed,
+# deploys it from master, and blocks nothing.
+# The checks are make targets, scripts and pinned tools, so they run locally.
+# No check uses a secret, and the token is read-only except for the docs site's
+# deploy. Actions are pinned by commit SHA, with the release in a comment.
+# The model is ADR-M009.
 name: ci
 
 on:
   push:
     branches: [master]
-  # The default types: a label change re-runs nothing. server / history reads
-  # the breaking-api label live, so re-run that job after adding it.
+  # The default types: a label change re-runs nothing.
   pull_request:
     branches: [master]
-  # A manual run checks everything. It does not satisfy required checks.
+  # For a release workflow, on the tagged commit. The calling job must grant
+  # contents: write, because GitHub refuses a call whose nested jobs ask for
+  # more than that, also when they are skipped (docs is, on a tag), and the
+  # caller must not use the concurrency group below.
+  workflow_call:
+  # A manual run does not satisfy required checks.
   workflow_dispatch:
 
-# One group per pull request, where a new push cancels the run it supersedes,
-# and one per push to master, never cancelled: every push to master gets its
-# full run, which the release tags rely on.
+# One group per pull request, where a new push cancels the run it supersedes.
+# Any other run is alone in its group, so it is never cancelled: every push to
+# master gets its full run, which the releases rely on.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  changes:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      server: ${{ steps.paths.outputs.server }}
-      sdk: ${{ steps.paths.outputs.sdk }}
-      web: ${{ steps.paths.outputs.web }}
-      deploy: ${{ steps.paths.outputs.deploy }}
-      docs: ${{ steps.paths.outputs.docs }}
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The base commit must exist to diff against it.
-          fetch-depth: 0
-          persist-credentials: false
-      # A pull request checks what it changes against its base; every other
-      # run (a push to master, a manual run) checks everything.
-      - name: affected workflows
-        id: paths
-        # bash -eo pipefail: a failing ci-paths.sh must fail the step, not
-        # hide behind tee.
-        shell: bash
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            scripts/ci-paths.sh --git "$BASE_SHA" HEAD | tee -a "$GITHUB_OUTPUT"
-          else
-            scripts/ci-paths.sh --all | tee -a "$GITHUB_OUTPUT"
-          fi
-
-  repo-checks:
+  # What belongs to no component: the branch rule, the pins, the secret scan,
+  # the root scripts and the workflows.
+  repo:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -86,8 +59,6 @@ jobs:
           scripts/toolchain-check.sh
       - name: actions, runners and images pinned (root pin check)
         run: scripts/pin-check.sh
-      # Here, not in server.yml: every change can add a secret, whichever
-      # component it touches.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
@@ -134,52 +105,294 @@ jobs:
           sc=$(mise which -C deploy shellcheck)
           mise exec -C docs -- actionlint -shellcheck "$sc" "$GITHUB_WORKSPACE"/.github/workflows/*.yml
 
-  server:
-    needs: changes
-    if: needs.changes.outputs.server == 'true'
-    # A called workflow cannot exceed its caller: server.yml's history job
-    # reads the pull request's labels.
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/server.yml
+  # The server. No job here starts a database: its integration tests and e2e
+  # run by hand.
+  server-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # go.mod's toolchain line is honoured by the go command.
+          go-version-file: server/go.mod
+          # No go.sum at the repository root, where setup-go looks by default.
+          cache-dependency-path: |
+            server/go.sum
+            server/tools/golangci-lint/go.sum
+      - name: golangci-lint (pinned in tools/golangci-lint/go.mod)
+        run: make lint
 
-  sdk:
-    needs: changes
-    if: needs.changes.outputs.sdk == 'true'
-    uses: ./.github/workflows/sdk.yml
+  server-test:
+    # Unit tests only: every test that starts PostgreSQL is behind the
+    # integration build tag.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: unit tests with the race detector
+        run: make test
 
+  # The committed spec and sqlc output, the server's scripts, and breaking
+  # changes to the API.
+  server-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every commit: the base of the breaking-change check must exist.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: |
+            server/go.sum
+            server/tools/sqlc/go.sum
+            server/tools/go-licenses/go.sum
+            server/tools/oasdiff/go.sum
+      - name: regenerate the spec
+        run: make spec
+      - name: fail if api/ differs from the committed spec
+        run: git diff --exit-code api/
+      - name: sqlc output, go mod tidy, release, export and image target scripts
+        run: make sqlc-check tidy release-test export-test image-targets-test
+      # A pull request compares with its merge base, a push with where the
+      # branch was before it (a rebase merge pushes several commits), so the
+      # check never skips. A new ref, such as a release tag (all zeros), a
+      # manual run (empty) or a before commit this clone lacks (a force push)
+      # uses the parent.
+      - name: base commit
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD)
+          else
+            base=${BEFORE:-HEAD^1}
+            case "$base" in *[!0]*) ;; *) base=HEAD^1 ;; esac
+            git cat-file -e "$base^{commit}" 2>/dev/null || base=HEAD^1
+            base=$(git rev-parse "$base")
+          fi
+          echo "base=$base" >>"$GITHUB_OUTPUT"
+      - name: a breaking change needs a major info.version increase (oasdiff, pinned in tools/oasdiff/go.mod)
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: make api-breaking BASE="$BASE"
+
+  # The SDK, three jobs of one make call each. `make -C sdk check` runs the
+  # same targets in the same order as the jobs named sdk-*
+  # (sdk/tools/sdktool/repocheck/ci_parity_test.go). sdk-checks holds the spec,
+  # generator and tooling checks, sdk-languages builds each language once and
+  # runs its unit and contract tests, and sdk-docs holds the API references and
+  # release files.
+  sdk-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: sdk
+    env:
+      ENGINE: docker
+      # Only node and pnpm come from mise.toml here; mise exec must not install the rest.
+      MISE_EXEC_AUTO_INSTALL: "false"
+    steps:
+      # The whole history: the intake reads the server's release tags.
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      # monorepo false: install what sdk/ needs, not every component's tools.
+      - name: set up node and pnpm from mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: "false"
+          install: true
+          install_args: node pnpm
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            sdk/tools/sdktool/go.sum
+            sdk/tools/golangci-lint/go.sum
+      # The intake of the in-tree server spec must change nothing: the
+      # committed lock and derived spec are what it writes.
+      - name: images, workflow lint, sdktool, spec intake and check, generate check
+        run: make images-check workflow-check sdktool-check spec-intake spec-check generate-check
+
+  sdk-languages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sdk
+    env:
+      ENGINE: docker
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [typescript-fetch, typescript-angular, go, java, python]
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      - name: set up toolchains from mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: "false"
+          install: true
+      # Maven Central rate-limits CI (an HTTP 429 failed a java contract job),
+      # so the java target keeps its third-party Maven dependencies between
+      # runs. The SDK's own artifact, which the build installs, is left out.
+      - name: cache the Maven repository (java)
+        if: matrix.target == 'java'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/dbryan
+          key: maven-${{ runner.os }}-${{ hashFiles('sdk/java/pom.xml', 'sdk/tests/java/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+      - name: build, unit tests, contract tests against the Prism mock
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make build test-unit test-contract LANG="$TARGET"
+
+  sdk-docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sdk
+    env:
+      ENGINE: docker
+    steps:
+      # The whole history: release-files compares with the latest sdk/v* tag.
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: sdk/tools/sdktool/go.sum
+      - name: scenario coverage, API references, compatibility table and version rules
+        run: make scenarios-check docs-check release-files
+
+  # The web client: `make check`, so the local command and CI cannot drift.
   web:
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    uses: ./.github/workflows/web.yml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: load pinned versions
+        working-directory: .
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: node and pnpm from the mise pins
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: web
+          monorepo: false
+          install: true
+      # The workspace install builds the TypeScript SDK (its prepare script),
+      # which web resolves through workspace:*.
+      - name: workspace install (root, frozen lockfile)
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+      - name: install (frozen lockfile, then the workspace SDK's dist/)
+        run: make install
+      - name: typecheck, lint, test, format, links, script tests, build
+        run: make check
 
+  # The charts: one `make tools check`, the local command. Every run: here is
+  # one make call (deploy/scripts/parity-check.sh --job deploy). The checks are
+  # minutes each, so one runner beats a chain of jobs that each install the
+  # same tools.
   deploy:
-    needs: changes
-    if: needs.changes.outputs.deploy == 'true'
-    uses: ./.github/workflows/deploy.yml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: deploy
+    env:
+      # mise itself; the tools' versions come from deploy/mise.toml.
+      MISE_VERSION: 2026.11.15
+      # compose-drift: the runner's Docker, not Podman's compose provider.
+      COMPOSE: docker compose
+    steps:
+      # No history needed: version-check compares the charts with
+      # .release-please-manifest.json, not with master.
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools from deploy/mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: deploy
+          monorepo: false
+      # tools adds the pinned helm-unittest plugin (SHA-256 checked).
+      - name: versions, lint, render, unit tests, package, repo checks, compose drift
+        run: make tools check
 
-  docs:
-    needs: changes
-    # Checks the site only when its own inputs change; docs-pages.yml builds
-    # and deploys it from master.
-    if: needs.changes.outputs.docs == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/docs.yml
-
-  # The SDK suite: the five SDKs and their examples against the server image
-  # built from this checkout, on data its own load code generates. Setup is
-  # sdk.yml's sdks job (mise, the Maven cache) plus Go for the dataset.
+  # The server's images, then the SDK suite: the five SDKs and their examples
+  # against the server image built from this checkout, on data its own load
+  # code generates. Setup is sdk-languages' (mise, the Maven cache) plus Go for
+  # the dataset.
   integration-sdk:
-    needs: changes
-    if: needs.changes.outputs.server == 'true' || needs.changes.outputs.sdk == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The tags: the server image's snapshot version starts from the
+          # latest server release.
+          fetch-depth: 0
           persist-credentials: false
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
@@ -191,7 +404,7 @@ jobs:
           monorepo: "false"
           install: true
       # Maven Central rate-limits CI, so the third-party Maven dependencies
-      # are kept between runs (the same step as sdk.yml's sdks job).
+      # are kept between runs (the same step as in sdk-languages).
       - name: cache the Maven repository
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -207,14 +420,19 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
+      - name: build the serve and ingest images
+        run: make -C server image ENGINE=docker
+      - name: both images start and report their version
+        run: |
+          docker run --rm localhost/vulnfeed:local version
+          docker run --rm --entrypoint /usr/local/bin/vulnfeed localhost/vulnfeed-ingest:local version
       - name: build the SDKs, then every scenario and example against the server image
         run: make -C sdk build test-integration ENGINE=docker
 
-  # The web suite: the client's pages through its nginx image to the same
-  # server. Setup is web.yml's check job plus Go for the dataset.
+  # The web image's nginx settings, then the web suite: the client's pages
+  # through its nginx image to the same server. Setup is web's plus Go for the
+  # dataset.
   integration-web:
-    needs: changes
-    if: needs.changes.outputs.server == 'true' || needs.changes.outputs.sdk == 'true' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # The dataset step runs mise exec in sdk/, whose mise.toml also pins the
@@ -247,29 +465,40 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
+      - name: build the client image and check its NGINX_* handling
+        run: make -C web nginx-test PODMAN=docker
       - name: build both images and the dataset, then test every screen through nginx
         run: make -C web test-integration PODMAN=docker
 
+  # The one required check on master. A new job goes in needs: too
+  # (repocheck TestCIOkNeedsEveryJobButDocs).
   ci-ok:
-    needs: [changes, repo-checks, server, sdk, web, deploy, docs, integration-sdk, integration-web]
+    needs: [repo, server-lint, server-test, server-checks, sdk-checks, sdk-languages, sdk-docs, web, deploy, integration-sdk, integration-web]
+    # Always: GitHub counts a skipped required check as passed.
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: every needed workflow passed or was skipped
+      - name: every needed job succeeded
         env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-          RESULTS: ${{ toJSON(needs.*.result) }}
-          # Empty when changes did not finish: every component was then
-          # skipped, which must not count as a pass.
-          PATHS: ${{ needs.changes.outputs.server }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "results: $RESULTS"
-          if [ "$FAILED" = true ]; then
-            echo "::error::a needed job failed or was cancelled"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          if ! jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null; then
+            echo "::error::a needed job failed, was cancelled or was skipped"
             exit 1
           fi
-          if [ -z "$PATHS" ]; then
-            echo "::error::changes produced no path table"
-            exit 1
-          fi
+
+  # Not needed by ci-ok: a docs failure is visible and stops only the site's
+  # deploy. Skipped on a tag because the release workflow deploys the site
+  # itself, after the packages are out, once release.yml exists. The write
+  # permission is for docs.yml's deploy job alone; its build job narrows itself
+  # to read.
+  docs:
+    needs: ci-ok
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs.yml
+    with:
+      deploy: ${{ github.ref == 'refs/heads/master' }}

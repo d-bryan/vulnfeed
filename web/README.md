@@ -60,7 +60,7 @@ Two environment variables change that for other deployments, such as a Kubernete
 | `NGINX_VULNFEED_UPSTREAM` | `http://vulnfeed:8080`      | The API `/v1` is proxied to: a URL with no path. Use a fully qualified name; nginx ignores search domains. |
 | `NGINX_SERVER_NAMES`      | `localhost 127.0.0.1 [::1]` | The `Host` names nginx answers to (an nginx `server_name` list). Every other `Host` still gets 421.        |
 
-`make nginx-test` builds the image and checks both, and the defaults (needs Podman; it isn't part of `make check` or CI).
+`make nginx-test` builds the image and checks both, and the defaults (needs Podman; it isn't part of `make check`, but CI runs it).
 
 ## Develop
 

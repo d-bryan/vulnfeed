@@ -20,8 +20,8 @@
 #   artifact, and the release job packages for itself.
 # - --container-daemon-socket=- stops act bind-mounting the socket into the
 #   jobs: on macOS its path doesn't exist inside the Podman VM. So a job that
-#   needs a container engine (server.yml's and web.yml's image jobs, the SDK's
-#   generator and contract steps) fails here: run those on the host, or pick
+#   needs a container engine (ci.yml's integration jobs, the SDK's generator
+#   and contract steps, the charts' compose-drift) fails here: run those on the host, or pick
 #   other jobs with -j. act ignores host-reaching flags in a project .actrc,
 #   so it is passed here.
 # - --container-architecture is always set, to linux/amd64, the architecture

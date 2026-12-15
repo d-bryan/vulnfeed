@@ -1,33 +1,36 @@
-# The docs job: builds and checks the site. With upload: true (docs-pages.yml) it also
-# uploads the built site, which docs-pages.yml publishes to gh-pages
-# (https://d-bryan.github.io/vulnfeed/). ci.yml calls it, without upload, only when the
-# site's own inputs change. The site generates its data from the repository when it is
-# built, so no other component's pull request or release waits on it.
-# A read-only token and no persisted credentials: it runs third-party code (pnpm, node),
-# and GitHub refuses a call whose nested jobs ask for more than the caller grants.
+# The docs site (https://d-bryan.github.io/vulnfeed/), the last thing that
+# runs: ci.yml calls this after ci-ok has passed. build generates the site's
+# data from the checkout, builds and checks the site, and uploads it. deploy
+# publishes that upload to gh-pages, when the caller says so (ci.yml does on
+# master) or on a manual run from master. Nothing waits on either job.
+# GitHub refuses a call whose nested jobs ask for more than the caller grants,
+# so the calling job must grant contents: write, also when deploy is false.
 name: docs
 
 on:
   workflow_call:
     inputs:
-      upload:
-        description: Upload docs/dist as the artifact docs-site.
+      deploy:
+        description: Publish the built site to gh-pages.
         type: boolean
         default: false
-  workflow_dispatch: {}
+  # From master this deploys the site; from another branch it only builds it.
+  workflow_dispatch:
 
 permissions:
   contents: read
-
-defaults:
-  run:
-    working-directory: docs
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     # act took about 2.5 minutes of steps for this job; the rest is headroom for a cold mise and pnpm cache.
     timeout-minutes: 20
+    # A read-only token and no persisted credentials: this job runs third-party code (pnpm, node).
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: docs
     # Only the docs tools: the root mise.toml also pins go, which the site never uses.
     env:
       MISE_ENABLE_TOOLS: node,pnpm,actionlint
@@ -56,8 +59,30 @@ jobs:
       # it, the build renders it, and the site tests read dist/ after the build.
       - run: make test lint build test-site
       - name: Upload the site
-        if: inputs.upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-site
           path: docs/dist
+
+  deploy:
+    needs: build
+    if: ${{ inputs.deploy || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') }}
+    # Downloads an artifact and pushes one commit: no checkout, so the write token never meets repository code.
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    # Queue rather than cancel: cancelling mid-run could stop a gh-pages push halfway.
+    # GitHub keeps one waiting deploy, and a newer one replaces it.
+    concurrency:
+      group: docs-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: dist
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist

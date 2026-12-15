@@ -11,7 +11,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// ciMakeTargets returns the make targets the CI jobs call, in workflow order.
+// ciMakeTargets returns the make targets the SDK's CI jobs (sdkJobPrefix)
+// call, in workflow order. The workflow's other jobs are other components'.
 func ciMakeTargets(t *testing.T, workflow []byte) []string {
 	t.Helper()
 	var doc yaml.Node
@@ -36,8 +37,11 @@ func ciMakeTargets(t *testing.T, workflow []byte) []string {
 			}
 		}
 	}
-	for i := 1; i < len(jobs.Content); i += 2 {
-		steps := mappingValue(jobs.Content[i], "steps")
+	for i := 0; i+1 < len(jobs.Content); i += 2 {
+		if !strings.HasPrefix(jobs.Content[i].Value, sdkJobPrefix) {
+			continue
+		}
+		steps := mappingValue(jobs.Content[i+1], "steps")
 		if steps == nil {
 			continue
 		}
@@ -95,7 +99,7 @@ func TestMakeCheckRunsWhatCIRuns(t *testing.T) {
 }
 
 func TestMatrixJobCountsAsItsTargets(t *testing.T) {
-	workflow := []byte("jobs:\n  b:\n    steps:\n      - run: make build test-unit LANG=${{ matrix.target }}\n")
+	workflow := []byte("jobs:\n  sdk-b:\n    steps:\n      - run: make build test-unit LANG=${{ matrix.target }}\n")
 	if got := ciMakeTargets(t, workflow); strings.Join(got, " ") != "build test-unit" {
 		t.Fatalf("targets = %q, want [build test-unit]", got)
 	}
@@ -103,14 +107,23 @@ func TestMatrixJobCountsAsItsTargets(t *testing.T) {
 
 // Jobs build and contract both call build; make check runs it once.
 func TestRepeatedTargetCountsOnceAtFirstAppearance(t *testing.T) {
-	workflow := []byte("jobs:\n  b:\n    steps:\n      - run: make build test-unit LANG=${{ matrix.target }}\n  c:\n    steps:\n      - run: make build test-contract LANG=${{ matrix.target }}\n")
+	workflow := []byte("jobs:\n  sdk-b:\n    steps:\n      - run: make build test-unit LANG=${{ matrix.target }}\n  sdk-c:\n    steps:\n      - run: make build test-contract LANG=${{ matrix.target }}\n")
 	if got := ciMakeTargets(t, workflow); strings.Join(got, " ") != "build test-unit test-contract" {
 		t.Fatalf("targets = %q, want [build test-unit test-contract]", got)
 	}
 }
 
+// The root ci.yml also holds the other components' jobs; integration-sdk is
+// not one of make check's either (ADR-0028).
+func TestOtherJobsAreNotTheSDKs(t *testing.T) {
+	workflow := []byte("jobs:\n  deploy:\n    steps:\n      - run: make tools check\n  sdk-b:\n    steps:\n      - run: make build\n  integration-sdk:\n    steps:\n      - run: make -C sdk build test-integration\n  docs:\n    uses: ./.github/workflows/docs.yml\n")
+	if got := ciMakeTargets(t, workflow); strings.Join(got, " ") != "build" {
+		t.Fatalf("targets = %q, want [build]", got)
+	}
+}
+
 func TestParityDetectsAMissingTarget(t *testing.T) {
-	workflow := []byte("jobs:\n  a:\n    steps:\n      - run: make one\n  b:\n    steps:\n      - run: make two\n")
+	workflow := []byte("jobs:\n  sdk-a:\n    steps:\n      - run: make one\n  sdk-b:\n    steps:\n      - run: make two\n")
 	makefile := []byte("CHECK_TARGETS := one\n")
 	if reflect.DeepEqual(ciMakeTargets(t, workflow), checkTargets(t, makefile)) {
 		t.Fatal("a CI target missing from CHECK_TARGETS went unnoticed")

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help dev build preview test test-site sync erd examples-check lint
+.PHONY: help deps dev build preview test test-site sync erd examples-check lint
 
 help: ## Display available targets in alphabetical order
 	@printf "Usage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"
@@ -22,7 +22,16 @@ test: erd ## Run the tests for the source (generates the synced data first)
 test-site: build ## Build the site, then run the tests for the site (they read dist/)
 	node --test 'scripts/site-test/**/*.test.mjs'
 
-sync: ## Generate src/data/, public/openapi/ and the reference pages from the other components at HEAD
+# The sync imports `yaml`, so a missing install would end in a Node stack trace. Every target that reaches the sync
+# (erd, test, build, dev and test-site, through erd) depends on this one first. Run from the repository root: docs is a
+# member of the root pnpm workspace.
+deps:
+	@test -e node_modules/yaml || { \
+		echo "docs/node_modules is missing (no node_modules/yaml). From the repository root, run:" >&2; \
+		echo "  pnpm install --frozen-lockfile --filter vulnfeed-docs..." >&2; \
+		exit 1; }
+
+sync: deps ## Generate src/data/, public/openapi/ and the reference pages from the other components' files on disk
 	node scripts/sync-docs.mjs
 
 erd: sync ## Build src/data/db.json from the generated src/data/schemas.json

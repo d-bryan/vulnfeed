@@ -15,9 +15,12 @@ func root() string {
 }
 
 // ciWorkflowFile is the CI workflow these checks hold to the Makefile and
-// SPEC-005, relative to root(): the monorepo's root sdk.yml, which the root
-// ci.yml calls (MR-SDK-010, MR-SDK-040).
-const ciWorkflowFile = "../.github/workflows/sdk.yml"
+// SPEC-005, relative to root(): the monorepo's root ci.yml (MR-SDK-010,
+// MR-SDK-040). The SDK's own jobs in it are those named sdkJobPrefix.
+const (
+	ciWorkflowFile = "../.github/workflows/ci.yml"
+	sdkJobPrefix   = "sdk-"
+)
 
 // ciWorkflowPath returns the CI workflow's path.
 func ciWorkflowPath() string {

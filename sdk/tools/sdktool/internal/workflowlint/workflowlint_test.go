@@ -13,12 +13,12 @@ func fixture(name string) string {
 	return filepath.Join("..", "..", "testdata", "workflowlint", name)
 }
 
-// findings runs the lint on a fixture with the given SDK files and returns its
-// finding lines and error.
-func findings(t *testing.T, dir, sdk string) ([]string, error) {
+// findings runs the lint on a fixture with the given read-only files and
+// returns its finding lines and error.
+func findings(t *testing.T, dir, readonly string) ([]string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := Run([]string{"-dir", fixture(dir), "-sdk", sdk}, &out)
+	err := Run([]string{"-dir", fixture(dir), "-readonly", readonly}, &out)
 	text := strings.TrimRight(out.String(), "\n")
 	if text == "" {
 		return nil, err
@@ -27,10 +27,19 @@ func findings(t *testing.T, dir, sdk string) ([]string, error) {
 }
 
 func TestCleanWorkflowPasses(t *testing.T) {
-	for _, sdk := range []string{"", "ci.yml"} {
-		if lines, err := findings(t, "clean", sdk); err != nil {
-			t.Fatalf("-sdk %q: Run = %v, findings %q", sdk, err, lines)
+	for _, readonly := range []string{"", "ci.yml"} {
+		if lines, err := findings(t, "clean", readonly); err != nil {
+			t.Fatalf("-readonly %q: Run = %v, findings %q", readonly, err, lines)
 		}
+	}
+}
+
+// Scenario: The docs site's deploy
+// The one job of a read-only workflow that may hold contents: write is the
+// call of docs.yml, whose deploy job pushes gh-pages.
+func TestDocsCallMayWriteContents(t *testing.T) {
+	if lines, err := findings(t, "docs-call", "ci.yml"); err != nil {
+		t.Fatalf("Run = %v, findings %q", err, lines)
 	}
 }
 
@@ -38,8 +47,9 @@ func TestCleanWorkflowPasses(t *testing.T) {
 func TestEachRuleFiresOnce(t *testing.T) {
 	cases := []struct {
 		fixture string
-		sdk     string // the SDK's workflows; "" lints with the repository rules only
-		want    []string
+		// The read-only workflows; "" lints with the repository rules only.
+		readonly string
+		want     []string
 	}{
 		// Repository rules, for every root workflow.
 		// Scenario: Action referenced by tag
@@ -49,23 +59,28 @@ func TestEachRuleFiresOnce(t *testing.T) {
 		{"tag-push", "", []string{"ci.yml: tag: push the tag:", "git push of tags"}},
 		// Scenario: Release that would create its tag
 		{"release-no-verify", "", []string{"release.yml: release: create the release:", "--verify-tag"}},
-		// The SDK's rules, for sdk.yml.
+		// The read-only rules, for ci.yml.
 		{"action-by-tag", "ci.yml", []string{"ci.yml: build: checkout:", "full commit SHA"}},
 		{"latest-runner", "ci.yml", []string{"ci.yml: build: -:", "ubuntu-latest"}},
 		// Scenario: Publish step added
 		{"npm-publish", "ci.yml", []string{"ci.yml: build: release:", "npm publish"}},
 		{"git-tag", "ci.yml", []string{"ci.yml: build: tag:", "git tag"}},
-		// Scenario: Release in an SDK workflow
+		// Scenario: Release in the CI workflow
 		{"gh-release", "ci.yml", []string{"ci.yml: build: release:", "gh release create", "release-please"}},
 		{"publish-action", "ci.yml", []string{"ci.yml: build: release:", "softprops/action-gh-release"}},
 		{"write-permission", "ci.yml", []string{"ci.yml: -: -:", "contents: write"}},
 		{"job-write-pr", "ci.yml", []string{"ci.yml: build: -:", "contents: write"}},
-		// Scenario: SDK workflow missing
-		{"clean", "sdk.yml", []string{"sdk.yml: -: -: missing"}},
+		// Scenario: Write permission on another job
+		{"write-other-scope", "ci.yml", []string{"ci.yml: build: -:", "pull-requests: write"}},
+		{"write-other-call", "ci.yml", []string{"ci.yml: other: -:", "contents: write"}},
+		{"docs-call-packages", "ci.yml", []string{"ci.yml: docs: -:", "packages: write"}},
+		{"docs-call-write-all", "ci.yml", []string{"ci.yml: docs: -:", "write-all"}},
+		// Scenario: CI workflow missing
+		{"clean", "gone.yml", []string{"gone.yml: -: -: missing"}},
 	}
 	for _, c := range cases {
-		t.Run(c.fixture+"/"+c.sdk, func(t *testing.T) {
-			lines, err := findings(t, c.fixture, c.sdk)
+		t.Run(c.fixture+"/"+c.readonly, func(t *testing.T) {
+			lines, err := findings(t, c.fixture, c.readonly)
 			if err == nil {
 				t.Fatal("Run = nil, want a failure")
 			}
@@ -93,8 +108,8 @@ func TestOtherComponentsMayPublish(t *testing.T) {
 	}
 }
 
-// The same release workflow, held to the SDK's rules, is refused on every count.
-func TestSDKRulesRefuseEveryPublishingStep(t *testing.T) {
+// The same release workflow, held to the read-only rules, is refused on every count.
+func TestReadonlyRulesRefuseEveryPublishingStep(t *testing.T) {
 	lines, err := findings(t, "repo-publishes", "release.yml")
 	if err == nil {
 		t.Fatal("Run = nil, want a failure")
@@ -127,7 +142,7 @@ func TestMissingDirectoryIsAFailureNamingIt(t *testing.T) {
 func TestOutputIsReproducible(t *testing.T) {
 	testutil.Twice(t, func() ([]byte, error) {
 		var out bytes.Buffer
-		err := Run([]string{"-dir", fixture("repo-publishes"), "-sdk", "release.yml"}, &out)
+		err := Run([]string{"-dir", fixture("repo-publishes"), "-readonly", "release.yml"}, &out)
 		return append(out.Bytes(), []byte(err.Error())...), nil
 	})
 }

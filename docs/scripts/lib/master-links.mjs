@@ -1,7 +1,7 @@
 // GitHub links in the authored pages. Authored pages link their sources on GitHub by branch, as
 // github.com/d-bryan/vulnfeed/blob/master/<path> (or tree/master/<path>), never by commit (DEV-56): the synced data
 // is generated at build time, so nothing keeps a pinned SHA in step with it. What can go wrong instead is a file that
-// moves, so `make sync` checks that every such path exists at the commit it reads and fails the docs build when not.
+// moves, so `make sync` checks that every such path exists in the checkout and fails the docs build when not.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { missingPaths } from './git.mjs';
@@ -53,10 +53,10 @@ export async function readPages(siteRoot, content, { skip } = {}) {
 }
 
 /**
- * Problems with the links in `pages`, as readable lines, for the checkout at `commit`: a link that names a commit or
- * any ref but master, and a master link whose path does not exist at `commit` (git cat-file -e <commit>:<path>).
+ * Problems with the links in `pages`, as readable lines, for the checkout at `repoRoot`: a link that names a commit or
+ * any ref but master, and a master link whose path is neither a file nor a directory holding a file there.
  */
-export async function linkProblems(repoRoot, commit, pages) {
+export async function linkProblems(repoRoot, pages) {
   const problems = [];
   const targets = [];
   for (const { rel, text } of pages) {
@@ -71,9 +71,9 @@ export async function linkProblems(repoRoot, commit, pages) {
       }
     }
   }
-  const missing = new Set(await missingPaths(repoRoot, commit, [...new Set(targets.map((t) => t.path))]));
+  const missing = new Set(await missingPaths(repoRoot, [...new Set(targets.map((t) => t.path))]));
   for (const { rel, line, path } of targets) {
-    if (missing.has(path)) problems.push(`${rel}:${line} links ${path}, which does not exist at ${commit.slice(0, 7)}`);
+    if (missing.has(path)) problems.push(`${rel}:${line} links ${path}, which does not exist in the checkout`);
   }
   return problems;
 }

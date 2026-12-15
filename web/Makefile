@@ -1,5 +1,5 @@
 # vulnfeed-client: the checks CI runs, one target each. `make check` runs
-# them all, in the order ../.github/workflows/web.yml does. The browser check
+# them all; the web job of ../.github/workflows/ci.yml runs it. The browser check
 # of the done gate (/verify-change) needs the vulnfeed stack and stays manual.
 
 PNPM ?= pnpm
@@ -30,8 +30,7 @@ REPO_ROOT = $(shell git rev-parse --show-toplevel)
 # act GITHUB_TOKEN by name, and adds --container-daemon-socket=- (the socket
 # path does not exist inside the Podman VM) and the container architecture;
 # act ignores host-reaching flags in a project .actrc. ACT_ARGS adds act
-# arguments: ACT_ARGS='-j changes' with `make ci-pr` (what the pull request
-# would check).
+# arguments: ACT_ARGS='-j server-lint' with `make ci-pr` runs that job alone.
 define act_run
 	@host='$(ACT_DOCKER_HOST)'; \
 	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
@@ -77,7 +76,7 @@ build: ## build: tsc -b && vite build, into dist/
 
 check: typecheck lint test format-check links scripts-test build ## check: every CI check, in CI's order (run make install first)
 
-nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; web.yml's image job, not in check)
+nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; ci.yml's integration-web job, not in check)
 	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
 
 # The suite in integration/ renders every screen in jsdom and sends its requests
@@ -89,19 +88,17 @@ test-integration: ## test-integration: every screen through nginx against a real
 	$(PODMAN) build -q -f Dockerfile -t localhost/vulnfeed-client:local .. >/dev/null
 	PODMAN='$(PODMAN)' test/stack.sh $(PNPM) exec vitest run --config vitest.integration.config.ts
 
-# web.yml is a reusable workflow that ci.yml calls with `if:` from the changed
-# paths, so `ci` runs it directly as a workflow_call. -W names the workflow:
-# act would otherwise run every workflow for the event. Only the check job:
-# the image job needs a container engine, which act-run.sh withholds from the
-# jobs (make nginx-test runs it on the host).
-ci: ## ci: the web workflow's check job (../.github/workflows/web.yml) under act (needs Podman or DOCKER_HOST)
-	$(call act_run,workflow_call -W .github/workflows/web.yml -j check)
+# -W names the workflow: act would otherwise run every workflow for the event.
+# Only the web job: integration-web needs a container engine, which act-run.sh
+# withholds from the jobs (make nginx-test and make test-integration run on
+# the host).
+ci: ## ci: the web job of the root CI workflow (../.github/workflows/ci.yml) under act (needs Podman or DOCKER_HOST)
+	$(call act_run,pull_request -W .github/workflows/ci.yml -j web)
 
-# The root ci.yml as a pull request from a feature branch into master: its
-# changes job decides which workflows run, as on GitHub. Jobs that need a
-# container engine (the server and web image jobs, the SDK's generator and
-# contract steps) fail here, since act-run.sh withholds it: pick others with
-# ACT_ARGS.
+# The root ci.yml as a pull request from a feature branch into master: every
+# job, as on GitHub. Jobs that need a container engine (the integration jobs,
+# the SDK's generator and contract steps, the charts' compose-drift) fail here,
+# since act-run.sh withholds it, and ci-ok with them: pick others with ACT_ARGS.
 ci-pr: ## ci-pr: the root CI workflow under act, as a pull request into master (event: ../.github/act/pull_request.json)
 	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
 

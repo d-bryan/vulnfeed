@@ -1,6 +1,6 @@
 # ADR-M007: The docs site is built from the repository and blocks nothing else, amending ADR-M003, ADR-M005 and ADR-M006
 
-- Status: Accepted
+- Status: Accepted, amended by ADR-M008 and ADR-M009 (the site is built on every run of `ci.yml` after `ci-ok`, and deployed from `master`; the sync and its link check read the files on disk, not a commit)
 - Date: 2026-12-14
 - Amends: ADR-M003 (releases no longer end with a docs sync commit), ADR-M005 (the docs column of the path table, the docs step of the contract workflow, and the docs follow-ups in the change table), ADR-M006 (the list `check-docs` runs)
 - Amended by: ADR-M008 (`docs-pages.yml` deploys on a daily schedule or by hand, not after each release-please run; `ci.yml` no longer builds the site on pushes to `master`, only on pull requests that change its own inputs)

@@ -60,7 +60,7 @@ vulnfeed-sdk/
 |   |-- golangci-lint/go.mod            golangci-lint pinned as a Go tool
 |   `-- sdktool/                        Go helper (SPEC-005 section 4.2); .golangci.yml enables the gofmt formatter
 |-- build/                              scratch output, not committed
-|   (CI: the monorepo's root ../.github/workflows/sdk.yml, called by the root ci.yml; jobs only call make targets)
+|   (CI: the monorepo's root ../.github/workflows/ci.yml, jobs sdk-*; they only call make targets)
 |-- .gitattributes                      marks generated paths linguist-generated for GitHub (language bar, diffs)
 |-- .gitignore
 |-- Makefile

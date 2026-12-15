@@ -333,7 +333,7 @@ Also: `VERSION` missing, or holding `v0.5.0` or `0.5`, is an error naming the fi
 
 **Files:**
 - Create: `.github/workflows/release.yml`, `scripts/release.sh`, `scripts/release.test.sh`
-- Modify: `Makefile` (`release`), `scripts/root-makefile.test.sh`, `.claude/settings.json` (deny `Bash(make release)` and `Bash(scripts/release.sh*)`)
+- Modify: `sdk/tools/sdktool/repocheck/workflow_shape_test.go`, `Makefile` (`release`), `scripts/root-makefile.test.sh`, `.claude/settings.json` (deny `Bash(make release)` and `Bash(scripts/release.sh*)`)
 
 **Interfaces:**
 - Consumes: `version-check.sh`, `package.sh --release --digests`, `ci.yml` and `docs.yml` as reusable workflows.
@@ -341,6 +341,8 @@ Also: `VERSION` missing, or holding `v0.5.0` or `0.5`, is an error naming the fi
 - [ ] **Step 1: Write the failing test** `release.test.sh`, in a temporary repository with a local bare `origin`, a stub `gh`, and a stub `git` that logs `push` without running it:
   - all conditions hold: exactly one push, `push --atomic origin <sha>:refs/tags/v0.5.0 <sha>:refs/tags/sdk/go/v0.5.0`;
   - it pushes nothing and exits 1, naming the reason, for: a dirty tree, an untracked file, a branch other than `master`, `HEAD` behind or ahead of `origin/master` after a fetch, a failing `version-check`, either tag already on `origin`, and `ci-ok` absent, in progress or failed.
+  - `workflow_shape_test.go` (a repocheck) pins `docs.yml`: its `build` job has `contents: read`, and its `deploy` job has no checkout step.
+  - It also pins two facts of `release.yml`: its job that calls `ci.yml` does not use the concurrency group `ci-<run id>`, and the jobs that need that call run although its nested `docs` job is skipped on a tag.
 - [ ] **Step 2:** Run it. Expected: FAIL. **Step 3:** Write `release.sh`. Read `ci-ok` with the `gh api` query now in `scripts/wait-ci-ok.sh`, once and without waiting. No local tag is created. Run the test again. Expected: PASS.
 - [ ] **Step 4: Write `release.yml`:** on `push` of tags `v*`; concurrency `release-${{ github.ref_name }}`, never cancelled; `permissions: contents: read`. Jobs, each needing the one before:
 

@@ -6,8 +6,10 @@
 // runner image, no git push of tags, and no GitHub Release that could create
 // its tag (gh release create needs --verify-tag). Tags are created only by
 // release-please and the release workflow's API call for sdk/go/v* (ADR-0027).
-// The SDK's own workflows (-sdk, default sdk.yml) also get the SDK's rules: they
-// publish nothing, create no tag or release, and grant no write permission.
+// The read-only workflows (-readonly, default ci.yml, which holds every
+// component's checks) also publish nothing, create no tag or release, and grant
+// no write permission. One job is the exception: the call of docs.yml, whose
+// deploy job pushes gh-pages, may hold contents: write.
 //
 // It prints one line per finding, "<file>: <job>: <step>: <message>", with "-"
 // where a finding has no job or step, and fails when there is any finding.
@@ -60,9 +62,9 @@ type command struct {
 // tagPush is the run line every workflow is refused: pushing tags from git.
 var tagPush = command{regexp.MustCompile(`\bgit push\b.*(--tags|refs/tags/)`), "git push of tags"}
 
-// sdkCommands are the run lines an SDK workflow is refused besides tagPush:
+// readonlyCommands are the run lines a read-only workflow is refused besides tagPush:
 // publishing a package or an image, or creating a tag.
-var sdkCommands = []command{
+var readonlyCommands = []command{
 	{regexp.MustCompile(`\b(npm|pnpm) publish\b`), "npm publish"},
 	{regexp.MustCompile(`\byarn( npm)? publish\b`), "yarn publish"},
 	{regexp.MustCompile(`\bmvn\b.*\bdeploy\b`), "mvn deploy"},
@@ -83,22 +85,24 @@ var (
 // publishActions are actions whose purpose is publishing.
 var publishActions = []string{"softprops/action-gh-release", "pypa/gh-action-pypi-publish", "JS-DevTools/npm-publish"}
 
-var writeScopes = map[string]bool{"contents": true, "packages": true, "id-token": true}
+// docsWorkflow is the one workflow a read-only workflow may call with contents: write.
+const docsWorkflow = "./.github/workflows/docs.yml"
 
 // Run lints every workflow in the directory given by -dir; the files named by
-// -sdk (comma separated, "" for none) must exist there and get the SDK's rules.
+// -readonly (comma separated, "" for none) must exist there and get the
+// read-only rules.
 func Run(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dir := fs.String("dir", "../.github/workflows", "workflow directory")
-	sdkList := fs.String("sdk", "sdk.yml", "the SDK's workflows in that directory, comma separated")
+	readonlyList := fs.String("readonly", "ci.yml", "the workflows in that directory that may not publish or write, comma separated")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		return cli.Usage(name, "workflow-lint [-dir <dir>] [-sdk <file>[,<file>...]]")
+		return cli.Usage(name, "workflow-lint [-dir <dir>] [-readonly <file>[,<file>...]]")
 	}
-	sdkFiles := map[string]bool{}
-	for _, f := range strings.Split(*sdkList, ",") {
+	readonlyFiles := map[string]bool{}
+	for _, f := range strings.Split(*readonlyList, ",") {
 		if f = strings.TrimSpace(f); f != "" {
-			sdkFiles[f] = true
+			readonlyFiles[f] = true
 		}
 	}
 	entries, err := os.ReadDir(*dir)
@@ -121,18 +125,18 @@ func Run(args []string, stdout io.Writer) error {
 		if err := yaml.Unmarshal(data, &wf); err != nil {
 			return cli.Fail(name, path, "not valid YAML: "+err.Error())
 		}
-		findings = append(findings, lint(e.Name(), wf, sdkFiles[e.Name()])...)
+		findings = append(findings, lint(e.Name(), wf, readonlyFiles[e.Name()])...)
 	}
-	// A renamed or deleted SDK workflow would otherwise leave its rules unchecked.
-	missing := make([]string, 0, len(sdkFiles))
-	for f := range sdkFiles {
+	// A renamed or deleted read-only workflow would otherwise leave its rules unchecked.
+	missing := make([]string, 0, len(readonlyFiles))
+	for f := range readonlyFiles {
 		if !seen[f] {
 			missing = append(missing, f)
 		}
 	}
 	sort.Strings(missing)
 	for _, f := range missing {
-		findings = append(findings, fmt.Sprintf("%s: -: -: missing: the SDK's workflow is not in %s", f, *dir))
+		findings = append(findings, fmt.Sprintf("%s: -: -: missing: the read-only workflow is not in %s", f, *dir))
 	}
 	if len(findings) > 0 {
 		if _, err := io.WriteString(stdout, strings.Join(findings, "\n")+"\n"); err != nil {
@@ -143,13 +147,13 @@ func Run(args []string, stdout io.Writer) error {
 	return nil
 }
 
-func lint(file string, wf workflow, sdk bool) []string {
+func lint(file string, wf workflow, readonly bool) []string {
 	var out []string
 	add := func(job, stepName, msg string) {
 		out = append(out, fmt.Sprintf("%s: %s: %s: %s", file, job, stepName, msg))
 	}
-	if sdk {
-		for _, msg := range permissionFindings(wf.Permissions) {
+	if readonly {
+		for _, msg := range permissionFindings(wf.Permissions, "") {
 			add("-", "-", msg)
 		}
 	}
@@ -160,8 +164,8 @@ func lint(file string, wf workflow, sdk bool) []string {
 	sort.Strings(ids)
 	for _, id := range ids {
 		j := wf.Jobs[id]
-		if sdk {
-			for _, msg := range permissionFindings(j.Permissions) {
+		if readonly {
+			for _, msg := range permissionFindings(j.Permissions, j.Uses) {
 				add(id, "-", msg)
 			}
 		}
@@ -171,7 +175,7 @@ func lint(file string, wf workflow, sdk bool) []string {
 			}
 		}
 		if j.Uses != "" {
-			if msg := usesFinding(j.Uses, nil, sdk); msg != "" {
+			if msg := usesFinding(j.Uses, nil, readonly); msg != "" {
 				add(id, "-", msg)
 			}
 		}
@@ -181,24 +185,24 @@ func lint(file string, wf workflow, sdk bool) []string {
 				label = fmt.Sprintf("step %d", i+1)
 			}
 			if s.Uses != "" {
-				if msg := usesFinding(s.Uses, s.With, sdk); msg != "" {
+				if msg := usesFinding(s.Uses, s.With, readonly); msg != "" {
 					add(id, label, msg)
 				}
 			}
 			if tagPush.re.MatchString(s.Run) {
 				add(id, label, "tags ("+tagPush.what+"); tags come only from release-please and the release workflow (ADR-0027)")
 			}
-			if sdk {
-				for _, c := range sdkCommands {
+			if readonly {
+				for _, c := range readonlyCommands {
 					if c.re.MatchString(s.Run) {
-						add(id, label, "publishes or tags ("+c.what+"); the SDK's CI must never publish or tag")
+						add(id, label, "publishes or tags ("+c.what+"); CI must never publish or tag")
 					}
 				}
 			}
 			if release.MatchString(s.Run) {
 				switch {
-				case sdk:
-					add(id, label, "publishes (gh release create); release-please creates the SDK's releases (ADR-0027)")
+				case readonly:
+					add(id, label, "publishes (gh release create); release-please creates the releases (ADR-0027)")
 				case !verifyTag.MatchString(s.Run):
 					add(id, label, "gh release create without --verify-tag; release only an existing tag, never create one")
 				}
@@ -208,7 +212,7 @@ func lint(file string, wf workflow, sdk bool) []string {
 	return out
 }
 
-func usesFinding(uses string, with map[string]any, sdk bool) string {
+func usesFinding(uses string, with map[string]any, readonly bool) string {
 	if strings.HasPrefix(uses, "./") {
 		return ""
 	}
@@ -222,14 +226,14 @@ func usesFinding(uses string, with map[string]any, sdk bool) string {
 	if i := strings.Index(uses, "@"); i >= 0 {
 		repo = uses[:i]
 	}
-	if sdk {
+	if readonly {
 		for _, a := range publishActions {
 			if strings.EqualFold(repo, a) {
-				return "uses " + repo + ": a publishing action; the SDK's CI must never publish or tag"
+				return "uses " + repo + ": a publishing action; CI must never publish or tag"
 			}
 		}
 		if strings.EqualFold(repo, "docker/build-push-action") && fmt.Sprint(with["push"]) == "true" {
-			return "uses docker/build-push-action with push: true; the SDK's CI must never publish"
+			return "uses docker/build-push-action with push: true; CI must never publish"
 		}
 	}
 	if !pinned.MatchString(uses) {
@@ -238,8 +242,9 @@ func usesFinding(uses string, with map[string]any, sdk bool) string {
 	return ""
 }
 
-// permissionFindings lists the write grants an SDK workflow may not have.
-func permissionFindings(n yaml.Node) []string {
+// permissionFindings lists the write grants a read-only workflow, or a job of
+// it that calls the workflow uses, may not have.
+func permissionFindings(n yaml.Node, uses string) []string {
 	switch n.Kind {
 	case yaml.ScalarNode:
 		if n.Value == "write-all" {
@@ -249,7 +254,10 @@ func permissionFindings(n yaml.Node) []string {
 		var out []string
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			key, val := n.Content[i].Value, n.Content[i+1].Value
-			if writeScopes[key] && val == "write" {
+			if key == "contents" && uses == docsWorkflow {
+				continue
+			}
+			if val == "write" {
 				out = append(out, "permissions "+key+": write; grant read only")
 			}
 		}

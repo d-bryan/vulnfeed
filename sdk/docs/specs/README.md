@@ -48,6 +48,6 @@ History. OpenSpec changes made after M6, in the order they were archived, all in
 
 | Check | Where it runs |
 |---|---|
-| `make scenarios-check` | CI job `scenarios`, `make check` |
-| `make workflow-check` | CI job `workflows`, `make check` |
+| `make scenarios-check` | CI job `sdk-docs`, `make check` |
+| `make workflow-check` | CI job `sdk-checks`, `make check` |
 | `superpowers:verification-before-completion` and `make check` | Before a pull request is opened |

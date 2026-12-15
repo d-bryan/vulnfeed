@@ -4,7 +4,7 @@
 # stop the stack on every exit path (add-integration-testing design D3; ADR-0028).
 # Usage: test/stack.sh <command> [args]; ENGINE picks podman or docker. Both API
 # instances run SERVER_IMAGE (default localhost/vulnfeed:local, which make
-# server-image builds from ../server/Dockerfile; MR-SDK-025).
+# server-image builds from ../server/Dockerfile; ADR-0028).
 # VULNFEED_FULL_PORT and VULNFEED_PARTIAL_PORT move the two API ports, for a
 # machine that already serves something on 8080; the command gets VULNFEED_URL
 # and VULNFEED_PARTIAL_URL for whichever ports are used. STACK_READY_WITHIN

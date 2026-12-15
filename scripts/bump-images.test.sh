@@ -2,7 +2,7 @@
 # Tests for scripts/bump-images.sh on a copy of this repository's real chart,
 # compose, Tilt and docs files, with the digest lookup stubbed (BUMP_RESOLVE)
 # and --no-check (make -C deploy check runs in the bump pull request's own
-# CI, deploy.yml). bash 3.2 compatible.
+# CI, the deploy job). bash 3.2 compatible.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 src=$(cd "$here/.." && pwd)

@@ -48,7 +48,7 @@ The generator has one global include hook, `{specDir}intro.adoc` (written only w
 
 - AsciiDoc render: `asciidoctor` (`docker.io/asciidoctor/docker-asciidoctor:1.108.1`, pinned by digest in `tools/versions.env`) renders `docs/api/asciidoc/index.adoc` to `build/docs/asciidoc.html` with `--failure-level WARN`; a missing include fails it. The generator's hook for `intro.adoc` is optional, so a missing introduction raises no warning; the section check below catches it.
 - `sdktool docs-check`: every internal link of `docs/api/html/index.html` and of the rendered `build/docs/asciidoc.html` has its anchor, and the rendered AsciiDoc has the five section titles (ignoring section numbers). The rendered page is checked rather than `index.adoc` because Asciidoctor reports an unresolved `<<id>>` only at INFO level with `-v`, below `--failure-level WARN`, and renders it as a link to `#id`.
-- `make docs-check` (in `make check`, CI job `docs`): `make docs`, then `sdktool drift docs/api`. `tools/sdktool/repocheck/docs_test.go` checks that both references document `/healthz`, `/readyz` and the pinned release, and that the AsciiDoc reference writes primitive types such as `List of string` without a cross-reference.
+- `make docs-check` (in `make check`, CI job `sdk-docs`): `make docs`, then `sdktool drift docs/api`. `tools/sdktool/repocheck/docs_test.go` checks that both references document `/healthz`, `/readyz` and the pinned release, and that the AsciiDoc reference writes primitive types such as `List of string` without a cross-reference.
 
 ### 4.4 Hosting
 
