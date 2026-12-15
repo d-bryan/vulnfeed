@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-14
 - Supersedes, for the SDK: SDK ADR-0010's generated versioning and changelog, and SDK ADR-0024's changelog tooling (the SDK's own superseding ADR records the details)
+- Amended by: ADR-M008 (each release starts from its tag push, after `release-gate.yml` sees `ci-ok` on the tagged commit; `release.yml` is gone; the bump pull request opens only for the newest release, and an image's `X.Y` tag moves only for the newest release of that minor)
 
 ## Context
 

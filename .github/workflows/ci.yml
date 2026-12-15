@@ -1,28 +1,27 @@
-# ci: the one entry point for pull requests and pushes (MR-ROOT-040, DEV-41,
-# ADR-M005). `changes` maps the changed files to the affected component
-# workflows with scripts/ci-paths.sh (the path table, in one place); each
-# component workflow is called only when its line says true, branch-flow
-# and repo-checks always run, and ci-ok fails if any of them failed or was
-# cancelled (a skipped workflow passes). Branch protection requires ci-ok and
-# branch-flow. Actions are pinned by commit SHA, with the release in a
-# comment.
+# ci: the one entry point for pull requests and pushes to master. `changes`
+# maps the changed files to the component workflows with scripts/ci-paths.sh
+# (the path table, in one place), and each is called only when its line says
+# true. repo-checks always runs: the branch rule and the repository-wide
+# checks. ci-ok, the one required check, fails if a needed job failed or was
+# cancelled, or if there was no path table (a skipped workflow passes).
+# Actions are pinned by commit SHA, with the release in a comment.
 name: ci
 
 on:
   push:
     branches: [master]
+  # The default types: a label change re-runs nothing. server / history reads
+  # the breaking-api label live, so re-run that job after adding it.
   pull_request:
     branches: [master]
-    # labeled/unlabeled: the contract's breaking gate reads the breaking-api
-    # label, so adding it re-runs the checks.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
   # A manual run checks everything. It does not satisfy required checks.
   workflow_dispatch:
 
-# A newer push or pull request update cancels the run it supersedes; pushes
-# to master are never cancelled.
+# One group per pull request, where a new push cancels the run it supersedes,
+# and one per push to master, never cancelled: every push to master gets its
+# full run, which the release tags rely on.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -38,7 +37,6 @@ jobs:
       web: ${{ steps.paths.outputs.web }}
       deploy: ${{ steps.paths.outputs.deploy }}
       docs: ${{ steps.paths.outputs.docs }}
-      contract: ${{ steps.paths.outputs.contract }}
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,18 +44,21 @@ jobs:
           # The base commit must exist to diff against it.
           fetch-depth: 0
           persist-credentials: false
-      # A pull request diffs against its base, a push against the previous
-      # tip; a new branch (no previous tip) or a manual run checks everything.
+      # A pull request checks what it changes against its base; every other
+      # run (a push to master, a manual run) checks everything.
       - name: affected workflows
         id: paths
+        # bash -eo pipefail: a failing ci-paths.sh must fail the step, not
+        # hide behind tee.
+        shell: bash
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
-            scripts/ci-paths.sh --all | tee -a "$GITHUB_OUTPUT"
-          else
+          if [ "$EVENT" = pull_request ]; then
             scripts/ci-paths.sh --git "$BASE_SHA" HEAD | tee -a "$GITHUB_OUTPUT"
+          else
+            scripts/ci-paths.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
 
   repo-checks:
@@ -67,21 +68,37 @@ jobs:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Every branch and commit: the secret scan covers the whole history.
+          fetch-depth: 0
           persist-credentials: false
+      # Branch names come from whoever opens the pull request: they reach the
+      # shell only as environment variables. Empty on a push, which passes.
+      - name: only feature, dependabot and release-please branches merge into master
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: scripts/branch-check.sh
       - name: every tool is pinned to one version (MR-ROOT-021)
         run: |
           scripts/toolchain-check.test.sh
           scripts/toolchain-check.sh
       - name: actions, runners and images pinned (root pin check)
         run: scripts/pin-check.sh
+      # Here, not in server.yml: every change can add a secret, whichever
+      # component it touches.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: |
+            server/go.sum
+            server/tools/gitleaks/go.sum
+      # gitleaks runs from server/ (go tool -modfile needs the go.mod there)
+      # and scans the repository root with the root .gitleaksignore.
+      - name: gitleaks over every commit (pinned in server/tools/gitleaks/go.mod)
+        run: make -C server secret-scan
+      # Every test beside its script, so a new one cannot be left out.
       - name: root script tests
-        run: |
-          scripts/branch-check.test.sh
-          scripts/ci-paths.test.sh
-          scripts/contract-breaking.test.sh
-          scripts/bump-images.test.sh
-          scripts/docs-sync-commit.test.sh
-          scripts/root-makefile.test.sh
+        run: for t in scripts/*.test.sh; do echo "== $t"; bash "$t"; done
       - name: load pinned versions
         run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
       # shellcheck at deploy's pin, not whatever the runner image ships.
@@ -94,16 +111,35 @@ jobs:
           install: true
           install_args: shellcheck
       - name: shellcheck the root scripts
+        env:
+          # Only the shellcheck installed above, not deploy's other tools.
+          MISE_EXEC_AUTO_INSTALL: "false"
         run: |
           mise exec -C deploy -- shellcheck --version
           mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
-
-  branch-flow:
-    uses: ./.github/workflows/branch-flow.yml
+      # actionlint at the docs pin, with deploy's shellcheck for the run
+      # blocks, over every workflow, not only the docs one: an unknown input
+      # or a bad expression would otherwise first show on GitHub.
+      - name: actionlint every workflow
+        env:
+          # Only actionlint from docs/mise.toml, not the site's node and pnpm.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          mise install -C docs actionlint
+          mise exec -C docs -- actionlint --version
+          # Its own line: a failure inside "$(...)" in an argument would not
+          # stop the step, and actionlint would run without shellcheck.
+          sc=$(mise which -C deploy shellcheck)
+          mise exec -C docs -- actionlint -shellcheck "$sc" "$GITHUB_WORKSPACE"/.github/workflows/*.yml
 
   server:
     needs: changes
     if: needs.changes.outputs.server == 'true'
+    # A called workflow cannot exceed its caller: server.yml's history job
+    # reads the pull request's labels.
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/server.yml
 
   sdk:
@@ -123,21 +159,15 @@ jobs:
 
   docs:
     needs: changes
-    # Every push to master deploys the site, so it always shows master
-    # (ADR-M005); pull requests build it only when the path table says so.
-    if: needs.changes.outputs.docs == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
-    # The deploy job (pushes to master only) publishes docs/dist to gh-pages.
+    # Checks the site only when its own inputs change; docs-pages.yml builds
+    # and deploys it from master.
+    if: needs.changes.outputs.docs == 'true'
     permissions:
-      contents: write
+      contents: read
     uses: ./.github/workflows/docs.yml
 
-  contract:
-    needs: changes
-    if: needs.changes.outputs.contract == 'true'
-    uses: ./.github/workflows/contract.yml
-
   ci-ok:
-    needs: [changes, repo-checks, branch-flow, server, sdk, web, deploy, docs, contract]
+    needs: [changes, repo-checks, server, sdk, web, deploy, docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -146,9 +176,16 @@ jobs:
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
           RESULTS: ${{ toJSON(needs.*.result) }}
+          # Empty when changes did not finish: every component was then
+          # skipped, which must not count as a pass.
+          PATHS: ${{ needs.changes.outputs.server }}
         run: |
           echo "results: $RESULTS"
           if [ "$FAILED" = true ]; then
             echo "::error::a needed job failed or was cancelled"
+            exit 1
+          fi
+          if [ -z "$PATHS" ]; then
+            echo "::error::changes produced no path table"
             exit 1
           fi

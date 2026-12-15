@@ -1,0 +1,46 @@
+# docs-pages: build and deploy the docs site from master once a day, or by hand. The site
+# comes last: no master suite and no release runs or waits on it, and a docs failure stops
+# only the Pages deploy. The daily build picks up the release tags created since the last one.
+# GitHub disables this schedule after 60 days without repository activity; re-enable it with
+# `gh workflow enable docs-pages.yml -R d-bryan/vulnfeed`, or dispatch it by hand.
+name: docs-pages
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  # docs.yml builds and checks the site with a read-only token and uploads docs/dist as
+  # the artifact docs-site. Only master deploys: a dispatch from another branch does nothing.
+  docs:
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs.yml
+    with:
+      upload: true
+
+  deploy:
+    needs: docs
+    # Downloads an artifact and pushes one commit; runs no repo code.
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    # Queue rather than cancel: cancelling mid-run could stop a gh-pages push halfway.
+    concurrency:
+      group: docs-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: dist
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist

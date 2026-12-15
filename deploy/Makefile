@@ -32,10 +32,10 @@ export HELM_UNITTEST_SHA256 := cc13dc1d4a50327f99472d9b058dda56024aa846e418358cc
 
 CHARTS := $(notdir $(wildcard charts/*))
 
-# What `make check` runs, and exactly the targets the jobs of the CI chain
-# (deploy.yml, deploy-build.yml, deploy-test.yml, deploy-package.yml) call;
-# scripts/parity-check.sh compares them. The branch rule is not here: it is
-# the repository-wide job in the root branch-flow.yml (MR-DEP-013).
+# What `make check` runs. The root deploy.yml's one job calls `make tools
+# check`, which is these targets only because check: below runs
+# $(CHECK_TARGETS); scripts/parity-check.sh holds both. The branch rule is
+# not here: it is a step of the root ci.yml's repo-checks job (MR-DEP-013).
 CHECK_TARGETS := version-check lint render-check unit package repo-check compose-drift
 
 # Every tracked shell script.
@@ -145,19 +145,19 @@ script-test: ## Run the shell scripts' tests (scripts/tests/*.test.sh)
 	done
 
 .PHONY: ci
-ci: ## The charts' CI chain (deploy.yml) under act (needs Podman or DOCKER_HOST)
-	$(act_run) workflow_dispatch -W .github/workflows/deploy.yml
+ci: ## The charts' CI (deploy.yml) under act (needs Podman or DOCKER_HOST)
+	$(act_run) workflow_call -W .github/workflows/deploy.yml
 
 .PHONY: ci-pr-master-bad
-ci-pr-master-bad: ## Passes only if ci.yml's branch-flow job, under act, refuses a non-feature branch (staging) into master
+ci-pr-master-bad: ## Passes only if ci.yml's repo-checks job, under act, refuses a non-feature branch (staging) into master
 	$(act_run) --expect-refusal "branch-check: only feature/<name> branches merge into master" \
-		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j branch-flow
+		pull_request -W .github/workflows/ci.yml -e .github/act/pr-master-bad.json -j repo-checks
 
 # The release for the charts' version tag, as a dry run: nothing is pushed or
 # uploaded off GitHub Actions (scripts/release.sh prints the commands). It
-# runs make release, the step release-charts.yml runs, without act: the
-# workflow is only callable (workflow_call), so act has no event to start it
-# with. The tag must be on master; locally the work usually isn't yet, so this
+# runs make release, the step release-charts.yml's release job runs, without
+# act: under act its gate would wait for a ci-ok check run that only GitHub
+# has. The tag must be on master; locally the work usually isn't yet, so this
 # checks it against the current branch.
 CHART_VERSION = $(shell sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' charts/vulnfeed/Chart.yaml)
 .PHONY: ci-release

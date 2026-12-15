@@ -7,22 +7,25 @@
 #     `make tools <target>` (tools is setup, not a check); a run: block
 #     (| or >), any other command, or a second make call fails, naming the
 #     line;
-#   - the Makefile's check: rule runs $(CHECK_TARGETS);
+#   - the Makefile's check: rule is exactly $(CHECK_TARGETS) (a ## comment
+#     may follow);
 #   - `make release` appears only in release-charts.yml, and isn't a check;
 #   - every other target the workflows call, together, equals CHECK_TARGETS.
+#     A call to `make check` counts as all of CHECK_TARGETS, which holds only
+#     because of the check: rule above.
 #
 #   parity-check.sh [makefile [workflow...]]
 # Defaults: Makefile, and the charts' workflows in the repository root's
-# .github/workflows/: deploy.yml, deploy-*.yml (the chain the root ci.yml
-# calls) and release-charts.yml. Exit 0 when all hold, 1 otherwise (for a set
-# mismatch, printing both sets and the difference).
+# .github/workflows/: deploy.yml (which the root ci.yml calls) and
+# release-charts.yml. Exit 0 when all hold, 1 otherwise (for a set mismatch,
+# printing both sets and the difference).
 set -euo pipefail
 
 makefile=${1:-Makefile}
 shift || true
 if [ $# -eq 0 ]; then
 	top=$(git rev-parse --show-toplevel)
-	set -- "$top/.github/workflows/deploy.yml" "$top"/.github/workflows/deploy-*.yml "$top/.github/workflows/release-charts.yml"
+	set -- "$top/.github/workflows/deploy.yml" "$top/.github/workflows/release-charts.yml"
 fi
 
 if [ ! -f "$makefile" ]; then
@@ -40,6 +43,7 @@ done
 # is an error.
 bad=0
 ci=''
+calls_check=0
 while IFS=$'\t' read -r file n value; do
 	if [[ $value =~ ^make([[:space:]]+tools)?[[:space:]]+([A-Za-z0-9_.-]+)$ ]]; then
 		target=${BASH_REMATCH[2]}
@@ -48,6 +52,10 @@ while IFS=$'\t' read -r file n value; do
 				echo "parity-check: $file:$n: make release is only for release-charts.yml" >&2
 				bad=1
 			fi
+			continue
+		fi
+		if [ "$target" = check ]; then
+			calls_check=1
 			continue
 		fi
 		ci+="$target"$'\n'
@@ -73,15 +81,19 @@ done < <(awk '
 	}
 	END { if (pending != "") print pending }
 ' "$@")
-ci=$(printf '%s' "$ci" | sort -u)
-
 check=$(sed -nE 's/^CHECK_TARGETS[[:space:]]*:?=[[:space:]]*//p' "$makefile" |
 	tr -s '[:space:]' '\n' | grep -v '^$' | sort -u || true)
 if [ -z "$check" ]; then
 	echo "parity-check: no CHECK_TARGETS in $makefile" >&2
 	exit 1
 fi
-if ! grep -qE '^check:.*[$][(]CHECK_TARGETS[)]' "$makefile"; then
+if [ "$calls_check" -eq 1 ]; then
+	ci+="$check"$'\n'
+fi
+ci=$(printf '%s' "$ci" | sort -u)
+# The whole rule, not a mention: check: $(filter-out x,$(CHECK_TARGETS)) or a
+# $(CHECK_TARGETS) in its ## comment would let CI's make check skip a target.
+if ! grep -qE '^check:[[:space:]]*[$][(]CHECK_TARGETS[)][[:space:]]*(##.*)?$' "$makefile"; then
 	echo "parity-check: $makefile: check: does not run \$(CHECK_TARGETS)" >&2
 	bad=1
 fi

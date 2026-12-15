@@ -1,5 +1,5 @@
 // Build src/data/db.json, what the Database pages draw, from the synced schema templates. Strict on
-// purpose: a template whose header disagrees with vulnfeed's manifest fails `make erd-check` instead
+// purpose: a template whose header disagrees with vulnfeed's manifest fails `make erd` instead
 // of drawing a page that no longer matches the data files.
 import { isDeepStrictEqual } from 'node:util';
 import { parseSchemaSql } from './sqlite-schema.mjs';

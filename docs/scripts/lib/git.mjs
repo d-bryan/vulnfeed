@@ -59,17 +59,6 @@ export async function tagsMergedInto(repoDir, sha) {
   return stdout.split('\n').filter(Boolean).sort();
 }
 
-/**
- * The newest commit reachable from `ref` that changed any of the root-relative `paths` (a path may be a
- * directory), or null when none did. Paths are literal, never globs. A committed file cannot name its own
- * commit, so the sync records this commit instead of `ref`: it stays put while unrelated commits land.
- */
-export async function lastCommitTouching(repoDir, ref, paths) {
-  if (paths.length === 0) return null;
-  const { stdout } = await git(repoDir, '--literal-pathspecs', 'log', '-1', '--format=%H', ref, '--', ...paths);
-  return stdout.trim() || null;
-}
-
 /** The root-relative `paths` that do not exist (as a file or a directory) at commit `sha`, in input order. */
 export async function missingPaths(repoDir, sha, paths) {
   if (paths.length === 0) return [];

@@ -54,3 +54,15 @@ node_modules/
 
 # Playwright MCP page snapshots (scratch)
 .playwright-mcp/
+
+# Generated at build time by `make sync` and `make erd` (DEV-56). Never committed, never hand-edited.
+/src/content/docs/reference/
+/src/data/provenance.json
+/src/data/releases.json
+/src/data/config.yaml
+/src/data/api.json
+/src/data/sdk.json
+/src/data/schemas.json
+/src/data/db.json
+/public/openapi/
+/sync-paths.txt

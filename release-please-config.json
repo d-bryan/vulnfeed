@@ -3,6 +3,7 @@
   "tag-separator": "/",
   "include-v-in-tag": true,
   "separate-pull-requests": true,
+  "always-update": true,
   "bootstrap-sha": "67444ea65d40d3ac5e37ee2872ce531d38e11eeb",
   "packages": {
     "server": { "component": "server", "release-type": "go", "exclude-paths": ["server/deploy"] },

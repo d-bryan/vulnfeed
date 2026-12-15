@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-14
+- Amended by: ADR-M008 (`contract.yml` and `branch-flow.yml` are gone: the path table has no contract column, the branch check and the gitleaks scan run in `repo-checks` on every change, so `.gitleaksignore` needs no row, and `ci-ok` is the one required check; a push to `master` runs every component; the docs column covers only the site's own inputs; the docs deploy daily, not on every merge)
 
 ## Context
 

@@ -27,8 +27,8 @@ REPO_ROOT = $(shell git rev-parse --show-toplevel)
 # act GITHUB_TOKEN by name, and adds --container-daemon-socket=- (the socket
 # path does not exist inside the Podman VM) and the container architecture;
 # act ignores host-reaching flags in a project .actrc. ACT_ARGS adds act
-# arguments: ACT_ARGS='-j check' with `make ci` (web.yml's job), ACT_ARGS='-j web'
-# with `make ci-pr` (ci.yml's web job).
+# arguments: ACT_ARGS='-j changes' with `make ci-pr` (what the pull request
+# would check).
 define act_run
 	@host='$(ACT_DOCKER_HOST)'; \
 	if [ -z "$$host" ]; then echo "no container socket: start Podman (podman machine start) or set DOCKER_HOST" >&2; exit 1; fi; \
@@ -74,25 +74,30 @@ build: ## build: tsc -b && vite build, into dist/
 
 check: typecheck lint test format-check links scripts-test build ## check: every CI check, in CI's order (run make install first)
 
-nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; not in check or CI)
+nginx-test: ## nginx-test: build the image and check its NGINX_* env handling (needs Podman; web.yml's image job, not in check)
 	PODMAN='$(PODMAN)' scripts/nginx-env-test.sh
 
 # web.yml is a reusable workflow that ci.yml calls with `if:` from the changed
-# paths, so `ci` runs it directly through its workflow_dispatch trigger. -W
-# names the workflow: act would otherwise run every workflow for the event.
-ci: ## ci: the web workflow (../.github/workflows/web.yml) under act (needs Podman or DOCKER_HOST)
-	$(call act_run,workflow_dispatch -W .github/workflows/web.yml)
+# paths, so `ci` runs it directly as a workflow_call. -W names the workflow:
+# act would otherwise run every workflow for the event. Only the check job:
+# the image job needs a container engine, which act-run.sh withholds from the
+# jobs (make nginx-test runs it on the host).
+ci: ## ci: the web workflow's check job (../.github/workflows/web.yml) under act (needs Podman or DOCKER_HOST)
+	$(call act_run,workflow_call -W .github/workflows/web.yml -j check)
 
 # The root ci.yml as a pull request from a feature branch into master: its
-# changes job decides which workflows run, as on GitHub.
+# changes job decides which workflows run, as on GitHub. Jobs that need a
+# container engine (the server and web image jobs, the SDK's generator and
+# contract steps) fail here, since act-run.sh withholds it: pick others with
+# ACT_ARGS.
 ci-pr: ## ci-pr: the root CI workflow under act, as a pull request into master (event: ../.github/act/pull_request.json)
 	$(call act_run,pull_request -W .github/workflows/ci.yml -e .github/act/pull_request.json)
 
-# release-web.yml's verify job for an existing local tag web/vX.Y.Z; the event
-# sets "act": true, so the image job is skipped, and carries the workflow's
-# inputs. Run it from a clone with origin/master.
-RELEASE_EVENT = $(or $(TMPDIR),/tmp)/vulnfeed-web-act-release.json
-ci-release: ## ci-release: the release workflow's checks under act for TAG=web/vX.Y.Z (a local tag); nothing is published
+# release-web.yml's gate for an existing local tag web/vX.Y.Z: the tag is on
+# origin/master, and the manifest and web/package.json on its commit say its
+# version. The release itself runs no checks of its own: it waits for
+# master's ci-ok on that commit, which `make check` stands in for locally.
+# Run it from a clone with origin/master.
+ci-release: ## ci-release: the release gate (scripts/release-gate.sh) for TAG=web/vX.Y.Z (a local tag); nothing is published
 	@case '$(TAG)' in web/v*.*.*) ;; *) echo "usage: make ci-release TAG=web/vX.Y.Z (an existing local tag)" >&2; exit 2 ;; esac
-	@printf '{"act": true, "inputs": {"tag": "%s", "version": "%s"}}\n' '$(TAG)' '$(patsubst web/v%,%,$(TAG))' >'$(RELEASE_EVENT)'
-	$(call act_run,workflow_call -W .github/workflows/release-web.yml -e $(RELEASE_EVENT))
+	cd '$(REPO_ROOT)' && scripts/release-gate.sh '$(TAG)' web

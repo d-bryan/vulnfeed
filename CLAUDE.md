@@ -31,7 +31,7 @@ Go tools run from their own module file: `go tool -modfile=tools/<name>/go.mod <
 - **No remote writes by agents.** No `git push`, `git tag`, `gh pr create` or `gh release` (denied in `.claude/settings.json`). The owner pushes, tags and releases.
 - **Branch flow.** Start every branch from `master` as `feature/<name>` and open its pull request into `master`; merge with a merge commit, never a squash or rebase. Only `feature/<name>` and `dependabot/...` branches merge into `master`.
 - **Commit format.** Conventional Commits with a scope and the task ID in parentheses: `fix(sdk): handle empty pages (SDK-13)`. Release tooling reads these subjects.
-- **Generated files are never hand-edited.** Regenerate them with their generator and commit the output in its own commit: `server/api/*.yaml` (`make -C server spec`), sqlc output, the SDKs under `sdk/` (`make -C sdk generate`), the chart READMEs (`make -C deploy docs`), and the docs site's synced data (`make -C docs sync`, `make -C docs erd`). Each has a drift check that fails CI.
+- **Generated files are never hand-edited.** Regenerate them with their generator and commit the output in its own commit: `server/api/*.yaml` (`make -C server spec`), sqlc output, the SDKs under `sdk/` (`make -C sdk generate`), and the chart READMEs (`make -C deploy docs`). Each has a drift check that fails CI. The docs site's data (`make -C docs sync`, `make -C docs erd`) is the exception: the site's build generates it and it is not committed (DEV-56).
 - **ADRs are superseded, not edited.** When a decision changes, write a new ADR that supersedes the old one and set the old one's status to superseded. Monorepo-wide ADRs go in `docs/decisions/`; component ADRs stay in the component (`sdk/docs/adr/`, `server/docs/architecture/`).
 - **Container engine.** Podman, rootless; commands and compose files must work with Podman as well as Docker. Never prune, reset or remove resources that are not this repository's (the bash guard refuses it).
 - **Secrets.** Never commit or log one. `make -C server secret-scan` scans the whole history; reviewed false positives go in the root `.gitleaksignore` with their reason.
@@ -42,7 +42,7 @@ A change in one component can force changes in another in the same pull request,
 
 | If you change | Also update, in the same PR |
 |---|---|
-| A server handler, DTO, route, parameter or error shape | `make -C server spec` (and `api-breaking`); SDK intake, `generate`, build and tests; web `typecheck test build`; docs `make sync` |
+| A server handler, DTO, route, parameter or error shape | `make -C server spec` (and `api-breaking`); SDK intake, `generate`, build and tests; web `typecheck test build`; docs: nothing to commit, the site reads it at build (ADR-M007) |
 | Server config keys, ports, health endpoints, image names or targets | the charts (`deploy/charts/vulnfeed`), the compose files, the Tiltfile, the SDK integration stack, the docs pages |
 | SDK templates, generator version or the TypeScript package's exports | every SDK target's checks; web imports (`src/sdk/versions.ts`, `vite.config.ts`); docs `sync` and `examples-check` |
 | web's nginx variables, port or Dockerfile | `deploy/charts/vulnfeed-client` templates, values and tests; the Tiltfile |

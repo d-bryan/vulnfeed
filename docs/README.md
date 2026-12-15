@@ -4,7 +4,7 @@ The docs site of the vulnfeed monorepo (Astro Starlight). It explains how the co
 
 The authored pages live in `src/content/docs/`: `system/` and `getting-started/` explain how the components fit together, `server/` is the server reference (feeds, routes, schemas, database, ingest config) and `sdk/` covers installing and calling the SDKs (overview, patterns, one page per tag of operations).
 
-`src/data/` and `public/openapi/` feed the `server/` and `sdk/` pages. They are generated and never hand-edited.
+`src/data/` and `public/openapi/` feed the `server/` and `sdk/` pages. They are generated from the other components at build time, never committed and never hand-edited (they are git-ignored). The site has no checked-in copy of anything the other components own.
 
 ## Setup
 
@@ -14,37 +14,34 @@ mise trust && mise install && pnpm install
 
 `mise` pins node, pnpm and actionlint (see `mise.toml`). The tools come from mise, so either activate mise in your shell or prefix commands with `mise exec --`, for example `mise exec -- make dev`.
 
-`make sync` reads `server/`, `sdk/`, `web/` and `deploy/` of this repository through git, so it needs nothing beyond the checkout and its component tags (`releases.json` reads them). `REPO_ROOT` points it at another checkout.
+A fresh clone builds with `pnpm install` and then `make build`: the build runs `make sync` and `make erd` first. `make sync` reads `server/`, `sdk/`, `web/` and `deploy/` of this repository through git at `HEAD`, so it needs the checkout and its release tags (`releases.json` reads the tags merged into `HEAD`, so clone with full history and tags). It reads committed content, not the working tree: commit a change in another component before the site shows it. `REPO_ROOT` points it at another checkout.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `make dev` | Start the dev server. |
-| `make build` | Build the site into `dist/`. |
+| `make dev` | Generate the synced data (`make erd`), then start the dev server. |
+| `make build` | Generate the synced data, then build the site into `dist/`. |
 | `make preview` | Serve the built site. |
-| `make sync` | Refresh the generated data from the monorepo's components at `HEAD` (`--ref <ref>` for another commit). It also repoints the pinned GitHub links in the authored pages to the synced commit, and writes `src/data/{provenance,releases,api,sdk,schemas}.json`, `src/data/config.yaml` and `public/openapi/*` (`releases.json` is each component's latest `vX.Y.Z` tag, for the landing page badges), and stops if the server's and the SDK's operations differ. |
-| `make sync-check` | Fail if any of the synced output is stale. `provenance.json` and the pinned links name the last commit that touched the synced source paths, so an unrelated commit does not turn the check red; a change to a synced source, or a new release tag, does until the next `make sync`. |
-| `node scripts/repin-links.mjs --verify` | Check that every pinned GitHub link in the authored pages names the commit in `src/data/provenance.json` and that its path exists at that commit (`git cat-file -e`). `make sync` and `make sync-check` run the same check. |
-| `make erd` | Build `src/data/db.json` from the synced `src/data/schemas.json` (the server's schema templates). It fails when a template's header and the server's manifest disagree. |
-| `make erd-check` | Fail if `src/data/db.json` is stale. |
-| `make test` | Run the unit tests (sync, copy rules, tokens, provenance pins, examples coverage and the 66-column limit on example lines). The copy rules gate the authored pages. |
-| `make test-site` | Run the checks on the built site. Run `make build` first, since they read `dist/`. |
+| `make sync` | Generate `src/data/{provenance,releases,api,sdk,schemas}.json`, `src/data/config.yaml` and `public/openapi/*` from the monorepo's components at `HEAD` (`--ref <ref>` for another commit). `provenance.json` is the commit it read and `releases.json` is each component's latest `vX.Y.Z` tag merged into it, for the landing page badges. It stops if the server's and the SDK's operations differ, and when a GitHub link in an authored page names a commit, a ref other than `master`, or a path that does not exist at `HEAD` (see Rules). Nothing it writes is committed. |
+| `make erd` | Run `make sync`, then build `src/data/db.json` from the generated `src/data/schemas.json` (the server's schema templates). It fails when a template's header and the server's manifest disagree. |
+| `make test` | Generate the synced data, then run the unit tests (sync, link check, copy rules, tokens, examples coverage and the 66-column limit on example lines). The copy rules gate the authored pages. |
+| `make test-site` | Build the site, then run the checks on the built site, which read `dist/`. |
 | `make examples-check` | Compile every SDK example in `examples/` (TypeScript, Angular, Go, Java and Python), checking them against the in-tree `sdk/` (`git archive HEAD sdk/<lang>` into a temp dir, so commit SDK changes first; it prints a note when `sdk/` has uncommitted changes). The Go examples import `github.com/d-bryan/vulnfeed/sdk/go`, which the temp module replaces with the unpacked `sdk/go`. `examples/` is not a workspace member: its install runs with `--ignore-workspace`. Local only, because CI does not install the toolchains or `examples/node_modules`. Run `MISE_ENV=examples mise install` once first; the pins are in `mise.examples.toml`. `LANG=<group>` runs one group, for example `make examples-check LANG=go`. Angular is checked with `tsc` and `experimentalDecorators` against the archived SDK source; component templates are not type-checked. |
 | `make lint` | Lint the docs workflow, `../.github/workflows/docs.yml`, with actionlint. |
 
 ## Rules
 
-- Never edit `src/data/` or `public/openapi/`. They are generated: refresh them with `make sync` (and `make erd` for `src/data/db.json`) and check them with `make sync-check` and `make erd-check`. CI never runs the sync, it builds the committed content.
-- The Database pages come from the server's `schemas/` templates: `make sync` copies them into `src/data/schemas.json`, then `make erd` builds `src/data/db.json` from that file. Run both after the server's schemas change.
+- Never edit `src/data/` or `public/openapi/`, and never commit them: they are generated at build time by `make sync` and `make erd` and git-ignored (DEV-56). There is no drift check and no step to refresh them in a pull request; a change in `server/`, `sdk/`, `web/` or `deploy/` shows up on the next build.
+- The Database pages come from the server's `schemas/` templates: `make sync` copies them into `src/data/schemas.json`, then `make erd` builds `src/data/db.json` from that file. `make build` runs both.
 - Every line in `examples/sdk/`, `examples/setup/` and `examples/patterns/` is at most 66 columns (tab = 2), the rendered code width. `make test` enforces it. `examples/package.json` has its own lockfile.
-- Authored pages link their GitHub sources pinned to the commit the sync used, as `github.com/d-bryan/vulnfeed/blob/<sha>/<component>/<path>`. `make sync` moves those links to the new commit; recheck the copy beside any link whose source changed. `make test` flags a link that pins another SHA.
+- Authored pages link their GitHub sources on the branch, as `github.com/d-bryan/vulnfeed/blob/master/<component>/<path>` (or `tree/master/`), never pinned to a commit. `make sync` checks every such link against `HEAD` and fails the docs build, and only the docs build, when a link pins a commit or another ref or names a path that is gone (`scripts/lib/master-links.mjs`; the `linkCheck` section of `scripts/sync-manifest.json` names the pages). A link follows `master`, so recheck the copy beside it when its source changes.
 - The look comes from `obsidian-portfolio-design-system/`, which is read only. `DESIGN.md` there is the authority.
 - The site is served under the `/vulnfeed` base, and internal links include it. The base is set in `astro.config.mjs` and mirrored in `scripts/sync-manifest.json`; a test keeps the two equal, so change both together.
 
 ## Publishing
 
-The site is live at <https://d-bryan.github.io/vulnfeed/>. The root `.github/workflows/docs.yml`, called from `ci.yml`, builds the site and runs the checks (`make test lint sync-check erd-check build test-site`) on every pull request that touches what the site reads. On every push to `master` its deploy job pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves.
+The site is live at <https://d-bryan.github.io/vulnfeed/>. The root `.github/workflows/docs.yml`, called from `ci.yml`, builds the site and runs the checks (`make test lint build test-site`, which generates the synced data first) on every pull request that touches `docs/` or the root pnpm files. The site build does not depend on the other components' CI, images or packaging. The `gh-pages` branch, which GitHub Pages serves, is pushed from `dist/` by the deploy workflow.
 
 ### Open items
 

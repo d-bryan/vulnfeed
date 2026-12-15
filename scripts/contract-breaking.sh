@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# The breaking-change gate of contract.yml (MR-ROOT-040, ADR-M005): a breaking
-# change to server/api/openapi-3.0.yaml against BASE passes only when it is
-# announced. Announced means a Conventional Commit with `!` in the type
-# (`feat(server)!: ...`) among the commits BASE..HEAD, and, on a pull request,
-# the `breaking-api` label too. server.yml's breaking-change job separately
+# The breaking-change gate, called by server.yml's history job (MR-ROOT-040,
+# ADR-M005): a breaking change to server/api/openapi-3.0.yaml against BASE
+# passes only when it is announced. Announced means a Conventional Commit with
+# `!` in the type (`feat(server)!: ...`) among the commits BASE..HEAD, and, on
+# a pull request, the `breaking-api` label too. The same job separately
 # requires a major info.version increase (make api-breaking).
 #
 # Env (CI passes pull request data through env, never on the command line):

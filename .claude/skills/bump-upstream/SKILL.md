@@ -9,7 +9,7 @@ argument-hint: "<vulnfeed tag, e.g. v0.2.0>"
 
 Monorepo: this skill came from the charts repository (MR-ROOT-050). Its paths are relative to `deploy/`, and its `make` targets run there (`make -C deploy <target>`).
 
-Work on a feature branch off `master` named `feature/bump-server-<version>` (the name `release.yml` uses). The server and SDK are the `server/` and `sdk/` directories of this repository (`VULNFEED_SRC` and `SDK_SRC` in `deploy/Makefile` default to them; MR-DEP-010).
+Work on a feature branch off `master` named `feature/bump-server-<version>` (the release's own bump pull request, from `scripts/open-bump-pr.sh`, uses `feature/bump-server-<version>-<hash>`). The server and SDK are the `server/` and `sdk/` directories of this repository (`VULNFEED_SRC` and `SDK_SRC` in `deploy/Makefile` default to them; MR-DEP-010).
 
 The chart has two images: `serve.image` (vulnfeed's `serve` target) and `data.image` (its `data` target: the exported SQLite files). Both come from the same vulnfeed version, so every data file's schema matches serve's.
 
@@ -39,7 +39,7 @@ Each one either needs a chart change or a line in the report saying why it doesn
 
 ## 3. Apply
 
-Once the images are published, `scripts/bump-images.sh server <version>` (from the repository root) does the reference part of this step: it reads the index digests, then pins `serve.image` (and `data.image` when `<version>-demo` is published), `appVersion`, both `compose.published.yaml` files (`server/deploy/` and `deploy/compose/`), the unit tests' default references and the Tiltfile's default local tag, then runs `make -C deploy docs check` (MR-ROOT-042). After a release, `release.yml` runs it and opens the pull request itself; run it by hand only to redo a bump.
+Once the images are published, `scripts/bump-images.sh server <version>` (from the repository root) does the reference part of this step: it reads the index digests, then pins `serve.image` (and `data.image` when `<version>-demo` is published), `appVersion`, both `compose.published.yaml` files (`server/deploy/` and `deploy/compose/`), the unit tests' default references and the Tiltfile's default local tag, then runs `make -C deploy docs check` (MR-ROOT-042). After the newest server release, `images.yml`'s `bump` job runs it (with `--no-check`: the pull request's own CI runs the checks) and opens the pull request itself (`scripts/open-bump-pr.sh`); run it by hand only to redo a bump.
 
 - `charts/vulnfeed/values.yaml`: `serve.image` and `data.image`, with the version in a comment for a digest.
 - `charts/vulnfeed/Chart.yaml`: `appVersion` set to the release without the `v`. Leave the chart `version` alone: release-please's charts release pull request sets it in both charts (ADR-M003; `version-check` requires both to equal `.release-please-manifest.json`).

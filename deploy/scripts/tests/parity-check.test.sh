@@ -63,17 +63,62 @@ cp "$fx/release.yml" "$tmp/release-elsewhere.yml"
 check_case "make release anywhere else fails" 1 "make release is only for release-charts.yml" \
 	"$fx/Makefile" "$fx/chain-a.yml" "$fx/chain-b.yml" "$tmp/release-elsewhere.yml"
 
+# `make check` counts as CHECK_TARGETS, because the check: rule must run
+# $(CHECK_TARGETS); the rest of the allow-list still applies around it.
+check_case "make tools check alone passes" 0 "" \
+	"$fx/Makefile" "$fx/workflow-check.yml"
+cp "$fx/workflow-check.yml" "$tmp/check-and-lint.yml"
+printf '  lint:\n    steps:\n      - run: make lint\n' >>"$tmp/check-and-lint.yml"
+check_case "make check beside make lint (already in CHECK_TARGETS) passes" 0 "" \
+	"$fx/Makefile" "$tmp/check-and-lint.yml"
+cp "$fx/workflow-check.yml" "$tmp/check-and-script.yml"
+printf '  extra:\n    steps:\n      - run: ./deploy.sh\n' >>"$tmp/check-and-script.yml"
+check_case "make check does not excuse a run: that isn't make" 1 "check-and-script.yml:12:.*\./deploy\.sh" \
+	"$fx/Makefile" "$tmp/check-and-script.yml"
+cp "$fx/workflow-check.yml" "$tmp/check-and-extra.yml"
+printf '  extra:\n    steps:\n      - run: make up\n' >>"$tmp/check-and-extra.yml"
+check_case "make check beside a target outside CHECK_TARGETS fails and names it" 1 "only in CI: up$" \
+	"$fx/Makefile" "$tmp/check-and-extra.yml"
+check_case "make check with a check: rule that doesn't run \$(CHECK_TARGETS) fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
+	"$fx/Makefile-no-check-rule" "$fx/workflow-check.yml"
+# A check: rule that names $(CHECK_TARGETS) but doesn't run all of it: CI's
+# make check would skip the dropped target while the sets still agree.
+# with_check_rule <file> <check: line>: the fixture Makefile with that rule.
+with_check_rule() {
+	grep -v '^check:' "$fx/Makefile" >"$1"
+	printf '%s\n' "$2" >>"$1"
+}
+with_check_rule "$tmp/Makefile-filter-out" "$(
+	cat <<'EOF'
+check: $(filter-out unit,$(CHECK_TARGETS))
+EOF
+)"
+check_case "a check: rule that filters CHECK_TARGETS fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
+	"$tmp/Makefile-filter-out" "$fx/workflow-check.yml"
+with_check_rule "$tmp/Makefile-comment-only" "$(
+	cat <<'EOF'
+check: version-check ## $(CHECK_TARGETS)
+EOF
+)"
+check_case "a check: rule that names \$(CHECK_TARGETS) only in its comment fails" 1 "check: does not run \\\$\(CHECK_TARGETS\)" \
+	"$tmp/Makefile-comment-only" "$fx/workflow-check.yml"
+with_check_rule "$tmp/Makefile-help" "$(
+	cat <<'EOF'
+check: $(CHECK_TARGETS) ## Run every check CI runs
+EOF
+)"
+check_case "a check: rule of \$(CHECK_TARGETS) with a ## help comment passes" 0 "" \
+	"$tmp/Makefile-help" "$fx/workflow-check.yml"
+
 # The defaults: the charts' workflows in the repository root's
-# .github/workflows/ (deploy.yml, deploy-*.yml, release-charts.yml), read from
-# the component directory (deploy/). Other components' workflows are not read.
+# .github/workflows/ (deploy.yml, release-charts.yml), read from the
+# component directory (deploy/). Other workflows are not read.
 layout="$tmp/repo"
 mkdir -p "$layout/.github/workflows" "$layout/deploy"
 git init -q "$layout"
 cp "$fx/Makefile" "$layout/deploy/Makefile"
 wf="$layout/.github/workflows"
-cp "$fx/ci.yml" "$wf/deploy.yml"
-cp "$fx/chain-a.yml" "$wf/deploy-chain-a.yml"
-cp "$fx/chain-b.yml" "$wf/deploy-chain-b.yml"
+cp "$fx/workflow-check.yml" "$wf/deploy.yml"
 cp "$fx/release.yml" "$wf/release-charts.yml"
 check_case_in() { # check_case_in <dir> <description> <rc> <output>
 	local dir=$1 desc=$2 want=$3 msg=$4 out rc
@@ -90,6 +135,8 @@ check_case_in() { # check_case_in <dir> <description> <rc> <output>
 check_case_in "$layout" "by default the root's deploy workflows are read, and a clean set passes" 0 ""
 printf '  other:\n    steps:\n      - run: ./other.sh\n' >"$wf/server.yml"
 check_case_in "$layout" "  … another component's workflow is not read" 0 ""
+cp "$fx/workflow-script.yml" "$wf/deploy-old.yml"
+check_case_in "$layout" "  … nor a deploy-*.yml beside deploy.yml" 0 ""
 printf '  deploy:\n    steps:\n      - run: ./deploy.sh\n' >>"$wf/deploy.yml"
 check_case_in "$layout" "a run: in the orchestrator (deploy.yml) is caught by default" 1 "deploy.yml:[0-9]+:.*deploy"
 rm "$wf/release-charts.yml"

@@ -18,8 +18,8 @@
 #
 #   pin-check.sh [file...]
 # Default files, from the component directory (deploy/): the charts'
-# workflows in the repository root's .github/workflows (deploy.yml,
-# deploy-*.yml, release-charts.yml), the kind config, every values file and
+# workflows in the repository root's .github/workflows (deploy.yml and
+# release-charts.yml), the kind config, every values file and
 # the compose files. The repository-wide pin check passes other files too
 # (other components' workflows and compose files).
 # Exit 0 when pinned, 1 with findings, 2 when a named file doesn't exist.
@@ -28,7 +28,7 @@ shopt -s nullglob
 
 if [ $# -eq 0 ]; then
 	top=$(git rev-parse --show-toplevel)
-	set -- "$top/.github/workflows/deploy.yml" "$top"/.github/workflows/deploy-*.yml \
+	set -- "$top/.github/workflows/deploy.yml" \
 		"$top/.github/workflows/release-charts.yml" kind/*.yaml \
 		charts/*/values.yaml values/*/*.yaml compose/*.yaml
 fi

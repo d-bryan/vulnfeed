@@ -45,9 +45,9 @@ run_case "build-typescript-fetch-sdk" 0 "-C sdk build-typescript-fetch" build-ty
 run_case "web" 0 "-C web typecheck" typecheck-web
 run_case "deploy" 0 "-C deploy compose-drift" compose-drift-deploy
 run_case "charts is an alias for deploy" 0 "-C deploy lint" lint-charts
-run_case "docs" 0 "-C docs sync-check" sync-check-docs
-run_case "check-docs runs the docs CI list" 0 "-C docs test lint build sync-check erd-check" check-docs
-run_case "check: every component" 0 "-C server check${nl}-C sdk check${nl}-C web check${nl}-C deploy check${nl}-C docs test lint build sync-check erd-check" check
+run_case "docs" 0 "-C docs sync" sync-docs
+run_case "check-docs runs the docs CI list" 0 "-C docs test lint build test-site" check-docs
+run_case "check: every component" 0 "-C server check${nl}-C sdk check${nl}-C web check${nl}-C deploy check${nl}-C docs test lint build test-site" check
 run_case "build: no deploy" 0 "-C server build${nl}-C sdk build${nl}-C web build${nl}-C docs build" build
 run_case "test: server, web, docs" 0 "-C server test${nl}-C web test${nl}-C docs test" test
 run_case "lint: no sdk" 0 "-C server lint${nl}-C web lint${nl}-C deploy lint${nl}-C docs lint" lint

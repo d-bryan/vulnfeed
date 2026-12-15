@@ -1,23 +1,17 @@
-# web: the client's static checks (typecheck, oxlint, vitest, Prettier, README
-# links, script tests, production build) in one job, each a make target in
-# web/, so `make -C web check` runs exactly what this does. The browser check
-# of the done gate needs the vulnfeed stack and stays manual. Nothing is
-# deployed or published.
-#
-# A reusable workflow: ci.yml calls it when the changed paths touch web/, the
-# SDK package it imports, or the root workspace files (scripts/ci-paths.sh);
-# there is no push or pull_request trigger here and no `paths:` filter. In a
-# called workflow github.event_name and github.ref are the caller's.
-# workflow_dispatch is a manual re-run; it does not satisfy a ruleset's
-# required checks.
-#
-# Locally, `make -C web ci` runs this workflow under act (the root .actrc).
-# Actions are pinned by commit SHA, with the release in a comment.
+# Web checks, called by ci.yml when scripts/ci-paths.sh says a change affects
+# the client (web/, the SDK package it imports, or the root workspace files).
+# check runs `make check`, so the local command and CI cannot drift; node and
+# pnpm come from the mise pins, not a second copy here. image builds the
+# Dockerfile and tests its nginx template on every change, which a release
+# would otherwise find late. The browser check needs the vulnfeed stack and
+# stays manual.
 name: web
 
 on:
   workflow_call: {}
-  workflow_dispatch: {}
+
+permissions:
+  contents: read
 
 defaults:
   run:
@@ -25,41 +19,38 @@ defaults:
 
 jobs:
   check:
-    name: check
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # The most this workflow needs; the calling job grants it.
-    permissions:
-      contents: read
-    env:
-      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          # The Dockerfile's build stage is node:24-alpine.
-          node-version: 24
-      - name: pnpm at the root package.json's packageManager version (corepack)
+      - name: load pinned versions
         working-directory: .
-        run: corepack enable pnpm
-      - name: Install the workspace (root, frozen lockfile)
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: node and pnpm from the mise pins
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: web
+          monorepo: false
+          install: true
+      # The workspace install builds the TypeScript SDK (its prepare script),
+      # which web resolves through workspace:*.
+      - name: workspace install (root, frozen lockfile)
         working-directory: .
         run: pnpm install --frozen-lockfile
-      - name: Install (frozen lockfile, then the workspace SDK's dist/)
+      - name: install (frozen lockfile, then the workspace SDK's dist/)
         run: make install
-      - name: Typecheck
-        run: make typecheck
-      - name: Lint (oxlint)
-        run: make lint
-      - name: Test (vitest)
-        run: make test
-      - name: Format (prettier --check)
-        run: make format-check
-      - name: Links (../ links in README and CONTRIBUTING resolve inside the repo)
-        run: make links
-      - name: Script tests
-        run: make scripts-test
-      - name: Build
-        run: make build
+      - name: typecheck, lint, test, format, links, script tests, build
+        run: make check
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build the image and check its NGINX_* handling
+        run: make nginx-test PODMAN=docker

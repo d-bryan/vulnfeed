@@ -1,179 +1,78 @@
-# Server release (MR-SRV-022): the container images and the release archives for
-# a server release that release-please has already cut. release-please
-# creates the tag (server/vX.Y.Z) and the GitHub release; release.yml calls
-# this workflow when it reports server--release_created, and runs
-# scripts/bump-images.sh server <version> itself after it. This workflow
-# creates no release: it attaches the archives to the existing one.
-#
-# The tag is built, not the branch tip: the jobs that build or check the tag
-# (tag-on-master, images, archives) check out the tag, so a commit that lands
-# on master between the release and this run is not published under the
-# version. `checks` calls server.yml on the caller's commit, which is the
-# release commit when release.yml runs from release-please's push.
-#
-# Permissions the calling job in release.yml must grant (a called workflow
-# cannot exceed its caller): contents: write (archives -> upload to the
-# release), packages: write (images -> GHCR), and secrets: inherit (only
-# GITHUB_TOKEN is used). The `checks` job calls server.yml, which needs
-# contents: read.
-#
-# Actions are pinned by commit SHA, with the release in a comment (checked
-# 2026-11-27, all the latest release).
+# Server release: the serve and ingest images and their pin bump pull
+# request (images.yml), and the six archives and checksums.txt attached to
+# the GitHub Release release-please created. The server/v* tag release-please
+# pushes with RELEASE_TOKEN (a user token, so it starts workflows) starts
+# this; a dispatch from master with the tag runs it again. release-gate.yml
+# checks the tag and waits for master's ci-ok on its commit first: no checks
+# run again. Nothing here creates a release, and a tag is never moved: a
+# failed release is fixed forward with the next patch version.
 name: release-server
 
 on:
-  workflow_call:
+  push:
+    tags: ["server/v*"]
+  workflow_dispatch:
     inputs:
       tag:
-        description: "The release tag, server/vX.Y.Z"
-        required: true
+        description: An existing release tag, server/vX.Y.Z
         type: string
-      version:
-        description: "The version without the prefix, X.Y.Z"
         required: true
-        type: string
 
 permissions:
   contents: read
+
+# A release is never cancelled half-way; a second run of the tag waits.
+concurrency:
+  group: release-server-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 defaults:
   run:
     working-directory: server
 
 jobs:
-  tag-on-master:
-    # Publishing is for released commits only (simplify-ci-release D2): the
-    # tagged commit must be on master. v0.1.2 published nothing: its tag was
-    # pushed while the commit was on staging only. Never move a pushed tag:
-    # cut the next patch version instead.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    env:
-      TAG: ${{ inputs.tag }}
-      VERSION: ${{ inputs.version }}
-    # Before the checkout there is no server/ to run in, and the check is
-    # about the whole repository.
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - name: The tag and the version agree
-        run: |
-          if ! [[ $TAG =~ ^server/v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" != "$VERSION" ]; then
-            echo "::error::tag must be server/vX.Y.Z and version its X.Y.Z, got tag '$TAG' and version '$VERSION'"
-            exit 1
-          fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ inputs.tag }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: The tagged commit is on master
-        run: |
-          if ! git merge-base --is-ancestor HEAD origin/master; then
-            echo "::error::$TAG ($(git rev-parse HEAD)) is not on origin/master. Never move a pushed tag: cut the next patch version instead."
-            exit 1
-          fi
-
-  checks:
-    # Every check of the server, as on a pull request, before anything is
-    # published (the old release tag ran the same six before images and
-    # release).
-    uses: ./.github/workflows/server.yml
+  gate:
+    permissions:
+      contents: read
+      checks: read # release-gate.yml waits for ci-ok
+    uses: ./.github/workflows/release-gate.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      components: server
 
   images:
-    # The serve and ingest images for linux/amd64 and linux/arm64, pushed to
-    # GHCR, tagged with the version and its minor, never latest
-    # (simplify-ci-release D1, D2, D4).
-    needs: [tag-on-master, checks]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    needs: gate
+    # The most images.yml's jobs ask for: its gate reads ci-ok's check run,
+    # its build pushes to GHCR.
     permissions:
       contents: read
       packages: write
-    env:
-      TAG: ${{ inputs.tag }}
-    # No data image here: its build context is an export (git-ignored data/),
-    # which a checkout never has, so that leg could only fail. The demo data
-    # image is data-demo.yml. fail-fast is off so one image's failure does not
-    # cancel the other's push.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: serve
-            name: vulnfeed
-            context: server
-          - target: ingest
-            name: vulnfeed-ingest
-            context: server
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ inputs.tag }}
-          persist-credentials: false
-      # metadata-action's semver patterns parse the git ref, which is
-      # server/v0.1.4 here and has no semver; it is given the version instead.
-      - id: ver
-        run: |
-          version=${TAG#server/v}
-          echo "version=$version" >>"$GITHUB_OUTPUT"
-          echo "revision=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
-          tags: |
-            type=semver,pattern={{version}},value=${{ steps.ver.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ steps.ver.outputs.version }}
-          flavor: |
-            latest=false
-          # The default label is github.sha, the caller's commit; the image is
-          # built from the tag's.
-          labels: |
-            org.opencontainers.image.revision=${{ steps.ver.outputs.revision }}
-      # VERSION is the bare X.Y.Z: the Dockerfile links it into the binary
-      # (`vulnfeed version` reports exactly it, DEV-SRV-2) and writes it to the
-      # OCI version label.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ matrix.context }}
-          target: ${{ matrix.target }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            CREATED=${{ steps.meta.outputs.created }}
-            REVISION=${{ steps.ver.outputs.revision }}
-            URL=${{ github.server_url }}/${{ github.repository }}
-            VERSION=${{ steps.ver.outputs.version }}
+      checks: read
+    uses: ./.github/workflows/images.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+    # RELEASE_TOKEN for the bump pull request. It is a secret of the release
+    # environment, which images.yml's bump job names, but a called workflow
+    # still sees only the secrets its caller passes.
+    secrets: inherit
 
   archives:
-    # The six archives and checksums.txt (scripts/release-archives.sh, D3: no
-    # GoReleaser), attached to the release release-please created. --clobber
-    # makes a re-run replace them. A missing release fails the job: this
-    # workflow never creates one.
-    needs: [tag-on-master, checks]
+    # scripts/release-archives.sh (no GoReleaser). --clobber makes a re-run
+    # replace them; a missing release fails the job.
+    needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: write # upload to the release
     env:
-      TAG: ${{ inputs.tag }}
-      VERSION: ${{ inputs.version }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+      VERSION: ${{ needs.gate.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      # The commit the gate checked.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

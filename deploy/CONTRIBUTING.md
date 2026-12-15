@@ -11,7 +11,7 @@ history has `staging` merges. `staging` is retired.
   every `Chart.yaml` carries the same SemVer `version:` (`X.Y.Z`) with a
   trailing `# x-release-please-version` marker, and the `deploy` entry of
   `.release-please-manifest.json` (at the repository root) says the same.
-  `deploy-build / version` fails when the charts differ from each other or
+  `make version-check` (in `deploy / check`) fails when the charts differ from each other or
   from the manifest, or when a `version:` line has lost its marker.
   **Don't bump `version:` in a pull request**, and keep the marker: release-please's release pull request raises the manifest and both
   charts together, from the Conventional Commits since the last
@@ -22,11 +22,14 @@ history has `staging` merges. `staging` is retired.
   not by hand. It doesn't touch `version:`; the `fix(charts): ...` commit it
   makes is what lets release-please cut the next charts patch.
 - To release, merge release-please's charts release pull request. That
-  creates the tag `charts/vX.Y.Z` and its GitHub Release; the root
-  `release.yml` then calls `release-charts.yml`, which packages the tagged
-  commit, pushes both charts to `oci://ghcr.io/d-bryan/charts` and attaches
-  them to that Release (`gh release upload --clobber`). It refuses a tag that
-  isn't every chart's version or isn't on `master`. The first push creates
+  creates the tag `charts/vX.Y.Z` and its GitHub Release, and the tag push
+  starts `release-charts.yml`. Its gate (`release-gate.yml`) refuses a tag
+  that isn't every chart's and the manifest's version or isn't on `master`,
+  and waits for `ci-ok` on the tagged commit, whose `master` run already ran
+  `deploy.yml`. Then it packages the tagged commit, pushes both charts to
+  `oci://ghcr.io/d-bryan/charts` and attaches them to that Release (`gh
+  release upload --clobber`). A dispatch from `master` with the tag runs it
+  again. The first push creates
   the GHCR packages `charts/vulnfeed` and `charts/vulnfeed-client` as
   private; the owner makes them public once, in each package's settings.
 
@@ -65,28 +68,26 @@ The rules every change keeps (details in `CLAUDE.md`):
 ## CI
 
 The charts' workflows are in the repository root's `.github/workflows/`.
-They chain like this; each link is a reusable workflow, and each job calls
-exactly one `make` target (the branch rule is the root `branch-flow.yml`):
+Every `run:` in them is one `make` call (the branch rule is a step of the
+root `ci.yml`'s `repo-checks` job):
 
 | Workflow | Jobs |
 | --- | --- |
-| `deploy-build.yml` | `version`, `lint`, `render` |
-| `deploy-test.yml` | `unit`, `repo` (pins, parity, script and hook tests, shell lint, chart READMEs), `compose-drift` |
-| `deploy-package.yml` | `package` (`helm package`, kept as the run's `charts` artifact) |
-| `release-charts.yml` | `release` (`make release`: package, push both charts to `oci://ghcr.io/d-bryan/charts`, attach them to the Release release-please created), called by the root `release.yml` for a charts release |
+| `deploy.yml` | `check`: `make tools check`, which runs `$(CHECK_TARGETS)` (version, lint, render, unit, package, repo: pins, parity, script and hook tests, shell lint, chart READMEs; compose-drift) |
+| `release-charts.yml` | `gate` (`release-gate.yml`), then `release` (`make release`: package, push both charts to `oci://ghcr.io/d-bryan/charts`, attach them to the Release release-please created), started by the `charts/v*` tag |
 
-[`deploy.yml`](../.github/workflows/deploy.yml) runs `build → test →
-package`; the root `ci.yml` calls it on pull requests into `master` and on
-pushes to it when `deploy/` or what it depends on changed. Nothing is
-deployed, built or published except what a charts release creates: the
-packages on its GitHub Release and the charts on GHCR. Every workflow is
-read-only except the `release` job, which can write releases and packages.
+The root `ci.yml` calls [`deploy.yml`](../.github/workflows/deploy.yml) on a
+pull request into `master` when `deploy/` or what it depends on changed,
+and on every push to `master`. Nothing is deployed, built or published
+except what a charts release creates: the packages on its GitHub Release
+and the charts on GHCR. Every workflow is read-only except the `release`
+job, which can write releases and packages.
 
 ### Running it locally with act
 
 ```sh
-make ci                # the charts' CI chain (deploy.yml)
-make ci-pr-master-bad  # passes only if the root ci.yml's branch-flow job refuses staging into master
+make ci                # the charts' CI (deploy.yml)
+make ci-pr-master-bad  # passes only if the root ci.yml's repo-checks job refuses staging into master
 make ci-release        # make release for charts/v<chart version>, as a dry run (nothing is pushed or uploaded)
 ```
 
@@ -109,13 +110,13 @@ The owner applies these once, after the first push:
    - restrict deletions; block force pushes;
    - require a pull request before merging;
    - require status checks to pass: the root `ci.yml`'s `ci-ok` job, which
-     covers this chain (`deploy / build / version`, and so on) whenever it
-     ran. A check can only be picked once it has run, so add it after the
+     covers `deploy / check` whenever it ran. A check can only be picked once it has run, so add it after the
      first CI run.
    - allow only merge commits, so a feature branch's commits, and the
      checks recorded on them, reach `master` unchanged.
 5. Add a tag ruleset for `charts/v*` (and the other components' tags):
-   restrict update and deletion to the owner. release-please creates the tags;
-   only merging its release pull request starts a release.
+   restrict update and deletion to the owner. release-please creates the tags
+   with `RELEASE_TOKEN`, a user token, so its tag push starts the release;
+   merging its release pull request is what starts one.
 6. Checks from manual runs (`workflow_dispatch`) don't satisfy a ruleset; a
    re-run of a push or pull request run does.

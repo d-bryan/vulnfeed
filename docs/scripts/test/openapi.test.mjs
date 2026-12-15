@@ -93,17 +93,14 @@ test('compareOperations names both sides', () => {
   assert.deepEqual(compareOperations(fixture, fixture), { serverOnly: [], sdkOnly: [] });
 });
 
-test('api.json from the real spec has 16 operations in 5 tags', async () => {
+// The real file is generated from the checkout at build time, so it moves with every server change (DEV-56): these
+// checks hold its consistency, not the number of operations or schemas of one release.
+test('api.json from the real spec groups every operation under one tag and renders schema properties', async () => {
   const real = JSON.parse(await readFile(fileURLToPath(new URL('../../src/data/api.json', import.meta.url)), 'utf8'));
-  assert.equal(Object.keys(real.operations).length, 16);
-  assert.deepEqual(real.tags.map((t) => t.name), ['cpe', 'cve', 'meta', 'msrc', 'oval']);
-  assert.deepEqual(Object.fromEntries(real.tags.map((t) => [t.name, t.operations])), {
-    cpe: ['listCpeVendorProducts', 'listCpes', 'searchCpes'],
-    cve: ['getCve', 'getCvesBatch', 'listCveAdvisories', 'listCveIds', 'listCvesByCpe'],
-    meta: ['health', 'listSources', 'ready'],
-    msrc: ['getKbSupersedence', 'getMsrcVulnerability'],
-    oval: ['listOvalAdvisories', 'listOvalByCve', 'listOvalByPackage'],
-  });
-  assert.equal(Object.keys(real.schemas).length, 65);
+  const ids = Object.keys(real.operations);
+  assert.ok(ids.length > 0);
+  const tagged = real.tags.flatMap((t) => t.operations);
+  assert.deepEqual([...tagged].sort(), [...ids].sort(), 'each operation is listed under exactly one tag');
+  assert.deepEqual(real.tags.map((t) => t.name), [...real.tags.map((t) => t.name)].sort());
   assert.equal(real.schemas.ErrorDetail.properties.find((p) => p.name === 'value').type, 'any');
 });

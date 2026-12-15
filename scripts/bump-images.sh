@@ -27,7 +27,8 @@
 #
 # Prints a summary for the pull request body. Exit 0 done, 1 failed (no file
 # is changed when a digest can't be read), 2 usage. Opening the pull request
-# is release.yml's job. bash 3.2 compatible.
+# is scripts/open-bump-pr.sh's job (images.yml's bump job). bash 3.2
+# compatible.
 set -euo pipefail
 shopt -s nullglob
 

@@ -1,23 +1,18 @@
 #!/usr/bin/env node
-// Syncs the reference pages and data files from this repository's components (`server/`, `sdk/`, `web/`, `deploy/`)
-// at one commit, and moves the pinned GitHub links in the authored pages to the synced commit.
+// Generates the reference pages and data files from this repository's components (`server/`, `sdk/`, `web/`, `deploy/`)
+// at one commit (`manifest.ref`, `HEAD`), and checks that the GitHub links in the authored pages name `master` and
+// paths that exist. Nothing it writes is committed: `make build` and `make dev` run it first (DEV-56).
 //
-// Which commit goes into the output: the sync reads `manifest.ref` (`HEAD`), but records the newest commit at or
-// below it that changed a path the output depends on. A committed file cannot name its own commit, so recording
-// `HEAD` would turn `--check` red after every commit. The paths are not listed anywhere: every read and directory
-// listing is recorded while rendering, plus the target of every pinned link, and written to `sync-paths.txt` so CI
-// can run the docs job for a change to any of them. `releases.json` is the exception: it
-// reads the tags merged into `HEAD`, so a new release tag turns `--check` red until the next sync.
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+// `provenance.json` records the commit it read. `releases.json` reads the tags merged into that commit.
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO } from './lib/github.mjs';
 import { findRepoRoot } from './lib/repo-root.mjs';
 import { destPathFor, slugFor } from './lib/routes.mjs';
-import { lastCommitTouching, listFiles, listTree, missingPaths, readFile as readSource, resolveCommit, tagsMergedInto } from './lib/git.mjs';
+import { listFiles, listTree, missingPaths, readFile as readSource, resolveCommit, tagsMergedInto } from './lib/git.mjs';
 import { latestRelease } from './lib/releases.mjs';
-import { pinDirPaths, pinPaths, pinProblems, readAuthored, repinText } from './lib/repin.mjs';
-import { renderSyncPaths } from './lib/sync-paths.mjs';
+import { linkProblems, readPages } from './lib/master-links.mjs';
 import { buildSdkMeta, JAVA_SRC, SDK_FILES } from './lib/sdk-meta.mjs';
 import { renderPage } from './lib/transform.mjs';
 import { buildApi, compareOperations } from './lib/openapi.mjs';
@@ -26,8 +21,6 @@ import { parseSchemaManifest } from './lib/schemas.mjs';
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = resolve(SCRIPTS_DIR, '..');
 const OUT_DIR_SUFFIX = 'src/content/docs/reference';
-
-const exists = (p) => stat(p).then(() => true, () => false);
 
 /** Refuse to replace anything but the generated reference directory. */
 function assertOutDir(outDir) {
@@ -55,13 +48,8 @@ function assertDataPath(out) {
   if (!ok) throw new Error(`refusing data output ${out}: it must start with src/data/ or public/openapi/`);
 }
 
-/**
- * Reads of the repository at one commit, by component. Every path read or listed is recorded in `paths`
- * (root-relative), which is what the recorded commit depends on. Paths in and out are relative to the component's directory.
- */
+/** Reads of the repository at one commit, by component. Paths in and out are relative to the component's directory. */
 function makeReader(repoRoot, sha, components) {
-  const paths = new Set();
-  const dirs = new Set(); // the directories among `paths`: they depend on everything beneath them
   const dirOf = (component) => {
     const dir = components[component];
     if (!dir) throw new Error(`unknown component "${component}": add it to "components" in the manifest`);
@@ -69,33 +57,18 @@ function makeReader(repoRoot, sha, components) {
   };
   const full = (component, path) => posix.join(dirOf(component), path);
   const relative = (component) => (path) => posix.relative(dirOf(component), path);
-  const readAt = (path) => {
-    paths.add(path);
-    return readSource(repoRoot, sha, path);
-  };
+  const readAt = (path) => readSource(repoRoot, sha, path);
   return {
-    paths,
-    dirs,
     full,
     dirOf,
     readAt,
     read: (component, path) => readAt(full(component, path)),
-    files: async (component, dir) => {
-      const root = full(component, dir);
-      paths.add(root);
-      dirs.add(root);
-      return (await listFiles(repoRoot, sha, root)).map(relative(component));
-    },
-    tree: async (component, dir) => {
-      const root = full(component, dir);
-      paths.add(root);
-      dirs.add(root);
-      return (await listTree(repoRoot, sha, root)).map(relative(component));
-    },
+    files: async (component, dir) => (await listFiles(repoRoot, sha, full(component, dir))).map(relative(component)),
+    tree: async (component, dir) => (await listTree(repoRoot, sha, full(component, dir))).map(relative(component)),
   };
 }
 
-/** `{ "commit": "<sha>" }`: the commit the output was synced at. */
+/** `{ "commit": "<sha>" }`: the commit the output was generated from. */
 const renderProvenance = ({ sha }) => JSON.stringify({ commit: sha }, null, 2) + '\n';
 
 /** `{ "<component>": "vX.Y.Z" | null }`: each component's latest release tag merged into `HEAD`. */
@@ -150,7 +123,7 @@ async function renderSchemas({ reader, sha }, cfg) {
 /**
  * Every data output the manifest declares, as `{ out, components, render }`: the path under the site root,
  * the components whose directories it reads and `render({ reader, sha, tags })` returning its text.
- * Declare a new generator here only: validation, the component union, rendering, writing and the check all derive from this list.
+ * Declare a new generator here only: validation, the component union, rendering and writing all derive from this list.
  */
 function dataGenerators(manifest) {
   const data = manifest.data ?? {};
@@ -219,8 +192,22 @@ async function planFiles(reader, manifest) {
   return files;
 }
 
-/** Render every page and data output as if the sync read commit `head` and recorded `sha`. Writes nothing. */
-async function buildOutputs({ repoRoot, manifest, generators, head, sha }) {
+/**
+ * Resolve `manifest.ref` and render every page and data output at it, after checking the links in the authored pages.
+ * Returns everything in memory: nothing is written, so a failure anywhere leaves the checkout untouched.
+ */
+async function render({ repoRoot, manifest, outDir, siteRoot }) {
+  const generators = dataGenerators(manifest);
+  const head = await resolveCommit(repoRoot, manifest.ref);
+  await assertComponentDirs(repoRoot, head, manifest, generators);
+
+  if (manifest.linkCheck) {
+    const pages = await readPages(siteRoot, manifest.linkCheck.content, { skip: outDir });
+    if (pages.length === 0) throw new Error(`no pages found under ${manifest.linkCheck.content}: check "linkCheck" in sync-manifest.json`);
+    const problems = await linkProblems(repoRoot, head, pages);
+    if (problems.length) throw new Error(`GitHub links in the authored pages do not resolve at ${head.slice(0, 7)}:\n  ${problems.join('\n  ')}`);
+  }
+
   const reader = makeReader(repoRoot, head, manifest.components);
   let tagList;
   const tags = () => (tagList ??= tagsMergedInto(repoRoot, head));
@@ -228,54 +215,18 @@ async function buildOutputs({ repoRoot, manifest, generators, head, sha }) {
   const pages = new Map();
   for (const file of files) {
     const text = await reader.readAt(file.repoPath);
-    pages.set(file.destPath, renderPage({ text, file, sha, files, base: manifest.base }));
+    pages.set(file.destPath, renderPage({ text, file, sha: head, files, base: manifest.base }));
   }
   const data = new Map();
-  for (const { out, render } of generators) data.set(out, await render({ reader, sha, tags }));
-  return { files, pages, data, paths: [...reader.paths], dirs: [...reader.dirs] };
+  for (const { out, render: renderOut } of generators) data.set(out, await renderOut({ reader, sha: head, tags }));
+  return { head, files, pages, data };
 }
 
-/**
- * Resolve `manifest.ref`, find the commit to record, and render every page, data output and repinned authored page.
- * Returns everything in memory: nothing is written, so a failure anywhere leaves the checkout untouched.
- */
-async function render({ repoRoot, manifest, siteRoot }) {
-  const generators = dataGenerators(manifest);
-  const head = await resolveCommit(repoRoot, manifest.ref);
-  await assertComponentDirs(repoRoot, head, manifest, generators);
-  const authored = await readAuthored(siteRoot, manifest.pins);
-
-  // First pass: render at `head` to learn which paths the output depends on.
-  const probe = await buildOutputs({ repoRoot, manifest, generators, head, sha: head });
-  const commit = (await lastCommitTouching(repoRoot, head, [...probe.paths, ...pinPaths(authored)])) ?? head;
-
-  // `sync-paths.txt` lists what the recorded commit depends on, so CI can tell which changes need a docs sync.
-  const pinDirs = pinDirPaths(authored);
-  const syncPaths = manifest.syncPaths
-    ? {
-        out: manifest.syncPaths.out,
-        text: renderSyncPaths({
-          files: probe.paths.filter((p) => !probe.dirs.includes(p)),
-          dirs: probe.dirs,
-          pinFiles: pinPaths(authored).filter((p) => !pinDirs.includes(p)),
-          pinDirs,
-          exclude: manifest.syncPaths.exclude,
-        }),
-      }
-    : null;
-
-  const out = await buildOutputs({ repoRoot, manifest, generators, head, sha: commit });
-  const pins = authored.map((page) => ({ ...page, next: repinText(page.text, commit) }));
-  const problems = await pinProblems(repoRoot, commit, pins.map(({ rel, next }) => ({ rel, text: next })));
-  if (problems.length) throw new Error(`pinned links do not resolve at ${commit}:\n  ${problems.join('\n  ')}`);
-  return { head, commit, files: out.files, pages: out.pages, data: out.data, syncPaths, pins: pins.filter((p) => p.next !== p.text) };
-}
-
-/** Regenerate `outDir`, the data files and the pinned links from `manifest.ref`. All-or-nothing: nothing is written until everything rendered. */
+/** Regenerate `outDir` and the data files from `manifest.ref`. All-or-nothing: nothing is written until everything rendered. */
 export async function sync({ repoRoot, manifest, outDir }) {
   assertOutDir(outDir);
   const siteRoot = siteRootFor(outDir);
-  const { head, commit, files, pages, data, syncPaths, pins } = await render({ repoRoot, manifest, siteRoot });
+  const { head, files, pages, data } = await render({ repoRoot, manifest, outDir, siteRoot });
   const put = async (target, text) => {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, text);
@@ -284,41 +235,7 @@ export async function sync({ repoRoot, manifest, outDir }) {
   await mkdir(outDir, { recursive: true });
   for (const [destPath, text] of pages) await put(join(outDir, destPath), text);
   for (const [out, text] of data) await put(join(siteRoot, out), text);
-  if (syncPaths) await put(join(siteRoot, syncPaths.out), syncPaths.text);
-  for (const { abs, next } of pins) await writeFile(abs, next);
-  return { files, head, commit, dataFiles: [...data.keys()], pinned: pins.map((p) => p.rel) };
-}
-
-async function listRelative(dir) {
-  if (!(await exists(dir))) return [];
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  return entries
-    .filter((e) => e.isFile())
-    .map((e) => join(e.parentPath, e.name).slice(dir.length + 1).split(sep).join('/'))
-    .sort();
-}
-
-/** Render in memory and compare with `outDir`, the data files and the authored pages; never writes. */
-export async function checkSync({ repoRoot, manifest, outDir }) {
-  assertOutDir(outDir);
-  const siteRoot = siteRootFor(outDir);
-  const { pages, data, syncPaths, pins } = await render({ repoRoot, manifest, siteRoot });
-  const current = await listRelative(outDir);
-  const currentSet = new Set(current);
-  const diff = [];
-  for (const [p, text] of pages) {
-    if (!currentSet.has(p)) diff.push(`added: ${p}`);
-    else if ((await readFile(join(outDir, p), 'utf8')) !== text) diff.push(`changed: ${p}`);
-  }
-  for (const p of current) if (!pages.has(p)) diff.push(`removed: ${p}`);
-  const outputs = [...data, ...(syncPaths ? [[syncPaths.out, syncPaths.text]] : [])];
-  for (const [out, text] of outputs) {
-    const target = join(siteRoot, out);
-    if (!(await exists(target))) diff.push(`added: ${out}`);
-    else if ((await readFile(target, 'utf8')) !== text) diff.push(`changed: ${out}`);
-  }
-  for (const { rel } of pins) diff.push(`changed: ${rel}`);
-  return { ok: diff.length === 0, diff };
+  return { files, head, dataFiles: [...data.keys()] };
 }
 
 /** `--ref <ref>` or `--ref=<ref>`, else null. */
@@ -331,32 +248,16 @@ function refFlag(argv) {
 }
 
 async function main(argv) {
-  const check = argv.includes('--check');
   const manifest = JSON.parse(await readFile(join(SCRIPTS_DIR, 'sync-manifest.json'), 'utf8'));
   const ref = refFlag(argv);
   if (ref) manifest.ref = ref;
   const outDir = resolve(SITE_ROOT, manifest.outDir);
   const repoRoot = await findRepoRoot();
-  const args = { repoRoot, manifest, outDir };
 
-  if (check) {
-    const { ok, diff } = await checkSync(args);
-    if (!ok) {
-      console.error(`Synced output is out of date with ${manifest.ref}:`);
-      for (const line of diff) console.error(`  ${line}`);
-      console.error('Run `make sync` and commit the result.');
-      process.exitCode = 1;
-      return;
-    }
-    console.log('synced output is up to date');
-    return;
-  }
-
-  const { files, head, commit, dataFiles, pinned } = await sync(args);
-  console.log(`${manifest.ref} is ${head.slice(0, 7)}; synced at ${commit.slice(0, 7)}`);
+  const { files, head, dataFiles } = await sync({ repoRoot, manifest, outDir });
+  console.log(`${manifest.ref} is ${head.slice(0, 7)}`);
   console.log(`${files.length} pages written to ${manifest.outDir}`);
   console.log(`${dataFiles.length} data files written`);
-  console.log(`${pinned.length} authored pages repinned`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

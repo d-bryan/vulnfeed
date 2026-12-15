@@ -1,25 +1,14 @@
-# Server checks (MR-SRV-021): ported from the server repository's ci.yml.
-# Checks that need no database; nothing here starts PostgreSQL (the
-# integration tests and e2e stay `make test-integration` and `make e2e`, run
-# by hand). Publishing is release-server.yml.
-#
-# A reusable workflow: ci.yml calls it when a path under server/ changes (the
-# table in the monorepo's CI design), so it has no push, pull_request or paths
-# trigger of its own and no workflow-level concurrency (the caller's group
-# covers it). `github.event_name` and `github.base_ref` below are the
-# caller's, so breaking-change still sees a pull request or a push.
-#
-# Permissions: contents: read is the most any job here needs; the calling job
-# in ci.yml needs no more.
-#
-# Actions are pinned by commit SHA, with the release in a comment (checked
-# 2026-11-27, all the latest release).
+# Server checks, called by ci.yml when scripts/ci-paths.sh says a change
+# affects the server. Nothing here starts a database: the integration tests and
+# e2e run by hand. The jobs are independent, so the slowest sets the wall time.
+# checks and image run on every change what a release would otherwise find
+# late: the release scripts and a Dockerfile that builds and starts. history
+# reads the caller's event (a pull request or a push) and the pull request's
+# labels, so the calling job must grant pull-requests: read.
 name: server
 
 on:
   workflow_call: {}
-  # A manual re-run. It does not satisfy a ruleset's required checks.
-  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -38,17 +27,18 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # go.mod's toolchain line (go1.27.5) is honoured by the go command.
+          # go.mod's toolchain line is honoured by the go command.
           go-version-file: server/go.mod
           # No go.sum at the repository root, where setup-go looks by default.
-          cache-dependency-path: server/go.sum
+          cache-dependency-path: |
+            server/go.sum
+            server/tools/golangci-lint/go.sum
       - name: golangci-lint (pinned in tools/golangci-lint/go.mod)
-        run: go tool -modfile=tools/golangci-lint/go.mod golangci-lint run
+        run: make lint
 
   test:
     # Unit tests only: every test that starts PostgreSQL is behind the
     # integration build tag.
-    needs: lint
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -58,15 +48,13 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
-          # No go.sum at the repository root, where setup-go looks by default.
           cache-dependency-path: server/go.sum
-      - run: go test -race ./...
+      - name: unit tests with the race detector
+        run: make test
 
-  spec:
-    # TEST-005: the committed contract must match what spec generates; spec
-    # needs no database.
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,76 +62,89 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
-          # No go.sum at the repository root, where setup-go looks by default.
-          cache-dependency-path: server/go.sum
-      - run: go run ./cmd/vulnfeed spec
-      - name: Fail if api/ differs from the committed spec
+          cache-dependency-path: |
+            server/go.sum
+            server/tools/sqlc/go.sum
+            server/tools/go-licenses/go.sum
+      - name: regenerate the spec
+        run: make spec
+      - name: fail if api/ differs from the committed spec
         run: git diff --exit-code api/
+      - name: sqlc output, go mod tidy, release, export and image target scripts
+        run: make sqlc-check tidy release-test export-test image-targets-test
 
-  sqlc:
-    # owned-sqlite-storage: the committed internal/source/*/sqlitedb must match
-    # what the pinned sqlc (tools/sqlc/go.mod) generates, and no generated file
-    # may be untracked. sqlc builds and runs with CGO_ENABLED=0 (checked
-    # locally), so the job sets no cgo variable. It needs no database.
+  history:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read # the breaking-api label, read live
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: server/go.mod
-          # No go.sum at the repository root, where setup-go looks by default.
-          cache-dependency-path: server/go.sum
-      - run: make sqlc-check
-
-  breaking-change:
-    # TEST-006 (simplify-ci-release D3): a breaking change to the 3.0.3
-    # contract needs a major info.version increase. The base is a pull
-    # request's target branch (master), and the previous master commit
-    # (HEAD^1) for a push to master, so the job never skips. make api-breaking
-    # reads the base spec from server/api/ and falls back to the old root
-    # layout for a base from before the migration.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Every branch and the history, so the base exists.
+          # Every commit: the base must exist.
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod
-          # No go.sum at the repository root, where setup-go looks by default.
-          cache-dependency-path: server/go.sum
-      - name: oasdiff breaking --fail-on MISSING-VERSION-BUMP (pinned in tools/oasdiff/go.mod)
+          cache-dependency-path: |
+            server/go.sum
+            server/tools/oasdiff/go.sum
+      # A pull request compares with its merge base, a push with where the
+      # branch was before it (a rebase merge pushes several commits), so the
+      # check never skips. A new ref (all zeros), a manual run (empty) or a
+      # before commit this clone lacks (a force push) uses the parent.
+      - name: base commit
+        id: base
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD)
+          else
+            base=${BEFORE:-HEAD^1}
+            case "$base" in *[!0]*) ;; *) base=HEAD^1 ;; esac
+            git cat-file -e "$base^{commit}" 2>/dev/null || base=HEAD^1
+            base=$(git rev-parse "$base")
+          fi
+          echo "base=$base" >>"$GITHUB_OUTPUT"
+      - name: a breaking change needs a major info.version increase (oasdiff, pinned in tools/oasdiff/go.mod)
+        env:
+          BASE: ${{ steps.base.outputs.base }}
         run: make api-breaking BASE="$BASE"
-
-  secret-scan:
-    # add-secret-scan D3: gitleaks over every commit of every ref, for the
-    # whole monorepo (MR-ROOT-014, DEV-21). It runs from the repository root:
-    # `make -C server secret-scan` runs the pinned gitleaks from server/ (go
-    # tool -modfile needs the go.mod there) and gives it the root as its
-    # source and the root .gitleaksignore.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    defaults:
-      run:
+      - name: a breaking change needs a '!' commit, and on a pull request the breaking-api label
         working-directory: .
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            # Read live, not from the event payload: re-running this job then
+            # sees a label added after the push.
+            PR_LABELS=$(gh api "repos/$REPO/pulls/$PR" --jq '[.labels[].name] | join(",")')
+            export PR_LABELS
+          fi
+          scripts/contract-breaking.sh
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The whole history; with the default depth the scan sees one commit.
+          # The tags: the build's snapshot version starts from the latest
+          # server release.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: server/go.mod
-          # No go.sum at the repository root, where setup-go looks by default.
-          cache-dependency-path: server/go.sum
-      - name: gitleaks (pinned in server/tools/gitleaks/go.mod)
-        run: make -C server secret-scan
+      - name: build the serve and ingest images
+        run: make image ENGINE=docker
+      - name: both images start and report their version
+        run: |
+          docker run --rm localhost/vulnfeed:local version
+          docker run --rm --entrypoint /usr/local/bin/vulnfeed localhost/vulnfeed-ingest:local version

@@ -40,7 +40,7 @@ help: ## List the targets
 		lint 'lint in $(LINT_COMPONENTS)' \
 		release-server 'archives and checksums into server/dist (release-snapshot); nothing published' \
 		release-sdk 'version rules and compatibility table (release-files); the SDK publishes nothing' \
-		release-web 'release-web.yml under act for TAG=web/vX.Y.Z (ci-release); nothing published' \
+		release-web 'release checks for TAG=web/vX.Y.Z (release-gate.sh); nothing published' \
 		release-deploy 'charts/v<chart version> as a dry run (ci-release); release-charts is the same' \
 		help 'this list'
 
@@ -52,10 +52,10 @@ lint: $(addprefix lint-,$(LINT_COMPONENTS))
 # docs has no check target; this is the list its CI job and mise task run.
 .PHONY: check-docs
 check-docs:
-	$(MAKE) -C docs test lint build sync-check erd-check
+	$(MAKE) -C docs test lint build test-site
 
-# Releases publish from GitHub Actions only (release.yml). These targets
-# map release-<component> to that component's local dry run, so a plain
+# Releases publish from GitHub Actions only (release-<component>.yml). These
+# targets map release-<component> to its local dry run, so a plain
 # `make release-deploy` can never reach deploy's publishing `release`
 # target. Explicit rules win over the pattern rules below.
 .PHONY: release-server release-sdk release-web release-deploy release-charts release-docs
@@ -68,7 +68,7 @@ release-web:
 release-deploy release-charts:
 	$(MAKE) -C deploy ci-release
 release-docs:
-	@echo 'docs are not released: docs.yml deploys the site on every merge to master' >&2
+	@echo 'docs are not released: docs-pages.yml builds and deploys the site daily from master, or by hand' >&2
 	@exit 2
 
 %-server:
