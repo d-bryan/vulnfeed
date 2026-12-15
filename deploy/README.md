@@ -9,7 +9,7 @@ kind cluster on Podman to run them in. The server's data ships as an immutable
 OCI image that serve mounts read-only (an image volume), so there is no
 PersistentVolumeClaim and no ingest Job, and going back to older data is a
 `helm rollback` to the previous image reference. Rollouts use
-`maxUnavailable: 0`, every image and action is pinned by digest, and CI runs
+`maxUnavailable: 0`, every action is pinned by commit SHA and every image by digest (this repository's own images by the release's tag), and CI runs
 locally under act on Podman before it runs on GitHub.
 
 The [docs site](https://d-bryan.github.io/vulnfeed/) covers how these charts
@@ -43,8 +43,9 @@ helm install vulnfeed-client charts/vulnfeed-client --wait
 kubectl port-forward svc/vulnfeed-client 3000:8080   # http://127.0.0.1:3000
 ```
 
-Every default is a published image, pinned by digest and pulled anonymously,
-so no values are needed. The data is vulnfeed's demo set, five feeds in a
+Every default is a published image, pulled anonymously (this repository's
+images by the release's tag, the demo data image by digest), so no values
+are needed. The data is vulnfeed's demo set, five feeds in a
 1.0 GB image (see Data: the data image). On a fresh kind node (Kubernetes
 v1.37.0 on a Podman machine, Apple silicon) the server install took 45 s, 41 s
 of it pulling the data image, and the client install took 5 s.

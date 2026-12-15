@@ -396,8 +396,8 @@ jobs:
       # compose-drift: the runner's Docker, not Podman's compose provider.
       COMPOSE: docker compose
     steps:
-      # No history needed: version-check compares the charts with
-      # .release-please-manifest.json, not with master.
+      # No history needed: these checks read the working tree. The one version
+      # of the repository is checked by the repo job.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

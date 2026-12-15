@@ -46,6 +46,16 @@ cat >"$tmp/empty.md" <<'EOF'
 - has a body
 EOF
 
+# Headings the owner edited: text after the date, a trailing space, another
+# date. All of them are sections; a heading without a date is not one.
+{
+	printf '# Changelog\n\n'
+	printf '## 0.5.0 - 2027-02-01 (draft)\n\n- a\n\n'
+	printf '## 0.5.0 - 2026-01-01 \n\n- b\n\n'
+	printf '## 0.5.01 - 2027-01-01\n\n- c\n\n'
+	printf '## 0.5.0 - not a date\n\n- d\n'
+} >"$tmp/edited.md"
+
 # check_case <description> <expected rc> <expected stdout> <changelog file> <args...>
 check_case() {
 	local desc=$1 want_rc=$2 want_out=$3 file=$4 out rc
@@ -77,5 +87,18 @@ check_case "a section with a body after an empty one" 0 "- has a body" "$tmp/emp
 check_case "a missing file fails" 1 "" "$tmp/none.md" 0.4.0
 check_case "no argument is a usage error" 2 "" "$tmp/changelog.md"
 check_case "a malformed version is a usage error" 2 "" "$tmp/changelog.md" v0.4.0
+
+# --count: how many headings the same rule matches, so set-version.sh and
+# version-check.sh need no heading rule of their own.
+check_case "count: one section" 0 "1" "$tmp/changelog.md" --count 0.4.0
+check_case "count: none" 0 "0" "$tmp/changelog.md" --count 0.9.9
+check_case "count: 0.4.0 does not count 0.4.01" 0 "1" "$tmp/changelog.md" --count 0.4.01
+check_case "count: a suffix, a trailing space and another date are all sections; a heading without a date is not" 0 "2" "$tmp/edited.md" --count 0.5.0
+check_case "count: 0.5.01 is its own" 0 "1" "$tmp/edited.md" --count 0.5.01
+check_case "count of an empty section is still one" 0 "1" "$tmp/empty.md" --count 0.5.0
+check_case "count: a missing file fails" 1 "" "$tmp/none.md" --count 0.4.0
+check_case "count: no version is a usage error" 2 "" "$tmp/changelog.md" --count
+check_case "count: a malformed version is a usage error" 2 "" "$tmp/changelog.md" --count v0.4.0
+check_case "the body of an edited heading" 0 "- a" "$tmp/edited.md" 0.5.0
 
 exit $fail

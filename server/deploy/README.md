@@ -12,8 +12,8 @@ there. Upgrading from a release that kept data in PostgreSQL? See
 [Upgrading from PostgreSQL](#upgrading-from-postgresql).
 
 Without a checkout, `compose.published.yaml` runs the released images
-(`ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest`, pinned by
-digest) with the same services, settings and variables as `compose.yaml`,
+(`ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest`, at the
+release's tag) with the same services, settings and variables as `compose.yaml`,
 but no settings file and no build; the README's quick start uses it. From a
 checkout, `VULNFEED_IMAGE` and `VULNFEED_INGEST_IMAGE` point
 `deploy/compose.yaml` at other images, such as those; unset, it builds and

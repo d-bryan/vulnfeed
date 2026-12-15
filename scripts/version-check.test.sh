@@ -126,6 +126,14 @@ cl=CHANGELOG.md
 awk -v v="$new" '$0 ~ "^## " v " - " {print; skip=1; next} skip && /^## / {skip=0} !skip {print}' "$tmp/good/$cl" >"$repo/$cl"
 check_case "a changelog section with no body fails" 1 "CHANGELOG.md: the section for $new is empty"
 good "$cl"
+# Two sections for the version: the second run of an old set-version, or a copy
+# of a heading, would leave one that nothing reads.
+{
+	cat "$tmp/good/$cl"
+	printf '\n## %s - 2000-01-01 (copy)\n\n- again\n' "$new"
+} >"$repo/$cl"
+check_case "two changelog sections for the version fail" 1 "CHANGELOG.md: 2 sections for $new"
+good "$cl"
 put_back "$cl"
 check_case "a changelog without the section fails" 1 "CHANGELOG.md: no section"
 good "$cl"

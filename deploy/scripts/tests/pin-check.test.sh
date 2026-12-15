@@ -100,6 +100,11 @@ exception_case "vulnfeed-data:$v-demo is refused without a digest" 1 "$r/vulnfee
 exception_case "vulnfeed-data:$v-demo with a digest is allowed" 0 "$r/vulnfeed-data:$v-demo@$sha"
 exception_case "a name that only starts like vulnfeed is refused" 1 "$r/vulnfeedx:$v"
 exception_case "a name that only starts like vulnfeed-client is refused" 1 "$r/vulnfeed-clients:$v"
+# Two references in one value are not "one of the allowed references".
+exception_case "two allowed references in one value are refused" 1 "$r/vulnfeed:$v $r/vulnfeed-client:$v"
+exception_case "an allowed reference and more text are refused" 1 "$r/vulnfeed:$v extra"
+exception_case "two allowed references, quoted, are refused" 1 "\"$r/vulnfeed:$v $r/vulnfeed-ingest:$v\""
+exception_case "an allowed reference with a tab and more text is refused" 1 "$r/vulnfeed:$v$(printf '\t')$r/vulnfeed-client:$v"
 exception_case "a variable default of an allowed image is allowed" 0 "\${VULNFEED_IMAGE:-$r/vulnfeed:$v}"
 exception_case "a variable default of another tag is refused" 1 "\${VULNFEED_IMAGE:-$r/vulnfeed:9.9.9}"
 exception_case "an allowed image beside other text in a variable is refused" 1 "\${A:?}$r/vulnfeed:$v"

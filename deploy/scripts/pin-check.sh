@@ -71,8 +71,10 @@ for f in "$@"; do
 		# hexlen(s, n): s is exactly n lowercase hex digits. No {n} intervals:
 		# mawk, the default awk on Ubuntu, does not reliably support them.
 		function hexlen(s, n) { return length(s) == n && s ~ /^[0-9a-f]+$/ }
-		# released(ref): ref is exactly one of the references in `allowed`.
-		function released(ref) { return ref != "" && index(" " allowed " ", " " ref " ") > 0 }
+		# released(ref): ref is exactly one of the references in `allowed`. A value
+		# with whitespace is never one: "A B" would match two neighbours in the
+		# list as a substring.
+		function released(ref) { return ref != "" && ref !~ /[ \t]/ && index(" " allowed " ", " " ref " ") > 0 }
 		# resolve(ref): the reference to check; sets `required` when the value is
 		# supplied elsewhere. A reference that is exactly one variable,
 		# ${NAME<op>...} with no other $ or } inside, gives: the default for

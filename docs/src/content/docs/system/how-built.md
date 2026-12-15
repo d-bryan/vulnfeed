@@ -16,7 +16,7 @@ Before any code, I wrote the requirements, the architecture decisions, the const
 
 - `make check` in every component runs what CI runs.
 - Hooks in `.claude/` refuse edits to generated or frozen files and keep commands inside the repo's own stack in the server and the charts, and they check pins and formatting after each edit ([the server's hooks](https://github.com/d-bryan/vulnfeed/blob/master/.claude/README.md)).
-- Toolchains are pinned with mise, and images and actions by digest or commit SHA.
+- Toolchains are pinned with mise, and images and actions by digest or commit SHA (this repository's own images by the release's tag).
 - Every change goes on a `feature/<name>` branch into `master`. The agents never push; I do.
 
 ## The record

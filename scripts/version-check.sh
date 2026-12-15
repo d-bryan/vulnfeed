@@ -93,8 +93,14 @@ for f in $version_image_files; do
 	[ "$found" -eq 1 ] || finding "$f: no reference to $version_images (scripts/version-files.sh lists it)"
 done
 
-# The script's own stderr says whether the section is missing or empty.
-if ! err=$("$here/changelog-section.sh" "$want" 2>&1 >/dev/null); then
+# The heading rule is changelog-section.sh's. Its own stderr says whether the
+# section is missing or empty; a second section for the version is a finding
+# too, because the reader of the changelog would only ever see the first.
+export CHANGELOG_FILE="$version_root/CHANGELOG.md"
+sections=$("$here/changelog-section.sh" --count "$want")
+if [ "$sections" -gt 1 ]; then
+	finding "CHANGELOG.md: $sections sections for $want, want one"
+elif ! err=$("$here/changelog-section.sh" "$want" 2>&1 >/dev/null); then
 	finding "CHANGELOG.md: ${err#changelog-section: }"
 fi
 

@@ -36,6 +36,11 @@ ok() {
 	fi
 }
 
+# same <diff args>: no difference. The redirect is here, not on the ok call,
+# which would hide its message too.
+# shellcheck disable=SC2329 # run through ok
+same() { diff -r "$@" >/dev/null; }
+
 # tree_sum <dir>: a checksum of every file but .git.
 tree_sum() { (cd "$1" && find . -type f ! -path './.git/*' | sort | xargs shasum | shasum); }
 
@@ -63,6 +68,9 @@ fixture() {
 # keep: xghcr.io/d-bryan/vulnfeed:0.1.3
 # keep: ${version_registry}/vulnfeed-datafoo:0.1.3
 EOT
+	mkdir -p "$d/sdk"
+	echo generated >"$d/sdk/generated.txt"
+	echo dirty >"$d/sdk/dirty.txt"
 	git_ -C "$d" add -A
 	git_ -C "$d" commit -q -m 'feat: before the tag (T-0)'
 	git_ -C "$d" tag "v$old"
@@ -159,7 +167,7 @@ for keep in "# keep: localhost/vulnfeed:0.1.3" \
 	ok "unchanged byte for byte: ${keep#\# keep: }" grep -qxF "$keep" "$repo/deploy/compose/compose.published.yaml"
 done
 ok "the demo data image keeps its digest in the chart values" grep -qF "vulnfeed-data:" "$repo/deploy/charts/vulnfeed/values.yaml"
-ok "the data image line is the one it was" diff <(grep -F "$version_registry/vulnfeed-data:" "$tmp/orig/deploy/charts/vulnfeed/values.yaml") <(grep -F "$version_registry/vulnfeed-data:" "$repo/deploy/charts/vulnfeed/values.yaml") >/dev/null
+ok "the data image line is the one it was" same <(grep -F "$version_registry/vulnfeed-data:" "$tmp/orig/deploy/charts/vulnfeed/values.yaml") <(grep -F "$version_registry/vulnfeed-data:" "$repo/deploy/charts/vulnfeed/values.yaml")
 
 # --- the changelog ----------------------------------------------------------------
 cl="$repo/CHANGELOG.md"
@@ -179,8 +187,8 @@ ok "the merge commit is left out" hasnot "Merge branch"
 ok "a commit from the side branch is listed once" test "$(printf '%s\n' "$section" | grep -cF 'on a side branch')" -eq 1
 ok "a commit before the newest v* tag is left out" hasnot "before the tag"
 ok "the order is Features, Fixes, Other" test "$(printf '%s\n' "$section" | grep '^### ' | tr '\n' ' ')" = "### Features ### Fixes ### Other "
-ok "the older section is unchanged" diff <(sed -n "/^## $old - /,\$p" "$tmp/orig/CHANGELOG.md") <(sed -n "/^## $old - /,\$p" "$cl") >/dev/null
-ok "the text above the sections is unchanged" diff <(sed -n '1,/^## /p' "$tmp/orig/CHANGELOG.md") <(sed -n '1,/^## /p' "$cl") >/dev/null
+ok "the older section is unchanged" same <(sed -n "/^## $old - /,\$p" "$tmp/orig/CHANGELOG.md") <(sed -n "/^## $old - /,\$p" "$cl")
+ok "the text above the sections is unchanged" same <(sed '/^## /,$d' "$tmp/orig/CHANGELOG.md") <(sed '/^## /,$d' "$cl")
 
 # --- version-check agrees, and a second run is a no-op that keeps edits -----------
 ok "version-check passes after it" bash -c "cd '$repo' && scripts/version-check.sh >/dev/null"
@@ -195,6 +203,25 @@ ok "a second run exits 0" test "$rc" -eq 0
 ok "a second run changes nothing" test "$(tree_sum "$repo")" = "$before"
 ok "the owner's edit is still there" grep -qxF -- "- an edit of the owner" "$cl"
 
+# --- an edited heading is still the section ------------------------------------
+for variant in suffix space date; do
+	rm -rf "$tmp/edited"
+	cp -R "$repo" "$tmp/edited"
+	case $variant in
+	suffix) expr='s/$/ (draft)/' ;;
+	space) expr='s/$/ /' ;;
+	date) expr='s/ - [0-9-]+/ - 2000-01-01/' ;;
+	esac
+	sed -E "/^## $new - /{$expr;}" "$repo/CHANGELOG.md" >"$tmp/edited/CHANGELOG.md"
+	before=$(tree_sum "$tmp/edited")
+	out=$(cd "$tmp/edited" && SET_VERSION_SKIP_GENERATE=1 scripts/set-version.sh "$new" 2>&1)
+	rc=$?
+	ok "a heading edited ($variant): a second run exits 0" test "$rc" -eq 0
+	ok "a heading edited ($variant): a second run changes nothing" test "$(tree_sum "$tmp/edited")" = "$before"
+	ok "a heading edited ($variant): still one section" test "$(grep -c "^## $new - " "$tmp/edited/CHANGELOG.md")" -eq 1
+done
+rm -rf "$tmp/edited"
+
 # --- the generators ----------------------------------------------------------------
 mkdir -p "$tmp/bin"
 printf '#!/bin/sh\necho "$*" >>"%s/make.log"\n' "$tmp" >"$tmp/bin/make"
@@ -207,19 +234,31 @@ nl='
 '
 ok "the SDK and chart generators run, in this order, after the edits" test "$rc" -eq 0 -a "$log" = "-C sdk spec-intake generate docs compat${nl}-C deploy docs"
 rm -f "$tmp/make.log" "$tmp/bin/make"
-# A generator that fails: the exit code is not 0, and the output says what to run.
-printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/make"
+# A generator that fails, in a tree with uncommitted edits of the owner: in a
+# file set-version writes (web/package.json) and in one only a generator
+# touches (sdk/dirty.txt). The printed commands put back exactly what the run
+# changed and lose none of those edits.
+printf '#!/bin/sh\necho gen >>sdk/generated.txt\necho gen >>sdk/dirty.txt\necho new >sdk/new.txt\nexit 1\n' >"$tmp/bin/make"
 chmod +x "$tmp/bin/make"
-rm -rf "$tmp/gen"
+rm -rf "$tmp/gen" "$tmp/gen-before" "$tmp/tmpdir"
+mkdir -p "$tmp/tmpdir"
 fixture "$tmp/gen"
-out=$(cd "$tmp/gen" && PATH="$tmp/bin:$PATH" scripts/set-version.sh "$new" 2>&1)
+sed -i.bak 's/Apache-2.0/MIT-edited/' "$tmp/gen/web/package.json"
+rm "$tmp/gen/web/package.json.bak"
+echo edit >>"$tmp/gen/sdk/dirty.txt"
+cp -R "$tmp/gen" "$tmp/gen-before"
+out=$(cd "$tmp/gen" && TMPDIR="$tmp/tmpdir" PATH="$tmp/bin:$PATH" scripts/set-version.sh "$new" 2>&1)
 rc=$?
-if [ "$rc" -ne 0 ] && [[ $out == *"git restore"* ]] && [[ $out == *VERSION* ]]; then
-	echo "ok   a failing generator: non-zero exit, and the output says what to run to restore the tree"
-else
-	echo "FAIL a failing generator: exit $rc, no restore command in the output"
-	printf '%s\n' "$out" | sed 's/^/     /'
-	fail=1
-fi
+ok "a failing generator: non-zero exit" test "$rc" -ne 0
+ok "  the output says the commands discard uncommitted changes in the files they name" grep -qi 'discards every uncommitted change' <<<"$out"
+ok "  it says sdk/dirty.txt already had uncommitted changes and is not touched" grep -q 'sdk/dirty.txt' <<<"$out"
+ok "  no command names a whole directory" test -z "$(grep -E '^  (git|rm|cp) ' <<<"$out" | grep -E ' (sdk|deploy|deploy/charts)/?( |$)')"
+ok "  no command names sdk/dirty.txt" test -z "$(grep -E '^  (git|rm|cp) ' <<<"$out" | grep -F 'sdk/dirty.txt')"
+while IFS= read -r cmd; do
+	(cd "$tmp/gen" && bash -c "$cmd") >/dev/null 2>&1
+done < <(grep -E '^  (git|rm|cp) ' <<<"$out")
+ok "  after the printed commands only the generator's change to the dirty file is left" same --exclude=.git --exclude=dirty.txt "$tmp/gen-before" "$tmp/gen"
+ok "  the owner's edit in the file the script wrote is back" grep -q MIT-edited "$tmp/gen/web/package.json"
+ok "  the owner's edit in the other file is not lost" grep -qx edit "$tmp/gen/sdk/dirty.txt"
 
 exit $fail

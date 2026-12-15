@@ -77,7 +77,9 @@ for f in $version_image_files; do
 		fail "$f names none of the images ($version_images) with a tag (scripts/version-files.sh lists it)"
 done
 
-section_exists() { grep -qE "^## ${new//./\\.} - [0-9]{4}-[0-9]{2}-[0-9]{2}\$" CHANGELOG.md; }
+# Whether CHANGELOG.md has a section for the version is the question of
+# changelog-section.sh (one heading rule), whatever the owner did to the heading.
+section_exists() { [ "$(CHANGELOG_FILE="$version_root/CHANGELOG.md" "$here/changelog-section.sh" --count "$new")" -gt 0 ]; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -162,22 +164,75 @@ else
 fi
 
 # --- write ------------------------------------------------------------------------
+# Before the first write: what the owner had changed already, and a copy of
+# every file this script overwrites, so a failed run can be undone without
+# losing the owner's own uncommitted work.
+status() { git status --porcelain --untracked-files=all 2>/dev/null || true; }
+before_status=$(status)
+backup=$(mktemp -d "${TMPDIR:-/tmp}/set-version-backup.XXXXXX")
 written=""
 started=0
+
+# in_list <word> <list>: the word is one of the space separated words.
+in_list() { case " $2 " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
+# restore_hint: on a failure after the first write, print commands that undo
+# what this run did and nothing else. Three kinds of file:
+#   - the files this script wrote: their content from before is in $backup,
+#     so cp puts back exactly that, the owner's uncommitted edits included;
+#   - files a generator changed that had no uncommitted change before the run
+#     (git status did not list them): git restore is exact for them;
+#   - files that already had uncommitted changes: a generator may have changed
+#     them too, and nothing can tell its change from the owner's, so they are
+#     only listed.
 restore_hint() {
-	local rc=$?
+	local rc=$? after line path tracked="" fresh="" dirty=""
 	if [ "$rc" -ne 0 ] && [ "$started" -eq 1 ]; then
-		echo "set-version: failed after the files were changed. To restore the tree, run in $version_root:" >&2
-		echo "  git restore --staged --worktree -- $written sdk deploy/charts" >&2
-		echo "  git status --short    # and delete any new file the generators left" >&2
+		after=$(status)
+		while IFS= read -r line; do
+			[ -n "$line" ] || continue
+			path=${line:3}
+			if grep -qxF -- "$line" <<<"$before_status"; then
+				case $path in sdk/* | deploy/charts/*) dirty="$dirty  $path"$'\n' ;; esac
+			elif in_list "$path" "$written" || [[ $version_root/$path == "$backup"/* ]]; then
+				continue
+			elif [ "${line:0:2}" = '??' ]; then
+				fresh="${fresh:+$fresh }$path"
+			else
+				tracked="${tracked:+$tracked }$path"
+			fi
+		done <<<"$after"
+		{
+			echo "set-version: failed after files were changed. Run these in $version_root to undo this run:"
+			[ -z "$written" ] || {
+				echo "Files the script wrote; their content from before the run is in $backup, uncommitted edits included:"
+				echo "  cp -R '$backup'/. ."
+			}
+			[ -z "$tracked" ] || {
+				echo "Files a generator changed, with no uncommitted change before this run (git restore discards every uncommitted change in them):"
+				echo "  git restore -- $tracked"
+			}
+			[ -z "$fresh" ] || {
+				echo "New files a generator left (rm deletes them):"
+				echo "  rm -- $fresh"
+			}
+			[ -z "$dirty" ] || {
+				echo "Files that already had uncommitted changes before this run are in none of the commands above. A generator may have changed them too; compare with git diff:"
+				printf '%s' "$dirty"
+			}
+		} >&2
+		rm -rf "$tmp"
+		return
 	fi
-	rm -rf "$tmp"
+	rm -rf "$tmp" "$backup"
 }
 trap restore_hint EXIT
 
 started=1
 for f in $version_files; do
 	if ! cmp -s "$out/$f" "$f"; then
+		mkdir -p "$backup/$(dirname "$f")"
+		cp -p "$f" "$backup/$f"
 		cp "$out/$f" "$f"
 		written="${written:+$written }$f"
 	fi

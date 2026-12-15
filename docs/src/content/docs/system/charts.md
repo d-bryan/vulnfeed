@@ -46,7 +46,7 @@ The cost: refreshing is by hand until there is a pipeline (export in the vulnfee
 
 ### 4. Pin everything, expose nothing
 
-Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Only local images named `localhost/<name>:<tag>` are exempt: Tilt's builds and the images Tilt loads. The charts' defaults are the published images, pinned by index digest. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/master/deploy/CONTRIBUTING.md)).
+Every image carries a digest, every action a 40-character commit SHA, and every tool a version in `mise.toml`; `pin-check` fails anything else. Two kinds of image are exempt: local images named `localhost/<name>:<tag>` (Tilt's builds and the images Tilt loads), and the three images this repository publishes, which git names by the tag of the repository's version until the release builds them. The charts' defaults are the published images: the demo data image by index digest, the others by that tag, with their digest added to a released chart. The API has no authentication, so no NodePort, LoadBalancer, Ingress or kind port mapping is allowed, and the stack is reached only through Tilt port-forwards on loopback ([CONTRIBUTING](https://github.com/d-bryan/vulnfeed/blob/master/deploy/CONTRIBUTING.md)).
 
 The cost is upkeep: Dependabot opens a weekly pull request into `master` to keep the action pins current, and the root branch check (in `ci.yml`'s `repo` job) accepts its `dependabot/...` branch.
 

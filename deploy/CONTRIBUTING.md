@@ -54,7 +54,7 @@ The rules every change keeps (details in `CLAUDE.md`):
   `@sha256:` index digest, tools in `mise.toml`, no `latest` anywhere. Only
   local images named `localhost/<name>:<tag>` are exempt: Tilt's builds and
   the images Tilt loads (`values/dev/`). The charts' defaults are the
-  published images, pinned by index digest. `pin-check` and `render-check` (container images and
+  published images: the demo data image pinned by index digest, this repository's own by the release's tag. `pin-check` and `render-check` (container images and
   image-volume references) enforce it; Dependabot keeps the action pins
   current (a weekly pull request into `master`).
 - The charts share the repository's version (the root `version-check`), which

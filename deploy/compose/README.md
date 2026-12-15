@@ -4,7 +4,7 @@ The vulnfeed client ([`web/`](../../web)) and the vulnfeed server ([`server/`](.
 
 | File                                                       | What it is                                                                                    |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`compose.published.yaml`](compose.published.yaml)         | The published images of the client, `vulnfeed` and `vulnfeed-ingest`, pinned by digest        |
+| [`compose.published.yaml`](compose.published.yaml)         | The published images of the client, `vulnfeed` and `vulnfeed-ingest` (by the release's tag), and the demo data image (by digest) |
 | [`compose.yaml`](compose.yaml)                             | The client and the server built from `web/` and `server/`; includes the server's own compose |
 | [`compose.vulnfeed.yaml`](compose.vulnfeed.yaml)           | Merged over the server's compose file by `compose.yaml`: this stack's names, port and data    |
 | [`.env.example`](.env.example)                             | The settings you can change; copy it to `.env` here                                           |

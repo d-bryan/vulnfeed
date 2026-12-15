@@ -127,7 +127,7 @@ The full contract, with parameters, page sizes and response types, is [`api/open
 
 ## Development
 
-Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned in its own module file under [`tools/`](tools/README.md) and run through `go tool`; images are pinned by digest.
+Go 1.27 or later (the toolchain is pinned in `go.mod`). Every tool is pinned in its own module file under [`tools/`](tools/README.md) and run through `go tool`; images are pinned by digest, except this repository's own, named by the release's tag.
 
 Run `mise trust && mise install` once in the checkout before any `make` target: `mise.toml` pins Go 1.27.5, the version in `go.mod`'s toolchain line, and with mise activated in your shell (or through `mise exec -- make check`) that Go is the one the build uses, whatever the host's package manager has installed.
 
