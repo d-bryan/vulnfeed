@@ -5,6 +5,13 @@ CLAUDE.local.md
 # Scratch output
 build/
 
+# Left by the removed `make fixtures` (ADR-0017, ADR-0022): snapshot data that
+# may not be redistributed. Delete it from disk; the rules stay so it can never
+# be committed.
+test/fixtures/data/
+test/fixtures/snapshot.json
+test/fixtures/*.dump
+
 # Toolchain folders
 node_modules/
 target/

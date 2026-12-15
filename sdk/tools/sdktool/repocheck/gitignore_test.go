@@ -19,3 +19,16 @@ func TestNoIgnoredFileIsTracked(t *testing.T) {
 		t.Fatalf("tracked files that .gitignore ignores (git rm --cached them, or narrow .gitignore):\n%s", strings.Join(files, "\n"))
 	}
 }
+
+// The removed `make fixtures` left snapshot data on developers' machines, some
+// of it not redistributable; the repository is public, so it must never become
+// committable.
+func TestOldSnapshotDataStaysIgnored(t *testing.T) {
+	for _, f := range []string{"test/fixtures/data/full/cve/nvd/CURRENT", "test/fixtures/snapshot.json", "test/fixtures/fixtures.dump"} {
+		cmd := exec.Command("git", "check-ignore", "-q", "--no-index", f)
+		cmd.Dir = root()
+		if err := cmd.Run(); err != nil {
+			t.Errorf("%s is not ignored: %v", f, err)
+		}
+	}
+}
