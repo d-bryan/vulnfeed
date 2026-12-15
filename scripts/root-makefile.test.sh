@@ -57,6 +57,14 @@ run_case "release-web passes TAG to the act run" 0 "-C web ci-release TAG=web/v0
 run_case "release-deploy is the dry run, not deploy's release" 0 "-C deploy ci-release" release-deploy
 run_case "release-charts is the same dry run" 0 "-C deploy ci-release" release-charts
 run_case "release-docs refuses" 2 "" release-docs
+# package runs the script and no component target, so $(MAKE) is never called:
+# a dry run shows the one command.
+if [ "$(make --no-print-directory -C "$root" -n package 2>&1)" = "scripts/package.sh" ]; then
+	echo "ok   package runs scripts/package.sh"
+else
+	echo "FAIL package: make -n does not print exactly scripts/package.sh"
+	fail=1
+fi
 run_case "no target prints help only" 0 ""
 run_case "help" 0 "" help
 

@@ -53,7 +53,7 @@ USER_FLAG := $(if $(filter docker,$(ENGINE)),--user $(shell id -u):$(shell id -g
 # in this order. branch-check is not one: the root ci.yml's repo job judges every pull request.
 CHECK_TARGETS := images-check workflow-check sdktool-check spec-intake spec-check generate-check build test-unit test-contract scenarios-check docs-check release-files
 
-.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) server-image dataset test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
+.PHONY: check $(CHECK_TARGETS) branch-check spec-intake pin spec rules-check lock-source check-lang generate generate-check build test-unit $(addprefix build-,$(SDK_TARGETS)) $(addprefix test-unit-,$(SDK_TARGETS)) test-contract $(addprefix test-contract-,$(SDK_TARGETS)) package-python server-image dataset test-integration $(addprefix test-integration-,$(SDK_TARGETS)) docs bump-check changelog compat release-pr
 
 ## check: everything CI runs, in CI order
 check: $(CHECK_TARGETS)
@@ -161,6 +161,12 @@ build-python:
 	build/venv-python/bin/pip install --quiet --disable-pip-version-check ./python mypy==$(MYPY_VERSION) types-python-dateutil==$(TYPES_DATEUTIL_VERSION) pytest==$(PYTEST_VERSION) pyyaml==$(PYYAML_VERSION)
 	build/venv-python/bin/mypy python/vulnfeed_sdk
 	build/venv-python/bin/python -c "import vulnfeed_sdk"
+
+## package-python: the wheel and sdist of the Python SDK into build/python-dist, with PyPA build in the build-python venv (after build; make package at the root runs both)
+package-python:
+	rm -rf build/python-dist
+	build/venv-python/bin/pip install --quiet --disable-pip-version-check build==$(PYBUILD_VERSION)
+	build/venv-python/bin/python -m build --outdir build/python-dist python
 
 ## test-unit: the typed error helper tests in tests/<target>/ (LANG=<target> for one; after build)
 test-unit: check-lang

@@ -90,6 +90,15 @@ jobs:
         run: |
           mise exec -C deploy -- shellcheck --version
           mise exec -C deploy -- shellcheck "$GITHUB_WORKSPACE"/scripts/*.sh
+      # The packaging configuration, at the root mise.toml's pin. check reads
+      # .goreleaser.yaml only: it builds nothing and needs no token.
+      - name: goreleaser check
+        env:
+          # Only goreleaser from the root mise.toml, not go, node and pnpm.
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          mise install goreleaser
+          mise exec -- goreleaser check
       # actionlint at the docs pin, with deploy's shellcheck for the run
       # blocks, over every workflow, not only the docs one: an unknown input
       # or a bad expression would otherwise first show on GitHub.
@@ -470,10 +479,47 @@ jobs:
       - name: build both images and the dataset, then test every screen through nginx
         run: make -C web test-integration PODMAN=docker
 
+  # Everything a release contains, as a GoReleaser snapshot: nothing is
+  # published and no secret is used. make package builds the SDKs and the web
+  # client, stages the charts and runs GoReleaser; check-package.sh then holds
+  # dist/ to the asset list of the release design. Setup is sdk-languages'
+  # (every SDK toolchain), plus goreleaser and Helm at their pins.
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tags: a snapshot binary's version starts from the latest
+          # server release.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: load pinned versions
+        run: grep -E '^MISE_VERSION=' sdk/tools/versions.env >> "$GITHUB_ENV"
+      - name: set up the SDK toolchains from sdk/mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          working_directory: sdk
+          monorepo: "false"
+          install: true
+      # package.sh runs both through mise exec, from the root and deploy pins.
+      - name: goreleaser from mise.toml and helm from deploy/mise.toml
+        env:
+          MISE_EXEC_AUTO_INSTALL: "false"
+        run: |
+          mise install goreleaser
+          mise install -C deploy helm
+      - name: build and package everything a release contains
+        run: make package
+      - name: dist/ holds exactly the release's assets
+        run: scripts/check-package.sh dist
+
   # The one required check on master. A new job goes in needs: too
   # (repocheck TestCIOkNeedsEveryJobButDocs).
   ci-ok:
-    needs: [repo, server-lint, server-test, server-checks, sdk-checks, sdk-languages, sdk-docs, web, deploy, integration-sdk, integration-web]
+    needs: [repo, server-lint, server-test, server-checks, sdk-checks, sdk-languages, sdk-docs, web, deploy, integration-sdk, integration-web, package]
     # Always: GitHub counts a skipped required check as passed.
     if: always()
     runs-on: ubuntu-24.04

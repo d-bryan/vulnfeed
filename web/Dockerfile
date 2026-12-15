@@ -10,7 +10,9 @@
 
 # node:24-alpine: the node major of the mise pins (scripts/toolchain-check.sh
 # compares them, so a major bump moves the pins and this image together).
-FROM docker.io/library/node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
+# The build stage runs on the builder's own platform: its output is static
+# files, so emulating arm64 here would only waste time.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
 WORKDIR /src
 # pnpm at the version package.json's packageManager names, through corepack.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0

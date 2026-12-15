@@ -42,6 +42,7 @@ The values live only in `tools/versions.env`; this section says what each key pi
 | `OASDIFF_IMAGE`, `OASDIFF_DIGEST` | oasdiff container | Makefile `spec-intake`, `pin`, `bump-check` and `changelog` |
 | `ASCIIDOCTOR_IMAGE`, `ASCIIDOCTOR_DIGEST` | asciidoctor container, the AsciiDoc render check | Makefile `docs` |
 | `MYPY_VERSION`, `TYPES_DATEUTIL_VERSION`, `PYTEST_VERSION`, `PYYAML_VERSION` | Python gate and test tools | Makefile `build-python` |
+| `PYBUILD_VERSION` | PyPA `build`, which writes the Python wheel and sdist a release carries | Makefile `package-python` |
 
 The toolchain lines (`GO_VERSION` to `PYTHON_VERSION` above, except `MISE_VERSION`) equal `mise.toml`, and `PNPM_VERSION` equals the root `packageManager` (repocheck `TestVersionsEnvMatchesMise`, `TestPackageManagerMatchesPnpmVersion`); a change to one changes the others in the same commit. golangci-lint is pinned in `tools/golangci-lint/go.mod`, not here.
 

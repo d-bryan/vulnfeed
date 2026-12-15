@@ -1,0 +1,124 @@
+# GoReleaser compiles the server and writes every archive of a release and
+# checksums.txt (design section 8). scripts/package.sh runs it, after building
+# and staging everything else under build/package/, because GoReleaser refuses
+# a changed working tree. Both build/ and dist/ are git-ignored.
+#
+# The environment is package.sh's: VERSION (X.Y.Z), BINARY_VERSION (what the
+# binary reports) and GORELEASER_CURRENT_TAG (vX.Y.Z; a release commit has a
+# second tag, sdk/go/vX.Y.Z, which free GoReleaser cannot ignore by prefix).
+# The release notes come from CHANGELOG.md through --release-notes, so
+# GoReleaser's own changelog is off.
+version: 2
+
+project_name: vulnfeed
+
+dist: dist
+
+# The git tag is not the version of a snapshot: package.sh passes VERSION.
+snapshot:
+  version_template: "{{ .Env.VERSION }}"
+
+changelog:
+  disable: true
+
+builds:
+  - id: vulnfeed
+    # The module is server/; the repository root has no go.mod.
+    dir: server
+    main: ./cmd/vulnfeed
+    binary: vulnfeed
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/d-bryan/vulnfeed/server/internal/buildinfo.version={{ .Env.BINARY_VERSION }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: server
+    ids: [vulnfeed]
+    name_template: "vulnfeed_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - src: server/LICENSE
+        strip_parent: true
+      - src: server/README.md
+        strip_parent: true
+      # make -C server licences writes the licence of every linked module here.
+      - src: server/build/licences
+        dst: licences
+
+  # Archives without a binary (meta): the SDKs and the web client, staged by
+  # package.sh. The tree sits under one directory named like the archive.
+  - id: sdk-go
+    meta: true
+    name_template: "vulnfeed-sdk-go_{{ .Version }}"
+    wrap_in_directory: true
+    formats: [tar.gz, zip]
+    files:
+      - src: build/package/sdk-go
+        dst: .
+  - id: sdk-java
+    meta: true
+    name_template: "vulnfeed-sdk-java_{{ .Version }}"
+    wrap_in_directory: true
+    formats: [tar.gz, zip]
+    files:
+      - src: build/package/sdk-java
+        dst: .
+  - id: sdk-python
+    meta: true
+    name_template: "vulnfeed-sdk-python_{{ .Version }}"
+    wrap_in_directory: true
+    formats: [tar.gz, zip]
+    files:
+      - src: build/package/sdk-python
+        dst: .
+  - id: sdk-typescript-fetch
+    meta: true
+    name_template: "vulnfeed-sdk-typescript-fetch_{{ .Version }}"
+    wrap_in_directory: true
+    formats: [tar.gz, zip]
+    files:
+      - src: build/package/sdk-typescript-fetch
+        dst: .
+  - id: sdk-typescript-angular
+    meta: true
+    name_template: "vulnfeed-sdk-typescript-angular_{{ .Version }}"
+    wrap_in_directory: true
+    formats: [tar.gz, zip]
+    files:
+      - src: build/package/sdk-typescript-angular
+        dst: .
+  - id: client
+    meta: true
+    name_template: "vulnfeed-client_{{ .Version }}"
+    wrap_in_directory: true
+    formats: [tar.gz, zip]
+    files:
+      - src: build/package/client
+        dst: .
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+  # The charts are built by package.sh, not by GoReleaser, and are in the sums.
+  extra_files:
+    - glob: build/package/charts/*.tgz
+
+release:
+  github:
+    owner: d-bryan
+    name: vulnfeed
+  # A failed publish is re-run: assets that were already uploaded are replaced.
+  replace_existing_artifacts: true
+  extra_files:
+    - glob: build/package/charts/*.tgz
+    - glob: CHANGELOG.md
+    - glob: build/package/release-notes.txt
