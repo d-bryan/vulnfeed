@@ -65,6 +65,29 @@ else
 	echo "FAIL package: make -n does not print exactly scripts/package.sh"
 	fail=1
 fi
+# version runs the script with the version of the command line, and nothing
+# without one (an exported VERSION is not a request). version-check runs its
+# script. A dry run shows the commands; the real run of the refusal runs none.
+if make --no-print-directory -C "$root" -n version VERSION=9.8.7 2>&1 | grep -qxF "env -u MAKEFLAGS -u MFLAGS scripts/set-version.sh '9.8.7'"; then
+	echo "ok   version runs scripts/set-version.sh with VERSION"
+else
+	echo "FAIL version: make -n does not print the set-version command"
+	fail=1
+fi
+out=$(VERSION=9.8.7 make --no-print-directory -C "$root" version 2>&1)
+rc=$?
+if [ "$rc" -eq 2 ] && [[ $out == *"usage: make version VERSION=X.Y.Z"* ]]; then
+	echo "ok   version without VERSION on the command line refuses (exit 2), also with VERSION exported"
+else
+	echo "FAIL version without VERSION: exit $rc, out: $out"
+	fail=1
+fi
+if [ "$(make --no-print-directory -C "$root" -n version-check 2>&1)" = "scripts/version-check.sh" ]; then
+	echo "ok   version-check runs scripts/version-check.sh"
+else
+	echo "FAIL version-check: make -n does not print exactly scripts/version-check.sh"
+	fail=1
+fi
 run_case "no target prints help only" 0 ""
 run_case "help" 0 "" help
 

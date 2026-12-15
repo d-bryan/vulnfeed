@@ -7,16 +7,13 @@ history has `staging` merges. `staging` is retired.
 
 ## Versions and releases
 
-- The charts are versioned together, and release-please owns the version:
-  every `Chart.yaml` carries the same SemVer `version:` (`X.Y.Z`) with a
-  trailing `# x-release-please-version` marker, and the `deploy` entry of
-  `.release-please-manifest.json` (at the repository root) says the same.
-  `make version-check` (in CI's `deploy` job) fails when the charts differ from each other or
-  from the manifest, or when a `version:` line has lost its marker.
-  **Don't bump `version:` in a pull request**, and keep the marker: release-please's release pull request raises the manifest and both
-  charts together, from the Conventional Commits since the last
-  `charts/v*` tag (`fix(charts): ...` makes a patch). A change to a chart's
-  files needs no bump.
+- The charts are versioned with the whole repository: the root `VERSION`
+  file is the version, and every `Chart.yaml` carries it as `version:` and
+  `appVersion:`. `make version VERSION=X.Y.Z` (at the repository root) writes
+  it, together with the image tags in the chart values, their unit tests and
+  the compose files, and regenerates the chart READMEs; `make version-check`
+  (in CI's `repo` job) fails when any of them disagrees. **Don't edit them by
+  hand.** A change to a chart's files needs no bump.
 - Pins (the images' digests, `appVersion`, the compose and Tilt defaults) are
   bumped by the root `scripts/bump-images.sh` after a server or web release,
   not by hand. It doesn't touch `version:`; the `fix(charts): ...` commit it
@@ -42,7 +39,7 @@ make docs    # regenerate the chart READMEs after changing values.yaml comments
 ```
 
 `make help` lists every target. `make check` runs `CHECK_TARGETS`
-(`version-check lint render-check unit package repo-check compose-drift`), the
+(`lint render-check unit package repo-check compose-drift`), the
 same list CI's `deploy` job runs; `parity-check` fails if the workflows
 and the Makefile drift apart.
 
@@ -60,8 +57,8 @@ The rules every change keeps (details in `CLAUDE.md`):
   published images, pinned by index digest. `pin-check` and `render-check` (container images and
   image-volume references) enforce it; Dependabot keeps the action pins
   current (a weekly pull request into `master`).
-- The charts share one version (`version-check`), and the server chart's
-  `appVersion` is the vulnfeed version its data image was built with.
+- The charts share the repository's version (the root `version-check`), which
+  is also the tag of the server and client images they run.
 - Access stays on loopback: no NodePort, LoadBalancer, Ingress or kind
   `extraPortMappings`.
 
@@ -73,7 +70,7 @@ step of the root `ci.yml`'s `repo` job):
 
 | Workflow | Jobs |
 | --- | --- |
-| `ci.yml` | `deploy`: `make tools check`, which runs `$(CHECK_TARGETS)` (version, lint, render, unit, package, repo: pins, parity, script and hook tests, shell lint, chart READMEs; compose-drift) |
+| `ci.yml` | `deploy`: `make tools check`, which runs `$(CHECK_TARGETS)` (lint, render, unit, package, repo: pins, parity, script and hook tests, shell lint, chart READMEs; compose-drift) |
 | `release-charts.yml` | `gate` (`release-gate.yml`), then `release` (`make release`: package, push both charts to `oci://ghcr.io/d-bryan/charts`, attach them to the Release release-please created), started by the `charts/v*` tag |
 
 The root [`ci.yml`](../.github/workflows/ci.yml) runs the `deploy` job on

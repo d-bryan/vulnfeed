@@ -1,5 +1,7 @@
 # Changelog
 
+From 0.4.0 on, one changelog covers the whole repository: [CHANGELOG.md](../CHANGELOG.md). The entries below are this component's history before that.
+
 ## 0.1.4 - 2026-12-11
 
 ### Requirements

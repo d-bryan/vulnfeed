@@ -16,7 +16,7 @@ This path is for anyone who wants to click through every API call in a browser. 
 - `curl`, plus network access for the image pulls and the feed downloads.
 - mise is not needed to run the stack. It only pins pnpm for [developing the client](https://github.com/d-bryan/vulnfeed/blob/master/web/README.md#develop).
 
-The images are the client's `ghcr.io/d-bryan/vulnfeed-client` 0.1.0 and the server's `vulnfeed` and `vulnfeed-ingest` 0.1.3, pinned by digest, for `linux/amd64` and `linux/arm64`. All of them are public.
+The images are the client's `ghcr.io/d-bryan/vulnfeed-client` and the server's `vulnfeed` and `vulnfeed-ingest`, all at the repository's version, for `linux/amd64` and `linux/arm64`. All of them are public.
 
 ## 1. Start the app and the API
 

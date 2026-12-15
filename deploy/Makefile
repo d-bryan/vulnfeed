@@ -36,7 +36,7 @@ CHARTS := $(notdir $(wildcard charts/*))
 # check`, which is these targets only because check: below runs
 # $(CHECK_TARGETS); scripts/parity-check.sh holds both. The branch rule is
 # not here: it is a step of the root ci.yml's repo job (MR-DEP-013).
-CHECK_TARGETS := version-check lint render-check unit package repo-check compose-drift
+CHECK_TARGETS := lint render-check unit package repo-check compose-drift
 
 # Every tracked shell script.
 SHELL_FILES = $(shell git ls-files '*.sh')
@@ -75,10 +75,6 @@ tools: ## Install the pinned tools (mise.toml) and Helm plugins
 
 .PHONY: check
 check: $(CHECK_TARGETS) ## Run every check CI runs
-
-.PHONY: version-check
-version-check: ## The charts share one version, the manifest's (.release-please-manifest.json deploy), with release-please's marker
-	scripts/version-check.sh
 
 .PHONY: release
 release: package ## release-charts.yml only: package, push the charts to GHCR, attach them to TAG's GitHub Release (a dry run off GitHub Actions)

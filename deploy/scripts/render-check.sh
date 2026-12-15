@@ -4,7 +4,9 @@
 #   - kubeconform -strict against the cluster's Kubernetes version;
 #   - every image, in a container or an image volume's reference, is pinned
 #     by @sha256 digest, or is a local image named localhost/<name>:<tag>
-#     (Tilt-built or loaded);
+#     (Tilt-built or loaded), or is one of the three images this repository
+#     publishes at exactly the root VERSION, with no digest (the exception of
+#     scripts/version-files.sh, design section 6; nothing wider);
 #   - with the minimal values, no Service is of type NodePort or LoadBalancer.
 #
 # Usage: KUBE_VERSION=1.37.0 scripts/render-check.sh <chart>...
@@ -22,6 +24,15 @@ charts_dir=${CHARTS_DIR:-$root/charts}
 values_dir=${VALUES_DIR:-$root/values}
 cache="$root/.cache/kubeconform"
 mkdir -p "$cache"
+
+# The exact references that need no digest, separated by spaces: the release's
+# own images at VERSION. Empty without the repository's scripts.
+allowed=""
+if [ -f "$root/../scripts/version-files.sh" ]; then
+	# shellcheck source=../../scripts/version-files.sh
+	. "$root/../scripts/version-files.sh"
+	allowed=$(version_image_refs)
+fi
 
 fail=0
 for chart in "$@"; do
@@ -43,7 +54,7 @@ for chart in "$@"; do
 		# reference: <ref>); an image volume's own "image:" line has no value.
 		images=$(printf '%s\n' "$out" | sed -nE 's/^[[:space:]]*(-[[:space:]]+)?(image|reference):[[:space:]]*"?([^"[:space:]]+)"?.*$/\3/p')
 		for image in $images; do
-			if [[ ! $image =~ @sha256:[0-9a-f]{64}$ && $image != localhost/* ]]; then
+			if [[ ! $image =~ @sha256:[0-9a-f]{64}$ && $image != localhost/* && " $allowed " != *" $image "* ]]; then
 				echo "FAIL $label: unpinned image $image (want <name>@sha256:<digest> or localhost/<name>:<tag>)"
 				fail=1
 			fi

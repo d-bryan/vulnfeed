@@ -42,7 +42,7 @@ You need Podman or Docker with Compose, and network access for the downloads. Do
 
 ### From the published images
 
-No clone and no build: one compose file runs the released images, `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` (0.1.3, pinned by digest, for `linux/amd64` and `linux/arm64`).
+No clone and no build: one compose file runs the released images, `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` (the tag is the repository's version, for `linux/amd64` and `linux/arm64`).
 
 1. Download the compose file into an empty directory and start the API:
 

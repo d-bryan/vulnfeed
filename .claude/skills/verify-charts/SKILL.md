@@ -23,7 +23,7 @@ If a `make` target named below doesn't exist yet (the plan builds them task by t
 
 `make check`
 
-This covers version-check, lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, and repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt).
+This covers lint, render-check (kubeconform + digest + no NodePort/LoadBalancer), unit, package, and repo-check (pin, parity, script tests, hook tests, shellcheck + shfmt).
 
 - Stop at the first failure.
 - Quote the failing lines, fix the cause, then re-run from this step.

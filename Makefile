@@ -4,8 +4,9 @@
 # targets and assumes its own directory as cwd, which is why this file
 # delegates with `make -C` instead of including them (they all define
 # check, and several define build, lint, test and help). The mise tasks
-# (`mise run check`) stay as they are. The one target of its own is
-# `package`, which runs scripts/package.sh.
+# (`mise run check`) stay as they are. The targets of its own are `package`
+# (scripts/package.sh) and the version pair (scripts/set-version.sh and
+# scripts/version-check.sh).
 #
 #   make <target>-<component>   make -C <component> <target>
 #                               components: server sdk web deploy docs;
@@ -14,6 +15,11 @@
 #   make release-<component>    a local dry run; publishing is CI's alone
 #   make package                everything a release contains, into dist/ (a
 #                               GoReleaser snapshot: nothing is published)
+#   make version VERSION=X.Y.Z
+#                               write the version everywhere (VERSION, the SDK,
+#                               web, both charts, the image tags, a changelog
+#                               section) and regenerate what carries it
+#   make version-check          fail when those places disagree
 #   make help
 #
 # GNU make 3.81 compatible (the make macOS ships).
@@ -33,7 +39,7 @@ LINT_COMPONENTS  := server web deploy docs
 .DEFAULT_GOAL := help
 .SUFFIXES:
 
-.PHONY: help check build test lint package
+.PHONY: help check build test lint package version version-check
 help: ## List the targets
 	@printf 'Usage:\n  make <target>-<component>   make -C <component> <target> (%s; charts = deploy)\n\nTargets:\n' '$(COMPONENTS)'
 	@printf '  %-18s %s\n' \
@@ -41,6 +47,8 @@ help: ## List the targets
 		build 'build in $(BUILD_COMPONENTS)' \
 		test 'test in $(TEST_COMPONENTS)' \
 		lint 'lint in $(LINT_COMPONENTS)' \
+		version 'set the version everywhere: make version VERSION=X.Y.Z (scripts/set-version.sh)' \
+		version-check 'fail when VERSION, the SDK, web, the charts, the image tags or CHANGELOG.md disagree' \
 		package 'every archive, chart and checksums.txt of a release into dist/; nothing published (scripts/package.sh)' \
 		release-server 'archives and checksums into server/dist (release-snapshot); nothing published' \
 		release-sdk 'version rules and compatibility table (release-files); the SDK publishes nothing' \
@@ -58,6 +66,17 @@ lint: $(addprefix lint-,$(LINT_COMPONENTS))
 # calls scripts/package.sh --release itself.
 package:
 	scripts/package.sh
+
+# VERSION must be given on the command line: an exported VERSION of the
+# environment is not a request. The environment drops MAKEFLAGS so the command
+# line variable does not reach the generators' Makefiles, which could read it
+# as one of their own.
+version:
+	@test '$(origin VERSION)' = 'command line' || { echo 'usage: make version VERSION=X.Y.Z' >&2; exit 2; }
+	env -u MAKEFLAGS -u MFLAGS scripts/set-version.sh '$(VERSION)'
+
+version-check:
+	scripts/version-check.sh
 
 # docs has no check target; this is the list its CI job and mise task run.
 .PHONY: check-docs

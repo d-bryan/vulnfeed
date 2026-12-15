@@ -20,7 +20,7 @@ flowchart TB
 
 `make up` creates the cluster if needed and starts Tilt, which builds the client image, loads the server's two local images (`localhost/vulnfeed:0.1.3` and `localhost/vulnfeed-data:0.1.3`) into the node, installs both charts and forwards the client to `127.0.0.1:3000` and the API to `127.0.0.1:18080`. There is no load step: the data is there when `serve` starts. `make e2e` does the same without the UI and exits 0 only when the smoke checks pass ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#run-the-stack)).
 
-The charts' own defaults are the published images instead, pinned by digest: the server 0.1.3, the client 0.1.0 and vulnfeed's demo data image. So a plain `helm install` on any cluster that meets the requirements below needs no values and nothing built, and from 0.3.0 both charts are on GHCR as OCI charts, `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client` ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#quick-install)).
+The charts' own defaults are the published images instead: the server and the client at the charts' version, named by tag in git (a released chart adds the digest of each index), and vulnfeed's demo data image, pinned by digest. So a plain `helm install` on any cluster that meets the requirements below needs no values and nothing built, and from 0.3.0 both charts are on GHCR as OCI charts, `oci://ghcr.io/d-bryan/charts/vulnfeed` and `oci://ghcr.io/d-bryan/charts/vulnfeed-client` ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#quick-install)).
 
 ## Five choices and what they cost
 

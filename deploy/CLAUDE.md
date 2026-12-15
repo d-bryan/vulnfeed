@@ -8,7 +8,7 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 
 - Branch flow: `feature/<name>` off `master` → pull request into `master`, merged with a merge commit (`--no-ff`). Never commit directly to `master`.
   - The branch check in the root `ci.yml`'s `repo` job (`scripts/branch-check.sh`) refuses any other head into `master`, except Dependabot's `dependabot/...` branches and release-please's `release-please--branches--master--components--<name>` release branches.
-  - Never edit a chart's `version:` by hand: release-please owns it (the `# x-release-please-version` marker, which `version-check` requires on each `version:` line) and its release pull request raises every `Chart.yaml` and `.release-please-manifest.json` `deploy` together. `version-check` fails a chart that differs from the manifest or from the other chart. A change to a chart's files needs no bump; it ships in the next charts release.
+  - Never edit a chart's `version:` or `appVersion:` by hand: they are the repository's one version (the root `VERSION` file), which `make version VERSION=X.Y.Z` writes everywhere. The root `scripts/version-check.sh` (in CI's `repo` job) fails a chart that differs from `VERSION`. A change to a chart's files needs no bump; it ships in the next release.
   - Merging is the owner's step: a pull request, or a local `git merge --no-ff` into `master` when the owner asks for one. `staging` is retired.
 - Never push, tag, create the remote, open PRs or create releases. The owner does those. `.claude/settings.json` denies them.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `ci:`, `build:`, `chore:`) with a body explaining why. Keep commits small and reviewable.
@@ -17,10 +17,10 @@ Helm charts for the vulnfeed server (`charts/vulnfeed`: the API, reading its SQL
 
 - **Pin everything:**
   - Actions by 40-hex SHA with a `# vX.Y.Z` comment.
-  - Images by `@sha256:` digest (the multi-platform index digest).
+  - Images by `@sha256:` digest (the multi-platform index digest). The one exception is the three images this repository publishes (`vulnfeed`, `vulnfeed-ingest`, `vulnfeed-client`): in git they are named by the tag of the root `VERSION`, with no digest, because the digest exists only once the release builds the image (`scripts/version-files.sh`; the packaged charts of a release carry the digests).
   - Tools in `mise.toml`.
   - No `latest`, and no `*-latest` runners (`runs-on: ubuntu-24.04`).
-  - The only exception: local images named `localhost/<name>:<tag>`: Tilt's builds and the images Tilt loads (`values/dev/`). The charts' defaults are the published GHCR images, pinned by index digest. `render-check` holds image-volume references to the same rule.
+  - The other exception: local images named `localhost/<name>:<tag>`: Tilt's builds and the images Tilt loads (`values/dev/`). The charts' defaults are the published GHCR images: the demo data image pinned by index digest, the others by the tag of `VERSION`. `render-check` holds image-volume references to the same rule.
 - **CI parity:** every `run:` of the charts' jobs is one `make` call; the `deploy` job of the root `ci.yml` runs `make tools check`, and `check` runs `$(CHECK_TARGETS)` (`scripts/parity-check.sh` holds both). A charts release runs no check of its own: it waits for `ci-ok` on the tagged `master` commit.
 - **Verify against primary sources:** check every version, flag, Helm/Tilt/kind/act behaviour and Kubernetes field against `--help`, release notes or Context7 before relying on it. Helm here is v4, so v3-era advice and plugins may not apply.
 

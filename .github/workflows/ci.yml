@@ -59,6 +59,25 @@ jobs:
           scripts/toolchain-check.sh
       - name: actions, runners and images pinned (root pin check)
         run: scripts/pin-check.sh
+      # One version (ADR-M009): VERSION, the SDK, web, the charts, the image
+      # tags and CHANGELOG.md agree. On a tag, which only a release run has
+      # (ci.yml is called with the tag as its ref), the tag must be v plus
+      # VERSION and its commit must be on master. The ref names come in as
+      # environment variables, never inside the script text.
+      - name: one version for every component
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            scripts/version-check.sh --tag "$REF_NAME"
+            git merge-base --is-ancestor HEAD origin/master || {
+              echo "the tagged commit is not on origin/master" >&2
+              exit 1
+            }
+          else
+            scripts/version-check.sh
+          fi
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: server/go.mod

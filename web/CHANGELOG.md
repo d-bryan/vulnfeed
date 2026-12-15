@@ -1,5 +1,7 @@
 # Changelog
 
+From 0.4.0 on, one changelog covers the whole repository: [CHANGELOG.md](../CHANGELOG.md). The entries below are this component's history before that.
+
 ## [0.1.1](https://github.com/d-bryan/vulnfeed/compare/web/v0.1.0...web/v0.1.1) (2026-12-14)
 
 

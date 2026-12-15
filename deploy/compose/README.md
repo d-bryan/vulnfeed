@@ -13,7 +13,7 @@ The vulnfeed client ([`web/`](../../web)) and the vulnfeed server ([`server/`](.
 
 ## From published images
 
-No clone and no build: [`compose.published.yaml`](compose.published.yaml) runs the published images of the client (`ghcr.io/d-bryan/vulnfeed-client` 0.1.0) and the server (`vulnfeed` and `vulnfeed-ingest` 0.1.3), pinned by digest, for `linux/amd64` and `linux/arm64`. You need Podman or Docker with Compose 2.20 or later, and network access. Docker users type `docker compose` where these say `podman compose`.
+No clone and no build: [`compose.published.yaml`](compose.published.yaml) runs the published images of the client (`ghcr.io/d-bryan/vulnfeed-client`) and the server (`vulnfeed` and `vulnfeed-ingest`), all at the repository's version, for `linux/amd64` and `linux/arm64`. You need Podman or Docker with Compose 2.20 or later, and network access. Docker users type `docker compose` where these say `podman compose`.
 
 1. Download the compose file into an empty directory and start the app and the API:
 

@@ -94,11 +94,10 @@ make render-check   # kubeconform, digest pins, no NodePort/LoadBalancer
 make unit           # helm-unittest
 make package        # helm package both charts into dist/
 make repo-check     # pin-check, parity-check, script-test, hooks-test, shell-lint, docs-check
-make version-check  # the charts share one version, the manifest's (release-please owns it)
 make docs           # regenerate the chart READMEs (helm-docs)
 ```
 
-`make check` runs `version-check lint render-check unit package repo-check
+`make check` runs `lint render-check unit package repo-check
 compose-drift` (`CHECK_TARGETS` in the Makefile). CI's one job runs `make
 tools check`, and `parity-check` fails if a workflow's `run:` stops being one
 `make` call or `check` stops running that list. The branch rule (only
@@ -236,11 +235,12 @@ helm install vulnfeed-client charts/vulnfeed-client --kube-context kind-vulnfeed
 kubectl --context kind-vulnfeed port-forward svc/vulnfeed-client 3000:8080
 ```
 
-- Every default is published on GHCR, pinned by its multi-platform index
-  digest and pulled anonymously: serve (`ghcr.io/d-bryan/vulnfeed:0.1.3`),
-  the client (`ghcr.io/d-bryan/vulnfeed-client:0.1.0`) and vulnfeed's demo
-  data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`). Nothing needs
-  `kind load`.
+- Every default is published on GHCR and pulled anonymously: serve
+  (`ghcr.io/d-bryan/vulnfeed`) and the client
+  (`ghcr.io/d-bryan/vulnfeed-client`), each at the charts' version (a
+  released chart adds the digest of its multi-platform index), and vulnfeed's
+  demo data image (`ghcr.io/d-bryan/vulnfeed-data:0.1.3-demo`), pinned by its
+  index digest. Nothing needs `kind load`.
 - `--wait` returns once serve is ready, with all its data: the node pulls
   the demo data image (about 1.0 GB) before serve starts.
 - The demo data is a small set (see Data: the data image). For every
@@ -304,7 +304,7 @@ make cluster-delete   # delete it
 serve reads vulnfeed's SQLite files from `data.image`, an image volume
 mounted read-only at `/var/lib/vulnfeed` (its `storage.dir`). The data image
 holds the whole `storage.dir` tree under `var/lib/vulnfeed/` (`data.path`),
-built by the same vulnfeed version as serve. Nothing in the cluster writes
+with the same data schema as serve reads. Nothing in the cluster writes
 it, and nothing loads data: new data is a new image.
 
 The default is vulnfeed's demo data image,

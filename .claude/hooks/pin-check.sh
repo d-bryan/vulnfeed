@@ -12,7 +12,10 @@
 #    (${VAR:?...}) filled from spec.lock digests, which sdk `make images-check`
 #    verifies.
 #    - Dockerfile FROM: needs @sha256:, unless it names an earlier stage or scratch;
-#    - compose image: needs @sha256:, unless it is a localhost/ image built here;
+#    - compose image: needs @sha256:, unless it is a localhost/ image built here
+#      or one of the three images this repository publishes at exactly the
+#      root VERSION with no digest (scripts/version-files.sh, design section 6;
+#      any other tag, suffix, image, registry or owner needs its digest);
 #      an image named by a variable is checked by its default (${VAR:-default}),
 #      and one with no default is refused;
 #    - workflow uses: needs a 40-hex commit SHA, unless it is a local ./ action;
@@ -25,6 +28,14 @@
 # go.mod is not checked: go.mod and go.sum already pin exact versions.
 set -u
 . "$(dirname "$0")/lib.sh"
+# The exception above is this project's, wherever the edited file is: its
+# references come from this hook's own repository, none without it.
+published=""
+if [ -f "$(dirname "$0")/../../scripts/version-files.sh" ]; then
+	# shellcheck source=../../scripts/version-files.sh
+	. "$(dirname "$0")/../../scripts/version-files.sh"
+	published=$(version_image_refs)
+fi
 
 file=$(field '.tool_response.filePath // .tool_input.file_path')
 [ -n "$file" ] && [ -f "$file" ] || exit 0
@@ -106,7 +117,9 @@ while IFS= read -r line || [ -n "$line" ]; do
 			fi
 			case "$image" in
 			localhost/* | *@sha256:*) ;;
-			*) add "$n" "image $image has no @sha256: digest" ;;
+			*)
+				[[ " $published " == *" $image "* ]] || add "$n" "image $image has no @sha256: digest"
+				;;
 			esac
 		fi
 		;;
