@@ -1,6 +1,6 @@
 # ADR-0022: Integration snapshot as SQLite data directories, from the pinned ingest image or a server export
 
-- Status: Accepted
+- Status: Superseded by ADR-0028
 - Date: 2026-12-08
 - Amends: ADR-0014 (a local pin no longer reads role files), ADR-0017 (how the snapshot is built and identified)
 

@@ -53,7 +53,6 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 |---|---|
 | `pin` | `spec-pinning` (`--workspace <dir>` for `make spec-intake`, or `--tag` for a historical release pin; reads the files, runs the subset rules and oasdiff, writes `spec/spec.lock` last) |
 | `lock verify`, `lock source` | `spec-pinning`, `spec-intake` (`lock source` refuses every lock but a clean workspace intake when `CI=true`, ADR-0025) |
-| `lock image` | `integration-testing` (the runnable reference of the pinned serve or ingest image: `name@digest`) |
 | `check30` | `spec-intake` |
 | `parity` | `spec-intake` |
 | `validate30` | `spec-intake` (OpenAPI 3.0 validation with Spectral's `oas3-schema`, `spec/rules/oas30.spectral.yaml`) |
@@ -61,8 +60,6 @@ Go 1.27, standard library plus `gopkg.in/yaml.v3`. No package level mutable stat
 | `render-config` | `sdk-generation`, `sdk-customization` |
 | `scenarios-check` | `scenario-coverage`, `integration-testing` (scenarios from `docs/requirements/sdk-scenarios.md`) |
 | `contract-coverage` | `contract-testing` (every operation the SDKs expose has an `op:` marked contract test in each target) |
-| `fixtures` | `integration-testing` (builds the local snapshot, SPEC-003 section 4.4a) |
-| `snapshot-check` | `integration-testing` (compares the local dumps' SHA-256 with `snapshot:` in `test/fixtures/expected.yaml`) |
 | `compat` | `compatibility-table` |
 | `changelog` | `changelog` (prints the release pull request's SDK lines since the latest `sdk/v*` tag: API changes, Requirements, Tooling, the integration reminder; writes no file, ADR-0027) |
 | `bump-check` | `release-versioning` (the `VERSION` release-please set grew at least as much as the contract change requires; the failure names the `Release-As:` footer that fixes it) |

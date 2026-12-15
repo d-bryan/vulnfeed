@@ -12,14 +12,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"gopkg.in/yaml.v3"
-
-	"github.com/d-bryan/vulnfeed/sdk/tools/sdktool/internal/fixtures"
 )
 
 // The tests in this file run the real test/stack.sh with a fake container engine
@@ -42,28 +39,6 @@ exit 0
 // stackCommand records the URLs it was given and the partial API's readiness at
 // the moment it starts, then exits with $1.
 const stackCommand = `printf '%s %s %s\n' "$VULNFEED_URL" "$VULNFEED_PARTIAL_URL" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$VULNFEED_PARTIAL_URL/readyz")" >"$FAKE_DIR/command"; exit "$1"`
-
-var (
-	sdktoolOnce sync.Once
-	sdktoolErr  error
-)
-
-// buildSdktool builds build/sdktool, which stack.sh calls, as the Makefile does.
-func buildSdktool(t *testing.T) string {
-	t.Helper()
-	bin := filepath.Join(root(), "build", "sdktool")
-	sdktoolOnce.Do(func() {
-		cmd := exec.Command("go", "build", "-o", bin, ".")
-		cmd.Dir = filepath.Join(root(), "tools", "sdktool")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			sdktoolErr = fmt.Errorf("go build: %v\n%s", err, out)
-		}
-	})
-	if sdktoolErr != nil {
-		t.Fatal(sdktoolErr)
-	}
-	return bin
-}
 
 func freePort(t *testing.T) int {
 	t.Helper()
@@ -127,7 +102,6 @@ type stackRun struct {
 // two stand-ins, command exit code and extra environment.
 func runStack(t *testing.T, fullNotReady, partialNotReady, exit int, env ...string) stackRun {
 	t.Helper()
-	buildSdktool(t)
 	dir := t.TempDir()
 	engine := filepath.Join(dir, "engine")
 	if err := os.WriteFile(engine, []byte(fakeEngine), 0o755); err != nil {
@@ -216,8 +190,8 @@ func TestComposePublishesOnLoopbackOnly(t *testing.T) {
 	}
 }
 
-// Scenario: New pin (both API instances run the image stack.sh takes from spec/spec.lock)
-func TestComposeRunsThePinnedServeImage(t *testing.T) {
+// Scenario: Stack from the local image (both API instances run the image stack.sh names)
+func TestComposeRunsTheServeImageOfTheStackScript(t *testing.T) {
 	services := composeServices(t)
 	for _, name := range []string{"api", "api-partial"} {
 		if !strings.HasPrefix(services[name].Image, "${VULNFEED_SERVE_IMAGE:?") {
@@ -229,12 +203,9 @@ func TestComposeRunsThePinnedServeImage(t *testing.T) {
 // Scenario: Disabled OVAL family. The stack's wiring is checked here; the API
 // behaviour it produces is the sdk-scenarios test "Every configured source is
 // listed", run in all five SDKs by make test-integration.
-func TestComposeSharesTheFixtureSettings(t *testing.T) {
+func TestComposeSharesTheSettingsWithTheGenerator(t *testing.T) {
 	services := composeServices(t)
 	mount := "./fixtures/vulnfeed-config.yaml:/etc/vulnfeed/config.yaml:ro"
-	if fixtures.Settings != "test/fixtures/vulnfeed-config.yaml" {
-		t.Errorf("sdktool fixtures reads %s, but the stack mounts test/fixtures/vulnfeed-config.yaml", fixtures.Settings)
-	}
 	for _, name := range []string{"api", "api-partial"} {
 		if !slices.Contains(services[name].Volumes, mount) {
 			t.Errorf("service %s does not mount the shared settings file (%s)", name, mount)
@@ -253,9 +224,10 @@ func TestComposeSharesTheFixtureSettings(t *testing.T) {
 // server reports OVAL never loaded", run in all five SDKs by make test-integration.
 func TestComposeMountsTheDataDirectoriesReadOnly(t *testing.T) {
 	services := composeServices(t)
-	for name, dir := range map[string]string{"api": fixtures.FullDir, "api-partial": fixtures.PartialDir} {
+	// Paths in a compose file are relative to the file, which is in test/.
+	for name, dir := range map[string]string{"api": "../build/dataset/full", "api-partial": "../build/dataset/partial"} {
 		s := services[name]
-		mount := "./" + strings.TrimPrefix(dir, "test/") + ":/var/lib/vulnfeed:ro"
+		mount := dir + ":/var/lib/vulnfeed:ro"
 		if !slices.Contains(s.Volumes, mount) {
 			t.Errorf("service %s volumes = %v, want %s", name, s.Volumes, mount)
 		}
@@ -339,72 +311,61 @@ func TestStackStopsWhenTheCommandFails(t *testing.T) {
 	}
 }
 
-// Scenario: Stack from images built from source
-func TestStackFromSourceStartsTheLocalServeImage(t *testing.T) {
-	r := runStack(t, 0, 0, 0, "FROM_SOURCE=1", "SERVER_IMAGE=localhost/vulnfeed:local")
-	var up string
-	for _, line := range strings.Split(r.calls, "\n") {
-		if strings.Contains(" "+line+" ", " up ") {
-			up = line
-		}
-	}
-	if r.code != 0 || !strings.HasSuffix(up, "| image=localhost/vulnfeed:local") {
-		t.Fatalf("exit %d, compose up ran with %q, want the image built from source\nstderr:\n%s", r.code, up, r.stderr)
+// Scenario: Stack from the local image
+func TestStackStartsTheLocalServeImage(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{"default", []string{"SERVER_IMAGE="}, "localhost/vulnfeed:local"},
+		{"named", []string{"SERVER_IMAGE=localhost/vulnfeed:other"}, "localhost/vulnfeed:other"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := runStack(t, 0, 0, 0, tc.env...)
+			var up string
+			for _, line := range strings.Split(r.calls, "\n") {
+				if strings.Contains(" "+line+" ", " up ") {
+					up = line
+				}
+			}
+			if r.code != 0 || !strings.HasSuffix(up, "| image="+tc.want) {
+				t.Fatalf("exit %d, compose up ran with %q, want image %s\nstderr:\n%s", r.code, up, tc.want, r.stderr)
+			}
+		})
 	}
 }
 
-// Scenario: Stack from images built from source (make builds both server
-// targets from ../server/Dockerfile, and passes them to the stack and fixtures)
-func TestMakeFromSourceBuildsTheServerImages(t *testing.T) {
+// Scenarios: Stack from the local image; Fresh build (make builds only the serve
+// target of ../server/Dockerfile, regenerates the dataset from the server's
+// cmd/synthdata, and test-integration does both before it starts the stack)
+func TestMakeBuildsTheServerImageAndTheDataset(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(root(), "Makefile"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	makefile := string(b)
-	want := []string{
-		"$(ENGINE) build --target serve -t $(SERVER_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)",
-		"$(ENGINE) build --target ingest -t $(SERVER_INGEST_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)",
-	}
-	if got := recipe(makefile, "server-images"); strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("server-images recipe = %q, want %q", got, want)
+	for target, want := range map[string][]string{
+		"server-image": {"$(ENGINE) build --target serve -t $(SERVER_IMAGE) -f $(SERVER_DIR)/Dockerfile $(SERVER_DIR)"},
+		"dataset": {
+			"rm -rf build/dataset",
+			"$(MISE) go -C $(SERVER_DIR) run ./cmd/synthdata --config $(CURDIR)/test/fixtures/vulnfeed-config.yaml --out $(CURDIR)/build/dataset",
+		},
+	} {
+		if got := recipe(makefile, target); strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("%s recipe = %q, want %q", target, got, want)
+		}
 	}
 	for _, line := range []string{
 		"\nSERVER_DIR := ../server\n",
 		"\nSERVER_IMAGE ?= localhost/vulnfeed:local\n",
-		"\nSERVER_INGEST_IMAGE ?= localhost/vulnfeed-ingest:local\n",
-		"\nFROM_SOURCE_IMAGES := $(if $(filter 1,$(FROM_SOURCE)),server-images)\n",
-		"\ntest-integration: check-lang $(SDKTOOL) $(FROM_SOURCE_IMAGES)\n",
-		"\nfixtures: $(SDKTOOL) $(FROM_SOURCE_IMAGES)\n",
+		"\ntest-integration: check-lang server-image dataset\n",
 	} {
 		if !strings.Contains(makefile, line) {
 			t.Errorf("Makefile lacks %q", strings.TrimSpace(line))
 		}
 	}
-	if fixtures := strings.Join(recipe(makefile, "fixtures"), "\n"); !strings.Contains(fixtures, "--serve-image $(SERVER_IMAGE) --ingest-image $(SERVER_INGEST_IMAGE)") {
-		t.Errorf("fixtures does not pass the images built from source: %s", fixtures)
-	}
-	if stack := strings.Join(recipe(makefile, "test-integration"), "\n"); !strings.Contains(stack, "FROM_SOURCE=$(FROM_SOURCE) SERVER_IMAGE=$(SERVER_IMAGE) test/stack.sh") {
-		t.Errorf("test-integration does not pass FROM_SOURCE and SERVER_IMAGE to test/stack.sh: %s", stack)
-	}
-}
-
-// Scenario: New pin (the stack runs the serve image spec/spec.lock records)
-func TestStackStartsThePinnedServeImage(t *testing.T) {
-	r := runStack(t, 0, 0, 0)
-	cmd := exec.Command(buildSdktool(t), "lock", "image", "serve")
-	cmd.Dir = root()
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("sdktool lock image serve: %v", err)
-	}
-	image := strings.TrimSpace(string(out))
-	var up string
-	for _, line := range strings.Split(r.calls, "\n") {
-		if strings.Contains(" "+line+" ", " up ") {
-			up = line
-		}
-	}
-	if !strings.HasSuffix(up, "| image="+image) {
-		t.Fatalf("compose up ran with %q, want the pinned image %s", up, image)
+	if stack := strings.Join(recipe(makefile, "test-integration"), "\n"); !strings.Contains(stack, "SERVER_IMAGE=$(SERVER_IMAGE) test/stack.sh") {
+		t.Errorf("test-integration does not pass SERVER_IMAGE to test/stack.sh: %s", stack)
 	}
 }

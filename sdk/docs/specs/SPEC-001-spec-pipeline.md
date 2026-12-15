@@ -49,7 +49,7 @@ pinned_at: "2026-11-30"
 - `openapi` and `openapi30` are the server's `openapi.yaml` and `openapi-3.0.yaml`, stored byte for byte under `spec/upstream/`: from `../server/api/` for a workspace intake, from `api/` at the tagged commit for a release pin. The pin takes the server's API directory as a parameter (`sdktool pin --workspace <dir>`; a release pin reads `api/`).
 - The two spec files are the only server files a pin reads (ADR-0022). Until `vulnfeed` v0.1.1 the lock also held the server's PostgreSQL role files under `spec/upstream/roles/`; v0.1.1 has none, and an accepted pin removes a `spec/upstream/roles/` an earlier pin left.
 - `make pin` refuses a spec whose `info.version` differs from the tag without its `v`.
-- There is no fixture entry. Integration data is built by this repo (ADR-0017).
+- There is no fixture entry. Integration data is generated from the server in this checkout (ADR-0028).
 - Tool versions are not in this file. They live in `tools/versions.env` (SPEC-005 section 4.1).
 
 #### Workspace intake (MR-SDK-020)

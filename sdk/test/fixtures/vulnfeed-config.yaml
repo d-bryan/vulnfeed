@@ -1,11 +1,12 @@
-# vulnfeed settings for the local integration snapshot (SPEC-003 section 4.4a;
-# add-integration-testing design D1). One file for both: make fixtures gives it
-# to every ingest run, and the stack's two API instances serve with it, because
-# serve builds listSources, empty CVE feed arrays and OVAL 404s from its own
-# settings. The smallest set that meets every client scenario (docs/m0-findings.md
-# section 9). Keep credentials out of it.
+# vulnfeed settings for the local integration stack (SPEC-003 section 4.4a;
+# add-integration-testing design D1). One file for both: make dataset gives it to
+# the server's cmd/synthdata, which writes the data of the sources it enables,
+# and the stack's two API instances serve with it, because serve builds
+# listSources, empty CVE feed arrays and OVAL 404s from its own settings. The
+# smallest set that meets every client scenario (docs/m0-findings.md section 9).
+# Keep credentials out of it.
 
-# Far beyond any snapshot's age, so an old snapshot still reports "ok".
+# Far beyond the dataset's age, so it reports "ok" however old a checkout is.
 stale_after: 87600h
 
 sources:
@@ -36,6 +37,5 @@ sources:
       opensuse-leap: []
   msrc:
     enabled: true
-    # A commit SHA of vulsio/windows-vuln-feed pins the MSRC data: its main on
-    # 2026-12-08, the commit the owner's export of that day loaded (ADR-0022).
-    ref: 0b4ca38ef81b450fbe185f0d14604eb267c37b02
+    # synthdata publishes one ref, main, and refuses another.
+    ref: main

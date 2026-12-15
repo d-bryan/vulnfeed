@@ -11,8 +11,8 @@ None. The SDK is generated from the server's spec in the same checkout (`make sp
 ## Local prerequisites
 
 - **Toolchains:** `mise trust && mise install` installs the versions pinned in `mise.toml` (Go, Temurin JDK, Maven, Node, pnpm, Python).
-- **Registry login:** none. `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` are public (since 2026-12-10; private from 2026-11-30 until then), so `make pin` (image digests) and `make fixtures` (the ingest and serve images) pull them anonymously. A fork whose images are private needs `podman login ghcr.io` with a token that can read the packages; both commands print that when the registry refuses an anonymous pull. CI runs neither command.
-- **sqlite3:** `make fixtures FROM=<export dir>` reads each generation's `meta` row with the `sqlite3` command (ADR-0022). macOS ships it; on Debian and Ubuntu it is the package `sqlite3`. The pinned-ingest path and CI do not need it.
+- **Registry login:** none. `ghcr.io/d-bryan/vulnfeed` and `ghcr.io/d-bryan/vulnfeed-ingest` are public (since 2026-12-10; private from 2026-11-30 until then), so `make pin` and `make spec-intake` (image digests) pull them anonymously. A fork whose images are private needs `podman login ghcr.io` with a token that can read the packages; both commands print that when the registry refuses an anonymous pull. `make test-integration` pulls nothing from there: it builds the server image from `../server/Dockerfile`.
+- **Container engine:** `make server-image` and `make test-integration` need Podman (rootless) or Docker (`ENGINE=docker`); `make dataset` needs only the Go toolchain of `mise.toml` (ADR-0028).
 
 ## Recommended server work (not blocking)
 

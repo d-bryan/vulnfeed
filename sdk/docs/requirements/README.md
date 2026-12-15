@@ -22,7 +22,7 @@ The requirements of record: what the repo does, one file per capability (ADR-002
 | [`sdk-build-gates`](sdk-build-gates.md) | Proving each SDK compiles and packages | SPEC-003 section 4.1 |
 | [`contract-testing`](contract-testing.md) | SDKs against a mock of the 3.1 contract, and tolerance of added fields | SPEC-003 sections 4.2, 4.3, 4.3a |
 | [`scenario-coverage`](scenario-coverage.md) | Every client scenario tested in every SDK | SPEC-003 sections 4.2, 4.5 |
-| [`integration-testing`](integration-testing.md) | The local fixture snapshot and stack, and how the suite runs | SPEC-003 sections 4.4, 4.4a |
+| [`integration-testing`](integration-testing.md) | The generated dataset, the local stack, and how the suite runs | SPEC-003 sections 4.4, 4.4a |
 | [`sdk-scenarios`](sdk-scenarios.md) | Client behaviour every SDK must show | SPEC-003 sections 4.5, 4.6 |
 | [`sdk-examples`](sdk-examples.md) | The `kb-superseded` example programs | SPEC-003 section 4.7 |
 | [`sdk-customization`](sdk-customization.md) | Shaping SDKs beyond generator defaults | SPEC-002 sections 4.4 to 4.6, 4.8 |

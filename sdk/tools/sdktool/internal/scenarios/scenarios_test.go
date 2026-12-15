@@ -139,9 +139,7 @@ func TestUnknownMarkerNamesFileAndLine(t *testing.T) {
 	}
 }
 
-const expectedYAML = `snapshot:
-  fixtures: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-cve:
+const expectedYAML = `cve:
   known: CVE-2017-7529
 cpe:
   known: cpe:/o:paloaltonetworks:pan-os
