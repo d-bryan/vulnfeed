@@ -110,7 +110,6 @@ jobs:
         name: The commit
         working-directory: .
         run: echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -125,6 +124,12 @@ jobs:
         run: make data-demo-export ENGINE=docker
       - name: Free disk after the export
         run: df -h /
+      # Only now: setup-buildx makes a docker-container builder the current one,
+      # and a build with no --load on it keeps its image in BuildKit's cache. The
+      # two steps above build with the daemon's own builder, which is what
+      # compose needs to find localhost/vulnfeed-ingest:local (it cannot pull
+      # from localhost/). Only the multi-platform push below needs this builder.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:

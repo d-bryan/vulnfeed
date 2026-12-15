@@ -120,18 +120,30 @@ dc_compose() {
 
 # Removes this project's containers, network and volume and nothing else; the
 # demo image stays. Signals are ignored meanwhile so a second one cannot leave
-# the stack half removed.
+# the stack half removed. A removal that fails is said so, with the log and the
+# command that does it by hand, because the stack's volume holds 2.7 GB and a
+# published port; the check's own status stays unless it was 0, which then
+# becomes 1.
 dc_stop() {
+	local status=$?
 	trap '' INT TERM
 	if [ -n "$dc_up_pid" ]; then
 		kill "$dc_up_pid" 2>/dev/null
 		wait "$dc_up_pid" 2>/dev/null
 		dc_up_pid=''
 	fi
+	local removed=0
 	if [ -n "$dc_started" ]; then
-		dc_compose down --volumes --timeout 10 >>"$dc_workdir/stack.log" 2>&1
+		dc_compose down --volumes --timeout 10 >>"$dc_workdir/stack.log" 2>&1 || removed=1
+	fi
+	if [ "$removed" != 0 ]; then
+		echo "demo-check: removing the stack failed; its log follows" >&2
+		cat "$dc_workdir/stack.log" >&2
+		echo "demo-check: the project $dc_project may still hold containers, a network and a volume; remove them with: ${dc_cmd[*]} down --volumes" >&2
+		[ "$status" != 0 ] || status=1
 	fi
 	[ -z "$dc_workdir" ] || rm -rf "$dc_workdir"
+	exit "$status"
 }
 
 dc_fail() {
@@ -182,13 +194,6 @@ demo_check_main() {
 			exit 1
 		}
 	done
-	for p in "$port" $((port + 1)); do
-		if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/"; then
-			echo "demo-check: something already answers on 127.0.0.1:$p; stop it, or move the check with DEMO_CHECK_PORT" >&2
-			exit 1
-		fi
-	done
-
 	# The ports are this check's, not the published stack's 3000 and 18080.
 	dc_cmd=("$dc_engine" compose -p "$dc_project" -f "$dc_base" -f "$dc_override" --profile demo)
 	export VULNFEED_CLIENT_PORT=$port
@@ -200,10 +205,18 @@ demo_check_main() {
 	trap 'exit 143' TERM
 	: >"$dc_workdir/stack.log"
 
-	# A run that was killed outright leaves its volume, and a volume that
-	# already holds data is not refilled: start from nothing.
+	# A run that was killed outright leaves its containers and its volume, and
+	# a volume that already holds data is not refilled: start from nothing.
 	dc_started=yes
 	dc_compose down --volumes --timeout 10 >>"$dc_workdir/stack.log" 2>&1
+
+	# After the removal above: a leftover of an earlier run may hold the port.
+	for p in "$port" $((port + 1)); do
+		if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/"; then
+			echo "demo-check: something already answers on 127.0.0.1:$p; stop it, or move the check with DEMO_CHECK_PORT" >&2
+			exit 1
+		fi
+	done
 
 	echo "demo-check: starting the images built here on the pinned demo data (the first run pulls about 1 GB)"
 	# In the background, so a signal reaches the trap now and not after the

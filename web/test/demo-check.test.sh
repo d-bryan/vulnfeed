@@ -144,11 +144,27 @@ mkdir -p "$stubs"
 cat >"$stubs/curl" <<'EOF'
 #!/usr/bin/env bash
 out=''
+url=''
 while [ $# -gt 0 ]; do
 	[ "$1" = -o ] && out=$2
+	url=$1
 	shift
 done
 [ -z "${STUB_CURL_LOG:-}" ] || echo "curl" >>"$STUB_CURL_LOG"
+# STUB_FREED_BY_DOWN names a file the stub engine creates when it removes the
+# stack: until then something answers on the client's port, afterwards nothing.
+if [ -n "${STUB_FREED_BY_DOWN:-}" ] && [ "${url%/v1/sources}" = "$url" ]; then
+	[ ! -e "$STUB_FREED_BY_DOWN" ] || exit 7
+	printf '200'
+	exit 0
+fi
+# STUB_SOURCES_BODY is what GET /v1/sources answers; nothing else answers.
+if [ -n "${STUB_SOURCES_BODY:-}" ]; then
+	[ "${url%/v1/sources}" != "$url" ] || exit 7
+	printf '%s' "$STUB_SOURCES_BODY" >"$out"
+	printf '200'
+	exit 0
+fi
 [ "${STUB_CODE:-000}" != 000 ] || exit 7
 [ -z "$out" ] || printf '%s' "$STUB_BODY" >"$out"
 printf '%s' "$STUB_CODE"
@@ -189,11 +205,19 @@ case $1 in
 image) [ -z "${STUB_NO_IMAGES:-}" ] || exit 1 ;;
 compose)
 	case " $* " in
+	*" down "*)
+		[ -z "${STUB_FREED_BY_DOWN:-}" ] || : >"$STUB_FREED_BY_DOWN"
+		if [ -n "${STUB_DOWN_FAIL:-}" ]; then
+			echo "stub: cannot remove volume vulnfeed-demo-check_vfdata" >&2
+			exit 1
+		fi
+		;;
 	*" up "*)
 		echo $$ >"$STUB_DIR/up.pid"
 		case ${STUB_UP:-fail} in
 		fail) exit 1 ;;
 		hang) exec sleep 60 ;;
+		ok) exit 0 ;;
 		esac
 		;;
 	esac
@@ -242,6 +266,7 @@ STUB_CURL_LOG=$tmp/curl.log PATH="$stubs:$PATH" STUB_CODE=200 STUB_BODY=x run_sc
 expect_status busy-port-fails 1 $?
 assert busy-port-names-the-variable "$(cat "$tmp/out")" grep -q 'DEMO_CHECK_PORT' "$tmp/out"
 log_lacks busy-port-starts-nothing ' up '
+log_has busy-port-removes-leftovers-first 'down --volumes'
 
 # compose up fails: the stack is removed, under the check's own project, and
 # the caller's VULNFEED_DATA never reaches the engine.
@@ -260,13 +285,61 @@ case $first in
 *) bad "leftovers-of-an-older-run-go-first: $first" ;;
 esac
 
+# A killed run leaves its containers, and they hold the port: the leftovers go
+# first, and only then is the port judged. Here the stub answers on the port
+# until the engine has removed the stack.
+rm -f "$tmp/freed"
+STUB_FREED_BY_DOWN=$tmp/freed STUB_UP=fail PATH="$stubs:$PATH" run_script
+expect_status leftover-on-the-port-goes-on 1 $?
+assert leftover-on-the-port-is-not-called-busy "$(cat "$tmp/out")" test -z "$(grep 'already answers' "$tmp/out")"
+log_has leftover-on-the-port-reaches-the-up ' up '
+first=$(grep '^compose ' "$tmp/log" | head -n1)
+case $first in
+*" down "*) ok leftover-removal-precedes-the-port-check ;;
+*) bad "leftover-removal-precedes-the-port-check: $first" ;;
+esac
+
+# The end of a run that gets as far as the verdict: the stack is removed, and
+# a removal that fails is said so, with the log and the command to run by hand.
+# The check's own status stands, except that a pass with a failed removal fails.
+good_body=$(mk)
+bad_body=$(mk cpe/nvd=never-loaded)
+removal_failed() { grep -q 'removing the stack failed' "$tmp/out"; }
+removal_says() { grep -q "$1" "$tmp/out"; }
+
+STUB_SOURCES_BODY=$good_body STUB_UP=ok PATH="$stubs:$PATH" run_script
+expect_status pass-and-clean-removal-passes 0 $?
+assert pass-and-clean-removal-is-quiet "$(cat "$tmp/out")" test -z "$(grep 'removing the stack failed' "$tmp/out")"
+assert pass-says-so "$(cat "$tmp/out")" removal_says 'reads the demo data image'
+
+STUB_SOURCES_BODY=$good_body STUB_UP=ok STUB_DOWN_FAIL=1 PATH="$stubs:$PATH" run_script
+expect_status pass-and-failed-removal-fails 1 $?
+assert failed-removal-is-reported "$(cat "$tmp/out")" removal_failed
+assert failed-removal-shows-the-log "$(cat "$tmp/out")" removal_says 'cannot remove volume vulnfeed-demo-check_vfdata'
+assert failed-removal-names-the-project "$(cat "$tmp/out")" removal_says 'project vulnfeed-demo-check may still hold'
+assert failed-removal-gives-the-command "$(cat "$tmp/out")" removal_says 'down --volumes$'
+
+STUB_SOURCES_BODY=$bad_body STUB_UP=ok PATH="$stubs:$PATH" run_script
+expect_status failed-check-and-clean-removal-fails 1 $?
+assert failed-check-names-the-item "$(cat "$tmp/out")" removal_says 'cpe/nvd is never-loaded'
+assert failed-check-and-clean-removal-is-quiet "$(cat "$tmp/out")" test -z "$(grep 'removing the stack failed' "$tmp/out")"
+
+STUB_SOURCES_BODY=$bad_body STUB_UP=ok STUB_DOWN_FAIL=1 PATH="$stubs:$PATH" run_script
+expect_status failed-check-and-failed-removal-fails 1 $?
+assert failed-check-and-failed-removal-reports-both "$(cat "$tmp/out")" removal_failed
+assert failed-check-and-failed-removal-still-names-the-item "$(cat "$tmp/out")" removal_says 'cpe/nvd is never-loaded'
+
 # An interrupt or a termination while compose up runs: the up is stopped and
-# the stack removed, and the status is the signal's.
+# the stack removed, and the status is the signal's, also when the removal
+# fails (which is then said, and does not replace the status).
 set -m
-for sig in INT TERM; do
+for variant in INT TERM INT:removal-fails; do
+	sig=${variant%%:*}
+	downfail=''
+	case $variant in *:removal-fails) downfail=1 ;; esac
 	: >"$tmp/log"
 	rm -f "$tmp/up.pid"
-	STUB_LOG=$tmp/log STUB_DIR=$tmp PODMAN=$tmp/engine DEMO_CHECK_PORT=18992 STUB_UP=hang \
+	STUB_LOG=$tmp/log STUB_DIR=$tmp PODMAN=$tmp/engine DEMO_CHECK_PORT=18992 STUB_UP=hang STUB_DOWN_FAIL=$downfail \
 		"$scratch/web/test/demo-check.sh" >"$tmp/out" 2>&1 &
 	pid=$!
 	waited=0
@@ -275,7 +348,7 @@ for sig in INT TERM; do
 		waited=$((waited + 1))
 	done
 	if [ ! -s "$tmp/up.pid" ]; then
-		bad "$sig-before-up: compose up never started: $(cat "$tmp/out")"
+		bad "$variant-before-up: compose up never started: $(cat "$tmp/out")"
 		kill "$pid" 2>/dev/null
 		continue
 	fi
@@ -284,17 +357,20 @@ for sig in INT TERM; do
 	wait "$pid"
 	status=$?
 	case $sig in INT) want=130 ;; TERM) want=143 ;; esac
-	expect_status "$sig-during-up-exits-with-the-signal" "$want" "$status"
+	expect_status "$variant-during-up-exits-with-the-signal" "$want" "$status"
 	last=$(grep '^compose ' "$tmp/log" | tail -n1)
 	case $last in
-	*" down "*"--volumes"* | *"--volumes"*" down "*) ok "$sig-during-up-removes-the-stack" ;;
-	*) bad "$sig-during-up-removes-the-stack: last call: $last" ;;
+	*" down "*"--volumes"* | *"--volumes"*" down "*) ok "$variant-during-up-removes-the-stack" ;;
+	*) bad "$variant-during-up-removes-the-stack: last call: $last" ;;
 	esac
 	if kill -0 "$up_pid" 2>/dev/null; then
-		bad "$sig-during-up-stops-the-up"
+		bad "$variant-during-up-stops-the-up"
 		kill "$up_pid" 2>/dev/null
 	else
-		ok "$sig-during-up-stops-the-up"
+		ok "$variant-during-up-stops-the-up"
+	fi
+	if [ -n "$downfail" ]; then
+		assert "$variant-says-the-removal-failed" "$(cat "$tmp/out")" removal_failed
 	fi
 done
 set +m
