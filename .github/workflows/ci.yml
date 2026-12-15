@@ -516,8 +516,9 @@ jobs:
 
   # Everything a release contains, as a GoReleaser snapshot: nothing is
   # published and no secret is used. make package builds the SDKs and the web
-  # client, stages the charts and runs GoReleaser; check-package.sh then holds
-  # dist/ to the asset list of the release design. Setup is sdk-languages'
+  # client, stages the charts and runs GoReleaser; the tree must be unchanged
+  # afterwards, and check-package.sh holds dist/ to the asset list of the
+  # release design. Setup is sdk-languages'
   # (every SDK toolchain), plus goreleaser and Helm at their pins.
   package:
     runs-on: ubuntu-24.04
@@ -552,6 +553,16 @@ jobs:
           # web pins of go, node and pnpm are sdk's (toolchain-check).
           MISE_EXEC_AUTO_INSTALL: "false"
         run: make package
+      # GoReleaser refuses a changed tree only in a real release, so without
+      # this a file that packaging changes would first show on release day.
+      - name: packaging left the working tree as it found it
+        run: |
+          changed=$(git status --porcelain)
+          if [ -n "$changed" ]; then
+            echo "::error::packaging changed the working tree; GoReleaser would refuse it in a release"
+            echo "$changed"
+            exit 1
+          fi
       - name: dist/ holds exactly the release's assets
         run: scripts/check-package.sh dist
 

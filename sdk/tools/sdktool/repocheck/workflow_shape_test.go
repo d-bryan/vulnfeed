@@ -318,6 +318,32 @@ func TestReleasePackagesLikeCI(t *testing.T) {
 	}
 }
 
+// GoReleaser refuses a changed working tree only in a real release, so a file
+// that packaging changes would first show on release day. The package job
+// checks the tree itself, after packaging, and prints what changed.
+func TestPackageJobFailsWhenPackagingChangesTheTree(t *testing.T) {
+	steps := ciJobNamed(t, "package").Steps
+	packaged := -1
+	for i, s := range steps {
+		if s.Run == "make package" {
+			packaged = i
+		}
+	}
+	if packaged < 0 {
+		t.Fatal("ci.yml's package job has no make package step")
+	}
+	for _, s := range steps[packaged+1:] {
+		if !strings.Contains(s.Run, "git status --porcelain") {
+			continue
+		}
+		if !strings.Contains(s.Run, "exit 1") || !strings.Contains(s.Run, "-n ") {
+			t.Errorf("the tree check does not fail when git status prints something:\n%s", s.Run)
+		}
+		return
+	}
+	t.Error("ci.yml's package job does not run git status --porcelain after make package")
+}
+
 // tokenHolders returns the steps that are given a token of the workflow.
 func tokenHolders(job ciShapeJob) []ciShapeStep {
 	var out []ciShapeStep
