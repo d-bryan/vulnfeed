@@ -119,7 +119,7 @@ The SDK keeps no changelog of its own: the changelog is the repository's root [C
 
 ## Releases
 
-One version, in the root `VERSION`, covers the SDKs and every other component; `make version VERSION=X.Y.Z` at the repository root writes `VERSION` and everything derived from it, including this directory's `VERSION`. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` compares with the latest release tag (`vX.Y.Z` from 0.4.0 on, before that `sdk/vX.Y.Z`) and names the `make version` command when the bump is too small.
+One version, in the root `VERSION`, covers the SDKs and every other component; `make version VERSION=X.Y.Z` at the repository root writes `VERSION` and everything derived from it, including this directory's `VERSION`. A breaking API change needs a major bump (a minor one before 1.0), any other API change a minor bump, and tooling alone a patch; `make bump-check` compares with the latest release tag (`vX.Y.Z`, from 0.4.0 on) and names the `make version` command when the bump is too small.
 
 `make spec-intake` records the version in `spec/spec.lock` from `VERSION` and not from a tag, so the lock is the same before and after the release tag exists; the release's own CI runs on the tagged commit. Pushing `vX.Y.Z` is the release; `sdk/go/vX.Y.Z` is pushed beside it, on the same commit, for the Go module. Nothing is published to a package registry.
 

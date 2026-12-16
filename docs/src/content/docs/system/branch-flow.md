@@ -28,7 +28,7 @@ Sources: [the root CONTRIBUTING, Branches](https://github.com/d-bryan/vulnfeed/b
 
 The charts also test the refusal itself: `make ci-pr-master-bad` runs the root `ci.yml` under act with the retired integration branch as the head of a pull request into `master`, and passes only when the `repo` job fails with the branch check's own message ([README](https://github.com/d-bryan/vulnfeed/blob/master/deploy/README.md#ci)).
 
-On GitHub, the repository has two rulesets. `master` cannot be deleted or force-pushed, and only I can create, move or delete a release tag (`v*` and `sdk/go/v*`, and the older `server/v*`, `sdk/v*`, `web/v*` and `charts/v*` of releases before 0.4.0). The `master` ruleset also requires the `ci-ok` check, which covers the branch check, but no pull request, so the rest of the flow lives in CONTRIBUTING.
+On GitHub, the repository has two rulesets. `master` cannot be deleted or force-pushed, and only I can create, move or delete a release tag (`v*` and `sdk/go/v*`). The per-component tags from before 0.4.0 stay, but no ruleset covers them. The `master` ruleset also requires the `ci-ok` check, which covers the branch check, but no pull request, so the rest of the flow lives in CONTRIBUTING.
 
 ## The rules that hold for every component
 

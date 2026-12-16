@@ -269,7 +269,7 @@ docs: $(SDKTOOL)
 docs-check: docs
 	$(SDKTOOL) drift docs/api
 
-## bump-check: VERSION grew enough for the changes since the latest release tag, v* from 0.4.0 on, else sdk/v* (ADR-0028)
+## bump-check: VERSION grew enough for the changes since the latest release tag, v* from 0.4.0 on (ADR-0028)
 bump-check: $(SDKTOOL)
 	$(SDKTOOL) bump-check --engine $(ENGINE) --oasdiff $(OASDIFF_IMAGE)@$(OASDIFF_DIGEST)
 

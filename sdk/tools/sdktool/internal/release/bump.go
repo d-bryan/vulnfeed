@@ -29,7 +29,7 @@ func BumpCheck(r Repo) (string, error) {
 	if tag == "" {
 		return fmt.Sprintf("no release tag yet; %s is the first release", now), nil
 	}
-	last, err := parse(tagVersion(tag))
+	last, err := parse(tag)
 	if err != nil {
 		return "", cli.Fail(sub, "git", "latest tag: "+err.Error())
 	}

@@ -33,9 +33,9 @@ func bumpRepo(t *testing.T, version, tag, oldSpec, newSpec string) (Repo, *run.F
 	f := run.NewFake()
 	tags := ""
 	if tag != "" {
-		tags = tag + "\nsdk/v0.0.1\n"
+		tags = tag + "\nv0.3.9\n"
 	}
-	f.On("git -C "+root+" tag --merged HEAD --list sdk/v* v*", []byte(tags), nil)
+	f.On("git -C "+root+" tag --merged HEAD --list v*", []byte(tags), nil)
 	if tag != "" {
 		f.On("git -C "+root+" show "+tag+":./"+Spec, []byte(oldSpec), nil)
 	}
@@ -54,14 +54,14 @@ func TestNoTagIsAFirstRelease(t *testing.T) {
 }
 
 func TestVersionEqualToTheTagIsNoRelease(t *testing.T) {
-	r, _ := bumpRepo(t, "1.2.0", "sdk/v1.2.0", "old", "new")
+	r, _ := bumpRepo(t, "1.2.0", "v1.2.0", "old", "new")
 	if msg, err := BumpCheck(r); err != nil || !strings.Contains(msg, "no release in preparation") {
 		t.Fatalf("BumpCheck = %q, %v", msg, err)
 	}
 }
 
 func TestVersionBelowTheTagFails(t *testing.T) {
-	r, _ := bumpRepo(t, "1.1.0", "sdk/v1.2.0", "spec", "spec")
+	r, _ := bumpRepo(t, "1.1.0", "v1.2.0", "spec", "spec")
 	if _, err := BumpCheck(r); err == nil {
 		t.Fatal("BumpCheck passed a version below the latest tag")
 	}
@@ -69,7 +69,7 @@ func TestVersionBelowTheTagFails(t *testing.T) {
 
 // Scenario: Breaking change after 1.0
 func TestBreakingChangeAfterOneNeedsMajor(t *testing.T) {
-	r, f := bumpRepo(t, "1.3.0", "sdk/v1.2.0", "old", "new")
+	r, f := bumpRepo(t, "1.3.0", "v1.2.0", "old", "new")
 	f.On(breakingLine(r.Root), []byte("1 breaking change: removed endpoint GET /v1/sources\n"), errors.New("exit status 1"))
 	_, err := BumpCheck(r)
 	if err == nil || !strings.Contains(err.Error(), "major bump is required") {
@@ -79,22 +79,22 @@ func TestBreakingChangeAfterOneNeedsMajor(t *testing.T) {
 
 // Scenario: Breaking change before 1.0
 func TestBreakingChangeBeforeOneNeedsMinor(t *testing.T) {
-	r, f := bumpRepo(t, "0.2.1", "sdk/v0.2.0", "old", "new")
+	r, f := bumpRepo(t, "0.5.1", "v0.5.0", "old", "new")
 	f.On(breakingLine(r.Root), []byte("removed endpoint\n"), errors.New("exit status 1"))
 	_, err := BumpCheck(r)
 	if err == nil || !strings.Contains(err.Error(), "minor bump is required") {
 		t.Fatalf("BumpCheck = %v", err)
 	}
-	r, f = bumpRepo(t, "0.3.0", "sdk/v0.2.0", "old", "new")
+	r, f = bumpRepo(t, "0.6.0", "v0.5.0", "old", "new")
 	f.On(breakingLine(r.Root), []byte("removed endpoint\n"), errors.New("exit status 1"))
 	if _, err := BumpCheck(r); err != nil {
-		t.Fatalf("BumpCheck(0.3.0) = %v", err)
+		t.Fatalf("BumpCheck(0.6.0) = %v", err)
 	}
 }
 
 // Scenario: Compatible spec change
 func TestCompatibleSpecChangeNeedsMinor(t *testing.T) {
-	r, f := bumpRepo(t, "1.2.1", "sdk/v1.2.0", "old", "new")
+	r, f := bumpRepo(t, "1.2.1", "v1.2.0", "old", "new")
 	f.On(breakingLine(r.Root), nil, nil)
 	_, err := BumpCheck(r)
 	if err == nil || !strings.Contains(err.Error(), "minor bump is required") {
@@ -130,7 +130,7 @@ func TestBumpCheckComparesWithAnUnprefixedTag(t *testing.T) {
 
 // Scenario: Tooling only change
 func TestToolingOnlyChangeTakesAPatch(t *testing.T) {
-	r, f := bumpRepo(t, "1.2.1", "sdk/v1.2.0", "same", "same")
+	r, f := bumpRepo(t, "1.2.1", "v1.2.0", "same", "same")
 	f.On(breakingLine(r.Root), nil, nil)
 	if _, err := BumpCheck(r); err != nil {
 		t.Fatalf("BumpCheck = %v", err)

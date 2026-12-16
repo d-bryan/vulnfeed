@@ -32,12 +32,11 @@ type Repo struct {
 	Oasdiff string // oasdiff image by digest
 }
 
-// latestTag returns the highest release tag reachable from HEAD, or "": a
-// vX.Y.Z tag from 0.4.0 on, or an sdk/vX.Y.Z tag of the time before one
-// version, which counts until the first v* tag exists. The patterns do not
-// match the Go module's sdk/go/v* tags.
+// latestTag returns the highest release tag reachable from HEAD, a vX.Y.Z tag
+// from 0.4.0 on, or "". The pattern matches neither the Go module's sdk/go/v*
+// tags nor the SDK's sdk/v* tags from before the one version.
 func (r Repo) latestTag() (string, error) {
-	out, err := r.R.Run("git", []string{"-C", r.Root, "tag", "--merged", "HEAD", "--list", "sdk/v*", "v*"})
+	out, err := r.R.Run("git", []string{"-C", r.Root, "tag", "--merged", "HEAD", "--list", "v*"})
 	if err != nil {
 		return "", fmt.Errorf("cannot list tags: %v", err)
 	}
@@ -50,23 +49,14 @@ func (r Repo) latestTag() (string, error) {
 	return best, nil
 }
 
-// releaseTag parses vX.Y.Z and sdk/vX.Y.Z; an unprefixed tag below 0.4.0 is
-// not a release of this repository.
+// releaseTag parses vX.Y.Z; a tag below 0.4.0 is one of the server's old
+// releases, not a release of the one version.
 func releaseTag(tag string) (semver, bool) {
-	rest, legacy := strings.CutPrefix(tag, "sdk/")
-	if !strings.HasPrefix(rest, "v") {
-		return semver{}, false
-	}
-	v, err := parse(rest)
-	if err != nil || (!legacy && v.less(firstSharedVersion)) {
+	v, err := parse(tag)
+	if err != nil || v.less(firstSharedVersion) {
 		return semver{}, false
 	}
 	return v, true
-}
-
-// tagVersion returns the version a release tag names: v0.4.0 and sdk/v0.4.0 name 0.4.0.
-func tagVersion(tag string) string {
-	return strings.TrimPrefix(strings.TrimPrefix(tag, "sdk/"), "v")
 }
 
 // atTag returns a file as the tag has it. The "./" makes git resolve rel from

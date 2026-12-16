@@ -56,7 +56,7 @@ The repository owner applies these once, after the first push of `master`:
    - require status checks to pass: `ci-ok` (the root `ci.yml` job that passes only when every check, the branch check included, succeeded; see ADR-M009). A check can only be picked once it has run, so add it after the first CI run.
    - allow only merge commits, so a feature branch's commits, and the checks recorded on them, reach `master` unchanged.
 3. Checks from manual runs (`workflow_dispatch`) do not satisfy a ruleset; a re-run of a push or pull request run does.
-4. Add a tag ruleset for `v*` and `sdk/go/v*` (and the older `server/v*`) that only the owner may create, update or delete. `make release` pushes the tags from the owner's machine and no workflow creates one, so the tag push starts `release.yml`, whose `repo` job refuses a tag whose commit is not on `master`.
+4. Add a tag ruleset for `v*` and `sdk/go/v*` that only the owner may create, update or delete. `make release` pushes the tags from the owner's machine and no workflow creates one, so the tag push starts `release.yml`, whose `repo` job refuses a tag whose commit is not on `master`.
 5. The first image push creates the two GHCR packages; check each package's visibility in its settings, and make it public if the images should be pulled without a login.
 
 ## Changes

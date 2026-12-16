@@ -73,7 +73,7 @@ Rules:
 | `make workflow-check` | Lint of every root workflow in `../.github/workflows/`: actions pinned by commit, fixed runner images, no tag pushes; `ci.yml` also publishes nothing and grants no write permission, except to its call of `docs.yml`, which deploys the docs site |
 | `make docs` | HTML and AsciiDoc references, render and link checks |
 | `make compat` | Regenerate the README compatibility table |
-| `make bump-check` | Check `VERSION` against the version rules, with the latest release tag (`v*` from 0.4.0 on, before that `sdk/v*`); a bump that is too small names `make version VERSION=<minimum>` (ADR-0028) |
+| `make bump-check` | Check `VERSION` against the version rules, with the latest release tag (`v*`, from 0.4.0 on); a bump that is too small names `make version VERSION=<minimum>` (ADR-0028) |
 | `make branch-check BASE_REF=master HEAD_REF=<branch>` | The SDK's copy of the branch flow rule (the root `ci.yml`'s `repo` job runs the repository's rule, and `ci-ok` is the required check; not in `make check`): fails when `BASE_REF` is `master` and `HEAD_REF` is neither `feature/<name>` nor `dependabot/...`, and when `HEAD_REF` is `master`. Without both, passes |
 | `make check` | Everything CI runs, including drift checks |
 

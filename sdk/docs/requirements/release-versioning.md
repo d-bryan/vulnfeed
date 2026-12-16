@@ -10,13 +10,13 @@ Defines how the SDK's version in `VERSION` must grow with each release, based on
 `make bump-check` SHALL compare `VERSION` with the latest release tag on `master` and fail when the bump is smaller than the changes since that tag require, naming the minimum version and the command `make version VERSION=<minimum>` that sets it.
 
 #### Scenario: Breaking change after 1.0
-- **GIVEN** the latest tag is `sdk/v1.2.0` and the breaking change report lists a removed endpoint
+- **GIVEN** the latest tag is `v1.2.0` and the breaking change report lists a removed endpoint
 - **WHEN** `make bump-check` is run with `VERSION` at `1.3.0`
 - **THEN** it exits non-zero and states that a major bump is required
 
 #### Scenario: Breaking change before 1.0
-- **GIVEN** the latest tag is `sdk/v0.2.0` and the breaking change report lists a removed endpoint
-- **WHEN** `make bump-check` is run with `VERSION` at `0.2.1`
+- **GIVEN** the latest tag is `v0.5.0` and the breaking change report lists a removed endpoint
+- **WHEN** `make bump-check` is run with `VERSION` at `0.5.1`
 - **THEN** it exits non-zero and states that a minor bump is required
 
 #### Scenario: Compatible spec change
@@ -35,12 +35,12 @@ Defines how the SDK's version in `VERSION` must grow with each release, based on
 - **THEN** it exits non-zero, states that a minor bump to `1.3.0` is required and names the command `make version VERSION=1.3.0`
 
 ### Requirement: Latest release tag
-`make bump-check` SHALL take as the latest release the highest of the tags `vX.Y.Z` from `v0.4.0` on and `sdk/vX.Y.Z` reachable from `HEAD`, never an unprefixed tag below `v0.4.0` (the server's old releases) or a Go module tag `sdk/go/v*`. Until a `v0.4.0` or later tag exists, that is the highest `sdk/vX.Y.Z` tag.
+`make bump-check` SHALL take as the latest release the highest of the tags `vX.Y.Z` from `v0.4.0` on reachable from `HEAD`, never a tag below `v0.4.0` (the server's old releases), an `sdk/v*` tag (the SDK's releases before 0.4.0) or a Go module tag `sdk/go/v*`.
 
 #### Scenario: Server and Go module tags on later commits
-- **GIVEN** tag `sdk/v0.1.4`, then the server's `v0.1.3` and `sdk/go/v1.0.0` on later commits
+- **GIVEN** tag `v0.4.0`, then the server's `v0.1.3` and `sdk/go/v1.0.0` on later commits
 - **WHEN** the latest release is looked up
-- **THEN** it is `sdk/v0.1.4`
+- **THEN** it is `v0.4.0`
 
 #### Scenario: The monorepo's first tag
 - **GIVEN** the tags `sdk/v0.1.4`, `v0.1.3` and `v0.4.0`
@@ -48,6 +48,11 @@ Defines how the SDK's version in `VERSION` must grow with each release, based on
 - **THEN** it is `v0.4.0`
 
 #### Scenario: Go module tag of a later version
-- **GIVEN** the tags `sdk/v0.1.4` and `sdk/go/v0.5.0`
+- **GIVEN** the tags `v0.4.0` and `sdk/go/v0.5.0`
 - **WHEN** the latest release is looked up
-- **THEN** it is `sdk/v0.1.4`
+- **THEN** it is `v0.4.0`
+
+#### Scenario: SDK tag of a higher version
+- **GIVEN** the tags `v0.4.0` and `sdk/v9.0.0`
+- **WHEN** the latest release is looked up
+- **THEN** it is `v0.4.0`
