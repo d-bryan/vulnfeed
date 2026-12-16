@@ -336,7 +336,7 @@ jobs:
       ENGINE: docker
     steps:
       # The whole history and the tags: release-files compares VERSION with
-      # the latest release tag, v* from 0.4.0 on, sdk/v* before that.
+      # the latest release tag, v* from 0.4.0 on.
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
