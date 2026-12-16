@@ -114,8 +114,7 @@ The owner applies these once, after the first push:
      first CI run.
    - allow only merge commits, so a feature branch's commits, and the
      checks recorded on them, reach `master` unchanged.
-5. Add a tag ruleset for `v*` and `sdk/go/v*` (and the older `server/v*`,
-   `sdk/v*`, `web/v*` and `charts/v*`): restrict creation, update and
+5. Add a tag ruleset for `v*` and `sdk/go/v*`: restrict creation, update and
    deletion to the owner. `make release` pushes the tags from the owner's
    machine, and no workflow creates one.
 6. Checks from manual runs (`workflow_dispatch`) don't satisfy a ruleset; a
