@@ -46,6 +46,14 @@ test('code text is at least 4.5:1 on the code well', () => {
   }
 });
 
+test('diagram lines are at least 3:1 on the well and on boxes', () => {
+  const dark = readTokens('dark');
+  for (const name of ['code-bg', 'code-tab-active']) {
+    const ratio = contrast(dark['code-mute'], dark[name]);
+    assert.ok(ratio >= 3, `code-mute is ${ratio.toFixed(2)}:1 on ${name}`);
+  }
+});
+
 test('values are literals without the leading dashes on names', () => {
   const dark = readTokens('dark');
   assert.equal(dark['hairline-strong'], 'rgba(255,255,255,0.14)');

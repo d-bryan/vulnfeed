@@ -17,6 +17,7 @@ const read = async (ext) =>
   Promise.all(paths.filter((p) => p.endsWith(ext)).map((p) => readFile(join(DIST, p), 'utf8')));
 const html = await read('.html');
 const css = (await read('.css')).join('\n');
+const js = await read('.js');
 
 const ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 const decode = (text) =>
@@ -112,3 +113,25 @@ for (const [lang, code, expected] of CASES) {
     }
   });
 }
+
+test('diagrams use the code well, with no shade Mermaid derived itself', () => {
+  // The one script with our values is astro-mermaid's page script: `primaryBorderColor` set to code-mute.
+  const ours = js.filter((text) => new RegExp(`primaryBorderColor:["'\`]${tokens['code-mute']}`, 'i').test(text));
+  assert.equal(ours.length, 1, 'scripts with the site’s Mermaid theme');
+  const value = (name) => ours[0].match(new RegExp(`\\b${name}:["'\`](#[0-9a-f]{6})["'\`]`, 'i'))?.[1].toLowerCase();
+  for (const name of ['background', 'clusterBkg', 'edgeLabelBackground', 'rowOdd', 'rowEven']) {
+    assert.equal(value(name), tokens['code-bg'], name);
+  }
+  for (const name of ['primaryColor', 'secondaryColor', 'tertiaryColor', 'noteBkgColor']) {
+    assert.equal(value(name), tokens['code-tab-active'], name);
+  }
+  for (const name of ['primaryTextColor', 'textColor', 'titleColor', 'noteTextColor']) {
+    assert.equal(value(name), tokens['code-ink'], name);
+  }
+});
+
+test('the diagram well is painted with code-bg', () => {
+  const rules = [...css.matchAll(/([^{}]*pre\.mermaid[^{}]*)\{([^{}]*)\}/g)].map((m) => m[2]);
+  assert.ok(rules.some((body) => /background(-color)?:\s*var\(--code-bg\)/.test(body)), 'no pre.mermaid rule sets code-bg');
+  for (const body of rules) assert.doesNotMatch(body, /--surface-deep/);
+});

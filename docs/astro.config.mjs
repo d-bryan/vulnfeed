@@ -9,7 +9,7 @@ import { readTokens } from './src/lib/tokens.mjs';
 // Tell tokens.mjs where the design system is, for the copy of ec.config.mjs bundled into the SSR build.
 process.env.VF_TOKENS_CSS ??= fileURLToPath(new URL('./obsidian-portfolio-design-system/tokens.css', import.meta.url));
 
-// Mermaid diagrams are code wells: one fixed dark theme from the dark token values, in both modes.
+// Mermaid diagrams are code wells: one fixed theme from the code-* tokens, in both modes.
 const dark = readTokens('dark');
 
 // https://astro.build/config
@@ -28,11 +28,10 @@ export default defineConfig({
         look: 'classic',
         themeVariables: {
           darkMode: true,
-          background: dark['surface-card'],
-          primaryColor: dark['surface-card'],
-          // Edges, arrowheads and borders carry meaning, so they meet WCAG 1.4.11 (3:1 against the
-          // well): code-mute is 8.06:1 on surface-deep, 7.88:1 on node fills (surface-card) and
-          // 7.57:1 on cluster fills (surface-elevated). hairline-strong was 1.39:1.
+          background: dark['code-bg'],
+          primaryColor: dark['code-tab-active'],
+          // Edges, arrowheads and borders carry meaning, so they meet WCAG 1.4.11 (3:1): code-mute is
+          // 4.90:1 on the well (code-bg) and 4.11:1 on node fills (code-tab-active).
           primaryBorderColor: dark['code-mute'],
           nodeBorder: dark['code-mute'],
           lineColor: dark['code-mute'],
@@ -43,15 +42,19 @@ export default defineConfig({
           compositeBorder: dark['code-mute'],
           primaryTextColor: dark['code-ink'],
           textColor: dark['code-ink'],
+          titleColor: dark['code-ink'],
           fontFamily: dark['font-mono'],
-          // The base theme derives these by rotating primaryColor's hue (an olive cluster fill on
-          // near-black); pin them to the surface ramp instead.
-          secondaryColor: dark['surface-elevated'],
-          tertiaryColor: dark['surface-elevated'],
-          clusterBkg: dark['surface-elevated'],
+          // The base theme derives these from primaryColor: a rotated hue for the first two, near-black
+          // for every other table row. Pin them: boxes and notes are a step up from the well, and groups
+          // and table rows share its background.
+          secondaryColor: dark['code-tab-active'],
+          tertiaryColor: dark['code-tab-active'],
+          clusterBkg: dark['code-bg'],
           clusterBorder: dark['code-mute'],
-          edgeLabelBackground: dark['surface-deep'],
-          noteBkgColor: dark['surface-elevated'],
+          edgeLabelBackground: dark['code-bg'],
+          rowOdd: dark['code-bg'],
+          rowEven: dark['code-bg'],
+          noteBkgColor: dark['code-tab-active'],
           noteBorderColor: dark['code-mute'],
           noteTextColor: dark['code-ink'],
         },
