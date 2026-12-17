@@ -1,5 +1,5 @@
-// Expressive Code: one dark code-well theme in both site themes, built from the design system's
-// dark token values (code wells stay dark in light mode, and their text uses the code-* tokens).
+// Expressive Code: one code-well theme in both site themes, built from the design system's code-* tokens
+// (a Darcula palette that holds the same value in light and dark).
 import { defineEcConfig, ExpressiveCodeTheme } from '@astrojs/starlight/expressive-code';
 import { readTokens } from './src/lib/tokens.mjs';
 
@@ -14,90 +14,106 @@ function hex(value) {
 
 const t = Object.fromEntries(Object.entries(readTokens('dark')).map(([k, v]) => [k, hex(v)]));
 
+/** One token for a list of TextMate scopes. The design system has no italic or bold code. */
+const rule = (token, scope) => ({ scope, settings: { foreground: t[token], fontStyle: '' } });
+
 const obsidianCode = new ExpressiveCodeTheme({
 	name: 'obsidian-code',
 	type: 'dark',
 	colors: {
-		'editor.background': t['surface-deep'],
+		'editor.background': t['code-bg'],
 		'editor.foreground': t['code-ink'],
 		'editor.selectionBackground': t['code-hairline-strong'],
 		'editorLineNumber.foreground': t['code-mute'],
 		'editorLineNumber.activeForeground': t['code-ink'],
-		'editorGroupHeader.tabsBackground': t['surface-deep'],
+		'editorGroupHeader.tabsBackground': t['code-bg'],
 		'editorGroupHeader.tabsBorder': t['code-hairline'],
 		'tab.activeBackground': t['code-tab-active'],
 		'tab.activeForeground': t['code-ink'],
 		'tab.activeBorder': '#00000000',
 		'tab.activeBorderTop': '#00000000',
-		'titleBar.activeBackground': t['surface-deep'],
+		'titleBar.activeBackground': t['code-bg'],
 		'titleBar.activeForeground': t['code-mute'],
 		'titleBar.border': t['code-hairline'],
-		'terminal.background': t['surface-deep'],
+		'terminal.background': t['code-bg'],
 		'terminal.foreground': t['code-ink'],
 		'focusBorder': t['code-ink'],
 		'scrollbarSlider.background': t['code-hairline-strong'],
 		'scrollbarSlider.hoverBackground': t['code-charcoal'],
 		'widget.shadow': '#00000000',
 	},
+	// Plain text is the default and colour marks three things: keywords, what is called or keyed, and
+	// literals. The most specific scope wins (`storage.modifier.import` over `storage.modifier`), so the
+	// exceptions at the end name the scopes where a grammar files ordinary text under a coloured one.
+	// scripts/site-test/code-wells.test.mjs checks the result in each language.
 	tokenColors: [
 		{ settings: { foreground: t['code-ink'] } },
-		{
-			scope: ['keyword', 'storage', 'storage.type', 'storage.modifier', 'keyword.operator', 'keyword.control'],
-			settings: { foreground: t['code-ink'] },
-		},
-		{
-			scope: [
-				'entity.name.function',
-				'support.function',
-				'meta.function-call',
-				'variable.function',
-				'meta.object-literal.key',
-				'meta.property-name',
-				'support.type.property-name',
-				'entity.other.attribute-name',
-				'entity.name.tag',
-				'variable.other.property',
-				'meta.mapping.key',
-				'string.unquoted.key',
-			],
-			settings: { foreground: t['code-fn'] },
-		},
-		{
-			scope: ['string', 'punctuation.definition.string', 'string.quoted', 'string.template', 'markup.inline.raw'],
-			settings: { foreground: t['code-string'] },
-		},
-		{
-			scope: [
-				'constant',
-				'constant.numeric',
-				'constant.language',
-				'constant.character',
-				'constant.other',
-				'entity.name.constant',
-				'variable.other.constant',
-				'support.constant',
-				'variable.other.enummember',
-			],
-			settings: { foreground: t['code-value'] },
-		},
-		{
-			scope: ['comment', 'punctuation.definition.comment', 'string.comment'],
-			settings: { foreground: t['code-mute'], fontStyle: '' },
-		},
-		{
-			scope: ['punctuation', 'meta.brace', 'punctuation.separator', 'punctuation.terminator'],
-			settings: { foreground: t['code-charcoal'] },
-		},
-		{
-			scope: ['markup.heading', 'markup.bold', 'entity.name.section'],
-			settings: { foreground: t['code-ink'] },
-		},
-		{ scope: ['markup.inserted'], settings: { foreground: t['code-string'] } },
-		{ scope: ['markup.deleted'], settings: { foreground: t['code-value'] } },
+		rule('code-ink', [
+			'variable',
+			'meta.function-call',
+			'punctuation',
+			'meta.brace',
+			'keyword.operator',
+			'entity.name.type',
+			'support.type',
+			'support.class',
+			'markup.heading',
+			'markup.bold',
+		]),
+		rule('code-kw', [
+			'keyword',
+			'storage',
+			'variable.language',
+			'support.type.primitive',
+			'support.type.builtin',
+			// Operators that are words: new, typeof, instanceof; Python's and, or, not.
+			'keyword.operator.new',
+			'keyword.operator.expression',
+			'keyword.operator.instanceof.java',
+			'keyword.operator.logical.python',
+		]),
+		rule('code-fn', [
+			'entity.name.function',
+			'support.function',
+			'variable.function',
+			'meta.function-call.generic.python',
+			'meta.object-literal.key',
+			'support.type.property-name',
+			'entity.name.tag',
+		]),
+		rule('code-string', [
+			'string',
+			'punctuation.definition.string',
+			'storage.type.string.python', // the f of an f-string
+			'markup.inline.raw',
+			'markup.inserted',
+		]),
+		rule('code-value', ['constant', 'support.constant', 'markup.deleted']),
+		rule('code-mute', ['comment', 'punctuation.definition.comment']),
+		rule('code-ink', [
+			// Java: the path in an import or package line, type names, and the ternary's ? and :
+			'storage.modifier.import',
+			'storage.modifier.package',
+			'variable.language.wildcard.java',
+			'storage.type.java',
+			'storage.type.generic.java',
+			'storage.type.object.array.java',
+			'keyword.control.ternary',
+			// TypeScript: => and the code inside a template string
+			'storage.type.function.arrow',
+			'meta.template.expression',
+			'punctuation.definition.template-expression',
+			// Python: the braces in an f-string
+			'constant.character.format.placeholder',
+			// Shell: unquoted words, the whole of ${VAR:-default}, and the backslash that continues a line
+			'string.unquoted.argument.shell',
+			'meta.parameter-expansion',
+			'constant.character.escape.line-continuation',
+		]),
 	],
 });
 
-/** The terminal frame's three pips: the one place red, yellow and green appear together. */
+/** The terminal frame's three pips, in the well's own colours. */
 const pips = {
 	name: 'obsidian-pips',
 	baseStyles: `
@@ -105,9 +121,9 @@ const pips = {
 			width: 36px;
 			height: 8px;
 			opacity: 1;
-			background: radial-gradient(circle at 4px 50%, ${t['accent-red']} 3.5px, transparent 4px),
-				radial-gradient(circle at 18px 50%, ${t['accent-yellow']} 3.5px, transparent 4px),
-				radial-gradient(circle at 32px 50%, ${t['accent-green']} 3.5px, transparent 4px);
+			background: radial-gradient(circle at 4px 50%, ${t['code-kw']} 3.5px, transparent 4px),
+				radial-gradient(circle at 18px 50%, ${t['code-fn']} 3.5px, transparent 4px),
+				radial-gradient(circle at 32px 50%, ${t['code-string']} 3.5px, transparent 4px);
 			-webkit-mask-image: none;
 			mask-image: none;
 		}
@@ -121,11 +137,14 @@ export default defineEcConfig({
 	plugins: [pips],
 	// Pinned: the 66-column rule in scripts/test/examples.test.mjs counts a tab as 2.
 	tabWidth: 2,
+	// The default (5.5) lightens the palette's strings, values, keywords and comments. The tokens are final:
+	// scripts/test/tokens.test.mjs holds them at 4.5:1.
+	minSyntaxHighlightingColorContrast: 0,
 	styleOverrides: {
 		borderRadius: t['radius-lg'],
 		borderWidth: '1px',
 		borderColor: t['code-hairline-strong'],
-		codeBackground: t['surface-deep'],
+		codeBackground: t['code-bg'],
 		codeForeground: t['code-ink'],
 		codeFontFamily: t['font-mono'],
 		codeFontSize: '13px',
@@ -137,12 +156,12 @@ export default defineEcConfig({
 			frameBoxShadowCssValue: 'none',
 			editorActiveTabIndicatorTopColor: '#00000000',
 			editorActiveTabIndicatorBottomColor: t['code-hairline-strong'],
-			terminalTitlebarBackground: t['surface-deep'],
+			terminalTitlebarBackground: t['code-bg'],
 			terminalTitlebarBorderBottomColor: t['code-hairline'],
-			terminalBackground: t['surface-deep'],
+			terminalBackground: t['code-bg'],
 			inlineButtonForeground: t['code-charcoal'],
 			inlineButtonBorder: t['code-hairline-strong'],
-			tooltipSuccessBackground: t['surface-card'],
+			tooltipSuccessBackground: t['code-tab-active'],
 			tooltipSuccessForeground: t['code-ink'],
 		},
 	},

@@ -19,7 +19,7 @@ Two themes: `dark` (the default and first theme) and `light`. Every colour token
   - Level 0, flat: `canvas`, no border (page, hero, bands).
   - Level 1, card: `surface-card` + `hairline-strong` (project cards, contact panel, inputs, `AskAi`).
   - Level 2, elevated: `surface-elevated` + `hairline-strong` (badges, ghost buttons, notices).
-  - Level 3, code well: `surface-deep` + `hairline-strong` (code windows, prose code blocks, the `AskAi` prompt).
+  - Level 3, code well: `code-bg` + `hairline-strong` (code windows, prose code blocks, the `AskAi` prompt).
 - Borders: `hairline` for the nav and footer rules, `hairline-strong` for structure, `hairline-hover` for hover, `divider-soft` between list rows.
 - Glows: one radial accent glow anchored at a section top, fading within `glow-fade`. `accent-blue-glow` behind Work history, project pages, blog posts and the FAQ header; `accent-green-glow` behind projects. Never two in a section, never in the hero.
 - The only shadow is `glow-status-dot`.
@@ -37,12 +37,12 @@ Two themes: `dark` (the default and first theme) and `light`. Every colour token
 ### Accents
 
 - Accents are signals, never fills for buttons or cards. `accent-green` healthy status, `accent-yellow` warning, `accent-red` error, `link` / `accent-blue` links, `accent-orange` only ever as a glow.
-- The three code-window pips are the only place red, yellow and green appear together.
 - Light-mode accents are darkened so text keeps 4.5:1 and status dots 3:1 on every surface.
 
 ### Code wells
 
-- Code wells keep `surface-deep` and their dark syntax colours in both themes. Text inside a well uses the `code-*` tokens (`code-ink`, `code-fn`, `code-string`, `code-value`, `code-mute`, `code-charcoal`), which hold one value in both themes. Never put `ink` or `body` on `surface-deep`: in light mode they are near-black.
+- Code wells use a Darcula Darker palette, the same in both themes: `code-bg` ground, `code-ink` grey-blue text, `code-kw` keywords, `code-fn` functions, `code-string` strings, `code-value` values, `code-mute` comments and labels, `code-charcoal` inactive tabs. Plain text sits at 8.1:1, not near-white on black, so long blocks read without glare; every syntax colour holds 4.5:1 or more.
+- Never put `ink`, `body` or the brand accents inside a well: in light mode `ink` is near-black, and the neon accents glare at length.
 
 ## Typography
 

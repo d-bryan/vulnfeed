@@ -55,6 +55,7 @@ Last checked on 2026-12-11.
 `@astrojs/starlight` is pinned, and parts of the skin lean on its internals, which a minor release can rename. After an upgrade, check these and rerun `make build` and `make test-site`:
 
 - Selectors and attributes in `src/styles/obsidian-starlight.css` and the overrides: `.content-panel:has(> .sl-container:empty)`, `.content-panel:has(.ob-home)`, `.header .right-group`, `.social-icons:empty`, `.main-pane` (in `PageTitle.astro`), and the `data-has-sidebar` attribute (also in `SiteTitle.astro`). The same file also restyles `.sl-menu-button`, `.sl-badge`, `.sidebar-pane`, `starlight-toc`, `.starlight-aside` and the `--sl-*` variables.
+- The code theme in `ec.config.mjs`. It colours words by TextMate scope, and the Shiki grammars Starlight brings in can rename one. `scripts/site-test/code-wells.test.mjs` checks the colours in each snippet language.
 - The `starlight-theme` localStorage key and its values, which `ThemeSelect.astro` reads and writes.
 - The four component overrides in `src/components/overrides/`: `Head`, `PageTitle`, `SiteTitle` and `ThemeSelect`. `Head` and `PageTitle` wrap Starlight's own components and read `Astro.locals.starlightRoute`.
 - The database-diagram legibility script in `PageTitle.astro`. It rides on the `PageTitle` override to reach the database pages only, and it reads astro-mermaid's `pre.mermaid[data-processed]` output.

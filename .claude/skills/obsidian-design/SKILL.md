@@ -17,7 +17,7 @@ The site is skinned with `obsidian-portfolio-design-system/` (read-only; import,
 ## Rules most likely to be broken when restyling Starlight
 
 - Every page on `canvas` (pure `#000`/`#fff`). Depth from surface + 1px `hairline-strong` border, never a box-shadow. The only shadow is `glow-status-dot`.
-- Code blocks (Expressive Code) stay `surface-deep` with dark syntax colours in both themes; text in them uses `code-*` tokens, never `ink` or `body`.
+- Code blocks (Expressive Code, `ec.config.mjs`) and Mermaid diagrams (`astro.config.mjs`) sit on `code-bg` in both themes and use only `code-*` tokens inside: never `ink`, `body`, `surface-deep` or the accents. Keywords are `code-kw`, what is called or used as a key is `code-fn`, and objects, properties, variables, type names and import paths stay `code-ink`, so no one colour fills a block. `scripts/site-test/code-wells.test.mjs` checks this per language: add a case when a page brings in a new one.
 - One `primary` solid per viewport. Accents are signals (status, links), never button or card fills.
 - Fonts are self-hosted from the design system's `fonts/`; never Google Fonts. Fraunces at most once per page (most docs pages have none). Reading weight 400; no bold body text.
 - Focus: 2px `ink` outline, 2px offset on `:focus-visible`. Hover: colour and border only, 150ms, no movement. Respect `prefers-reduced-motion`.
