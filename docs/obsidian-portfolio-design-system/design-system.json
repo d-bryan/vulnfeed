@@ -12,10 +12,10 @@
   },
   "groups": [],
   "lastChange": {
-    "at": "2026-11-03T13:33:28Z",
+    "at": "2026-12-17T17:29:24Z",
     "by": "Dylan",
-    "note": "Built from DESIGN.md: tokens, fonts, 26 components, cover",
-    "via": "Cowork"
+    "via": "Cowork",
+    "note": "AskAi guidelines point at code-bg"
   },
   "layout": "files",
   "libraries": [

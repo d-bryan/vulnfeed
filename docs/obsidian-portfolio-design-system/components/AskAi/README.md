@@ -1,6 +1,6 @@
 # AskAi
 
-A level 1 card with a prompt visitors can hand to an assistant: an Inter `heading-sm` title, a `charcoal` explanation, the prompt in a `surface-deep` well, a ghost Copy button and outline buttons that open assistants in a new tab.
+A level 1 card with a prompt visitors can hand to an assistant: an Inter `heading-sm` title, a `charcoal` explanation, the prompt in a `code-bg` well, a ghost Copy button and outline buttons that open assistants in a new tab.
 
 **Props**: `title`, `text`, `prompt` (points at `/llms-full.txt`), `targets` (`[{label, href}]` with the prompt prefilled).
 

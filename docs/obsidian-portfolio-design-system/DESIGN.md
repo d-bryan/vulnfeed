@@ -38,6 +38,17 @@ colors:
   accent-red-glow: "rgba(255,32,71,0.34)"
   link: "#3b9eff"
   status-glow: "rgba(34,255,153,0.4)"
+  code-bg: "#1e1f22"
+  code-ink: "#a9b7c6"
+  code-kw: "#cc7832"
+  code-fn: "#ffc66d"
+  code-string: "#7c9b6a"
+  code-value: "#6897bb"
+  code-mute: "#8c8c8c"
+  code-charcoal: "#8c8c8c"
+  code-tab-active: "#2b2d30"
+  code-hairline: "rgba(169,183,198,0.10)"
+  code-hairline-strong: "rgba(169,183,198,0.22)"
 
 colors-light:
   primary: "#0b0b0f"
@@ -68,6 +79,17 @@ colors-light:
   accent-red-glow: "rgba(255,32,71,0.17)"
   link: "#0a64c8"
   status-glow: "rgba(0,143,82,0.4)"
+  code-bg: "#1e1f22"
+  code-ink: "#a9b7c6"
+  code-kw: "#cc7832"
+  code-fn: "#ffc66d"
+  code-string: "#7c9b6a"
+  code-value: "#6897bb"
+  code-mute: "#8c8c8c"
+  code-charcoal: "#8c8c8c"
+  code-tab-active: "#2b2d30"
+  code-hairline: "rgba(169,183,198,0.10)"
+  code-hairline-strong: "rgba(169,183,198,0.22)"
 
 typography:
   display-xxl:
@@ -283,26 +305,26 @@ components:
     titleTypography: "{typography.display-lg}"
     subtitleTypography: "{typography.subtitle}"
   code-window:
-    backgroundColor: "{colors.surface-deep}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.code-bg}"
+    textColor: "{colors.code-ink}"
     border: "1px {colors.hairline-strong}"
     typography: "{typography.code-md}"
     rounded: "{rounded.lg}"
     padding: 24px
     headerHeight: 40px
-    pips: "8px, 6px apart: {colors.accent-red} {colors.accent-yellow} {colors.accent-green}"
+    pips: "8px, 6px apart: {colors.code-kw} {colors.code-fn} {colors.code-string}"
     syntax:
-      functions: "{colors.accent-blue}"
-      strings: "{colors.accent-green}"
-      values: "{colors.accent-yellow}"
-      comments: "{colors.mute}"
-      keywords: "{colors.ink}"
+      functions: "{colors.code-fn}"
+      strings: "{colors.code-string}"
+      values: "{colors.code-value}"
+      comments: "{colors.code-mute}"
+      keywords: "{colors.code-kw}"
   code-tab:
     backgroundColor: transparent
-    activeBackgroundColor: "{colors.surface-card}"
-    textColor: "{colors.charcoal}"
-    activeTextColor: "{colors.ink}"
-    activeUnderline: "1px {colors.hairline-strong}"
+    activeBackgroundColor: "{colors.code-tab-active}"
+    textColor: "{colors.code-charcoal}"
+    activeTextColor: "{colors.code-ink}"
+    activeUnderline: "1px {colors.code-hairline-strong}"
     typography: "{typography.code-md}"
     rounded: "{rounded.sm}"
     padding: 6px 12px
@@ -395,7 +417,7 @@ Depth comes from translucent ink rather than shadow: 6, 14 and 4 percent white f
 - **Canvas** (`#000000` dark, `#ffffff` light): page background. Never near-black or off-white.
 - **Surface card** (`#0a0a0c` dark, `#f7f7f8` light): cards, inputs, inline code.
 - **Surface elevated** (`#101012` dark, `#f0f0f2` light): badges, ghost buttons.
-- **Surface deep** (`#06060a` in both themes): code wells.
+- **Surface deep** (`#06060a` in both themes): deep wells outside code. Code wells use `code-bg` (see Code wells).
 - **Hairline** (6 percent white in dark mode, 8 percent black in light mode): nav and code-header borders.
 - **Hairline strong** (14 percent white, 16 percent black): structural borders on cards, code wells, inputs, buttons.
 - **Hairline hover** (35 percent white, 45 percent black): hover border for cards and outline or ghost buttons.
@@ -410,15 +432,26 @@ Depth comes from translucent ink rather than shadow: 6, 14 and 4 percent white f
 - **Stone** (`#464a4d` dark, `#c4c7ca` light): disabled foregrounds only. Never for text someone needs to read.
 
 ### Accents
-- **Green** (`#11ff99` dark, `#008f52` light): healthy status dots and strings in code. Glow `{colors.accent-green-glow}` behind project sections. Status-dot glow `{colors.status-glow}`.
-- **Blue** (`#3b9eff` dark, `#0a64c8` light): links and functions or keys in code. Glow `{colors.accent-blue-glow}` behind the experience section and the project page, blog post and FAQ headers.
-- **Yellow** (`#ffc53d` dark, `#a86f00` light): warnings and values in code.
+- **Green** (`#11ff99` dark, `#008f52` light): healthy status dots. Glow `{colors.accent-green-glow}` behind project sections. Status-dot glow `{colors.status-glow}`.
+- **Blue** (`#3b9eff` dark, `#0a64c8` light): links. Glow `{colors.accent-blue-glow}` behind the experience section and the project page, blog post and FAQ headers.
+- **Yellow** (`#ffc53d` dark, `#a86f00` light): warnings.
 - **Red** (`#ff2047` dark, `#d4072e` light): errors.
 - **Orange** (`#ff801f` dark, `#c95a00` light): reserved for a glow; never solid.
-- The three code-window pips are the only place red, yellow and green appear together.
+
+### Code wells
+A Darcula Darker palette, the same in both themes, because a code well is dark on either canvas. The site's accents are not used inside a well: near-white text on near-black (19.9:1) and the neon accents glared on long blocks.
+- **Code bg** (`#1e1f22`): the well, a step off the black canvas.
+- **Code ink** (`#a9b7c6`, 8.1:1): plain code text.
+- **Code kw** (`#cc7832`, 4.9:1): keywords.
+- **Code fn** (`#ffc66d`, 10.6:1): functions, method calls, keys.
+- **Code string** (`#7c9b6a`, 5.3:1): strings; Darcula's `#6a8759` lifted to pass 4.5:1.
+- **Code value** (`#6897bb`, 5.3:1): numbers and constants, the only blue in a well.
+- **Code mute** (`#8c8c8c`, 4.9:1): comments and the file label; Darcula's `#808080` lifted to pass 4.5:1. **Code charcoal** (same value): inactive code tabs.
+- **Code tab active** (`#2b2d30`): the active tab; code ink on it is 6.8:1.
+- **Code hairline** (10 percent code ink) and **code hairline strong** (22 percent): the header rule and the active-tab underline.
 
 ### Light mode
-Every colour token also has a light value (`colors-light` above), declared together as `light-dark(<light>, <dark>)` in `src/styles/global.css`. Surfaces step down from white (`#ffffff`, `#f7f7f8`, `#f0f0f2`), ink is `#0b0b0f`, and hairlines are translucent black. Accents are darkened so text keeps 4.5:1 and status dots 3:1 on every surface; `tests/unit/theme-contrast.test.ts` enforces both. Code wells keep `surface-deep` and their dark syntax colours in both themes. Glows keep their hue at about half the dark opacity. The logo shows the black tile in light mode and the white tile in dark mode.
+Every colour token also has a light value (`colors-light` above), declared together as `light-dark(<light>, <dark>)` in `src/styles/global.css`. Surfaces step down from white (`#ffffff`, `#f7f7f8`, `#f0f0f2`), ink is `#0b0b0f`, and hairlines are translucent black. Accents are darkened so text keeps 4.5:1 and status dots 3:1 on every surface; `tests/unit/theme-contrast.test.ts` enforces both. Code wells keep the `code-*` palette in both themes. Glows keep their hue at about half the dark opacity. The logo shows the black tile in light mode and the white tile in dark mode.
 
 ## Typography
 
@@ -488,7 +521,7 @@ Fallback stacks:
 | 0, flat | Canvas, no border | Page, hero, bands |
 | 1, card | `surface-card` + 1px `hairline-strong` | Project cards, contact panel, inputs |
 | 2, elevated | `surface-elevated` + 1px `hairline-strong` | Badges, ghost buttons, notices |
-| 3, code well | `surface-deep` + 1px `hairline-strong` | Code windows, prose code blocks |
+| 3, code well | `code-bg` + 1px `hairline-strong` | Code windows, prose code blocks, the ask-ai prompt |
 | Glow | Radial accent glow at the section top, fading to transparent within about 600px | Experience (blue), projects (green), project pages (blue), blog posts (blue), FAQ (blue) |
 
 There is no shadow language. Never two glows in one section, never a glow in the hero.
@@ -533,7 +566,7 @@ There is no shadow language. Never two glows in one section, never a glow in the
 - **`faq-item`**: a native `<details>` row with a `divider-soft` bottom border (the section header's rule is the line above the first row). The `<summary>` holds the question as an Inter `heading-sm` `ink` `<h2>` and a 20px `mute` chevron that turns over when open, with no transition. Hovering the summary turns the chevron `ink` over 150ms, colour only; the question is already `ink`. The first item is open on load through the `open` attribute in the HTML, so it needs no JavaScript and shifts nothing; the others start closed. The answer is Space Grotesk `body-md` at `max-w-measure`, followed by a mono caption "Related projects" and `link` rows to the write-ups, always underlined (Icons). Answers are in the HTML while closed, so they are readable without JavaScript: each question shows and its answer opens on click. The `id` sits on the `<details>`, and a small script in the view opens it on load and on `hashchange`, so a link to `/faq#<id>` opens its answer only when JavaScript runs (the first stays open as well); without it the page scrolls to the question, which stays closed.
 - **`ask-ai`**: a level 1 card in the `/faq` rail (below the questions on phones) and in the `/resume` main column (after Professional experience, so the first screen is the resume itself). It lays out by its own width (a CSS container query), not the viewport's: under 24rem the prompt and the Copy button stack. It holds:
   - an Inter `heading-sm` title and a `charcoal` line of explanation;
-  - the prompt in a `surface-deep` well with `color-scheme: dark`, so the well stays dark in both themes like a code well; the prompt is Geist Mono, selectable, and points at `/llms-full.txt`;
+  - the prompt in a `code-bg` well with `color-scheme: dark`, so the well stays dark in both themes like a code well; the prompt is Geist Mono, selectable, and points at `/llms-full.txt`;
   - a ghost Copy button, hidden without JavaScript;
   - outline buttons that open ChatGPT, Claude and Perplexity in a new tab with the prompt prefilled.
   No primary button, so the resume rail's Download PDF stays the one primary action on the page.
@@ -542,8 +575,8 @@ There is no shadow language. Never two glows in one section, never a glow in the
 - **`prose`**: long-form wrapper for Markdown bodies: `body-lg`, at `max-w-measure` (36rem), Inter headings, no top margin on the first element, blue underlined links, `mute` list markers, code blocks styled as code wells, inline code on `surface-card`.
 
 ### Code
-- **`code-window`**: code well with a 40px header holding three 8px pips (red, yellow, green, 6px apart) and either a file label or a tab list. Syntax: functions and keys blue, strings green, values yellow, comments mute, keywords ink.
-- **`code-tab`**: Geist Mono, charcoal; active tab gets `surface-card`, `ink` and a strong hairline underline. Tabs follow the ARIA tabs pattern (arrow keys, Home, End).
+- **`code-window`**: code well on `code-bg` with a 40px header holding three 8px pips (`code-kw`, `code-fn`, `code-string`, 6px apart) and either a file label or a tab list. Syntax follows Darcula: plain text `code-ink`, keywords `code-kw`, functions and keys `code-fn`, strings `code-string`, values `code-value`, comments `code-mute`.
+- **`code-tab`**: Geist Mono, `code-charcoal`; active tab gets `code-tab-active`, `code-ink` and a `code-hairline-strong` underline. Tabs follow the ARIA tabs pattern (arrow keys, Home, End).
 - **`inline-code`**: `surface-card` chip with a hairline border.
 
 ### Inputs
