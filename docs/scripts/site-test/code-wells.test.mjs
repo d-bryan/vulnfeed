@@ -67,9 +67,13 @@ test('every code colour on the site is a syntax token, unaltered', () => {
   assert.deepEqual([...others], []);
 });
 
-test('code wells sit on code-bg', () => {
-  const backgrounds = new Set([...css.matchAll(/--ec-codeBg:\s*([^;}]+)/g)].map((m) => m[1].toLowerCase()));
-  assert.deepEqual([...backgrounds], [tokens['code-bg']]);
+test('code wells, title bars and terminals sit on code-bg', () => {
+  // Expressive Code paints file and terminal frames from their own variables, so codeBg alone is not enough.
+  for (const name of ['codeBg', 'frm-edBg', 'frm-edTabBarBg', 'frm-trmBg', 'frm-trmTtbBg']) {
+    const declared = css.matchAll(new RegExp(`--ec-${name}:\\s*([^;}]+)`, 'g'));
+    const backgrounds = new Set([...declared].map((m) => m[1].toLowerCase()));
+    assert.deepEqual([...backgrounds], [tokens['code-bg']], name);
+  }
 });
 
 test('the terminal pips are code-kw, code-fn and code-string', () => {
@@ -88,6 +92,7 @@ const CASES = [
   ['ts', "console.error('getCve:'", { 'code-fn': ['error'], 'code-ink': ['console.'] }],
   ['ts', 'cve: cve.cveId,', { 'code-fn': ['cve'], 'code-ink': [': cve.cveId,'] }],
   ['ts', '`${id} not found`', { 'code-string': ['not found'], 'code-ink': ['${id}'] }],
+  ['tsx', '<p role="alert">', { 'code-fn': ['p'], 'code-ink': ['<', 'role=', '>'], 'code-string': ['"alert"'] }],
   ['go', 'func page(', { 'code-kw': ['func'], 'code-fn': ['page'] }],
   ['go', 'const defaultURL = ', { 'code-kw': ['const'], 'code-ink': ['defaultURL'] }],
   ['go', 'cpe, cursor string,', { 'code-kw': ['string'], 'code-ink': ['cpe, cursor'] }],
@@ -101,6 +106,7 @@ const CASES = [
   ['python', 'page = api.list_cpe_vendor_products(limit=5)', { 'code-fn': ['list_cpe_vendor_products'], 'code-value': ['5'], 'code-ink': ['page = api.', '(limit='] }],
   ['python', 'f"{first.vendor} {first.product}"', { 'code-string': ['f"', '"'], 'code-ink': ['{first.vendor}', '{first.product}'] }],
   ['sh', 'podman compose -f compose.published.yaml up -d', { 'code-fn': ['podman'], 'code-value': ['-f'], 'code-ink': ['compose', 'compose.published.yaml up'] }],
+  ['sh', '"${VULNFEED_URL:-http://127.0.0.1:8080}/v1/cpes', { 'code-ink': ['${VULNFEED_URL:-http://127.0.0.1:8080}'], 'code-string': ['"', '/v1/cpes'] }],
 ];
 
 for (const [lang, code, expected] of CASES) {

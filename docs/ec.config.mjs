@@ -69,6 +69,7 @@ const obsidianCode = new ExpressiveCodeTheme({
 			// Operators that are words: new, typeof, instanceof; Python's and, or, not.
 			'keyword.operator.new',
 			'keyword.operator.expression',
+			'keyword.operator.instanceof.java',
 			'keyword.operator.logical.python',
 		]),
 		rule('code-fn', [
@@ -104,8 +105,9 @@ const obsidianCode = new ExpressiveCodeTheme({
 			'punctuation.definition.template-expression',
 			// Python: the braces in an f-string
 			'constant.character.format.placeholder',
-			// Shell: unquoted words and the backslash that continues a line
+			// Shell: unquoted words, the whole of ${VAR:-default}, and the backslash that continues a line
 			'string.unquoted.argument.shell',
+			'meta.parameter-expansion',
 			'constant.character.escape.line-continuation',
 		]),
 	],

@@ -46,6 +46,12 @@ test('code text is at least 4.5:1 on the code well', () => {
   }
 });
 
+test('active tab labels and diagram box text are at least 4.5:1', () => {
+  const dark = readTokens('dark');
+  const ratio = contrast(dark['code-ink'], dark['code-tab-active']);
+  assert.ok(ratio >= 4.5, `code-ink is ${ratio.toFixed(2)}:1 on code-tab-active`);
+});
+
 test('diagram lines are at least 3:1 on the well and on boxes', () => {
   const dark = readTokens('dark');
   for (const name of ['code-bg', 'code-tab-active']) {
