@@ -101,7 +101,7 @@ USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/vulnfeed", "ingest"]
 
 # Data: busybox for minimal utilities and mounting purposes only
-FROM docker.io/library/busybox:1.38.0-glibc@sha256:99813cb178ace2cd9c6c53ee3bddef5d2f5708aa438335111d7a9e3c5e1aaebe AS data
+FROM docker.io/library/busybox:1.38.0-glibc@sha256:e4d2621adcb9d3faccbe09f959971a16c1b34e1fdeafa8b62d37f8b139abf67b AS data
 
 # Labels
 ARG CREATED="unknown"
@@ -171,7 +171,7 @@ COPY SHA256SUMS /var/lib/vulnfeed/SHA256SUMS
 # The build context is make data-demo-export's DEMO_DIR: the export in data/
 # and DATA-SOURCES.md, the terms and notice of each feed it holds. The data is
 # not Apache-2.0: each feed keeps its publisher's terms (DATA-SOURCES.md).
-FROM docker.io/library/busybox:1.38.0-glibc@sha256:99813cb178ace2cd9c6c53ee3bddef5d2f5708aa438335111d7a9e3c5e1aaebe AS data-demo
+FROM docker.io/library/busybox:1.38.0-glibc@sha256:e4d2621adcb9d3faccbe09f959971a16c1b34e1fdeafa8b62d37f8b139abf67b AS data-demo
 
 ARG CREATED="unknown"
 ARG REVISION="unknown"
