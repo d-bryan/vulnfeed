@@ -44,7 +44,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 # so ingest needs git, and CA certificates for its HTTPS fetches (CON-007).
 # Non-root, UID 65532 as distroless nonroot. Compose's one-shot ingest
 # service uses this image; serve never does.
-FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ingest
+FROM docker.io/library/debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS ingest
 
 # Labels
 ARG CREATED="unknown"
